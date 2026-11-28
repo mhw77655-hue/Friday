@@ -17,6 +17,7 @@ interface IFridayShellService : IInterface {
     fun isDozeWhitelisted(): String
     fun launchApp(packageName: String): String
     fun isPackageForeground(packageName: String): Boolean
+    fun listInstalledPackages(includeSystemApps: Boolean): String
     fun beginApkInstall(expectedSize: Long, expectedSha256: String): String
     fun writeApkInstallChunk(transferId: String, offset: Long, chunk: ByteArray): String
     fun commitApkInstall(transferId: String): String
@@ -67,6 +68,13 @@ interface IFridayShellService : IInterface {
                     data.enforceInterface(DESCRIPTOR)
                     val packageName = data.readString().orEmpty()
                     val result = launchApp(packageName)
+                    reply?.writeNoException()
+                    reply?.writeString(result)
+                    return true
+                }
+                TRANSACTION_LIST_INSTALLED_PACKAGES -> {
+                    data.enforceInterface(DESCRIPTOR)
+                    val result = listInstalledPackages(data.readInt() != 0)
                     reply?.writeNoException()
                     reply?.writeString(result)
                     return true
@@ -134,6 +142,7 @@ interface IFridayShellService : IInterface {
             const val TRANSACTION_DOZE_WHITELIST = IBinder.FIRST_CALL_TRANSACTION + 3
             const val TRANSACTION_LAUNCH_APP = IBinder.FIRST_CALL_TRANSACTION + 4
             const val TRANSACTION_IS_PACKAGE_FOREGROUND = IBinder.FIRST_CALL_TRANSACTION + 10
+            const val TRANSACTION_LIST_INSTALLED_PACKAGES = IBinder.FIRST_CALL_TRANSACTION + 11
             const val TRANSACTION_DOZE_WHITELIST_STATE = IBinder.FIRST_CALL_TRANSACTION + 5
             const val TRANSACTION_BEGIN_APK_INSTALL = IBinder.FIRST_CALL_TRANSACTION + 6
             const val TRANSACTION_WRITE_APK_CHUNK = IBinder.FIRST_CALL_TRANSACTION + 7
@@ -234,6 +243,22 @@ interface IFridayShellService : IInterface {
                 if (!handled) return false
                 reply.readException()
                 reply.readInt() != 0
+            } finally {
+                data.recycle()
+                reply.recycle()
+            }
+        }
+
+        override fun listInstalledPackages(includeSystemApps: Boolean): String {
+            val data = Parcel.obtain()
+            val reply = Parcel.obtain()
+            return try {
+                data.writeInterfaceToken(Stub.DESCRIPTOR)
+                data.writeInt(if (includeSystemApps) 1 else 0)
+                val handled = remote.transact(Stub.TRANSACTION_LIST_INSTALLED_PACKAGES, data, reply, 0)
+                if (!handled) return """{"status":"unsupported","packages":[]}"""
+                reply.readException()
+                reply.readString() ?: """{"status":"unverified","packages":[]}"""
             } finally {
                 data.recycle()
                 reply.recycle()
