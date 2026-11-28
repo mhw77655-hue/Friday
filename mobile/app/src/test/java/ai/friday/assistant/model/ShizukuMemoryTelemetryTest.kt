@@ -1,0 +1,89 @@
+package ai.friday.assistant.model
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ShizukuMemoryTelemetryTest {
+    private fun raw(
+        capturedAt: Long,
+        uid: Int = 2000,
+        sdk: Int = 35,
+        someAvg10: Double = 0.10,
+        fullAvg10: Double = 0.05,
+        oomKills: Long = 0L
+    ): String = JSONObject()
+        .put("schema", 1)
+        .put("status", "observed")
+        .put("uid", uid)
+        .put("sdk", sdk)
+        .put(
+            "meminfo",
+            "MemTotal: 8192000 kB\nMemAvailable: 2048000 kB\nSwapTotal: 8192000 kB\nSwapFree: 4096000 kB"
+        )
+        .put(
+            "memoryPressure",
+            "some avg10=$someAvg10 avg60=0.10 avg300=0.10 total=10\nfull avg10=$fullAvg10 avg60=0.01 avg300=0.01 total=1"
+        )
+        .put("vmstat", "oom_kill $oomKills\npgscan_direct 12\npgscan_kswapd 34")
+        .put("capturedAt", capturedAt)
+        .toString()
+
+    @Test
+    fun acceptsFreshVerifiedKernelTelemetryAndDerivesElevatedPressure() {
+        ShizukuMemoryTelemetry.clearForTest()
+        assertTrue(ShizukuMemoryTelemetry.accept(raw(capturedAt = 10_000, someAvg10 = 0.60), nowMs = 10_000))
+        val current = ShizukuMemoryTelemetry.current(nowMs = 10_000)
+        assertEquals(1, current?.pressureLevel)
+        assertEquals(8_000L, current?.totalMemoryMb)
+        assertEquals(2_000L, current?.availableMemoryMb)
+        assertEquals(8_000L, current?.swapTotalMb)
+        assertEquals(4_000L, current?.swapFreeMb)
+        assertEquals(0.60, current?.psiSomeAvg10 ?: -1.0, 0.001)
+    }
+
+    @Test
+    fun severePsiAndNewOomKillsBecomeSeverePressure() {
+        ShizukuMemoryTelemetry.clearForTest()
+        assertTrue(ShizukuMemoryTelemetry.accept(raw(capturedAt = 20_000, oomKills = 4), nowMs = 20_000))
+        assertTrue(
+            ShizukuMemoryTelemetry.accept(
+                raw(capturedAt = 80_000, someAvg10 = 0.10, fullAvg10 = 1.2, oomKills = 4),
+                nowMs = 80_000
+            )
+        )
+        assertEquals(2, ShizukuMemoryTelemetry.current(nowMs = 80_000)?.pressureLevel)
+
+        assertTrue(
+            ShizukuMemoryTelemetry.accept(
+                raw(capturedAt = 140_000, someAvg10 = 0.10, fullAvg10 = 0.05, oomKills = 5),
+                nowMs = 140_000
+            )
+        )
+        val afterOom = ShizukuMemoryTelemetry.current(nowMs = 140_000)
+        assertEquals(2, afterOom?.pressureLevel)
+        assertEquals(1L, afterOom?.recentOomKills)
+    }
+
+    @Test
+    fun rejectsUntrustedIdentityUnsupportedSdkAndStaleSnapshots() {
+        ShizukuMemoryTelemetry.clearForTest()
+        assertFalse(ShizukuMemoryTelemetry.accept(raw(capturedAt = 1_000, uid = 10_000), nowMs = 1_000))
+        assertFalse(ShizukuMemoryTelemetry.accept(raw(capturedAt = 1_000, sdk = 22), nowMs = 1_000))
+        assertFalse(ShizukuMemoryTelemetry.accept(raw(capturedAt = 1_000), nowMs = 200_000))
+        assertNull(ShizukuMemoryTelemetry.current(nowMs = 200_000))
+    }
+
+    @Test
+    fun ignoresOomDeltaAfterLongSamplingGap() {
+        ShizukuMemoryTelemetry.clearForTest()
+        assertTrue(ShizukuMemoryTelemetry.accept(raw(capturedAt = 1_000, oomKills = 2), nowMs = 1_000))
+        assertTrue(ShizukuMemoryTelemetry.accept(raw(capturedAt = 600_000, oomKills = 3), nowMs = 600_000))
+        val current = ShizukuMemoryTelemetry.current(nowMs = 600_000)
+        assertEquals(0L, current?.recentOomKills)
+        assertEquals(0, current?.pressureLevel)
+    }
+}
