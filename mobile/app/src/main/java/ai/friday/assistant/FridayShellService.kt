@@ -141,7 +141,10 @@ class FridayShellService : IFridayShellService.Stub() {
         return "status=${if (resumed) "verified" else "not-verified"}; package=$packageName; launch=${launch.take(500)}"
     }
 
-    /** Independent foreground-state readback for a previously launched package. */
+    /**
+     * Returns a bounded inventory of package identifiers only. No labels,
+     * installer metadata, paths, or per-app private data cross this boundary.
+     */
     override fun listInstalledPackages(includeSystemApps: Boolean): String {
         val output = if (includeSystemApps) {
             runFixed("pm", "list", "packages")
