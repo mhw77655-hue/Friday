@@ -12,7 +12,7 @@ class AndroidDeviceHealthSnapshotCapabilityTest {
         JSONObject()
             .put("schema", 1)
             .put("uid", uid)
-            .put("sdk", 35)
+            .put("sdk", "35")
             .put("capturedAt", capturedAt)
             .put("meminfo", meminfo)
             .put("memoryPressure", "some avg10=0.10")
