@@ -112,7 +112,9 @@ class FridayApplication : Application() {
                     }
                     Lifecycle.Event.ON_START -> {
                         core?.onForeground()
-                        ShizukuBridge.refresh()
+                        shizukuExecutor.execute {
+                            startupTask("Shizuku foreground refresh") { ShizukuBridge.refresh() }
+                        }
                         ai.friday.assistant.diagnostics.FridayInspectionRelayRuntime.start(this@FridayApplication)
                     }
                     else -> Unit
