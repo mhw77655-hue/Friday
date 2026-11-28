@@ -88,6 +88,39 @@ class ResourceGovernorTest {
     }
 
     @Test
+    fun `elevated Shizuku PSI skips optional wakes and degrades essential reasoning`() {
+        val elevated = object : ResourceSnapshot by healthy {
+            override val shizukuMemoryPressureLevel: Int = 1
+            override val psiSomeAvg10: Double = 0.8
+        }
+        assertEquals(
+            AdmissionDecision.DENY,
+            governor.admit(wake(ModelTier.ON_DEMAND_REASONING, essential = false), elevated)
+        )
+        assertEquals(
+            AdmissionDecision.DEGRADE_TO(ModelTier.RESIDENT),
+            governor.admit(wake(ModelTier.ON_DEMAND_REASONING, essential = true), elevated)
+        )
+        assertEquals(
+            AdmissionDecision.ALLOW,
+            governor.admit(wake(ModelTier.RESIDENT), elevated)
+        )
+    }
+
+    @Test
+    fun `severe Shizuku PSI or a recent OOM kill degrades all non-resident wakes`() {
+        val severe = object : ResourceSnapshot by healthy {
+            override val shizukuMemoryPressureLevel: Int = 2
+            override val recentOomKills: Long = 1
+        }
+        for (tier in listOf(ModelTier.ON_DEMAND_REASONING, ModelTier.VISION, ModelTier.VOICE)) {
+            assertTrue(
+                governor.admit(wake(tier, essential = false), severe) is AdmissionDecision.DEGRADE_TO
+            )
+        }
+    }
+
+    @Test
     fun `low battery and not charging denies a non-essential background wake even with plenty of RAM and CPU`() {
         val lowBattery = FakeResourceSnapshot(
             availableMemoryMb = 8192,

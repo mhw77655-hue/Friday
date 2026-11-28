@@ -12,6 +12,7 @@ import android.os.Parcel
 interface IFridayShellService : IInterface {
     fun identity(): String
     fun diagnosticsSnapshot(): String
+    fun memoryPressureSnapshot(): String
     fun captureScreenSummary(): String
     fun setDozeWhitelist(enabled: Boolean): String
     fun isDozeWhitelisted(): String
@@ -48,6 +49,13 @@ interface IFridayShellService : IInterface {
                 TRANSACTION_DIAGNOSTICS -> {
                     data.enforceInterface(DESCRIPTOR)
                     val result = diagnosticsSnapshot()
+                    reply?.writeNoException()
+                    reply?.writeString(result)
+                    return true
+                }
+                TRANSACTION_MEMORY_PRESSURE_SNAPSHOT -> {
+                    data.enforceInterface(DESCRIPTOR)
+                    val result = memoryPressureSnapshot()
                     reply?.writeNoException()
                     reply?.writeString(result)
                     return true
@@ -162,6 +170,7 @@ interface IFridayShellService : IInterface {
             const val DESCRIPTOR = "ai.friday.assistant.IFridayShellService"
             const val TRANSACTION_IDENTITY = IBinder.FIRST_CALL_TRANSACTION
             const val TRANSACTION_DIAGNOSTICS = IBinder.FIRST_CALL_TRANSACTION + 1
+            const val TRANSACTION_MEMORY_PRESSURE_SNAPSHOT = IBinder.FIRST_CALL_TRANSACTION + 15
             const val TRANSACTION_CAPTURE_SCREEN = IBinder.FIRST_CALL_TRANSACTION + 2
             const val TRANSACTION_DOZE_WHITELIST = IBinder.FIRST_CALL_TRANSACTION + 3
             const val TRANSACTION_LAUNCH_APP = IBinder.FIRST_CALL_TRANSACTION + 4
@@ -197,6 +206,21 @@ interface IFridayShellService : IInterface {
                 remote.transact(Stub.TRANSACTION_IDENTITY, data, reply, 0)
                 reply.readException()
                 reply.readString() ?: ""
+            } finally {
+                data.recycle()
+                reply.recycle()
+            }
+        }
+
+        override fun memoryPressureSnapshot(): String {
+            val data = Parcel.obtain()
+            val reply = Parcel.obtain()
+            return try {
+                data.writeInterfaceToken(Stub.DESCRIPTOR)
+                val handled = remote.transact(Stub.TRANSACTION_MEMORY_PRESSURE_SNAPSHOT, data, reply, 0)
+                if (!handled) return """{"schema":1,"status":"unsupported"}"""
+                reply.readException()
+                reply.readString() ?: """{"schema":1,"status":"unverified"}"""
             } finally {
                 data.recycle()
                 reply.recycle()

@@ -40,7 +40,7 @@ object ScreenBridge {
     internal fun isVerifiedShizukuStatus(status: String): Boolean =
         status.startsWith("bound · verified Shizuku uid=")
 
-    private const val USER_SERVICE_VERSION = 11
+    private const val USER_SERVICE_VERSION = 12
     private const val DAEMON_PROBE_PREFS = "friday_shizuku_daemon_probe"
     private const val KEY_LAST_DAEMON_IDENTITY = "last_verified_daemon_identity"
 
@@ -88,7 +88,6 @@ object ScreenBridge {
             verifiedUid = null
             verifiedIdentity = null
             _status.value = "disconnected"
-            ShizukuBridge.requestServiceRebind()
         }
         override fun onBindingDied(name: ComponentName?) {
             bindingInProgress = false
@@ -96,7 +95,6 @@ object ScreenBridge {
             verifiedUid = null
             verifiedIdentity = null
             _status.value = "binding died"
-            ShizukuBridge.requestServiceRebind()
         }
         override fun onNullBinding(name: ComponentName?) {
             bindingInProgress = false
@@ -104,7 +102,6 @@ object ScreenBridge {
             verifiedUid = null
             verifiedIdentity = null
             _status.value = "empty binding"
-            ShizukuBridge.requestServiceRebind()
         }
     }
 
@@ -383,7 +380,7 @@ object ScreenBridge {
 
     /** Read-only, bounded AppOps mode audit for one validated package identifier. */
     suspend fun queryAppOps(packageName: String): String? = withContext(Dispatchers.IO) {
-        if (!isValidShizukuPackageName(packageName)) {
+        if (!Regex("[A-Za-z][A-Za-z0-9_]*(\\\\.[A-Za-z][A-Za-z0-9_]*)+").matches(packageName)) {
             return@withContext null
         }
         val svc = service ?: return@withContext null
@@ -405,6 +402,16 @@ object ScreenBridge {
     }
 
     /** Reads bounded device diagnostics through the same privileged UserService. */
+    /** Lightweight kernel-only memory telemetry; no dumpsys or process enumeration. */
+    suspend fun memoryPressureSnapshot(): String? = withContext(Dispatchers.IO) {
+        val svc = service ?: return@withContext null
+        withTimeoutOrNull(3_000) {
+            runCatching { svc.memoryPressureSnapshot() }
+                .onFailure { _status.value = "Memory telemetry failed: " + it.javaClass.simpleName }
+                .getOrNull()
+        } ?: run { _status.value = "Memory telemetry timed out"; null }
+    }
+
     suspend fun diagnosticsSnapshot(): String? = withContext(Dispatchers.IO) {
         val svc = service ?: return@withContext null
         withTimeoutOrNull(15_000) {
