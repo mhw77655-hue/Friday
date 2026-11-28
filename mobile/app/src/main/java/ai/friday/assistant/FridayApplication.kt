@@ -56,6 +56,7 @@ class FridayApplication : Application() {
         // processes must not append to the same JSONL stream concurrently.
         LocalTurnJournal.initialize(this)
         // Start the cognitive composition root without blocking Application.onCreate.
+        ai.friday.assistant.model.ShizukuMemoryTelemetry.start()
         FridayEngine.initAsync(this)
         // Binder checks, package-state reads and WorkManager scheduling can touch
         // system services or persistent storage. Keep them off the first-frame lane.
