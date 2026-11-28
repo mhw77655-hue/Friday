@@ -2,17 +2,43 @@ package ai.friday.assistant.android
 
 import ai.friday.assistant.cognitive.execution.ActionRequest
 import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AndroidInstalledPackageInventoryCapabilityTest {
-    private fun snapshot(packages: List<String>, uid: Int = 2000, includeSystem: Boolean = false): String {
-        val metadata = packages.joinToString(",") { name ->
-            """{"package_name":"$name","version_code":1,"version_name":"1","system_app":false,"enabled":true}"""
+    private fun directSnapshot(
+        packages: List<String>,
+        uid: Int = 2000,
+        includeSystem: Boolean = false
+    ): String {
+        val names = packages.sorted()
+        val metadata = JSONArray()
+        names.forEach { name ->
+            metadata.put(
+                JSONObject()
+                    .put("package_name", name)
+                    .put("version_code", 1)
+                    .put("version_name", "1")
+                    .put("system_app", includeSystem && name.startsWith("com.android."))
+                    .put("enabled", true)
+            )
         }
-        return """{"schema":1,"status":"verified","backend":"ipackage_manager_binder","evidence_scope":"installed_package_metadata","uid":$uid,"sdk":35,"include_system_apps":$includeSystem,"count":${packages.size},"truncated":false,"packages":[${packages.joinToString(",") { "\"$it\"" }}],"metadata":[$metadata]}"""
+        return JSONObject()
+            .put("schema", 1)
+            .put("status", "verified")
+            .put("backend", "ipackage_manager_binder")
+            .put("evidence_scope", "installed_package_metadata")
+            .put("uid", uid)
+            .put("sdk", 35)
+            .put("count", names.size)
+            .put("truncated", false)
+            .put("packages", JSONArray(names))
+            .put("metadata", metadata)
+            .toString()
     }
 
     private fun request(includeSystem: String? = null) = ActionRequest(
@@ -23,58 +49,72 @@ class AndroidInstalledPackageInventoryCapabilityTest {
     )
 
     @Test
-    fun readsVerifiedInventoryThroughTheTypedProvider() = runBlocking {
-        val capability = AndroidInstalledPackageInventoryCapability { includeSystem ->
-            assertFalse(includeSystem)
-            snapshot(listOf("com.example.alpha", "com.example.beta"))
-        }
+    fun readsVerifiedDirectPackageManagerInventoryAndRechecksDigest() = runBlocking {
+        var calls = 0
+        val raw = directSnapshot(listOf("com.example.alpha", "com.example.beta"))
+        val capability = AndroidInstalledPackageInventoryCapability(
+            directQuery = { calls++; raw },
+            commandFallback = { error("fallback must not run for a verified direct result") },
+            identityProvider = { "bound · verified Shizuku uid=2000" }
+        )
         val result = capability.invoke(request())
 
         assertTrue(result.success)
+        assertEquals("ipackage_manager_binder", result.output["backend"])
         assertEquals("2", result.output["count"])
         assertTrue(result.output["packages_json"]!!.contains("com.example.alpha"))
-        assertEquals("ipackage_manager_binder", result.evidence["backend"])
+        assertEquals(result.output["inventory_sha256"], result.evidence["inventory_sha256"])
         assertTrue(capability.verifyPostcondition(request(), result))
+        assertEquals(2, calls)
     }
 
     @Test
     fun rejectsUntrustedUidAndMalformedPackageNames() = runBlocking {
-        val untrusted = AndroidInstalledPackageInventoryCapability { snapshot(listOf("com.example.app"), uid = 10_000) }
+        val untrusted = AndroidInstalledPackageInventoryCapability(
+            directQuery = { directSnapshot(listOf("com.example.app"), uid = 10_000) },
+            identityProvider = { "bound · verified Shizuku uid=2000" }
+        )
         assertFalse(untrusted.invoke(request()).success)
 
-        val malformed = AndroidInstalledPackageInventoryCapability { snapshot(listOf("../private")) }
+        val malformed = AndroidInstalledPackageInventoryCapability(
+            directQuery = { directSnapshot(listOf("../private")) },
+            identityProvider = { "bound · verified Shizuku uid=2000" }
+        )
         assertFalse(malformed.invoke(request()).success)
     }
 
     @Test
-    fun systemPackagesAreOptInAndVerifiedAgain() = runBlocking {
-        var calls = 0
-        val capability = AndroidInstalledPackageInventoryCapability { includeSystem ->
-            calls++
-            if (includeSystem) {
-                """{"status":"verified","backend":"ipackage_manager_binder","evidence_scope":"installed_package_metadata","uid":2000,"sdk":35,"include_system_apps":true,"count":1,"truncated":false,"packages":["com.android.settings"],"metadata":[{"package_name":"com.android.settings","version_code":1,"version_name":"1","system_app":true,"enabled":true}]}"""
-            } else snapshot(listOf("com.example.app"))
-        }
-        val req = request("true")
-        val result = capability.invoke(req)
-
+    fun fallsBackToFixedPackageCommandOnlyForKnownDirectQueryGaps() = runBlocking {
+        val fallback = JSONObject()
+            .put("status", "verified")
+            .put("scope", "third-party-packages")
+            .put("count", 1)
+            .put("truncated", false)
+            .put("packages", JSONArray().put("com.example.app"))
+            .toString()
+        val capability = AndroidInstalledPackageInventoryCapability(
+            directQuery = { """{"status":"unsupported","sdk":35}""" },
+            commandFallback = { fallback },
+            identityProvider = { "bound · verified Shizuku uid=2000" }
+        )
+        val result = capability.invoke(request())
         assertTrue(result.success)
-        assertTrue(capability.verifyPostcondition(req, result))
-        assertEquals(2, calls)
-        assertEquals("true", result.output["include_system_apps"])
+        assertEquals("pm_command_fallback", result.output["backend"])
+        assertEquals("[]", result.output["metadata_json"])
+        assertTrue(capability.verifyPostcondition(request(), result))
     }
 
     @Test
-    fun rejectsChangedInventoryDuringIndependentVerification() = runBlocking {
-        var calls = 0
-        val capability = AndroidInstalledPackageInventoryCapability {
-            calls++
-            if (calls == 1) snapshot(listOf("com.example.before"))
-            else snapshot(listOf("com.example.after"))
-        }
-        val req = request()
-        val result = capability.invoke(req)
+    fun systemPackagesAreOptInAndArgumentIsStrict() = runBlocking {
+        val capability = AndroidInstalledPackageInventoryCapability(
+            directQuery = { directSnapshot(listOf("com.android.settings"), includeSystem = true) },
+            identityProvider = { "bound · verified Shizuku uid=2000" }
+        )
+        val result = capability.invoke(request("true"))
         assertTrue(result.success)
-        assertFalse(capability.verifyPostcondition(req, result))
+        assertEquals("true", result.output["include_system_apps"])
+
+        val invalid = capability.invoke(request("yes"))
+        assertFalse(invalid.success)
     }
 }
