@@ -503,7 +503,9 @@ class ModelManager(
         val now = clock()
         val memory = runCatching { resourceGovernor.currentSnapshot() }.getOrNull()
         val underPressure = memory?.isLowMemory == true ||
-            (memory != null && memory.availableMemoryMb < 384L)
+            (memory != null && memory.availableMemoryMb < 384L) ||
+            memory?.shizukuMemoryPressureLevel == 2 ||
+            (memory?.recentOomKills ?: 0L) > 0L
         val reclaimGraceMs = if (underPressure) PRESSURE_RECLAIM_GRACE_MS else cooldownMs
         val candidates = synchronized(lifecycleLock) {
             cachedByTier.keys.filter { tier ->
