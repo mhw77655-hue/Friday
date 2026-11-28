@@ -89,7 +89,9 @@ object ShizukuMemoryTelemetry {
             psi = psi,
             vmstat = vmstat
         )
+        if (report.totalMb == null || report.availableMb == null) return false
         val previous = latest.get()
+        if (previous != null && capturedAt < previous.capturedAtMs) return false
         val recentOomKills = if (
             previous != null &&
             previous.oomKills != null &&
