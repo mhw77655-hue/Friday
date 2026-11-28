@@ -77,6 +77,7 @@ object ShizukuMemoryTelemetry {
         if (root.optInt("schema", -1) != 1 || root.optString("status") != "observed") return false
         val uid = root.optInt("uid", -1)
         if (uid != 0 && uid != 2000) return false
+        if (root.optInt("sdk", -1) < 23) return false
         val capturedAt = root.optLong("capturedAt", -1L)
         if (capturedAt <= 0L || capturedAt > nowMs + 5_000L || nowMs - capturedAt > MAX_ACCEPTED_AGE_MS) return false
         val meminfo = root.optString("meminfo")
