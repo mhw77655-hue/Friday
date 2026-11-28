@@ -41,10 +41,10 @@ concurrency:
 permissions: {}
 
 jobs:
-  # Concurrency groups are per commit so a fresh candidate never waits behind
-  # a stale run. Cancel older runs for this same PR before launching build work.
+  # The explicit cancellation step also drains older main-branch push runs,
+  # including runs created before the branch-scoped concurrency key existed.
   cancel-stale-runs:
-    name: Cancel obsolete PR validation runs
+    name: Cancel obsolete branch and PR validation runs
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -57,8 +57,12 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
             const pr = context.payload.pull_request;
-            if (!pr) {
-              core.info("No pull request context; nothing to supersede.");
+            const isPush = context.eventName === "push";
+            const branch = context.ref.startsWith("refs/heads/")
+              ? context.ref.slice("refs/heads/".length)
+              : null;
+            if (!pr && (!isPush || !branch)) {
+              core.info("No PR or branch-push context; nothing to supersede.");
               return;
             }
             const response = await github.rest.actions.listWorkflowRuns({
@@ -71,12 +75,14 @@ jobs:
             if (!Number.isSafeInteger(currentRunId)) {
               throw new Error(`Invalid current workflow run ID: ${context.runId}`);
             }
-            const stale = response.data.workflow_runs.filter(run =>
-              run.id < currentRunId &&
-              run.event === "pull_request" &&
-              run.status !== "completed" &&
-              (run.pull_requests || []).some(item => item.number === pr.number)
-            );
+            const stale = response.data.workflow_runs.filter(run => {
+              if (run.id >= currentRunId || run.status === "completed") return false;
+              if (pr) {
+                return run.event === "pull_request" &&
+                  (run.pull_requests || []).some(item => item.number === pr.number);
+              }
+              return run.event === "push" && run.head_branch === branch;
+            });
             for (const run of stale) {
               try {
                 await github.rest.actions.cancelWorkflowRun({
