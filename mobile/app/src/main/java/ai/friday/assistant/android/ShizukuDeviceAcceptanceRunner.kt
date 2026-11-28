@@ -110,7 +110,7 @@ class ShizukuDeviceAcceptanceRunner {
         val serviceEntries = serviceProbe?.optJSONArray("services")
         val packageBinderReachable = serviceEntries != null && (0 until serviceEntries.length()).any { index ->
             val entry = serviceEntries.optJSONObject(index)
-            entry?.optString("name") == "package" && entry.optString("state") == "reachable"
+            entry != null && entry.optString("name") == "package" && entry.optString("state") == "reachable"
         }
         val serviceProbeUid = serviceProbe?.optInt("uid", -1) ?: -1
         val serviceProbeOk = serviceProbe?.optString("evidence_scope") == "binder_reachability_only" &&
