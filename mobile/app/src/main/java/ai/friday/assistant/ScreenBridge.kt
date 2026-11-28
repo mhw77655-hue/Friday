@@ -18,6 +18,9 @@ import org.xmlpull.v1.XmlPullParser
 import rikka.shizuku.Shizuku
 import java.io.StringReader
 
+internal fun isValidShizukuPackageName(packageName: String): Boolean =
+    Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+").matches(packageName)
+
 object ScreenBridge {
     // Binder callbacks publish this reference from a Binder-managed thread;
     // UI and IO callers consume it from different dispatchers.
@@ -377,7 +380,7 @@ object ScreenBridge {
 
     /** Read-only, bounded AppOps mode audit for one validated package identifier. */
     suspend fun queryAppOps(packageName: String): String? = withContext(Dispatchers.IO) {
-        if (!Regex("[A-Za-z][A-Za-z0-9_]*(\\\\.[A-Za-z][A-Za-z0-9_]*)+").matches(packageName)) {
+        if (!isValidShizukuPackageName(packageName)) {
             return@withContext null
         }
         val svc = service ?: return@withContext null
