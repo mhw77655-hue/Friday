@@ -24,6 +24,7 @@ A Binder connection without the expected execution identity is not a usable priv
 - `setDozeWhitelist`: add or remove only Friday's own package from Device Idle whitelist and verify by reading the whitelist back.
 - `isDozeWhitelisted`: read-only, verified query of Friday's current Device Idle whitelist state so acceptance tests can restore the owner's original choice.
 - `launchApp`: launch an installed package through Android's launcher intent and verify that the package owns the resumed/top-resumed activity.
+- `listInstalledPackages`: bounded package-identifier inventory. Third-party packages are the default; system packages require an explicit request. The result remains inside Friday and is excluded from cloud inspection and diagnostic exports.
 
 The app-launch operation accepts a package name, not a command. Package names are validated before use. The service uses an argument-vector ProcessBuilder with fixed executable and argument structure; it does not expose arbitrary shell, scripts, paths or command strings.
 
@@ -69,9 +70,10 @@ At runtime:
 Friday Settings now exposes a one-tap Shizuku acceptance sequence. It:
 1. waits for a verified shell/root UserService identity;
 2. requests a bounded diagnostics snapshot and checks that its UID matches the identity probe;
-3. reads the existing Friday Doze-whitelist state;
-4. tests add and remove with read-back verification, then restores the original state even if an intermediate check fails;
-5. launches Android Settings and verifies the resumed activity.
+3. reads a local package inventory and verifies Friday is present without exporting package identifiers;
+4. reads the existing Friday Doze-whitelist state;
+5. tests add and remove with read-back verification, then restores the original state even if an intermediate check fails;
+6. launches Android Settings and verifies the resumed activity.
 
 Each result is recorded as a privacy-filtered action event so the owner can upload it through the GitHub device-report channel. The runner does not execute arbitrary shell commands and does not change the owner's final Doze setting.
 
