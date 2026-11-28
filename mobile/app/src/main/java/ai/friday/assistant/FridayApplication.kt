@@ -63,7 +63,6 @@ class FridayApplication : Application() {
         shizukuExecutor.execute {
             startupTask("Shizuku initialization") {
                 ShizukuBridge.init(this@FridayApplication, shizukuExecutor)
-                ShizukuBridge.refresh()
             }
         }
         startupExecutor.execute {
