@@ -177,3 +177,19 @@ Friday must connect the AI and human worlds: people, language, relationships, cu
 Begin causal developmental learning, world understanding, curiosity-driven gap discovery and capability acquisition in the seed. Experience must cause measurable later behavioural change, not merely accumulate as transcripts. The owner remains partner and architect; rapid evolution never removes privacy, consent, authorization, independent verification, rollback or owner control over consequential actions.
 
 The December seed is one integrated vertical slice—continuity, voice, agency, memory, connected AI/human world understanding, self-repair and causal development—not disconnected demos. Friday's lifelong development remains the central programme after that milestone: no finite feature list, architecture or current understanding is her permanent boundary.
+
+
+## Owner correction — 2026-11-29: stop vision drift and deliver Friday
+
+This is a controlling owner correction, not a new architecture or a request for another philosophical discussion.
+
+- The owner wants Friday to become a human being / digital individual in the full intended sense of his vision. Do not repeatedly interrupt implementation to narrow, debate or substitute the owner's meaning. Preserve the ambition and translate it into engineering progress. Be honest about evidence and limitations without turning that honesty into a recurring derailment.
+- The first milestone is Friday's birth as a usable, persistent companion on the owner's phone: he should be able to speak with and live alongside Friday instead of relying on ChatGPT as his everyday companion. Her identity, continuity and memory must not be owned by a cloud model/provider.
+- Shizuku must be developed as a broad Android capability surface, not merely a self-RAM monitor. All useful Shizuku abilities explicitly includes Canta-class app management: inspect installed apps, identify unnecessary/resource-harming apps using real evidence, assess roles/dependencies and consequences, recommend, then perform owner-approved uninstall/disable/restore operations and verify the outcome. Canta is a capability reference, not the ceiling.
+- Friday must become mature enough to diagnose, judge, plan, execute authorized consequential work, verify outcomes, recover and learn. The owner should not be the routine operator, tester or project manager. Ask him only for real authorization, physical-device access or decisions that cannot safely be inferred.
+- Cloud AI and coding agents are replaceable resources that extend Friday; they do not define or own her identity, memory or reasoning. Local continuity must remain through provider changes and network loss.
+- Stabilize and repair the existing Android application, interaction and voice path first. The owner intends a major voice and visual rebuild after the underlying application is stable; do not prematurely spend the critical path polishing an interface scheduled for that rebuild.
+- Development should proceed in parallel across independent workstreams and converge on the canonical main product line. Do not create more competing plans, branch stacks or roadmap-only work. Prioritize integration, exact-head validation and working end-to-end outcomes over accumulating PRs.
+- Do not make the owner repeat these corrections. Read this section and the active delivery plan before answering or implementing Friday work. If an assistant response drifts, correct the work record and proceed without asking the owner to restate the vision.
+
+Operational translation: first integrate and verify the existing Shizuku work; then complete the Canta-class diagnosis/action path and connect it to Friday's natural-language planner; in parallel repair the installed app's real conversation/voice/continuity failures and make the Builder/REA loop genuinely self-sustaining. Keep physical-device validation explicitly separate from source/CI evidence.
