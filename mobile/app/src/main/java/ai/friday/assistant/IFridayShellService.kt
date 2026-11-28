@@ -18,6 +18,7 @@ interface IFridayShellService : IInterface {
     fun launchApp(packageName: String): String
     fun isPackageForeground(packageName: String): Boolean
     fun listInstalledPackages(includeSystemApps: Boolean): String
+    fun probeSystemServices(): String
     fun beginApkInstall(expectedSize: Long, expectedSha256: String): String
     fun writeApkInstallChunk(transferId: String, offset: Long, chunk: ByteArray): String
     fun commitApkInstall(transferId: String): String
@@ -75,6 +76,13 @@ interface IFridayShellService : IInterface {
                 TRANSACTION_LIST_INSTALLED_PACKAGES -> {
                     data.enforceInterface(DESCRIPTOR)
                     val result = listInstalledPackages(data.readInt() != 0)
+                    reply?.writeNoException()
+                    reply?.writeString(result)
+                    return true
+                }
+                TRANSACTION_PROBE_SYSTEM_SERVICES -> {
+                    data.enforceInterface(DESCRIPTOR)
+                    val result = probeSystemServices()
                     reply?.writeNoException()
                     reply?.writeString(result)
                     return true
@@ -143,6 +151,7 @@ interface IFridayShellService : IInterface {
             const val TRANSACTION_LAUNCH_APP = IBinder.FIRST_CALL_TRANSACTION + 4
             const val TRANSACTION_IS_PACKAGE_FOREGROUND = IBinder.FIRST_CALL_TRANSACTION + 10
             const val TRANSACTION_LIST_INSTALLED_PACKAGES = IBinder.FIRST_CALL_TRANSACTION + 11
+            const val TRANSACTION_PROBE_SYSTEM_SERVICES = IBinder.FIRST_CALL_TRANSACTION + 12
             const val TRANSACTION_DOZE_WHITELIST_STATE = IBinder.FIRST_CALL_TRANSACTION + 5
             const val TRANSACTION_BEGIN_APK_INSTALL = IBinder.FIRST_CALL_TRANSACTION + 6
             const val TRANSACTION_WRITE_APK_CHUNK = IBinder.FIRST_CALL_TRANSACTION + 7
@@ -233,6 +242,21 @@ interface IFridayShellService : IInterface {
                 reply.recycle()
             }
         }
+        override fun probeSystemServices(): String {
+            val data = Parcel.obtain()
+            val reply = Parcel.obtain()
+            return try {
+                data.writeInterfaceToken(Stub.DESCRIPTOR)
+                val handled = remote.transact(Stub.TRANSACTION_PROBE_SYSTEM_SERVICES, data, reply, 0)
+                if (!handled) return """{"status":"unsupported","evidence_scope":"binder_reachability_only","services":[]}"""
+                reply.readException()
+                reply.readString() ?: """{"status":"unverified","evidence_scope":"binder_reachability_only","services":[]}"""
+            } finally {
+                data.recycle()
+                reply.recycle()
+            }
+        }
+
         override fun isPackageForeground(packageName: String): Boolean {
             val data = Parcel.obtain()
             val reply = Parcel.obtain()
