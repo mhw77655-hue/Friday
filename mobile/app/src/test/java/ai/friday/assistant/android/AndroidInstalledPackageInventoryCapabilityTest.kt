@@ -72,13 +72,13 @@ class AndroidInstalledPackageInventoryCapabilityTest {
     fun rejectsUntrustedUidAndMalformedPackageNames() = runBlocking {
         val untrusted = AndroidInstalledPackageInventoryCapability(
             directQuery = { directSnapshot(listOf("com.example.app"), uid = 10_000) },
-            identityProvider = { "bound · verified Shizuku uid=2000" }
+            identityProvider = { "uid=2000;pid=123;started_at=100;instance=test" }
         )
         assertFalse(untrusted.invoke(request()).success)
 
         val malformed = AndroidInstalledPackageInventoryCapability(
             directQuery = { directSnapshot(listOf("../private")) },
-            identityProvider = { "bound · verified Shizuku uid=2000" }
+            identityProvider = { "uid=2000;pid=123;started_at=100;instance=test" }
         )
         assertFalse(malformed.invoke(request()).success)
     }
@@ -95,7 +95,7 @@ class AndroidInstalledPackageInventoryCapabilityTest {
         val capability = AndroidInstalledPackageInventoryCapability(
             directQuery = { """{"status":"unsupported","sdk":35}""" },
             commandFallback = { fallback },
-            identityProvider = { "bound · verified Shizuku uid=2000" }
+            identityProvider = { "uid=2000;pid=123;started_at=100;instance=test" }
         )
         val result = capability.invoke(request())
         assertTrue(result.success)
@@ -108,7 +108,7 @@ class AndroidInstalledPackageInventoryCapabilityTest {
     fun systemPackagesAreOptInAndArgumentIsStrict() = runBlocking {
         val capability = AndroidInstalledPackageInventoryCapability(
             directQuery = { directSnapshot(listOf("com.android.settings"), includeSystem = true) },
-            identityProvider = { "bound · verified Shizuku uid=2000" }
+            identityProvider = { "uid=2000;pid=123;started_at=100;instance=test" }
         )
         val result = capability.invoke(request("true"))
         assertTrue(result.success)
