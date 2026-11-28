@@ -331,7 +331,7 @@ class FridayShellService : IFridayShellService.Stub() {
                 slice.javaClass.getMethod("getList").invoke(slice) as? List<*>
                     ?: return packageMetadataFailureJson("unverified", uid, sdk, "package-list-slice-unreadable")
             }
-            val records = rawPackages.mapNotNull { item ->
+            val records = rawPackages.asSequence().mapNotNull { item ->
                 val info = item as? PackageInfo ?: return@mapNotNull null
                 val appInfo = info.applicationInfo ?: return@mapNotNull null
                 val packageName = info.packageName ?: return@mapNotNull null
@@ -346,7 +346,7 @@ class FridayShellService : IFridayShellService.Stub() {
                     systemApp = systemApp,
                     enabled = appInfo.enabled
                 )
-            }
+            }.take(MAX_PACKAGE_COUNT + 1).toList()
             buildInstalledPackageMetadataJson(
                 uid = uid,
                 sdk = sdk,
