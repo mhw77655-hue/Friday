@@ -73,7 +73,8 @@ internal fun buildInstalledPackageMetadataJson(
     packages: List<InstalledPackageMetadata>,
     truncated: Boolean
 ): String {
-    val valid = packages
+    val trustedUid = uid == 0 || uid == 2000
+    val valid = if (!trustedUid) emptyList() else packages
         .filter { it.packageName.matches(Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")) }
         .filter { includeSystemApps || !it.systemApp }
         .distinctBy { it.packageName }
@@ -359,6 +360,8 @@ class FridayShellService : IFridayShellService.Stub() {
         } catch (failure: SecurityException) {
             packageMetadataFailureJson("permission_denied", uid, sdk, failure.javaClass.simpleName)
         } catch (failure: NoSuchMethodException) {
+            packageMetadataFailureJson("unsupported", uid, sdk, failure.javaClass.simpleName)
+        } catch (failure: ClassNotFoundException) {
             packageMetadataFailureJson("unsupported", uid, sdk, failure.javaClass.simpleName)
         } catch (failure: Exception) {
             packageMetadataFailureJson("failed", uid, sdk, failure.javaClass.simpleName)
