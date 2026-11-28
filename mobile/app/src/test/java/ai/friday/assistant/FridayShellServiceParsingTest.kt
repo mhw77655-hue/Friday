@@ -34,6 +34,36 @@ com.android.systemui""", "ai.friday.assistant"))
         assertFalse(outputContainsExactToken("xai.friday.assistant", "ai.friday.assistant"))
     }
     @Test
+    fun `system service probe is fixed allowlisted and reports reachability only`() {
+        val observations = SHIZUKU_SYSTEM_SERVICE_ALLOWLIST.associateWith { "missing" }.toMutableMap()
+        observations["package"] = "reachable"
+        observations["user"] = "unavailable"
+        observations["untrusted.service"] = "reachable"
+
+        val snapshot = org.json.JSONObject(buildSystemServiceProbeJson(2000, 35, observations))
+        val services = snapshot.getJSONArray("services")
+        assertEquals("observed", snapshot.getString("status"))
+        assertEquals("binder_reachability_only", snapshot.getString("evidence_scope"))
+        assertEquals(12, services.length())
+        assertEquals(0, snapshot.getInt("probe_error_count"))
+
+        val states = (0 until services.length()).associate { index ->
+            val item = services.getJSONObject(index)
+            item.getString("name") to item.getString("state")
+        }
+        assertEquals("reachable", states["package"])
+        assertEquals("unavailable", states["user"])
+        assertFalse(states.containsKey("untrusted.service"))
+    }
+
+    @Test
+    fun `system service probe rejects an untrusted execution uid`() {
+        val snapshot = org.json.JSONObject(buildSystemServiceProbeJson(10_000, 35, emptyMap()))
+        assertEquals("rejected", snapshot.getString("status"))
+        assertEquals("binder_reachability_only", snapshot.getString("evidence_scope"))
+    }
+
+    @Test
     fun `installed package inventory accepts only valid package identifiers`() {
         val output = """
             package:com.example.alpha
