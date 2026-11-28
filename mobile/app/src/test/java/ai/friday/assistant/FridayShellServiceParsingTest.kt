@@ -64,6 +64,47 @@ com.android.systemui""", "ai.friday.assistant"))
     }
 
     @Test
+    fun `direct package metadata is bounded deduplicated and system-filtered`() {
+        val records = listOf(
+            InstalledPackageMetadata("com.example.user", 7L, "7.0", false, true),
+            InstalledPackageMetadata("com.android.settings", 12L, "12", true, true),
+            InstalledPackageMetadata("com.example.user", 7L, "7.0", false, true),
+            InstalledPackageMetadata("../invalid", 1L, "bad", false, true)
+        )
+
+        val thirdParty = org.json.JSONObject(
+            buildInstalledPackageMetadataJson(2000, 35, false, records, truncated = false)
+        )
+        assertEquals("verified", thirdParty.getString("status"))
+        assertEquals("ipackage_manager_binder", thirdParty.getString("backend"))
+        assertEquals("installed_package_metadata", thirdParty.getString("evidence_scope"))
+        assertEquals(1, thirdParty.getInt("count"))
+        assertEquals("com.example.user", thirdParty.getJSONArray("packages").getString(0))
+        assertFalse(thirdParty.getJSONArray("metadata").getJSONObject(0).getBoolean("system_app"))
+
+        val allPackages = org.json.JSONObject(
+            buildInstalledPackageMetadataJson(2000, 35, true, records, truncated = false)
+        )
+        assertEquals(2, allPackages.getInt("count"))
+        assertEquals("com.android.settings", allPackages.getJSONArray("packages").getString(0))
+    }
+
+    @Test
+    fun `direct package metadata rejects untrusted execution identity`() {
+        val result = org.json.JSONObject(
+            buildInstalledPackageMetadataJson(
+                uid = 10_000,
+                sdk = 35,
+                includeSystemApps = true,
+                packages = listOf(InstalledPackageMetadata("com.example.app", 1L, "1", false, true)),
+                truncated = false
+            )
+        )
+        assertEquals("rejected", result.getString("status"))
+        assertEquals(0, result.getInt("count"))
+    }
+
+    @Test
     fun `installed package inventory accepts only valid package identifiers`() {
         val output = """
             package:com.example.alpha
