@@ -87,7 +87,8 @@ object ShizukuMemoryTelemetry {
         val report = PhoneMemoryPressureAnalyzer.analyze(
             meminfo = meminfo,
             psi = psi,
-            vmstat = vmstat
+            vmstat = vmstat,
+            memoryProcesses = ""
         )
         if (report.totalMb == null || report.availableMb == null) return false
         val previous = latest.get()
