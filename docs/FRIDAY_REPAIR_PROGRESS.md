@@ -833,3 +833,16 @@ The repository and GitHub side are accessible here. The live phone side is **not
 7. Build and verify the next signed APK; request physical-device participation only for the named handset acceptance tests that CI cannot prove.
 
 Evidence boundary: the phone is not treated as newly inspected or updated. CI/emulator results are not physical-device results.
+
+
+### Additional review finding — PR #219 approval provenance
+
+- Reviewed the actual #219 implementation and tests against Issue #217.
+- The exact target binding and replay protection are present in the queue primitive, but the current API accepts `decidedBy: String`; `consumeApproved` treats any nonblank value other than `system` as an owner decision. The tests directly pass the literal `"owner"`. This does not independently establish that a real owner interaction occurred or that the model/task caller cannot mint that value.
+- Posted this specific review concern on [PR #219](https://github.com/mhw77655-hue/Friday/pull/219). Before package mutations use this primitive, approval provenance must come from a trusted owner interaction/decision receipt, with a negative test proving a model-side request cannot mint owner authorization.
+- #219 also does not yet wire `consumeApproved` into `CapabilityInvoker` or implement the package mutation and fresh-state verification path. Keep Canta-class operations disabled until that full path exists.
+
+### Mainline validation after harness correction
+
+- Commit `07c0b3aee22aa9a541b83cf84e6797dde591b4cc` triggered build run [#4105](https://github.com/mhw77655-hue/Friday/actions/runs/46203612385).
+- At the time of this update, the run is still in progress: debug APK/harness, six JVM shards, disposable Android instrumentation and source audit have not all completed. Do not infer a pass from queued/running jobs.
