@@ -106,10 +106,30 @@ class ModelManagerLifecycleTest {
     }
 
     @Test
+    fun `severe Shizuku PSI reclaims idle resident LLM after the safety grace`() = runBlocking {
+        val backend = FakeModelBackend()
+        val pressure = object : ResourceSnapshot by ResourceSnapshot.alwaysHealthy() {
+            override val shizukuMemoryPressureLevel: Int = 2
+        }
+        val m = manager(
+            backend,
+            governor = ResourceGovernor(snapshotProvider = { pressure })
+        )
+        val resident = m.request(OrganRole.RESIDENT, task = "resident-shizuku-pressure", modelId = "resident-model")
+        now = ModelManager.PRESSURE_RECLAIM_GRACE_MS - 1
+        m.runCooldownSweep()
+        assertTrue("resident model remains during the safety grace", backend.isLoaded(resident))
+        now = ModelManager.PRESSURE_RECLAIM_GRACE_MS
+        m.runCooldownSweep()
+        assertFalse("severe Shizuku PSI allows idle resident LLM reclamation", backend.isLoaded(resident))
+        assertEquals(1, backend.unloadCount)
+    }
+
+    @Test
     fun `memory pressure never reclaims a model during active generation`() = runBlocking {
         val backend = FakeModelBackend(generateLatencyMs = 250L)
         val pressure = object : ResourceSnapshot by ResourceSnapshot.alwaysHealthy() {
-            override val isLowMemory: Boolean = true
+            override val shizukuMemoryPressureLevel: Int = 2
         }
         val m = manager(
             backend,
