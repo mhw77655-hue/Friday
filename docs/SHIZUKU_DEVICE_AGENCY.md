@@ -26,6 +26,7 @@ A Binder connection without the expected execution identity is not a usable priv
 - `launchApp`: launch an installed package through Android's launcher intent and verify that the package owns the resumed/top-resumed activity.
 - `listInstalledPackages`: bounded package-identifier inventory. Third-party packages are the default; system packages require an explicit request. The result remains inside Friday and is excluded from cloud inspection and diagnostic exports.
 - `probeSystemServices`: fixed allowlist inventory of Android system-service Binder reachability (package, activity, user, appops, device-idle, power, window, audio, connectivity, battery stats, thermal and display). It reports only `reachable`, `missing`, `unavailable` or `probe_error`; it does not claim that any particular transaction is permitted.
+- `queryInstalledPackageMetadata`: read-only `IPackageManager.getInstalledPackages` call through the framework Binder. Runtime method resolution supports the `int` and `long` flags signatures, returns bounded package/version/system/enabled metadata, and reports permission denial separately. The compile-only hidden API stub is never packaged; the real framework interface is resolved in the UserService process.
 
 The app-launch operation accepts a package name, not a command. Package names are validated before use. The service uses an argument-vector ProcessBuilder with fixed executable and argument structure; it does not expose arbitrary shell, scripts, paths or command strings.
 
@@ -73,9 +74,10 @@ Friday Settings now exposes a one-tap Shizuku acceptance sequence. It:
 2. requests a bounded diagnostics snapshot and checks that its UID matches the identity probe;
 3. reads a local package inventory and verifies Friday is present without exporting package identifiers;
 4. probes the fixed system-service Binder allowlist and verifies the package-manager Binder is reachable under the same UID (reachability is not permission proof);
-5. reads the existing Friday Doze-whitelist state;
-6. tests add and remove with read-back verification, then restores the original state even if an intermediate check fails;
-7. launches Android Settings and verifies the resumed activity.
+5. calls typed `IPackageManager.getInstalledPackages`, verifies Friday appears, and records the actual operation-level permission outcome without exporting package identifiers;
+6. reads the existing Friday Doze-whitelist state;
+7. tests add and remove with read-back verification, then restores the original state even if an intermediate check fails;
+8. launches Android Settings and verifies the resumed activity.
 
 Each result is recorded as a privacy-filtered action event so the owner can upload it through the GitHub device-report channel. The runner does not execute arbitrary shell commands and does not change the owner's final Doze setting.
 
@@ -106,4 +108,4 @@ The Binder marshalling contract has an Android instrumentation test. This proves
 
 The Shizuku UserService now performs a read-only `ServiceManager.getService` lookup over a fixed service-name allowlist. This is intentionally a discovery probe, not yet a typed `IPackageManager` / `IActivityManager` implementation. The result distinguishes a reachable Binder from a missing service, a non-live Binder, or a probe error, and carries the remote UID and SDK.
 
-The evidence scope is always `binder_reachability_only`. A reachable service does not prove that shell UID 2000 or root UID 0 may call a particular method. Each future adapter must still invoke a typed, read-only operation, classify permission/transaction failures, bound its output, and verify the returned data. The next implementation increment is a version-adapted Package Manager query using upstream-compatible hidden-API stubs in the UserService process; command parsing remains a compatibility fallback only.
+The evidence scope is always `binder_reachability_only`. A reachable service does not prove that shell UID 2000 or root UID 0 may call a particular method. Each future adapter must still invoke a typed, read-only operation, classify permission/transaction failures, bound its output, and verify the returned data. The first typed Package Manager query is now implemented using a compile-only `IPackageManager` stub and runtime framework interface inside the UserService. It resolves the installed-package query signature at runtime (`int` or `long` flags) and classifies permission denial separately. The existing fixed-command inventory remains an explicit compatibility fallback. Further work must add equivalent typed adapters for Activity Manager, User Manager, AppOps, Power and Device Idle, each with its own permission and postcondition evidence.
