@@ -17,6 +17,24 @@ import java.io.RandomAccessFile
 import java.io.FileInputStream
 import java.util.concurrent.ConcurrentHashMap
 
+internal data class AppOpMode(val operation: String, val mode: String)
+
+internal fun parseAppOpsModes(output: String, limit: Int = 256): List<AppOpMode> {
+    require(limit in 1..1_000)
+    val linePattern = Regex("^(?:Uid mode:\\s*)?([A-Za-z][A-Za-z0-9_()]*):\\s*([A-Za-z_-]+)(?:\\s*;.*)?$")
+    return output.lineSequence()
+        .mapNotNull { line ->
+            val match = line.trim().let(linePattern::matchEntire) ?: return@mapNotNull null
+            val operation = match.groupValues[1]
+            val mode = match.groupValues[2].lowercase()
+            if (operation.isBlank() || mode.isBlank()) null else AppOpMode(operation, mode)
+        }
+        .distinctBy { it.operation }
+        .sortedBy { it.operation }
+        .take(limit)
+        .toList()
+}
+
 internal fun parseInstalledPackageList(output: String, limit: Int = 1_000): List<String> {
     require(limit in 1..5_000)
     val packagePattern = Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")
@@ -271,6 +289,78 @@ class FridayShellService : IFridayShellService.Stub() {
             .put("count", packages.size)
             .put("truncated", parsedCount > packages.size || output.length >= MAX_COMMAND_OUTPUT_CHARS)
             .put("packages", org.json.JSONArray(packages))
+            .toString()
+    }
+
+    /**
+     * Read-only AppOps audit for one explicitly requested package. Only the
+     * fixed appops get verb is exposed; timing details and raw shell output are
+     * discarded before crossing the Binder boundary.
+     */
+    override fun queryAppOps(packageName: String): String {
+        val uid = Process.myUid()
+        val sdk = Build.VERSION.SDK_INT
+        if (!PACKAGE_NAME.matches(packageName)) {
+            return JSONObject()
+                .put("schema", 1)
+                .put("status", "rejected")
+                .put("backend", "appops_command")
+                .put("evidence_scope", "package_appops_modes")
+                .put("uid", uid)
+                .put("sdk", sdk)
+                .put("reason", "invalid-package-name")
+                .put("package", packageName.take(128))
+                .put("ops", org.json.JSONArray())
+                .toString()
+        }
+        if (uid != 0 && uid != 2000) {
+            return JSONObject()
+                .put("schema", 1)
+                .put("status", "rejected")
+                .put("backend", "appops_command")
+                .put("evidence_scope", "package_appops_modes")
+                .put("uid", uid)
+                .put("sdk", sdk)
+                .put("reason", "untrusted-user-service-uid")
+                .put("package", packageName)
+                .put("ops", org.json.JSONArray())
+                .toString()
+        }
+        val output = runFixed("appops", "get", packageName)
+        if (output.startsWith("unavailable:") || output == "timeout" ||
+            output.contains("Error:", ignoreCase = true) ||
+            output.contains("Unknown package", ignoreCase = true) ||
+            output.contains("unknown command", ignoreCase = true)
+        ) {
+            return JSONObject()
+                .put("schema", 1)
+                .put("status", "unavailable")
+                .put("backend", "appops_command")
+                .put("evidence_scope", "package_appops_modes")
+                .put("uid", uid)
+                .put("sdk", sdk)
+                .put("reason", output.take(120))
+                .put("package", packageName)
+                .put("ops", org.json.JSONArray())
+                .toString()
+        }
+        val parsed = parseAppOpsModes(output, MAX_APP_OP_COUNT + 1)
+        val bounded = parsed.take(MAX_APP_OP_COUNT)
+        val ops = org.json.JSONArray()
+        bounded.forEach { item ->
+            ops.put(JSONObject().put("operation", item.operation).put("mode", item.mode))
+        }
+        return JSONObject()
+            .put("schema", 1)
+            .put("status", "verified")
+            .put("backend", "appops_command")
+            .put("evidence_scope", "package_appops_modes")
+            .put("uid", uid)
+            .put("sdk", sdk)
+            .put("package", packageName)
+            .put("count", bounded.size)
+            .put("truncated", parsed.size > MAX_APP_OP_COUNT || output.length >= MAX_COMMAND_OUTPUT_CHARS)
+            .put("ops", ops)
             .toString()
     }
 
@@ -596,6 +686,7 @@ class FridayShellService : IFridayShellService.Stub() {
         const val MAX_APK_BYTES = 200L * 1024L * 1024L
         const val MAX_ACTIVE_TRANSFERS = 1
         const val MAX_PACKAGE_COUNT = 1_000
+        const val MAX_APP_OP_COUNT = 256
         const val MAX_COMMAND_OUTPUT_CHARS = 12_000
         const val MAX_CHUNK_BYTES = 128 * 1024
         const val INSTALL_TIMEOUT_SECONDS = 180L
