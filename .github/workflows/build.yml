@@ -32,11 +32,10 @@ on:
   workflow_dispatch:
 
 concurrency:
-  # Only the newest commit for a PR is a valid release candidate. Cancel
-  # obsolete candidates so a slow stale test run cannot block its repair.
-  # A per-commit group lets the newest run start immediately. The first job
-  # explicitly cancels older runs for the same PR before expensive validation.
-  group: friday-build-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ github.sha }}
+  # One group per PR or branch: a newer commit supersedes the stale validation
+  # for that same PR/branch instead of allowing every push to queue a full build.
+  # PRs remain isolated from main and from one another.
+  group: friday-build-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions: {}
