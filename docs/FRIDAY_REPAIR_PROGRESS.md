@@ -790,3 +790,46 @@ The repository and GitHub side are accessible here. The live phone side is **not
 - Model-free project-continuity responses now take precedence over generic learned word associations, preventing the local response path from presenting loose feature links as conversation memories.
 - CI exposed and the source/test suite was repaired for a missing task-capsule compiler import, a GitHub comment JSON assertion, a model-free continuity branch-order defect, and the wall-clock allowlist entry for the cloud task worker's security timestamps.
 - Validation for the latest commits is queued in GitHub Actions; no green build or new APK is claimed yet. The live handset is enrolled but currently disconnected, so no fresh device snapshot has been observed in this session.
+
+## 20. 2026-11-29 — exact-head CI reconciliation and shared harness repair
+
+### Live PR state (refreshed from GitHub)
+
+- #205 is merged at `93c99219eff9f9e0bb0561a51d402154cd46d8a1`.
+- #215 is merged at `0144595964fe608c64d763c7a625ca0a33a2d249`.
+- #206 remains open/draft at head `cc1c110e48d269943abe46c27da17dd54d4430eb`.
+- #218 remains open/ready-for-review at head `51c60cbc7250f944744e8861a28b0803eb891a97`.
+- #219 remains open/ready-for-review at head `b51784286b41cdb4eb41ef69fda2768fa204bbe7`.
+
+### Exact-head validation findings
+
+- Latest checked runs #4102 (#206), #4100 (#218) and #4103 (#219) all failed the overall build job. Their disposable Android instrumentation, six JVM shards, aggregate JVM evidence and whole-repository source audit passed.
+- All three failures share one Python harness failure: `BuildWorkflowContractTests.test_obsolete_pull_request_validation_is_cancelled_by_new_commits` expected the concurrency group to append `${{ github.sha }}`. The current workflow intentionally uses a stable PR/branch group plus `cancel-in-progress: true` and an explicit stale-run cancellation step. Adding the SHA would create a different group for each commit and defeat same-PR cancellation. The test expectation was stale; this is not evidence of an Android/Shizuku implementation failure.
+- The latest #206 run's emulator/instrumented job passed. The earlier Binder-buffer exhaustion remains a historical failure signal, but was not reproduced in this latest run. Its precise cause remains unproven; keep the production-path test intact and continue observing.
+- The debug APK compiled and the disposable phone tests passed, but the harness gate failed, so no verified debug APK was promoted and no release is authorized.
+
+### Repair committed to main
+
+- Corrected `tools/friday-builder/test_build_workflow_contract.py` in commit `07c0b3aee22aa9a541b83cf84e6797dde591b4cc`.
+- The regression test now asserts the stable per-PR/branch concurrency group, `cancel-in-progress: true`, and the explicit cancellation logic. It no longer requires the contradictory per-commit SHA suffix.
+- This repair changes the test to match the intended workflow semantics; it does not weaken a production safety or release gate.
+- Exact-main CI after this commit is required before calling the shared harness repaired. The PRs must also be revalidated against the updated main merge base.
+
+### Current implementation boundaries
+
+- #218 is still only memory-pressure telemetry and model admission support. It is not the requested per-application RAM/CPU/battery/background-behaviour diagnosis.
+- #219 introduces exact-target, single-use approval consumption in `LocalApprovalQueue`. The capability execution path still needs to consume that approval immediately before a package mutation, then independently verify the resulting package/user state. Do not describe the approval primitive as a complete Canta-class action system.
+- #206's production-path experience-transfer proof remains unverified until its exact-head run passes after the shared harness repair and the experiment's causal assertions are reviewed.
+- The installed baseline remains owner-reported Friday 1.0.747. No new signed APK or physical-device Shizuku acceptance is established by these CI runs.
+
+### Next execution order
+
+1. Verify the new main commit's exact-head CI and confirm the harness test is green.
+2. Re-run/refresh #206, #218 and #219 against the corrected mainline; inspect any remaining failures independently.
+3. Review #219's immutable approval binding and atomic persistence semantics, then wire it into the typed package-operation invoker before any destructive package capability is enabled.
+4. Integrate #218 only after exact-head CI passes; keep memory-pressure admission separate from per-app resource attribution.
+5. Implement per-app resource/behaviour evidence and the Canta-class package lifecycle as separate typed operations with preflight, owner approval, one-shot consumption, postcondition verification and recoverable action receipts.
+6. Complete the production conversation/memory path and the REA–Builder self-repair loop without requiring routine owner-side repository work.
+7. Build and verify the next signed APK; request physical-device participation only for the named handset acceptance tests that CI cannot prove.
+
+Evidence boundary: the phone is not treated as newly inspected or updated. CI/emulator results are not physical-device results.
