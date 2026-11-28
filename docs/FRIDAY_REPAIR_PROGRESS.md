@@ -846,3 +846,27 @@ Evidence boundary: the phone is not treated as newly inspected or updated. CI/em
 
 - Commit `07c0b3aee22aa9a541b83cf84e6797dde591b4cc` triggered build run [#4105](https://github.com/mhw77655-hue/Friday/actions/runs/46203612385).
 - At the time of this update, the run is still in progress: debug APK/harness, six JVM shards, disposable Android instrumentation and source audit have not all completed. Do not infer a pass from queued/running jobs.
+
+
+## 21. 2026-11-29 — approval provenance deep audit and CI recheck
+
+### Mainline build status
+- Rechecked build run [#4105](https://github.com/mhw77655-hue/Friday/actions/runs/46203612385): still reports `in_progress`, with the latest GitHub run update timestamp unchanged at `2026-11-28T23:56:28Z`.
+- Whole-repository source audit, aggregate JVM evidence and all six JVM shards are complete and successful. The disposable Android phone twin and debug-APK jobs remain in progress. No complete green run, promoted APK, signed release or physical-device acceptance is claimed.
+- This unusually stale in-progress state needs investigation (runner/job cancellation/timeout or stalled job) before treating the pipeline as healthy.
+
+### Approval authorization audit — expanded finding
+- Inspected the live mainline files `OwnerBiometricBinder.kt`, `BiometricAuthResult.kt`, `PlatformBiometricPromptResultMapper.kt`, `AndroidOwnerBindingPort.kt`, `ApprovalGate.kt`, `TaskExecutor.kt`, and `ApprovalsScreen.kt`.
+- The existing owner-biometric chain is NOT yet a non-forgeable authorization receipt for destructive operations. `BiometricAuthResult.Success` is a publicly constructible data class, and `OwnerBiometricBinder.bind(result)` accepts any instance. The mapper is a public helper; its own source documentation says it is referenced at compile time only by JVM test harnesses and does not establish a production UI callback path. Therefore the model's comments about a real platform callback are not enforced by the API boundary.
+- `AndroidOwnerBindingPort` encrypts the owner record at rest with Android Keystore AES-GCM, but its key generation does not set per-use user authentication. Encryption at rest does not prove a fresh owner interaction for each destructive approval.
+- `ApprovalsScreen.kt` currently renders pending approval rows only; it contains no approve/deny controls or platform authentication flow. The `ApprovalGate` comment says requests are routed for explicit human confirmation, but this screen does not implement that confirmation interaction.
+- Posted expanded review comment [#7247795603](https://github.com/mhw77655-hue/Friday/pull/219) on PR #219. This supplements the earlier provenance finding. Do not treat a caller-supplied `decidedBy` string or constructible `BiometricAuthResult.Success` as owner authorization.
+- Required design before package mutations: a short-lived, exact-target decision receipt backed by an Android Keystore signing/MAC operation that requires a fresh platform authentication, with the package/profile/operation/side effects shown in the same confirmation flow. The queue must verify the receipt and consume it once. Model/task execution must not be able to fabricate the receipt or call a string-based owner approval API. Add negative tests for fabricated success, model-side approval, stale/replayed receipts, target substitution and cancellation.
+- No package mutation capability is enabled by this work. #219 remains an approval-queue primitive only, not Canta-class package management.
+
+### Next execution
+1. Diagnose why run #4105 remains in progress with a stale update timestamp; recover/re-run only after inspecting the active job state.
+2. Revalidate #206, #218 and #219 against the corrected mainline, rather than relying on the previous failed exact-head runs.
+3. Implement the biometric-confirmed exact-target receipt and actual ApprovalsScreen interaction as one security boundary; do not ship an API that accepts caller-authored owner identity.
+4. Only then wire the approval consumer into typed package operations, followed by fresh Package Manager verification, durable action receipts and rollback.
+5. Keep the installed Friday 1.0.747 baseline and physical phone status unchanged until a verified signed artifact and explicit device acceptance are available.
