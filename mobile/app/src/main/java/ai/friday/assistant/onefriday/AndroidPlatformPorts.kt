@@ -75,6 +75,13 @@ class AndroidPlatformPorts(
         check(appLaunchResult is ai.friday.assistant.cognitive.capability.CapabilityRegistry.RegisterResult.Ok) {
             "Android app-launch capability registration failed: $appLaunchResult"
         }
+
+        val packageInventoryResult = fabric.register(
+            ai.friday.assistant.android.AndroidInstalledPackageInventoryCapability()
+        )
+        check(packageInventoryResult is ai.friday.assistant.cognitive.capability.CapabilityRegistry.RegisterResult.Ok) {
+            "Android package-inventory capability registration failed: $packageInventoryResult"
+        }
     }
 
     override fun modelScope(): CoroutineScope = scope
