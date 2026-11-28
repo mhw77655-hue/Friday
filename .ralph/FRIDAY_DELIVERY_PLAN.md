@@ -746,3 +746,40 @@ The next product work should establish and prove the foundations already require
 - Verify exact source SHA and current CI before modifying or promoting code. Preserve the existing production signing identity and user data.
 - Distinguish implemented, wired, operational, experimentally demonstrated and physically verified. Never convert an intention, UI placeholder, mock, CI pass or tool registration into a capability claim.
 - Do not ask the owner to repeat work already evidenced by the live bridge or current installed version.
+
+
+## 17. Owner correction and execution reset — 2026-11-29
+
+The owner's correction in the active conversation is controlling and must be read before further implementation. This is a delivery instruction, not another design discussion.
+
+### Product outcome
+
+The first milestone is Friday's birth as a persistent, usable companion on the owner's phone, with the owner speaking naturally with Friday rather than depending on ChatGPT as the everyday companion. Friday is one continuing digital individual. Cloud AI/coding providers are replaceable resources; they do not own her identity, memory or reasoning. Preserve the owner's human-being / digital-individual ambition without repeatedly derailing implementation into philosophical caveats. Be rigorous about evidence, but do not substitute a narrower goal.
+
+### Corrected Shizuku scope
+
+Shizuku is a first-class Android capability fabric, not a model-memory governor. The required useful surface includes Canta-class package management: inventory; actual app/process/resource/background evidence; app role, dependency and profile checks; diagnosis of unnecessary or harmful apps; ranked recommendations with uncertainty and impact; owner-approved uninstall/disable/restore; durable action history; and fresh post-operation verification. Canta is a reference, not the limit. Shell UID 2000 and root UID 0 remain distinct; expose only operations actually supported by the device/OEM/Android version.
+
+### Delivery behaviour
+
+- Progress independent tracks in parallel, but integrate into one canonical main line; do not create more stacked long-lived branches or competing plans.
+- Prioritize merging/porting verified existing work and resolving failed CI before starting additional Shizuku feature PRs.
+- In parallel, repair the actual installed app's conversation, memory/retrieval, voice, continuity and release path. The major voice/visual rebuild follows stabilization of the underlying app, as the owner specified.
+- Make the Builder/REA recovery loop operational so Friday can diagnose and develop herself. The owner should not be the routine engineer, test operator or project manager.
+- Ask the owner only for explicit authorization, real physical-device access, or a decision genuinely reserved to him. Do not treat intentional Live Inspection disconnection as an app defect.
+- Report the actual remaining work by evidence state: source, production wiring, tests, CI, emulator, physical device, release. Never equate a green CI job with installed-device completion.
+
+### Current execution reset (2026-11-29)
+
+The current open PR inventory contains Shizuku work #207, #209, #210, #211, #213, #214, #215 and #216. Several are stacked on one another and remain unmerged despite successful CI on most exact heads. #215 has a failing CI run and must be diagnosed from logs. This branch accumulation is an integration bottleneck; stop adding branches until the current stack is reviewed and integrated into main or safely superseded. PR #206's causal-learning proof also has a failing CI run and remains unverified. The next report must refresh these statuses from GitHub rather than reuse this snapshot.
+
+The existing app baseline reported by the owner is Friday 1.0.747. Treat that as the current installed baseline; do not substitute historical 1.0.631/1.0.601 snapshots. It is not proof of current release commit or physical test state.
+
+### Priority order
+
+1. Restore and verify a clean canonical main build/release baseline; integrate the already-built Shizuku foundation and recovery work.
+2. Complete the Canta-class Shizuku device-diagnosis and package-management path, with safety, exact approval, restore and verification.
+3. Repair and prove natural typed/voice interaction, memory-to-response retrieval and identity/continuity on the installed application.
+4. Make REA + Builder capable of durable autonomous diagnosis, bounded repair, independent verification and recovery.
+5. Prove experience causes persistent change in later behaviour; continue voice and visual work after the underlying runtime is stable, with the major rebuild reserved for the owner's planned phase.
+6. Automate signed updates and minimize owner involvement; request physical-device reconnection only for a named acceptance test that cannot be proven in CI/emulator.
