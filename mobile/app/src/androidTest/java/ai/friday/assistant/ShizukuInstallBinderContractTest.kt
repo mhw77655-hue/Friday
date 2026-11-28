@@ -33,6 +33,8 @@ class ShizukuInstallBinderContractTest {
                 """{"status":"observed","evidence_scope":"binder_reachability_only","services":[{"name":"package","state":"reachable"}]}"""
             override fun queryInstalledPackageMetadata(includeSystemApps: Boolean): String =
                 """{"status":"verified","backend":"ipackage_manager_binder","evidence_scope":"installed_package_metadata","uid":2000,"count":1,"packages":["ai.friday.assistant"],"metadata":[{"package_name":"ai.friday.assistant","version_code":747,"system_app":false,"enabled":true}]}"""
+            override fun queryAppOps(packageName: String): String =
+                """{"status":"verified","backend":"appops_command","evidence_scope":"package_appops_modes","uid":2000,"package":"$packageName","count":1,"truncated":false,"ops":[{"operation":"POST_NOTIFICATION","mode":"allow"}]}"""
             override fun isPackageForeground(packageName: String): Boolean {
                 observedForegroundPackage = packageName
                 return packageName == "com.example.app"
@@ -69,6 +71,10 @@ class ShizukuInstallBinderContractTest {
         val packageMetadata = client.queryInstalledPackageMetadata(includeSystemApps = false)
         assertTrue(packageMetadata.contains("\"backend\":\"ipackage_manager_binder\""))
         assertTrue(packageMetadata.contains("ai.friday.assistant"))
+
+        val appOps = client.queryAppOps("com.example.app")
+        assertTrue(appOps.contains("\"backend\":\"appops_command\""))
+        assertTrue(appOps.contains("POST_NOTIFICATION"))
 
         assertEquals(
             "status=ready; transfer_id=0123456789abcdef0123456789abcdef",
