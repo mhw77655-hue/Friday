@@ -33,12 +33,7 @@ class ScreenBridgeControlBackend : ControlBackend {
     override fun execute(action: ControlAction): VerificationEvidence {
         return when (action.actionType) {
             ActionType.SCREENSCAPE_SUMMARY -> {
-                val text = ScreenBridge.captureScreenSummary()
-                if (text.isNotBlank() && text != "not bound") {
-                    VerificationEvidence(VerificationStage.VERIFIED, id, text.take(200))
-                } else {
-                    VerificationEvidence(VerificationStage.NOT_ATTEMPTED, id, "no screen text captured yet")
-                }
+                screenCaptureEvidence(ScreenBridge.captureScreenSummary())
             }
             ActionType.LAUNCH_APP -> {
                 val packageName = action.packageName
@@ -55,5 +50,29 @@ class ScreenBridgeControlBackend : ControlBackend {
             }
             else -> VerificationEvidence(VerificationStage.NOT_ATTEMPTED, id, "unsupported action ${action.actionType}")
         }
+    }
+}
+
+/**
+ * A screen capture is verified only when the bridge returns at least one
+ * parsed semantic node. Structural-only summaries and parser errors are not
+ * evidence that Friday actually saw screen content.
+ */
+internal fun screenCaptureEvidence(text: String): VerificationEvidence {
+    val hasSemanticNode = text.lineSequence().any { it.startsWith("node=") }
+    return if (hasSemanticNode) {
+        VerificationEvidence(VerificationStage.VERIFIED, "shizuku", text.take(200))
+    } else {
+        val detail = when {
+            text.startsWith("parse failed:") ->
+                "UserService returned a structural-only summary; screen content was not available"
+            text.startsWith("read failed:") ->
+                "screen hierarchy could not be read"
+            text == "not bound" ->
+                "Shizuku UserService is not bound"
+            else ->
+                "no parsed screen content was captured"
+        }
+        VerificationEvidence(VerificationStage.NOT_ATTEMPTED, "shizuku", detail)
     }
 }
