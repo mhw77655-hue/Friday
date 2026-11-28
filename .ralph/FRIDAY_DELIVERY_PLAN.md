@@ -783,3 +783,25 @@ The existing app baseline reported by the owner is Friday 1.0.747. Treat that as
 4. Make REA + Builder capable of durable autonomous diagnosis, bounded repair, independent verification and recovery.
 5. Prove experience causes persistent change in later behaviour; continue voice and visual work after the underlying runtime is stable, with the major rebuild reserved for the owner's planned phase.
 6. Automate signed updates and minimize owner involvement; request physical-device reconnection only for a named acceptance test that cannot be proven in CI/emulator.
+
+
+## 18. CI triage and integration reset — 2026-11-29
+
+### PR #215 — AppOps audit
+
+- Exact-head workflow run #46194453898 failed only in the disposable Android phone-twin instrumentation job. Debug APK assembly, all six JVM shards, aggregate JVM evidence and whole-repository source inventory/audit passed.
+- The emulator runner did not expose /dev/kvm; ADB reported the emulator device offline during boot. Classify this as an emulator-host/infrastructure failure, not a proven AppOps implementation defect.
+- Failed jobs were rerun as attempt 2. Keep #215 unmerged until the exact-head instrumented gate is green or the CI lane is deliberately replaced with equivalent validation.
+
+### PR #206 — production-path typed conversation / causal-learning proof
+
+- The exact-head run #46185288517 passed debug APK assembly, all six JVM shards, aggregate JVM evidence and source audit, but its Android instrumented test failed in TypedConversationInstrumentedTest. Two other instrumented tests passed.
+- The retained emulator log shows the Friday app process died while the typed-conversation test was running. Immediately beforehand, the Binder driver logged 'cannot allocate buffer: no space left' (error -28); ActivityManager then reported the Friday process dead and the test instrumentation crashed. The report does not contain a Java assertion/stack trace identifying the originating caller. This is a real integration/runtime failure signal, but the precise source of Binder-buffer exhaustion is still unknown.
+- The failed job was rerun as attempt 2. Inspect its fresh log/artifacts before deciding whether this reproduces. Do not weaken or delete the production-path test to obtain green CI.
+
+### Mainline and integration
+
+- The owner-correction record is now committed to .ralph/VISION.md, .ralph/OWNER_WORDS.md, .ralph/FRIDAY_DELIVERY_PLAN.md and AGENTS.md on main. The APK-bundled plan copy was synchronized to the canonical plan so the build's byte-equality gate remains meaningful.
+- PR #207, #209, #210, #211, #213, #214, #215 and #216 are still open and unmerged at this snapshot. Several Shizuku PRs are stacked on earlier feature branches. Stop creating more branches. Review and integrate the already validated work in dependency order, retargeting each remaining PR to main after its prerequisite is merged; do not treat a green branch CI as integrated product progress.
+- PR #215 is waiting on attempt 2. PR #216 depends on #215 and cannot be integrated ahead of it. PR #206 is separately blocked by the typed-conversation instrumentation failure until the rerun is understood.
+- The current owner-reported installed app baseline is Friday 1.0.747. No source/CI result proves the phone has received a newer APK or that Shizuku operations work on the physical handset.
