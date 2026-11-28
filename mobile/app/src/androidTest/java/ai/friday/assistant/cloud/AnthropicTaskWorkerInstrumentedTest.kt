@@ -6,6 +6,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import ai.friday.assistant.aiworkforce.table.TaskCapsuleCompiler
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.OkHttpClient
+import okhttp3.tls.HandshakeCertificates
+import okhttp3.tls.HeldCertificate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -54,6 +57,20 @@ class AnthropicTaskWorkerInstrumentedTest {
         assertFalse(capsule.context.contains("unrelated conversation"))
 
         val server = MockWebServer()
+        // Android's production network-security policy blocks cleartext HTTP.
+        // Exercise the real provider transport over a locally trusted TLS
+        // endpoint rather than weakening the app's cleartext policy for tests.
+        val localhostCertificate = HeldCertificate.Builder()
+            .addSubjectAlternativeName("localhost")
+            .addSubjectAlternativeName("127.0.0.1")
+            .build()
+        val serverTls = HandshakeCertificates.Builder()
+            .heldCertificate(localhostCertificate)
+            .build()
+        val clientTls = HandshakeCertificates.Builder()
+            .addTrustedCertificate(localhostCertificate.certificate)
+            .build()
+        server.useHttps(serverTls.sslSocketFactory(), false)
         server.enqueue(
             MockResponse()
                 .setHeader("Content-Type", "text/event-stream")
@@ -79,7 +96,10 @@ class AnthropicTaskWorkerInstrumentedTest {
             val provider = AnthropicMessagesProvider(
                 apiKeySource = keyStore,
                 modelProvider = { "claude-opus-5-5" },
-                apiBaseUrl = server.url("/v1").toString().trimEnd('/')
+                apiBaseUrl = server.url("/v1").toString().trimEnd('/'),
+                http = OkHttpClient.Builder()
+                    .sslSocketFactory(clientTls.sslSocketFactory(), clientTls.trustManager)
+                    .build()
             )
             val worker = AnthropicTaskWorker(
                 provider = provider,
