@@ -37,7 +37,7 @@ object ScreenBridge {
     internal fun isVerifiedShizukuStatus(status: String): Boolean =
         status.startsWith("bound · verified Shizuku uid=")
 
-    private const val USER_SERVICE_VERSION = 10
+    private const val USER_SERVICE_VERSION = 11
     private const val DAEMON_PROBE_PREFS = "friday_shizuku_daemon_probe"
     private const val KEY_LAST_DAEMON_IDENTITY = "last_verified_daemon_identity"
 
@@ -374,6 +374,19 @@ object ScreenBridge {
                     .getOrNull()
             } ?: run { _status.value = "Package Manager Binder query timed out"; null }
         }
+
+    /** Read-only, bounded AppOps mode audit for one validated package identifier. */
+    suspend fun queryAppOps(packageName: String): String? = withContext(Dispatchers.IO) {
+        if (!Regex("[A-Za-z][A-Za-z0-9_]*(\\\\.[A-Za-z][A-Za-z0-9_]*)+").matches(packageName)) {
+            return@withContext null
+        }
+        val svc = service ?: return@withContext null
+        withTimeoutOrNull(8_000) {
+            runCatching { svc.queryAppOps(packageName) }
+                .onFailure { _status.value = "AppOps query failed: " + it.javaClass.simpleName }
+                .getOrNull()
+        } ?: run { _status.value = "AppOps query timed out"; null }
+    }
 
     /** Read-only system Binder inventory; this proves reachability, not per-operation permission. */
     suspend fun probeSystemServices(): String? = withContext(Dispatchers.IO) {
