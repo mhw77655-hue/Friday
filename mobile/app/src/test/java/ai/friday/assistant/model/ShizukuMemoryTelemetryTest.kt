@@ -78,6 +78,41 @@ class ShizukuMemoryTelemetryTest {
     }
 
     @Test
+    fun `augmented resource snapshot preserves Android readings and adds Shizuku signals`() {
+        val base = FakeResourceSnapshot(
+            availableMemoryMb = 1_900,
+            cpuLoadPercent = 12.0,
+            thermalLevel = 0,
+            batteryPercent = 80,
+            isCharging = true
+        )
+        val telemetry = ShizukuMemoryTelemetry.Snapshot(
+            uid = 2000,
+            capturedAtMs = 5_000,
+            totalMemoryMb = 8_000,
+            availableMemoryMb = 1_800,
+            swapTotalMb = 8_000,
+            swapFreeMb = 4_000,
+            psiSomeAvg10 = 0.8,
+            psiFullAvg10 = 0.1,
+            oomKills = 3,
+            recentOomKills = 0,
+            directPageScans = 12,
+            pressureLevel = 1,
+            ageMs = 500
+        )
+        val augmented = ShizukuAugmentedResourceSnapshot(base, telemetry)
+
+        assertEquals(1_900L, augmented.availableMemoryMb)
+        assertEquals(12.0, augmented.cpuLoadPercent, 0.001)
+        assertEquals(1, augmented.shizukuMemoryPressureLevel)
+        assertEquals(500L, augmented.shizukuMemoryTelemetryAgeMs)
+        assertEquals(8_000L, augmented.swapTotalMb)
+        assertEquals(4_000L, augmented.swapFreeMb)
+        assertEquals(3L, augmented.oomKillCount)
+    }
+
+    @Test
     fun ignoresOomDeltaAfterLongSamplingGap() {
         ShizukuMemoryTelemetry.clearForTest()
         assertTrue(ShizukuMemoryTelemetry.accept(raw(capturedAt = 1_000, oomKills = 2), nowMs = 1_000))
