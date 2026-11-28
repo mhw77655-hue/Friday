@@ -181,4 +181,13 @@ com.android.systemui""", "ai.friday.assistant"))
         }
     }
 
+
+    @Test
+    fun `AppOps bridge accepts package identifiers and rejects command-like input`() {
+        assertTrue(isValidShizukuPackageName("com.example.app"))
+        assertTrue(isValidShizukuPackageName("org.example_app.client2"))
+        assertFalse(isValidShizukuPackageName("../com.example.app"))
+        assertFalse(isValidShizukuPackageName("com.example.app;reboot"))
+        assertFalse(isValidShizukuPackageName("com"))
+    }
 }
