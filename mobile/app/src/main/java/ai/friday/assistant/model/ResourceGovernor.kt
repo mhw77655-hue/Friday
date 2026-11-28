@@ -48,8 +48,8 @@ data class TierResourceBudget(
  *
  * Evaluates a [ResourceSnapshot] against per-tier budgets:
  *  - the [ModelTier.RESIDENT] tier is ALWAYS allowed (never downgraded)
- *  - RAM / CPU / thermal pressure returns [AdmissionDecision.DEGRADE_TO] the
- *    next-lower tier — the degraded-cognition ladder, never a bare denial
+ *  - RAM / CPU / thermal / severe PSI pressure returns [AdmissionDecision.DEGRADE_TO] the
+ *    next-lower tier; elevated PSI skips optional wakes and degrades essential wakes
  *    without a fallback
  *  - low battery while not charging denies NON-essential wakes outright but
  *    still degrades ESSENTIAL ones rather than failing them bare
