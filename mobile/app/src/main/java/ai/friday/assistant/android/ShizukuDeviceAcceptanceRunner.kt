@@ -125,6 +125,28 @@ class ShizukuDeviceAcceptanceRunner {
             }
         )
 
+        val directPackageText = runCatching {
+            ScreenBridge.queryInstalledPackageMetadata(includeSystemApps = false)
+        }.getOrNull()
+        val directPackageResult = runCatching { JSONObject(directPackageText.orEmpty()) }.getOrNull()
+        val directPackages = directPackageResult?.optJSONArray("packages")
+        val directOwnPackagePresent = directPackages != null &&
+            (0 until directPackages.length()).any { index ->
+                directPackages.optString(index) == context.packageName
+            }
+        val directPackageOk = directPackageResult?.optString("status") == "verified" &&
+            directPackageResult.optString("backend") == "ipackage_manager_binder" &&
+            directPackageResult.optInt("uid", -1) == uid && directOwnPackagePresent
+        add(
+            "direct_package_manager_query",
+            directPackageOk,
+            if (directPackageOk) {
+                "Typed IPackageManager query returned bounded local package metadata under the verified UID and included Friday; identifiers are omitted from this report."
+            } else {
+                "Direct Package Manager query was unsupported, denied, incomplete, or returned a different UID; fixed-command inventory remains a separate fallback."
+            }
+        )
+
         val originalStateText = runCatching { ScreenBridge.isDozeWhitelisted() }.getOrNull()
         val originalState = parseVerifiedDozeState(originalStateText)
         if (originalState == null) {
