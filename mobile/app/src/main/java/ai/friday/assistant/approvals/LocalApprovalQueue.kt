@@ -26,6 +26,7 @@ class LocalApprovalQueue(
     private val approvalsDir = fileStorage.baseDir.resolve("approvals")
     private val approvalsFile = approvalsDir.resolve("approvals.jsonl")
     private val idCounter = AtomicLong(System.currentTimeMillis())
+    private val mutationLock = Any()
 
     private val _approvals = MutableStateFlow<List<ApprovalRequest>>(emptyList())
     val approvals = _approvals.asStateFlow()
@@ -86,53 +87,92 @@ class LocalApprovalQueue(
 
     /** Approve a request */
     suspend fun approve(approvalId: String, decidedBy: String): Result<Unit> = withContext(Dispatchers.IO) {
-        val approval = _approvals.value.find { it.id == approvalId }
-            ?: return@withContext Result.failure(IllegalArgumentException("Approval not found"))
-        if (approval.status != ApprovalStatus.PENDING) {
-            return@withContext Result.failure(IllegalStateException("Approval not pending"))
+        synchronized(mutationLock) {
+            val approval = _approvals.value.find { it.id == approvalId }
+                ?: return@synchronized Result.failure(IllegalArgumentException("Approval not found"))
+            if (approval.status != ApprovalStatus.PENDING) {
+                return@synchronized Result.failure(IllegalStateException("Approval not pending"))
+            }
+            replaceApprovalLocked(approval.copy(
+                status = ApprovalStatus.APPROVED,
+                decidedAt = System.currentTimeMillis(),
+                decidedBy = decidedBy,
+                decision = ApprovalDecision.APPROVE
+            ))
+            Result.success(Unit)
         }
-        val updated = approval.copy(
-            status = ApprovalStatus.APPROVED,
-            decidedAt = System.currentTimeMillis(),
-            decidedBy = decidedBy,
-            decision = ApprovalDecision.APPROVE
-        )
-        updateApproval(updated)
-        Result.success(Unit)
     }
 
-    /** Deny a request */
+        /** Deny a request */
     suspend fun deny(approvalId: String, decidedBy: String, reason: String): Result<Unit> = withContext(Dispatchers.IO) {
-        val approval = _approvals.value.find { it.id == approvalId }
-            ?: return@withContext Result.failure(IllegalArgumentException("Approval not found"))
-        if (approval.status != ApprovalStatus.PENDING) {
-            return@withContext Result.failure(IllegalStateException("Approval not pending"))
+        synchronized(mutationLock) {
+            val approval = _approvals.value.find { it.id == approvalId }
+                ?: return@synchronized Result.failure(IllegalArgumentException("Approval not found"))
+            if (approval.status != ApprovalStatus.PENDING) {
+                return@synchronized Result.failure(IllegalStateException("Approval not pending"))
+            }
+            replaceApprovalLocked(approval.copy(
+                status = ApprovalStatus.DENIED,
+                decidedAt = System.currentTimeMillis(),
+                decidedBy = decidedBy,
+                decision = ApprovalDecision.DENY
+            ))
+            Result.success(Unit)
         }
-        val updated = approval.copy(
-            status = ApprovalStatus.DENIED,
-            decidedAt = System.currentTimeMillis(),
-            decidedBy = decidedBy,
-            decision = ApprovalDecision.DENY
-        )
-        updateApproval(updated)
-        Result.success(Unit)
     }
 
-    /** Defer a request */
+        /** Defer a request */
     suspend fun defer(approvalId: String, decidedBy: String): Result<Unit> = withContext(Dispatchers.IO) {
-        val approval = _approvals.value.find { it.id == approvalId }
-            ?: return@withContext Result.failure(IllegalArgumentException("Approval not found"))
-        if (approval.status != ApprovalStatus.PENDING) {
-            return@withContext Result.failure(IllegalStateException("Approval not pending"))
+        synchronized(mutationLock) {
+            val approval = _approvals.value.find { it.id == approvalId }
+                ?: return@synchronized Result.failure(IllegalArgumentException("Approval not found"))
+            if (approval.status != ApprovalStatus.PENDING) {
+                return@synchronized Result.failure(IllegalStateException("Approval not pending"))
+            }
+            replaceApprovalLocked(approval.copy(
+                status = ApprovalStatus.DEFERRED,
+                decidedAt = System.currentTimeMillis(),
+                decidedBy = decidedBy,
+                decision = ApprovalDecision.DEFER
+            ))
+            Result.success(Unit)
         }
-        val updated = approval.copy(
-            status = ApprovalStatus.DEFERRED,
-            decidedAt = System.currentTimeMillis(),
-            decidedBy = decidedBy,
-            decision = ApprovalDecision.DEFER
-        )
-        updateApproval(updated)
-        Result.success(Unit)
+    }
+
+        /**
+     * Consume an approved action exactly once, only when its immutable target
+     * binding matches the request. This is intended for destructive device
+     * operations: an approval for another package, profile, operation or task
+     * is never transferable. Callers must pass string-only canonical arguments.
+     */
+    suspend fun consumeApproved(
+        approvalId: String,
+        expectedTaskId: String,
+        expectedCapability: String,
+        expectedArguments: Map<String, String>,
+        nowEpochMs: Long = System.currentTimeMillis()
+    ): Boolean = withContext(Dispatchers.IO) {
+        synchronized(mutationLock) {
+            val approval = _approvals.value.firstOrNull { it.id == approvalId } ?: return@synchronized false
+            val exactArguments = approval.arguments.size == expectedArguments.size &&
+                expectedArguments.all { (key, value) ->
+                    approval.arguments[key] is String && approval.arguments[key] == value
+                }
+            val ownerDecision = approval.decidedBy?.isNotBlank() == true &&
+                !approval.decidedBy.equals("system", ignoreCase = true)
+            if (approval.status != ApprovalStatus.APPROVED ||
+                approval.decision != ApprovalDecision.APPROVE ||
+                !ownerDecision ||
+                approval.expiresAt <= nowEpochMs ||
+                approval.taskId != expectedTaskId ||
+                approval.capability != expectedCapability ||
+                !exactArguments
+            ) {
+                return@synchronized false
+            }
+            replaceApprovalLocked(approval.copy(status = ApprovalStatus.CONSUMED))
+            true
+        }
     }
 
     /** Check for expired approvals */
@@ -154,24 +194,29 @@ class LocalApprovalQueue(
     }
 
     private suspend fun addApproval(approval: ApprovalRequest) = withContext(Dispatchers.IO) {
-        val current = _approvals.value
-        _approvals.value = current + approval
-        persistApproval(approval)
-        refreshDerivedFlows()
-    }
-
-    private suspend fun updateApproval(approval: ApprovalRequest) = withContext(Dispatchers.IO) {
-        val current = _approvals.value
-        val index = current.indexOfFirst { it.id == approval.id }
-        if (index >= 0) {
-            val updated = current.toMutableList().apply { set(index, approval) }
-            _approvals.value = updated
-            rewriteAllApprovals()
+        synchronized(mutationLock) {
+            _approvals.value = _approvals.value + approval
+            persistApproval(approval)
             refreshDerivedFlows()
         }
     }
 
-    private fun refreshDerivedFlows() {
+    private suspend fun updateApproval(approval: ApprovalRequest) = withContext(Dispatchers.IO) {
+        synchronized(mutationLock) { replaceApprovalLocked(approval) }
+    }
+
+    /** Must be called while holding mutationLock. */
+    private fun replaceApprovalLocked(approval: ApprovalRequest) {
+        val current = _approvals.value
+        val index = current.indexOfFirst { it.id == approval.id }
+        if (index < 0) return
+        val updated = current.toMutableList().apply { set(index, approval) }
+        _approvals.value = updated
+        rewriteAllApprovals()
+        refreshDerivedFlows()
+    }
+
+        private fun refreshDerivedFlows() {
         _pendingApprovals.value = _approvals.value.filter { it.status == ApprovalStatus.PENDING }
     }
 
@@ -281,7 +326,8 @@ enum class ApprovalStatus {
     APPROVED,
     DENIED,
     DEFERRED,
-    EXPIRED
+    EXPIRED,
+    CONSUMED
 }
 
 enum class ApprovalDecision {
