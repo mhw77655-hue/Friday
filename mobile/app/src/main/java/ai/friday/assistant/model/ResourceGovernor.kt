@@ -87,6 +87,18 @@ open class ResourceGovernor(
             }
         }
 
+        // Fresh PSI/OOM evidence is stronger than a low free-memory number.
+        // Elevated stalls skip optional wakes and degrade essential work; severe
+        // stalls or a new OOM kill degrade every non-resident wake.
+        when (snapshot.shizukuMemoryPressureLevel) {
+            2 -> return AdmissionDecision.DEGRADE_TO(requireNotNull(tier.lowerTier) { "no lower tier" })
+            1 -> return if (request.essential) {
+                AdmissionDecision.DEGRADE_TO(requireNotNull(tier.lowerTier) { "no lower tier" })
+            } else {
+                AdmissionDecision.DENY
+            }
+        }
+
         // RAM / CPU / thermal pressure: degrade down the ladder, never bare-deny.
         val underPressure =
             snapshot.isLowMemory ||
