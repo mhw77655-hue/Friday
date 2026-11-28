@@ -27,6 +27,9 @@ interface ResourceSnapshot {
     val recentOomKills: Long get() = 0L
     val psiSomeAvg10: Double? get() = null
     val psiFullAvg10: Double? get() = null
+    val swapTotalMb: Long? get() = null
+    val swapFreeMb: Long? get() = null
+    val oomKillCount: Long? get() = null
 
     companion object {
         /** Neutral all-clear fallback used by ResourceGovernor's unwired default. */
