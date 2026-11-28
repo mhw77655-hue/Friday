@@ -74,7 +74,7 @@ internal fun buildInstalledPackageMetadataJson(
     truncated: Boolean
 ): String {
     val valid = packages
-        .filter { it.packageName.matches(Regex("[A-Za-z][A-Za-z0-9_]*(\\\\.[A-Za-z][A-Za-z0-9_]*)+")) }
+        .filter { it.packageName.matches(Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")) }
         .filter { includeSystemApps || !it.systemApp }
         .distinctBy { it.packageName }
     val bounded = valid.take(1_000)
