@@ -3,6 +3,7 @@ package ai.friday.assistant
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import android.os.Binder
 import android.os.Parcel
 import org.junit.Test
