@@ -4,6 +4,7 @@ import android.os.Process
 import android.os.Build
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
+import androidx.core.content.pm.PackageInfoCompat
 import android.content.pm.IPackageManager
 import org.json.JSONObject
 import java.io.File
@@ -340,7 +341,7 @@ class FridayShellService : IFridayShellService.Stub() {
                 if (!includeSystemApps && systemApp) return@mapNotNull null
                 InstalledPackageMetadata(
                     packageName = packageName,
-                    versionCode = if (sdk >= 28) info.longVersionCode else info.versionCode.toLong(),
+                    versionCode = PackageInfoCompat.getLongVersionCode(info),
                     versionName = info.versionName.orEmpty(),
                     systemApp = systemApp,
                     enabled = appInfo.enabled
