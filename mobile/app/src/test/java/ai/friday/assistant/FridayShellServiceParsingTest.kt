@@ -90,6 +90,25 @@ com.android.systemui""", "ai.friday.assistant"))
     }
 
     @Test
+    fun `direct package metadata caps serialized records and marks truncation`() {
+        val records = (1..1_005).map { index ->
+            InstalledPackageMetadata("com.example.app$index", index.toLong(), "1", false, true)
+        }
+        val result = org.json.JSONObject(
+            buildInstalledPackageMetadataJson(
+                uid = 2000,
+                sdk = 35,
+                includeSystemApps = false,
+                packages = records,
+                truncated = false
+            )
+        )
+
+        assertEquals(1_000, result.getInt("count"))
+        assertTrue(result.getBoolean("truncated"))
+    }
+
+    @Test
     fun `direct package metadata rejects untrusted execution identity`() {
         val result = org.json.JSONObject(
             buildInstalledPackageMetadataJson(
