@@ -103,7 +103,7 @@ class LocalApprovalQueue(
         }
     }
 
-        /** Deny a request */
+    /** Deny a request */
     suspend fun deny(approvalId: String, decidedBy: String, reason: String): Result<Unit> = withContext(Dispatchers.IO) {
         synchronized(mutationLock) {
             val approval = _approvals.value.find { it.id == approvalId }
@@ -121,7 +121,7 @@ class LocalApprovalQueue(
         }
     }
 
-        /** Defer a request */
+    /** Defer a request */
     suspend fun defer(approvalId: String, decidedBy: String): Result<Unit> = withContext(Dispatchers.IO) {
         synchronized(mutationLock) {
             val approval = _approvals.value.find { it.id == approvalId }
@@ -139,7 +139,7 @@ class LocalApprovalQueue(
         }
     }
 
-        /**
+    /**
      * Consume an approved action exactly once, only when its immutable target
      * binding matches the request. This is intended for destructive device
      * operations: an approval for another package, profile, operation or task
@@ -177,20 +177,21 @@ class LocalApprovalQueue(
 
     /** Check for expired approvals */
     suspend fun checkExpired(): List<ApprovalRequest> = withContext(Dispatchers.IO) {
-        val now = System.currentTimeMillis()
-        val expired = _approvals.value.filter {
-            it.status == ApprovalStatus.PENDING && it.expiresAt < now
+        synchronized(mutationLock) {
+            val now = System.currentTimeMillis()
+            val expired = _approvals.value.filter {
+                it.status == ApprovalStatus.PENDING && it.expiresAt < now
+            }
+            expired.forEach { approval ->
+                replaceApprovalLocked(approval.copy(
+                    status = ApprovalStatus.EXPIRED,
+                    decidedAt = now,
+                    decidedBy = "system",
+                    decision = ApprovalDecision.EXPIRE
+                ))
+            }
+            expired
         }
-        expired.forEach { approval ->
-            val updated = approval.copy(
-                status = ApprovalStatus.EXPIRED,
-                decidedAt = now,
-                decidedBy = "system",
-                decision = ApprovalDecision.EXPIRE
-            )
-            updateApproval(updated)
-        }
-        expired
     }
 
     private suspend fun addApproval(approval: ApprovalRequest) = withContext(Dispatchers.IO) {
@@ -216,7 +217,7 @@ class LocalApprovalQueue(
         refreshDerivedFlows()
     }
 
-        private fun refreshDerivedFlows() {
+    private fun refreshDerivedFlows() {
         _pendingApprovals.value = _approvals.value.filter { it.status == ApprovalStatus.PENDING }
     }
 
@@ -234,9 +235,11 @@ class LocalApprovalQueue(
         }
         // Init-load races with the first writes: if anything landed in memory
         // before this disk read finished, in-memory state is authoritative.
-        if (_approvals.value.isEmpty()) {
-            _approvals.value = approvals
-            refreshDerivedFlows()
+        synchronized(mutationLock) {
+            if (_approvals.value.isEmpty()) {
+                _approvals.value = approvals
+                refreshDerivedFlows()
+            }
         }
     }
 
