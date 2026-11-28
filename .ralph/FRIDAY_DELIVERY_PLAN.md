@@ -805,3 +805,46 @@ The existing app baseline reported by the owner is Friday 1.0.747. Treat that as
 - PR #207, #209, #210, #211, #213, #214, #215 and #216 are still open and unmerged at this snapshot. Several Shizuku PRs are stacked on earlier feature branches. Stop creating more branches. Review and integrate the already validated work in dependency order, retargeting each remaining PR to main after its prerequisite is merged; do not treat a green branch CI as integrated product progress.
 - PR #215 is waiting on attempt 2. PR #216 depends on #215 and cannot be integrated ahead of it. PR #206 is separately blocked by the typed-conversation instrumentation failure until the rerun is understood.
 - The current owner-reported installed app baseline is Friday 1.0.747. No source/CI result proves the phone has received a newer APK or that Shizuku operations work on the physical handset.
+
+
+## 19. Verified integration status — 2026-11-29
+
+### Shizuku work now integrated into main
+
+The following changes are merged and have exact-head CI evidence from their pull requests:
+
+- #207 — bounded local package inventory.
+- #209 — fixed allowlist system-service Binder reachability probe (integrated with a mainline merge commit).
+- #210 — typed, read-only IPackageManager installed-package metadata query with fixed-command compatibility fallback.
+- #211 — screen-capture evidence no longer reports structural-only output as verified content.
+- #213 — Shizuku UserService reconnection/rebind recovery.
+- #214 — device-health snapshot and system-service probe registered with the CapabilityFabric.
+
+This is a read-only foundation. It does not yet implement the owner's Canta-class package mutation or per-app diagnosis requirement.
+
+### Remaining Shizuku implementation
+
+1. Complete #215 read-only AppOps audit after the package-name validation fix and exact-head CI pass.
+2. Carry that fix into #216 and integrate the memory-pressure/model-governor work only after its own exact-head CI pass.
+3. Implement per-app resource/behaviour evidence and correlation: process PSS/RAM, CPU where exposed, background execution, battery/standby, wakeups, roles and dependencies. Do not infer resource use from package size or package presence.
+4. Implement Canta-class per-user uninstall/restore, enable/disable and force-stop operations using typed bounded operations, preflight role/dependency checks, exact owner authorization, fresh verification, durable action receipts and rollback where Android permits.
+5. Wire the existing ApprovalGate/LocalApprovalQueue into CapabilityInvoker for Android package operations. Approval must bind to exact operation + package + Android user/profile + side effects, expire, and be consumed once. The current approval flow is not yet connected to these capability calls.
+6. Connect diagnosis and package operations to Friday's natural-language planner and learning loop so she can investigate, explain, propose, act after approval, verify and learn from before/after results.
+7. Establish physical-device acceptance for the owner's Friday 1.0.747 baseline, including actual Android SDK, Shizuku UID (2000 vs 0), permissions and OEM restrictions.
+
+### CI and application reliability blockers
+
+- PR #215's earlier emulator failure was caused by the runner lacking /dev/kvm and ADB reporting the emulator offline. A corrected exact-head run is in progress after fixing an AppOps package-name regex and adding tests.
+- PR #206's retained artifact showed the app process dying during the visible typed-conversation test. Immediately before process death, Binder reported buffer allocation failure (error -28, no space left). No Java stack trace identifies the originating caller. Attempt 2 is in progress; do not weaken the production-path test.
+- The build workflow now uses one concurrency group per PR/branch and explicitly cancels older push runs for the same branch. This prevents each small main commit from permanently queuing another full build; batch future repository edits and validate the latest main head.
+
+### Friday birth / self-development remaining
+
+- Prove the installed app's natural typed conversation, response path, durable memory retrieval, voice input/output and restart continuity end-to-end.
+- Diagnose and fix the Binder-buffer/process-death failure before treating the conversation path as stable.
+- Complete REA + Builder durable result recovery, bounded self-repair, test/retry/rollback and autonomous signed delivery. These are not yet proven as a closed loop owned by Friday herself.
+- Stabilize the existing app first. The major voice and visual rebuild remains the owner's planned next phase after that stabilization.
+
+### Evidence boundary
+
+Green source/JVM/emulator CI does not prove that the owner's physical phone has received a release or that Shizuku operations work on that handset. The phone remains reported as Friday 1.0.747; physical validation awaits a named acceptance session after Live Inspection/phone access is available. A disconnected inspection connector is not evidence that Friday itself is broken.
