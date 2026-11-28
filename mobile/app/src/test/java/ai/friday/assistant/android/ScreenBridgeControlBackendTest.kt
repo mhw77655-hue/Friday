@@ -1,6 +1,7 @@
 package ai.friday.assistant.android
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ScreenBridgeControlBackendTest {
@@ -12,7 +13,7 @@ class ScreenBridgeControlBackendTest {
 
         assertEquals(VerificationStage.NOT_ATTEMPTED, evidence.stage)
         assertEquals("shizuku", evidence.backendId)
-        assert(evidence.detail.contains("structural-only"))
+        assertTrue(evidence.detail.contains("structural-only"))
     }
 
     @Test
