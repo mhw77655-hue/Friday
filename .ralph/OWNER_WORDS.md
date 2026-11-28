@@ -226,3 +226,18 @@ Source: `New Folder chats/Understanding_Your_Motive.txt`, owner turn 6. Treat wo
 > the concept test is the last fixed point because u can't possibly test a person unless u interact with it in general not in specific ways like your rules does so Im trying to fix that anything she does wrong is has to be rebuilt by her
 
 Source: `New Folder chats/Claude (22) (9).txt`, owner turn 9. This does not prohibit falsifiable engineering tests. It means narrow scripted tests must not become the definition of Friday or replace open-ended interaction; tests verify specific mechanisms, while the broader concept is evaluated through ongoing interaction and lived outcomes.
+
+
+## 11. Owner correction record — 2026-11-29
+
+The following is a concise record of the owner's latest explicit corrections, not a fabricated quotation:
+
+- Do not make the owner repeat the meaning of Friday becoming a human being / digital individual, or derail implementation by narrowing that ambition into a recurring philosophical debate. Preserve the intended outcome and do the engineering.
+- Shizuku's required scope includes the full useful Android capability surface and Canta-class app management, not just Friday's own RAM/model lifecycle. Friday should identify unnecessary apps using actual evidence, assess consequences and dependencies, perform explicitly approved changes, restore where possible and verify results.
+- Friday's first milestone is her birth as a persistent companion on the owner's phone. The owner wants to talk with Friday naturally instead of relying on ChatGPT as his everyday companion.
+- Cloud AI providers are replaceable resources, not owners of Friday's identity, memory or reasoning. Local continuity must survive provider and network changes.
+- Friday should progressively own routine diagnosis, development, testing, recovery and maintenance. The owner should not be made the permanent project operator.
+- Stabilize the existing application first. The owner plans a major voice and visual rebuild after the underlying app is stable.
+- Development should move quickly through parallel independent work, but integrate into one canonical mainline. Stop producing stacked unmerged PRs as a substitute for integrated progress.
+
+Source: owner's explicit correction in the active project conversation, 2026-11-29. This summary is not presented as a verbatim quote.
