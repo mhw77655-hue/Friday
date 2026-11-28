@@ -74,7 +74,7 @@ class ShizukuInstallBinderContractTest {
         assertTrue(packageMetadata.contains("ai.friday.assistant"))
 
         val memory = client.memoryPressureSnapshot()
-        assertTrue(memory.contains("\\"status\\":\\"observed\\""))
+        assertTrue(memory.contains("\"status\":\"observed\""))
         assertTrue(memory.contains("MemTotal"))
 
         val appOps = client.queryAppOps("com.example.app")
