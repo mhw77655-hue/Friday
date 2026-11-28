@@ -89,6 +89,22 @@ class ShizukuDeviceAcceptanceRunner {
             if (diagnosticsOk) "Remote diagnostics returned from the same verified UID." else "Diagnostics were missing or reported a different remote UID."
         )
 
+        val inventoryText = runCatching { ScreenBridge.listInstalledPackages(includeSystemApps = false) }.getOrNull()
+        val inventory = runCatching { JSONObject(inventoryText.orEmpty()) }.getOrNull()
+        val inventoryPackages = inventory?.optJSONArray("packages")
+        val ownPackagePresent = inventoryPackages != null &&
+            (0 until inventoryPackages.length()).any { inventoryPackages.optString(it) == context.packageName }
+        val inventoryOk = inventory?.optString("status") == "verified" && ownPackagePresent
+        add(
+            "package_inventory",
+            inventoryOk,
+            if (inventoryOk) {
+                "Third-party package inventory returned ${inventoryPackages?.length() ?: 0} package identifiers and included Friday."
+            } else {
+                "Package inventory was unavailable or did not include Friday; package identifiers were not added to the acceptance report."
+            }
+        )
+
         val originalStateText = runCatching { ScreenBridge.isDozeWhitelisted() }.getOrNull()
         val originalState = parseVerifiedDozeState(originalStateText)
         if (originalState == null) {
