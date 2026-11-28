@@ -5,7 +5,6 @@ import ai.friday.assistant.diagnostics.PhoneMemoryPressureAnalyzer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
@@ -95,6 +94,7 @@ object ShizukuMemoryTelemetry {
             previous.oomKills != null &&
             report.oomKills != null &&
             capturedAt >= previous.capturedAtMs &&
+            capturedAt - previous.capturedAtMs <= REFRESH_INTERVAL_MS * 2 &&
             report.oomKills >= previous.oomKills
         ) {
             report.oomKills - previous.oomKills
@@ -142,4 +142,7 @@ class ShizukuAugmentedResourceSnapshot(
     override val recentOomKills: Long = telemetry.recentOomKills
     override val psiSomeAvg10: Double? = telemetry.psiSomeAvg10
     override val psiFullAvg10: Double? = telemetry.psiFullAvg10
+    override val swapTotalMb: Long? = telemetry.swapTotalMb
+    override val swapFreeMb: Long? = telemetry.swapFreeMb
+    override val oomKillCount: Long? = telemetry.oomKills
 }
