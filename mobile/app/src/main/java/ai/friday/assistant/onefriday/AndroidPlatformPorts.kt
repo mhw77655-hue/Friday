@@ -116,8 +116,11 @@ class AndroidPlatformPorts(
      * time. The old app wiring built exactly this governor; nothing about it
      * changed — it just moved behind the port.
      */
-    override fun resourceSnapshot(): ResourceSnapshot =
-        nanoSymbiosis?.resourceSnapshot() ?: AndroidResourceSnapshot(context)
+    override fun resourceSnapshot(): ResourceSnapshot {
+        val base = nanoSymbiosis?.resourceSnapshot() ?: AndroidResourceSnapshot(context)
+        val shizuku = ai.friday.assistant.model.ShizukuMemoryTelemetry.current() ?: return base
+        return ai.friday.assistant.model.ShizukuAugmentedResourceSnapshot(base, shizuku)
+    }
 
     override fun recordWorkloadOutcome(
         organ: String,
