@@ -55,7 +55,7 @@ class AndroidInstalledPackageInventoryCapabilityTest {
         val capability = AndroidInstalledPackageInventoryCapability(
             directQuery = { calls++; raw },
             commandFallback = { error("fallback must not run for a verified direct result") },
-            identityProvider = { "bound · verified Shizuku uid=2000" }
+            identityProvider = { "uid=2000;pid=123;started_at=100;instance=test" }
         )
         val result = capability.invoke(request())
 
