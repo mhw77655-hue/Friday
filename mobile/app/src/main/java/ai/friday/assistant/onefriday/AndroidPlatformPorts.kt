@@ -102,6 +102,13 @@ class AndroidPlatformPorts(
         }
     }
 
+        val appOpsResult = fabric.register(
+            ai.friday.assistant.android.AndroidAppOpsAuditCapability()
+        )
+        check(appOpsResult is ai.friday.assistant.cognitive.capability.CapabilityRegistry.RegisterResult.Ok) {
+            "Android AppOps audit capability registration failed: $appOpsResult"
+        }
+
     override fun modelScope(): CoroutineScope = scope
 
     /**
