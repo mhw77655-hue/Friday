@@ -46,7 +46,7 @@ class AndroidAppOpsAuditCapabilityTest {
 
         assertTrue(result.success)
         assertEquals("POST_NOTIFICATION", JSONObject(result.output["ops_json"]!!.let { """{"ops":$it}""" }).getJSONArray("ops").getJSONObject(0).getString("operation"))
-        assertEquals(2, calls.let { calls + 1 })
+        assertEquals(1, calls)
         assertTrue(capability.verifyPostcondition(request(), result))
         assertEquals(2, calls)
     }
