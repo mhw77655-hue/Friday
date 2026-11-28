@@ -78,7 +78,7 @@ class AndroidDeviceHealthSnapshotCapability(
         if (root.optInt("schema", -1) != 1) return null
         val uid = root.optInt("uid", -1)
         if (uid != 0 && uid != 2000) return null
-        val sdk = root.optInt("sdk", -1)
+        val sdk = root.optString("sdk").toIntOrNull() ?: root.optInt("sdk", -1)
         if (sdk < 23) return null
         val meminfo = root.optString("meminfo")
         if (meminfo.isBlank() || meminfo.startsWith("unavailable:")) return null
