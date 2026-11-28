@@ -85,6 +85,7 @@ object ScreenBridge {
             verifiedUid = null
             verifiedIdentity = null
             _status.value = "disconnected"
+            ShizukuBridge.requestServiceRebind()
         }
         override fun onBindingDied(name: ComponentName?) {
             bindingInProgress = false
@@ -92,6 +93,7 @@ object ScreenBridge {
             verifiedUid = null
             verifiedIdentity = null
             _status.value = "binding died"
+            ShizukuBridge.requestServiceRebind()
         }
         override fun onNullBinding(name: ComponentName?) {
             bindingInProgress = false
@@ -99,6 +101,7 @@ object ScreenBridge {
             verifiedUid = null
             verifiedIdentity = null
             _status.value = "empty binding"
+            ShizukuBridge.requestServiceRebind()
         }
     }
 
