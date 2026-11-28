@@ -77,6 +77,7 @@ internal fun buildInstalledPackageMetadataJson(
         .filter { it.packageName.matches(Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")) }
         .filter { includeSystemApps || !it.systemApp }
         .distinctBy { it.packageName }
+        .sortedBy { it.packageName }
     val bounded = valid.take(1_000)
     val names = org.json.JSONArray()
     val metadata = org.json.JSONArray()
