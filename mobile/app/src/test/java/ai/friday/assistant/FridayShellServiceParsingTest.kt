@@ -51,7 +51,7 @@ com.android.systemui""", "ai.friday.assistant"))
 
     @Test
     fun `installed package inventory respects a strict result bound`() {
-        val output = (1..20).joinToString("\\n") { "package:com.example.app$it" }
+        val output = (1..20).joinToString("\n") { "package:com.example.app$it" }
         assertEquals(5, parseInstalledPackageList(output, limit = 5).size)
     }
 
