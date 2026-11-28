@@ -37,7 +37,7 @@ object ScreenBridge {
     internal fun isVerifiedShizukuStatus(status: String): Boolean =
         status.startsWith("bound · verified Shizuku uid=")
 
-    private const val USER_SERVICE_VERSION = 7
+    private const val USER_SERVICE_VERSION = 8
     private const val DAEMON_PROBE_PREFS = "friday_shizuku_daemon_probe"
     private const val KEY_LAST_DAEMON_IDENTITY = "last_verified_daemon_identity"
 
@@ -348,6 +348,20 @@ object ScreenBridge {
         withTimeoutOrNull(8_000) {
             runCatching { svc.isPackageForeground(packageName) }.getOrDefault(false)
         } ?: false
+    }
+
+    /**
+     * Returns package identifiers only. This stays local to Friday and is not
+     * sent to cloud inspection or diagnostic exports. Third-party apps are the
+     * default; system packages are included only when explicitly requested.
+     */
+    suspend fun listInstalledPackages(includeSystemApps: Boolean = false): String? = withContext(Dispatchers.IO) {
+        val svc = service ?: return@withContext null
+        withTimeoutOrNull(20_000) {
+            runCatching { svc.listInstalledPackages(includeSystemApps) }
+                .onFailure { _status.value = "package inventory failed: ${it.javaClass.simpleName}" }
+                .getOrNull()
+        } ?: run { _status.value = "package inventory timed out"; null }
     }
 
     /** Reads bounded device diagnostics through the same privileged UserService. */
