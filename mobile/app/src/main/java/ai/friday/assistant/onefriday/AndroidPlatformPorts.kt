@@ -47,6 +47,17 @@ class AndroidPlatformPorts(
 ) : PlatformPorts {
 
     override fun registerCapabilities(fabric: CapabilityFabric) {
+        val packageInventoryResult = fabric.register(
+            ai.friday.assistant.android.AndroidInstalledPackageInventoryCapability(
+                inventoryProvider = { includeSystemApps ->
+                    ai.friday.assistant.ScreenBridge.queryInstalledPackageMetadata(includeSystemApps)
+                }
+            )
+        )
+        check(packageInventoryResult is ai.friday.assistant.cognitive.capability.CapabilityRegistry.RegisterResult.Ok) {
+            "Android installed-package inventory registration failed: $packageInventoryResult"
+        }
+
         val result = fabric.register(
             ai.friday.assistant.android.AndroidMediaControlCapability(
                 routerProvider = deviceControlRouterProvider,
