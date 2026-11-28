@@ -24,6 +24,36 @@ internal fun parseInstalledPackageList(output: String, limit: Int = 1_000): List
         .toList()
 }
 
+
+internal val SHIZUKU_SYSTEM_SERVICE_ALLOWLIST = listOf(
+    "package", "activity", "user", "appops", "deviceidle", "power",
+    "window", "audio", "connectivity", "batterystats", "thermalservice", "display"
+)
+
+internal fun buildSystemServiceProbeJson(
+    uid: Int,
+    sdk: Int,
+    observations: Map<String, String>
+): String {
+    val allowedStates = setOf("reachable", "missing", "probe_error", "unavailable")
+    val services = org.json.JSONArray()
+    SHIZUKU_SYSTEM_SERVICE_ALLOWLIST.forEach { name ->
+        val state = observations[name]?.takeIf { it in allowedStates } ?: "probe_error"
+        services.put(JSONObject().put("name", name).put("state", state))
+    }
+    val errors = SHIZUKU_SYSTEM_SERVICE_ALLOWLIST.count { observations[it] == "probe_error" }
+    return JSONObject()
+        .put("schema", 1)
+        .put("status", if (uid == 0 || uid == 2000) if (errors == 0) "observed" else "partial" else "rejected")
+        .put("evidence_scope", "binder_reachability_only")
+        .put("uid", uid)
+        .put("sdk", sdk)
+        .put("service_count", services.length())
+        .put("probe_error_count", errors)
+        .put("services", services)
+        .toString()
+}
+
 internal fun summarizeWindowHierarchy(xml: String): String {
     val nodeCount = Regex("<node\\b").findAll(xml).count()
     return if (nodeCount == 0) {
@@ -176,6 +206,37 @@ class FridayShellService : IFridayShellService.Stub() {
             .put("truncated", parsedCount > packages.size || output.length >= MAX_COMMAND_OUTPUT_CHARS)
             .put("packages", org.json.JSONArray(packages))
             .toString()
+    }
+
+    /**
+     * Read-only inventory of a fixed allowlist of Android system-service Binder
+     * endpoints. This proves only Binder reachability, never permission to call
+     * a particular transaction or mutate the associated subsystem.
+     */
+    override fun probeSystemServices(): String {
+        val uid = Process.myUid()
+        if (uid != 0 && uid != 2000) {
+            return buildSystemServiceProbeJson(uid, android.os.Build.VERSION.SDK_INT, emptyMap())
+        }
+        val getService = runCatching {
+            Class.forName("android.os.ServiceManager")
+                .getDeclaredMethod("getService", String::class.java)
+                .apply { isAccessible = true }
+        }.getOrNull() ?: return buildSystemServiceProbeJson(
+            uid, android.os.Build.VERSION.SDK_INT,
+            SHIZUKU_SYSTEM_SERVICE_ALLOWLIST.associateWith { "probe_error" }
+        )
+        val observations = SHIZUKU_SYSTEM_SERVICE_ALLOWLIST.associateWith { name ->
+            runCatching {
+                val binder = getService.invoke(null, name) as? android.os.IBinder
+                when {
+                    binder == null -> "missing"
+                    binder.isBinderAlive && binder.pingBinder() -> "reachable"
+                    else -> "unavailable"
+                }
+            }.getOrDefault("probe_error")
+        }
+        return buildSystemServiceProbeJson(uid, android.os.Build.VERSION.SDK_INT, observations)
     }
 
     override fun isPackageForeground(packageName: String): Boolean {

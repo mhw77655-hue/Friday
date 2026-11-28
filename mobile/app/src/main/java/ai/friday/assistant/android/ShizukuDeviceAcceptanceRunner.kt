@@ -105,6 +105,26 @@ class ShizukuDeviceAcceptanceRunner {
             }
         )
 
+        val serviceProbeText = runCatching { ScreenBridge.probeSystemServices() }.getOrNull()
+        val serviceProbe = runCatching { JSONObject(serviceProbeText.orEmpty()) }.getOrNull()
+        val serviceEntries = serviceProbe?.optJSONArray("services")
+        val packageBinderReachable = serviceEntries != null && (0 until serviceEntries.length()).any { index ->
+            val entry = serviceEntries.optJSONObject(index)
+            entry != null && entry.optString("name") == "package" && entry.optString("state") == "reachable"
+        }
+        val serviceProbeUid = serviceProbe?.optInt("uid", -1) ?: -1
+        val serviceProbeOk = serviceProbe?.optString("evidence_scope") == "binder_reachability_only" &&
+            serviceProbeUid == uid && packageBinderReachable
+        add(
+            "system_service_binder_inventory",
+            serviceProbeOk,
+            if (serviceProbeOk) {
+                "Allowlisted system-service Binder inventory ran under the verified UID; package Binder is reachable. This proves reachability only, not permission for individual operations."
+            } else {
+                "System-service Binder inventory was unavailable, used a different UID, or could not reach the package service."
+            }
+        )
+
         val originalStateText = runCatching { ScreenBridge.isDozeWhitelisted() }.getOrNull()
         val originalState = parseVerifiedDozeState(originalStateText)
         if (originalState == null) {

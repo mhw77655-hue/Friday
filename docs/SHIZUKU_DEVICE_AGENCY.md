@@ -25,6 +25,7 @@ A Binder connection without the expected execution identity is not a usable priv
 - `isDozeWhitelisted`: read-only, verified query of Friday's current Device Idle whitelist state so acceptance tests can restore the owner's original choice.
 - `launchApp`: launch an installed package through Android's launcher intent and verify that the package owns the resumed/top-resumed activity.
 - `listInstalledPackages`: bounded package-identifier inventory. Third-party packages are the default; system packages require an explicit request. The result remains inside Friday and is excluded from cloud inspection and diagnostic exports.
+- `probeSystemServices`: fixed allowlist inventory of Android system-service Binder reachability (package, activity, user, appops, device-idle, power, window, audio, connectivity, battery stats, thermal and display). It reports only `reachable`, `missing`, `unavailable` or `probe_error`; it does not claim that any particular transaction is permitted.
 
 The app-launch operation accepts a package name, not a command. Package names are validated before use. The service uses an argument-vector ProcessBuilder with fixed executable and argument structure; it does not expose arbitrary shell, scripts, paths or command strings.
 
@@ -71,9 +72,10 @@ Friday Settings now exposes a one-tap Shizuku acceptance sequence. It:
 1. waits for a verified shell/root UserService identity;
 2. requests a bounded diagnostics snapshot and checks that its UID matches the identity probe;
 3. reads a local package inventory and verifies Friday is present without exporting package identifiers;
-4. reads the existing Friday Doze-whitelist state;
-5. tests add and remove with read-back verification, then restores the original state even if an intermediate check fails;
-6. launches Android Settings and verifies the resumed activity.
+4. probes the fixed system-service Binder allowlist and verifies the package-manager Binder is reachable under the same UID (reachability is not permission proof);
+5. reads the existing Friday Doze-whitelist state;
+6. tests add and remove with read-back verification, then restores the original state even if an intermediate check fails;
+7. launches Android Settings and verifies the resumed activity.
 
 Each result is recorded as a privacy-filtered action event so the owner can upload it through the GitHub device-report channel. The runner does not execute arbitrary shell commands and does not change the owner's final Doze setting.
 
@@ -98,3 +100,10 @@ PR #121 adds a typed Shizuku installer path to Friday's existing release updater
 The Binder marshalling contract has an Android instrumentation test. This proves the typed IPC contract on an emulator, not that Shizuku actually grants package-install capability on every Android/OEM build. Physical-host installation, service UID, package-manager result, process replacement and post-update verification remain unproven until Friday executes the flow on the target handset.
 
 - The transfer client propagates WorkManager cancellation rather than converting it into a false install failure; its cleanup path cancels and deletes any incomplete shell-side transfer. The Shizuku UserService version is bumped when its Binder contract changes so stale daemon instances are replaced.
+
+
+## Direct system-service Binder expansion — first probe increment
+
+The Shizuku UserService now performs a read-only `ServiceManager.getService` lookup over a fixed service-name allowlist. This is intentionally a discovery probe, not yet a typed `IPackageManager` / `IActivityManager` implementation. The result distinguishes a reachable Binder from a missing service, a non-live Binder, or a probe error, and carries the remote UID and SDK.
+
+The evidence scope is always `binder_reachability_only`. A reachable service does not prove that shell UID 2000 or root UID 0 may call a particular method. Each future adapter must still invoke a typed, read-only operation, classify permission/transaction failures, bound its output, and verify the returned data. The next implementation increment is a version-adapted Package Manager query using upstream-compatible hidden-API stubs in the UserService process; command parsing remains a compatibility fallback only.
