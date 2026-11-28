@@ -7,6 +7,34 @@ import org.junit.Test
 
 class FridayShellServiceParsingTest {
     @Test
+    fun `AppOps parser reads uid modes and strips timing metadata`() {
+        val modes = parseAppOpsModes(
+            """
+            Uid mode: COARSE_LOCATION: ignore
+            FINE_LOCATION: deny; rejectTime=+18d22h24m34s647ms ago
+            READ_CONTACTS: allow; duration=+2s
+            MIUIOP(10000): foreground
+            No operations are not parsed
+            """.trimIndent()
+        )
+
+        assertEquals(
+            listOf("COARSE_LOCATION", "FINE_LOCATION", "MIUIOP(10000)", "READ_CONTACTS"),
+            modes.map { it.operation }
+        )
+        assertEquals("ignore", modes.first { it.operation == "COARSE_LOCATION" }.mode)
+        assertEquals("deny", modes.first { it.operation == "FINE_LOCATION" }.mode)
+        assertEquals("allow", modes.first { it.operation == "READ_CONTACTS" }.mode)
+    }
+
+    @Test
+    fun `AppOps parser returns an empty bounded list for no operations`() {
+        assertTrue(parseAppOpsModes("No operations.").isEmpty())
+        val output = (1..300).joinToString("\n") { "OP_$it: allow" }
+        assertEquals(256, parseAppOpsModes(output).size)
+    }
+
+    @Test
     fun `window summary omits private text and returns structural evidence only`() {
         val privateXml = """<hierarchy><node text="bank balance 12345" package="com.bank.app"/><node text="private message"/></hierarchy>"""
 
