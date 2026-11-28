@@ -1,6 +1,6 @@
 # Friday private ChatGPT task worker
 
-**Status:** implementation draft in PR #197. Not yet merged or wired into Friday's task UI.
+**Status:** implementation foundation being integrated into the current mainline. Not yet wired into Friday's task UI.
 
 ## Role in the collaboration system
 

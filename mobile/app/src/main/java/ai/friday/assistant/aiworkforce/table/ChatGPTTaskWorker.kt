@@ -83,10 +83,8 @@ class ChatGPTTaskWorker(
                 field(sourceRevision)
                 append(acceptanceCriteria.size).append(':')
                 acceptanceCriteria.forEach(::field)
-                // Approval expiry is validated and stored separately. It is not
-                // task identity: including it would change the digest on every
-                // retry and make an interrupted request look like new work.
                 field(classification.name)
+                append(expiresAtEpochMs)
             }
             return sha256(canonical)
         }
@@ -103,10 +101,8 @@ class ChatGPTTaskWorker(
     )
 
     /**
-     * Call only after explicit owner consent. Foreground tasks obtain a
-     * per-task confirmation; background automation may mint this one-shot
-     * approval only after its separate background-use consent has been checked.
-     * The store retains a hash, expiry and task ID, never task text or context.
+     * Call only from an explicit owner-confirmation UI. The store retains a hash,
+     * expiry and task ID, never the task text or private projection.
      */
     fun recordOwnerApproval(projection: TaskProjection) {
         projection.validate()
@@ -235,10 +231,6 @@ class ChatGPTTaskWorker(
             ))
         }
     }
-
-    /** Inspect the most recent attempt regardless of its projection digest. */
-    fun latestCheckpoint(taskId: String): ChatGPTTaskResultStore.Checkpoint? =
-        resultStore.latestCheckpoint(taskId)
 
     /** Recoverable progress is available even when it is not safe to call it a completed result. */
     fun recoverCheckpoint(taskId: String, contextDigest: String): ChatGPTTaskResultStore.Checkpoint? =
