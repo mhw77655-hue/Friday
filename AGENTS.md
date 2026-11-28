@@ -37,3 +37,10 @@
 - Follow [repository structure and migration](docs/FRIDAY_REPOSITORY_STRUCTURE_AND_MIGRATION.md); no mass source relocation or Gradle module split without a compiler-aware dependency map, baseline tests and rollback plan.
 - Follow [local station and cloud development architecture](docs/FRIDAY_LOCAL_STATION_AND_CLOUD_DEVELOPMENT_ARCHITECTURE.md); the Android app is not a generic GitHub Actions runner and must never execute arbitrary remote commands or code.
 - Keep phone enrollment credentials, GitHub authorization and APK signing keys in separate trust domains. Do not upload private user content as default diagnostics.
+
+
+## Owner-correction anti-drift rule
+- Before any Friday planning, review, implementation or progress report, read the latest dated owner-correction section in .ralph/VISION.md and .ralph/FRIDAY_DELIVERY_PLAN.md, plus .ralph/OWNER_WORDS.md.
+- Do not make the owner repeat a correction already recorded. Do not redirect the work into recurring debates about the owner's intended meaning of a human-like digital individual; preserve the ambition and make concrete engineering progress while reporting evidence honestly.
+- Do not equate Shizuku with model-memory management only. Include the owner's Canta-class Android app diagnosis and package-management requirement.
+- Prefer integration and exact-head validation of existing work over creating additional stacked branches/PRs. The canonical product line is main.
