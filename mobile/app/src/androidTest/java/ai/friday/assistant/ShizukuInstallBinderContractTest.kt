@@ -29,6 +29,8 @@ class ShizukuInstallBinderContractTest {
             override fun listInstalledPackages(includeSystemApps: Boolean): String =
                 if (includeSystemApps) """{"status":"verified","scope":"all-installed-packages","count":2,"truncated":false,"packages":["ai.friday.assistant","com.android.settings"]}"""
                 else """{"status":"verified","scope":"third-party-packages","count":1,"truncated":false,"packages":["ai.friday.assistant"]}"""
+            override fun probeSystemServices(): String =
+                """{"status":"observed","evidence_scope":"binder_reachability_only","services":[{"name":"package","state":"reachable"}]}"""
             override fun isPackageForeground(packageName: String): Boolean {
                 observedForegroundPackage = packageName
                 return packageName == "com.example.app"
@@ -57,6 +59,10 @@ class ShizukuInstallBinderContractTest {
         val packageInventory = client.listInstalledPackages(includeSystemApps = false)
         assertTrue(packageInventory.contains("\"status\":\"verified\""))
         assertTrue(packageInventory.contains("ai.friday.assistant"))
+
+        val systemServices = client.probeSystemServices()
+        assertTrue(systemServices.contains("\"evidence_scope\":\"binder_reachability_only\""))
+        assertTrue(systemServices.contains("\"name\":\"package\""))
 
         assertEquals(
             "status=ready; transfer_id=0123456789abcdef0123456789abcdef",
