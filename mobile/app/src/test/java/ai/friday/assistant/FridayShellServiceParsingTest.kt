@@ -1,5 +1,6 @@
 package ai.friday.assistant
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -32,4 +33,34 @@ com.android.systemui""", "ai.friday.assistant"))
         assertFalse(outputContainsExactToken("ai.friday.assistant.backup", "ai.friday.assistant"))
         assertFalse(outputContainsExactToken("xai.friday.assistant", "ai.friday.assistant"))
     }
+    @Test
+    fun `installed package inventory accepts only valid package identifiers`() {
+        val output = """
+            package:com.example.alpha
+            package:ai.friday.assistant
+            package:com.example.alpha
+            package:../not-a-package
+            random diagnostic text
+            package:com.example.beta
+        """.trimIndent()
+
+        assertEquals(
+            listOf("ai.friday.assistant", "com.example.alpha", "com.example.beta"),
+            parseInstalledPackageList(output)
+        )
+    }
+
+    @Test
+    fun `installed package inventory respects a strict result bound`() {
+        val output = (1..20).joinToString("\n") { "package:com.example.app$it" }
+        assertEquals(5, parseInstalledPackageList(output, limit = 5).size)
+    }
+
+    @Test
+    fun `installed package inventory rejects invalid bounds`() {
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            parseInstalledPackageList("package:com.example.app", limit = 0)
+        }
+    }
+
 }

@@ -3,6 +3,7 @@ package ai.friday.assistant
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import android.os.Binder
 import android.os.Parcel
 import org.junit.Test
@@ -25,6 +26,9 @@ class ShizukuInstallBinderContractTest {
             override fun setDozeWhitelist(enabled: Boolean) = "status=verified"
             override fun isDozeWhitelisted() = "status=verified; enabled=false"
             override fun launchApp(packageName: String) = "status=verified"
+            override fun listInstalledPackages(includeSystemApps: Boolean): String =
+                if (includeSystemApps) """{"status":"verified","scope":"all-installed-packages","count":2,"truncated":false,"packages":["ai.friday.assistant","com.android.settings"]}"""
+                else """{"status":"verified","scope":"third-party-packages","count":1,"truncated":false,"packages":["ai.friday.assistant"]}"""
             override fun isPackageForeground(packageName: String): Boolean {
                 observedForegroundPackage = packageName
                 return packageName == "com.example.app"
@@ -50,6 +54,9 @@ class ShizukuInstallBinderContractTest {
         val client = IFridayShellService.Proxy(service.asBinder())
         assertEquals(true, client.isPackageForeground("com.example.app"))
         assertEquals("com.example.app", observedForegroundPackage)
+        val packageInventory = client.listInstalledPackages(includeSystemApps = false)
+        assertTrue(packageInventory.contains("\"status\":\"verified\""))
+        assertTrue(packageInventory.contains("ai.friday.assistant"))
 
         assertEquals(
             "status=ready; transfer_id=0123456789abcdef0123456789abcdef",

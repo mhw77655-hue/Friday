@@ -12,6 +12,18 @@ import java.io.RandomAccessFile
 import java.io.FileInputStream
 import java.util.concurrent.ConcurrentHashMap
 
+internal fun parseInstalledPackageList(output: String, limit: Int = 1_000): List<String> {
+    require(limit in 1..5_000)
+    val packagePattern = Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")
+    return output.lineSequence()
+        .map { it.trim().removePrefix("package:").substringBefore("=") }
+        .filter { packagePattern.matches(it) }
+        .distinct()
+        .sorted()
+        .take(limit)
+        .toList()
+}
+
 internal fun summarizeWindowHierarchy(xml: String): String {
     val nodeCount = Regex("<node\\b").findAll(xml).count()
     return if (nodeCount == 0) {
@@ -130,7 +142,42 @@ class FridayShellService : IFridayShellService.Stub() {
         return "status=${if (resumed) "verified" else "not-verified"}; package=$packageName; launch=${launch.take(500)}"
     }
 
-    /** Independent foreground-state readback for a previously launched package. */
+    /**
+     * Returns a bounded inventory of package identifiers only. No labels,
+     * installer metadata, paths, or per-app private data cross this boundary.
+     */
+    override fun listInstalledPackages(includeSystemApps: Boolean): String {
+        val output = if (includeSystemApps) {
+            runFixed("pm", "list", "packages")
+        } else {
+            runFixed("pm", "list", "packages", "-3")
+        }
+        if (output.startsWith("unavailable:") || output == "timeout") {
+            return JSONObject()
+                .put("status", "unavailable")
+                .put("reason", output.take(120))
+                .put("packages", org.json.JSONArray())
+                .toString()
+        }
+        val packages = parseInstalledPackageList(output, MAX_PACKAGE_COUNT)
+        if (packages.isEmpty()) {
+            return JSONObject()
+                .put("status", "unverified")
+                .put("reason", "package-manager-returned-no-valid-package-records")
+                .put("packages", org.json.JSONArray())
+                .toString()
+        }
+        val parsedCount = output.lineSequence()
+            .count { it.trim().startsWith("package:") }
+        return JSONObject()
+            .put("status", "verified")
+            .put("scope", if (includeSystemApps) "all-installed-packages" else "third-party-packages")
+            .put("count", packages.size)
+            .put("truncated", parsedCount > packages.size || output.length >= MAX_COMMAND_OUTPUT_CHARS)
+            .put("packages", org.json.JSONArray(packages))
+            .toString()
+    }
+
     override fun isPackageForeground(packageName: String): Boolean {
         if (!PACKAGE_NAME.matches(packageName)) return false
         val activities = runFixed("dumpsys", "activity", "activities")
@@ -340,6 +387,7 @@ class FridayShellService : IFridayShellService.Stub() {
     private companion object {
         const val MAX_APK_BYTES = 200L * 1024L * 1024L
         const val MAX_ACTIVE_TRANSFERS = 1
+        const val MAX_PACKAGE_COUNT = 1_000
         const val MAX_COMMAND_OUTPUT_CHARS = 12_000
         const val MAX_CHUNK_BYTES = 128 * 1024
         const val INSTALL_TIMEOUT_SECONDS = 180L
