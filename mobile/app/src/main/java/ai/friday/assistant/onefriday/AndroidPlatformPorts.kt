@@ -47,6 +47,24 @@ class AndroidPlatformPorts(
 ) : PlatformPorts {
 
     override fun registerCapabilities(fabric: CapabilityFabric) {
+        val deviceHealthResult = fabric.register(
+            ai.friday.assistant.android.AndroidDeviceHealthSnapshotCapability {
+                ai.friday.assistant.ScreenBridge.diagnosticsSnapshot()
+            }
+        )
+        check(deviceHealthResult is ai.friday.assistant.cognitive.capability.CapabilityRegistry.RegisterResult.Ok) {
+            "Android device-health capability registration failed: $deviceHealthResult"
+        }
+
+        val systemProbeResult = fabric.register(
+            ai.friday.assistant.android.AndroidSystemServiceProbeCapability {
+                ai.friday.assistant.ScreenBridge.probeSystemServices()
+            }
+        )
+        check(systemProbeResult is ai.friday.assistant.cognitive.capability.CapabilityRegistry.RegisterResult.Ok) {
+            "Android system-service probe registration failed: $systemProbeResult"
+        }
+
         val packageInventoryResult = fabric.register(
             ai.friday.assistant.android.AndroidInstalledPackageInventoryCapability(
                 inventoryProvider = { includeSystemApps ->
