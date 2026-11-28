@@ -20,6 +20,7 @@ interface IFridayShellService : IInterface {
     fun listInstalledPackages(includeSystemApps: Boolean): String
     fun probeSystemServices(): String
     fun queryInstalledPackageMetadata(includeSystemApps: Boolean): String
+    fun queryAppOps(packageName: String): String
     fun beginApkInstall(expectedSize: Long, expectedSha256: String): String
     fun writeApkInstallChunk(transferId: String, offset: Long, chunk: ByteArray): String
     fun commitApkInstall(transferId: String): String
@@ -95,6 +96,13 @@ interface IFridayShellService : IInterface {
                     reply?.writeString(result)
                     return true
                 }
+                TRANSACTION_QUERY_APP_OPS -> {
+                    data.enforceInterface(DESCRIPTOR)
+                    val result = queryAppOps(data.readString().orEmpty())
+                    reply?.writeNoException()
+                    reply?.writeString(result)
+                    return true
+                }
                 TRANSACTION_IS_PACKAGE_FOREGROUND -> {
                     data.enforceInterface(DESCRIPTOR)
                     val packageName = data.readString().orEmpty()
@@ -161,6 +169,7 @@ interface IFridayShellService : IInterface {
             const val TRANSACTION_LIST_INSTALLED_PACKAGES = IBinder.FIRST_CALL_TRANSACTION + 11
             const val TRANSACTION_PROBE_SYSTEM_SERVICES = IBinder.FIRST_CALL_TRANSACTION + 12
             const val TRANSACTION_QUERY_INSTALLED_PACKAGE_METADATA = IBinder.FIRST_CALL_TRANSACTION + 13
+            const val TRANSACTION_QUERY_APP_OPS = IBinder.FIRST_CALL_TRANSACTION + 14
             const val TRANSACTION_DOZE_WHITELIST_STATE = IBinder.FIRST_CALL_TRANSACTION + 5
             const val TRANSACTION_BEGIN_APK_INSTALL = IBinder.FIRST_CALL_TRANSACTION + 6
             const val TRANSACTION_WRITE_APK_CHUNK = IBinder.FIRST_CALL_TRANSACTION + 7
@@ -276,6 +285,22 @@ interface IFridayShellService : IInterface {
                 if (!handled) return """{"status":"unsupported","backend":"ipackage_manager_binder","packages":[],"metadata":[]}"""
                 reply.readException()
                 reply.readString() ?: """{"status":"unverified","backend":"ipackage_manager_binder","packages":[],"metadata":[]}"""
+            } finally {
+                data.recycle()
+                reply.recycle()
+            }
+        }
+
+        override fun queryAppOps(packageName: String): String {
+            val data = Parcel.obtain()
+            val reply = Parcel.obtain()
+            return try {
+                data.writeInterfaceToken(Stub.DESCRIPTOR)
+                data.writeString(packageName)
+                val handled = remote.transact(Stub.TRANSACTION_QUERY_APP_OPS, data, reply, 0)
+                if (!handled) return """{"status":"unsupported","ops":[]}"""
+                reply.readException()
+                reply.readString() ?: """{"status":"unverified","ops":[]}"""
             } finally {
                 data.recycle()
                 reply.recycle()
