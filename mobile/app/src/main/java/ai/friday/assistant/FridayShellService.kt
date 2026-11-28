@@ -21,6 +21,7 @@ internal fun parseInstalledPackageList(output: String, limit: Int = 1_000): List
         .distinct()
         .sorted()
         .take(limit)
+        .toList()
 }
 
 internal fun summarizeWindowHierarchy(xml: String): String {
