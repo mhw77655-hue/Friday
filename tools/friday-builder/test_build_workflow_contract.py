@@ -126,11 +126,19 @@ class BuildWorkflowContractTests(unittest.TestCase):
         self.assertIn("branches: [ main ]", self.workflow)
         self.assertIn("pull_request:", self.workflow)
         self.assertIn("concurrency:", self.workflow)
-        self.assertIn("group: friday-build-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}", self.workflow)
-        # A newer commit supersedes the old candidate; stale runs must not hold
-        # the only validation slot while the repaired commit waits in pending.
+        # Keep the concurrency group stable for each PR/branch. Appending the
+        # commit SHA would put every commit in a different group and defeat
+        # cancel-in-progress for successive commits on the same PR.
+        group = re.search(r"^  group: (.+)$", self.workflow, flags=re.MULTILINE)
+        self.assertIsNotNone(group)
+        self.assertEqual(
+            group.group(1),
+            "friday-build-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}",
+        )
         self.assertIn("cancel-in-progress: true", self.workflow)
-        self.assertIn("-${{ github.sha }}", self.workflow)
+        self.assertIn("run.id < currentRunId", self.workflow)
+        self.assertIn('run.event === "pull_request"', self.workflow)
+        self.assertIn("github.rest.actions.cancelWorkflowRun", self.workflow)
         self.assertNotIn("cancel-in-progress: false", self.workflow)
         self.assertIn("workflow_dispatch:", self.workflow)
 
