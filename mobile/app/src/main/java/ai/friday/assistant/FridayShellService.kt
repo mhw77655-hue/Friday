@@ -1,6 +1,10 @@
 package ai.friday.assistant
 
 import android.os.Process
+import android.os.Build
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
+import android.content.pm.IPackageManager
 import org.json.JSONObject
 import java.io.File
 import java.io.ByteArrayOutputStream
@@ -53,6 +57,65 @@ internal fun buildSystemServiceProbeJson(
         .put("services", services)
         .toString()
 }
+
+internal data class InstalledPackageMetadata(
+    val packageName: String,
+    val versionCode: Long,
+    val versionName: String,
+    val systemApp: Boolean,
+    val enabled: Boolean
+)
+
+internal fun buildInstalledPackageMetadataJson(
+    uid: Int,
+    sdk: Int,
+    includeSystemApps: Boolean,
+    packages: List<InstalledPackageMetadata>,
+    truncated: Boolean
+): String {
+    val valid = packages
+        .filter { it.packageName.matches(Regex("[A-Za-z][A-Za-z0-9_]*(\\\\.[A-Za-z][A-Za-z0-9_]*)+")) }
+        .filter { includeSystemApps || !it.systemApp }
+        .distinctBy { it.packageName }
+    val bounded = valid.take(1_000)
+    val names = org.json.JSONArray()
+    val metadata = org.json.JSONArray()
+    bounded.forEach { item ->
+        names.put(item.packageName)
+        metadata.put(JSONObject()
+            .put("package_name", item.packageName)
+            .put("version_code", item.versionCode)
+            .put("version_name", item.versionName.take(128))
+            .put("system_app", item.systemApp)
+            .put("enabled", item.enabled))
+    }
+    return JSONObject()
+        .put("schema", 1)
+        .put("status", if (uid == 0 || uid == 2000) if (bounded.isNotEmpty()) "verified" else "unverified" else "rejected")
+        .put("backend", "ipackage_manager_binder")
+        .put("evidence_scope", "installed_package_metadata")
+        .put("uid", uid)
+        .put("sdk", sdk)
+        .put("include_system_apps", includeSystemApps)
+        .put("count", bounded.size)
+        .put("truncated", truncated || valid.size > bounded.size)
+        .put("packages", names)
+        .put("metadata", metadata)
+        .toString()
+}
+
+internal fun packageMetadataFailureJson(status: String, uid: Int, sdk: Int, reason: String): String =
+    JSONObject()
+        .put("schema", 1)
+        .put("status", status)
+        .put("backend", "ipackage_manager_binder")
+        .put("evidence_scope", "installed_package_metadata")
+        .put("uid", uid)
+        .put("sdk", sdk)
+        .put("reason", reason.take(80))
+        .put("packages", org.json.JSONArray())
+        .put("metadata", org.json.JSONArray())
+        .toString()
 
 internal fun summarizeWindowHierarchy(xml: String): String {
     val nodeCount = Regex("<node\\b").findAll(xml).count()
@@ -218,17 +281,9 @@ class FridayShellService : IFridayShellService.Stub() {
         if (uid != 0 && uid != 2000) {
             return buildSystemServiceProbeJson(uid, android.os.Build.VERSION.SDK_INT, emptyMap())
         }
-        val getService = runCatching {
-            Class.forName("android.os.ServiceManager")
-                .getDeclaredMethod("getService", String::class.java)
-                .apply { isAccessible = true }
-        }.getOrNull() ?: return buildSystemServiceProbeJson(
-            uid, android.os.Build.VERSION.SDK_INT,
-            SHIZUKU_SYSTEM_SERVICE_ALLOWLIST.associateWith { "probe_error" }
-        )
         val observations = SHIZUKU_SYSTEM_SERVICE_ALLOWLIST.associateWith { name ->
             runCatching {
-                val binder = getService.invoke(null, name) as? android.os.IBinder
+                val binder = systemServiceBinder(name)
                 when {
                     binder == null -> "missing"
                     binder.isBinderAlive && binder.pingBinder() -> "reachable"
@@ -237,6 +292,93 @@ class FridayShellService : IFridayShellService.Stub() {
             }.getOrDefault("probe_error")
         }
         return buildSystemServiceProbeJson(uid, android.os.Build.VERSION.SDK_INT, observations)
+    }
+
+    /**
+     * Query installed packages through the framework IPackageManager Binder.
+     * This is read-only and returns bounded metadata only; the fixed pm command
+     * remains a separate compatibility fallback for older or restricted builds.
+     */
+    override fun queryInstalledPackageMetadata(includeSystemApps: Boolean): String {
+        val uid = Process.myUid()
+        val sdk = Build.VERSION.SDK_INT
+        if (uid != 0 && uid != 2000) {
+            return packageMetadataFailureJson("rejected", uid, sdk, "untrusted-user-service-uid")
+        }
+        return try {
+            val binder = systemServiceBinder("package")
+                ?: return packageMetadataFailureJson("unavailable", uid, sdk, "package-service-missing")
+            val packageManager = IPackageManager.Stub.asInterface(binder)
+                ?: return packageMetadataFailureJson("unavailable", uid, sdk, "package-manager-interface-unavailable")
+            val interfaceClass = Class.forName("android.content.pm.IPackageManager")
+            val method = interfaceClass.methods.firstOrNull { candidate ->
+                val types = candidate.parameterTypes
+                candidate.name == "getInstalledPackages" &&
+                    types.size == 2 &&
+                    (types[0] == Integer.TYPE || types[0] == java.lang.Long.TYPE) &&
+                    types[1] == Integer.TYPE
+            } ?: return packageMetadataFailureJson("unsupported", uid, sdk, "getInstalledPackages-signature-not-found")
+            val flags: Any = if (method.parameterTypes[0] == java.lang.Long.TYPE) 0L else 0
+            val userId = currentUserId()
+            val slice = method.invoke(packageManager, flags, userId)
+                ?: return packageMetadataFailureJson("unverified", uid, sdk, "package-manager-returned-null")
+            val rawPackages = if (slice is List<*>) {
+                slice
+            } else {
+                slice.javaClass.getMethod("getList").invoke(slice) as? List<*>
+                    ?: return packageMetadataFailureJson("unverified", uid, sdk, "package-list-slice-unreadable")
+            }
+            val records = rawPackages.mapNotNull { item ->
+                val info = item as? PackageInfo ?: return@mapNotNull null
+                val appInfo = info.applicationInfo ?: return@mapNotNull null
+                val packageName = info.packageName ?: return@mapNotNull null
+                if (!PACKAGE_NAME.matches(packageName)) return@mapNotNull null
+                val systemMask = ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP
+                val systemApp = appInfo.flags and systemMask != 0
+                if (!includeSystemApps && systemApp) return@mapNotNull null
+                InstalledPackageMetadata(
+                    packageName = packageName,
+                    versionCode = if (sdk >= 28) info.longVersionCode else info.versionCode.toLong(),
+                    versionName = info.versionName.orEmpty(),
+                    systemApp = systemApp,
+                    enabled = appInfo.enabled
+                )
+            }
+            buildInstalledPackageMetadataJson(
+                uid = uid,
+                sdk = sdk,
+                includeSystemApps = includeSystemApps,
+                packages = records,
+                truncated = records.size > MAX_PACKAGE_COUNT
+            )
+        } catch (failure: java.lang.reflect.InvocationTargetException) {
+            val cause = failure.targetException ?: failure
+            val status = if (cause is SecurityException) "permission_denied" else "failed"
+            packageMetadataFailureJson(status, uid, sdk, cause.javaClass.simpleName)
+        } catch (failure: SecurityException) {
+            packageMetadataFailureJson("permission_denied", uid, sdk, failure.javaClass.simpleName)
+        } catch (failure: NoSuchMethodException) {
+            packageMetadataFailureJson("unsupported", uid, sdk, failure.javaClass.simpleName)
+        } catch (failure: Exception) {
+            packageMetadataFailureJson("failed", uid, sdk, failure.javaClass.simpleName)
+        } catch (failure: LinkageError) {
+            packageMetadataFailureJson("unsupported", uid, sdk, failure.javaClass.simpleName)
+        }
+    }
+
+    private fun systemServiceBinder(name: String): android.os.IBinder? {
+        val method = Class.forName("android.os.ServiceManager")
+            .getDeclaredMethod("getService", String::class.java)
+            .apply { isAccessible = true }
+        return method.invoke(null, name) as? android.os.IBinder
+    }
+
+    private fun currentUserId(): Int {
+        val method = Class.forName("android.os.UserHandle")
+            .getDeclaredMethod("myUserId")
+            .apply { isAccessible = true }
+        return method.invoke(null) as? Int
+            ?: throw IllegalStateException("current-user-id-unavailable")
     }
 
     override fun isPackageForeground(packageName: String): Boolean {
