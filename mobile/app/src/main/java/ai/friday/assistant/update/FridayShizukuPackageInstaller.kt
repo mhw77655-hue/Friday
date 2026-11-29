@@ -99,7 +99,15 @@ class FridayShizukuPackageInstaller(context: Context) {
             val committedTransferId = transferId
                 ?: return@withContext Result.Rejected("The privileged installer transfer receipt disappeared before commit.")
             transferId = null
-            val result = ScreenBridge.commitApkInstall(committedTransferId)
+            val result = try {
+                ScreenBridge.commitApkInstall(committedTransferId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                return@withContext Result.Ambiguous(
+                    "Shizuku lost the commit response: ${error.message?.take(160) ?: error.javaClass.simpleName}"
+                )
+            }
             classifyShizukuCommitResult(result, uid)
         } catch (cancelled: CancellationException) {
             throw cancelled
