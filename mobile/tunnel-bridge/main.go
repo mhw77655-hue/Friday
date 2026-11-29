@@ -163,7 +163,7 @@ func runTunnel(
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "friday_inspection_snapshot",
-		Description: "Read Friday's current privacy-minimised Android operational snapshot. Includes only app/build identity, coarse subsystem readiness, resource availability and closed-enum lifecycle diagnostics. Never includes conversations, transcripts, screen content, personal files, memory or credentials.",
+		Description: "Read Friday's current privacy-minimised Android operational snapshot. Includes only app/build identity, coarse subsystem readiness, resource availability, closed-enum lifecycle diagnostics and classified updater state. Never includes raw failure text, conversations, transcripts, screen content, personal files, memory or credentials.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, _ map[string]any) (*mcp.CallToolResult, map[string]string, error) {
 		info, err := os.Lstat(snapshotPath)
 		if err != nil || !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 || info.Size() > 64*1024 {
