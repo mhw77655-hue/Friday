@@ -197,3 +197,29 @@ func TestValidSnapshotPathIsConstrainedToPrivateSnapshotFilename(t *testing.T) {
 		}
 	}
 }
+
+
+func TestInspectionSnapshotAcceptsClosedUpdaterProgressPhases(t *testing.T) {
+	now := time.UnixMilli(1_800_000_000_000)
+	revision := "0123456789abcdef0123456789abcdef01234567"
+	phases := []string{
+		"checking", "downloading", "current", "staged", "transferring",
+		"installing", "awaiting_approval", "awaiting_health", "healthy", "failed", "unknown",
+	}
+	for _, phase := range phases {
+		t.Run(phase, func(t *testing.T) {
+			var envelope map[string]any
+			if err := json.Unmarshal(inspectionSnapshotFixture(revision, now.UnixMilli()), &envelope); err != nil {
+				t.Fatal(err)
+			}
+			update := envelope["update"].(map[string]any)
+			update["status"] = phase
+			update["progress_percent"] = float64(40)
+			payload, err := json.Marshal(envelope)
+			if err != nil { t.Fatal(err) }
+			if _, _, err := buildInspectionSnapshotResponse(payload, revision, now); err != nil {
+				t.Fatalf("closed updater phase rejected: %v", err)
+			}
+		})
+	}
+}
