@@ -141,7 +141,8 @@ class VoiceOutputPath(
             pitch = profile.pitch,
             pronunciationHints = pronunciationHintsOf(segment, vocabulary),
             utteranceId = "utter_${System.currentTimeMillis()}",
-            referenceAudioPath = profile.referenceAudioPath
+            referenceAudioPath = profile.referenceAudioPath,
+            preferredProvider = profile.preferredProvider
         )
         val audio = withContext(Dispatchers.IO) {
             host.synthesizeText(
