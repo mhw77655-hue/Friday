@@ -53,14 +53,14 @@ interface MemoryGraphStore {
     /** Count all rows in the nodes table (for row-count-never-decreases assertions). */
     fun nodeCount(): Long
 
+    /** Return every row, including superseded history, for privacy audits and tests. */
+    fun allNodes(): List<MemoryNode> = query()
+
     /**
-     * FORGET-PROPAGATION: remove every currently-valid node whose subject or
-     * object carries [text] (case-insensitive) by EXPIRING it — the bi-temporal
-     * way to forget: the node keeps its row (nodeCount never decreases, honoring
-     * the project-wide never-hard-delete principle) but its validity window is
-     * closed at now, so [query] and every as-of-now retriever stop returning it.
-     * Returns the number of nodes expired. The default no-op lets fakes that
-     * never forget keep compiling unchanged.
+     * FORGET-PROPAGATION: redact every row whose textual fields carry [text]
+     * (case-insensitive), including already-superseded history. Matching rows
+     * retain IDs and temporal metadata but all free-text fields are replaced
+     * with a fixed redaction marker. Current rows are also expired.
      */
     fun removeContaining(text: String): Int = 0
 
