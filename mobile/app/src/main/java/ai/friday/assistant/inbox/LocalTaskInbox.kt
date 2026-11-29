@@ -331,7 +331,7 @@ class LocalTaskInbox(
         }
         val now = System.currentTimeMillis()
         val expiresAt = (task.arguments["expires_at_epoch_ms"] as? Number)?.toLong()
-        if (expiresAt == null || now >= expiresAt) {
+        if (expiresAt != null && now >= expiresAt) {
             expireExternalProposal(taskId, now)
             return@withContext Result.failure(IllegalStateException("External proposal has expired"))
         }
