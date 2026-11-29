@@ -399,3 +399,47 @@ func TestTaskHandoffRejectsQueueOverflow(t *testing.T) {
 		t.Fatal("the bounded task queue must reject a 65th pending proposal")
 	}
 }
+
+
+func TestPruneTerminalTaskStatusesRetainsActiveAndNewestHistory(t *testing.T) {
+	root := t.TempDir()
+	statusDir := filepath.Join(root, "status")
+	if err := os.MkdirAll(statusDir, 0700); err != nil { t.Fatal(err) }
+	base := int64(1_800_000_000_000)
+	for i := 0; i < 520; i++ {
+		taskID := fmt.Sprintf("chatgpt-%032x", i+1)
+		status := taskStatusSnapshot{
+			TaskID: taskID,
+			Status: "COMPLETED",
+			ProposalSHA256: strings.Repeat("a", 64),
+			CreatedAtEpochMs: base + int64(i),
+		}
+		completed := base + int64(i) + 1
+		status.CompletedAtEpochMs = &completed
+		if i == 519 {
+			status.Status = "WAITING_APPROVAL"
+			status.CompletedAtEpochMs = nil
+		}
+		encoded, err := json.Marshal(status)
+		if err != nil { t.Fatal(err) }
+		if err := os.WriteFile(filepath.Join(statusDir, taskID+".json"), encoded, 0600); err != nil { t.Fatal(err) }
+	}
+	if err := pruneTerminalTaskStatuses(root); err != nil { t.Fatal(err) }
+	entries, err := os.ReadDir(statusDir)
+	if err != nil { t.Fatal(err) }
+	if len(entries) != retainedTerminalTaskStatuses {
+		t.Fatalf("expected %d retained receipts, got %d", retainedTerminalTaskStatuses, len(entries))
+	}
+	activeID := fmt.Sprintf("chatgpt-%032x", 520)
+	if _, err := readTaskStatus(root, activeID); err != nil {
+		t.Fatalf("active proposal status must never be pruned: %v", err)
+	}
+	oldestID := fmt.Sprintf("chatgpt-%032x", 1)
+	if _, err := readTaskStatus(root, oldestID); !os.IsNotExist(err) {
+		t.Fatalf("oldest terminal receipt should be pruned, got err=%v", err)
+	}
+	newestTerminalID := fmt.Sprintf("chatgpt-%032x", 519)
+	if _, err := readTaskStatus(root, newestTerminalID); err != nil {
+		t.Fatalf("newest terminal receipt should be retained: %v", err)
+	}
+}
