@@ -162,7 +162,7 @@ class FridayUpdateWorker(
                                     )
                                 }
                                 is FridayShizukuPackageInstaller.Result.Unavailable -> {
-                                    if (state.clearPendingHealthCheck()) {
+                                    if (state.clearPendingHealthCheck(retryableStaged = true)) {
                                         state.recordProgress("staged")
                                         state.recordStatus(
                                             "Verified update staged; privileged installer became unavailable before commit and the update remains queued: ${install.reason}"
@@ -180,7 +180,7 @@ class FridayUpdateWorker(
                                     }
                                 }
                                 is FridayShizukuPackageInstaller.Result.Rejected -> {
-                                    if (state.clearPendingHealthCheck()) {
+                                    if (state.clearPendingHealthCheck(retryableStaged = true)) {
                                         state.recordProgress("staged")
                                         state.recordStatus("Privileged update rejected; the verified candidate remains staged for retry: ${install.reason}")
                                         FridayUpdateNotifications.showResult(
