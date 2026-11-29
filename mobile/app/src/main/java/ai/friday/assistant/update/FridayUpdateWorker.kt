@@ -78,14 +78,23 @@ class FridayUpdateWorker(
                         ai.friday.assistant.ShizukuBridge.isGranted.value
                     ) {
                         if (!state.recordPendingHealthCheck(result.release)) {
-                            state.recordProgress("awaiting_health")
-                            val message = "Verified update staged, but the post-install health marker could not be committed or an earlier outcome is still pending. Installation was not attempted."
+                            val pending = state.hasPendingHealthCheck()
+                            val message = if (pending) {
+                                "A previous install outcome is still unresolved. This candidate was not installed; Friday must verify the earlier attempt before retrying."
+                            } else {
+                                "The post-install verification marker could not be committed. Installation was not attempted; the verified candidate remains staged."
+                            }
+                            state.recordProgress(if (pending) "awaiting_health" else "staged")
                             state.recordStatus(message)
-                            FridayUpdateNotifications.showProgress(
-                                applicationContext,
-                                "Friday update verification pending",
-                                message
-                            )
+                            if (pending) {
+                                FridayUpdateNotifications.showProgress(
+                                    applicationContext,
+                                    "Friday update verification pending",
+                                    message
+                                )
+                            } else {
+                                notifyUpdateReady(result.release.versionName)
+                            }
                         } else {
                             when (val install = FridayShizukuPackageInstaller(applicationContext).install(result) { phase, transferred, total ->
                                 state.recordProgress(phase, transferred, total)
