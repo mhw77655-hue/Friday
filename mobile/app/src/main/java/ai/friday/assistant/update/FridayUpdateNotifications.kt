@@ -44,7 +44,7 @@ internal object FridayUpdateNotifications {
             .setAutoCancel(true)
             .setProgress(0, 0, false)
             .build()
-        manager(context).notify(NOTIFICATION_ID, notification)
+        manager(context).notify(RESULT_NOTIFICATION_ID, notification)
     }
 
     fun showReady(context: Context, versionName: String) {
