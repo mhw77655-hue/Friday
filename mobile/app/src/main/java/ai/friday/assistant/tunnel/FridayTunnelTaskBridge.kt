@@ -165,6 +165,19 @@ internal object FridayTunnelTaskBridge {
         val external = inbox.listTasks().filter {
             it.source == "chatgpt-cloud" && it.capability == "review_external_agent_proposal"
         }
+        val canonicalIds = external.mapTo(mutableSetOf()) { it.id }
+        // A status projection for a task missing from the canonical JSONL journal
+        // is stale and must not masquerade as Friday's actual state. Rejected and
+        // pre-import expired receipts have no canonical task and remain queryable.
+        statuses.listFiles().orEmpty()
+            .filter { it.name.endsWith(".json") && it.isFile }
+            .forEach { file ->
+                val taskId = file.name.removeSuffix(".json")
+                if (taskId !in canonicalIds) {
+                    val state = runCatching { JSONObject(file.readText()).optString("status") }.getOrDefault("")
+                    if (state !in setOf("REJECTED", "EXPIRED")) file.delete()
+                }
+            }
         external.forEach { task ->
             if (task.status == InboxTaskStatus.WAITING_APPROVAL) {
                 val expiresAt = (task.arguments["expires_at_epoch_ms"] as? Number)?.toLong()
