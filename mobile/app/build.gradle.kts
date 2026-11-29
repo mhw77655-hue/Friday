@@ -19,6 +19,7 @@ if (localPropertiesFile.exists()) {
 
 val fridayVersionCode = providers.gradleProperty("fridayVersionCode").orNull?.toIntOrNull() ?: 1
 val fridayVersionName = providers.gradleProperty("fridayVersionName").orNull ?: "1.0.0-seed"
+val fridayTunnelBridgeEnabled = providers.gradleProperty("fridayTunnelBridge").orNull == "true"
 val fridaySourceRevision = System.getenv("FRIDAY_SOURCE_REVISION")?.takeIf { it.matches(Regex("[0-9a-fA-F]{40}")) }
     ?: System.getenv("GITHUB_SHA")?.takeIf { it.matches(Regex("[0-9a-fA-F]{40}")) }
     ?: providers.gradleProperty("sourceRevision").orNull ?: "unknown"
@@ -62,6 +63,7 @@ plugins {
 
         // Embed the exact CI source revision so installed phone reports map to source.
         buildConfigField("String", "SOURCE_REVISION", "\"$fridaySourceRevision\"")
+        buildConfigField("boolean", "FRIDAY_TUNNEL_BRIDGE_ENABLED", fridayTunnelBridgeEnabled.toString())
     }
 
     buildFeatures {
