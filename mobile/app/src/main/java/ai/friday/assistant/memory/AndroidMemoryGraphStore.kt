@@ -115,21 +115,29 @@ class AndroidMemoryGraphStore(
         }
     }
 
-    // FORGET-PROPAGATION: forget by EXPIRY, never deletion — the row is kept
-    // (nodeCount never decreases) and its validity window closes at now, so
-    // query/as-of-now retrievers stop returning the forgotten fact. Same
-    // supersede-not-delete move addFact already uses for contradictions, applied
-    // to every currently-valid node whose subject/object carries the content.
-    // Pure SQL over the same SQLiteDatabase — no new storage or native code.
+    override fun allNodes(): List<MemoryNode> =
+        queryNodes("SELECT $NODE_COLUMNS FROM nodes ORDER BY validFrom ASC", emptyArray())
+
+    // Redact every plaintext carrier, including superseded rows. Preserve row
+    // identity and existing validity boundaries; close current rows at now.
     override fun removeContaining(text: String): Int {
+        val needle = text.trim()
+        if (needle.isEmpty()) return 0
+        val where = "(instr(lower(subject), lower(?)) > 0 OR " +
+            "instr(lower(predicate), lower(?)) > 0 OR " +
+            "instr(lower(object), lower(?)) > 0 OR " +
+            "instr(lower(source), lower(?)) > 0)"
+        val args = arrayOf(needle, needle, needle, needle)
         val count = db.rawQuery(
-            "SELECT COUNT(*) FROM nodes WHERE validUntil IS NULL AND (object LIKE ? OR subject LIKE ?)",
-            arrayOf("%$text%", "%$text%")
-        ).use { c -> c.moveToFirst(); c.getLong(0) }.toInt()
+            "SELECT COUNT(*) FROM nodes WHERE $where",
+            args
+        ).use { cursor -> cursor.moveToFirst(); cursor.getLong(0) }.toInt()
         if (count > 0) {
             db.execSQL(
-                "UPDATE nodes SET validUntil = ? WHERE validUntil IS NULL AND (object LIKE ? OR subject LIKE ?)",
-                arrayOf<Any>(clock(), "%$text%", "%$text%")
+                "UPDATE nodes SET subject = '[redacted]', predicate = '[redacted]', " +
+                    "object = '[redacted]', source = '[redacted]', " +
+                    "validUntil = COALESCE(validUntil, ?) WHERE $where",
+                arrayOf<Any>(clock(), needle, needle, needle, needle)
             )
         }
         return count
