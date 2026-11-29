@@ -49,6 +49,34 @@ internal class FakeMemoryGraphStore(private val nowMs: () -> Long = { System.cur
     override fun nodeCount(): Long = rows.size.toLong()
 
     @Synchronized
+    override fun allNodes(): List<MemoryNode> = rows.toList()
+
+    /** Mirror production full-history redaction, not just live-query expiry. */
+    @Synchronized
+    override fun removeContaining(text: String): Int {
+        val needle = text.trim()
+        if (needle.isEmpty()) return 0
+        val now = nowMs()
+        var redacted = 0
+        rows.indices.forEach { index ->
+            val node = rows[index]
+            val matches = listOf(node.subject, node.predicate, node.`object`, node.source)
+                .any { it.contains(needle, ignoreCase = true) }
+            if (matches) {
+                rows[index] = node.copy(
+                    subject = "[redacted]",
+                    predicate = "[redacted]",
+                    `object` = "[redacted]",
+                    source = "[redacted]",
+                    validUntil = node.validUntil ?: now
+                )
+                redacted++
+            }
+        }
+        return redacted
+    }
+
+    @Synchronized
     override fun close() {
         rows.clear()
     }
