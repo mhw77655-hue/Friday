@@ -167,6 +167,7 @@ internal object FridayTunnelTaskBridge {
     }
 
     private suspend fun refreshStatuses(inbox: LocalTaskInbox, statuses: File) {
+        inbox.quarantineExternalProposals()
         val external = inbox.listTasks().filter {
             it.source == "chatgpt-cloud" && it.capability == "review_external_agent_proposal"
         }
@@ -225,7 +226,7 @@ internal object FridayTunnelTaskBridge {
             ?.takeIf { it in setOf("accepted_for_consideration", "declined", "expired") }
         val state = when (task.status) {
             InboxTaskStatus.WAITING_APPROVAL -> "WAITING_APPROVAL"
-            InboxTaskStatus.PENDING -> "APPROVED"
+            InboxTaskStatus.PENDING -> "WAITING_APPROVAL"
             InboxTaskStatus.RUNNING -> "RUNNING"
             InboxTaskStatus.COMPLETED -> "COMPLETED"
             InboxTaskStatus.FAILED -> if (decision == "expired") "EXPIRED" else "FAILED"
