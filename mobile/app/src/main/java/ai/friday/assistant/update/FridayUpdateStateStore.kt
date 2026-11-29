@@ -62,11 +62,13 @@ class FridayUpdateStateStore(context: Context) {
             .putBoolean(KEY_RETRYABLE_STAGED, false)
             .putString(KEY_STATUS, "verified-update-staged")
             .commit()
+        val previousPath = previous?.apk?.canonicalPath
         if (committed &&
-            previous?.apk?.canonicalPath != staged.apk.canonicalPath &&
-            previous?.apk?.canonicalPath !in failedArtifactPaths()
+            previousPath != null &&
+            previousPath != staged.apk.canonicalPath &&
+            previousPath !in failedArtifactPaths()
         ) {
-            previous?.apk?.delete()
+            previous.apk.delete()
         }
         return committed
     }
@@ -478,7 +480,10 @@ class FridayUpdateStateStore(context: Context) {
             .remove(KEY_APK_PATH)
             .putBoolean(KEY_RETRYABLE_STAGED, false)
             .commit()
-        if (committed && staged?.apk?.canonicalPath !in failedArtifactPaths()) staged?.apk?.delete()
+        val stagedPath = staged?.apk?.canonicalPath
+        if (committed && staged != null && stagedPath != null && stagedPath !in failedArtifactPaths()) {
+            staged.apk.delete()
+        }
         return committed
     }
 
