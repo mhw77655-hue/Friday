@@ -199,6 +199,8 @@ class FridayUpdateStateInstrumentedTest {
             assertFalse("Routine up-to-date cleanup cannot erase a not-installed retry candidate.", store.clearStagedUnlessRecoveryRequired())
             assertTrue("The staged APK remains on disk after routine cleanup.", apk.exists())
             assertTrue("The one-shot ambiguous marker is cleared.", store.verifyPendingHealthCheck() == null)
+            assertTrue("A deliberate retry may create a new marker for the same signed version.", store.recordPendingHealthCheck(release))
+            assertFalse("Starting a new attempt clears the retryable-after-not-installed flag.", store.hasRetryableStagedCandidate())
             assertEquals("staged", store.progressSnapshot()?.phase)
         } finally {
             store.clearStaged()
