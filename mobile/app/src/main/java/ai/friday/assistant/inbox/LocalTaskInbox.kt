@@ -114,7 +114,8 @@ class LocalTaskInbox(
         description: String,
         capability: String,
         arguments: Map<String, Any>,
-        requiresApproval: Boolean = true
+        requiresApproval: Boolean = true,
+        createdAtEpochMs: Long? = null
     ): InboxTask = withContext(Dispatchers.IO) {
         initialLoad.await()
         initialLoadFailure?.let {
@@ -138,7 +139,7 @@ class LocalTaskInbox(
                 capability = capability,
                 arguments = arguments,
                 status = if (requiresApproval) InboxTaskStatus.WAITING_APPROVAL else InboxTaskStatus.PENDING,
-                createdAt = System.currentTimeMillis(),
+                createdAt = createdAtEpochMs?.takeIf { it > 0L } ?: System.currentTimeMillis(),
                 requiresApproval = requiresApproval
             )
             // Persist first: if disk I/O fails, do not expose an in-memory
