@@ -214,6 +214,8 @@ class FridayUpdateStateInstrumentedTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val store = FridayUpdateStateStore(context)
         store.clearStaged()
+        store.clearPendingHealthCheck()
+        store.clearFailedRecoveryEvidence()
         val staging = File(context.noBackupFilesDir, "friday-update-staging").apply { mkdirs() }
         val firstApk = File(staging, "first-durable-candidate.apk").apply { writeBytes(byteArrayOf(1, 1, 1)) }
         val secondApk = File(staging, "second-durable-candidate.apk").apply { writeBytes(byteArrayOf(2, 2, 2)) }
