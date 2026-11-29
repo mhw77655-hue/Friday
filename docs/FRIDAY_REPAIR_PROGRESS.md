@@ -1110,3 +1110,34 @@ Evidence boundary: the phone is not treated as newly inspected or updated. CI/em
 2. Expand direct collaboration UI/observability on top of the existing Android → OpenAI task worker; do not add a relay/proxy to its inference path.
 3. Continue issue #187 as a complete screen-by-screen interface audit and visual consistency pass.
 4. Keep the exact ChatGPT-session limitation explicit; the active assistant conversation is not exposed to the Android app as an API session.
+
+
+## 32. 2026-11-29 — corrected the actual ChatGPT ↔ Friday integration objective
+
+The owner clarified that the target is not Friday acting as a ChatGPT front-end and not an agent-to-agent chat transcript. The target is capability-level operational cooperation between this ChatGPT engineering agent and Friday as a peer/local agent, with the owner not relaying information.
+
+Repository audit:
+- Current Friday MCP service at services/friday-inspection/src/server.js exposes only two tools: friday_live_status and friday_inspection_snapshot. Both are read-only.
+- The service currently runs as a Railway-hosted MCP server, authenticates ChatGPT with Supabase OAuth, and maintains an outbound authenticated phone WebSocket. It is a hosted broker/transport, not an AI reasoning layer.
+- The Android app already has a separate direct SIWC ChatGPT task worker. It can execute bounded model requests, but each is a separate Responses API invocation and not this active ChatGPT agent.
+- The GitHub agent task relay is a public asynchronous mailbox. It is not the desired runtime capability interface and must not carry private device data.
+- The current ChatGPT integration therefore provides only read-only device status/snapshot, not peer-level operational collaboration.
+
+Corrected direction recorded in issue #186:
+https://github.com/mhw77655-hue/Friday/issues/186
+
+Key design correction:
+1. Treat MCP as a typed capability interface, not a chat transport.
+2. Let ChatGPT invoke narrowly scoped Friday capabilities; let Friday invoke bounded SIWC reasoning workers where appropriate, while accurately distinguishing separate API model runs from this active ChatGPT agent.
+3. Use one Friday-owned task graph, typed evidence/proposals, provenance, permissions, leases, checkpoints and idempotency.
+4. Keep Friday as final authority for local permissions and execution.
+5. Keep GitHub for source/CI/review only; remove it from the runtime coordination path.
+6. Investigate moving the MCP server into Friday and eliminating the Railway/Supabase inspection broker. OpenAI Secure MCP Tunnel can connect a private MCP server to ChatGPT, but it is still OpenAI-hosted transport and requires a running tunnel client. Its current Android/Termux documentation notes DNS/runtime pitfalls and does not establish production Android app support. Do not claim direct phone hosting/tunnel support until prototyped on Android.
+7. If "no external service" means literally no relay/tunnel at all, direct inbound reachability from ChatGPT cloud to a phone behind carrier NAT is not generally available; this must be handled as a hard network constraint, not hand-waved.
+
+OpenAI docs reviewed:
+- https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt
+- https://developers.openai.com/api/docs/guides/secure-mcp-tunnels
+- https://developers.openai.com/api/docs/guides/agents-api/tools/mcp
+
+No source implementation or production deployment was made in this correction pass. This entry records the corrected goal and verified architecture boundary so future work does not drift back into a messaging/mailbox design.
