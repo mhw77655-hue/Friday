@@ -77,6 +77,18 @@ class LocalTaskInbox(
     private fun isExternalProposal(task: InboxTask): Boolean =
         task.source == "chatgpt-cloud" && task.capability == "review_external_agent_proposal"
 
+    private fun sameInboxArguments(
+        existing: InboxTask,
+        source: String,
+        capability: String,
+        incoming: Map<String, Any>
+    ): Boolean {
+        val isExternal = source == "chatgpt-cloud" && capability == "review_external_agent_proposal"
+        val existingValues = if (isExternal) existing.arguments - "expires_at_epoch_ms" else existing.arguments
+        val incomingValues = if (isExternal) incoming - "expires_at_epoch_ms" else incoming
+        return normalizeInboxArguments(existingValues) == normalizeInboxArguments(incomingValues)
+    }
+
     private fun normalizeInboxArguments(values: Map<String, Any>): Map<String, Any?> =
         values.toSortedMap().mapValues { (_, value) -> normalizeInboxValue(value) }
 
@@ -150,7 +162,7 @@ class LocalTaskInbox(
                 require(
                     existing.source == source &&
                         existing.capability == capability &&
-                        normalizeInboxArguments(existing.arguments) == normalizeInboxArguments(arguments) &&
+                        sameInboxArguments(existing, source, capability, arguments) &&
                         (
                             existing.requiresApproval == requiresApproval ||
                                 (source == "chatgpt-cloud" && capability == "review_external_agent_proposal")
