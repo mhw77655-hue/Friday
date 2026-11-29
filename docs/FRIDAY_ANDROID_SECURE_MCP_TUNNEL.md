@@ -39,6 +39,10 @@ This spike therefore tests a different build: a CGO-enabled Android/arm64 shared
 
 The first CGO-enabled Android/arm64 c-shared build passed in workflow run #46255059310 using NDK r27d (27.3.13750724), Go 1.27.4 and Android API 26. The artifact was a 22.3 MB stripped AArch64 ELF shared object and declared only Android system dependencies (`liblog.so`, `libdl.so`, `libc.so`). The ZIP artifact was 7.9 MB. This proves cross-compilation and symbol export, not that Android can load the library or that DNS/TLS/tunnel polling works at runtime. The current branch adds an explicit JNI C shim and Kotlin wrapper; its exact-head rebuild is still required.
 
+## Exact-head build evidence
+
+The exact-head workflow #46256432491 passed host Go unit tests, CGO-enabled Android/arm64 and Android/amd64 (x86_64) c-shared cross-builds, and checks for all four exported JNI entry points. The C shim is restricted to Android builds, so the host Go tests do not need Android JNI headers. The workflow is now packaging both ABIs into a disposable debug APK and will run the JNI load/status/stop smoke test on an x86_64 emulator. The emulator result is not yet available; no Android runtime load pass is claimed.
+
 ## Acceptance gates
 
 1. Exact pinned upstream dependency build succeeds with Go 1.27.4.
