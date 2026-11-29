@@ -1,0 +1,59 @@
+# Friday Android-hosted OpenAI Secure MCP Tunnel feasibility
+
+Status: feasibility spike in PR; not a production transport and not physically accepted.
+
+## Why this exists
+
+The current Friday MCP service is hosted on Railway and uses Supabase-backed owner authentication. It is useful as a working transport, but it does not satisfy the long-term goal of making the Friday Android app itself host the MCP server and removing the third-party Railway/Supabase broker.
+
+OpenAI Secure MCP Tunnel provides a first-party alternative: an MCP server can remain private while a tunnel client inside the same trust boundary opens an outbound HTTPS connection to OpenAI. ChatGPT connects to the OpenAI-hosted tunnel endpoint. This removes public inbound phone networking and third-party Railway/Supabase from the runtime path.
+
+This is not literally zero-intermediary transport: OpenAI's tunnel control plane remains the network rendezvous. A cloud ChatGPT instance cannot call an Android process behind carrier NAT without some reachable endpoint or rendezvous. This path uses OpenAI's own transport rather than a third-party relay.
+
+## Official contracts reviewed
+
+- OpenAI Secure MCP Tunnel guide: https://developers.openai.com/api/docs/guides/secure-mcp-tunnels
+- ChatGPT custom MCP server guide: https://developers.openai.com/api/docs/guides/custom-mcp-server
+- OpenAI tunnel-client source: https://github.com/openai/tunnel-client
+- Android/Termux DNS issue #92: https://github.com/openai/tunnel-client/issues/92
+
+The official guide says `tunnel-client` runs inside the network that can reach the private MCP server and maintains an outbound HTTPS connection to OpenAI. ChatGPT custom MCP setup supports selecting **Connection: Tunnel**. The tunnel client requires a Platform runtime API key and a tunnel ID.
+
+## Android support caveat
+
+The official tunnel-client documentation does not establish Android as a supported deployment target. Upstream issue #92 documents DNS failure for a CGO-disabled Linux/ARM64 runtime in Android 16/Termux because the stock resolver tries `[::1]:53` while Termux's resolver configuration lives under `$PREFIX/etc`; upstream's response added diagnostics but explicitly did not establish Android support.
+
+This spike therefore tests a different build: a CGO-enabled Android/arm64 shared library linked with the Android NDK/Bionic resolver. Successful cross-compilation is only a build feasibility result, not proof that Android runtime DNS, TLS, process lifecycle, background execution or tunnel polling work.
+
+## Prototype architecture
+
+- The Android app will own the MCP server and all Friday task/capability policy.
+- The OpenAI Go SDK uses an in-memory MCP transport pair; no public phone port or local HTTP server is required by the tunnel SDK.
+- The prototype exports JNI-callable start/status/stop functions from `libfridaytunnel.so`, with a C JNI shim and a kept Kotlin `TunnelNative` class. The build verifies the exact exported JNI symbols.
+- The current proof tool is only `friday_bridge_health`. It reports the exact packaged source revision. It does not yet expose private Friday data or task mutation.
+- The next integration step is a bounded local JNI/loopback bridge from Go tool handlers to Friday's Kotlin task inbox, capability manifest and read-only diagnostics.
+- Start/stop must be owned by Friday's existing lifecycle-supervised foreground service; no unbounded background process is acceptable.
+- The Platform API key must be entered once through a secure owner flow and held in Android Keystore-backed storage. It must never be embedded in the APK, Git, logs or process arguments.
+
+## First build evidence
+
+The first CGO-enabled Android/arm64 c-shared build passed in workflow run #46255059310 using NDK r27d (27.3.13750724), Go 1.27.4 and Android API 26. The artifact was a 22.3 MB stripped AArch64 ELF shared object and declared only Android system dependencies (`liblog.so`, `libdl.so`, `libc.so`). The ZIP artifact was 7.9 MB. This proves cross-compilation and symbol export, not that Android can load the library or that DNS/TLS/tunnel polling works at runtime. The current branch adds an explicit JNI C shim and Kotlin wrapper; its exact-head rebuild is still required.
+
+## Exact-head build evidence
+
+The exact-head workflow #46256432491 passed host Go unit tests, CGO-enabled Android/arm64 and Android/amd64 (x86_64) c-shared cross-builds, and checks for all four exported JNI entry points. The C shim is restricted to Android builds, so the host Go tests do not need Android JNI headers. The workflow is now packaging both ABIs into a disposable debug APK and will run the JNI load/status/stop smoke test on an x86_64 emulator. The emulator result is not yet available; no Android runtime load pass is claimed.
+
+## Acceptance gates
+
+1. Exact pinned upstream dependency build succeeds with Go 1.27.4.
+2. Android/arm64 CGO-enabled `c-shared` build succeeds using the repo's pinned NDK 27.3.13750724 and minSdk 26.
+3. Inspect binary size, exported JNI symbols, ABI and Android linker compatibility.
+4. Instrument an emulator: load library, start/stop repeatedly, verify no leaks/deadlocks, and test DNS/TLS to OpenAI.
+5. Physical device: test Wi-Fi and mobile data, VPN/Private DNS, background/foreground lifecycle, battery saver and thermal conditions.
+6. Create an OpenAI Platform tunnel and connect a ChatGPT custom MCP app with Connection: Tunnel; prove tool discovery and a safe health call.
+7. Port Friday's actual capability/task/status tools into the Android-hosted MCP server, with local authorization and durable inbox semantics.
+8. Only after those gates, migrate the ChatGPT plugin from Railway/Supabase and decommission the old service. Keep a rollback until the new path is proven.
+
+## Current limitation
+
+This PR is a native build feasibility spike. It does not change Friday's installed APK, configure a Platform tunnel, replace the existing Railway service, or claim a direct live connection. The phone is currently disconnected, so physical acceptance cannot be performed yet.

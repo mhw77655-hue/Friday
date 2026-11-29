@@ -1,0 +1,33 @@
+package ai.friday.assistant.tunnel
+
+import androidx.annotation.Keep
+
+/**
+ * Thin JNI surface for the Android-hosted OpenAI Secure MCP Tunnel prototype.
+ *
+ * The API key is passed in memory only; callers must retrieve it from an
+ * Android Keystore-backed credential store and must never log or persist it
+ * in plaintext. This wrapper is not wired into the production lifecycle yet.
+ */
+@Keep
+object TunnelNative {
+    init {
+        System.loadLibrary("fridaytunnel")
+    }
+
+    /** Returns 0 when start is accepted, 1 for invalid configuration, 2 if already active. */
+    external fun nativeStart(
+        tunnelId: String,
+        apiKey: String,
+        sourceRevision: String
+    ): Int
+
+    /** 0 stopped, 1 starting, 2 ready, -1 failed. */
+    external fun nativeStatus(): Int
+
+    /** Sanitized native runtime error; never includes the API key. */
+    external fun nativeLastError(): String
+
+    /** Returns 0 when stopped, 1 if shutdown exceeded its timeout. */
+    external fun nativeStop(): Int
+}
