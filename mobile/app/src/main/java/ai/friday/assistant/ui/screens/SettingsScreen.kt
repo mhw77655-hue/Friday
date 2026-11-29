@@ -71,6 +71,7 @@ import ai.friday.assistant.cloud.CloudResult
 import ai.friday.assistant.update.FridayPackageInstaller
 import ai.friday.assistant.update.FridayShizukuPackageInstaller
 import ai.friday.assistant.update.FridayUpdateClient
+import ai.friday.assistant.update.FridayUpdateNotifications
 import ai.friday.assistant.update.FridayUpdateStateStore
 import ai.friday.assistant.github.reporting.GitHubCredentialStore
 import ai.friday.assistant.github.reporting.ReaInvestigationCoordinator
@@ -374,16 +375,44 @@ fun SettingsScreen() {
                     }
                     when (result) {
                         is FridayUpdateClient.Result.UpToDate -> {
-                            updateStateStore.recordProgress("current")
                             val cleared = withContext(Dispatchers.IO) {
                                 updateStateStore.clearStagedUnlessRecoveryRequired()
                             }
                             if (cleared) {
+                                updateStateStore.recordProgress("current")
                                 stagedUpdate = null
                                 updateStatus = "Friday is up to date (version code ${result.installedVersionCode})."
                             } else {
-                                stagedUpdate = null
-                                updateStatus = "RECOVERY REQUIRED: failed-release evidence is retained. Friday is waiting for a higher-version signed repair; the failed APK is not offered for reinstall."
+                                val pending = withContext(Dispatchers.IO) {
+                                    updateStateStore.hasPendingHealthCheck()
+                                }
+                                val failed = withContext(Dispatchers.IO) {
+                                    updateStateStore.hasFailedRecoveryEvidence()
+                                }
+                                val previous = withContext(Dispatchers.IO) {
+                                    updateStateStore.lastStatus()
+                                }
+                                stagedUpdate = withContext(Dispatchers.IO) {
+                                    updateStateStore.loadStaged()
+                                }
+                                updateStateStore.recordProgress(
+                                    when {
+                                        pending -> "awaiting_health"
+                                        updateStateStore.hasRetryableStagedCandidate() -> "staged"
+                                        failed -> "failed"
+                                        else -> "staged"
+                                    }
+                                )
+                                updateStatus = when {
+                                    pending ->
+                                        "Update verification is still pending. Friday retained the staged candidate and will not clear it until the install outcome is known. $previous"
+                                    updateStateStore.hasRetryableStagedCandidate() ->
+                                        "The update was not installed; the verified APK remains staged for retry. $previous"
+                                    failed ->
+                                        "RECOVERY REQUIRED: failed-release evidence is retained. Friday is waiting for a higher-version signed repair; the failed APK is not offered for reinstall."
+                                    else ->
+                                        "Friday could not safely clear the staged update. The existing verified candidate was retained. $previous"
+                                }
                             }
                             updateStateStore.recordStatus(updateStatus)
                         }
@@ -407,8 +436,28 @@ fun SettingsScreen() {
                                 if (recovery?.apk?.canonicalPath != result.apk.canonicalPath) {
                                     result.apk.delete()
                                 }
-                                stagedUpdate = null
-                                updateStatus = "RECOVERY REQUIRED: failed-release evidence is retained; this candidate is not a higher-version signed repair and was discarded."
+                                val pending = withContext(Dispatchers.IO) {
+                                    updateStateStore.hasPendingHealthCheck()
+                                }
+                                val failed = withContext(Dispatchers.IO) {
+                                    updateStateStore.hasFailedRecoveryEvidence()
+                                }
+                                stagedUpdate = recovery
+                                updateStateStore.recordProgress(
+                                    when {
+                                        pending -> "awaiting_health"
+                                        failed -> "failed"
+                                        else -> "staged"
+                                    }
+                                )
+                                updateStatus = when {
+                                    pending ->
+                                        "A previous update install is still being verified. The new download was discarded; the existing staged candidate and marker are preserved."
+                                    failed ->
+                                        "RECOVERY REQUIRED: failed-release evidence is retained; this candidate is not a higher-version signed repair and was discarded."
+                                    else ->
+                                        "The candidate could not be staged safely; the existing verified update state was preserved."
+                                }
                             }
                             updateStateStore.recordStatus(updateStatus)
                         }
@@ -460,7 +509,17 @@ fun SettingsScreen() {
                         try {
                             val useShizuku = shizukuAvailable && shizukuGranted
                             if (useShizuku) {
-                                updateStateStore.recordPendingHealthCheck(staged.release)
+                                if (!updateStateStore.recordPendingHealthCheck(staged.release)) {
+                                    val pending = updateStateStore.hasPendingHealthCheck()
+                                    updateStateStore.recordProgress(if (pending) "awaiting_health" else "staged")
+                                    updateStatus = if (pending) {
+                                        "Installation blocked: a previous install outcome is still unresolved. Friday must verify that attempt before another installer can start."
+                                    } else {
+                                        "Installation aborted: Friday could not durably save the post-install verification marker. No install was attempted; the verified APK remains staged."
+                                    }
+                                    updateStateStore.recordStatus(updateStatus)
+                                    return@launch
+                                }
                                 when (val privileged = FridayShizukuPackageInstaller(context).install(staged) { phase, transferred, total ->
                                     withContext(Dispatchers.Main.immediate) {
                                         updateStateStore.recordProgress(phase, transferred, total)
@@ -479,35 +538,71 @@ fun SettingsScreen() {
                                         updateStateStore.recordProgress("awaiting_health")
                                         updateStatus = "Background update installed through Shizuku UID ${privileged.uid}. Friday will verify version, source revision and signer after restart."
                                         updateStateStore.recordStatus(updateStatus)
+                                        FridayUpdateNotifications.showProgress(context, "Verifying Friday update", updateStatus)
                                     }
                                     is FridayShizukuPackageInstaller.Result.Rejected -> {
-                                        updateStateStore.recordProgress("failed")
-                                        updateStateStore.clearPendingHealthCheck()
+                                        updateStateStore.recordProgress("staged")
+                                        updateStateStore.clearPendingHealthCheck(retryableStaged = true)
                                         updateStatus = "Privileged update rejected: ${privileged.reason}"
                                         updateStateStore.recordStatus(updateStatus)
+                                        FridayUpdateNotifications.showReady(context, staged.release.versionName)
+                                    }
+                                    is FridayShizukuPackageInstaller.Result.Ambiguous -> {
+                                        updateStateStore.recordProgress("awaiting_health")
+                                        updateStatus = "Shizuku lost its reply after sending the install request. Friday will verify the actual installed version, source revision and signer on its next launch. Do not start another installer until that check completes."
+                                        updateStateStore.recordStatus(updateStatus)
+                                        FridayUpdateNotifications.showProgress(context, "Verifying Friday update", updateStatus)
                                     }
                                     is FridayShizukuPackageInstaller.Result.Unavailable -> {
-                                        updateStateStore.clearPendingHealthCheck()
-                                        updateStatus = "Shizuku installer unavailable; using Android's native installer. ${privileged.reason}"
+                                        if (!updateStateStore.clearPendingHealthCheck(retryableStaged = true)) {
+                                            updateStateStore.recordProgress("awaiting_health")
+                                            updateStatus = "Shizuku became unavailable before commit, but Friday could not clear the pending marker. Native fallback is blocked until verification completes."
+                                            updateStateStore.recordStatus(updateStatus)
+                                            return@launch
+                                        }
+                                        updateStatus = "Shizuku installer unavailable before commit; using Android's native installer. ${privileged.reason}"
                                         updateStateStore.recordStatus(updateStatus)
                                         when (val native = FridayPackageInstaller(context).install(staged)) {
                                             is FridayPackageInstaller.Result.Submitted -> {
-                                        updateStateStore.recordProgress("installing")
                                                 updateStateStore.recordProgress("installing")
                                                 updateStatus = "Update submitted to Android PackageInstaller (session ${native.sessionId}). Android may request confirmation."
                                                 updateStateStore.recordStatus(updateStatus)
                                             }
+                                            is FridayPackageInstaller.Result.Ambiguous -> {
+                                                updateStateStore.recordProgress("awaiting_health")
+                                                updateStatus = "Android PackageInstaller lost its reply after commit. Friday will verify the installed package on its next launch; do not start another installer. ${native.reason}"
+                                                updateStateStore.recordStatus(updateStatus)
+                                                FridayUpdateNotifications.showProgress(context, "Verifying Friday update", updateStatus)
+                                            }
+                                            is FridayPackageInstaller.Result.Blocked -> {
+                                                updateStateStore.recordProgress(if (native.verificationPending) "awaiting_health" else "staged")
+                                                if (!native.verificationPending) updateStateStore.clearPendingHealthCheck(retryableStaged = true)
+                                                updateStatus = native.reason
+                                                updateStateStore.recordStatus(updateStatus)
+                                                if (native.verificationPending) {
+                                                    FridayUpdateNotifications.showProgress(context, "Friday update verification pending", updateStatus)
+                                                } else {
+                                                    FridayUpdateNotifications.showReady(context, staged.release.versionName)
+                                                }
+                                            }
                                             is FridayPackageInstaller.Result.PermissionRequired -> {
-                                        updateStateStore.recordProgress("awaiting_approval")
+                                                if (!updateStateStore.clearPendingHealthCheck(retryableStaged = true)) {
+                                                    updateStateStore.recordProgress("awaiting_health")
+                                                    updateStatus = "Install permission is needed, but Friday could not preserve the retryable candidate state."
+                                                    updateStateStore.recordStatus(updateStatus)
+                                                    return@launch
+                                                }
                                                 updateStateStore.recordProgress("awaiting_approval")
                                                 updateStatus = "Android requires Friday's install-source permission before the fallback can continue."
+                                                FridayUpdateNotifications.showWaitingForApproval(context)
                                                 updateInstallPermissionLauncher.launch(native.settingsIntent)
                                             }
                                             is FridayPackageInstaller.Result.Rejected -> {
-                                        updateStateStore.recordProgress("failed")
-                                                updateStateStore.recordProgress("failed")
+                                                updateStateStore.clearPendingHealthCheck(retryableStaged = true)
+                                                updateStateStore.recordProgress("staged")
                                                 updateStatus = "Native installation was not started: ${native.reason}"
                                                 updateStateStore.recordStatus(updateStatus)
+                                                FridayUpdateNotifications.showReady(context, staged.release.versionName)
                                             }
                                         }
                                     }
@@ -515,14 +610,35 @@ fun SettingsScreen() {
                             } else {
                                 when (val native = FridayPackageInstaller(context).install(staged)) {
                                     is FridayPackageInstaller.Result.Submitted -> {
+                                        updateStateStore.recordProgress("installing")
                                         updateStatus = "Update submitted to Android PackageInstaller (session ${native.sessionId}). Android may request confirmation."
                                         updateStateStore.recordStatus(updateStatus)
                                     }
+                                    is FridayPackageInstaller.Result.Ambiguous -> {
+                                        updateStateStore.recordProgress("awaiting_health")
+                                        updateStatus = "Android PackageInstaller lost its reply after commit. Friday will verify the installed package on its next launch; do not start another installer. ${native.reason}"
+                                        updateStateStore.recordStatus(updateStatus)
+                                    }
+                                    is FridayPackageInstaller.Result.Blocked -> {
+                                        updateStateStore.recordProgress(if (native.verificationPending) "awaiting_health" else "staged")
+                                        if (!native.verificationPending) updateStateStore.clearPendingHealthCheck(retryableStaged = true)
+                                        updateStatus = native.reason
+                                        updateStateStore.recordStatus(updateStatus)
+                                    }
                                     is FridayPackageInstaller.Result.PermissionRequired -> {
+                                        if (!updateStateStore.clearPendingHealthCheck(retryableStaged = true)) {
+                                            updateStateStore.recordProgress("awaiting_health")
+                                            updateStatus = "Install permission is needed, but Friday could not preserve the retryable candidate state."
+                                            updateStateStore.recordStatus(updateStatus)
+                                            return@launch
+                                        }
+                                        updateStateStore.recordProgress("awaiting_approval")
                                         updateStatus = "Android requires Friday's install-source permission before the fallback can continue."
                                         updateInstallPermissionLauncher.launch(native.settingsIntent)
                                     }
                                     is FridayPackageInstaller.Result.Rejected -> {
+                                        updateStateStore.clearPendingHealthCheck(retryableStaged = true)
+                                        updateStateStore.recordProgress("staged")
                                         updateStatus = "Native installation was not started: ${native.reason}"
                                         updateStateStore.recordStatus(updateStatus)
                                     }

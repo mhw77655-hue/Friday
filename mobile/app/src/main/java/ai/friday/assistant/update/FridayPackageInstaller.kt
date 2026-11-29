@@ -22,6 +22,8 @@ class FridayPackageInstaller(context: Context) {
     sealed interface Result {
         data class Submitted(val sessionId: Int) : Result
         data class PermissionRequired(val settingsIntent: Intent) : Result
+        data class Blocked(val reason: String, val verificationPending: Boolean) : Result
+        data class Ambiguous(val reason: String) : Result
         data class Rejected(val reason: String) : Result
     }
 
@@ -58,6 +60,8 @@ class FridayPackageInstaller(context: Context) {
             }
 
         var sessionId = -1
+        var ownsPendingMarker = false
+        var commitAttempted = false
         val stateStore = FridayUpdateStateStore(appContext)
         try {
             sessionId = installer.createSession(params)
@@ -111,6 +115,20 @@ class FridayPackageInstaller(context: Context) {
                     PendingIntent.FLAG_UPDATE_CURRENT or
                         (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
                 )
+                if (!stateStore.recordPendingHealthCheck(staged.release)) {
+                    val pending = stateStore.hasPendingHealthCheck()
+                    runCatching { installer.abandonSession(sessionId) }
+                    stateStore.recordProgress(if (pending) "awaiting_health" else "staged")
+                    return Result.Blocked(
+                        if (pending) {
+                            "A previous install outcome is still unresolved; verify it before starting another PackageInstaller session."
+                        } else {
+                            "Friday could not durably save the post-install verification marker; installation was not attempted."
+                        },
+                        verificationPending = pending
+                    )
+                }
+                ownsPendingMarker = true
                 stateStore.recordProgress("installing")
                 FridayUpdateNotifications.showProgress(
                     appContext,
@@ -118,16 +136,31 @@ class FridayPackageInstaller(context: Context) {
                     "Android PackageManager is installing Friday. Follow any approval prompt.",
                     null
                 )
-                session.commit(statusPendingIntent.intentSender)
+                commitAttempted = true
+                try {
+                    session.commit(statusPendingIntent.intentSender)
+                } catch (error: Exception) {
+                    return Result.Ambiguous(
+                        "Android may have received the install request but its reply was lost: " +
+                            (error.message?.take(160) ?: error.javaClass.simpleName)
+                    )
+                }
             }
             return Result.Submitted(sessionId)
         } catch (error: Exception) {
-            stateStore.recordProgress("failed")
+            val reason = error.message?.take(160) ?: error.javaClass.simpleName
+            if (commitAttempted) {
+                stateStore.recordProgress("awaiting_health")
+                val message = "Android PackageInstaller may have committed Friday but its final reply was lost. Verify the installed package before retrying. $reason"
+                stateStore.recordStatus(message)
+                FridayUpdateNotifications.showProgress(appContext, "Verifying Friday update", message)
+                return Result.Ambiguous(message)
+            }
+            if (ownsPendingMarker) stateStore.clearPendingHealthCheck(retryableStaged = true)
+            stateStore.recordProgress("staged")
             FridayUpdateNotifications.clear(appContext)
             if (sessionId >= 0) runCatching { installer.abandonSession(sessionId) }
-            return Result.Rejected(
-                error.message?.take(240) ?: error.javaClass.simpleName
-            )
+            return Result.Rejected(reason)
         }
     }
 

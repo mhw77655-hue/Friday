@@ -8,6 +8,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.Assume.assumeTrue
 import org.json.JSONArray
 import org.junit.runner.RunWith
 import java.io.File
@@ -117,7 +118,7 @@ class FridayUpdateStateInstrumentedTest {
         }
         val deliberatelyWrongRelease = FridayUpdateClient.Release(
             packageId = context.packageName,
-            versionCode = info.longVersionCode + 1L,
+            versionCode = info.longVersionCode,
             versionName = "deliberately-wrong-version",
             sourceCommit = "d".repeat(40),
             certificateSha256 = "E".repeat(64),
@@ -160,6 +161,215 @@ class FridayUpdateStateInstrumentedTest {
     }
 
     @Test
+    fun pendingMarkerWithOldInstalledVersionRetainsCandidateForSameVersionRetry() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val info = context.packageManager.getPackageInfo(
+            context.packageName,
+            android.content.pm.PackageManager.PackageInfoFlags.of(
+                android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES.toLong()
+            )
+        )
+        val store = FridayUpdateStateStore(context)
+        store.clearStaged()
+        store.clearPendingHealthCheck()
+        store.clearFailedRecoveryEvidence()
+        val staging = File(context.noBackupFilesDir, "friday-update-staging").apply { mkdirs() }
+        val apk = File(staging, "ambiguous-not-installed-candidate.apk").apply {
+            writeBytes(byteArrayOf(4, 4, 7, 1))
+        }
+        val release = FridayUpdateClient.Release(
+            packageId = context.packageName,
+            versionCode = info.longVersionCode + 1L,
+            versionName = "1.0.pending",
+            sourceCommit = "a".repeat(40),
+            certificateSha256 = "B".repeat(64),
+            apkSha256 = "c".repeat(64),
+            apkUrl = "https://example.invalid/pending.apk"
+        )
+        try {
+            store.saveStaged(FridayUpdateClient.Result.Staged(release, apk))
+            assertTrue(store.recordPendingHealthCheck(release))
+
+            val status = store.verifyPendingHealthCheck()
+
+            assertTrue(status.orEmpty().startsWith("Update not installed:"))
+            assertFalse("Not-installed is not a failed installed release.", store.hasFailedRecoveryEvidence())
+            assertTrue("The retryable-candidate state is persisted independently of UI status text.", store.hasRetryableStagedCandidate())
+            assertNotNull("The verified candidate remains available for retry.", store.loadStaged())
+            assertTrue("The staged APK remains on disk.", apk.exists())
+            assertFalse("Routine up-to-date cleanup cannot erase a not-installed retry candidate.", store.clearStagedUnlessRecoveryRequired())
+            assertTrue("The staged APK remains on disk after routine cleanup.", apk.exists())
+            assertTrue("The one-shot ambiguous marker is cleared.", store.verifyPendingHealthCheck() == null)
+            assertTrue("A deliberate retry may create a new marker for the same signed version.", store.recordPendingHealthCheck(release))
+            assertFalse("Starting a new attempt clears the retryable-after-not-installed flag.", store.hasRetryableStagedCandidate())
+            assertEquals("staged", store.progressSnapshot()?.phase)
+        } finally {
+            store.clearStaged()
+            store.clearPendingHealthCheck()
+            store.clearFailedRecoveryEvidence()
+        }
+    }
+
+    @Test
+    fun stagedCandidatePointerIsCommittedBeforeOldApkIsDeleted() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = FridayUpdateStateStore(context)
+        store.clearStaged()
+        store.clearPendingHealthCheck()
+        store.clearFailedRecoveryEvidence()
+        val staging = File(context.noBackupFilesDir, "friday-update-staging").apply { mkdirs() }
+        val firstApk = File(staging, "first-durable-candidate.apk").apply { writeBytes(byteArrayOf(1, 1, 1)) }
+        val secondApk = File(staging, "second-durable-candidate.apk").apply { writeBytes(byteArrayOf(2, 2, 2)) }
+        val first = FridayUpdateClient.Release(
+            packageId = context.packageName,
+            versionCode = 9001L,
+            versionName = "1.0.9001",
+            sourceCommit = "a".repeat(40),
+            certificateSha256 = "b".repeat(64),
+            apkSha256 = "c".repeat(64),
+            apkUrl = "https://example.invalid/first.apk"
+        )
+        val second = first.copy(
+            versionCode = 9002L,
+            versionName = "1.0.9002",
+            apkUrl = "https://example.invalid/second.apk"
+        )
+        try {
+            assertTrue(store.saveStaged(FridayUpdateClient.Result.Staged(first, firstApk)))
+            assertTrue(firstApk.exists())
+            assertTrue(store.saveStaged(FridayUpdateClient.Result.Staged(second, secondApk)))
+            assertEquals(9002L, store.loadStaged()?.release?.versionCode)
+            assertFalse("Old bytes are deleted only after the new pointer commits.", firstApk.exists())
+            assertTrue(secondApk.exists())
+            assertTrue(store.clearStaged())
+            assertFalse(secondApk.exists())
+        } finally {
+            firstApk.delete()
+            secondApk.delete()
+            store.clearStaged()
+        }
+    }
+
+    @Test
+    fun ensurePendingHealthCheckIsIdempotentOnlyForTheSameReleaseIdentity() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val info = context.packageManager.getPackageInfo(
+            context.packageName,
+            android.content.pm.PackageManager.PackageInfoFlags.of(
+                android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES.toLong()
+            )
+        )
+        val store = FridayUpdateStateStore(context)
+        store.clearPendingHealthCheck()
+        store.clearFailedRecoveryEvidence()
+        val expected = FridayUpdateClient.Release(
+            packageId = context.packageName,
+            versionCode = info.longVersionCode,
+            versionName = info.versionName ?: "installed",
+            sourceCommit = ai.friday.assistant.BuildConfig.SOURCE_REVISION,
+            certificateSha256 = "A".repeat(64),
+            apkSha256 = "b".repeat(64),
+            apkUrl = "https://example.invalid/installed.apk"
+        )
+        val different = expected.copy(versionName = "different-release")
+        val differentApk = expected.copy(apkSha256 = "d".repeat(64))
+        try {
+            assertTrue(store.recordPendingHealthCheck(expected))
+            assertTrue(store.ensurePendingHealthCheck(expected))
+            assertFalse("A callback for another release must not consume this marker.", store.ensurePendingHealthCheck(different))
+            assertFalse("A different APK digest cannot consume the same version marker.", store.ensurePendingHealthCheck(differentApk))
+        } finally {
+            store.clearPendingHealthCheck()
+            store.clearFailedRecoveryEvidence()
+        }
+    }
+
+    @Test
+    fun secondInstallCannotOverwriteUnresolvedPendingMarker() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val info = context.packageManager.getPackageInfo(
+            context.packageName,
+            android.content.pm.PackageManager.PackageInfoFlags.of(
+                android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES.toLong()
+            )
+        )
+        val store = FridayUpdateStateStore(context)
+        store.clearStaged()
+        store.clearPendingHealthCheck()
+        store.clearFailedRecoveryEvidence()
+        fun release(version: Long, name: String) = FridayUpdateClient.Release(
+            packageId = context.packageName,
+            versionCode = version,
+            versionName = name,
+            sourceCommit = "a".repeat(40),
+            certificateSha256 = "B".repeat(64),
+            apkSha256 = "c".repeat(64),
+            apkUrl = "https://example.invalid/$name.apk"
+        )
+        val first = release(info.longVersionCode + 1L, "first-pending")
+        val second = release(info.longVersionCode + 2L, "second-pending")
+        val staging = File(context.noBackupFilesDir, "friday-update-staging").apply { mkdirs() }
+        val apk = File(staging, "first-pending.apk").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        try {
+            store.saveStaged(FridayUpdateClient.Result.Staged(first, apk))
+            assertTrue(store.recordPendingHealthCheck(first))
+            assertFalse("A second install cannot replace an unresolved commit marker.", store.recordPendingHealthCheck(second))
+            val outcome = store.verifyPendingHealthCheck()
+            assertTrue(outcome.orEmpty().contains(first.versionCode.toString()))
+            assertTrue("The first candidate remains staged.", store.loadStaged()?.release?.versionCode == first.versionCode)
+        } finally {
+            store.clearStaged()
+            store.clearPendingHealthCheck()
+            store.clearFailedRecoveryEvidence()
+        }
+    }
+
+    @Test
+    fun newerInstalledVersionSupersedesOlderPendingCandidate() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val info = context.packageManager.getPackageInfo(
+            context.packageName,
+            android.content.pm.PackageManager.PackageInfoFlags.of(
+                android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES.toLong()
+            )
+        )
+        // CI's normal debug APK intentionally uses Android's seed versionCode=1.
+        // A valid older positive version does not exist in that configuration.
+        assumeTrue("Superseded-version integration needs a non-seed build version.", info.longVersionCode > 1L)
+        val store = FridayUpdateStateStore(context)
+        store.clearStaged()
+        store.clearPendingHealthCheck()
+        store.clearFailedRecoveryEvidence()
+        val staging = File(context.noBackupFilesDir, "friday-update-staging").apply { mkdirs() }
+        val apk = File(staging, "superseded-candidate.apk").apply { writeBytes(byteArrayOf(8, 8, 8)) }
+        val release = FridayUpdateClient.Release(
+            packageId = context.packageName,
+            versionCode = info.longVersionCode - 1L,
+            versionName = "older-candidate",
+            sourceCommit = "a".repeat(40),
+            certificateSha256 = "B".repeat(64),
+            apkSha256 = "c".repeat(64),
+            apkUrl = "https://example.invalid/older.apk"
+        )
+        try {
+            store.saveStaged(FridayUpdateClient.Result.Staged(release, apk))
+            assertTrue(store.recordPendingHealthCheck(release))
+            val status = store.verifyPendingHealthCheck()
+            assertTrue(status.orEmpty().startsWith("Update candidate superseded:"))
+            assertFalse(store.hasFailedRecoveryEvidence())
+            assertFalse(store.hasRetryableStagedCandidate())
+            assertEquals(null, store.loadStaged())
+            assertFalse("Superseded staged bytes are removed.", apk.exists())
+            assertEquals("current", store.progressSnapshot()?.phase)
+        } finally {
+            store.clearStaged()
+            store.clearPendingHealthCheck()
+            store.clearFailedRecoveryEvidence()
+            apk.delete()
+        }
+    }
+
+    @Test
     fun newerReleaseCanStageWithoutReplacingFailedRecoveryEvidence() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val info = context.packageManager.getPackageInfo(
@@ -184,7 +394,7 @@ class FridayUpdateStateInstrumentedTest {
         }
         val failedRelease = FridayUpdateClient.Release(
             packageId = context.packageName,
-            versionCode = info.longVersionCode + 1L,
+            versionCode = info.longVersionCode,
             versionName = "failed-update",
             sourceCommit = "a".repeat(40),
             certificateSha256 = "B".repeat(64),

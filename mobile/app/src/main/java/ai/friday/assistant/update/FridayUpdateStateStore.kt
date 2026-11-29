@@ -30,11 +30,10 @@ class FridayUpdateStateStore(context: Context) {
      * is not the active candidate pointer and is not overwritten.
      */
     fun saveStagedUnlessRecoveryRequired(staged: FridayUpdateClient.Result.Staged): Boolean {
-        val pendingStatus = verifyPendingHealthCheck()
-        if (pendingStatus?.startsWith("Post-update health check failed:") == true &&
-            hasPendingHealthCheck()
-        ) {
-            // Could not durably preserve the failed marker; do not overwrite anything.
+        verifyPendingHealthCheck()
+        if (hasPendingHealthCheck()) {
+            // A pending or deferred install outcome must be resolved before
+            // replacing the candidate whose identity the marker references.
             return false
         }
         val failedArtifacts = loadFailedArtifacts()
@@ -46,13 +45,14 @@ class FridayUpdateStateStore(context: Context) {
         if (highestFailedVersion > 0L && staged.release.versionCode <= highestFailedVersion) {
             return false
         }
-        saveStaged(staged)
-        return true
+        return saveStaged(staged)
     }
 
-    fun saveStaged(staged: FridayUpdateClient.Result.Staged) {
+    fun saveStaged(staged: FridayUpdateClient.Result.Staged): Boolean {
         val release = staged.release
-        prefs.edit()
+        if (release.versionCode <= 0L) return false
+        val previous = loadStaged()
+        val committed = prefs.edit()
             .putLong(KEY_VERSION_CODE, release.versionCode)
             .putString(KEY_VERSION_NAME, release.versionName)
             .putString(KEY_SOURCE_COMMIT, release.sourceCommit)
@@ -60,8 +60,18 @@ class FridayUpdateStateStore(context: Context) {
             .putString(KEY_APK_SHA, release.apkSha256)
             .putString(KEY_APK_URL, release.apkUrl)
             .putString(KEY_APK_PATH, staged.apk.canonicalPath)
+            .putBoolean(KEY_RETRYABLE_STAGED, false)
             .putString(KEY_STATUS, "verified-update-staged")
-            .apply()
+            .commit()
+        val previousPath = previous?.apk?.canonicalPath
+        if (committed &&
+            previousPath != null &&
+            previousPath != staged.apk.canonicalPath &&
+            previousPath !in failedArtifactPaths()
+        ) {
+            previous.apk.delete()
+        }
+        return committed
     }
 
     fun loadStaged(): FridayUpdateClient.Result.Staged? {
@@ -101,30 +111,52 @@ class FridayUpdateStateStore(context: Context) {
      * The next main-process launch compares the installed package against this
      * record before declaring the update healthy.
      */
-    /** Must commit before handing control to PackageInstaller, which can kill this process. */
+    /** Must commit before handing control to either installer, which can kill this process. */
     fun recordPendingHealthCheck(release: FridayUpdateClient.Release): Boolean {
+        if (release.versionCode <= 0L) return false
         val highestFailedVersion = maxOf(
             prefs.getLong(KEY_HIGHEST_FAILED_VERSION_CODE, -1L),
             loadFailedArtifacts().maxOfOrNull { it.release.versionCode } ?: -1L
         )
         if (hasFailedRecoveryEvidence() && highestFailedVersion <= 0L) return false
+        if (hasPendingHealthCheck()) return false
         if (highestFailedVersion > 0L && release.versionCode <= highestFailedVersion) return false
         return prefs.edit()
+            .putBoolean(KEY_RETRYABLE_STAGED, false)
             .putLong(KEY_PENDING_VERSION_CODE, release.versionCode)
             .putString(KEY_PENDING_VERSION_NAME, release.versionName)
             .putString(KEY_PENDING_SOURCE_COMMIT, release.sourceCommit)
             .putString(KEY_PENDING_CERTIFICATE, release.certificateSha256)
-            .putString(KEY_STATUS, "Update installed by Android; awaiting first-launch continuity verification.")
+            .putString(KEY_PENDING_APK_SHA, release.apkSha256.uppercase())
+            .putString(KEY_STATUS, "Friday update installation is pending; waiting for PackageManager outcome and first-launch verification.")
             .commit()
     }
 
-    fun clearPendingHealthCheck(): Boolean =
-        prefs.edit()
+    /** Reuse a matching pre-commit marker, or create one if Android delivered the callback after process restart. */
+    fun ensurePendingHealthCheck(release: FridayUpdateClient.Release): Boolean {
+        if (!hasPendingHealthCheck()) return recordPendingHealthCheck(release)
+        return prefs.getLong(KEY_PENDING_VERSION_CODE, -1L) == release.versionCode &&
+            prefs.getString(KEY_PENDING_VERSION_NAME, null) == release.versionName &&
+            prefs.getString(KEY_PENDING_SOURCE_COMMIT, null) == release.sourceCommit &&
+            prefs.getString(KEY_PENDING_CERTIFICATE, null).equals(release.certificateSha256, ignoreCase = true) &&
+            prefs.getString(KEY_PENDING_APK_SHA, null).equals(release.apkSha256, ignoreCase = true)
+    }
+
+    fun clearPendingHealthCheck(retryableStaged: Boolean = false): Boolean {
+        val stagedVersion = loadStaged()?.release?.versionCode
+        val pendingVersion = prefs.getLong(KEY_PENDING_VERSION_CODE, -1L)
+        val keepCandidateRetryable = retryableStaged &&
+            stagedVersion != null &&
+            (pendingVersion <= 0L || stagedVersion == pendingVersion)
+        return prefs.edit()
+            .putBoolean(KEY_RETRYABLE_STAGED, keepCandidateRetryable)
             .remove(KEY_PENDING_VERSION_CODE)
             .remove(KEY_PENDING_VERSION_NAME)
             .remove(KEY_PENDING_SOURCE_COMMIT)
             .remove(KEY_PENDING_CERTIFICATE)
+            .remove(KEY_PENDING_APK_SHA)
             .commit()
+    }
 
     @Suppress("DEPRECATION")
     fun verifyPendingHealthCheck(): String? {
@@ -133,13 +165,14 @@ class FridayUpdateStateStore(context: Context) {
         val expectedName = prefs.getString(KEY_PENDING_VERSION_NAME, null)
         val expectedCommit = prefs.getString(KEY_PENDING_SOURCE_COMMIT, null)
         val expectedCertificate = prefs.getString(KEY_PENDING_CERTIFICATE, null)
-        val problem = runCatching {
+
+        val info = runCatching {
             val flags = if (Build.VERSION.SDK_INT >= 28) {
                 PackageManager.GET_SIGNING_CERTIFICATES
             } else {
                 PackageManager.GET_SIGNATURES
             }
-            val info = if (Build.VERSION.SDK_INT >= 33) {
+            if (Build.VERSION.SDK_INT >= 33) {
                 appContext.packageManager.getPackageInfo(
                     appContext.packageName,
                     PackageManager.PackageInfoFlags.of(flags.toLong())
@@ -147,9 +180,79 @@ class FridayUpdateStateStore(context: Context) {
             } else {
                 appContext.packageManager.getPackageInfo(appContext.packageName, flags)
             }
-            val actualVersion = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
-            if (actualVersion != expectedVersion) error("Installed version code $actualVersion does not match expected $expectedVersion.")
-            if (info.versionName != expectedName) error("Installed version name does not match the staged release.")
+        }.getOrElse { error ->
+            val status = "Post-update health check deferred: PackageManager is not ready. " +
+                (error.message?.take(120) ?: error.javaClass.simpleName)
+            recordProgress("awaiting_health")
+            recordStatus(status)
+            FridayUpdateNotifications.showProgress(appContext, "Verifying Friday update", status)
+            return status
+        }
+
+        val actualVersion = if (Build.VERSION.SDK_INT >= 28) {
+            info.longVersionCode
+        } else {
+            info.versionCode.toLong()
+        }
+
+        // A Binder timeout can happen before or after PackageManager commits
+        // the package. If the old version is still installed, the candidate was
+        // NOT installed; it is not a failed installed release and must remain
+        // retryable at the same signed version.
+        val versionRelation = classifyPendingUpdateVersion(actualVersion, expectedVersion)
+        if (versionRelation == PendingUpdateVersionRelation.NOT_INSTALLED) {
+            val candidateRetained = loadStaged()?.release?.versionCode == expectedVersion
+            val status = if (candidateRetained) {
+                "Update not installed: installed version code $actualVersion is below expected candidate " +
+                    "$expectedVersion. The verified APK is retained for retry."
+            } else {
+                "Update not installed: installed version code $actualVersion is below expected candidate " +
+                    "$expectedVersion, but its staged APK is missing. Friday must download the candidate again."
+            }
+            if (!clearPendingHealthCheck(retryableStaged = candidateRetained)) {
+                val deferred = "$status The pending marker could not be cleared; verification will retry."
+                recordProgress("awaiting_health")
+                recordStatus(deferred)
+                FridayUpdateNotifications.showProgress(appContext, "Verifying Friday update", deferred)
+                return deferred
+            }
+            recordProgress(if (candidateRetained) "staged" else "failed")
+            recordStatus(status)
+            if (candidateRetained) {
+                FridayUpdateNotifications.showReady(appContext, expectedName ?: "verified update")
+            } else {
+                FridayUpdateNotifications.showResult(
+                    appContext,
+                    false,
+                    "The update was not installed and its staged APK is missing. Check for updates to download it again."
+                )
+            }
+            return status
+        }
+
+        // A different, newer package superseded this candidate. Do not archive
+        // the older candidate as a failed release.
+        if (versionRelation == PendingUpdateVersionRelation.SUPERSEDED) {
+            val status = "Update candidate superseded: installed version code $actualVersion is newer " +
+                "than pending candidate $expectedVersion."
+            if (!clearPendingHealthCheck()) {
+                val deferred = "$status Pending marker cleanup will retry."
+                recordProgress("awaiting_health")
+                recordStatus(deferred)
+                FridayUpdateNotifications.showProgress(appContext, "Verifying Friday update", deferred)
+                return deferred
+            }
+            if (loadStaged()?.release?.versionCode == expectedVersion) clearStaged()
+            recordProgress("current")
+            recordStatus(status)
+            FridayUpdateNotifications.showResult(appContext, true, status)
+            return status
+        }
+
+        val problem = runCatching {
+            if (info.versionName != expectedName) {
+                error("Installed version name does not match the staged release.")
+            }
             if (ai.friday.assistant.BuildConfig.SOURCE_REVISION != expectedCommit) {
                 error("Installed source revision does not match the staged release commit.")
             }
@@ -158,18 +261,25 @@ class FridayUpdateStateStore(context: Context) {
             } else {
                 info.signatures
             } ?: error("Installed signing identity is unavailable.")
-            val signer = signatures.singleOrNull() ?: error("Installed package has an unsupported multiple-signer identity.")
+            val signer = signatures.singleOrNull()
+                ?: error("Installed package has an unsupported multiple-signer identity.")
             val actualCertificate = MessageDigest.getInstance("SHA-256")
                 .digest(signer.toByteArray())
                 .joinToString("") { "%02x".format(it) }
                 .uppercase()
-            val expected = expectedCertificate.orEmpty().filterNot { it == ':' || it.isWhitespace() }.uppercase()
-            if (actualCertificate != expected) error("Installed signing certificate does not match the verified release.")
+            val expected = expectedCertificate.orEmpty()
+                .filterNot { it == ':' || it.isWhitespace() }
+                .uppercase()
+            if (actualCertificate != expected) {
+                error("Installed signing certificate does not match the verified release.")
+            }
             null
         }.getOrElse { it.message?.take(200) ?: "Post-update verification failed." }
 
         val status = if (problem == null) {
-            "Post-update health check passed: Friday " + (expectedName ?: "") + " is running with the expected version, source revision and signing identity."
+            "Post-update health check passed: Friday " +
+                (expectedName ?: "") +
+                " is running with the expected version, source revision and signing identity."
         } else {
             "Post-update health check failed: $problem"
         }
@@ -180,11 +290,14 @@ class FridayUpdateStateStore(context: Context) {
             clearStaged()
             clearPendingHealthCheck()
             clearFailedRecoveryEvidence()
+            recordProgress("healthy")
+            FridayUpdateNotifications.showResult(appContext, true, status)
         } else {
-            // Move the failed identity into a durable evidence ledger before
-            // clearing the one-shot marker. A later higher-version repair can
-            // now be staged independently without destroying this failed APK.
+            // Only an installed candidate with the expected version code but
+            // wrong identity is a failed release. A missing candidate is retryable.
             preserveFailedPendingHealthCheck(status)
+            recordProgress("failed")
+            FridayUpdateNotifications.showResult(appContext, false, status)
         }
         return status
     }
@@ -237,13 +350,11 @@ class FridayUpdateStateStore(context: Context) {
      * passes its post-install health check.
      */
     fun clearStagedUnlessRecoveryRequired(): Boolean {
-        val pendingStatus = verifyPendingHealthCheck()
-        if (pendingStatus?.startsWith("Post-update health check failed:") == true &&
-            hasPendingHealthCheck()
-        ) return false
+        verifyPendingHealthCheck()
+        if (hasPendingHealthCheck()) return false
+        if (hasRetryableStagedCandidate()) return false
         if (hasFailedRecoveryEvidence()) return false
-        clearStaged()
-        return true
+        return clearStaged()
     }
 
     fun loadFailedArtifacts(): List<FailedArtifact> {
@@ -302,8 +413,15 @@ class FridayUpdateStateStore(context: Context) {
             .commit()
     }
 
-    private fun hasPendingHealthCheck(): Boolean =
+    fun hasPendingHealthCheck(): Boolean =
         prefs.getLong(KEY_PENDING_VERSION_CODE, -1L) > 0L
+
+    fun hasRetryableStagedCandidate(): Boolean {
+        if (!prefs.getBoolean(KEY_RETRYABLE_STAGED, false)) return false
+        if (loadStaged() != null) return true
+        prefs.edit().putBoolean(KEY_RETRYABLE_STAGED, false).commit()
+        return false
+    }
 
     private fun preserveFailedPendingHealthCheck(failure: String): Boolean {
         val versionCode = prefs.getLong(KEY_PENDING_VERSION_CODE, -1L)
@@ -350,10 +468,12 @@ class FridayUpdateStateStore(context: Context) {
             .commit()
     }
 
-    fun clearStaged() {
+    private fun failedArtifactPaths(): Set<String> =
+        loadFailedArtifacts().mapNotNull { it.apk?.canonicalPath }.toSet()
+
+    fun clearStaged(): Boolean {
         val staged = loadStaged()
-        staged?.apk?.delete()
-        prefs.edit()
+        val committed = prefs.edit()
             .remove(KEY_VERSION_CODE)
             .remove(KEY_VERSION_NAME)
             .remove(KEY_SOURCE_COMMIT)
@@ -361,7 +481,13 @@ class FridayUpdateStateStore(context: Context) {
             .remove(KEY_APK_SHA)
             .remove(KEY_APK_URL)
             .remove(KEY_APK_PATH)
-            .apply()
+            .putBoolean(KEY_RETRYABLE_STAGED, false)
+            .commit()
+        val stagedPath = staged?.apk?.canonicalPath
+        if (committed && staged != null && stagedPath != null && stagedPath !in failedArtifactPaths()) {
+            staged.apk.delete()
+        }
+        return committed
     }
 
     companion object {
@@ -386,7 +512,26 @@ class FridayUpdateStateStore(context: Context) {
         private const val KEY_PENDING_VERSION_NAME = "pending_version_name"
         private const val KEY_PENDING_SOURCE_COMMIT = "pending_source_commit"
         private const val KEY_PENDING_CERTIFICATE = "pending_certificate"
+        private const val KEY_PENDING_APK_SHA = "pending_apk_sha256"
+        private const val KEY_RETRYABLE_STAGED = "retryable_staged_after_not_installed"
         private const val KEY_FAILED_ARTIFACTS = "failed_artifacts_json"
         private const val KEY_HIGHEST_FAILED_VERSION_CODE = "highest_failed_version_code"
+    }
+}
+
+/** Pure version comparison used by the PackageManager post-install recovery path. */
+internal enum class PendingUpdateVersionRelation { NOT_INSTALLED, EXACT, SUPERSEDED }
+
+internal fun classifyPendingUpdateVersion(
+    actualVersion: Long,
+    expectedVersion: Long
+): PendingUpdateVersionRelation {
+    require(actualVersion > 0L && expectedVersion > 0L) {
+        "Installed and expected Android version codes must be positive."
+    }
+    return when {
+        actualVersion < expectedVersion -> PendingUpdateVersionRelation.NOT_INSTALLED
+        actualVersion > expectedVersion -> PendingUpdateVersionRelation.SUPERSEDED
+        else -> PendingUpdateVersionRelation.EXACT
     }
 }

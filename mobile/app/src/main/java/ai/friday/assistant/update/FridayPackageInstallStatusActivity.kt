@@ -34,6 +34,8 @@ class FridayPackageInstallStatusActivity : Activity() {
             PackageInstaller.STATUS_FAILURE
         )) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                FridayUpdateStateStore(this).recordProgress("awaiting_approval")
+                FridayUpdateNotifications.showWaitingForApproval(this)
                 val confirmation = if (Build.VERSION.SDK_INT >= 33) {
                     statusIntent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
                 } else {
@@ -92,10 +94,12 @@ class FridayPackageInstallStatusActivity : Activity() {
  * can then be staged without overwriting that evidence.
  */
 internal fun completeNativeInstallVerification(state: FridayUpdateStateStore): String {
-    val staged = state.loadStaged()
-        ?: return "Android reported installation success, but Friday could not recover the staged release identity for the post-update health check."
+    val staged = state.loadStaged() ?: return state.lastStatus().takeIf {
+        it.startsWith("Post-update health check passed:") ||
+            it.startsWith("Post-update health check failed:")
+    } ?: "Android reported installation success, but Friday could not recover the staged release identity for the post-update health check."
 
-    if (!state.recordPendingHealthCheck(staged.release)) {
+    if (!state.ensurePendingHealthCheck(staged.release)) {
         return "Post-update health check blocked: the pending marker could not be committed. The staged APK is retained for recovery."
     }
 
@@ -112,7 +116,8 @@ internal fun completeNativeInstallRejection(
     state: FridayUpdateStateStore,
     message: String
 ): String {
-    state.clearPendingHealthCheck()
+    state.clearPendingHealthCheck(retryableStaged = true)
+    state.recordProgress("staged")
     state.recordStatus(message)
     return message
 }
