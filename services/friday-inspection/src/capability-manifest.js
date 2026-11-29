@@ -64,3 +64,16 @@ export function validateCapabilityManifest(input) {
   }
   return normalized;
 }
+
+/** Bind the manifest to the exact Android source revision that packaged it. */
+export function validateCapabilityManifestEnvelope(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input) ||
+      input.type !== "capability_manifest" ||
+      !/^[0-9a-f]{40}$/.test(String(input.source_revision || ""))) {
+    throw new Error("capability_manifest_provenance_invalid");
+  }
+  return {
+    manifest: validateCapabilityManifest(input.manifest),
+    source_revision: input.source_revision
+  };
+}
