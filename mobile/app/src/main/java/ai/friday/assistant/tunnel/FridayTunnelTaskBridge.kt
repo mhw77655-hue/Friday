@@ -2,7 +2,7 @@ package ai.friday.assistant.tunnel
 
 import android.content.Context
 import android.util.AtomicFile
-import ai.friday.assistant.BuildConfig
+import ai.friday.assistant.FridayEngine
 import ai.friday.assistant.diagnostics.FridayTaskProposal
 import ai.friday.assistant.inbox.InboxTask
 import ai.friday.assistant.inbox.InboxTaskStatus
@@ -32,13 +32,23 @@ internal object FridayTunnelTaskBridge {
         ensurePrivateDirectory(pending)
         ensurePrivateDirectory(statuses)
 
-        val inbox = LocalTaskInbox.create(app)
-        inbox.awaitReady()
+        val inbox = awaitCanonicalInbox()
 
         while (currentCoroutineContext().isActive) {
             importPendingOnce(app, inbox)
             delay(POLL_INTERVAL_MS)
         }
+    }
+
+    private suspend fun awaitCanonicalInbox(): LocalTaskInbox {
+        while (currentCoroutineContext().isActive) {
+            FridayEngine.taskInboxSlot().value?.let { inbox ->
+                inbox.awaitReady()
+                return inbox
+            }
+            delay(250L)
+        }
+        throw kotlinx.coroutines.CancellationException("Direct task inbox bridge stopped before Friday's engine became ready.")
     }
 
     internal suspend fun importPendingOnce(context: Context, inbox: LocalTaskInbox) {
