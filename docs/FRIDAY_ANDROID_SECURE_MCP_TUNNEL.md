@@ -29,11 +29,15 @@ This spike therefore tests a different build: a CGO-enabled Android/arm64 shared
 
 - The Android app will own the MCP server and all Friday task/capability policy.
 - The OpenAI Go SDK uses an in-memory MCP transport pair; no public phone port or local HTTP server is required by the tunnel SDK.
-- The prototype exports JNI-callable start/status/stop functions from `libfridaytunnel.so`.
+- The prototype exports JNI-callable start/status/stop functions from `libfridaytunnel.so`, with a C JNI shim and a kept Kotlin `TunnelNative` class. The build verifies the exact exported JNI symbols.
 - The current proof tool is only `friday_bridge_health`. It reports the exact packaged source revision. It does not yet expose private Friday data or task mutation.
 - The next integration step is a bounded local JNI/loopback bridge from Go tool handlers to Friday's Kotlin task inbox, capability manifest and read-only diagnostics.
 - Start/stop must be owned by Friday's existing lifecycle-supervised foreground service; no unbounded background process is acceptable.
 - The Platform API key must be entered once through a secure owner flow and held in Android Keystore-backed storage. It must never be embedded in the APK, Git, logs or process arguments.
+
+## First build evidence
+
+The first CGO-enabled Android/arm64 c-shared build passed in workflow run #46255059310 using NDK r27d (27.3.13750724), Go 1.27.4 and Android API 26. The artifact was a 22.3 MB stripped AArch64 ELF shared object and declared only Android system dependencies (`liblog.so`, `libdl.so`, `libc.so`). The ZIP artifact was 7.9 MB. This proves cross-compilation and symbol export, not that Android can load the library or that DNS/TLS/tunnel polling works at runtime. The current branch adds an explicit JNI C shim and Kotlin wrapper; its exact-head rebuild is still required.
 
 ## Acceptance gates
 
