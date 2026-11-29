@@ -24,6 +24,8 @@ import ai.friday.assistant.ui.theme.FridayColors
 import ai.friday.assistant.ui.theme.FridayType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 @Composable
@@ -76,14 +78,19 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
                 onClick = {
                     busy = true
                     scope.launch {
-                        status = runCatching {
-                            store.save(tunnelId, runtimeKey)
-                            runtimeKey = ""
-                            configured = true
-                            "configured_disabled"
-                        }.getOrElse { failure ->
-                            failure.message ?: "Could not save tunnel credentials."
+                        val result = runCatching {
+                            withContext(Dispatchers.IO) { store.save(tunnelId, runtimeKey) }
                         }
+                        status = result.fold(
+                            onSuccess = {
+                                runtimeKey = ""
+                                configured = true
+                                "configured_disabled"
+                            },
+                            onFailure = { failure ->
+                                failure.message ?: "Could not save tunnel credentials."
+                            }
+                        )
                         busy = false
                     }
                 },
@@ -104,13 +111,18 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
                 Switch(
                     checked = enabled,
                     onCheckedChange = { next ->
-                        enabled = store.setEnabled(next)
-                        if (enabled) {
-                            status = "starting"
-                            FridayTunnelRuntime.start(app)
-                        } else {
-                            FridayTunnelRuntime.stop()
-                            status = "disabled"
+                        busy = true
+                        scope.launch {
+                            val allowed = withContext(Dispatchers.IO) { store.setEnabled(next) }
+                            enabled = allowed
+                            if (enabled) {
+                                status = "starting"
+                                FridayTunnelRuntime.start(app)
+                            } else {
+                                FridayTunnelRuntime.stop()
+                                status = "disabled"
+                            }
+                            busy = false
                         }
                     }
                 )
@@ -120,7 +132,7 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
                     busy = true
                     scope.launch {
                         FridayTunnelRuntime.stop()
-                        store.clear()
+                        withContext(Dispatchers.IO) { store.clear() }
                         configured = false
                         enabled = false
                         tunnelId = ""
