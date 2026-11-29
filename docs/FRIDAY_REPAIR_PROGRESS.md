@@ -1177,3 +1177,8 @@ No new runtime capability is claimed as implemented by this documentation reset.
 - Checked the live connected Friday MCP status: enrolled=true, revoked=false, connected=false. The phone-supplied capability manifest is not yet available until the consented Android connection is live. No fresh handset state claimed.
 
 Next: finish exact-head CI, expand MCP from source capability discovery to typed durable task/evidence operations reaching the Android dispatcher, link SIWC delegation to the same task identity/provenance, and continue the separate full UI overhaul in issue #187.
+
+
+## 35. 2026-11-29 — second UI defect added to the parallel reliability pass
+
+Further inspection found TaskInboxScreen rendered clickable-looking task cards but never used its onNavigate callback. The card now invokes the stable task ID, exposes button semantics and enforces a 48dp minimum touch target. Added TaskInboxInteractionInstrumentedTest to verify navigation callback behavior. Included in PR #222 alongside CapabilityRow, bottom navigation and conversation composer fixes. Exact latest-head validation run #46221438864 is pending; no pass/release claimed.
