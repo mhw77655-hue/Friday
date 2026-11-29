@@ -100,9 +100,6 @@ class FridayShizukuPackageInstaller(context: Context) {
                 ?: return@withContext Result.Rejected("The privileged installer transfer receipt disappeared before commit.")
             transferId = null
             val result = ScreenBridge.commitApkInstall(committedTransferId)
-                ?: return@withContext Result.Ambiguous(
-                    "Shizuku disconnected after the install request. Friday must verify the installed package before retrying."
-                )
             classifyShizukuCommitResult(result, uid)
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -115,14 +112,16 @@ class FridayShizukuPackageInstaller(context: Context) {
 
 
 internal fun classifyShizukuCommitResult(
-    result: String,
+    result: String?,
     uid: Int
-): FridayShizukuPackageInstaller.Result =
-    if (result.startsWith("status=installed;") && result.contains("package=ai.friday.assistant")) {
+): FridayShizukuPackageInstaller.Result = when {
+    result == null -> FridayShizukuPackageInstaller.Result.Ambiguous(
+        "Shizuku disconnected after the install request. Friday must verify the installed package before retrying."
+    )
+    result.startsWith("status=installed;") && result.contains("package=ai.friday.assistant") ->
         FridayShizukuPackageInstaller.Result.Installed(uid, result.take(700))
-    } else {
-        FridayShizukuPackageInstaller.Result.Rejected(result.take(700))
-    }
+    else -> FridayShizukuPackageInstaller.Result.Rejected(result.take(700))
+}
 
     private fun sha256(file: java.io.File): String {
         val digest = MessageDigest.getInstance("SHA-256")
