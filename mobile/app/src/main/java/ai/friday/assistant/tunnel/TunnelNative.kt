@@ -1,5 +1,7 @@
 package ai.friday.assistant.tunnel
 
+import androidx.annotation.Keep
+
 /**
  * Thin JNI surface for the Android-hosted OpenAI Secure MCP Tunnel prototype.
  *
@@ -7,7 +9,8 @@ package ai.friday.assistant.tunnel
  * Android Keystore-backed credential store and must never log or persist it
  * in plaintext. This wrapper is not wired into the production lifecycle yet.
  */
-internal object TunnelNative {
+@Keep
+object TunnelNative {
     init {
         System.loadLibrary("fridaytunnel")
     }
