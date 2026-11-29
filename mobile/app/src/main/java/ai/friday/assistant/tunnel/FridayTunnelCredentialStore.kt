@@ -70,7 +70,8 @@ class FridayTunnelCredentialStore(context: Context) {
         }
     }
 
-    fun isEnabled(): Boolean = prefs.getBoolean(KEY_ENABLED, false) && read() != null
+    fun isEnabled(): Boolean = prefs.getBoolean(KEY_ENABLED, false) &&
+        prefs.contains(KEY_CIPHERTEXT) && prefs.contains(KEY_IV)
 
     fun setEnabled(enabled: Boolean): Boolean {
         val allowed = enabled && read() != null
