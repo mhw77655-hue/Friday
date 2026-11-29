@@ -2,6 +2,8 @@ package ai.friday.assistant.approvals
 
 import ai.friday.assistant.humancore.store.FileStorage
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -74,6 +76,7 @@ class LocalApprovalQueueTest {
         assertEquals(ApprovalStatus.DENIED, updated.status)
         assertEquals("user", updated.decidedBy)
         assertEquals(ApprovalDecision.DENY, updated.decision)
+        assertEquals("Nope", updated.decisionReason)
     }
 
     @Test
@@ -88,6 +91,35 @@ class LocalApprovalQueueTest {
     fun `deciding an unknown request fails cleanly`() = runBlocking {
         val q = queue(tempDir())
         assertTrue(q.approve("approval-does-not-exist", "user").isFailure)
+    }
+
+
+    @Test
+    fun `expired approval cannot be approved and is durably expired`() = runBlocking {
+        val q = queue(tempDir())
+        val req = q.requestApproval("t-exp", "PACKAGE_DISABLE", RiskLevel.CRITICAL, "Disable app", emptyMap(), "test", expiresInMs = 1)
+        kotlinx.coroutines.delay(5)
+
+        assertTrue("expired request must not be approved", q.approve(req.id, "owner").isFailure)
+        val updated = q.getApproval(req.id)!!
+        assertEquals(ApprovalStatus.EXPIRED, updated.status)
+        assertEquals(ApprovalDecision.EXPIRE, updated.decision)
+    }
+
+    @Test
+    fun `concurrent approve and deny produce exactly one terminal decision`() = runBlocking {
+        val q = queue(tempDir())
+        val req = q.requestApproval("t-race", "PACKAGE_DISABLE", RiskLevel.CRITICAL, "Disable app", emptyMap(), "test")
+
+        val results = listOf(
+            async { q.approve(req.id, "owner") },
+            async { q.deny(req.id, "owner", "Not now") }
+        ).awaitAll()
+
+        assertEquals("only one decision may win", 1, results.count { it.isSuccess })
+        val updated = q.getApproval(req.id)!!
+        assertTrue(updated.status == ApprovalStatus.APPROVED || updated.status == ApprovalStatus.DENIED)
+        assertNotNull(updated.decidedAt)
     }
 
     @Test
