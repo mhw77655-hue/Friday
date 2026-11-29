@@ -4,6 +4,7 @@ import android.content.Context
 import ai.friday.assistant.BuildConfig
 import ai.friday.assistant.FridayEngine
 import ai.friday.assistant.env.AndroidHostSnapshot
+import ai.friday.assistant.update.FridayUpdateStateStore
 
 /**
  * Captures only the strict live-inspection projection. It never exports the
@@ -61,6 +62,9 @@ object FridayInspectionSnapshotProvider {
             }
         }
         val counts = aggregateDiagnosticCounts(eventCount, crashCount, processExitCount)
+        val updateStore = FridayUpdateStateStore(context.applicationContext)
+        val updateStatusSummary = summarizeUpdateStatus(updateStore.lastStatus())
+        val stagedVersionCode = updateStore.loadStaged()?.release?.versionCode ?: -1L
         return FridayInspectionSnapshot(
             capturedAtEpochMs = System.currentTimeMillis(),
             deviceCaptureAtEpochMs = host.capturedAtEpochMs,
@@ -82,12 +86,45 @@ object FridayInspectionSnapshotProvider {
             availableStorageBytes = host.appStorageAvailableBytes,
             eventCount = counts.first,
             failureCount = counts.second,
+            updateStatus = updateStatusSummary.first,
+            updateTargetVersionCode = stagedVersionCode,
+            updateProgressPercent = -1,
+            updateFailureCode = updateStatusSummary.second,
             turnStageCounts = stageCounts,
             turnRouteCounts = routeCounts,
             turnOutcomeCounts = outcomeCounts,
             processExitReasonCounts = exitReasonCounts,
             recentTurnEvents = turnEvents.takeLast(FridayInspectionSnapshot.MAX_REMOTE_TURN_EVENTS)
         )
+    }
+
+    /** Reduce private updater text to a fixed remote status and failure category. */
+    internal fun summarizeUpdateStatus(status: String): Pair<String, String> {
+        val value = status.lowercase()
+        val state = when {
+            value.startsWith("post-update health check passed") -> "healthy"
+            value.startsWith("post-update health check failed") -> "failed"
+            value.contains("awaiting first-launch continuity verification") ||
+                value.contains("packageManager is installing".lowercase()) ||
+                value.contains("update submitted to android packageinstaller") -> "installing"
+            value.contains("staged") -> "staged"
+            value.contains("up to date") -> "current"
+            value.contains("not installed") || value.contains("rejected") ||
+                value.contains("installation failed") || value.contains("check failed") ||
+                value.contains("package-manager-timeout") -> "failed"
+            else -> "unknown"
+        }
+        val failure = if (state != "failed") "none" else when {
+            value.contains("package-manager-timeout") -> "package_manager_timeout"
+            value.contains("timeout") -> "timeout"
+            value.contains("signature") || value.contains("certificate") -> "signature"
+            value.contains("checksum") || value.contains("sha-256") -> "checksum"
+            value.contains("permission") -> "permission"
+            value.contains("storage") || value.contains("space") -> "storage"
+            value.contains("network") || value.contains("http") -> "network"
+            else -> "other"
+        }
+        return state to failure
     }
 
     /** Pure projection used by tests; only aggregate counts leave the handset. */
