@@ -54,6 +54,21 @@ class TunnelNativeSmokeInstrumentedTest {
     }
 
     @Test
+    fun nativeStartJniAcceptsSnapshotPathAndRejectsInvalidCredentialWithoutStarting() {
+        assumeTrue("Only run when the disposable tunnel bridge is packaged", BuildConfig.FRIDAY_TUNNEL_BRIDGE_ENABLED)
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val snapshot = FridayTunnelSnapshotStore.refresh(context)
+        val result = TunnelNative.nativeStart(
+            "tunnel_0123456789abcdef0123456789abcdef",
+            "short",
+            BuildConfig.SOURCE_REVISION.lowercase(),
+            snapshot.absolutePath
+        )
+        assertEquals(1, result)
+        assertEquals(0, TunnelNative.nativeStatus())
+    }
+
+    @Test
     fun nativeLibraryLoadsAndExposesSafeStoppedState() {
         assumeTrue("Only run when the disposable tunnel bridge is packaged", BuildConfig.FRIDAY_TUNNEL_BRIDGE_ENABLED)
         assertEquals(0, TunnelNative.nativeStatus())
