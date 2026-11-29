@@ -45,13 +45,13 @@ class FridayUpdateStateStore(context: Context) {
         if (highestFailedVersion > 0L && staged.release.versionCode <= highestFailedVersion) {
             return false
         }
-        saveStaged(staged)
-        return true
+        return saveStaged(staged)
     }
 
-    fun saveStaged(staged: FridayUpdateClient.Result.Staged) {
+    fun saveStaged(staged: FridayUpdateClient.Result.Staged): Boolean {
         val release = staged.release
-        prefs.edit()
+        val previous = loadStaged()
+        val committed = prefs.edit()
             .putLong(KEY_VERSION_CODE, release.versionCode)
             .putString(KEY_VERSION_NAME, release.versionName)
             .putString(KEY_SOURCE_COMMIT, release.sourceCommit)
@@ -61,7 +61,11 @@ class FridayUpdateStateStore(context: Context) {
             .putString(KEY_APK_PATH, staged.apk.canonicalPath)
             .putBoolean(KEY_RETRYABLE_STAGED, false)
             .putString(KEY_STATUS, "verified-update-staged")
-            .apply()
+            .commit()
+        if (committed && previous?.apk?.canonicalPath != staged.apk.canonicalPath) {
+            previous?.apk?.delete()
+        }
+        return committed
     }
 
     fun loadStaged(): FridayUpdateClient.Result.Staged? {
@@ -429,10 +433,9 @@ class FridayUpdateStateStore(context: Context) {
             .commit()
     }
 
-    fun clearStaged() {
+    fun clearStaged(): Boolean {
         val staged = loadStaged()
-        staged?.apk?.delete()
-        prefs.edit()
+        val committed = prefs.edit()
             .remove(KEY_VERSION_CODE)
             .remove(KEY_VERSION_NAME)
             .remove(KEY_SOURCE_COMMIT)
@@ -441,7 +444,9 @@ class FridayUpdateStateStore(context: Context) {
             .remove(KEY_APK_URL)
             .remove(KEY_APK_PATH)
             .putBoolean(KEY_RETRYABLE_STAGED, false)
-            .apply()
+            .commit()
+        if (committed) staged?.apk?.delete()
+        return committed
     }
 
     companion object {
