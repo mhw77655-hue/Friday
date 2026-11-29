@@ -16,6 +16,10 @@ internal data class FridayTaskProposal(
     val createdAtEpochMs: Long,
     val expiresAtEpochMs: Long
 ) {
+    /**
+     * Canonical inbox identity intentionally excludes delivery timestamps so same-content retries
+     * remain idempotent while changed content under the same task ID is rejected by submitOnce.
+     */
     fun inboxArguments(): Map<String, Any> = mapOf(
         "task_key" to taskKey,
         "goal" to goal,
