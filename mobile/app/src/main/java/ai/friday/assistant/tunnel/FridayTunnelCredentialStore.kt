@@ -30,9 +30,10 @@ class FridayTunnelCredentialStore(context: Context) {
             prefs.edit()
                 .putString(KEY_CIPHERTEXT, Base64.encodeToString(encrypted, Base64.NO_WRAP))
                 .putString(KEY_IV, Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
+                .putBoolean(KEY_ENABLED, false)
+                .putString(KEY_STATUS, "configured_disabled")
                 .commit()
         ) { "Could not durably save the encrypted OpenAI tunnel credentials." }
-        prefs.edit().putBoolean(KEY_ENABLED, false).putString(KEY_STATUS, "configured_disabled").commit()
     }
 
     fun read(): Credentials? = synchronized(credentialLock) {
