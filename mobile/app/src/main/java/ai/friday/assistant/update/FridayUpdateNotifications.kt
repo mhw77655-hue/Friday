@@ -31,6 +31,7 @@ internal object FridayUpdateNotifications {
             .setOnlyAlertOnce(true)
             .setProgress(0, 0, true)
             .build()
+        manager(context).cancel(PROGRESS_NOTIFICATION_ID)
         manager(context).notify(RESULT_NOTIFICATION_ID, notification)
     }
 
@@ -44,6 +45,7 @@ internal object FridayUpdateNotifications {
             .setAutoCancel(true)
             .setProgress(0, 0, false)
             .build()
+        manager(context).cancel(PROGRESS_NOTIFICATION_ID)
         manager(context).notify(RESULT_NOTIFICATION_ID, notification)
     }
 
@@ -57,6 +59,7 @@ internal object FridayUpdateNotifications {
             .setAutoCancel(true)
             .setProgress(0, 0, false)
             .build()
+        manager(context).cancel(PROGRESS_NOTIFICATION_ID)
         manager(context).notify(RESULT_NOTIFICATION_ID, notification)
     }
 
