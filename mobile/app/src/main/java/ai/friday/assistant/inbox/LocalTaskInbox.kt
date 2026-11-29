@@ -128,7 +128,10 @@ class LocalTaskInbox(
                     existing.source == source &&
                         existing.capability == capability &&
                         existing.arguments == arguments &&
-                        existing.requiresApproval == requiresApproval
+                        (
+                            existing.requiresApproval == requiresApproval ||
+                                (source == "chatgpt-cloud" && capability == "review_external_agent_proposal")
+                            )
                 ) { "Stable task ID is already bound to different proposal content." }
                 return@withLock existing
             }
