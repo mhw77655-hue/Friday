@@ -43,6 +43,35 @@ class SentinelInventoryTests(unittest.TestCase):
             self.assertEqual("api.example.test", data["resources"]["network_host"][0]["name"])
             self.assertFalse(data["resources"]["room_database"][0]["runtime_verified"])
 
+    def test_resolves_constant_preference_names_and_multiline_workers(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            main = root / "mobile/app/src/main"
+            java = main / "java/ai/friday"
+            java.mkdir(parents=True)
+            (main / "AndroidManifest.xml").write_text(
+                "<manifest><application/></manifest>", encoding="utf-8")
+            (java / "Runtime.kt").write_text(
+                '''
+                private const val PREFS = "friday_runtime_state"
+                val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                class FridayUpdateWorker(
+                    appContext: Context,
+                    params: WorkerParameters
+                ) :
+                    CoroutineWorker(appContext, params) {
+                    override suspend fun doWork() = Result.success()
+                }
+                ''', encoding="utf-8")
+            data = sentinel.build_inventory(root)
+            names = {item["name"] for item in data["resources"]["shared_preferences"]}
+            self.assertIn("friday_runtime_state", names)
+            self.assertEqual(0, data["counts"]["dynamic_preference_names"])
+            self.assertEqual(
+                ["FridayUpdateWorker"],
+                [item["name"] for item in data["resources"]["work_worker"]],
+            )
+
     def test_refuses_to_claim_inventory_when_manifest_or_source_is_missing(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaises(ValueError):
