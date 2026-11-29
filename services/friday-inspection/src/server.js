@@ -42,6 +42,7 @@ const state = await loadState();
 const connectedDevices = new Map();
 const pendingSnapshots = new Map();
 const pendingTaskProposals = new Map();
+const pendingTaskStatuses = new Map();
 const rateBuckets = new Map();
 
 function rateLimited(request, label, maximum, windowMs) {
@@ -58,6 +59,15 @@ function rateLimited(request, label, maximum, windowMs) {
 
 function audit(event, deviceId = null) {
   console.info(JSON.stringify({ event, device_id: deviceId, at_epoch_ms: Date.now() }));
+}
+
+function rejectPendingTaskStatuses(deviceId, reason) {
+  for (const [requestId, pending] of pendingTaskStatuses) {
+    if (pending.deviceId === deviceId) {
+      pendingTaskStatuses.delete(requestId);
+      pending.reject(new Error(reason));
+    }
+  }
 }
 
 function rejectPendingTaskProposals(deviceId, reason) {
@@ -252,6 +262,27 @@ function requestTaskProposal(deviceId, proposal) {
   });
 }
 
+function requestTaskStatus(deviceId, taskId) {
+  const connection = connectedDevices.get(deviceId);
+  if (!connection || connection.socket.readyState !== 1) {
+    throw new Error("Friday device is offline or inspection is not enabled.");
+  }
+  const requestId = randomUUID();
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      pendingTaskStatuses.delete(requestId);
+      reject(new Error("Friday did not return task status before timeout."));
+    }, TASK_PROPOSAL_TIMEOUT_MS);
+    pendingTaskStatuses.set(requestId, {
+      deviceId,
+      taskId,
+      resolve: result => { clearTimeout(timer); resolve(result); },
+      reject: error => { clearTimeout(timer); reject(error); }
+    });
+    connection.socket.send(JSON.stringify({ type: "task_status_request", requestId, task_id: taskId }));
+  });
+}
+
 function createMcpServer() {
   const mcp = new McpServer({ name: "friday-live-inspection", version: "1.0.0" });
 
@@ -348,6 +379,28 @@ function createMcpServer() {
       }) }] };
     } catch (error) {
       return { isError: true, content: [{ type: "text", text: error instanceof Error ? error.message : "Task proposal delivery failed." }] };
+    }
+  });
+
+  mcp.registerTool("friday_task_status", {
+    description: "Read the allowlisted status and owner-review decision for a ChatGPT-originated proposal in Friday's durable local Task Inbox. Requires the currently authenticated, owner-enabled inspection session. Returns no task instructions, private context or arbitrary result payloads.",
+    inputSchema: {
+      task_id: z.string().regex(/^chatgpt-[0-9a-f]{32}$/)
+    },
+    _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email"] }] }
+  }, async ({ task_id }) => {
+    const deviceId = Object.keys(state.devices).find(id => !state.devices[id].revoked);
+    if (!deviceId || !connectedDevices.has(deviceId)) {
+      return { isError: true, content: [{ type: "text", text: "Friday is not connected. Task status is unavailable." }] };
+    }
+    try {
+      const result = await requestTaskStatus(deviceId, task_id);
+      if (!result.found) {
+        return { isError: true, content: [{ type: "text", text: "Friday has no matching ChatGPT proposal in its local Task Inbox." }] };
+      }
+      return { content: [{ type: "text", text: JSON.stringify(result) }] };
+    } catch (error) {
+      return { isError: true, content: [{ type: "text", text: error instanceof Error ? error.message : "Task status unavailable." }] };
     }
   });
 
@@ -590,6 +643,7 @@ websocketServer.on("connection", socket => {
       }
       connectedDevices.set(deviceId, { socket, lastSeenAt: Date.now(), latestSnapshot: null, latestCapabilityManifest: null, capabilityManifestSourceRevision: null, capabilityManifestReceivedAt: null });
       rejectPendingTaskProposals(deviceId, "Friday inspection session was replaced.");
+      rejectPendingTaskStatuses(deviceId, "Friday inspection session was replaced.");
       audit("device_connected", deviceId);
       socket.send(JSON.stringify({ type: "authenticated", deviceId }));
       return;
@@ -611,6 +665,7 @@ websocketServer.on("connection", socket => {
       connectedDevices.delete(authenticatedDeviceId);
       rejectPendingSnapshots(authenticatedDeviceId, "Friday inspection access was revoked.");
       rejectPendingTaskProposals(authenticatedDeviceId, "Friday inspection access was revoked.");
+      rejectPendingTaskStatuses(authenticatedDeviceId, "Friday inspection access was revoked.");
       audit("device_revoked", authenticatedDeviceId);
       return;
     }
@@ -629,6 +684,39 @@ websocketServer.on("connection", socket => {
         connection.capabilityManifestReceivedAt = null;
         audit("capability_manifest_rejected", authenticatedDeviceId);
         socket.send(JSON.stringify({ type: "capability_manifest_rejected" }));
+      }
+      return;
+    }
+
+    if (message.type === "task_status_result" && typeof message.requestId === "string") {
+      const pending = pendingTaskStatuses.get(message.requestId);
+      if (!pending || pending.deviceId !== authenticatedDeviceId) return;
+      pendingTaskStatuses.delete(message.requestId);
+      if (message.task_id !== pending.taskId || typeof message.found !== "boolean") {
+        pending.reject(new Error("Friday returned an invalid task status response."));
+      } else if (!message.found) {
+        pending.resolve({ found: false, task_id: pending.taskId });
+      } else {
+        const status = String(message.status || "");
+        if (!["WAITING_APPROVAL", "PENDING", "RUNNING", "COMPLETED", "FAILED", "CANCELLED"].includes(status) ||
+            typeof message.requires_approval !== "boolean") {
+          pending.reject(new Error("Friday returned invalid task status evidence."));
+        } else {
+          pending.resolve({
+            found: true,
+            task_id: pending.taskId,
+            source: "chatgpt-cloud",
+            capability: "review_external_agent_proposal",
+            status,
+            requires_approval: message.requires_approval,
+            created_at_epoch_ms: Number(message.created_at_epoch_ms),
+            completed_at_epoch_ms: Number.isSafeInteger(message.completed_at_epoch_ms)
+              ? message.completed_at_epoch_ms : null,
+            decision: ["accepted_for_consideration", "declined"].includes(String(message.decision || ""))
+              ? String(message.decision) : null,
+            executed: message.executed === false
+          });
+        }
       }
       return;
     }
@@ -678,6 +766,7 @@ websocketServer.on("connection", socket => {
         connectedDevices.delete(authenticatedDeviceId);
         rejectPendingSnapshots(authenticatedDeviceId, "Friday inspection session disconnected.");
         rejectPendingTaskProposals(authenticatedDeviceId, "Friday inspection session disconnected.");
+        rejectPendingTaskStatuses(authenticatedDeviceId, "Friday inspection session disconnected.");
         audit("device_disconnected", authenticatedDeviceId);
       }
     }
