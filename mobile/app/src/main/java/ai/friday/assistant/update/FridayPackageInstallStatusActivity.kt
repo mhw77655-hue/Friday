@@ -96,7 +96,7 @@ internal fun completeNativeInstallVerification(state: FridayUpdateStateStore): S
     val staged = state.loadStaged()
         ?: return "Android reported installation success, but Friday could not recover the staged release identity for the post-update health check."
 
-    if (!state.recordPendingHealthCheck(staged.release)) {
+    if (!state.ensurePendingHealthCheck(staged.release)) {
         return "Post-update health check blocked: the pending marker could not be committed. The staged APK is retained for recovery."
     }
 
