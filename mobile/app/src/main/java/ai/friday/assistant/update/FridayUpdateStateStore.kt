@@ -197,7 +197,8 @@ class FridayUpdateStateStore(context: Context) {
         // the package. If the old version is still installed, the candidate was
         // NOT installed; it is not a failed installed release and must remain
         // retryable at the same signed version.
-        if (actualVersion < expectedVersion) {
+        val versionRelation = classifyPendingUpdateVersion(actualVersion, expectedVersion)
+        if (versionRelation == PendingUpdateVersionRelation.NOT_INSTALLED) {
             val candidateRetained = loadStaged()?.release?.versionCode == expectedVersion
             val status = if (candidateRetained) {
                 "Update not installed: installed version code $actualVersion is below expected candidate " +
@@ -229,7 +230,7 @@ class FridayUpdateStateStore(context: Context) {
 
         // A different, newer package superseded this candidate. Do not archive
         // the older candidate as a failed release.
-        if (actualVersion > expectedVersion) {
+        if (versionRelation == PendingUpdateVersionRelation.SUPERSEDED) {
             val status = "Update candidate superseded: installed version code $actualVersion is newer " +
                 "than pending candidate $expectedVersion."
             if (!clearPendingHealthCheck()) {
