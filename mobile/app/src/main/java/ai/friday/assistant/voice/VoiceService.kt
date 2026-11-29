@@ -145,7 +145,7 @@ class VoiceService : Service() {
             val params = parseOptions(optionsJson)
             val profile = ai.friday.assistant.voice.DefaultFridayVoiceProfile.copy(
                 language = language.ifBlank { "en" },
-                preferredProvider = if (!params.referenceAudioPath.isNullOrBlank()) "pocket" else "piper",
+                preferredProvider = if (!params.referenceAudioPath.isNullOrBlank()) "pocket" else params.preferredProvider ?: "piper",
                 preferredVoice = if (!params.referenceAudioPath.isNullOrBlank()) "reference" else voiceId.ifBlank { null },
                 fallbackProviders = if (params.referenceAudioPath.isNullOrBlank()) listOf("system") else emptyList(),
                 speechRate = params.speechRate,
@@ -340,7 +340,8 @@ class VoiceService : Service() {
                     pitch = o.optDouble("pitch", 1.0).toFloat().takeIf { it > 0 } ?: 1.0f,
                     pronunciationHints = emptyMap(),
                     utteranceId = o.optString("utteranceId", "voice_${System.currentTimeMillis()}"),
-                    referenceAudioPath = o.optString("referenceAudioPath").takeIf { it.isNotBlank() && it != "null" }
+                    referenceAudioPath = o.optString("referenceAudioPath").takeIf { it.isNotBlank() && it != "null" },
+                    preferredProvider = o.optString("preferredProvider").takeIf { it.isNotBlank() && it != "null" }
                 )
             }.getOrDefault(VoiceSynthesisParams())
         }
