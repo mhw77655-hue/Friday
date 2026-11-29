@@ -997,3 +997,33 @@ Evidence boundary: the phone is not treated as newly inspected or updated. CI/em
 2. Extend the existing read-only package evidence into per-app resource/behavior diagnosis, starting with bounded package-scoped memory/process evidence; clearly report unsupported CPU/battery/background metrics rather than invent them.
 3. Build the owner approval interaction and bind it to exact package actions; then add reversible typed Shizuku operations, fresh PackageManager verification and durable receipts.
 4. Continue minimum-individual proof across real typed/voice turns, durable memory retrieval and restart continuity. Keep voice first user-visible priority and work independent tracks in parallel.
+
+
+## 28. 2026-11-29 — Shizuku and learning integrations merged; voice fallback made functional
+
+### Integrated PRs
+- PR #218 merged to main: `3c0c512e61d6ed36ae5b23c7ffe0f4be445baec4`. The telemetry branch's exact-head emulator/JVM/source gates passed; only its stale workflow contract failed. The first merge-triggered main run was superseded by the next merge before completion, so the integrated mainline still needs a clean full run.
+- PR #206 merged to main: `a7c3be87bf4e1e5e5ae77327377db1f4b8cf08a0`. Exact-head emulator/JVM/source gates passed; only stale workflow contract failed. It adds TLS to the Android provider transport test and a bounded production-path experience-transfer/restart/ablation test.
+- PR #219 remains unmerged. Do not merge its string-based owner-approval shortcut. It is not wired to CapabilityInvoker or package mutations and has no approve/deny UI. Implement trusted owner authorization separately before enabling consequential package operations.
+
+### Voice path defect found and repaired on main
+- The production voice service selected Piper/Kokoro/Nabra by preference but did not actually fall back when the selected neural provider failed. The app-side VoiceOutputPath fallback only ran when the habitat returned no audio; the habitat returned a structured failed result, so the system provider was not attempted.
+- Added a single bounded fallback attempt to the already-installed Android system TTS provider when a non-system provider fails. It does not silently replace a reference-conditioned/cloned voice, does not retry itself, and combines primary/fallback errors if both fail.
+- Added a synthesis generation guard so a cancelled request cannot start a new system-TTS fallback after cancellation.
+- Added explicit `preferredProvider` to `VoiceSynthesisParams`, serialized it across the app/voice Binder contract, honored it in the habitat selector, and passed the saved voice profile's provider choice through `VoiceOutputPath`. This fixes the previous disconnect where the saved profile's provider preference was not sent to the isolated voice process.
+- Added pure policy tests for success/failure, system self-fallback, missing provider and reference-voice identity preservation.
+- Strengthened `VoiceSubstrateTest` to request an actual offline Android system-TTS WAV through the isolated `:voice` process even when no neural model is downloaded. This removes the previous model-not-present skip as the only voice synthesis proof. This is a strict emulator acceptance check; if the emulator lacks a working Android TTS engine, the failure will be explicit and must be diagnosed rather than skipped.
+- Source commits include `5d8a259`, `95daceb`, `a736daf`, `768f55f`, `3a243f1`, `fbb25d0`, `d3904ef`, `69d6d53`, `94242fc`, `7ebf651`, `c7b15b0`. These were committed directly to canonical main per AGENTS.md.
+
+### CI state
+- Last clean baseline before the two PR integrations remains Build #4110 / run `46213919547`, fully green with all 65 emulator tests.
+- Merge-triggered run `46214913452` for #218 was cancelled/superseded before completing aggregate JVM evidence; not green.
+- Run `46214933008` for #206 merge was in progress, then superseded by the voice edits; not a completed result.
+- Latest validation before the progress-log commit was queued for source SHA `c7b15b0c705308a26b662502329f384c09bf4dca`: [run 46215168370](https://github.com/mhw77655-hue/Friday/actions/runs/46215168370). The preceding run for `94242fc` was superseded while aggregate evidence was running. Check the newest mainline build after this log commit and do not call these changes green until all lanes complete.
+- A signed-release workflow was running for an earlier docs-only commit; it is not a release containing these latest voice changes. Verify the latest mainline build and its subsequent signed-release workflow before claiming an updated APK exists.
+
+### Immediate next work
+1. Validate latest mainline build including the strict system-TTS WAV test. Fix any real provider/manifest/emulator issue; do not skip the test.
+2. Add an actual before/after playback acceptance path for VoiceOutputPath, not just WAV synthesis, then physical-phone audible verification when Live Inspection is available.
+3. Continue Canta-class Android agency: per-app resource evidence, user/profile inventory, exact authenticated owner decision, reversible typed package operations and post-action verification.
+4. Continue the minimum individual integration across natural conversation, persistent memory retrieval, voice, identity and recovery. Keep voice first user-visible priority and parallelize independent implementation without leaving work stranded in branches.
