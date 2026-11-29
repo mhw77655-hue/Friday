@@ -55,6 +55,15 @@ type taskProposal struct {
 	ExpiresAtEpochMs   int64    `json:"expires_at_epoch_ms" jsonschema:"Proposal expiry time in Unix milliseconds, within 24 hours."`
 }
 
+type taskProposalInput struct {
+	TaskID             string   `json:"task_id" jsonschema:"Stable task ID: chatgpt- followed by 32 lowercase hex characters."`
+	TaskKey            string   `json:"task_key" jsonschema:"Stable bounded task key."`
+	Goal               string   `json:"goal" jsonschema:"One-sentence engineering outcome."`
+	Instructions       string   `json:"instructions" jsonschema:"Bounded implementation instructions; never an executable shell command."`
+	AcceptanceCriteria []string `json:"acceptance_criteria" jsonschema:"One to twelve objective completion checks."`
+	SourceRevision     string   `json:"source_revision" jsonschema:"Exact 40-character source revision from Friday's live inspection snapshot."`
+}
+
 type taskStatusRequest struct {
 	TaskID string `json:"task_id" jsonschema:"Stable chatgpt- task ID returned by friday_submit_task."`
 }
@@ -127,6 +136,17 @@ func parseTaskProposalJSON(encoded []byte, sourceRevision string, now time.Time)
 	if err := decoder.Decode(&struct{}{}); err != io.EOF {
 		return proposal, errors.New("task proposal contains trailing data")
 	}
+	var presentFields map[string]json.RawMessage
+	if err := json.Unmarshal(encoded, &presentFields); err != nil {
+		return proposal, errors.New("task proposal fields are invalid")
+	}
+	nowMs := now.UnixMilli()
+	if _, supplied := presentFields["created_at_epoch_ms"]; !supplied {
+		proposal.CreatedAtEpochMs = nowMs
+	}
+	if _, supplied := presentFields["expires_at_epoch_ms"]; !supplied {
+		proposal.ExpiresAtEpochMs = now.Add(time.Hour).UnixMilli()
+	}
 	if !taskIDPattern.MatchString(proposal.TaskID) ||
 		!regexp.MustCompile("^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$").MatchString(proposal.TaskKey) {
 		return proposal, errors.New("task proposal identity is invalid")
@@ -145,7 +165,6 @@ func parseTaskProposalJSON(encoded []byte, sourceRevision string, now time.Time)
 		!strings.EqualFold(proposal.SourceRevision, sourceRevision) {
 		return proposal, errors.New("task proposal source revision does not match the running Friday build")
 	}
-	nowMs := now.UnixMilli()
 	if proposal.CreatedAtEpochMs < nowMs-30_000 || proposal.CreatedAtEpochMs > nowMs+30_000 ||
 		proposal.ExpiresAtEpochMs <= nowMs ||
 		proposal.ExpiresAtEpochMs > nowMs+24*60*60*1000 ||
@@ -440,8 +459,8 @@ func runTunnel(
 	taskInboxRoot := filepath.Join(filepath.Dir(snapshotPath), "task-inbox")
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "friday_submit_task",
-		Description: "Submit one bounded engineering proposal to Friday's local Task Inbox. The proposal is untrusted and is always imported as WAITING_APPROVAL; this tool cannot execute it.",
-	}, func(_ context.Context, request *mcp.CallToolRequest, _ taskProposal) (*mcp.CallToolResult, map[string]string, error) {
+		Description: "Submit one bounded engineering proposal to Friday's local Task Inbox. Friday stamps creation time and a one-hour expiry. The proposal is untrusted and is always imported as WAITING_APPROVAL; this tool cannot execute it.",
+	}, func(_ context.Context, request *mcp.CallToolRequest, _ taskProposalInput) (*mcp.CallToolResult, map[string]string, error) {
 		proposal, err := parseTaskProposalJSON(request.Params.Arguments, sourceRevision, time.Now())
 		if err != nil {
 			return nil, nil, err
