@@ -396,7 +396,7 @@ fun SettingsScreen() {
                                 updateStateStore.recordProgress(
                                     when {
                                         pending -> "awaiting_health"
-                                        previous.startsWith("Update not installed:") -> "staged"
+                                        updateStateStore.hasRetryableStagedCandidate() -> "staged"
                                         failed -> "failed"
                                         else -> "staged"
                                     }
@@ -404,7 +404,7 @@ fun SettingsScreen() {
                                 updateStatus = when {
                                     pending ->
                                         "Update verification is still pending. Friday retained the staged candidate and will not clear it until the install outcome is known. $previous"
-                                    previous.startsWith("Update not installed:") ->
+                                    updateStateStore.hasRetryableStagedCandidate() ->
                                         "The update was not installed; the verified APK remains staged for retry. $previous"
                                     failed ->
                                         "RECOVERY REQUIRED: failed-release evidence is retained. Friday is waiting for a higher-version signed repair; the failed APK is not offered for reinstall."
