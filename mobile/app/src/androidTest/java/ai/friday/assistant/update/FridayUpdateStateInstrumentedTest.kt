@@ -210,6 +210,38 @@ class FridayUpdateStateInstrumentedTest {
     }
 
     @Test
+    fun ensurePendingHealthCheckIsIdempotentOnlyForTheSameReleaseIdentity() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val info = context.packageManager.getPackageInfo(
+            context.packageName,
+            android.content.pm.PackageManager.PackageInfoFlags.of(
+                android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES.toLong()
+            )
+        )
+        val store = FridayUpdateStateStore(context)
+        store.clearPendingHealthCheck()
+        store.clearFailedRecoveryEvidence()
+        val expected = FridayUpdateClient.Release(
+            packageId = context.packageName,
+            versionCode = info.longVersionCode,
+            versionName = info.versionName ?: "installed",
+            sourceCommit = ai.friday.assistant.BuildConfig.SOURCE_REVISION,
+            certificateSha256 = "A".repeat(64),
+            apkSha256 = "b".repeat(64),
+            apkUrl = "https://example.invalid/installed.apk"
+        )
+        val different = expected.copy(versionName = "different-release")
+        try {
+            assertTrue(store.recordPendingHealthCheck(expected))
+            assertTrue(store.ensurePendingHealthCheck(expected))
+            assertFalse("A callback for another release must not consume this marker.", store.ensurePendingHealthCheck(different))
+        } finally {
+            store.clearPendingHealthCheck()
+            store.clearFailedRecoveryEvidence()
+        }
+    }
+
+    @Test
     fun secondInstallCannotOverwriteUnresolvedPendingMarker() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val info = context.packageManager.getPackageInfo(
