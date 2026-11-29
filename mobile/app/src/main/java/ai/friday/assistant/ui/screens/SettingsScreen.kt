@@ -412,6 +412,10 @@ fun SettingsScreen() {
                             updateStateStore.recordStatus(updateStatus)
                         }
                     }
+                    } catch (failure: Exception) {
+                        updateStatus = "Update check failed: " + (failure.message?.take(180) ?: failure.javaClass.simpleName)
+                        updateStateStore.recordStatus(updateStatus)
+                    }
                     } finally {
                         updateBusy = false
                         updateProgress = null
