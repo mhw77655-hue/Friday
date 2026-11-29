@@ -43,14 +43,18 @@ var (
 )
 
 type taskProposal struct {
-	TaskID             string   `json:"task_id"`
-	TaskKey            string   `json:"task_key"`
-	Goal               string   `json:"goal"`
-	Instructions       string   `json:"instructions"`
-	AcceptanceCriteria []string `json:"acceptance_criteria"`
-	SourceRevision     string   `json:"source_revision"`
-	CreatedAtEpochMs   int64    `json:"created_at_epoch_ms"`
-	ExpiresAtEpochMs   int64    `json:"expires_at_epoch_ms"`
+	TaskID             string   `json:"task_id" jsonschema:"Stable task ID: chatgpt- followed by 32 lowercase hex characters."`
+	TaskKey            string   `json:"task_key" jsonschema:"Stable bounded task key."`
+	Goal               string   `json:"goal" jsonschema:"One-sentence engineering outcome."`
+	Instructions       string   `json:"instructions" jsonschema:"Bounded implementation instructions; never an executable shell command."`
+	AcceptanceCriteria []string `json:"acceptance_criteria" jsonschema:"One to twelve objective completion checks."`
+	SourceRevision     string   `json:"source_revision" jsonschema:"Exact 40-character source revision of the installed Friday build."`
+	CreatedAtEpochMs   int64    `json:"created_at_epoch_ms" jsonschema:"Proposal creation time in Unix milliseconds."`
+	ExpiresAtEpochMs   int64    `json:"expires_at_epoch_ms" jsonschema:"Proposal expiry time in Unix milliseconds, within 24 hours."`
+}
+
+type taskStatusRequest struct {
+	TaskID string `json:"task_id" jsonschema:"Stable chatgpt- task ID returned by friday_submit_task."`
 }
 
 type taskStatusSnapshot struct {
@@ -79,9 +83,16 @@ func validTunnelConfig(tunnelID, apiKey, sourceRevision string) bool {
 }
 
 func parseTaskProposal(arguments map[string]any, sourceRevision string, now time.Time) (taskProposal, error) {
-	var proposal taskProposal
 	encoded, err := json.Marshal(arguments)
-	if err != nil || len(encoded) == 0 || len(encoded) > 8*1024 {
+	if err != nil {
+		return taskProposal{}, errors.New("task proposal is malformed")
+	}
+	return parseTaskProposalJSON(encoded, sourceRevision, now)
+}
+
+func parseTaskProposalJSON(encoded []byte, sourceRevision string, now time.Time) (taskProposal, error) {
+	var proposal taskProposal
+	if len(encoded) == 0 || len(encoded) > 8*1024 {
 		return proposal, errors.New("task proposal is malformed or exceeds 8 KiB")
 	}
 	decoder := json.NewDecoder(bytes.NewReader(encoded))
@@ -390,8 +401,8 @@ func runTunnel(
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "friday_submit_task",
 		Description: "Submit one bounded engineering proposal to Friday's local Task Inbox. The proposal is untrusted and is always imported as WAITING_APPROVAL; this tool cannot execute it.",
-	}, func(_ context.Context, _ *mcp.CallToolRequest, arguments map[string]any) (*mcp.CallToolResult, map[string]string, error) {
-		proposal, err := parseTaskProposal(arguments, sourceRevision, time.Now())
+	}, func(_ context.Context, request *mcp.CallToolRequest, _ taskProposal) (*mcp.CallToolResult, map[string]string, error) {
+		proposal, err := parseTaskProposalJSON(request.Params.Arguments, sourceRevision, time.Now())
 		if err != nil {
 			return nil, nil, err
 		}
@@ -399,16 +410,20 @@ func runTunnel(
 		if err != nil {
 			return nil, nil, err
 		}
+		message := fmt.Sprintf("Friday accepted task %s for local inbox import; owner approval is still required.", proposal.TaskID)
+		if state != "QUEUED_FOR_IMPORT" {
+			message = fmt.Sprintf("Friday already has task %s recorded with status %s.", proposal.TaskID, state)
+		}
 		return &mcp.CallToolResult{
-			Content: []mcp.Content{&mcp.TextContent{Text: fmt.Sprintf("Friday accepted task %s for local inbox import; approval is still required.", proposal.TaskID)}},
+			Content: []mcp.Content{&mcp.TextContent{Text: message}},
 		}, map[string]string{"task_id": proposal.TaskID, "status": state}, nil
 	})
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "friday_task_status",
 		Description: "Read the bounded status of one ChatGPT-originated task from Friday's local Task Inbox. Returns only its ID, closed status, and timestamps.",
-	}, func(_ context.Context, _ *mcp.CallToolRequest, arguments map[string]any) (*mcp.CallToolResult, map[string]string, error) {
-		taskID, ok := arguments["task_id"].(string)
-		if !ok || !taskIDPattern.MatchString(taskID) {
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input taskStatusRequest) (*mcp.CallToolResult, map[string]string, error) {
+		taskID := input.TaskID
+		if !taskIDPattern.MatchString(taskID) {
 			return nil, nil, errors.New("task ID is invalid")
 		}
 		status, err := readTaskStatus(taskInboxRoot, taskID)
