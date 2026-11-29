@@ -1050,3 +1050,33 @@ Evidence boundary: the phone is not treated as newly inspected or updated. CI/em
 - Next: enrich the diagnosis with exact package metadata and user/profile boundaries; collect CPU/battery/background evidence only through supported OS interfaces; preserve explicit unknowns. Then build owner-authenticated exact-action approval before any package mutation.
 - PR #219 remains open and unsafe to merge as an owner-authorization boundary: a caller-supplied `decidedBy` string is not proof of a real owner interaction. Package mutations remain disabled.
 - Voice changes are included in 1.0.867 and passed the full Android instrumentation lane in #4125, including offline system-TTS WAV synthesis through the isolated `:voice` process. This still does not certify physical-phone playback quality, microphone behaviour or Egyptian Arabic quality.
+
+
+## 30. 2026-11-29 — installed baseline advanced to 1.0.869
+
+### Release and CI evidence
+- Owner reports Friday 1.0.869 is installed on the physical phone. Treat 1.0.869 as the current owner-reported installed baseline; do not continue using the older 1.0.747 acceptance baseline in issue #217.
+- GitHub release `friday-v1.0.869` is published with `app-release.apk`, `friday-release-metadata.json` and `friday.apk.sha256`.
+- Signed-release workflow #869 / run `46218183233` completed successfully for source `e2b32635727c7ec67382ecad14caabe80e5efbca`.
+- Main build #4127 / run `46217110465` completed successfully for source `a2bd99d46302e4148d0298bfc61668e2fd639863`: all six JVM shards, aggregate JVM evidence, whole-repository source audit, disposable Android instrumentation, debug APK and promotion passed.
+- The release workflow ran after the docs-only progress-log commit on the same main source lineage. The published 1.0.869 artifact is the signed release corresponding to this validated app source.
+- Package-level PSS attribution (aggregate worker processes by package, rank top package consumers) is included in the validated source. It remains memory evidence only; CPU, battery, wakeups and background execution are not yet attributed per app.
+
+### Physical-device evidence boundary
+- Read-only Friday Live Inspection status was checked: enrolled=true, revoked=false, connected=false. No fresh phone snapshot could be obtained.
+- The owner's statement is the evidence that 1.0.869 is installed. Do not claim remote verification of the installed package, app health, Shizuku state, voice playback or conversation persistence until the phone reconnects or a diagnostic report is supplied.
+
+### Approval and package-operation source audit
+- Mainline `LocalApprovalQueue.kt` still exposes `approve(approvalId, decidedBy: String)`; it does not contain the PR #219 one-shot `consumeApproved` primitive.
+- Mainline `ApprovalsScreen.kt` currently renders pending requests but has no approve/deny interaction.
+- Mainline `ApprovalGate.kt` can auto-approve actions up to HIGH risk under FULL permission policy. This generic policy must not be treated as authorization for destructive package mutations.
+- PR #219 remains open at head `b51784286b41cdb4eb41ef69fda2768fa204bbe7`. Its exact-target one-shot queue work is not enough to establish authenticated owner consent because the decision provenance is a caller-supplied string. It is also not connected to package mutation execution.
+- Issue #217 remains open. No Canta-style uninstall/restore workflow is delivered. Keep package mutations disabled until trusted owner interaction, exact target binding, typed Shizuku execution, fresh PackageManager verification and action receipts are connected.
+
+### Next execution order
+1. Keep 1.0.869 as the installed baseline; obtain a fresh read-only handset snapshot when the enrolled phone reconnects. Physical acceptance must not be inferred from emulator tests.
+2. Implement the approval screen's real approve/deny interaction and a platform-authenticated, short-lived decision receipt bound to task, capability, package, Android user/profile, operation and side effects. The model/task caller must not be able to mint this receipt.
+3. Connect approval consumption to typed package operations; implement one reversible operation first (disable/enable or uninstall-for-user/restore, whichever the existing Binder capability safely supports), then verify via a fresh PackageManager query and persist a durable receipt.
+4. Extend per-app diagnosis beyond PSS only where Android exposes trustworthy evidence; report unavailable CPU/battery/background metrics explicitly.
+5. In parallel, continue minimum-individual proof: production text turn, persisted conversation after process restart, STT final transcript, TTS synthesis and audible playback. Emulator success is not physical-device acceptance.
+6. After each working capability is demonstrated, accelerate quality and breadth rather than delaying delivery for nonessential polish.
