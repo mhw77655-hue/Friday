@@ -55,7 +55,7 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
             color = FridayColors.TextPrimary
         )
         Text(
-            "The tunnel requires an OpenAI Platform tunnel ID and a restricted runtime API key. Friday encrypts the key with Android Keystore. It is never stored in plaintext, included in the APK, logged, or sent to GitHub. The tunnel remains OFF until you explicitly enable it.",
+            "The tunnel requires an OpenAI Platform tunnel ID and a restricted runtime API key. Friday encrypts the key with Android Keystore. It is never stored in plaintext, included in the APK, logged, or sent to GitHub. The tunnel remains OFF until you explicitly enable it. It stays reachable while Friday is open; continuous background reachability also requires Friday's existing Keep Friday alive runtime to be enabled.",
             style = FridayType.Label,
             color = FridayColors.TextPrimary
         )
