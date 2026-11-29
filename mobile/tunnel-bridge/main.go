@@ -167,7 +167,7 @@ func runTunnel(
 		}
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{&mcp.TextContent{Text: string(encoded)}},
-		}, map[string]string{"snapshot_freshness": snapshot["bridge_snapshot_freshness"].(string)}, nil
+		}, map[string]string{"snapshot_freshness": freshness}, nil
 	})
 
 	serverTransport, clientTransport := mcp.NewInMemoryTransports()
