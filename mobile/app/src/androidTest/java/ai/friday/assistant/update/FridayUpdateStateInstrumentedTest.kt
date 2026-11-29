@@ -195,6 +195,8 @@ class FridayUpdateStateInstrumentedTest {
             assertFalse("Not-installed is not a failed installed release.", store.hasFailedRecoveryEvidence())
             assertNotNull("The verified candidate remains available for retry.", store.loadStaged())
             assertTrue("The staged APK remains on disk.", apk.exists())
+            assertFalse("Routine up-to-date cleanup cannot erase a not-installed retry candidate.", store.clearStagedUnlessRecoveryRequired())
+            assertTrue("The staged APK remains on disk after routine cleanup.", apk.exists())
             assertTrue("The one-shot ambiguous marker is cleared.", store.verifyPendingHealthCheck() == null)
             assertEquals("staged", store.progressSnapshot()?.phase)
         } finally {
