@@ -143,7 +143,9 @@ class ForgetProductionWiringTest {
         slurp(traceFile)
         slurp(ledgerFile)
         slurp(tombstoneFile)
-        blobs.add(graph.query().joinToString("\n") { "${it.subject} ${it.predicate} ${it.`object`}" })
+        blobs.add(graph.allNodes().joinToString("\n") {
+            "${it.subject} ${it.predicate} ${it.`object`} ${it.source}"
+        })
         blobs.add(vector.contents().joinToString("\n"))
         blobs.add(queue.joinToString("\n") { it.text })
         return blobs.joinToString("\n")
