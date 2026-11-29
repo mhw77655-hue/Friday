@@ -53,8 +53,8 @@ class FridayUpdateWorker(
                 }
             }) {
                 is FridayUpdateClient.Result.UpToDate -> {
-                    state.recordProgress("current")
                     if (state.clearStagedUnlessRecoveryRequired()) {
+                        state.recordProgress("current")
                         state.recordStatus("Friday is up to date (version code ${result.installedVersionCode}).")
                     } else {
                         val previous = state.lastStatus()
@@ -68,6 +68,14 @@ class FridayUpdateWorker(
                             else ->
                                 "Friday could not safely clear the staged update. The candidate is retained for inspection. $previous"
                         }
+                        state.recordProgress(
+                            when {
+                                state.hasPendingHealthCheck() -> "awaiting_health"
+                                previous.startsWith("Update not installed:") -> "staged"
+                                state.hasFailedRecoveryEvidence() -> "failed"
+                                else -> "staged"
+                            }
+                        )
                         state.recordStatus(message)
                     }
                 }
