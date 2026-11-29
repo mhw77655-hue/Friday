@@ -881,3 +881,39 @@ Evidence boundary: the phone is not treated as newly inspected or updated. CI/em
 - Important artifact distinction: the debug APK and disposable-key signed release APK are build/test outputs only. The CI signing key is ephemeral and cannot be used as Friday's user update signing identity. No installable verified artifact was promoted because the harness gate failed.
 - New validation triggered by commit `5c373fc` must complete before claiming the build green. The three earlier PR runs (#206/#218/#219) were based on older commits and are not revalidated by this mainline test-only correction.
 - Approval provenance finding and #219 review remain open as recorded in section 21. Destructive package actions remain blocked.
+
+
+## 23. 2026-11-29 — owner reports Friday self-updated to 1.0.828; updater path confirmed in source
+
+### Owner-reported device observation
+- Owner reports Friday now displays version `1.0.828` without a manual download or install.
+- This is consistent with the production update mechanism already present in the installed `friday-v1.0.747` tag. I fetched the updater source at that exact tag (not merely current main) and confirmed the same source blobs exist: `FridayUpdateClient.kt`, `FridayUpdateWorker.kt`, `FridayShizukuPackageInstaller.kt`, and `FridayApplication.kt`.
+- This is therefore an expected capability of the 1.0.747 installation, not evidence of an unknown external actor or an emergent/unprogrammed behavior.
+
+### Exact 1.0.828 release evidence
+- Official GitHub release: [Friday 1.0.828](https://github.com/mhw77655-hue/Friday/releases/tag/friday-v1.0.828), published `2026-11-28T21:39:42Z`.
+- Tag target / embedded source revision: `6eec725789d9a013793b24d945b419ce04f13111`.
+- Exact Android build run #4057 for that commit passed: [build run](https://github.com/mhw77655-hue/Friday/actions/runs/46190830462).
+- Exact signed-release run #828 passed: [release run](https://github.com/mhw77655-hue/Friday/actions/runs/46192164733).
+- Published APK asset is `app-release.apk`, 129,935,792 bytes; GitHub asset SHA-256 digest is `1dbed0d35ee81c0267c2ddb98b76e2adbe83a5bf1c51b5004875d1adf8c10e4e`. The release notes say the APK certificate was checked against the pinned production fingerprint. Release metadata and checksum assets are also published.
+- The release workflow computes `versionName=1.0.<run_number>` and `versionCode=1000+run_number`; run #828 therefore corresponds to 1.0.828 and version code 1828.
+
+### Mechanism confirmed from the 1.0.747 installed source
+1. `FridayApplication.onCreate()` enqueues a one-time update check and a persistent 24-hour WorkManager update check, constrained to an unmetered network. The source comment says WorkManager preserves the schedule across process death/reboot, subject to Android's scheduler.
+2. `FridayUpdateClient.checkAndStage()` checks the official GitHub latest-release endpoint, rejects package mismatch and downgrade, checks the production certificate against the installed signer, downloads into private app storage, and verifies APK SHA-256 plus archive package/version/name/certificate.
+3. `FridayUpdateWorker.doWork()` checks `ShizukuBridge.isAvailable` and `isGranted`. When already authorized, it calls `FridayShizukuPackageInstaller.install()` directly. It does not require an in-app tap in that branch.
+4. `FridayShizukuPackageInstaller` re-verifies the staged APK and transfers it through the verified Shizuku UserService in bounded Binder chunks. The fixed privileged operation is `pm install -r` for `ai.friday.assistant` only; no caller-supplied arbitrary shell command is used.
+5. The worker records automatic installation and schedules a post-restart health check. If Shizuku is unavailable, it stages the update and uses a notification/native installer fallback instead.
+
+### Interpretation and limits
+- Most likely explanation: the Shizuku service was already authorized for Friday on the owner's phone, and WorkManager ran the updater when its unmetered-network constraint was met. The exact device-side worker execution and UID are not available in the current inspection snapshot, so this is a source-confirmed mechanism and a highly consistent explanation—not direct forensic proof of the particular install event.
+- This is genuine unattended app-body updating via prebuilt, CI-signed releases. It is not Friday autonomously writing, compiling, signing or inventing her own code. CI produced the artifact from commit `6eec725`; the installed updater discovered, verified and applied it.
+- The update channel's key gates are functioning sufficiently to make the reported event technically plausible. Still required: device-reported installed version/source/signer evidence and post-update health-check status, plus review of whether silent Shizuku installation should remain the default owner policy.
+- No change was made to the user's device or update policy during this investigation.
+- Current mainline build #4106, triggered by commit `5c373fc`, remains `in_progress`; do not infer its result from the successful older #4057 release build.
+
+### Next work
+1. Add durable, owner-visible update receipts: discovered release, metadata digest, APK digest, signing fingerprint, Shizuku UID, package-manager result, installed version/source revision, health-check outcome.
+2. Expose a clear owner setting for automatic install vs download-and-notify, with the prior explicit Shizuku grant respected and revocable.
+3. Ensure no silent downgrade, no install from non-official release, and no retry loop after a failed post-install health check.
+4. Complete the currently running mainline CI and resume approval-provenance/package-operation work independently of the self-update channel.
