@@ -87,7 +87,9 @@ data class VoiceSynthesisParams(
     /** Caller-scoped id for cancellation/telemetry correlation. */
     val utteranceId: String = "voice_${System.currentTimeMillis()}",
     /** App-private WAV path for optional zero-shot reference voice synthesis. */
-    val referenceAudioPath: String? = null
+    val referenceAudioPath: String? = null,
+    /** Optional explicit provider choice; null lets Friday's selector choose. */
+    val preferredProvider: String? = null
 )
 
 /** Synthesis outcome. [audioFile] points at [VoiceProvider.synthesize]'s outFile on success. */
