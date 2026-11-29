@@ -136,7 +136,11 @@ class FridayUpdateStateStore(context: Context) {
     }
 
     fun clearPendingHealthCheck(retryableStaged: Boolean = false): Boolean {
-        val keepCandidateRetryable = retryableStaged && loadStaged() != null
+        val stagedVersion = loadStaged()?.release?.versionCode
+        val pendingVersion = prefs.getLong(KEY_PENDING_VERSION_CODE, -1L)
+        val keepCandidateRetryable = retryableStaged &&
+            stagedVersion != null &&
+            (pendingVersion <= 0L || stagedVersion == pendingVersion)
         return prefs.edit()
             .putBoolean(KEY_RETRYABLE_STAGED, keepCandidateRetryable)
             .remove(KEY_PENDING_VERSION_CODE)
