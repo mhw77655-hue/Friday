@@ -298,6 +298,7 @@ class FridayUpdateStateStore(context: Context) {
     fun clearStagedUnlessRecoveryRequired(): Boolean {
         verifyPendingHealthCheck()
         if (hasPendingHealthCheck()) return false
+        if (lastStatus().startsWith("Update not installed:")) return false
         if (hasFailedRecoveryEvidence()) return false
         clearStaged()
         return true
