@@ -416,7 +416,7 @@ fun SettingsScreen() {
                         updateStatus = "Update check failed: " + (failure.message?.take(180) ?: failure.javaClass.simpleName)
                         updateStateStore.recordStatus(updateStatus)
                     }
-                    } finally {
+                    finally {
                         updateBusy = false
                         updateProgress = null
                         updateProgressLabel = ""
@@ -515,7 +515,7 @@ fun SettingsScreen() {
                         } catch (failure: Exception) {
                             // Preserve the pending marker: the package may have installed before
                             // the Binder reply failed, and the next launch must verify it.
-                            updateStatus = "Update installation failed: "
+                            updateStatus = "Update installation failed: " +
                                 (failure.message?.take(180) ?: failure.javaClass.simpleName)
                             updateStateStore.recordStatus(updateStatus)
                         } finally {
