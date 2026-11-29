@@ -131,7 +131,7 @@ def build_inventory(root: Path) -> dict[str, Any]:
     return {
         "schema_version": 1,
         "inventory_kind": "static-discovery-not-runtime-proof",
-        "source_root": "mobile/app/src/main",
+        "source_root": "mobile/app/src/main; mobile/tunnel-bridge when present",
         "counts": {
             "production_kotlin_files": len(kotlin),
             "production_go_files": len(go_files),
@@ -148,6 +148,7 @@ def build_inventory(root: Path) -> dict[str, Any]:
             "Manifest declarations do not prove runtime registration or successful execution.",
             "Lexical storage discovery can miss wrappers, reflection, generated code, JNI, and dynamic names.",
             "App-private file paths are source candidates; dynamic filenames and injected FileStorage roots may be incomplete.",
+            "Go endpoint discovery covers mobile/tunnel-bridge when present; other native source roots may be incomplete.",
             "A test reference is not evidence that a test ran or asserted a meaningful postcondition.",
             "Production reachability and device verification require separate runtime/test evidence.",
         ],
