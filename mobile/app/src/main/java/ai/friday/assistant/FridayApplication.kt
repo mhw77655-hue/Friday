@@ -109,11 +109,13 @@ class FridayApplication : Application() {
                         core?.onBackground()
                         if (!ai.friday.assistant.runtime.FridayRuntimeController.isServiceRunning(this@FridayApplication)) {
                             ai.friday.assistant.diagnostics.FridayInspectionRelayRuntime.stop()
+                            ai.friday.assistant.tunnel.FridayTunnelRuntime.stop()
                         }
                     }
                     Lifecycle.Event.ON_START -> {
                         core?.onForeground()
                         ai.friday.assistant.diagnostics.FridayInspectionRelayRuntime.start(this@FridayApplication)
+                        ai.friday.assistant.tunnel.FridayTunnelRuntime.start(this@FridayApplication)
                     }
                     else -> Unit
                 }
