@@ -1182,3 +1182,22 @@ Next: finish exact-head CI, expand MCP from source capability discovery to typed
 ## 35. 2026-11-29 — second UI defect added to the parallel reliability pass
 
 Further inspection found TaskInboxScreen rendered clickable-looking task cards but never used its onNavigate callback. The card now invokes the stable task ID, exposes button semantics and enforces a 48dp minimum touch target. Added TaskInboxInteractionInstrumentedTest to verify navigation callback behavior. Included in PR #222 alongside CapabilityRow, bottom navigation and conversation composer fixes. Exact latest-head validation run #46221438864 is pending; no pass/release claimed.
+
+
+## 36. 2026-11-29 — bounded ChatGPT task ingress submitted
+
+Merged validated interface and capability discovery streams: PR #222 merge commit 15f81951a9da169a15625c7b3772e053e0e70528 (exact-head run #46221438864 passed); PR #223 merge commit d99b6b3fdaf8a4e5e12fb40660cea9c43d37b073 (exact-head run #46221350459 passed).
+
+Opened PR #224: https://github.com/mhw77655-hue/Friday/pull/224
+
+New MCP tools: friday_submit_task and friday_task_status. ChatGPT submits a bounded public engineering proposal using a stable task key. The service binds it to the exact source revision reported by the authenticated phone. Android validates the closed schema, expiry, clock skew and exact installed BuildConfig revision, then persists through LocalTaskInbox.submitOnce as source=chatgpt-cloud, capability=review_external_agent_proposal, requiresApproval=true. The task enters WAITING_APPROVAL before Android acknowledges. ChatGPT can query an allowlisted status receipt for the same stable task ID; arbitrary task arguments/results are not exposed.
+
+Added a separate default-OFF Allow ChatGPT task proposals setting. It is independent of inspection consent and resets on every new/expired/disabled session. No proposal is automatically executed. Added Android parser/store tests, Node envelope tests, credential-pattern rejection, source-manifest declarations and docs/FRIDAY_MCP_TASK_INGRESS.md.
+
+Also fixed a pre-existing capability-manifest acknowledgement bug: the server referenced an undefined manifest variable instead of the validated envelope.manifest.
+
+Validation so far: Node test suite passed on prior head #46254388972; exact latest-head checks after the final status receipt hardening are pending/running (#46254420940 and associated jobs). Do not mark PR #224 complete until exact current-head checks pass.
+
+Infrastructure honesty: this reuses the existing private HTTPS/WebSocket relay; it adds no new hosted service and does not use GitHub Issues as runtime transport. It does not remove the relay. A cloud ChatGPT MCP client cannot directly reach a phone behind carrier NAT/private addressing without a publicly reachable endpoint or network rendezvous. A literal relay-free design requires proof of direct inbound reachability on the owner's carrier. This PR does not claim to eliminate all intermediaries.
+
+Physical-phone acceptance is still outstanding because the live phone connection is currently disconnected. Source/CI success is not proof of installed behavior.
