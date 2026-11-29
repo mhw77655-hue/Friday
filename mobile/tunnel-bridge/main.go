@@ -472,8 +472,16 @@ func runTunnel(
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "friday_submit_task",
 		Description: "Submit one bounded engineering proposal to Friday's local Task Inbox. Friday stamps creation time and a one-hour expiry. The proposal is untrusted and is always imported as WAITING_APPROVAL; this tool cannot execute it.",
-	}, func(_ context.Context, request *mcp.CallToolRequest, _ taskProposalInput) (*mcp.CallToolResult, map[string]string, error) {
-		proposal, err := parseTaskProposalJSON(request.Params.Arguments, sourceRevision, time.Now())
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input taskProposalInput) (*mcp.CallToolResult, map[string]string, error) {
+		arguments := map[string]any{
+			"task_id": input.TaskID,
+			"task_key": input.TaskKey,
+			"goal": input.Goal,
+			"instructions": input.Instructions,
+			"acceptance_criteria": input.AcceptanceCriteria,
+			"source_revision": input.SourceRevision,
+		}
+		proposal, err := parseTaskProposal(arguments, sourceRevision, time.Now())
 		if err != nil {
 			return nil, nil, err
 		}
