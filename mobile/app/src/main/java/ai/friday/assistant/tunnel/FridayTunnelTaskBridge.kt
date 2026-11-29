@@ -170,8 +170,12 @@ internal object FridayTunnelTaskBridge {
         // is stale and must not masquerade as Friday's actual state. Rejected and
         // pre-import expired receipts have no canonical task and remain queryable.
         statuses.listFiles().orEmpty()
-            .filter { it.name.endsWith(".json") && it.isFile }
+            .filter { it.name.endsWith(".json") }
             .forEach { file ->
+                if (!isPrivateRegularFile(file, statuses, MAX_STATUS_BYTES)) {
+                    file.delete()
+                    return@forEach
+                }
                 val taskId = file.name.removeSuffix(".json")
                 if (taskId !in canonicalIds) {
                     val state = runCatching { JSONObject(file.readText()).optString("status") }.getOrDefault("")
