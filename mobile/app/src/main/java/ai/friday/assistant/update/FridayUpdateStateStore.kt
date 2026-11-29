@@ -59,6 +59,7 @@ class FridayUpdateStateStore(context: Context) {
             .putString(KEY_APK_SHA, release.apkSha256)
             .putString(KEY_APK_URL, release.apkUrl)
             .putString(KEY_APK_PATH, staged.apk.canonicalPath)
+            .putBoolean(KEY_RETRYABLE_STAGED, false)
             .putString(KEY_STATUS, "verified-update-staged")
             .apply()
     }
@@ -110,6 +111,7 @@ class FridayUpdateStateStore(context: Context) {
         if (hasPendingHealthCheck()) return false
         if (highestFailedVersion > 0L && release.versionCode <= highestFailedVersion) return false
         return prefs.edit()
+            .putBoolean(KEY_RETRYABLE_STAGED, false)
             .putLong(KEY_PENDING_VERSION_CODE, release.versionCode)
             .putString(KEY_PENDING_VERSION_NAME, release.versionName)
             .putString(KEY_PENDING_SOURCE_COMMIT, release.sourceCommit)
@@ -423,6 +425,7 @@ class FridayUpdateStateStore(context: Context) {
             .remove(KEY_APK_SHA)
             .remove(KEY_APK_URL)
             .remove(KEY_APK_PATH)
+            .putBoolean(KEY_RETRYABLE_STAGED, false)
             .apply()
     }
 
@@ -448,6 +451,7 @@ class FridayUpdateStateStore(context: Context) {
         private const val KEY_PENDING_VERSION_NAME = "pending_version_name"
         private const val KEY_PENDING_SOURCE_COMMIT = "pending_source_commit"
         private const val KEY_PENDING_CERTIFICATE = "pending_certificate"
+        private const val KEY_RETRYABLE_STAGED = "retryable_staged_after_not_installed"
         private const val KEY_FAILED_ARTIFACTS = "failed_artifacts_json"
         private const val KEY_HIGHEST_FAILED_VERSION_CODE = "highest_failed_version_code"
     }
