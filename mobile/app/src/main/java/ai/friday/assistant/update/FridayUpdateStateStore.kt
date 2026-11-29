@@ -515,3 +515,20 @@ class FridayUpdateStateStore(context: Context) {
         private const val KEY_HIGHEST_FAILED_VERSION_CODE = "highest_failed_version_code"
     }
 }
+
+/** Pure version comparison used by the PackageManager post-install recovery path. */
+internal enum class PendingUpdateVersionRelation { NOT_INSTALLED, EXACT, SUPERSEDED }
+
+internal fun classifyPendingUpdateVersion(
+    actualVersion: Long,
+    expectedVersion: Long
+): PendingUpdateVersionRelation {
+    require(actualVersion > 0L && expectedVersion > 0L) {
+        "Installed and expected Android version codes must be positive."
+    }
+    return when {
+        actualVersion < expectedVersion -> PendingUpdateVersionRelation.NOT_INSTALLED
+        actualVersion > expectedVersion -> PendingUpdateVersionRelation.SUPERSEDED
+        else -> PendingUpdateVersionRelation.EXACT
+    }
+}
