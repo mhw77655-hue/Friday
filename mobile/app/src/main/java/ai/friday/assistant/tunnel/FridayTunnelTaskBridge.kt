@@ -123,8 +123,13 @@ internal object FridayTunnelTaskBridge {
                 val existingTask = inbox.getTask(proposal.taskId)
                 if (existingTask == null && inbox.listTasks().count {
                         it.source == "chatgpt-cloud" &&
-                            it.capability == "review_external_agent_proposal"
-                    } >= MAX_EXTERNAL_TASKS
+                            it.capability == "review_external_agent_proposal" &&
+                            it.status in setOf(
+                                InboxTaskStatus.WAITING_APPROVAL,
+                                InboxTaskStatus.PENDING,
+                                InboxTaskStatus.RUNNING
+                            )
+                    } >= MAX_ACTIVE_EXTERNAL_TASKS
                 ) {
                     if (writeTerminalStatus(
                         statuses, taskId, "REJECTED", proposal.createdAtEpochMs,
@@ -293,7 +298,7 @@ internal object FridayTunnelTaskBridge {
     private const val POLL_INTERVAL_MS = 750L
     private const val STATUS_REFRESH_MS = 5_000L
     private const val MAX_IMPORTS_PER_CYCLE = 32
-    private const val MAX_EXTERNAL_TASKS = 512
+    private const val MAX_ACTIVE_EXTERNAL_TASKS = 512
     private const val MAX_PROPOSAL_BYTES = 8 * 1024
     private const val MAX_STATUS_BYTES = 2 * 1024
 }
