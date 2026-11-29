@@ -39,6 +39,8 @@ class FridayTaskProposalTest {
         val retry = FridayTaskProposal.parse(retryJson, revision, now + 5_000L)
         assertEquals(first.taskId, retry.taskId)
         assertEquals(first.inboxArguments(), retry.inboxArguments())
+        assertEquals("Delivery creation time is not part of proposal identity.", first.identitySha256(), retry.identitySha256())
+        assertEquals(first.identitySha256(), FridayTaskProposal.identitySha256(valid()))
     }
 
     @Test
