@@ -87,16 +87,25 @@ internal object FridayTunnelTaskBridge {
                 val payload = runCatching { file.readBytes() }.getOrNull() ?: return@forEach
                 if (payload.isEmpty() || payload.size > MAX_PROPOSAL_BYTES) {
                     if (writeTerminalStatus(
-                        statuses, taskId, "REJECTED", System.currentTimeMillis(), "proposal_too_large", sha256(payload)
+                        statuses, taskId, "REJECTED", System.currentTimeMillis(), "proposal_too_large", proposalDigest
                     )) file.delete()
                     return@forEach
                 }
 
+                val proposalJson = try {
+                    JSONObject(String(payload, Charsets.UTF_8))
+                } catch (_: Exception) {
+                    if (writeTerminalStatus(
+                        statuses, taskId, "REJECTED", System.currentTimeMillis(),
+                        "proposal_invalid", sha256(payload)
+                    )) file.delete()
+                    return@forEach
+                }
+                val proposalDigest = runCatching {
+                    FridayTaskProposal.identitySha256(proposalJson)
+                }.getOrElse { sha256(payload) }
                 val proposal = try {
-                    FridayTaskProposal.parse(
-                        JSONObject(String(payload, Charsets.UTF_8)),
-                        BuildConfig.SOURCE_REVISION.lowercase()
-                    )
+                    FridayTaskProposal.parse(proposalJson, BuildConfig.SOURCE_REVISION.lowercase())
                 } catch (failure: Exception) {
                     val message = failure.message.orEmpty()
                     val expired = message.contains("expiry", ignoreCase = true)
@@ -106,7 +115,7 @@ internal object FridayTunnelTaskBridge {
                         if (expired) "EXPIRED" else "REJECTED",
                         System.currentTimeMillis(),
                         if (expired) "proposal_expired" else "proposal_invalid",
-                        sha256(payload)
+                        proposalDigest
                     )) file.delete()
                     return@forEach
                 }
@@ -130,7 +139,7 @@ internal object FridayTunnelTaskBridge {
                         source = "chatgpt-cloud",
                         description = proposal.goal,
                         capability = "review_external_agent_proposal",
-                        arguments = proposal.inboxArguments() + ("proposal_sha256" to sha256(payload)),
+                        arguments = proposal.inboxArguments() + ("proposal_sha256" to proposalDigest),
                         requiresApproval = true,
                         createdAtEpochMs = proposal.createdAtEpochMs
                     )
