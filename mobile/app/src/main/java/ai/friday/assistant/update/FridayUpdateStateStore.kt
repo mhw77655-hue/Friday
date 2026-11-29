@@ -360,7 +360,7 @@ class FridayUpdateStateStore(context: Context) {
             .commit()
     }
 
-    private fun hasPendingHealthCheck(): Boolean =
+    fun hasPendingHealthCheck(): Boolean =
         prefs.getLong(KEY_PENDING_VERSION_CODE, -1L) > 0L
 
     private fun preserveFailedPendingHealthCheck(failure: String): Boolean {
