@@ -21,9 +21,7 @@ internal data class FridayTaskProposal(
         "goal" to goal,
         "instructions" to instructions,
         "acceptance_criteria" to acceptanceCriteria,
-        "source_revision" to sourceRevision,
-        "created_at_epoch_ms" to createdAtEpochMs,
-        "expires_at_epoch_ms" to expiresAtEpochMs
+        "source_revision" to sourceRevision
     )
 
     companion object {
