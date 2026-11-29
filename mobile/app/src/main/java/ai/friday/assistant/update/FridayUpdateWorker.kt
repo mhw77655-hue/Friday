@@ -157,6 +157,7 @@ class FridayUpdateWorker(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
+            state.recordProgress("failed")
             state.recordStatus("Update check failed: ${error.message ?: error.javaClass.simpleName}")
             Result.retry()
         }
