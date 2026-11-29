@@ -61,9 +61,34 @@ class FridayPackageInstaller(context: Context) {
         try {
             sessionId = installer.createSession(params)
             installer.openSession(sessionId).use { session ->
+                FridayUpdateNotifications.showProgress(
+                    appContext,
+                    "Preparing Friday update",
+                    "Copying the verified APK into Android PackageInstaller.",
+                    0
+                )
                 apk.inputStream().buffered().use { input ->
                     session.openWrite("friday.apk", 0L, apk.length()).use { output ->
-                        input.copyTo(output)
+                        val buffer = ByteArray(128 * 1024)
+                        var transferred = 0L
+                        var lastProgressAt = 0L
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            output.write(buffer, 0, count)
+                            transferred += count
+                            val now = System.currentTimeMillis()
+                            if (now - lastProgressAt >= 400L || transferred >= apk.length()) {
+                                val percent = ((transferred * 100L) / apk.length()).toInt().coerceIn(0, 100)
+                                FridayUpdateNotifications.showProgress(
+                                    appContext,
+                                    "Preparing Friday update",
+                                    "Transferring verified APK · ${transferred / (1024L * 1024L)} / ${apk.length() / (1024L * 1024L)} MB",
+                                    percent
+                                )
+                                lastProgressAt = now
+                            }
+                        }
                         session.fsync(output)
                     }
                 }
@@ -84,10 +109,17 @@ class FridayPackageInstaller(context: Context) {
                     PendingIntent.FLAG_UPDATE_CURRENT or
                         (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
                 )
+                FridayUpdateNotifications.showProgress(
+                    appContext,
+                    "Installing Friday update",
+                    "Android PackageManager is installing Friday. Follow any approval prompt.",
+                    null
+                )
                 session.commit(statusPendingIntent.intentSender)
             }
             return Result.Submitted(sessionId)
         } catch (error: Exception) {
+            FridayUpdateNotifications.clear(appContext)
             if (sessionId >= 0) runCatching { installer.abandonSession(sessionId) }
             return Result.Rejected(
                 error.message?.take(240) ?: error.javaClass.simpleName
