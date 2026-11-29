@@ -246,7 +246,7 @@ func buildInspectionSnapshotResponse(payload []byte, sourceRevision string, now 
 		"android_api": true, "network": true, "battery": true, "shizuku": true,
 		"microphone_permission": true, "speech_recognition": true, "voice_runtime": true,
 		"model_runtime": true, "available_memory_bytes": true, "available_storage_bytes": true,
-		"event_count": true, "failure_count": true, "turn_stage_counts": true,
+		"event_count": true, "failure_count": true, "update_status": true,\n\t\t"update_target_version_code": true, "update_progress_percent": true, "update_failure_code": true, "turn_stage_counts": true,
 		"turn_route_counts": true, "turn_outcome_counts": true, "process_exit_reason_counts": true,
 		"recent_turn_events": true, "privacy": true,
 	}
@@ -280,6 +280,26 @@ func buildInspectionSnapshotResponse(payload []byte, sourceRevision string, now 
 	versionName, ok := snapshot["app_version_name"].(string)
 	if !ok || len(versionName) > 40 || !regexp.MustCompile("^[A-Za-z0-9.+_-]{1,40}$").MatchString(versionName) {
 		return nil, "", errors.New("Friday inspection snapshot contains an invalid app version")
+	}
+	updateStatus, ok := snapshot["update_status"].(string)
+	if !ok || !map[string]bool{"current": true, "staged": true, "installing": true, "healthy": true, "failed": true, "unknown": true}[updateStatus] {
+		return nil, "", errors.New("Friday inspection snapshot contains an invalid update status")
+	}
+	updateFailure, ok := snapshot["update_failure_code"].(string)
+	if !ok || !map[string]bool{"none": true, "package_manager_timeout": true, "timeout": true, "signature": true, "checksum": true, "permission": true, "storage": true, "network": true, "other": true}[updateFailure] {
+		return nil, "", errors.New("Friday inspection snapshot contains an invalid update failure code")
+	}
+	for _, field := range []string{"update_target_version_code", "update_progress_percent"} {
+		value, ok := snapshot[field].(float64)
+		if !ok || value != float64(int64(value)) {
+			return nil, "", errors.New("Friday inspection snapshot contains invalid update numbers")
+		}
+		if field == "update_progress_percent" && (value < -1 || value > 100) {
+			return nil, "", errors.New("Friday inspection snapshot contains an invalid update progress percentage")
+		}
+		if field == "update_target_version_code" && value < -1 {
+			return nil, "", errors.New("Friday inspection snapshot contains an invalid update target version")
+		}
 	}
 	for _, field := range []string{"turn_stage_counts", "turn_route_counts", "turn_outcome_counts", "process_exit_reason_counts"} {
 		counts, ok := snapshot[field].(map[string]any)
