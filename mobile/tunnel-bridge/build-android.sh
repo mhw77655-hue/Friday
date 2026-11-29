@@ -14,6 +14,7 @@ if [[ ! -x "${CC}" ]]; then
 fi
 
 mkdir -p "${OUT_DIR}"
+go mod tidy
 export CGO_ENABLED=1
 export GOOS=android
 export GOARCH=arm64
