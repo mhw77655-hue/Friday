@@ -1201,3 +1201,20 @@ Validation so far: Node test suite passed on prior head #46254388972; exact late
 Infrastructure honesty: this reuses the existing private HTTPS/WebSocket relay; it adds no new hosted service and does not use GitHub Issues as runtime transport. It does not remove the relay. A cloud ChatGPT MCP client cannot directly reach a phone behind carrier NAT/private addressing without a publicly reachable endpoint or network rendezvous. A literal relay-free design requires proof of direct inbound reachability on the owner's carrier. This PR does not claim to eliminate all intermediaries.
 
 Physical-phone acceptance is still outstanding because the live phone connection is currently disconnected. Source/CI success is not proof of installed behavior.
+
+
+## 37. 2026-11-29 — first-party Android-hosted MCP tunnel feasibility spike
+
+- Reviewed the current official OpenAI Secure MCP Tunnel guide and custom MCP server guide. The documented architecture allows a private MCP server to stay inside the customer trust boundary while a client opens outbound HTTPS to OpenAI; ChatGPT connects via the OpenAI-hosted tunnel endpoint. This removes Railway/Supabase from the runtime path but is not literally zero-intermediary transport.
+- Reviewed upstream openai/tunnel-client v0.0.21 and its Go SDK in-memory transport example. Opened PR #225: https://github.com/mhw77655-hue/Friday/pull/225.
+- PR #225 adds a minimal Go MCP server and exported JNI start/status/stop bridge, pinned Go dependencies, a CGO-enabled Android/arm64 c-shared build using NDK 27.3.13750724, and a health-only proof tool. It does not yet expose Friday app data or replace the existing service.
+- Android caveat: official docs do not establish Android support. Upstream issue openai/tunnel-client#92 records DNS failure for CGO-disabled Linux/ARM64 on Android 16/Termux; upstream says its diagnostics do not establish Android support. This spike tests a CGO-enabled Bionic resolver build, not assumed compatibility.
+- First CI run #46254960459 failed before cross-compilation because Go requested go mod tidy; no Android compatibility conclusion was reached. Updated workflow to normalize the pinned module graph and rerun; exact current run #46255059310 is in progress.
+- A literal no-intermediary cloud-to-phone link remains impossible behind carrier NAT unless the phone is publicly reachable inbound. The OpenAI tunnel is a first-party rendezvous option, not a zero-service path. Do not remove the existing Railway service until the Android tunnel is built, run, tested on a physical device, and selected in ChatGPT.
+
+## 38. 2026-11-29 — UI track reconciliation
+
+- Confirmed the 2.5D depth/specular avatar implementation from stale draft PR #196 is already on main in commit 8829ec10bae7302d69223cf0a5e64081934cd1f1.
+- Closed PR #196 as superseded; copied its unique hybrid AMOLED/true-3D acceptance spec to docs/FRIDAY_HYBRID_AMOLED_PRESENCE.md (commit 1fcf7d62d621dc69074bfb751c56f907b240cb5c).
+- Corrected the stale unverified-field assumption in Components.kt (commit a62f67c816db6bc1c7eb8f142592d6bde22eb731).
+- Full spatial/glass system across screens and physical screenshot/performance acceptance remain open under issue #187.
