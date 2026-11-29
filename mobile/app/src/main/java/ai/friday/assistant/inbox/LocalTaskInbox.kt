@@ -74,6 +74,9 @@ class LocalTaskInbox(
             .asLiveData(Dispatchers.Main)
     }
 
+    private fun isExternalProposal(task: InboxTask): Boolean =
+        task.source == "chatgpt-cloud" && task.capability == "review_external_agent_proposal"
+
     private fun normalizeInboxArguments(values: Map<String, Any>): Map<String, Any?> =
         values.toSortedMap().mapValues { (_, value) -> normalizeInboxValue(value) }
 
@@ -213,8 +216,24 @@ class LocalTaskInbox(
     /** Process a task - called by worker */
     suspend fun claimNext(): InboxTask? = withContext(Dispatchers.IO) {
         mutationMutex.withLock {
+            // Quarantine any legacy/external proposal that was incorrectly
+            // placed in PENDING by an older build or generic approval path.
+            _tasks.value.filter {
+                it.status == InboxTaskStatus.PENDING && isExternalProposal(it)
+            }.forEach { proposal ->
+                updateTaskLocked(proposal.copy(
+                    status = InboxTaskStatus.WAITING_APPROVAL,
+                    requiresApproval = true,
+                    startedAt = null,
+                    history = proposal.history + TaskHistoryEntry(
+                        timestamp = System.currentTimeMillis(),
+                        action = "EXTERNAL_PROPOSAL_QUARANTINED",
+                        detail = "External proposals cannot enter the executable queue."
+                    )
+                ))
+            }
             val pending = _tasks.value
-                .filter { it.status == InboxTaskStatus.PENDING }
+                .filter { it.status == InboxTaskStatus.PENDING && !isExternalProposal(it) }
                 .sortedBy { it.createdAt }
                 .firstOrNull()
 
@@ -238,6 +257,20 @@ class LocalTaskInbox(
             ?: return@withContext Result.failure(IllegalArgumentException("Task not found"))
         if (task.status != InboxTaskStatus.RUNNING) {
             return@withContext Result.failure(IllegalStateException("Only a running task can be requeued"))
+        }
+        if (isExternalProposal(task)) {
+            val quarantined = task.copy(
+                status = InboxTaskStatus.WAITING_APPROVAL,
+                requiresApproval = true,
+                startedAt = null,
+                history = task.history + TaskHistoryEntry(
+                    timestamp = System.currentTimeMillis(),
+                    action = "EXTERNAL_PROPOSAL_QUARANTINED",
+                    detail = "Interrupted external proposals return to owner review, never execution."
+                )
+            )
+            updateTask(quarantined)
+            return@withContext Result.success(Unit)
         }
         val now = System.currentTimeMillis()
         val nextAttempts = task.attempts + 1
@@ -291,6 +324,11 @@ class LocalTaskInbox(
             ?: return@withContext Result.failure(IllegalArgumentException("Task not found"))
         if (task.status != InboxTaskStatus.WAITING_APPROVAL) {
             return@withContext Result.failure(IllegalStateException("Task not awaiting approval"))
+        }
+        if (isExternalProposal(task)) {
+            return@withContext Result.failure(
+                IllegalStateException("External proposals require Approve for consideration; they cannot be queued for execution.")
+            )
         }
         val updated = task.copy(
             status = InboxTaskStatus.PENDING,
