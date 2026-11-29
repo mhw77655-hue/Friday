@@ -1,6 +1,5 @@
 package ai.friday.assistant.diagnostics
 
-import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -47,13 +46,25 @@ internal data class FridayTaskProposal(
             while (iterator.hasNext()) actualKeys += iterator.next()
             require(actualKeys == expectedKeys) { "task_proposal_fields_invalid" }
 
-            val taskId = input.getString("task_id")
-            val taskKey = input.getString("task_key")
-            val goal = input.getString("goal").trim()
-            val instructions = input.getString("instructions").trim()
-            val sourceRevision = input.getString("source_revision").lowercase()
-            val createdAt = input.getLong("created_at_epoch_ms")
-            val expiresAt = input.getLong("expires_at_epoch_ms")
+            fun requiredString(key: String): String = input.get(key) as? String
+                ?: throw IllegalArgumentException("task_proposal_content_invalid")
+            fun requiredLong(key: String): Long {
+                val value = input.get(key) as? Number
+                    ?: throw IllegalArgumentException("task_proposal_expiry_invalid")
+                val number = value.toDouble()
+                require(number.isFinite() && number >= Long.MIN_VALUE.toDouble() &&
+                    number <= Long.MAX_VALUE.toDouble() && number % 1.0 == 0.0) {
+                    "task_proposal_expiry_invalid"
+                }
+                return value.toLong()
+            }
+            val taskId = requiredString("task_id")
+            val taskKey = requiredString("task_key")
+            val goal = requiredString("goal").trim()
+            val instructions = requiredString("instructions").trim()
+            val sourceRevision = requiredString("source_revision").lowercase()
+            val createdAt = requiredLong("created_at_epoch_ms")
+            val expiresAt = requiredLong("expires_at_epoch_ms")
             val criteriaJson = input.getJSONArray("acceptance_criteria")
             require(TASK_ID.matches(taskId) && TASK_KEY.matches(taskKey)) {
                 "task_proposal_identity_invalid"
@@ -64,7 +75,8 @@ internal data class FridayTaskProposal(
             }
             require(criteriaJson.length() in 1..12) { "task_proposal_criteria_invalid" }
             val criteria = (0 until criteriaJson.length()).map { index ->
-                criteriaJson.getString(index).trim().also {
+                (criteriaJson.get(index) as? String
+                    ?: throw IllegalArgumentException("task_proposal_criteria_invalid")).trim().also {
                     require(it.isNotEmpty() && it.length <= 500) {
                         "task_proposal_criteria_invalid"
                     }
@@ -74,7 +86,7 @@ internal data class FridayTaskProposal(
                 sourceRevision == expectedSourceRevision.lowercase()) {
                 "task_proposal_source_revision_mismatch"
             }
-            require(kotlin.math.abs(now - createdAt) <= 30_000L &&
+            require(createdAt >= now - 30_000L && createdAt <= now + 30_000L &&
                 expiresAt > now &&
                 expiresAt <= now + 24L * 60L * 60L * 1_000L &&
                 expiresAt > createdAt) {
