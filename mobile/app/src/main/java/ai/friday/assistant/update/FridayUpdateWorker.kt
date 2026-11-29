@@ -100,6 +100,11 @@ class FridayUpdateWorker(
                                     state.recordStatus(
                                         "Friday update installed automatically through Shizuku UID ${install.uid}; post-update version/signer health check is pending process restart."
                                     )
+                                    FridayUpdateNotifications.showResult(
+                                        applicationContext,
+                                        true,
+                                        "Android installed Friday. Post-update identity verification will complete after restart."
+                                    )
                                 }
                                 is FridayShizukuPackageInstaller.Result.Unavailable -> {
                                     state.clearPendingHealthCheck()
@@ -111,6 +116,11 @@ class FridayUpdateWorker(
                                 is FridayShizukuPackageInstaller.Result.Rejected -> {
                                     state.clearPendingHealthCheck()
                                     state.recordStatus("Privileged update rejected; installed Friday remains unchanged: ${install.reason}")
+                                    FridayUpdateNotifications.showResult(
+                                        applicationContext,
+                                        false,
+                                        "Android could not install Friday. Open Friday Settings for the recorded failure reason."
+                                    )
                                 }
                             }
                         }
@@ -204,7 +214,7 @@ class FridayUpdateWorker(
             .setContentIntent(contentIntent)
             .setAutoCancel(true)
             .build()
-        manager.notify(NOTIFICATION_ID, notification)
+        manager.notify(RESULT_NOTIFICATION_ID, notification)
     }
 
     companion object {
@@ -212,5 +222,6 @@ class FridayUpdateWorker(
         const val UNIQUE_INITIAL_WORK = "friday-update-discovery-initial"
         private const val CHANNEL_ID = "friday_updates"
         private const val NOTIFICATION_ID = 74021
+        private const val RESULT_NOTIFICATION_ID = 74022
     }
 }
