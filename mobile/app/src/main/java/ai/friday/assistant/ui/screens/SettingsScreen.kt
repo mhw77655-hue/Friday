@@ -1580,13 +1580,19 @@ private fun JevCredentialSection(context: Context) {
                             ai.friday.assistant.voice.JevApiKeyStore(context).clear()
                         }
                     }
-                    if (operationRevision == jevStatusRevision) {
-                        result.onSuccess {
-                            jevApiKey = ""
-                            jevStatus = "Jev credential removed. Friday continues with local deterministic command handling."
-                        }.onFailure { failure ->
-                            jevStatus = "Jev credential could not be removed: " +
-                                (failure.message?.take(180) ?: failure.javaClass.simpleName)
+                    // Explicitly return to Android's main thread before
+                    // publishing Compose state. This also keeps UI updates
+                    // correct if the caller's coroutine context is replaced
+                    // by a test or host dispatcher.
+                    withContext(Dispatchers.Main.immediate) {
+                        if (operationRevision == jevStatusRevision) {
+                            result.onSuccess {
+                                jevApiKey = ""
+                                jevStatus = "Jev credential removed. Friday continues with local deterministic command handling."
+                            }.onFailure { failure ->
+                                jevStatus = "Jev credential could not be removed: " +
+                                    (failure.message?.take(180) ?: failure.javaClass.simpleName)
+                            }
                         }
                     }
                 }
