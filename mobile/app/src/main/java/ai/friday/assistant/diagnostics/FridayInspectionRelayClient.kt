@@ -136,7 +136,28 @@ class FridayInspectionRelayClient(context: Context) {
                                     .toString()
                             )
                         }
-                        "authenticated" -> store.setStatus("Live read-only inspection connected")
+                        "authenticated" -> {
+                            store.setStatus("Live inspection connected; publishing source capability manifest")
+                            runCatching {
+                                val manifestText = app.assets.open("capability_manifest.json")
+                                    .bufferedReader(Charsets.UTF_8).use { it.readText() }
+                                require(manifestText.toByteArray(Charsets.UTF_8).size <= 12 * 1024) {
+                                    "Packaged capability manifest exceeds the relay limit."
+                                }
+                                webSocket.send(
+                                    JSONObject()
+                                        .put("type", "capability_manifest")
+                                        .put("manifest", JSONObject(manifestText))
+                                        .toString()
+                                )
+                            }.onFailure {
+                                store.setStatus("Connected; source capability manifest unavailable")
+                            }
+                        }
+                        "capability_manifest_ack" ->
+                            store.setStatus("Live inspection connected; source capability manifest shared")
+                        "capability_manifest_rejected" ->
+                            store.setStatus("Connected; server rejected the source capability manifest")
                         "revoked" -> {
                             sessionExpiryJob?.cancel()
                             sessionExpiryJob = null
