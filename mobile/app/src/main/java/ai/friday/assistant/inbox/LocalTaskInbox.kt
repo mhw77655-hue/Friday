@@ -73,6 +73,14 @@ class LocalTaskInbox(
             .asLiveData(Dispatchers.Main)
     }
 
+    /** Wait until the canonical local journal has been loaded before external deduplication/status reads. */
+    suspend fun awaitReady() = withContext(Dispatchers.IO) {
+        initialLoad.await()
+        initialLoadFailure?.let {
+            throw IOException("The canonical local task inbox could not be loaded safely.", it)
+        }
+    }
+
     /** Submit a new task to the inbox */
     suspend fun submit(
         source: String,
@@ -268,6 +276,41 @@ class LocalTaskInbox(
         Result.success(Unit)
     }
 
+    /** Expire a direct/cloud external proposal without ever making it executable. */
+    suspend fun expireExternalProposal(taskId: String, now: Long = System.currentTimeMillis()): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            val task = _tasks.value.find { it.id == taskId }
+                ?: return@withContext Result.failure(IllegalArgumentException("Proposal not found"))
+            if (task.source != "chatgpt-cloud" || task.capability != "review_external_agent_proposal") {
+                return@withContext Result.failure(IllegalArgumentException("Task is not an external agent proposal"))
+            }
+            if (task.status != InboxTaskStatus.WAITING_APPROVAL) {
+                return@withContext Result.failure(IllegalStateException("Proposal is no longer awaiting review"))
+            }
+            val expiresAt = (task.arguments["expires_at_epoch_ms"] as? Number)?.toLong()
+                ?: return@withContext Result.failure(IllegalStateException("Proposal expiry metadata is missing"))
+            if (now < expiresAt) {
+                return@withContext Result.failure(IllegalStateException("Proposal has not expired"))
+            }
+            val updated = task.copy(
+                status = InboxTaskStatus.FAILED,
+                completedAt = now,
+                requiresApproval = false,
+                result = mapOf(
+                    "decision" to "expired",
+                    "executed" to false,
+                    "reviewed_at_epoch_ms" to now
+                ),
+                history = task.history + TaskHistoryEntry(
+                    timestamp = now,
+                    action = "EXTERNAL_PROPOSAL_EXPIRED",
+                    detail = "The approval window elapsed; no action was executed."
+                )
+            )
+            updateTask(updated)
+            Result.success(Unit)
+        }
+
     /**
      * Record an owner decision on an external proposal without placing it in the
      * executable PENDING queue. Accepted proposals are retained as completed
@@ -283,6 +326,11 @@ class LocalTaskInbox(
             return@withContext Result.failure(IllegalStateException("Proposal is no longer awaiting review"))
         }
         val now = System.currentTimeMillis()
+        val expiresAt = (task.arguments["expires_at_epoch_ms"] as? Number)?.toLong()
+        if (expiresAt == null || now >= expiresAt) {
+            expireExternalProposal(taskId, now)
+            return@withContext Result.failure(IllegalStateException("External proposal has expired"))
+        }
         val decision = if (accepted) "accepted_for_consideration" else "declined"
         val updated = task.copy(
             status = if (accepted) InboxTaskStatus.COMPLETED else InboxTaskStatus.FAILED,
