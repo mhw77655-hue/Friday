@@ -170,10 +170,34 @@ internal object FridayTunnelTaskBridge {
         val external = inbox.listTasks().filter {
             it.source == "chatgpt-cloud" && it.capability == "review_external_agent_proposal"
         }
-        val canonicalIds = external.mapTo(mutableSetOf()) { it.id }
-        // A status projection for a task missing from the canonical JSONL journal
-        // is stale and must not masquerade as Friday's actual state. Rejected and
-        // pre-import expired receipts have no canonical task and remain queryable.
+        external.filter { it.status == InboxTaskStatus.WAITING_APPROVAL }.forEach { task ->
+            val expiresAt = (task.arguments["expires_at_epoch_ms"] as? Number)?.toLong()
+            if (expiresAt != null && System.currentTimeMillis() >= expiresAt) {
+                inbox.expireExternalProposal(task.id)
+            }
+        }
+        val current = external.mapNotNull { inbox.getTask(it.id) }
+        val active = current.filter {
+            it.status in setOf(
+                InboxTaskStatus.WAITING_APPROVAL,
+                InboxTaskStatus.PENDING,
+                InboxTaskStatus.RUNNING
+            )
+        }
+        val terminal = current
+            .filter { it.status !in setOf(
+                InboxTaskStatus.WAITING_APPROVAL,
+                InboxTaskStatus.PENDING,
+                InboxTaskStatus.RUNNING
+            ) }
+            .sortedByDescending { it.completedAt ?: it.createdAt }
+            .take(MAX_RETAINED_TERMINAL_TASKS)
+        val projected = active + terminal
+        val projectedIds = projected.mapTo(mutableSetOf()) { it.id }
+        // Keep the canonical JSONL journal as the full history. The MCP-facing
+        // status directory is only a bounded projection: active tasks plus the
+        // newest terminal records. Pre-import REJECTED/EXPIRED receipts remain
+        // queryable until the native bridge's own bounded retention prunes them.
         statuses.listFiles().orEmpty()
             .filter { it.name.endsWith(".json") }
             .forEach { file ->
@@ -182,20 +206,11 @@ internal object FridayTunnelTaskBridge {
                     return@forEach
                 }
                 val taskId = file.name.removeSuffix(".json")
-                if (taskId !in canonicalIds) {
-                    val state = runCatching { JSONObject(file.readText()).optString("status") }.getOrDefault("")
-                    if (state !in setOf("REJECTED", "EXPIRED")) file.delete()
+                if (taskId in external.mapTo(mutableSetOf()) { it.id } && taskId !in projectedIds) {
+                    file.delete()
                 }
             }
-        external.forEach { task ->
-            if (task.status == InboxTaskStatus.WAITING_APPROVAL) {
-                val expiresAt = (task.arguments["expires_at_epoch_ms"] as? Number)?.toLong()
-                if (expiresAt != null && System.currentTimeMillis() >= expiresAt) {
-                    inbox.expireExternalProposal(task.id)
-                }
-            }
-            inbox.getTask(task.id)?.let { writeTaskStatus(statuses, it) }
-        }
+        projected.forEach { task -> writeTaskStatus(statuses, task) }
     }
 
     private fun writeTaskStatus(directory: File, task: InboxTask): Boolean {
@@ -304,7 +319,8 @@ internal object FridayTunnelTaskBridge {
     private const val POLL_INTERVAL_MS = 750L
     private const val STATUS_REFRESH_MS = 5_000L
     private const val MAX_IMPORTS_PER_CYCLE = 32
-    private const val MAX_ACTIVE_EXTERNAL_TASKS = 512
+    private const val MAX_ACTIVE_EXTERNAL_TASKS = 128
+    private const val MAX_RETAINED_TERMINAL_TASKS = 320
     private const val MAX_PROPOSAL_BYTES = 8 * 1024
     private const val MAX_STATUS_BYTES = 2 * 1024
 }
