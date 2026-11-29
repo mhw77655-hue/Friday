@@ -89,3 +89,33 @@ The runtime key is not the ChatGPT plan OAuth credential. Friday cannot manufact
 - A successful `friday_inspection_snapshot` call from this ChatGPT session.
 
 Until all gates pass, this is an implementation candidate, not a live direct connection. The existing Railway/Supabase relay remains unchanged as a separate optional transport and rollback path.
+
+## Friday-owned connection path — implementation update (2026-11-30)
+
+The intended production path is now explicitly Android-owned:
+
+- Friday's Android app stores the Platform tunnel ID and restricted runtime key in its own settings flow. The key is encrypted with a non-exportable Android Keystore key. It must not be stored in Railway variables, GitHub, source code, chat, or an APK.
+- The Android app bundles the Go tunnel client as native libraries for arm64-v8a and x86_64 and starts it through JNI from Friday's lifecycle-supervised runtime.
+- The Go MCP server and the Android task bridge run inside Friday's app process boundary. The tunnel client forwards to that in-process MCP server; no Railway or Supabase service is part of this direct transport.
+- The existing Railway/Supabase inspection relay is a separate legacy/rollback path. It is not required by the Android-hosted tunnel and must not be described as the new architecture.
+- The owner enables the direct tunnel from Friday's own settings. Background reachability requires the existing user-enabled foreground runtime; Android force-stop, OEM task killers, battery policy and permission revocation remain authoritative.
+
+### ChatGPT authentication mode
+
+The Android-hosted MCP server currently does not publish OAuth protected-resource or authorization-server metadata. Therefore the matching ChatGPT custom MCP connection must use **No authentication**, not OAuth. The OAuth discovery error is expected when OAuth is selected against this server; it is not evidence that the tunnel transport is broken.
+
+Access is bounded by the Platform tunnel's organization/workspace association, the ChatGPT workspace's app permissions, Friday's owner-controlled tunnel enable switch, and the small allowlisted MCP tool surface. Do not associate the tunnel with a shared workspace unless its members are intended to invoke those tools. Do not add unrestricted device-control tools under this no-auth mode.
+
+### Task-inbox and privacy boundary
+
+The currently exposed write-shaped tool is proposal intake only. Every proposal enters Friday's canonical local inbox as WAITING_APPROVAL. The remote caller cannot approve, execute, read proposal text back, or retrieve private conversation/memory/files. Task status is a closed, privacy-minimised projection.
+
+### Current acceptance status
+
+- Native Android client, JNI bridge, credential storage, settings UI, snapshot projection and proposal handoff are implemented on the integration branch.
+- A prior exact-head Android instrumentation run exposed two failures caused by comparing Android's canonical app-private path with its aliased absolute path. The implementation and instrumentation setup now construct paths from `filesDir.canonicalFile`; the native client receives the canonical snapshot path as well.
+- Exact-head build, Android instrumentation, native bridge validation and physical-device acceptance must pass before merge/release.
+- The enrolled phone is currently disconnected. No live ChatGPT-to-phone exchange is claimed until the phone reports connected and a real tool call succeeds.
+- Friday 1.0.880 remains the user's installed baseline. The embedded client is not in that installed APK until a signed release containing the integration is installed.
+
+This update supersedes the earlier feasibility-only wording above where it conflicts with the current implementation status. The historical build evidence remains historical and must not be treated as current acceptance.
