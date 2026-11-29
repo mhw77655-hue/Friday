@@ -156,6 +156,7 @@ class FridayUpdateStateStore(context: Context) {
                 (error.message?.take(120) ?: error.javaClass.simpleName)
             recordProgress("awaiting_health")
             recordStatus(status)
+            FridayUpdateNotifications.showProgress(appContext, "Verifying Friday update", status)
             return status
         }
 
@@ -180,6 +181,7 @@ class FridayUpdateStateStore(context: Context) {
             }
             recordProgress("staged")
             recordStatus(status)
+            FridayUpdateNotifications.showReady(appContext, expectedName ?: "verified update")
             return status
         }
 
@@ -192,11 +194,13 @@ class FridayUpdateStateStore(context: Context) {
                 val deferred = "$status Pending marker cleanup will retry."
                 recordProgress("awaiting_health")
                 recordStatus(deferred)
+                FridayUpdateNotifications.showProgress(appContext, "Verifying Friday update", deferred)
                 return deferred
             }
             if (loadStaged()?.release?.versionCode == expectedVersion) clearStaged()
             recordProgress("current")
             recordStatus(status)
+            FridayUpdateNotifications.showResult(appContext, true, status)
             return status
         }
 
@@ -242,11 +246,13 @@ class FridayUpdateStateStore(context: Context) {
             clearPendingHealthCheck()
             clearFailedRecoveryEvidence()
             recordProgress("healthy")
+            FridayUpdateNotifications.showResult(appContext, true, status)
         } else {
             // Only an installed candidate with the expected version code but
             // wrong identity is a failed release. A missing candidate is retryable.
             preserveFailedPendingHealthCheck(status)
             recordProgress("failed")
+            FridayUpdateNotifications.showResult(appContext, false, status)
         }
         return status
     }
