@@ -133,13 +133,14 @@ class FridayUpdateStateStore(context: Context) {
         val expectedName = prefs.getString(KEY_PENDING_VERSION_NAME, null)
         val expectedCommit = prefs.getString(KEY_PENDING_SOURCE_COMMIT, null)
         val expectedCertificate = prefs.getString(KEY_PENDING_CERTIFICATE, null)
-        val problem = runCatching {
+
+        val info = runCatching {
             val flags = if (Build.VERSION.SDK_INT >= 28) {
                 PackageManager.GET_SIGNING_CERTIFICATES
             } else {
                 PackageManager.GET_SIGNATURES
             }
-            val info = if (Build.VERSION.SDK_INT >= 33) {
+            if (Build.VERSION.SDK_INT >= 33) {
                 appContext.packageManager.getPackageInfo(
                     appContext.packageName,
                     PackageManager.PackageInfoFlags.of(flags.toLong())
@@ -147,9 +148,59 @@ class FridayUpdateStateStore(context: Context) {
             } else {
                 appContext.packageManager.getPackageInfo(appContext.packageName, flags)
             }
-            val actualVersion = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
-            if (actualVersion != expectedVersion) error("Installed version code $actualVersion does not match expected $expectedVersion.")
-            if (info.versionName != expectedName) error("Installed version name does not match the staged release.")
+        }.getOrElse { error ->
+            val status = "Post-update health check deferred: PackageManager is not ready. " +
+                (error.message?.take(120) ?: error.javaClass.simpleName)
+            recordProgress("awaiting_health")
+            recordStatus(status)
+            return status
+        }
+
+        val actualVersion = if (Build.VERSION.SDK_INT >= 28) {
+            info.longVersionCode
+        } else {
+            info.versionCode.toLong()
+        }
+
+        // A Binder timeout can happen before or after PackageManager commits
+        // the package. If the old version is still installed, the candidate was
+        // NOT installed; it is not a failed installed release and must remain
+        // retryable at the same signed version.
+        if (actualVersion < expectedVersion) {
+            val status = "Update not installed: installed version code $actualVersion is below " +
+                "the expected candidate $expectedVersion. The verified APK is retained for retry."
+            if (!clearPendingHealthCheck()) {
+                val deferred = "$status The pending marker could not be cleared; verification will retry."
+                recordProgress("awaiting_health")
+                recordStatus(deferred)
+                return deferred
+            }
+            recordProgress("staged")
+            recordStatus(status)
+            return status
+        }
+
+        // A different, newer package superseded this candidate. Do not archive
+        // the older candidate as a failed release.
+        if (actualVersion > expectedVersion) {
+            val status = "Update candidate superseded: installed version code $actualVersion is newer " +
+                "than pending candidate $expectedVersion."
+            if (!clearPendingHealthCheck()) {
+                val deferred = "$status Pending marker cleanup will retry."
+                recordProgress("awaiting_health")
+                recordStatus(deferred)
+                return deferred
+            }
+            if (loadStaged()?.release?.versionCode == expectedVersion) clearStaged()
+            recordProgress("current")
+            recordStatus(status)
+            return status
+        }
+
+        val problem = runCatching {
+            if (info.versionName != expectedName) {
+                error("Installed version name does not match the staged release.")
+            }
             if (ai.friday.assistant.BuildConfig.SOURCE_REVISION != expectedCommit) {
                 error("Installed source revision does not match the staged release commit.")
             }
@@ -158,18 +209,25 @@ class FridayUpdateStateStore(context: Context) {
             } else {
                 info.signatures
             } ?: error("Installed signing identity is unavailable.")
-            val signer = signatures.singleOrNull() ?: error("Installed package has an unsupported multiple-signer identity.")
+            val signer = signatures.singleOrNull()
+                ?: error("Installed package has an unsupported multiple-signer identity.")
             val actualCertificate = MessageDigest.getInstance("SHA-256")
                 .digest(signer.toByteArray())
                 .joinToString("") { "%02x".format(it) }
                 .uppercase()
-            val expected = expectedCertificate.orEmpty().filterNot { it == ':' || it.isWhitespace() }.uppercase()
-            if (actualCertificate != expected) error("Installed signing certificate does not match the verified release.")
+            val expected = expectedCertificate.orEmpty()
+                .filterNot { it == ':' || it.isWhitespace() }
+                .uppercase()
+            if (actualCertificate != expected) {
+                error("Installed signing certificate does not match the verified release.")
+            }
             null
         }.getOrElse { it.message?.take(200) ?: "Post-update verification failed." }
 
         val status = if (problem == null) {
-            "Post-update health check passed: Friday " + (expectedName ?: "") + " is running with the expected version, source revision and signing identity."
+            "Post-update health check passed: Friday " +
+                (expectedName ?: "") +
+                " is running with the expected version, source revision and signing identity."
         } else {
             "Post-update health check failed: $problem"
         }
@@ -180,11 +238,12 @@ class FridayUpdateStateStore(context: Context) {
             clearStaged()
             clearPendingHealthCheck()
             clearFailedRecoveryEvidence()
+            recordProgress("healthy")
         } else {
-            // Move the failed identity into a durable evidence ledger before
-            // clearing the one-shot marker. A later higher-version repair can
-            // now be staged independently without destroying this failed APK.
+            // Only an installed candidate with the expected version code but
+            // wrong identity is a failed release. A missing candidate is retryable.
             preserveFailedPendingHealthCheck(status)
+            recordProgress("failed")
         }
         return status
     }
