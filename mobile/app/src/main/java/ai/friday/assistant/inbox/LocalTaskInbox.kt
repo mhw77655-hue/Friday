@@ -418,6 +418,37 @@ class LocalTaskInbox(
         Result.success(Unit)
     }
 
+    /**
+     * Migrate any legacy external proposal that reached PENDING through an older
+     * generic approval path back to the non-executable review state.
+     */
+    suspend fun quarantineExternalProposals(): Int = withContext(Dispatchers.IO) {
+        mutationMutex.withLock {
+            var changed = 0
+            val updated = _tasks.value.map { task ->
+                if (task.status == InboxTaskStatus.PENDING && isExternalProposal(task)) {
+                    changed++
+                    task.copy(
+                        status = InboxTaskStatus.WAITING_APPROVAL,
+                        requiresApproval = true,
+                        startedAt = null,
+                        history = task.history + TaskHistoryEntry(
+                            timestamp = System.currentTimeMillis(),
+                            action = "EXTERNAL_PROPOSAL_QUARANTINED",
+                            detail = "External proposals cannot enter the executable queue."
+                        )
+                    )
+                } else task
+            }
+            if (changed > 0) {
+                _tasks.value = updated
+                rewriteAllTasks()
+                refreshDerivedFlows()
+            }
+            changed
+        }
+    }
+
     /** Deny a waiting-approval task */
     suspend fun deny(taskId: String, reason: String): Result<Unit> = withContext(Dispatchers.IO) {
         val task = _tasks.value.find { it.id == taskId }
