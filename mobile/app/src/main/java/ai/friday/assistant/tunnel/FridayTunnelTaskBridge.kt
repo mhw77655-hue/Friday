@@ -1,0 +1,220 @@
+package ai.friday.assistant.tunnel
+
+import android.content.Context
+import android.util.AtomicFile
+import ai.friday.assistant.BuildConfig
+import ai.friday.assistant.diagnostics.FridayTaskProposal
+import ai.friday.assistant.inbox.InboxTask
+import ai.friday.assistant.inbox.InboxTaskStatus
+import ai.friday.assistant.inbox.LocalTaskInbox
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+
+/**
+ * Bounded, app-private handoff from the native MCP server into Friday's one
+ * canonical LocalTaskInbox journal. Pending files are transport receipts only:
+ * submitOnce persists the task before the handoff file is removed.
+ */
+internal object FridayTunnelTaskBridge {
+    private val taskIdPattern = Regex("^chatgpt-[0-9a-f]{32}$")
+
+    suspend fun run(context: Context) {
+        val app = context.applicationContext
+        val root = File(app.filesDir, "friday-tunnel/task-inbox")
+        val pending = File(root, "pending")
+        val statuses = File(root, "status")
+        ensurePrivateDirectory(root)
+        ensurePrivateDirectory(pending)
+        ensurePrivateDirectory(statuses)
+
+        val inbox = LocalTaskInbox.create(app)
+        inbox.awaitReady()
+
+        while (currentCoroutineContext().isActive) {
+            importPending(inbox, pending, statuses)
+            refreshStatuses(inbox, statuses)
+            delay(POLL_INTERVAL_MS)
+        }
+    }
+
+    private suspend fun importPending(
+        inbox: LocalTaskInbox,
+        pending: File,
+        statuses: File
+    ) {
+        pending.listFiles().orEmpty()
+            .asSequence()
+            .filter { it.name.endsWith(".json") }
+            .take(MAX_IMPORTS_PER_CYCLE)
+            .forEach { file ->
+                val taskId = file.name.removeSuffix(".json")
+                if (!taskIdPattern.matches(taskId) || !isPrivateRegularFile(file, pending, MAX_PROPOSAL_BYTES)) {
+                    return@forEach
+                }
+                val payload = runCatching { file.readBytes() }.getOrNull() ?: return@forEach
+                if (payload.isEmpty() || payload.size > MAX_PROPOSAL_BYTES) {
+                    writeTerminalStatus(
+                        statuses, taskId, "REJECTED", System.currentTimeMillis(), "proposal_too_large"
+                    )
+                    file.delete()
+                    return@forEach
+                }
+
+                val proposal = try {
+                    FridayTaskProposal.parse(
+                        JSONObject(String(payload, Charsets.UTF_8)),
+                        BuildConfig.SOURCE_REVISION.lowercase()
+                    )
+                } catch (failure: Exception) {
+                    val message = failure.message.orEmpty()
+                    val expired = message.contains("expiry", ignoreCase = true)
+                    writeTerminalStatus(
+                        statuses,
+                        taskId,
+                        if (expired) "EXPIRED" else "REJECTED",
+                        System.currentTimeMillis(),
+                        if (expired) "proposal_expired" else "proposal_invalid"
+                    )
+                    file.delete()
+                    return@forEach
+                }
+
+                try {
+                    val task = inbox.submitOnce(
+                        id = proposal.taskId,
+                        source = "chatgpt-cloud",
+                        description = proposal.goal,
+                        capability = "review_external_agent_proposal",
+                        arguments = proposal.inboxArguments(),
+                        requiresApproval = true,
+                        createdAtEpochMs = proposal.createdAtEpochMs
+                    )
+                    writeTaskStatus(statuses, task)
+                    // Delete only after LocalTaskInbox has durably persisted and
+                    // the status projection has been committed. A crash before
+                    // this point safely replays through submitOnce.
+                    if (file.delete()) Unit
+                } catch (_: IllegalArgumentException) {
+                    writeTerminalStatus(
+                        statuses, taskId, "REJECTED", proposal.createdAtEpochMs, "task_id_content_conflict"
+                    )
+                    file.delete()
+                } catch (_: IOException) {
+                    // The canonical journal is temporarily unavailable. Keep
+                    // the transport receipt and retry without acknowledging it.
+                }
+            }
+    }
+
+    private suspend fun refreshStatuses(inbox: LocalTaskInbox, statuses: File) {
+        val external = inbox.listTasks().filter {
+            it.source == "chatgpt-cloud" && it.capability == "review_external_agent_proposal"
+        }
+        external.forEach { task ->
+            if (task.status == InboxTaskStatus.WAITING_APPROVAL) {
+                val expiresAt = (task.arguments["expires_at_epoch_ms"] as? Number)?.toLong()
+                if (expiresAt != null && System.currentTimeMillis() >= expiresAt) {
+                    inbox.expireExternalProposal(task.id)
+                }
+            }
+            inbox.getTask(task.id)?.let { writeTaskStatus(statuses, it) }
+        }
+    }
+
+    private fun writeTaskStatus(directory: File, task: InboxTask) {
+        val decision = (task.result?.get("decision") as? String)
+            ?.takeIf { it in setOf("accepted_for_consideration", "declined", "expired") }
+        val state = when (task.status) {
+            InboxTaskStatus.WAITING_APPROVAL -> "WAITING_APPROVAL"
+            InboxTaskStatus.PENDING -> "APPROVED"
+            InboxTaskStatus.RUNNING -> "RUNNING"
+            InboxTaskStatus.COMPLETED -> "COMPLETED"
+            InboxTaskStatus.FAILED -> if (decision == "expired") "EXPIRED" else "FAILED"
+            InboxTaskStatus.CANCELLED -> "CANCELLED"
+        }
+        val failureCode = when {
+            decision == "declined" -> "owner_declined"
+            decision == "expired" -> "proposal_expired"
+            task.status == InboxTaskStatus.FAILED -> "task_failed"
+            else -> null
+        }
+        val json = JSONObject()
+            .put("task_id", task.id)
+            .put("status", state)
+            .put("created_at_epoch_ms", task.createdAt)
+        task.startedAt?.let { json.put("started_at_epoch_ms", it) }
+        task.completedAt?.let { json.put("completed_at_epoch_ms", it) }
+        decision?.let { json.put("decision", it) }
+        failureCode?.let { json.put("failure_code", it) }
+        writeAtomic(directory, task.id, json)
+    }
+
+    private fun writeTerminalStatus(
+        directory: File,
+        taskId: String,
+        status: String,
+        createdAt: Long,
+        failureCode: String
+    ) {
+        if (!taskIdPattern.matches(taskId)) return
+        val json = JSONObject()
+            .put("task_id", taskId)
+            .put("status", status)
+            .put("created_at_epoch_ms", createdAt.coerceAtLeast(1L))
+            .put("failure_code", failureCode)
+        writeAtomic(directory, taskId, json)
+    }
+
+    private fun writeAtomic(directory: File, taskId: String, json: JSONObject) {
+        if (!taskIdPattern.matches(taskId)) return
+        val destination = File(directory, "$taskId.json")
+        val atomic = AtomicFile(destination)
+        val output = atomic.startWrite()
+        try {
+            val bytes = json.toString().toByteArray(Charsets.UTF_8)
+            require(bytes.isNotEmpty() && bytes.size <= MAX_STATUS_BYTES)
+            output.write(bytes)
+            atomic.finishWrite(output)
+        } catch (failure: Throwable) {
+            atomic.failWrite(output)
+            throw failure
+        }
+    }
+
+    private fun ensurePrivateDirectory(directory: File) {
+        check(directory.mkdirs() || directory.isDirectory) {
+            "Friday's private task handoff directory is unavailable."
+        }
+        check(directory.canonicalFile == directory.absoluteFile.normalizeFile()) {
+            "Friday's private task handoff path must not contain a symbolic link."
+        }
+        check(directory.isDirectory && !directory.isFile) {
+            "Friday's private task handoff path is not a directory."
+        }
+    }
+
+    private fun isPrivateRegularFile(file: File, parent: File, maxBytes: Int): Boolean =
+        runCatching {
+            file.isFile &&
+                file.length() in 1..maxBytes.toLong() &&
+                file.canonicalFile.parentFile == parent.canonicalFile &&
+                file.canonicalFile == file.absoluteFile.normalizeFile()
+        }.getOrDefault(false)
+
+    private fun File.normalizeFile(): File = File(path).absoluteFile.normalizePath()
+
+    private fun File.normalizePath(): File = File(path.split(File.separatorChar)
+        .filter { it.isNotEmpty() && it != "." }
+        .fold(if (isAbsolute) File.separator else "") { acc, part ->
+            if (acc.isEmpty() || acc == File.separator) acc + part else acc + File.separator + part
+        })
+
+    private const val POLL_INTERVAL_MS = 750L
+    private const val MAX_IMPORTS_PER_CYCLE = 32
+    private const val MAX_PROPOSAL_BYTES = 8 * 1024
+    private const val MAX_STATUS_BYTES = 2 * 1024
+}
