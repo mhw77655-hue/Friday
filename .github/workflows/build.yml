@@ -134,8 +134,8 @@ jobs:
 
       - name: Discover Friday production capabilities and persistent stores
         run: |
-          python3 tools/friday-builder/sentinel_inventory.py \\
-            --json "$RUNNER_TEMP/friday-sentinel-inventory.json" \\
+          python3 tools/friday-builder/sentinel_inventory.py \
+            --json "$RUNNER_TEMP/friday-sentinel-inventory.json" \
             --markdown "$RUNNER_TEMP/friday-sentinel-inventory.md"
 
       - name: Upload Friday Sentinel inventory
