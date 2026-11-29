@@ -43,17 +43,9 @@ import ai.friday.assistant.ui.theme.FridayType
 import kotlinx.coroutines.delay
 
 /**
- * FridayEngine.capabilities is a plain nullable property loaded async on
- * its own thread (confirmed by DiagnosticsViewModel's own poll loop:
- * `while (FridayEngine.capabilities == null && attempts < 20) { delay(100) }`),
- * NOT a StateFlow. This polls it the same way instead of calling
- * collectAsStateWithLifecycle() on something that isn't a Flow.
- *
- * ASSUMPTION (unverified — FridayEngine.kt source wasn't available when
- * this was written): the loaded object exposes `.capabilities` as a
- * Map<String, Boolean>, matching the capability_manifest.json shape.
- * If the real property/field name differs, only the one line marked
- * below needs to change.
+ * Observe the packaged capability snapshot after asynchronous engine initialization.
+ * FridayEngine.capabilities is a nullable CapabilityManifest property, not a Flow,
+ * so this lightweight poll reads its typed capability map while the screen is composed.
  */
 @Composable
 fun rememberCapabilitySnapshot(): State<Map<String, Boolean>?> {
