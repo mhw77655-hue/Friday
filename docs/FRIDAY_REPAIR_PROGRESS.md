@@ -948,3 +948,23 @@ Evidence boundary: the phone is not treated as newly inspected or updated. CI/em
 - New mainline run #4108 is now running: [run 46208793364](https://github.com/mhw77655-hue/Friday/actions/runs/46208793364). At the latest poll, stale-run cancellation job passed and debug build, emulator instrumentation, source audit and six JVM shards had started. No final result yet.
 - PR #218 is currently reported as not mergeable against its recorded base; do not attempt merge. PR #206 remains draft. PR #219 remains open with approval-provenance concerns. Reconcile their bases and exact-head checks after #4108 finishes.
 - Mainline package-management source audit confirms read-only package inventory is working for the current Android user, but arbitrary profile inventory and all typed mutation operations remain unimplemented. Continue this track with user/profile inventory first, then reversible typed operations and owner-approval integration.
+
+
+## 26. 2026-11-29 — exact CI failure triage and two functional repairs
+
+### Run #4108 / GitHub run 46208793364
+- The emulator completed 65 instrumentation tests; 64 passed, 1 failed. The failing test was `SettingsScreenInteractionInstrumentedTest.removeCredentialControlExecutesWithoutCrashingSettings`.
+- Downloaded and inspected the retained `friday-virtual-phone-evidence` artifact and JUnit XML. The actual failure is `ViewRootImpl$CalledFromWrongThreadException`: Compose attempted to apply a Settings text/layout update from `DefaultDispatcher-worker-3` instead of the Android main thread.
+- Important correction: the visible `VOICE_SUBSTRATE_DEMO_CRASH` in logcat is intentional. `VoiceSubstrateTest.voiceHabitatIsolatesAndSurvivesCrash` deliberately crashes the isolated `:voice` process to prove host survival and restart. It was not the failed instrumentation test. The failure is in the Jev credential-removal Settings UI.
+- Fixed the credential-removal completion path to explicitly return to `Dispatchers.Main.immediate` before mutating Compose state. Keystore clearing remains on IO and still reports durable outcome. Commit `a7f9c3a1a73ed0889db752c90a406eec3671ace9`.
+- The same run's two Python contract failures were stale tests after intentional CI changes: one still expected the pre-v2 concurrency group, and one still prohibited the new `workflow_dispatch` condition on the optional disposable-key release smoke build.
+- Updated those contract tests to require the v2 group and require the explicit deep-validation condition. The production release workflow is unchanged. Commit `dc3d9ae379deac36552c8c2e42aa5a1e08bffe83`.
+- Validation for both commits has started: first run [46213917064](https://github.com/mhw77655-hue/Friday/actions/runs/46213917064) is in progress; latest head run [46213919547](https://github.com/mhw77655-hue/Friday/actions/runs/46213919547) is pending behind the first. The latest head includes both fixes. No new result is claimed yet.
+- The failing candidate APK from #4108 remains unverified and was not promoted. All six JVM shards, aggregate JVM evidence, source audit, debug compilation and lint passed on #4108; emulator UI test and harness contract were the blockers.
+- GitHub concurrency semantics confirmed from current official docs: a stable group with `cancel-in-progress: true` cancels older in-progress runs, and only one pending run is retained by default. Reference: https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax
+
+### Next
+1. Let the latest-head validation run complete. Inspect whether the explicit main-thread handoff resolves the real UI failure and whether the updated workflow contracts pass.
+2. If UI test still fails, inspect the new artifact before changing behavior; do not weaken the interaction test.
+3. Once main is green, reconcile stale PR #206/#218/#219 bases and validate the exact heads; integrate working changes rather than leaving them indefinitely as open branches.
+4. Resume minimum-individual integration work, prioritizing production conversation continuity, reliable voice, durable memory and recovery. Then expand each proven capability aggressively.
