@@ -460,8 +460,13 @@ fun SettingsScreen() {
                             val useShizuku = shizukuAvailable && shizukuGranted
                             if (useShizuku) {
                                 if (!updateStateStore.recordPendingHealthCheck(staged.release)) {
-                                    updateStateStore.recordProgress("failed")
-                                    updateStatus = "Installation aborted: Friday could not durably save the post-install verification marker. The verified APK remains staged for retry."
+                                    val pending = updateStateStore.hasPendingHealthCheck()
+                                    updateStateStore.recordProgress(if (pending) "awaiting_health" else "staged")
+                                    updateStatus = if (pending) {
+                                        "Installation blocked: a previous install outcome is still unresolved. Friday must verify that attempt before another installer can start."
+                                    } else {
+                                        "Installation aborted: Friday could not durably save the post-install verification marker. No install was attempted; the verified APK remains staged."
+                                    }
                                     updateStateStore.recordStatus(updateStatus)
                                     return@launch
                                 }
