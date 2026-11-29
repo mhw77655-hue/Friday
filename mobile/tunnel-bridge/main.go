@@ -161,39 +161,9 @@ func runTunnel(
 		if err != nil {
 			return nil, nil, fmt.Errorf("Friday inspection snapshot unavailable: %w", err)
 		}
-		if len(payload) == 0 || len(payload) > 64*1024 {
-			return nil, nil, errors.New("Friday inspection snapshot is empty or exceeds the 64 KiB limit")
-		}
-		var snapshot map[string]any
-		if err := json.Unmarshal(payload, &snapshot); err != nil {
-			return nil, nil, errors.New("Friday inspection snapshot is not valid JSON")
-		}
-		if snapshot["schema"] != "friday-live-inspection-v1" ||
-			snapshot["source_revision"] != sourceRevision {
-			return nil, nil, errors.New("Friday inspection snapshot schema or source revision does not match this running build")
-		}
-		privacy, ok := snapshot["privacy"].(map[string]any)
-		if !ok || privacy["conversation_content_included"] != false ||
-			privacy["transcripts_or_audio_included"] != false ||
-			privacy["credentials_or_tokens_included"] != false {
-			return nil, nil, errors.New("Friday inspection snapshot failed its privacy contract")
-		}
-		capturedAt, ok := snapshot["captured_at_epoch_ms"].(float64)
-		if !ok || capturedAt <= 0 {
-			return nil, nil, errors.New("Friday inspection snapshot has no valid capture timestamp")
-		}
-		age := time.Now().UnixMilli() - int64(capturedAt)
-		if age < -60_000 {
-			return nil, nil, errors.New("Friday inspection snapshot timestamp is in the future")
-		}
-		snapshot["bridge_snapshot_age_ms"] = max(int64(0), age)
-		snapshot["bridge_snapshot_freshness"] = "fresh"
-		if age > 60_000 {
-			snapshot["bridge_snapshot_freshness"] = "stale"
-		}
-		encoded, err := json.Marshal(snapshot)
+		encoded, freshness, err := buildInspectionSnapshotResponse(payload, sourceRevision, time.Now())
 		if err != nil {
-			return nil, nil, errors.New("Friday inspection snapshot could not be encoded")
+			return nil, nil, err
 		}
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{&mcp.TextContent{Text: string(encoded)}},
@@ -247,6 +217,49 @@ func runTunnel(
 			setFailure(errors.New("Friday MCP server stopped unexpectedly"), apiKey)
 		}
 	}
+}
+
+
+func buildInspectionSnapshotResponse(payload []byte, sourceRevision string, now time.Time) ([]byte, string, error) {
+	if len(payload) == 0 || len(payload) > 64*1024 {
+		return nil, "", errors.New("Friday inspection snapshot is empty or exceeds the 64 KiB limit")
+	}
+	var snapshot map[string]any
+	if err := json.Unmarshal(payload, &snapshot); err != nil {
+		return nil, "", errors.New("Friday inspection snapshot is not valid JSON")
+	}
+	if snapshot["schema"] != "friday-live-inspection-v1" ||
+		snapshot["source_revision"] != sourceRevision {
+		return nil, "", errors.New("Friday inspection snapshot schema or source revision does not match this running build")
+	}
+	privacy, ok := snapshot["privacy"].(map[string]any)
+	if !ok || privacy["conversation_content_included"] != false ||
+		privacy["transcripts_or_audio_included"] != false ||
+		privacy["screen_or_notification_content_included"] != false ||
+		privacy["personal_files_or_memory_included"] != false ||
+		privacy["credentials_or_tokens_included"] != false ||
+		privacy["raw_events_or_failure_messages_included"] != false {
+		return nil, "", errors.New("Friday inspection snapshot failed its privacy contract")
+	}
+	capturedAt, ok := snapshot["captured_at_epoch_ms"].(float64)
+	if !ok || capturedAt <= 0 {
+		return nil, "", errors.New("Friday inspection snapshot has no valid capture timestamp")
+	}
+	age := now.UnixMilli() - int64(capturedAt)
+	if age < -60_000 {
+		return nil, "", errors.New("Friday inspection snapshot timestamp is in the future")
+	}
+	freshness := "fresh"
+	if age > 60_000 {
+		freshness = "stale"
+	}
+	snapshot["bridge_snapshot_age_ms"] = max(int64(0), age)
+	snapshot["bridge_snapshot_freshness"] = freshness
+	encoded, err := json.Marshal(snapshot)
+	if err != nil {
+		return nil, "", errors.New("Friday inspection snapshot could not be encoded")
+	}
+	return encoded, freshness, nil
 }
 
 func setFailure(err error, apiKey string) {
