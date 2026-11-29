@@ -194,6 +194,7 @@ internal object FridayTunnelTaskBridge {
             .take(MAX_RETAINED_TERMINAL_TASKS)
         val projected = active + terminal
         val projectedIds = projected.mapTo(mutableSetOf()) { it.id }
+        val externalIds = external.mapTo(mutableSetOf()) { it.id }
         // Keep the canonical JSONL journal as the full history. The MCP-facing
         // status directory is only a bounded projection: active tasks plus the
         // newest terminal records. Pre-import REJECTED/EXPIRED receipts remain
@@ -206,7 +207,7 @@ internal object FridayTunnelTaskBridge {
                     return@forEach
                 }
                 val taskId = file.name.removeSuffix(".json")
-                if (taskId in external.mapTo(mutableSetOf()) { it.id } && taskId !in projectedIds) {
+                if (taskId in externalIds && taskId !in projectedIds) {
                     file.delete()
                 }
             }
