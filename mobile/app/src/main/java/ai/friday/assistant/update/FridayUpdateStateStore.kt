@@ -404,8 +404,12 @@ class FridayUpdateStateStore(context: Context) {
     fun hasPendingHealthCheck(): Boolean =
         prefs.getLong(KEY_PENDING_VERSION_CODE, -1L) > 0L
 
-    fun hasRetryableStagedCandidate(): Boolean =
-        prefs.getBoolean(KEY_RETRYABLE_STAGED, false)
+    fun hasRetryableStagedCandidate(): Boolean {
+        if (!prefs.getBoolean(KEY_RETRYABLE_STAGED, false)) return false
+        if (loadStaged() != null) return true
+        prefs.edit().putBoolean(KEY_RETRYABLE_STAGED, false).commit()
+        return false
+    }
 
     private fun preserveFailedPendingHealthCheck(failure: String): Boolean {
         val versionCode = prefs.getLong(KEY_PENDING_VERSION_CODE, -1L)
