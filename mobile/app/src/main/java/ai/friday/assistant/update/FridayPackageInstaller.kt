@@ -58,6 +58,7 @@ class FridayPackageInstaller(context: Context) {
             }
 
         var sessionId = -1
+        val stateStore = FridayUpdateStateStore(appContext)
         try {
             sessionId = installer.createSession(params)
             installer.openSession(sessionId).use { session ->
@@ -77,6 +78,7 @@ class FridayPackageInstaller(context: Context) {
                             if (count < 0) break
                             output.write(buffer, 0, count)
                             transferred += count
+                            stateStore.recordProgress("transferring", transferred, apk.length())
                             val now = System.currentTimeMillis()
                             if (now - lastProgressAt >= 400L || transferred >= apk.length()) {
                                 val percent = ((transferred * 100L) / apk.length()).toInt().coerceIn(0, 100)
@@ -109,6 +111,7 @@ class FridayPackageInstaller(context: Context) {
                     PendingIntent.FLAG_UPDATE_CURRENT or
                         (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
                 )
+                stateStore.recordProgress("installing")
                 FridayUpdateNotifications.showProgress(
                     appContext,
                     "Installing Friday update",
@@ -119,6 +122,7 @@ class FridayPackageInstaller(context: Context) {
             }
             return Result.Submitted(sessionId)
         } catch (error: Exception) {
+            stateStore.recordProgress("failed")
             FridayUpdateNotifications.clear(appContext)
             if (sessionId >= 0) runCatching { installer.abandonSession(sessionId) }
             return Result.Rejected(
