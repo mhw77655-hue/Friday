@@ -22,6 +22,7 @@ class ShizukuInstallBinderContractTest {
         val service = object : IFridayShellService.Stub() {
             override fun identity() = "uid=2000;pid=1"
             override fun diagnosticsSnapshot() = "{}"
+            override fun memoryPressureSnapshot() = """{"schema":1,"status":"observed","uid":2000,"sdk":35,"meminfo":"MemTotal: 8000000 kB","memoryPressure":"some avg10=0.10","vmstat":"oom_kill 0","capturedAt":1}"""
             override fun captureScreenSummary() = ""
             override fun setDozeWhitelist(enabled: Boolean) = "status=verified"
             override fun isDozeWhitelisted() = "status=verified; enabled=false"
@@ -71,6 +72,10 @@ class ShizukuInstallBinderContractTest {
         val packageMetadata = client.queryInstalledPackageMetadata(includeSystemApps = false)
         assertTrue(packageMetadata.contains("\"backend\":\"ipackage_manager_binder\""))
         assertTrue(packageMetadata.contains("ai.friday.assistant"))
+
+        val memory = client.memoryPressureSnapshot()
+        assertTrue(memory.contains("\"status\":\"observed\""))
+        assertTrue(memory.contains("MemTotal"))
 
         val appOps = client.queryAppOps("com.example.app")
         assertTrue(appOps.contains("\"backend\":\"appops_command\""))

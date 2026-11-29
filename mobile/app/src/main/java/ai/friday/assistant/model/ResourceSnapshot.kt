@@ -20,6 +20,16 @@ interface ResourceSnapshot {
     val totalMemoryMb: Long get() = 0L
     /** Android's low-memory threshold. */
     val memoryThresholdMb: Long get() = 0L
+    /** Fresh Shizuku PSI pressure bucket: null means unavailable/stale, 0 normal, 1 elevated, 2 severe. */
+    val shizukuMemoryPressureLevel: Int? get() = null
+    /** Age of the supplemental Shizuku sample at snapshot capture time. */
+    val shizukuMemoryTelemetryAgeMs: Long get() = Long.MAX_VALUE
+    val recentOomKills: Long get() = 0L
+    val psiSomeAvg10: Double? get() = null
+    val psiFullAvg10: Double? get() = null
+    val swapTotalMb: Long? get() = null
+    val swapFreeMb: Long? get() = null
+    val oomKillCount: Long? get() = null
 
     companion object {
         /** Neutral all-clear fallback used by ResourceGovernor's unwired default. */

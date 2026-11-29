@@ -174,6 +174,38 @@ class FridayShellService : IFridayShellService.Stub() {
     override fun identity(): String =
         "uid=${Process.myUid()};pid=${Process.myPid()};started_at=$daemonStartedAtEpochMs;instance=$daemonInstanceId"
 
+    /**
+     * Lightweight memory-pressure telemetry for model admission. Unlike the
+     * user-facing diagnostics snapshot this does not run dumpsys or enumerate
+     * processes; it reads only bounded kernel counters and PSI files.
+     */
+    override fun memoryPressureSnapshot(): String {
+        val uid = Process.myUid()
+        val sdk = Build.VERSION.SDK_INT
+        if (uid != 0 && uid != 2000) {
+            return JSONObject()
+                .put("schema", 1)
+                .put("status", "rejected")
+                .put("uid", uid)
+                .put("sdk", sdk)
+                .put("reason", "untrusted-user-service-uid")
+                .toString()
+        }
+        return JSONObject()
+            .put("schema", 1)
+            .put("status", "observed")
+            .put("uid", uid)
+            .put("sdk", sdk)
+            .put("meminfo", readFile("/proc/meminfo", 4_000))
+            .put("memoryPressure", readFile("/proc/pressure/memory", 1_500))
+            .put("vmstat", readSelectedFileLines(
+                "/proc/vmstat",
+                setOf("oom_kill", "pgscan_direct", "pgscan_kswapd")
+            ))
+            .put("capturedAt", System.currentTimeMillis())
+            .toString()
+    }
+
     override fun diagnosticsSnapshot(): String {
         val result = JSONObject()
             .put("schema", 1)

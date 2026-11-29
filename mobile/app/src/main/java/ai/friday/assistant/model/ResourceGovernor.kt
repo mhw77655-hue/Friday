@@ -48,9 +48,8 @@ data class TierResourceBudget(
  *
  * Evaluates a [ResourceSnapshot] against per-tier budgets:
  *  - the [ModelTier.RESIDENT] tier is ALWAYS allowed (never downgraded)
- *  - RAM / CPU / thermal pressure returns [AdmissionDecision.DEGRADE_TO] the
- *    next-lower tier — the degraded-cognition ladder, never a bare denial
- *    without a fallback
+ *  - RAM / CPU / thermal / severe PSI pressure returns [AdmissionDecision.DEGRADE_TO] the
+ *    next-lower tier; elevated PSI skips optional wakes and degrades essential wakes
  *  - low battery while not charging denies NON-essential wakes outright but
  *    still degrades ESSENTIAL ones rather than failing them bare
  *
@@ -81,6 +80,18 @@ open class ResourceGovernor(
         // fail bare; non-essential background wakes may be skipped outright.
         if (snapshot.batteryPercent < budget.minBatteryPercent && !snapshot.isCharging) {
             return if (request.essential) {
+                AdmissionDecision.DEGRADE_TO(requireNotNull(tier.lowerTier) { "no lower tier" })
+            } else {
+                AdmissionDecision.DENY
+            }
+        }
+
+        // Fresh PSI/OOM evidence is stronger than a low free-memory number.
+        // Elevated stalls skip optional wakes and degrade essential work; severe
+        // stalls or a new OOM kill degrade every non-resident wake.
+        when (snapshot.shizukuMemoryPressureLevel) {
+            2 -> return AdmissionDecision.DEGRADE_TO(requireNotNull(tier.lowerTier) { "no lower tier" })
+            1 -> return if (request.essential) {
                 AdmissionDecision.DEGRADE_TO(requireNotNull(tier.lowerTier) { "no lower tier" })
             } else {
                 AdmissionDecision.DENY
