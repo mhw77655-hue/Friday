@@ -485,7 +485,7 @@ fun SettingsScreen() {
                                         updateStateStore.recordStatus(updateStatus)
                                     }
                                     is FridayShizukuPackageInstaller.Result.Rejected -> {
-                                        updateStateStore.recordProgress("failed")
+                                        updateStateStore.recordProgress("staged")
                                         updateStateStore.clearPendingHealthCheck()
                                         updateStatus = "Privileged update rejected: ${privileged.reason}"
                                         updateStateStore.recordStatus(updateStatus)
