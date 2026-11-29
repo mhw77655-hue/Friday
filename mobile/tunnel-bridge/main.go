@@ -6,6 +6,7 @@ package main
 import "C"
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -35,7 +36,30 @@ var (
 var (
 	tunnelIDPattern = regexp.MustCompile("^[A-Za-z0-9][A-Za-z0-9_-]{7,127}$")
 	revisionPattern = regexp.MustCompile("^[0-9a-fA-F]{40}$")
+	taskIDPattern = regexp.MustCompile("^chatgpt-[0-9a-f]{32}$")
+	taskInboxMu sync.Mutex
 )
+
+type taskProposal struct {
+	TaskID             string   `json:"task_id"`
+	TaskKey            string   `json:"task_key"`
+	Goal               string   `json:"goal"`
+	Instructions       string   `json:"instructions"`
+	AcceptanceCriteria []string `json:"acceptance_criteria"`
+	SourceRevision     string   `json:"source_revision"`
+	CreatedAtEpochMs   int64    `json:"created_at_epoch_ms"`
+	ExpiresAtEpochMs   int64    `json:"expires_at_epoch_ms"`
+}
+
+type taskStatusSnapshot struct {
+	TaskID             string `json:"task_id"`
+	Status             string `json:"status"`
+	CreatedAtEpochMs   int64  `json:"created_at_epoch_ms"`
+	StartedAtEpochMs   *int64 `json:"started_at_epoch_ms,omitempty"`
+	CompletedAtEpochMs *int64 `json:"completed_at_epoch_ms,omitempty"`
+	Decision           string `json:"decision,omitempty"`
+	FailureCode        string `json:"failure_code,omitempty"`
+}
 
 func validSnapshotPath(path string) bool {
 	clean := filepath.Clean(path)
@@ -49,6 +73,148 @@ func validTunnelConfig(tunnelID, apiKey, sourceRevision string) bool {
 	return tunnelIDPattern.MatchString(tunnelID) &&
 		len(apiKey) >= 16 && len(apiKey) <= 512 &&
 		revisionPattern.MatchString(sourceRevision)
+}
+
+func parseTaskProposal(arguments map[string]any, sourceRevision string, now time.Time) (taskProposal, error) {
+	var proposal taskProposal
+	encoded, err := json.Marshal(arguments)
+	if err != nil || len(encoded) == 0 || len(encoded) > 8*1024 {
+		return proposal, errors.New("task proposal is malformed or exceeds 8 KiB")
+	}
+	decoder := json.NewDecoder(bytes.NewReader(encoded))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&proposal); err != nil {
+		return proposal, errors.New("task proposal fields are invalid")
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		return proposal, errors.New("task proposal contains trailing data")
+	}
+	if !taskIDPattern.MatchString(proposal.TaskID) ||
+		!regexp.MustCompile("^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$").MatchString(proposal.TaskKey) {
+		return proposal, errors.New("task proposal identity is invalid")
+	}
+	if len(strings.TrimSpace(proposal.Goal)) == 0 || len(proposal.Goal) > 1000 ||
+		len(strings.TrimSpace(proposal.Instructions)) == 0 || len(proposal.Instructions) > 4000 ||
+		len(proposal.AcceptanceCriteria) < 1 || len(proposal.AcceptanceCriteria) > 12 {
+		return proposal, errors.New("task proposal content is invalid")
+	}
+	for _, criterion := range proposal.AcceptanceCriteria {
+		if len(strings.TrimSpace(criterion)) == 0 || len(criterion) > 500 {
+			return proposal, errors.New("task proposal acceptance criteria are invalid")
+		}
+	}
+	if !revisionPattern.MatchString(proposal.SourceRevision) ||
+		!strings.EqualFold(proposal.SourceRevision, sourceRevision) {
+		return proposal, errors.New("task proposal source revision does not match the running Friday build")
+	}
+	nowMs := now.UnixMilli()
+	if proposal.CreatedAtEpochMs < nowMs-30_000 || proposal.CreatedAtEpochMs > nowMs+30_000 ||
+		proposal.ExpiresAtEpochMs <= nowMs ||
+		proposal.ExpiresAtEpochMs > nowMs+24*60*60*1000 ||
+		proposal.ExpiresAtEpochMs <= proposal.CreatedAtEpochMs {
+		return proposal, errors.New("task proposal is expired or has an invalid expiry window")
+	}
+	return proposal, nil
+}
+
+func writeTaskProposal(root string, proposal taskProposal) (string, error) {
+	if !taskIDPattern.MatchString(proposal.TaskID) {
+		return "", errors.New("task proposal ID is invalid")
+	}
+	taskInboxMu.Lock()
+	defer taskInboxMu.Unlock()
+	pendingDir := filepath.Join(root, "pending")
+	if err := os.MkdirAll(pendingDir, 0700); err != nil {
+		return "", errors.New("could not create the private task handoff directory")
+	}
+	info, err := os.Lstat(pendingDir)
+	if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+		return "", errors.New("private task handoff directory is invalid")
+	}
+	encoded, err := json.Marshal(proposal)
+	if err != nil || len(encoded) > 8*1024 {
+		return "", errors.New("task proposal could not be encoded safely")
+	}
+	target := filepath.Join(pendingDir, proposal.TaskID+".json")
+	if existingInfo, statErr := os.Lstat(target); statErr == nil {
+		if !existingInfo.Mode().IsRegular() || existingInfo.Mode()&os.ModeSymlink != 0 || existingInfo.Size() > 8*1024 {
+			return "", errors.New("existing task handoff entry is not a regular bounded file")
+		}
+		existing, readErr := os.ReadFile(target)
+		if readErr != nil {
+			return "", errors.New("existing task handoff entry could not be read")
+		}
+		if !bytes.Equal(existing, encoded) {
+			return "", errors.New("task ID is already bound to different proposal content")
+		}
+		return "QUEUED_FOR_IMPORT", nil
+	} else if !os.IsNotExist(statErr) {
+		return "", errors.New("task handoff entry could not be inspected")
+	}
+	temporary := target + ".tmp"
+	if tempInfo, statErr := os.Lstat(temporary); statErr == nil {
+		if !tempInfo.Mode().IsRegular() || tempInfo.Mode()&os.ModeSymlink != 0 {
+			return "", errors.New("temporary task handoff entry is invalid")
+		}
+		if err := os.Remove(temporary); err != nil {
+			return "", errors.New("stale task handoff entry could not be recovered")
+		}
+	}
+	file, err := os.OpenFile(temporary, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		return "", errors.New("task handoff entry could not be created")
+	}
+	_, writeErr := file.Write(encoded)
+	syncErr := file.Sync()
+	closeErr := file.Close()
+	if writeErr != nil || syncErr != nil || closeErr != nil {
+		_ = os.Remove(temporary)
+		return "", errors.New("task handoff entry could not be durably written")
+	}
+	if err := os.Rename(temporary, target); err != nil {
+		_ = os.Remove(temporary)
+		return "", errors.New("task handoff entry could not be committed")
+	}
+	if directory, openErr := os.Open(pendingDir); openErr == nil {
+		_ = directory.Sync()
+		_ = directory.Close()
+	}
+	return "QUEUED_FOR_IMPORT", nil
+}
+
+func readTaskStatus(root, taskID string) (taskStatusSnapshot, error) {
+	var status taskStatusSnapshot
+	if !taskIDPattern.MatchString(taskID) {
+		return status, errors.New("task ID is invalid")
+	}
+	path := filepath.Join(root, "status", taskID+".json")
+	info, err := os.Lstat(path)
+	if err != nil {
+		return status, err
+	}
+	if !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 || info.Size() > 2*1024 {
+		return status, errors.New("task status snapshot is invalid")
+	}
+	encoded, err := os.ReadFile(path)
+	if err != nil {
+		return status, errors.New("task status snapshot could not be read")
+	}
+	decoder := json.NewDecoder(bytes.NewReader(encoded))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&status); err != nil {
+		return status, errors.New("task status snapshot is malformed")
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		return status, errors.New("task status snapshot contains trailing data")
+	}
+	allowed := map[string]bool{
+		"QUEUED_FOR_IMPORT": true, "WAITING_APPROVAL": true, "RUNNING": true,
+		"COMPLETED": true, "FAILED": true, "EXPIRED": true, "CANCELLED": true, "REJECTED": true,
+	}
+	if status.TaskID != taskID || !allowed[status.Status] || status.CreatedAtEpochMs <= 0 {
+		return status, errors.New("task status snapshot failed identity validation")
+	}
+	return status, nil
 }
 
 //export FridayTunnelStart
@@ -180,6 +346,46 @@ func runTunnel(
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{&mcp.TextContent{Text: string(encoded)}},
 		}, map[string]string{"snapshot_freshness": freshness}, nil
+	})
+
+	taskInboxRoot := filepath.Join(filepath.Dir(snapshotPath), "task-inbox")
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "friday_submit_task",
+		Description: "Submit one bounded engineering proposal to Friday's local Task Inbox. The proposal is untrusted and is always imported as WAITING_APPROVAL; this tool cannot execute it.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, arguments map[string]any) (*mcp.CallToolResult, map[string]string, error) {
+		proposal, err := parseTaskProposal(arguments, sourceRevision, time.Now())
+		if err != nil {
+			return nil, nil, err
+		}
+		state, err := writeTaskProposal(taskInboxRoot, proposal)
+		if err != nil {
+			return nil, nil, err
+		}
+		return &mcp.CallToolResult{
+			Content: []mcp.Content{&mcp.TextContent{Text: fmt.Sprintf("Friday accepted task %s for local inbox import; approval is still required.", proposal.TaskID)}},
+		}, map[string]string{"task_id": proposal.TaskID, "status": state}, nil
+	})
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "friday_task_status",
+		Description: "Read the bounded status of one ChatGPT-originated task from Friday's local Task Inbox. Returns only its ID, closed status, and timestamps.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, arguments map[string]any) (*mcp.CallToolResult, map[string]string, error) {
+		taskID, ok := arguments["task_id"].(string)
+		if !ok || !taskIDPattern.MatchString(taskID) {
+			return nil, nil, errors.New("task ID is invalid")
+		}
+		status, err := readTaskStatus(taskInboxRoot, taskID)
+		if err != nil {
+			if os.IsNotExist(err) {
+				return &mcp.CallToolResult{
+					Content: []mcp.Content{&mcp.TextContent{Text: "Friday has not imported or recorded this task yet."}},
+				}, map[string]string{"task_id": taskID, "status": "NOT_FOUND"}, nil
+			}
+			return nil, nil, err
+		}
+		encoded, _ := json.Marshal(status)
+		return &mcp.CallToolResult{
+			Content: []mcp.Content{&mcp.TextContent{Text: string(encoded)}},
+		}, map[string]string{"task_id": status.TaskID, "status": status.Status}, nil
 	})
 
 	serverTransport, clientTransport := mcp.NewInMemoryTransports()
