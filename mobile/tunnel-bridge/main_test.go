@@ -252,6 +252,9 @@ func TestParseTaskProposalBindsIdentityRevisionAndExpiry(t *testing.T) {
 	if proposal.TaskID != valid["task_id"] || proposal.SourceRevision != revision {
 		t.Fatalf("proposal identity was not preserved: %+v", proposal)
 	}
+	if got := proposalIdentityDigest(proposal); got != "566dce8588e5816fc8c901775c1088139415bc004ecd732127856fa0d66b7853" {
+		t.Fatalf("proposal identity digest does not match the Android canonical digest: %s", got)
+	}
 	serverStamped := validTaskProposalArguments(now, revision)
 	delete(serverStamped, "created_at_epoch_ms")
 	delete(serverStamped, "expires_at_epoch_ms")
