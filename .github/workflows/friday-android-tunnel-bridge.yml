@@ -65,7 +65,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Cross-compile Android arm64 shared library with Bionic DNS resolver
+      - name: Cross-compile Android arm64 and x86_64 JNI shared libraries with Bionic DNS resolver
         working-directory: mobile/tunnel-bridge
         run: bash build-android.sh
 
