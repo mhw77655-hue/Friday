@@ -209,6 +209,18 @@ func writeTaskProposal(root string, proposal taskProposal) (string, error) {
 	} else if !os.IsNotExist(statusErr) {
 		return "", errors.New("existing task status cannot be trusted for idempotency")
 	}
+	statusDir := filepath.Join(root, "status")
+	if statusEntries, statusReadErr := os.ReadDir(statusDir); statusReadErr == nil {
+		statusCount := 0
+		for _, entry := range statusEntries {
+			if strings.HasSuffix(entry.Name(), ".json") { statusCount++ }
+		}
+		if statusCount >= 512 {
+			return "", errors.New("Friday's bounded task status history is full")
+		}
+	} else if !os.IsNotExist(statusReadErr) {
+		return "", errors.New("task status history could not be inspected")
+	}
 	if existingInfo, statErr := os.Lstat(target); statErr == nil {
 		if !existingInfo.Mode().IsRegular() || existingInfo.Mode()&os.ModeSymlink != 0 || existingInfo.Size() > 8*1024 {
 			return "", errors.New("existing task handoff entry is not a regular bounded file")
