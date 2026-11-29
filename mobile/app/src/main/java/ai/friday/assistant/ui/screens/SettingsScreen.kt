@@ -506,20 +506,17 @@ fun SettingsScreen() {
                                         updateStateStore.recordStatus(updateStatus)
                                         when (val native = FridayPackageInstaller(context).install(staged)) {
                                             is FridayPackageInstaller.Result.Submitted -> {
-                                        updateStateStore.recordProgress("installing")
                                                 updateStateStore.recordProgress("installing")
                                                 updateStatus = "Update submitted to Android PackageInstaller (session ${native.sessionId}). Android may request confirmation."
                                                 updateStateStore.recordStatus(updateStatus)
                                             }
                                             is FridayPackageInstaller.Result.PermissionRequired -> {
-                                        updateStateStore.recordProgress("awaiting_approval")
                                                 updateStateStore.recordProgress("awaiting_approval")
                                                 updateStatus = "Android requires Friday's install-source permission before the fallback can continue."
                                                 updateInstallPermissionLauncher.launch(native.settingsIntent)
                                             }
                                             is FridayPackageInstaller.Result.Rejected -> {
-                                        updateStateStore.recordProgress("failed")
-                                                updateStateStore.recordProgress("failed")
+                                                updateStateStore.recordProgress("staged")
                                                 updateStatus = "Native installation was not started: ${native.reason}"
                                                 updateStateStore.recordStatus(updateStatus)
                                             }
