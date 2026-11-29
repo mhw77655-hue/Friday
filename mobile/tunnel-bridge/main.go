@@ -7,6 +7,8 @@ import "C"
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"context"
 	"errors"
 	"fmt"
@@ -54,6 +56,7 @@ type taskProposal struct {
 type taskStatusSnapshot struct {
 	TaskID             string `json:"task_id"`
 	Status             string `json:"status"`
+	ProposalSHA256     string `json:"proposal_sha256"`
 	CreatedAtEpochMs   int64  `json:"created_at_epoch_ms"`
 	StartedAtEpochMs   *int64 `json:"started_at_epoch_ms,omitempty"`
 	CompletedAtEpochMs *int64 `json:"completed_at_epoch_ms,omitempty"`
@@ -143,6 +146,16 @@ func writeTaskProposal(root string, proposal taskProposal) (string, error) {
 		return "", errors.New("task proposal could not be encoded safely")
 	}
 	target := filepath.Join(pendingDir, proposal.TaskID+".json")
+	digest := sha256.Sum256(encoded)
+	digestHex := hex.EncodeToString(digest[:])
+	if existingStatus, statusErr := readTaskStatus(root, proposal.TaskID); statusErr == nil {
+		if existingStatus.ProposalSHA256 == digestHex {
+			return existingStatus.Status, nil
+		}
+		return "", errors.New("task ID is already bound to different proposal content")
+	} else if !os.IsNotExist(statusErr) {
+		return "", errors.New("existing task status cannot be trusted for idempotency")
+	}
 	if existingInfo, statErr := os.Lstat(target); statErr == nil {
 		if !existingInfo.Mode().IsRegular() || existingInfo.Mode()&os.ModeSymlink != 0 || existingInfo.Size() > 8*1024 {
 			return "", errors.New("existing task handoff entry is not a regular bounded file")
@@ -235,6 +248,7 @@ func readTaskStatus(root, taskID string) (taskStatusSnapshot, error) {
 		"task_id_content_conflict": true,
 	}
 	if status.TaskID != taskID || !allowed[status.Status] || status.CreatedAtEpochMs <= 0 ||
+		!regexp.MustCompile("^[0-9a-f]{64}$").MatchString(status.ProposalSHA256) ||
 		!allowedDecisions[status.Decision] || !allowedFailures[status.FailureCode] {
 		return status, errors.New("task status snapshot failed identity validation")
 	}
@@ -406,7 +420,16 @@ func runTunnel(
 			}
 			return nil, nil, err
 		}
-		encoded, _ := json.Marshal(status)
+		publicStatus := map[string]any{
+			"task_id": status.TaskID,
+			"status": status.Status,
+			"created_at_epoch_ms": status.CreatedAtEpochMs,
+		}
+		if status.StartedAtEpochMs != nil { publicStatus["started_at_epoch_ms"] = *status.StartedAtEpochMs }
+		if status.CompletedAtEpochMs != nil { publicStatus["completed_at_epoch_ms"] = *status.CompletedAtEpochMs }
+		if status.Decision != "" { publicStatus["decision"] = status.Decision }
+		if status.FailureCode != "" { publicStatus["failure_code"] = status.FailureCode }
+		encoded, _ := json.Marshal(publicStatus)
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{&mcp.TextContent{Text: string(encoded)}},
 		}, map[string]string{"task_id": status.TaskID, "status": status.Status}, nil
