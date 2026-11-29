@@ -18,6 +18,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import ai.friday.assistant.tunnel.FridayTunnelCredentialStore
 import ai.friday.assistant.tunnel.FridayTunnelRuntime
 import ai.friday.assistant.ui.theme.FridayColors
