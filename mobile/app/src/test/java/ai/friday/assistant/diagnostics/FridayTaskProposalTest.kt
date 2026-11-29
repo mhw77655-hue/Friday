@@ -3,6 +3,7 @@ package ai.friday.assistant.diagnostics
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
@@ -41,6 +42,12 @@ class FridayTaskProposalTest {
         assertEquals(first.inboxArguments(), retry.inboxArguments())
         assertEquals("Delivery creation time is not part of proposal identity.", first.identitySha256(), retry.identitySha256())
         assertEquals(first.identitySha256(), FridayTaskProposal.identitySha256(valid()))
+        val changedExpiry = FridayTaskProposal.parse(
+            valid().put("expires_at_epoch_ms", now + 2 * 60 * 60 * 1000L),
+            revision,
+            now
+        )
+        assertNotEquals(first.identitySha256(), changedExpiry.identitySha256())
     }
 
     @Test
