@@ -60,7 +60,7 @@ class BuildWorkflowContractTests(unittest.TestCase):
         self.assertIn("unzip -t", gate)
         self.assertIn("sha256sum", gate)
 
-    def test_release_signing_smoke_runs_on_every_full_validation(self):
+    def test_release_signing_smoke_is_available_for_explicit_deep_validation(self):
         debug = self.workflow.split("  debug-apk:", 1)[1].split("  android-emulator:", 1)[0]
         self.assertEqual(debug.count("Build and verify release variant with a disposable CI key"), 1)
         smoke = debug.split("      - name: Build and verify release variant with a disposable CI key", 1)[1]
@@ -70,7 +70,7 @@ class BuildWorkflowContractTests(unittest.TestCase):
         self.assertIn("friday-ci-smoke.p12", smoke)
         self.assertIn("keytool -genkeypair", smoke)
         self.assertIn("apksigner\" verify --verbose", smoke)
-        self.assertNotIn("        if:", smoke)
+        self.assertIn("if: ${{ github.event_name == 'workflow_dispatch' && !cancelled() }}", smoke)
         self.assertNotIn("Detect release-signing changes", debug)
 
     def test_compiled_apk_must_contain_a_launcher_icon(self):
@@ -133,7 +133,7 @@ class BuildWorkflowContractTests(unittest.TestCase):
         self.assertIsNotNone(group)
         self.assertEqual(
             group.group(1),
-            "friday-build-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}",
+            "friday-build-v2-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}",
         )
         self.assertIn("cancel-in-progress: true", self.workflow)
         # The workflow excludes current/newer and completed runs; the remaining IDs are stale.
