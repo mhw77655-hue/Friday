@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"regexp"
 	"strings"
 	"sync"
@@ -150,6 +151,7 @@ func runTunnel(
 	client, err := tunnelclient.New(tunnelclient.Config{
 		TunnelID: tunnelID,
 		APIKey:   apiKey,
+		LogWriter: io.Discard,
 	}, clientTransport)
 	if err != nil {
 		setFailure(err, apiKey)
@@ -171,10 +173,18 @@ func runTunnel(
 	case <-ctx.Done():
 		atomic.StoreInt32(&tunnelState, 0)
 	case <-client.Done():
-		setFailure(errors.New("OpenAI tunnel client stopped unexpectedly"), apiKey)
+		if ctx.Err() != nil {
+			atomic.StoreInt32(&tunnelState, 0)
+		} else {
+			setFailure(errors.New("OpenAI tunnel client stopped unexpectedly"), apiKey)
+		}
 	case err := <-serverDone:
-		if err != nil && !errors.Is(err, context.Canceled) {
+		if ctx.Err() != nil || errors.Is(err, context.Canceled) {
+			atomic.StoreInt32(&tunnelState, 0)
+		} else if err != nil {
 			setFailure(fmt.Errorf("Friday MCP server stopped: %w", err), apiKey)
+		} else {
+			setFailure(errors.New("Friday MCP server stopped unexpectedly"), apiKey)
 		}
 	}
 }
