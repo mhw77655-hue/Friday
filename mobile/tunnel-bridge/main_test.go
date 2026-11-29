@@ -309,6 +309,7 @@ func TestTaskStatusReaderReturnsOnlyClosedStatusAndBoundedTimestamps(t *testing.
 	started := int64(1_800_000_000_100)
 	status := taskStatusSnapshot{
 		TaskID: taskID, Status: "WAITING_APPROVAL",
+		ProposalSHA256: strings.Repeat("a", 64),
 		CreatedAtEpochMs: 1_800_000_000_000, StartedAtEpochMs: &started,
 	}
 	encoded, _ := json.Marshal(status)
