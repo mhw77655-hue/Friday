@@ -13,17 +13,23 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ai.friday.assistant.FridayEngine
+import ai.friday.assistant.inbox.InboxTask
 import ai.friday.assistant.inbox.InboxTaskStatus
 import ai.friday.assistant.inbox.LocalTaskInbox
 import ai.friday.assistant.inbox.TaskEntry
@@ -45,7 +51,7 @@ fun TaskInboxScreen(
             it.status == InboxTaskStatus.PENDING ||
                 it.status == InboxTaskStatus.RUNNING ||
                 it.status == InboxTaskStatus.WAITING_APPROVAL
-        }.map { TaskEntry.from(it) }
+        }
     }
 
     Column(
@@ -66,9 +72,87 @@ fun TaskInboxScreen(
         )
 
         LazyColumn {
-            items(tasks) { task ->
-                TaskRow(task = task, onNavigate = onNavigate)
+            items(tasks, key = { it.id }) { task ->
+                Column {
+                    TaskRow(task = TaskEntry.from(task), onNavigate = onNavigate)
+                    if (task.source == "chatgpt-cloud" &&
+                        task.capability == "review_external_agent_proposal" &&
+                        task.status == InboxTaskStatus.WAITING_APPROVAL
+                    ) {
+                        ExternalProposalReviewCard(task = task, taskInbox = taskInbox)
+                    }
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun ExternalProposalReviewCard(task: InboxTask, taskInbox: LocalTaskInbox) {
+    val scope = rememberCoroutineScope()
+    var busy by remember(task.id) { mutableStateOf(false) }
+    var resultMessage by remember(task.id) { mutableStateOf("") }
+    val instructions = task.arguments["instructions"] as? String
+    val criteria = task.arguments["acceptance_criteria"] as? List<*>
+    val revision = task.arguments["source_revision"] as? String
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
+            .background(FridayColors.SurfacePanel)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            "CHATGPT PROPOSAL · NOT EXECUTABLE",
+            style = FridayType.Technical.copy(fontSize = 10.sp, color = FridayColors.TextSecondary)
+        )
+        instructions?.takeIf { it.isNotBlank() }?.let {
+            Text(it, style = FridayType.Label, color = FridayColors.TextPrimary)
+        }
+        criteria?.filterIsInstance<String>()?.forEach { criterion ->
+            Text("• $criterion", style = FridayType.Label, color = FridayColors.TextSecondary)
+        }
+        revision?.let {
+            Text("Source revision: $it", style = FridayType.Technical.copy(fontSize = 10.sp))
+        }
+        Text(
+            "Accepting records approval for consideration only. It does not execute the proposal.",
+            style = FridayType.Label,
+            color = FridayColors.TextSecondary
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                enabled = !busy,
+                onClick = {
+                    scope.launch {
+                        busy = true
+                        resultMessage = taskInbox.reviewExternalProposal(task.id, accepted = true)
+                            .fold(
+                                { "Accepted for consideration. No action was executed." },
+                                { it.message ?: "The proposal could not be accepted." }
+                            )
+                        busy = false
+                    }
+                }
+            ) { Text(if (busy) "Saving…" else "Approve for consideration") }
+            Button(
+                enabled = !busy,
+                onClick = {
+                    scope.launch {
+                        busy = true
+                        resultMessage = taskInbox.reviewExternalProposal(task.id, accepted = false)
+                            .fold(
+                                { "Declined. No action was executed." },
+                                { it.message ?: "The proposal could not be declined." }
+                            )
+                        busy = false
+                    }
+                }
+            ) { Text("Decline") }
+        }
+        if (resultMessage.isNotBlank()) {
+            Text(resultMessage, style = FridayType.Technical)
         }
     }
 }
