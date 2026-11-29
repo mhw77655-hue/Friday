@@ -331,8 +331,12 @@ func readTaskStatus(root, taskID string) (taskStatusSnapshot, error) {
 	}
 	if status.TaskID != taskID || !allowed[status.Status] || status.CreatedAtEpochMs <= 0 ||
 		!regexp.MustCompile("^[0-9a-f]{64}$").MatchString(status.ProposalSHA256) ||
-		!allowedDecisions[status.Decision] || !allowedFailures[status.FailureCode] {
-		return status, errors.New("task status snapshot failed identity validation")
+		!allowedDecisions[status.Decision] || !allowedFailures[status.FailureCode] ||
+		(status.StartedAtEpochMs != nil && *status.StartedAtEpochMs < status.CreatedAtEpochMs) ||
+		(status.CompletedAtEpochMs != nil && *status.CompletedAtEpochMs < status.CreatedAtEpochMs) ||
+		(status.StartedAtEpochMs != nil && status.CompletedAtEpochMs != nil &&
+			*status.CompletedAtEpochMs < *status.StartedAtEpochMs) {
+		return status, errors.New("task status snapshot failed identity or timestamp validation")
 	}
 	return status, nil
 }
