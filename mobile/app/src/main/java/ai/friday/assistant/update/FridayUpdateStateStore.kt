@@ -189,17 +189,32 @@ class FridayUpdateStateStore(context: Context) {
         // NOT installed; it is not a failed installed release and must remain
         // retryable at the same signed version.
         if (actualVersion < expectedVersion) {
-            val status = "Update not installed: installed version code $actualVersion is below " +
-                "the expected candidate $expectedVersion. The verified APK is retained for retry."
-            if (!clearPendingHealthCheck(retryableStaged = true)) {
+            val candidateRetained = loadStaged()?.release?.versionCode == expectedVersion
+            val status = if (candidateRetained) {
+                "Update not installed: installed version code $actualVersion is below expected candidate " +
+                    "$expectedVersion. The verified APK is retained for retry."
+            } else {
+                "Update not installed: installed version code $actualVersion is below expected candidate " +
+                    "$expectedVersion, but its staged APK is missing. Friday must download the candidate again."
+            }
+            if (!clearPendingHealthCheck(retryableStaged = candidateRetained)) {
                 val deferred = "$status The pending marker could not be cleared; verification will retry."
                 recordProgress("awaiting_health")
                 recordStatus(deferred)
+                FridayUpdateNotifications.showProgress(appContext, "Verifying Friday update", deferred)
                 return deferred
             }
-            recordProgress("staged")
+            recordProgress(if (candidateRetained) "staged" else "failed")
             recordStatus(status)
-            FridayUpdateNotifications.showReady(appContext, expectedName ?: "verified update")
+            if (candidateRetained) {
+                FridayUpdateNotifications.showReady(appContext, expectedName ?: "verified update")
+            } else {
+                FridayUpdateNotifications.showResult(
+                    appContext,
+                    false,
+                    "The update was not installed and its staged APK is missing. Check for updates to download it again."
+                )
+            }
             return status
         }
 
