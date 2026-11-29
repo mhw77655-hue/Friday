@@ -113,7 +113,7 @@ internal fun completeNativeInstallRejection(
     state: FridayUpdateStateStore,
     message: String
 ): String {
-    state.clearPendingHealthCheck()
+    state.clearPendingHealthCheck(retryableStaged = true)
     state.recordProgress("staged")
     state.recordStatus(message)
     return message
