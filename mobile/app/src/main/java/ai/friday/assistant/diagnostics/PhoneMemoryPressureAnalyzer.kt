@@ -19,6 +19,7 @@ data class PhoneMemoryPressureReport(
     val oomKills: Long?,
     val directPageScans: Long?,
     val topProcesses: List<Pair<String, Long>>,
+    val topPackagesByPss: List<PackageMemoryUsage>,
     val assessment: String,
     val explanation: String
 ) {
@@ -45,8 +46,15 @@ data class PhoneMemoryPressureReport(
             append(" · largest processes by PSS: ")
             append(topProcesses.joinToString { (name, mb) -> "$name ${mb}MB" })
         }
+        if (topPackagesByPss.isNotEmpty()) {
+            append(" · highest app memory by package PSS: ")
+            append(topPackagesByPss.joinToString { usage ->
+                "${usage.packageName} ${usage.pssMb}MB (${usage.processCount} processes)"
+            })
+        }
         append(". ")
         append(explanation)
+        append(" Per-app CPU or battery attribution are not available from this process-memory snapshot.")
     }
 }
 
@@ -102,9 +110,32 @@ object PhoneMemoryPressureAnalyzer {
             oomKills = oomKills,
             directPageScans = directScans,
             topProcesses = parseTopProcesses(memoryProcesses),
+            topPackagesByPss = parsePackageMemory(memoryProcesses),
             assessment = assessment,
             explanation = explanation
         )
+    }
+
+    /** Aggregates Android's CSV process PSS by owning package name. */
+    private fun parsePackageMemory(raw: String): List<PackageMemoryUsage> {
+        val grouped = linkedMapOf<String, MutableList<Pair<String, Long>>>()
+        raw.lineSequence().forEach { line ->
+            val fields = line.split(",", limit = 7)
+            if (fields.size < 6 || fields[0] != "proc") return@forEach
+            val processName = fields[2].trim().take(160)
+            val packageName = processName.substringBefore(':')
+            val pssKb = fields[4].toLongOrNull() ?: return@forEach
+            if (!PACKAGE_NAME.matches(packageName) || pssKb < 0L) return@forEach
+            grouped.getOrPut(packageName) { mutableListOf() } += processName to (pssKb / 1024L)
+        }
+        return grouped.map { (packageName, processes) ->
+            PackageMemoryUsage(
+                packageName = packageName,
+                pssMb = processes.sumOf { it.second },
+                processCount = processes.size,
+                processNames = processes.map { it.first }.distinct().take(8)
+            )
+        }.sortedByDescending { it.pssMb }.take(8)
     }
 
     private fun parseTopProcesses(raw: String): List<Pair<String, Long>> {
@@ -150,7 +181,16 @@ object PhoneMemoryPressureAnalyzer {
             ?.toDoubleOrNull()
             ?.takeIf { it.isFinite() && it >= 0.0 }
 
+    private val PACKAGE_NAME = Regex("""[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+""")
     private const val ELEVATED_PSI_AVG10 = 0.5
     private const val SEVERE_SOME_PSI_AVG10 = 10.0
     private const val SEVERE_FULL_PSI_AVG10 = 1.0
 }
+
+/** Package-level aggregation of currently visible process proportional-set size. */
+data class PackageMemoryUsage(
+    val packageName: String,
+    val pssMb: Long,
+    val processCount: Int,
+    val processNames: List<String>
+)
