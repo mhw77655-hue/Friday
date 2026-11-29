@@ -33,9 +33,9 @@ class FridayTaskProposalTest {
     @Test
     fun inboxIdentityIsStableAcrossDeliveryRetryTimestamps() {
         val first = FridayTaskProposal.parse(valid(), revision, now)
-        val retryJson = valid()
-            .put("created_at_epoch_ms", now + 5_000L)
-            .put("expires_at_epoch_ms", now + 2 * 60 * 60 * 1000L)
+        // Delivery creation time may differ slightly on retry; the expiry
+        // boundary is part of the proposal's stable content and must not change.
+        val retryJson = valid().put("created_at_epoch_ms", now + 5_000L)
         val retry = FridayTaskProposal.parse(retryJson, revision, now + 5_000L)
         assertEquals(first.taskId, retry.taskId)
         assertEquals(first.inboxArguments(), retry.inboxArguments())
