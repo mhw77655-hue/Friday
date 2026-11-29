@@ -246,7 +246,8 @@ func buildInspectionSnapshotResponse(payload []byte, sourceRevision string, now 
 		"android_api": true, "network": true, "battery": true, "shizuku": true,
 		"microphone_permission": true, "speech_recognition": true, "voice_runtime": true,
 		"model_runtime": true, "available_memory_bytes": true, "available_storage_bytes": true,
-		"event_count": true, "failure_count": true, "update_status": true,\n\t\t"update_target_version_code": true, "update_progress_percent": true, "update_failure_code": true, "turn_stage_counts": true,
+		"event_count": true, "failure_count": true, "update_status": true,
+		"update_target_version_code": true, "update_progress_percent": true, "update_failure_code": true, "turn_stage_counts": true,
 		"turn_route_counts": true, "turn_outcome_counts": true, "process_exit_reason_counts": true,
 		"recent_turn_events": true, "privacy": true,
 	}
