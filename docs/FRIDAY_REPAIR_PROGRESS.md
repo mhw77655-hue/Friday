@@ -938,3 +938,13 @@ Evidence boundary: the phone is not treated as newly inspected or updated. CI/em
 ### Execution policy reaffirmed
 - Minimum individual first: working continuous conversation, persistent identity/continuity, durable memory, useful voice, tool execution, recovery, and self-update. Current work is still proving integration rather than claiming the baseline complete.
 - Once each minimum capability demonstrably works, aggressively expand it. Do not block functional delivery on optional polish or theoretical future architecture. Keep safety gates only where an operation can materially harm the device, lose data, or violate owner intent.
+
+
+## 25. 2026-11-29 — stale CI lane drained; v2 validation running
+
+- The pre-v2 mainline run #4106 (GitHub run `46207716195`) was cancelled when the replacement workflow was pushed. It had already passed emulator instrumentation, all JVM shards, source audit, debug APK, lint, launcher-icon and artifact-upload steps; only the redundant disposable-key release build was stuck.
+- The first fast-path commit `b5a2ad88658e027eab859f94857e917001c01ee1` made the disposable release smoke build conditional on `workflow_dispatch`, preserving it for deep validation while removing it from ordinary push builds.
+- That first push run #4107 was queued behind the abnormal pre-v2 concurrency state. Added a versioned concurrency namespace `friday-build-v2-...` in commit `c5339903534befd35d4470a0a1110966387b3961` so current validation is no longer blocked by the stale pre-v2 group.
+- New mainline run #4108 is now running: [run 46208793364](https://github.com/mhw77655-hue/Friday/actions/runs/46208793364). At the latest poll, stale-run cancellation job passed and debug build, emulator instrumentation, source audit and six JVM shards had started. No final result yet.
+- PR #218 is currently reported as not mergeable against its recorded base; do not attempt merge. PR #206 remains draft. PR #219 remains open with approval-provenance concerns. Reconcile their bases and exact-head checks after #4108 finishes.
+- Mainline package-management source audit confirms read-only package inventory is working for the current Android user, but arbitrary profile inventory and all typed mutation operations remain unimplemented. Continue this track with user/profile inventory first, then reversible typed operations and owner-approval integration.
