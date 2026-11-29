@@ -116,6 +116,7 @@ class FridayPackageInstaller(context: Context) {
                 )
                 if (!stateStore.recordPendingHealthCheck(staged.release)) {
                     val pending = stateStore.hasPendingHealthCheck()
+                    runCatching { installer.abandonSession(sessionId) }
                     stateStore.recordProgress(if (pending) "awaiting_health" else "staged")
                     return Result.Blocked(
                         if (pending) {
