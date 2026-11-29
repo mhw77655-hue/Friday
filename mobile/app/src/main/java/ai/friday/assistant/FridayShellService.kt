@@ -684,7 +684,12 @@ class FridayShellService : IFridayShellService.Stub() {
                 .start()
             if (!process.waitFor(INSTALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
                 process.destroyForcibly()
-                return "status=failed; reason=package-manager-timeout"
+                runCatching { process.waitFor(5, TimeUnit.SECONDS) }
+                val partialOutput = runCatching {
+                    outputFile.takeIf { it.isFile }?.readText()?.take(1_500)?.trim().orEmpty()
+                }.getOrDefault("")
+                return "status=failed; reason=package-manager-timeout; waited_seconds=$INSTALL_TIMEOUT_SECONDS; partial_output=" +
+                    partialOutput.ifBlank { "none" }
             }
             val output = runCatching { outputFile.readText().take(2_000).trim() }.getOrDefault("")
             val exitCode = process.exitValue()
@@ -721,7 +726,9 @@ class FridayShellService : IFridayShellService.Stub() {
         const val MAX_APP_OP_COUNT = 256
         const val MAX_COMMAND_OUTPUT_CHARS = 12_000
         const val MAX_CHUNK_BYTES = 128 * 1024
-        const val INSTALL_TIMEOUT_SECONDS = 180L
+        // Large Friday APKs can require substantial package scanning and dex optimization.
+        // Keep this bounded, but do not kill a legitimate install after only three minutes.
+        const val INSTALL_TIMEOUT_SECONDS = 600L
         val SHA256 = Regex("[0-9a-fA-F]{64}")
         val TRANSFER_ID = Regex("[0-9a-f]{32}")
     }
