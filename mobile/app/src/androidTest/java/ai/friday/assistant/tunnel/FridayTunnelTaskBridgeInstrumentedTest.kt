@@ -22,7 +22,7 @@ class FridayTunnelTaskBridgeInstrumentedTest {
         val taskId = "chatgpt-" + UUID.randomUUID().toString().replace("-", "").lowercase()
         val now = System.currentTimeMillis()
         val expiresAt = now + 60L * 60L * 1000L
-        val root = File(context.filesDir, "friday-tunnel/task-inbox")
+        val root = File(context.filesDir.canonicalFile, "friday-tunnel/task-inbox")
         val pending = File(root, "pending").apply { mkdirs() }
         val statusDirectory = File(root, "status").apply { mkdirs() }
         val proposalFile = File(pending, "$taskId.json")
@@ -80,7 +80,7 @@ class FridayTunnelTaskBridgeInstrumentedTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val taskId = "chatgpt-" + UUID.randomUUID().toString().replace("-", "").lowercase()
         val now = System.currentTimeMillis()
-        val root = File(context.filesDir, "friday-tunnel/task-inbox")
+        val root = File(context.filesDir.canonicalFile, "friday-tunnel/task-inbox")
         val pending = File(root, "pending").apply { mkdirs() }
         val statusDirectory = File(root, "status").apply { mkdirs() }
         val proposalFile = File(pending, "$taskId.json")
