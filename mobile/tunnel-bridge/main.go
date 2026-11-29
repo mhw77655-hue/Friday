@@ -8,15 +8,18 @@ import "C"
 import (
 	"bytes"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"context"
 	"errors"
 	"fmt"
+	"hash"
 	"io"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -80,6 +83,28 @@ func validTunnelConfig(tunnelID, apiKey, sourceRevision string) bool {
 	return tunnelIDPattern.MatchString(tunnelID) &&
 		len(apiKey) >= 16 && len(apiKey) <= 512 &&
 		revisionPattern.MatchString(sourceRevision)
+}
+
+func proposalIdentityDigest(proposal taskProposal) string {
+	h := sha256.New()
+	writeField := func(value string) {
+		encoded := []byte(value)
+		var size [8]byte
+		binary.BigEndian.PutUint64(size[:], uint64(len(encoded)))
+		_, _ = h.Write(size[:])
+		_, _ = h.Write(encoded)
+	}
+	writeField(proposal.TaskID)
+	writeField(proposal.TaskKey)
+	writeField(strings.TrimSpace(proposal.Goal))
+	writeField(strings.TrimSpace(proposal.Instructions))
+	writeField(strconv.Itoa(len(proposal.AcceptanceCriteria)))
+	for _, criterion := range proposal.AcceptanceCriteria {
+		writeField(strings.TrimSpace(criterion))
+	}
+	writeField(strings.ToLower(proposal.SourceRevision))
+	writeField(strconv.FormatInt(proposal.ExpiresAtEpochMs, 10))
+	return hex.EncodeToString(h.Sum(nil))
 }
 
 func parseTaskProposal(arguments map[string]any, sourceRevision string, now time.Time) (taskProposal, error) {
@@ -157,8 +182,7 @@ func writeTaskProposal(root string, proposal taskProposal) (string, error) {
 		return "", errors.New("task proposal could not be encoded safely")
 	}
 	target := filepath.Join(pendingDir, proposal.TaskID+".json")
-	digest := sha256.Sum256(encoded)
-	digestHex := hex.EncodeToString(digest[:])
+	digestHex := proposalIdentityDigest(proposal)
 	if existingStatus, statusErr := readTaskStatus(root, proposal.TaskID); statusErr == nil {
 		if existingStatus.ProposalSHA256 == digestHex {
 			return existingStatus.Status, nil
@@ -175,7 +199,11 @@ func writeTaskProposal(root string, proposal taskProposal) (string, error) {
 		if readErr != nil {
 			return "", errors.New("existing task handoff entry could not be read")
 		}
-		if !bytes.Equal(existing, encoded) {
+		var existingProposal taskProposal
+		decoder := json.NewDecoder(bytes.NewReader(existing))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&existingProposal); err != nil ||
+			proposalIdentityDigest(existingProposal) != digestHex {
 			return "", errors.New("task ID is already bound to different proposal content")
 		}
 		return "QUEUED_FOR_IMPORT", nil
