@@ -512,6 +512,11 @@ fun SettingsScreen() {
                                     }
                                 }
                             }
+                        } catch (failure: Exception) {
+                            updateStateStore.clearPendingHealthCheck()
+                            updateStatus = "Update installation failed: " +
+                                (failure.message?.take(180) ?: failure.javaClass.simpleName)
+                            updateStateStore.recordStatus(updateStatus)
                         } finally {
                             updateBusy = false
                             updateProgress = null
