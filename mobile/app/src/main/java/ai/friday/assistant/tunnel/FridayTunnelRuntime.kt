@@ -9,6 +9,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import java.io.File
 
 /** Owns the embedded OpenAI tunnel lifecycle and keeps its read-only snapshot fresh. */
@@ -144,10 +145,18 @@ object FridayTunnelRuntime {
         }
     }
 
-    fun clearCredentials(context: Context) {
-        FridayTunnelCredentialStore(context).clear()
+    suspend fun clearCredentials(context: Context) {
+        val previousSupervisor = supervisor
+        val previousTaskBridge = taskBridgeJob
         stop()
+        withTimeout(STOP_TIMEOUT_MS) {
+            previousSupervisor?.join()
+            previousTaskBridge?.join()
+            nativeStopJob?.join()
+        }
+        FridayTunnelCredentialStore(context.applicationContext).clear()
     }
 
     private const val SNAPSHOT_REFRESH_MS = 15_000L
+    private const val STOP_TIMEOUT_MS = 10_000L
 }
