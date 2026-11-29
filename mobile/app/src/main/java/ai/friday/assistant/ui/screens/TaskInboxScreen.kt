@@ -130,6 +130,7 @@ private fun ExternalProposalReviewCard(task: InboxTask, taskInbox: LocalTaskInbo
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
+                modifier = Modifier.weight(1f),
                 enabled = !busy,
                 onClick = {
                     scope.launch {
@@ -142,8 +143,9 @@ private fun ExternalProposalReviewCard(task: InboxTask, taskInbox: LocalTaskInbo
                         busy = false
                     }
                 }
-            ) { Text(if (busy) "Saving…" else "Approve for consideration") }
+            ) { Text(if (busy) "Saving…" else "Approve for consideration", maxLines = 2) }
             Button(
+                modifier = Modifier.weight(1f),
                 enabled = !busy,
                 onClick = {
                     scope.launch {
