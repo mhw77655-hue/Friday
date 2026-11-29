@@ -271,10 +271,12 @@ class FridayUpdateStateInstrumentedTest {
             apkUrl = "https://example.invalid/installed.apk"
         )
         val different = expected.copy(versionName = "different-release")
+        val differentApk = expected.copy(apkSha256 = "d".repeat(64))
         try {
             assertTrue(store.recordPendingHealthCheck(expected))
             assertTrue(store.ensurePendingHealthCheck(expected))
             assertFalse("A callback for another release must not consume this marker.", store.ensurePendingHealthCheck(different))
+            assertFalse("A different APK digest cannot consume the same version marker.", store.ensurePendingHealthCheck(differentApk))
         } finally {
             store.clearPendingHealthCheck()
             store.clearFailedRecoveryEvidence()
