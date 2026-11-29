@@ -182,6 +182,19 @@ func writeTaskProposal(root string, proposal taskProposal) (string, error) {
 	} else if !os.IsNotExist(statErr) {
 		return "", errors.New("task handoff entry could not be inspected")
 	}
+	entries, readDirErr := os.ReadDir(pendingDir)
+	if readDirErr != nil {
+		return "", errors.New("task handoff queue could not be inspected")
+	}
+	pendingCount := 0
+	for _, entry := range entries {
+		if strings.HasSuffix(entry.Name(), ".json") {
+			pendingCount++
+		}
+	}
+	if pendingCount >= 64 {
+		return "", errors.New("Friday's bounded task handoff queue is full")
+	}
 	temporary := target + ".tmp"
 	if tempInfo, statErr := os.Lstat(temporary); statErr == nil {
 		if !tempInfo.Mode().IsRegular() || tempInfo.Mode()&os.ModeSymlink != 0 {
@@ -256,7 +269,7 @@ func readTaskStatus(root, taskID string) (taskStatusSnapshot, error) {
 	allowedFailures := map[string]bool{
 		"": true, "owner_declined": true, "proposal_expired": true,
 		"task_failed": true, "proposal_invalid": true, "proposal_too_large": true,
-		"task_id_content_conflict": true,
+		"task_id_content_conflict": true, "task_inbox_capacity": true,
 	}
 	if status.TaskID != taskID || !allowed[status.Status] || status.CreatedAtEpochMs <= 0 ||
 		!regexp.MustCompile("^[0-9a-f]{64}$").MatchString(status.ProposalSHA256) ||
