@@ -165,9 +165,9 @@ func parseTaskProposalJSON(encoded []byte, sourceRevision string, now time.Time)
 		!strings.EqualFold(proposal.SourceRevision, sourceRevision) {
 		return proposal, errors.New("task proposal source revision does not match the running Friday build")
 	}
-	if proposal.CreatedAtEpochMs < nowMs-30_000 || proposal.CreatedAtEpochMs > nowMs+30_000 ||
+	if proposal.CreatedAtEpochMs <= 0 || proposal.CreatedAtEpochMs > nowMs+30_000 ||
 		proposal.ExpiresAtEpochMs <= nowMs ||
-		proposal.ExpiresAtEpochMs > nowMs+24*60*60*1000 ||
+		proposal.ExpiresAtEpochMs > proposal.CreatedAtEpochMs+24*60*60*1000 ||
 		proposal.ExpiresAtEpochMs <= proposal.CreatedAtEpochMs {
 		return proposal, errors.New("task proposal is expired or has an invalid expiry window")
 	}
