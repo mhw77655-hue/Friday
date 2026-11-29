@@ -60,6 +60,7 @@ class TunnelNativeSmokeInstrumentedTest {
         val tunnelId = "tunnel_0123456789abcdef0123456789abcdef"
         val key = "sk-test-placeholder-runtime-key-012345"
         store.save(tunnelId, key)
+        assertTrue("Saving credentials must never implicitly enable the tunnel.", !store.isEnabled())
 
         val preferences = context.getSharedPreferences("friday_openai_tunnel_secure", Context.MODE_PRIVATE)
         val ciphertext = preferences.getString("credentials_ciphertext", null).orEmpty()
