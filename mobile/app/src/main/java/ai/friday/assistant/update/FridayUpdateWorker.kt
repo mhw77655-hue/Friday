@@ -61,7 +61,7 @@ class FridayUpdateWorker(
                         val message = when {
                             state.hasPendingHealthCheck() ->
                                 "Update verification is still pending. Friday will not replace or clear the candidate until the install outcome is known. $previous"
-                            previous.startsWith("Update not installed:") ->
+                            state.hasRetryableStagedCandidate() ->
                                 "The update was not installed; its verified APK remains staged for retry. $previous"
                             state.hasFailedRecoveryEvidence() ->
                                 "RECOVERY REQUIRED: failed-release evidence is retained separately. Routine cleanup is blocked until a higher-version signed repair passes its post-install health check. $previous"
@@ -71,7 +71,7 @@ class FridayUpdateWorker(
                         state.recordProgress(
                             when {
                                 state.hasPendingHealthCheck() -> "awaiting_health"
-                                previous.startsWith("Update not installed:") -> "staged"
+                                state.hasRetryableStagedCandidate() -> "staged"
                                 state.hasFailedRecoveryEvidence() -> "failed"
                                 else -> "staged"
                             }
