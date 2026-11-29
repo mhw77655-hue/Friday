@@ -207,7 +207,10 @@ internal object FridayTunnelTaskBridge {
                     return@forEach
                 }
                 val taskId = file.name.removeSuffix(".json")
-                if (taskId in externalIds && taskId !in projectedIds) {
+                if (taskId !in externalIds) {
+                    val state = runCatching { JSONObject(file.readText()).optString("status") }.getOrDefault("")
+                    if (state !in setOf("REJECTED", "EXPIRED")) file.delete()
+                } else if (taskId !in projectedIds) {
                     file.delete()
                 }
             }
