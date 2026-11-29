@@ -35,6 +35,7 @@ class FridayPackageInstallStatusActivity : Activity() {
         )) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 FridayUpdateStateStore(this).recordProgress("awaiting_approval")
+                FridayUpdateNotifications.showWaitingForApproval(this)
                 val confirmation = if (Build.VERSION.SDK_INT >= 33) {
                     statusIntent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
                 } else {
