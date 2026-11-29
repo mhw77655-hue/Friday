@@ -539,7 +539,7 @@ fun SettingsScreen() {
                                     }
                                     is FridayShizukuPackageInstaller.Result.Rejected -> {
                                         updateStateStore.recordProgress("staged")
-                                        updateStateStore.clearPendingHealthCheck()
+                                        updateStateStore.clearPendingHealthCheck(retryableStaged = true)
                                         updateStatus = "Privileged update rejected: ${privileged.reason}"
                                         updateStateStore.recordStatus(updateStatus)
                                     }
@@ -549,7 +549,7 @@ fun SettingsScreen() {
                                         updateStateStore.recordStatus(updateStatus)
                                     }
                                     is FridayShizukuPackageInstaller.Result.Unavailable -> {
-                                        if (!updateStateStore.clearPendingHealthCheck()) {
+                                        if (!updateStateStore.clearPendingHealthCheck(retryableStaged = true)) {
                                             updateStateStore.recordProgress("awaiting_health")
                                             updateStatus = "Shizuku became unavailable before commit, but Friday could not clear the pending marker. Native fallback is blocked until verification completes."
                                             updateStateStore.recordStatus(updateStatus)
