@@ -15,7 +15,11 @@ PATTERNS = {
     "preferences_datastore": re.compile(r'preferencesDataStore\s*\([^)]*?name\s*=\s*"([^"]+)"', re.S),
     "room_database": re.compile(r'databaseBuilder\s*\([^,]+,\s*[^,]+,\s*"([^"]+)"', re.S),
     "sqlite_database": re.compile(r'(?:DATABASE_NAME|databaseName)\s*=\s*"([^"]+)"'),
-    "work_worker": re.compile(r'\bclass\s+([A-Za-z_]\w*)\b([^{};]{0,500})\{', re.S),
+    "work_worker": re.compile(
+        r'\bclass\s+([A-Za-z_]\w*)\s*(?:\([^{}]*?\))?\s*:\s*'
+        r'([^{};\n]*(?:\n[ \t]+[^{};\n]*)*)',
+        re.S,
+    ),
     "network_host": re.compile(r'https://([A-Za-z0-9.-]+)'),
 }
 DYNAMIC_PREFS = re.compile(r'getSharedPreferences\s*\(\s*([A-Za-z_][A-Za-z0-9_.]*)')
