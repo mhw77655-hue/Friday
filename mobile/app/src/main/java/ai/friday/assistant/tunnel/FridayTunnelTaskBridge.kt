@@ -57,10 +57,9 @@ internal object FridayTunnelTaskBridge {
                 }
                 val payload = runCatching { file.readBytes() }.getOrNull() ?: return@forEach
                 if (payload.isEmpty() || payload.size > MAX_PROPOSAL_BYTES) {
-                    writeTerminalStatus(
+                    if (writeTerminalStatus(
                         statuses, taskId, "REJECTED", System.currentTimeMillis(), "proposal_too_large"
-                    )
-                    file.delete()
+                    )) file.delete()
                     return@forEach
                 }
 
@@ -72,14 +71,13 @@ internal object FridayTunnelTaskBridge {
                 } catch (failure: Exception) {
                     val message = failure.message.orEmpty()
                     val expired = message.contains("expiry", ignoreCase = true)
-                    writeTerminalStatus(
+                    if (writeTerminalStatus(
                         statuses,
                         taskId,
                         if (expired) "EXPIRED" else "REJECTED",
                         System.currentTimeMillis(),
                         if (expired) "proposal_expired" else "proposal_invalid"
-                    )
-                    file.delete()
+                    )) file.delete()
                     return@forEach
                 }
 
@@ -93,16 +91,16 @@ internal object FridayTunnelTaskBridge {
                         requiresApproval = true,
                         createdAtEpochMs = proposal.createdAtEpochMs
                     )
-                    writeTaskStatus(statuses, task)
-                    // Delete only after LocalTaskInbox has durably persisted and
-                    // the status projection has been committed. A crash before
-                    // this point safely replays through submitOnce.
-                    if (file.delete()) Unit
+                    if (writeTaskStatus(statuses, task)) {
+                        // Delete only after LocalTaskInbox has durably persisted
+                        // and the status projection has been committed. A crash
+                        // before this point safely replays through submitOnce.
+                        file.delete()
+                    }
                 } catch (_: IllegalArgumentException) {
-                    writeTerminalStatus(
+                    if (writeTerminalStatus(
                         statuses, taskId, "REJECTED", proposal.createdAtEpochMs, "task_id_content_conflict"
-                    )
-                    file.delete()
+                    )) file.delete()
                 } catch (_: IOException) {
                     // The canonical journal is temporarily unavailable. Keep
                     // the transport receipt and retry without acknowledging it.
@@ -125,7 +123,7 @@ internal object FridayTunnelTaskBridge {
         }
     }
 
-    private fun writeTaskStatus(directory: File, task: InboxTask) {
+    private fun writeTaskStatus(directory: File, task: InboxTask): Boolean {
         val decision = (task.result?.get("decision") as? String)
             ?.takeIf { it in setOf("accepted_for_consideration", "declined", "expired") }
         val state = when (task.status) {
@@ -150,7 +148,7 @@ internal object FridayTunnelTaskBridge {
         task.completedAt?.let { json.put("completed_at_epoch_ms", it) }
         decision?.let { json.put("decision", it) }
         failureCode?.let { json.put("failure_code", it) }
-        writeAtomic(directory, task.id, json)
+        return writeAtomic(directory, task.id, json)
     }
 
     private fun writeTerminalStatus(
@@ -159,37 +157,39 @@ internal object FridayTunnelTaskBridge {
         status: String,
         createdAt: Long,
         failureCode: String
-    ) {
-        if (!taskIdPattern.matches(taskId)) return
+    ): Boolean {
+        if (!taskIdPattern.matches(taskId)) return false
         val json = JSONObject()
             .put("task_id", taskId)
             .put("status", status)
             .put("created_at_epoch_ms", createdAt.coerceAtLeast(1L))
             .put("failure_code", failureCode)
-        writeAtomic(directory, taskId, json)
+        return writeAtomic(directory, taskId, json)
     }
 
-    private fun writeAtomic(directory: File, taskId: String, json: JSONObject) {
-        if (!taskIdPattern.matches(taskId)) return
-        val destination = File(directory, "$taskId.json")
-        val atomic = AtomicFile(destination)
-        val output = atomic.startWrite()
-        try {
-            val bytes = json.toString().toByteArray(Charsets.UTF_8)
-            require(bytes.isNotEmpty() && bytes.size <= MAX_STATUS_BYTES)
-            output.write(bytes)
-            atomic.finishWrite(output)
-        } catch (failure: Throwable) {
-            atomic.failWrite(output)
-            throw failure
-        }
+    private fun writeAtomic(directory: File, taskId: String, json: JSONObject): Boolean {
+        if (!taskIdPattern.matches(taskId)) return false
+        return runCatching {
+            val destination = File(directory, "$taskId.json")
+            val atomic = AtomicFile(destination)
+            val output = atomic.startWrite()
+            try {
+                val bytes = json.toString().toByteArray(Charsets.UTF_8)
+                require(bytes.isNotEmpty() && bytes.size <= MAX_STATUS_BYTES)
+                output.write(bytes)
+                atomic.finishWrite(output)
+            } catch (failure: Throwable) {
+                atomic.failWrite(output)
+                throw failure
+            }
+        }.isSuccess
     }
 
     private fun ensurePrivateDirectory(directory: File) {
         check(directory.mkdirs() || directory.isDirectory) {
             "Friday's private task handoff directory is unavailable."
         }
-        check(directory.canonicalFile == directory.absoluteFile.normalizeFile()) {
+        check(directory.canonicalPath == directory.absolutePath) {
             "Friday's private task handoff path must not contain a symbolic link."
         }
         check(directory.isDirectory && !directory.isFile) {
@@ -202,16 +202,8 @@ internal object FridayTunnelTaskBridge {
             file.isFile &&
                 file.length() in 1..maxBytes.toLong() &&
                 file.canonicalFile.parentFile == parent.canonicalFile &&
-                file.canonicalFile == file.absoluteFile.normalizeFile()
+                file.canonicalPath == file.absolutePath
         }.getOrDefault(false)
-
-    private fun File.normalizeFile(): File = File(path).absoluteFile.normalizePath()
-
-    private fun File.normalizePath(): File = File(path.split(File.separatorChar)
-        .filter { it.isNotEmpty() && it != "." }
-        .fold(if (isAbsolute) File.separator else "") { acc, part ->
-            if (acc.isEmpty() || acc == File.separator) acc + part else acc + File.separator + part
-        })
 
     private const val POLL_INTERVAL_MS = 750L
     private const val MAX_IMPORTS_PER_CYCLE = 32
