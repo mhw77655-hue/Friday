@@ -37,6 +37,22 @@ class TunnelNativeSmokeInstrumentedTest {
     }
 
     @Test
+    fun inspectionSnapshotIncludesPersistedUpdaterPhaseAndByteProgress() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val updateStore = ai.friday.assistant.update.FridayUpdateStateStore(context)
+        updateStore.clearProgress()
+        try {
+            updateStore.recordProgress("downloading", completedBytes = 40L, totalBytes = 100L)
+            val snapshot = JSONObject(FridayTunnelSnapshotStore.refresh(context).readText())
+            val update = snapshot.getJSONObject("update")
+            assertEquals("downloading", update.getString("status"))
+            assertEquals(40, update.getInt("progress_percent"))
+        } finally {
+            updateStore.clearProgress()
+        }
+    }
+
+    @Test
     fun tunnelRuntimeCredentialIsEncryptedAndCanBeRevoked() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val store = FridayTunnelCredentialStore(context)
