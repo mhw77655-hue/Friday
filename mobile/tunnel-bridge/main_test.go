@@ -1,6 +1,11 @@
 package main
 
-import "testing"
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+	"time"
+)
 
 func TestValidTunnelConfigAcceptsProviderIdentifiersAndExactSourceRevision(t *testing.T) {
 	revision := "0123456789abcdef0123456789abcdef01234567"
@@ -32,5 +37,82 @@ func TestValidTunnelConfigRejectsMalformedOrUnboundedInputs(t *testing.T) {
 				t.Fatal("expected configuration to be rejected")
 			}
 		})
+	}
+}
+
+func inspectionSnapshotFixture(revision string, capturedAt int64) []byte {
+	payload := map[string]any{
+		"schema": "friday-live-inspection-v1",
+		"source_revision": revision,
+		"captured_at_epoch_ms": capturedAt,
+		"privacy": map[string]any{
+			"conversation_content_included": false,
+			"transcripts_or_audio_included": false,
+			"screen_or_notification_content_included": false,
+			"personal_files_or_memory_included": false,
+			"credentials_or_tokens_included": false,
+			"raw_events_or_failure_messages_included": false,
+		},
+	}
+	encoded, _ := json.Marshal(payload)
+	return encoded
+}
+
+func TestBuildInspectionSnapshotResponseMarksFreshAndStaleEvidence(t *testing.T) {
+	now := time.UnixMilli(1_800_000_000_000)
+	revision := "0123456789abcdef0123456789abcdef01234567"
+
+	fresh, freshness, err := buildInspectionSnapshotResponse(
+		inspectionSnapshotFixture(revision, now.UnixMilli()-5_000),
+		revision,
+		now,
+	)
+	if err != nil {
+		t.Fatalf("fresh snapshot rejected: %v", err)
+	}
+	if freshness != "fresh" || !strings.Contains(string(fresh), `"bridge_snapshot_freshness":"fresh"`) {
+		t.Fatalf("freshness metadata missing: %s", fresh)
+	}
+
+	stale, freshness, err := buildInspectionSnapshotResponse(
+		inspectionSnapshotFixture(revision, now.UnixMilli()-120_000),
+		revision,
+		now,
+	)
+	if err != nil {
+		t.Fatalf("stale but valid snapshot rejected: %v", err)
+	}
+	if freshness != "stale" || !strings.Contains(string(stale), `"bridge_snapshot_age_ms":120000`) {
+		t.Fatalf("stale evidence was not labelled: %s", stale)
+	}
+}
+
+func TestBuildInspectionSnapshotResponseRejectsPrivacyAndIdentityViolations(t *testing.T) {
+	now := time.UnixMilli(1_800_000_000_000)
+	revision := "0123456789abcdef0123456789abcdef01234567"
+	valid := inspectionSnapshotFixture(revision, now.UnixMilli())
+
+	if _, _, err := buildInspectionSnapshotResponse(valid, strings.Repeat("a", 40), now); err == nil {
+		t.Fatal("snapshot from a different source revision must be rejected")
+	}
+	var privacyViolation map[string]any
+	if err := json.Unmarshal(valid, &privacyViolation); err != nil {
+		t.Fatal(err)
+	}
+	privacyViolation["privacy"].(map[string]any)["screen_or_notification_content_included"] = true
+	badPrivacy, _ := json.Marshal(privacyViolation)
+	if _, _, err := buildInspectionSnapshotResponse(badPrivacy, revision, now); err == nil {
+		t.Fatal("snapshot violating the privacy contract must be rejected")
+	}
+	if _, _, err := buildInspectionSnapshotResponse([]byte("{"), revision, now); err == nil {
+		t.Fatal("malformed JSON must be rejected")
+	}
+	if _, _, err := buildInspectionSnapshotResponse(make([]byte, 64*1024+1), revision, now); err == nil {
+		t.Fatal("oversized snapshot must be rejected")
+	}
+	if _, _, err := buildInspectionSnapshotResponse(
+		inspectionSnapshotFixture(revision, now.UnixMilli()+120_000), revision, now,
+	); err == nil {
+		t.Fatal("future-dated snapshot must be rejected")
 	}
 }
