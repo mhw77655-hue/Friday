@@ -36,10 +36,21 @@ internal object FridayTunnelTaskBridge {
         inbox.awaitReady()
 
         while (currentCoroutineContext().isActive) {
-            importPending(inbox, pending, statuses)
-            refreshStatuses(inbox, statuses)
+            importPendingOnce(app, inbox)
             delay(POLL_INTERVAL_MS)
         }
+    }
+
+    internal suspend fun importPendingOnce(context: Context, inbox: LocalTaskInbox) {
+        val app = context.applicationContext
+        val root = File(app.filesDir, "friday-tunnel/task-inbox")
+        val pending = File(root, "pending")
+        val statuses = File(root, "status")
+        ensurePrivateDirectory(root)
+        ensurePrivateDirectory(pending)
+        ensurePrivateDirectory(statuses)
+        importPending(inbox, pending, statuses)
+        refreshStatuses(inbox, statuses)
     }
 
     private suspend fun importPending(
