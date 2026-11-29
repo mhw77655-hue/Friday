@@ -252,7 +252,7 @@ func TestParseTaskProposalBindsIdentityRevisionAndExpiry(t *testing.T) {
 	if proposal.TaskID != valid["task_id"] || proposal.SourceRevision != revision {
 		t.Fatalf("proposal identity was not preserved: %+v", proposal)
 	}
-	if got := proposalIdentityDigest(proposal); got != "566dce8588e5816fc8c901775c1088139415bc004ecd732127856fa0d66b7853" {
+	if got := proposalIdentityDigest(proposal); got != "376d8fb773980264e022c138fb428ac6dca61f9f1a18dba02361b24fc056382f" {
 		t.Fatalf("proposal identity digest does not match the Android canonical digest: %s", got)
 	}
 	serverStamped := validTaskProposalArguments(now, revision)
@@ -323,8 +323,16 @@ func TestTaskHandoffIsDurableIdempotentAndRejectsChangedContent(t *testing.T) {
 	}
 	changedExpiry := proposal
 	changedExpiry.ExpiresAtEpochMs += 60_000
-	if _, err := writeTaskProposal(root, changedExpiry); err == nil {
-		t.Fatal("changed expiry under a stable task ID must be rejected")
+	state, err = writeTaskProposal(root, changedExpiry)
+	if err != nil || state != "QUEUED_FOR_IMPORT" {
+		t.Fatalf("server-managed expiry changes on retry must preserve the first queued receipt: state=%s err=%v", state, err)
+	}
+	queuedBytes, err := os.ReadFile(filepath.Join(root, "pending", proposal.TaskID+".json"))
+	if err != nil { t.Fatal(err) }
+	var queuedProposal taskProposal
+	if err := json.Unmarshal(queuedBytes, &queuedProposal); err != nil { t.Fatal(err) }
+	if queuedProposal.ExpiresAtEpochMs != proposal.ExpiresAtEpochMs {
+		t.Fatal("an idempotent retry must not extend the original proposal expiry")
 	}
 	path := filepath.Join(root, "pending", proposal.TaskID+".json")
 	info, err := os.Stat(path)
