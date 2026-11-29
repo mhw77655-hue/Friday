@@ -34,6 +34,7 @@ class FridayPackageInstallStatusActivity : Activity() {
             PackageInstaller.STATUS_FAILURE
         )) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                FridayUpdateStateStore(this).recordProgress("awaiting_approval")
                 val confirmation = if (Build.VERSION.SDK_INT >= 33) {
                     statusIntent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
                 } else {
@@ -113,6 +114,7 @@ internal fun completeNativeInstallRejection(
     message: String
 ): String {
     state.clearPendingHealthCheck()
+    state.recordProgress("staged")
     state.recordStatus(message)
     return message
 }
