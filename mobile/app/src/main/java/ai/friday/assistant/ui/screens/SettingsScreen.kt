@@ -459,7 +459,12 @@ fun SettingsScreen() {
                         try {
                             val useShizuku = shizukuAvailable && shizukuGranted
                             if (useShizuku) {
-                                updateStateStore.recordPendingHealthCheck(staged.release)
+                                if (!updateStateStore.recordPendingHealthCheck(staged.release)) {
+                                    updateStateStore.recordProgress("failed")
+                                    updateStatus = "Installation aborted: Friday could not durably save the post-install verification marker. The verified APK remains staged for retry."
+                                    updateStateStore.recordStatus(updateStatus)
+                                    return@launch
+                                }
                                 when (val privileged = FridayShizukuPackageInstaller(context).install(staged) { phase, transferred, total ->
                                     withContext(Dispatchers.Main.immediate) {
                                         updateStateStore.recordProgress(phase, transferred, total)
@@ -485,9 +490,19 @@ fun SettingsScreen() {
                                         updateStatus = "Privileged update rejected: ${privileged.reason}"
                                         updateStateStore.recordStatus(updateStatus)
                                     }
+                                    is FridayShizukuPackageInstaller.Result.Ambiguous -> {
+                                        updateStateStore.recordProgress("awaiting_health")
+                                        updateStatus = "Shizuku lost its reply after sending the install request. Friday will verify the actual installed version, source revision and signer on its next launch. Do not start another installer until that check completes."
+                                        updateStateStore.recordStatus(updateStatus)
+                                    }
                                     is FridayShizukuPackageInstaller.Result.Unavailable -> {
-                                        updateStateStore.clearPendingHealthCheck()
-                                        updateStatus = "Shizuku installer unavailable; using Android's native installer. ${privileged.reason}"
+                                        if (!updateStateStore.clearPendingHealthCheck()) {
+                                            updateStateStore.recordProgress("awaiting_health")
+                                            updateStatus = "Shizuku became unavailable before commit, but Friday could not clear the pending marker. Native fallback is blocked until verification completes."
+                                            updateStateStore.recordStatus(updateStatus)
+                                            return@launch
+                                        }
+                                        updateStatus = "Shizuku installer unavailable before commit; using Android's native installer. ${privileged.reason}"
                                         updateStateStore.recordStatus(updateStatus)
                                         when (val native = FridayPackageInstaller(context).install(staged)) {
                                             is FridayPackageInstaller.Result.Submitted -> {
@@ -514,14 +529,17 @@ fun SettingsScreen() {
                             } else {
                                 when (val native = FridayPackageInstaller(context).install(staged)) {
                                     is FridayPackageInstaller.Result.Submitted -> {
+                                        updateStateStore.recordProgress("installing")
                                         updateStatus = "Update submitted to Android PackageInstaller (session ${native.sessionId}). Android may request confirmation."
                                         updateStateStore.recordStatus(updateStatus)
                                     }
                                     is FridayPackageInstaller.Result.PermissionRequired -> {
+                                        updateStateStore.recordProgress("awaiting_approval")
                                         updateStatus = "Android requires Friday's install-source permission before the fallback can continue."
                                         updateInstallPermissionLauncher.launch(native.settingsIntent)
                                     }
                                     is FridayPackageInstaller.Result.Rejected -> {
+                                        updateStateStore.recordProgress("staged")
                                         updateStatus = "Native installation was not started: ${native.reason}"
                                         updateStateStore.recordStatus(updateStatus)
                                     }
