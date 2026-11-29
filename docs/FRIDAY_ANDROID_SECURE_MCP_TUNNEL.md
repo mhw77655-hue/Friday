@@ -65,6 +65,7 @@ The Android tunnel prototype has advanced beyond JNI feasibility on this branch:
 
 - The Go MCP server now exposes `friday_inspection_snapshot` alongside `friday_bridge_health`.
 - The snapshot tool reads only the app-private file written by `FridayTunnelSnapshotStore`; it validates schema, exact packaged source revision, all privacy-exclusion flags, timestamp and a 64 KiB bound before returning data.
+- The direct-tunnel envelope keeps the existing Railway relay's `friday-live-inspection-v1` schema unchanged and adds a separate strict updater summary: closed status, staged version code, progress percentage when available, and a classified failure code (for example `package_manager_timeout`). Raw updater messages and exception text never cross the tunnel.
 - It labels snapshot freshness (fresh/stale) and age. It rejects mismatched builds, malformed payloads, privacy-contract violations and future timestamps.
 - Friday refreshes the strict existing `FridayInspectionSnapshotProvider` projection every 15 seconds while the owner-enabled tunnel is running. The snapshot file is under app-private internal storage and is atomically replaced.
 - The Platform runtime API key and tunnel ID are stored together as AES-GCM ciphertext under a non-exportable Android Keystore key. The direct tunnel has a separate explicit owner enable switch and is OFF by default.
