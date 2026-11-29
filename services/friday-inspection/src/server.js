@@ -1,11 +1,13 @@
 import http from "node:http";
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
 import { WebSocketServer } from "ws";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { createClient } from "@supabase/supabase-js";
+import { z } from "zod";
+import { validateTaskProposal } from "./task-proposal.js";
 import { validateCapabilityManifestEnvelope } from "./capability-manifest.js";
 import {
   constantTimeEqual,
@@ -24,6 +26,7 @@ const STATE_PATH = process.env.FRIDAY_STATE_PATH || "/data/state.json";
 const MAX_BODY_BYTES = 32 * 1024;
 const DEVICE_AUTH_WINDOW_MS = 60_000;
 const SNAPSHOT_TIMEOUT_MS = 10_000;
+const TASK_PROPOSAL_TIMEOUT_MS = 15_000;
 
 if (process.env.NODE_ENV === "production") {
   if (!PUBLIC_HOST || !SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
@@ -38,6 +41,7 @@ const supabase = SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY
 const state = await loadState();
 const connectedDevices = new Map();
 const pendingSnapshots = new Map();
+const pendingTaskProposals = new Map();
 const rateBuckets = new Map();
 
 function rateLimited(request, label, maximum, windowMs) {
@@ -54,6 +58,15 @@ function rateLimited(request, label, maximum, windowMs) {
 
 function audit(event, deviceId = null) {
   console.info(JSON.stringify({ event, device_id: deviceId, at_epoch_ms: Date.now() }));
+}
+
+function rejectPendingTaskProposals(deviceId, reason) {
+  for (const [requestId, pending] of pendingTaskProposals) {
+    if (pending.deviceId === deviceId) {
+      pendingTaskProposals.delete(requestId);
+      pending.reject(new Error(reason));
+    }
+  }
 }
 
 function rejectPendingSnapshots(deviceId, reason) {
@@ -216,6 +229,29 @@ function requestSnapshot(deviceId) {
   });
 }
 
+function requestTaskProposal(deviceId, proposal) {
+  const connection = connectedDevices.get(deviceId);
+  if (!connection || connection.socket.readyState !== 1) {
+    throw new Error("Friday device is offline or inspection is not enabled.");
+  }
+  const outstanding = [...pendingTaskProposals.values()].filter(item => item.deviceId === deviceId).length;
+  if (outstanding >= 3) throw new Error("Friday already has the maximum number of pending task proposals.");
+  const requestId = randomUUID();
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      pendingTaskProposals.delete(requestId);
+      reject(new Error("Friday did not acknowledge the task proposal before timeout."));
+    }, TASK_PROPOSAL_TIMEOUT_MS);
+    pendingTaskProposals.set(requestId, {
+      deviceId,
+      taskId: proposal.task_id,
+      resolve: result => { clearTimeout(timer); resolve(result); },
+      reject: error => { clearTimeout(timer); reject(error); }
+    });
+    connection.socket.send(JSON.stringify({ type: "task_proposal", requestId, proposal }));
+  });
+}
+
 function createMcpServer() {
   const mcp = new McpServer({ name: "friday-live-inspection", version: "1.0.0" });
 
@@ -255,6 +291,64 @@ function createMcpServer() {
         manifest
       }) }]
     };
+  });
+
+  mcp.registerTool("friday_submit_task", {
+    description: "Submit one bounded PUBLIC engineering/research task proposal to Friday's Android Task Inbox. Requires the phone's separate owner-enabled task-intake permission and a live authenticated session. Friday persists it as WAITING_APPROVAL; this tool cannot approve, execute, tap, type, run shell commands, modify files or control the phone. Never include private user/device data, conversation history, credentials, personal information or sensitive content.",
+    inputSchema: {
+      task_key: z.string().min(8).max(128).regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$/),
+      goal: z.string().min(1).max(1000),
+      instructions: z.string().min(1).max(4000),
+      acceptance_criteria: z.array(z.string().min(1).max(500)).min(1).max(12),
+      expires_in_minutes: z.number().int().min(5).max(1440).optional()
+    },
+    _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email"] }] }
+  }, async ({ task_key, goal, instructions, acceptance_criteria, expires_in_minutes }) => {
+    const deviceId = Object.keys(state.devices).find(id => !state.devices[id].revoked);
+    const connection = deviceId ? connectedDevices.get(deviceId) : null;
+    if (!deviceId || !connection || connection.socket.readyState !== 1) {
+      return { isError: true, content: [{ type: "text", text: "Friday is not connected. No task was submitted." }] };
+    }
+    const sourceRevision = connection.capabilityManifestSourceRevision;
+    if (!sourceRevision) {
+      return { isError: true, content: [{ type: "text", text: "Friday has not supplied a source revision in this live session. No task was submitted." }] };
+    }
+    const now = Date.now();
+    const taskId = "chatgpt-" + createHash("sha256")
+      .update(deviceId + "\\n" + task_key)
+      .digest("hex").slice(0, 32);
+    let proposal;
+    try {
+      proposal = validateTaskProposal({
+        task_id: taskId,
+        task_key,
+        goal,
+        instructions,
+        acceptance_criteria,
+        source_revision: sourceRevision,
+        created_at_epoch_ms: now,
+        expires_at_epoch_ms: now + (expires_in_minutes ?? 60) * 60_000
+      }, now);
+    } catch (error) {
+      return { isError: true, content: [{ type: "text", text: error instanceof Error ? error.message : "Task proposal invalid." }] };
+    }
+    try {
+      const result = await requestTaskProposal(deviceId, proposal);
+      if (!result.accepted) {
+        return { isError: true, content: [{ type: "text", text: "Friday declined task intake: " + result.error_code }] };
+      }
+      audit("task_proposal_imported", deviceId);
+      return { content: [{ type: "text", text: JSON.stringify({
+        task_id: taskId,
+        status: result.status,
+        persisted_on_device: true,
+        requires_owner_review: result.status === "WAITING_APPROVAL",
+        executed: false,
+        source_revision: sourceRevision
+      }) }] };
+    } catch (error) {
+      return { isError: true, content: [{ type: "text", text: error instanceof Error ? error.message : "Task proposal delivery failed." }] };
+    }
   });
 
   mcp.registerTool("friday_inspection_snapshot", {
@@ -495,6 +589,7 @@ websocketServer.on("connection", socket => {
         }
       }
       connectedDevices.set(deviceId, { socket, lastSeenAt: Date.now(), latestSnapshot: null, latestCapabilityManifest: null, capabilityManifestSourceRevision: null, capabilityManifestReceivedAt: null });
+      rejectPendingTaskProposals(deviceId, "Friday inspection session was replaced.");
       audit("device_connected", deviceId);
       socket.send(JSON.stringify({ type: "authenticated", deviceId }));
       return;
@@ -515,6 +610,7 @@ websocketServer.on("connection", socket => {
       socket.close(4001, "revoked");
       connectedDevices.delete(authenticatedDeviceId);
       rejectPendingSnapshots(authenticatedDeviceId, "Friday inspection access was revoked.");
+      rejectPendingTaskProposals(authenticatedDeviceId, "Friday inspection access was revoked.");
       audit("device_revoked", authenticatedDeviceId);
       return;
     }
@@ -526,13 +622,33 @@ websocketServer.on("connection", socket => {
         connection.capabilityManifestSourceRevision = envelope.source_revision;
         connection.capabilityManifestReceivedAt = Date.now();
         audit("capability_manifest_received", authenticatedDeviceId);
-        socket.send(JSON.stringify({ type: "capability_manifest_ack", schema_version: manifest.schema_version }));
+        socket.send(JSON.stringify({ type: "capability_manifest_ack", schema_version: envelope.manifest.schema_version }));
       } catch {
         connection.latestCapabilityManifest = null;
         connection.capabilityManifestSourceRevision = null;
         connection.capabilityManifestReceivedAt = null;
         audit("capability_manifest_rejected", authenticatedDeviceId);
         socket.send(JSON.stringify({ type: "capability_manifest_rejected" }));
+      }
+      return;
+    }
+
+    if (message.type === "task_proposal_result" && typeof message.requestId === "string") {
+      const pending = pendingTaskProposals.get(message.requestId);
+      if (!pending || pending.deviceId !== authenticatedDeviceId) return;
+      pendingTaskProposals.delete(message.requestId);
+      const accepted = message.accepted === true;
+      const taskIdMatches = message.task_id === pending.taskId;
+      const status = String(message.status || "");
+      const validStatus = ["WAITING_APPROVAL", "COMPLETED"].includes(status);
+      const errorCode = String(message.error_code || "");
+      if ((accepted && (!taskIdMatches || !validStatus)) ||
+          (!accepted && !/^[a-z0-9_]{1,64}$/.test(errorCode))) {
+        pending.reject(new Error("Friday returned an invalid task proposal acknowledgement."));
+      } else {
+        pending.resolve(accepted
+          ? { accepted: true, task_id: pending.taskId, status }
+          : { accepted: false, error_code: errorCode });
       }
       return;
     }
@@ -561,6 +677,7 @@ websocketServer.on("connection", socket => {
       if (ownedSession) {
         connectedDevices.delete(authenticatedDeviceId);
         rejectPendingSnapshots(authenticatedDeviceId, "Friday inspection session disconnected.");
+        rejectPendingTaskProposals(authenticatedDeviceId, "Friday inspection session disconnected.");
         audit("device_disconnected", authenticatedDeviceId);
       }
     }
