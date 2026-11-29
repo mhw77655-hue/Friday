@@ -6,6 +6,7 @@ import { WebSocketServer } from "ws";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { createClient } from "@supabase/supabase-js";
+import { validateCapabilityManifestEnvelope } from "./capability-manifest.js";
 import {
   constantTimeEqual,
   isFresh,
@@ -230,6 +231,30 @@ function createMcpServer() {
       connected: false, enrolled: false, revoked: false
     };
     return { content: [{ type: "text", text: JSON.stringify(result) }] };
+  });
+
+  mcp.registerTool("friday_capabilities", {
+    description: "Read Friday’s packaged source-level capability manifest reported by the enrolled Android app. This is a declaration of wired source paths, not proof of runtime availability, granted permissions, installed models or physical-device acceptance. No phone action is performed.",
+    inputSchema: {},
+    _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email"] }] }
+  }, async () => {
+    const deviceId = Object.keys(state.devices).find(id => !state.devices[id].revoked);
+    const connection = deviceId ? connectedDevices.get(deviceId) : null;
+    const manifest = connection?.latestCapabilityManifest;
+    if (!manifest) return {
+      isError: true,
+      content: [{ type: "text", text: "Friday has not supplied a capability manifest in the current connected session." }]
+    };
+    return {
+      content: [{ type: "text", text: JSON.stringify({
+        evidence_type: "packaged_source_declaration",
+        device_connected: connection.socket.readyState === 1,
+        received_at_epoch_ms: connection.capabilityManifestReceivedAt,
+        runtime_availability_verified: false,
+        source_revision: connection.capabilityManifestSourceRevision,
+        manifest
+      }) }]
+    };
   });
 
   mcp.registerTool("friday_inspection_snapshot", {
@@ -469,7 +494,7 @@ websocketServer.on("connection", socket => {
           }
         }
       }
-      connectedDevices.set(deviceId, { socket, lastSeenAt: Date.now(), latestSnapshot: null });
+      connectedDevices.set(deviceId, { socket, lastSeenAt: Date.now(), latestSnapshot: null, latestCapabilityManifest: null, capabilityManifestSourceRevision: null, capabilityManifestReceivedAt: null });
       audit("device_connected", deviceId);
       socket.send(JSON.stringify({ type: "authenticated", deviceId }));
       return;
@@ -491,6 +516,24 @@ websocketServer.on("connection", socket => {
       connectedDevices.delete(authenticatedDeviceId);
       rejectPendingSnapshots(authenticatedDeviceId, "Friday inspection access was revoked.");
       audit("device_revoked", authenticatedDeviceId);
+      return;
+    }
+
+    if (message.type === "capability_manifest") {
+      try {
+        const envelope = validateCapabilityManifestEnvelope(message);
+        connection.latestCapabilityManifest = envelope.manifest;
+        connection.capabilityManifestSourceRevision = envelope.source_revision;
+        connection.capabilityManifestReceivedAt = Date.now();
+        audit("capability_manifest_received", authenticatedDeviceId);
+        socket.send(JSON.stringify({ type: "capability_manifest_ack", schema_version: manifest.schema_version }));
+      } catch {
+        connection.latestCapabilityManifest = null;
+        connection.capabilityManifestSourceRevision = null;
+        connection.capabilityManifestReceivedAt = null;
+        audit("capability_manifest_rejected", authenticatedDeviceId);
+        socket.send(JSON.stringify({ type: "capability_manifest_rejected" }));
+      }
       return;
     }
 
