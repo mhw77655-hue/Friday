@@ -47,11 +47,23 @@ jobs:
           "$SDKMANAGER" --install "ndk;27.3.13750724" --sdk_root="$ANDROID_HOME"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.3.13750724" >> "$GITHUB_ENV"
 
+      - name: Resolve pinned Go module graph
+        working-directory: mobile/tunnel-bridge
+        run: go mod tidy
+
       - name: Compile and test bridge on runner
         working-directory: mobile/tunnel-bridge
-        run: |
-          go mod download
-          CGO_ENABLED=1 go test ./...
+        run: CGO_ENABLED=1 go test ./...
+
+      - name: Upload normalized Go module graph for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: friday-tunnel-bridge-go-modules
+          path: |
+            mobile/tunnel-bridge/go.mod
+            mobile/tunnel-bridge/go.sum
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Cross-compile Android arm64 shared library with Bionic DNS resolver
         working-directory: mobile/tunnel-bridge
