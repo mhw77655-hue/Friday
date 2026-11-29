@@ -57,8 +57,18 @@ class FridayUpdateWorker(
                     if (state.clearStagedUnlessRecoveryRequired()) {
                         state.recordStatus("Friday is up to date (version code ${result.installedVersionCode}).")
                     } else {
-                        val failure = state.lastStatus()
-                        state.recordStatus("RECOVERY REQUIRED: failed-release evidence is retained separately. Routine cleanup is blocked until a higher-version signed repair passes its post-install health check. $failure")
+                        val previous = state.lastStatus()
+                        val message = when {
+                            state.hasPendingHealthCheck() ->
+                                "Update verification is still pending. Friday will not replace or clear the candidate until the install outcome is known. $previous"
+                            previous.startsWith("Update not installed:") ->
+                                "The update was not installed; its verified APK remains staged for retry. $previous"
+                            state.hasFailedRecoveryEvidence() ->
+                                "RECOVERY REQUIRED: failed-release evidence is retained separately. Routine cleanup is blocked until a higher-version signed repair passes its post-install health check. $previous"
+                            else ->
+                                "Friday could not safely clear the staged update. The candidate is retained for inspection. $previous"
+                        }
+                        state.recordStatus(message)
                     }
                 }
                 is FridayUpdateClient.Result.Staged -> {
@@ -68,9 +78,15 @@ class FridayUpdateWorker(
                         if (result.apk.canonicalPath != retainedPath) {
                             result.apk.delete()
                         }
-                        state.recordStatus(
-                            "RECOVERY REQUIRED: retained failed-release evidence; this candidate is not a higher-version repair and was discarded."
-                        )
+                        val message = when {
+                            state.hasPendingHealthCheck() ->
+                                "A previous update install is still being verified. The new download was discarded; the existing candidate and marker are preserved."
+                            state.hasFailedRecoveryEvidence() ->
+                                "RECOVERY REQUIRED: retained failed-release evidence; this candidate is not a higher-version repair and was discarded."
+                            else ->
+                                "The candidate could not be staged safely; the existing verified update state was preserved."
+                        }
+                        state.recordStatus(message)
                     } else {
                     ai.friday.assistant.ShizukuBridge.init()
                     ai.friday.assistant.ShizukuBridge.refresh()
