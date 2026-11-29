@@ -30,7 +30,7 @@ var (
 )
 
 var (
-	tunnelIDPattern = regexp.MustCompile("^tunnel_[0-9a-f]{32}$")
+	tunnelIDPattern = regexp.MustCompile("^[A-Za-z0-9][A-Za-z0-9_-]{7,127}$")
 	revisionPattern = regexp.MustCompile("^[0-9a-fA-F]{40}$")
 )
 
@@ -108,6 +108,9 @@ func runTunnel(
 	var client *tunnelclient.Client
 	var stopServer context.CancelFunc
 	defer func() {
+		if ctx.Err() != nil {
+			atomic.StoreInt32(&tunnelState, 0)
+		}
 		if stopServer != nil {
 			stopServer()
 		}
