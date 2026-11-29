@@ -120,6 +120,15 @@ class FridayUpdateStateStore(context: Context) {
             .commit()
     }
 
+    /** Reuse a matching pre-commit marker, or create one if Android delivered the callback after process restart. */
+    fun ensurePendingHealthCheck(release: FridayUpdateClient.Release): Boolean {
+        if (!hasPendingHealthCheck()) return recordPendingHealthCheck(release)
+        return prefs.getLong(KEY_PENDING_VERSION_CODE, -1L) == release.versionCode &&
+            prefs.getString(KEY_PENDING_VERSION_NAME, null) == release.versionName &&
+            prefs.getString(KEY_PENDING_SOURCE_COMMIT, null) == release.sourceCommit &&
+            prefs.getString(KEY_PENDING_CERTIFICATE, null).equals(release.certificateSha256, ignoreCase = true)
+    }
+
     fun clearPendingHealthCheck(retryableStaged: Boolean = false): Boolean =
         prefs.edit()
             .putBoolean(KEY_RETRYABLE_STAGED, retryableStaged)
