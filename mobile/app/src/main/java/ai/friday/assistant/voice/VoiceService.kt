@@ -168,7 +168,8 @@ class VoiceService : Service() {
                     is VoiceProviderSelector.Selection.Fallback -> selection.provider.id
                     is VoiceProviderSelector.Selection.Failure -> ""
                 }
-                if (!shouldAttemptSystemTtsFallback(primaryProviderId, primary, params.referenceAudioPath)) {
+                val primarySucceeded = runCatching { JSONObject(primary).optBoolean("success", false) }.getOrDefault(false)
+                if (!shouldAttemptSystemTtsFallback(primaryProviderId, primarySucceeded, params.referenceAudioPath)) {
                     result.complete(primary)
                 } else {
                     val systemProvider = service.registry.get("system")
@@ -361,9 +362,9 @@ class VoiceService : Service() {
 /** Pure policy: only a failed non-system, non-cloned request may fall back once to Android TTS. */
 internal fun shouldAttemptSystemTtsFallback(
     primaryProviderId: String,
-    primaryResultJson: String,
+    primarySucceeded: Boolean,
     referenceAudioPath: String?
 ): Boolean {
     if (primaryProviderId.isBlank() || primaryProviderId == "system" || !referenceAudioPath.isNullOrBlank()) return false
-    return !runCatching { org.json.JSONObject(primaryResultJson).optBoolean("success", false) }.getOrDefault(false)
+    return !primarySucceeded
 }
