@@ -193,6 +193,7 @@ class FridayUpdateStateInstrumentedTest {
 
             assertTrue(status.orEmpty().startsWith("Update not installed:"))
             assertFalse("Not-installed is not a failed installed release.", store.hasFailedRecoveryEvidence())
+            assertTrue("The retryable-candidate state is persisted independently of UI status text.", store.hasRetryableStagedCandidate())
             assertNotNull("The verified candidate remains available for retry.", store.loadStaged())
             assertTrue("The staged APK remains on disk.", apk.exists())
             assertFalse("Routine up-to-date cleanup cannot erase a not-installed retry candidate.", store.clearStagedUnlessRecoveryRequired())
@@ -276,6 +277,7 @@ class FridayUpdateStateInstrumentedTest {
             val status = store.verifyPendingHealthCheck()
             assertTrue(status.orEmpty().startsWith("Update candidate superseded:"))
             assertFalse(store.hasFailedRecoveryEvidence())
+            assertFalse(store.hasRetryableStagedCandidate())
             assertEquals(null, store.loadStaged())
             assertFalse("Superseded staged bytes are removed.", apk.exists())
             assertEquals("current", store.progressSnapshot()?.phase)
