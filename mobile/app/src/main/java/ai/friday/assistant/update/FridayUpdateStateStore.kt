@@ -16,6 +16,8 @@ class FridayUpdateStateStore(context: Context) {
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 
+    data class ProgressSnapshot(val phase: String, val percent: Int, val updatedAtEpochMs: Long)
+
     data class FailedArtifact(
         val release: FridayUpdateClient.Release,
         val apk: File?,
@@ -194,6 +196,41 @@ class FridayUpdateStateStore(context: Context) {
     fun lastStatus(): String = prefs.getString(KEY_STATUS, "No update check has been run.")
         ?: "No update check has been run."
 
+    /** Persist only a closed updater phase and byte-derived percentage for diagnostics. */
+    fun recordProgress(phase: String, completedBytes: Long = 0L, totalBytes: Long = 0L) {
+        require(phase in PROGRESS_PHASES) { "Unsupported updater progress phase." }
+        val percent = if (totalBytes > 0L) {
+            ((completedBytes.coerceAtLeast(0L) * 100L) / totalBytes).toInt().coerceIn(0, 100)
+        } else {
+            -1
+        }
+        prefs.edit()
+            .putString(KEY_PROGRESS_PHASE, phase)
+            .putInt(KEY_PROGRESS_PERCENT, percent)
+            .putLong(KEY_PROGRESS_UPDATED_AT, System.currentTimeMillis())
+            .apply()
+    }
+
+    fun progressSnapshot(): ProgressSnapshot? {
+        val phase = prefs.getString(KEY_PROGRESS_PHASE, null) ?: return null
+        if (phase !in PROGRESS_PHASES) return null
+        val updatedAt = prefs.getLong(KEY_PROGRESS_UPDATED_AT, 0L)
+        if (updatedAt <= 0L || System.currentTimeMillis() - updatedAt > PROGRESS_MAX_AGE_MS) return null
+        return ProgressSnapshot(
+            phase = phase,
+            percent = prefs.getInt(KEY_PROGRESS_PERCENT, -1).coerceIn(-1, 100),
+            updatedAtEpochMs = updatedAt
+        )
+    }
+
+    fun clearProgress() {
+        prefs.edit()
+            .remove(KEY_PROGRESS_PHASE)
+            .remove(KEY_PROGRESS_PERCENT)
+            .remove(KEY_PROGRESS_UPDATED_AT)
+            .apply()
+    }
+
     /**
      * Routine up-to-date polling may clear an ordinary staged candidate, but
      * must retain all failed-release evidence until a higher signed repair
@@ -337,6 +374,14 @@ class FridayUpdateStateStore(context: Context) {
         private const val KEY_APK_URL = "apk_url"
         private const val KEY_APK_PATH = "apk_path"
         private const val KEY_STATUS = "status"
+        private const val KEY_PROGRESS_PHASE = "progress_phase"
+        private const val KEY_PROGRESS_PERCENT = "progress_percent"
+        private const val KEY_PROGRESS_UPDATED_AT = "progress_updated_at"
+        private const val PROGRESS_MAX_AGE_MS = 15 * 60 * 1000L
+        private val PROGRESS_PHASES = setOf(
+            "checking", "downloading", "staged", "transferring", "installing",
+            "awaiting_approval", "awaiting_health", "healthy", "failed", "current"
+        )
         private const val KEY_PENDING_VERSION_CODE = "pending_version_code"
         private const val KEY_PENDING_VERSION_NAME = "pending_version_name"
         private const val KEY_PENDING_SOURCE_COMMIT = "pending_source_commit"
