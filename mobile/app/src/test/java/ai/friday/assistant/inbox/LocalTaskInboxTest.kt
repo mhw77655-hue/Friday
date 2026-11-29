@@ -186,7 +186,7 @@ class LocalTaskInboxTest {
             now
         )
         val retryProposal = FridayTaskProposal.parse(
-            envelope(now + 5_000L, now + 2 * 60 * 60 * 1000L),
+            envelope(now + 5_000L, now + 60 * 60 * 1000L),
             revision,
             now + 5_000L
         )
@@ -212,7 +212,7 @@ class LocalTaskInboxTest {
         assertEquals(InboxTaskStatus.WAITING_APPROVAL, retry.status)
 
         val changedProposal = FridayTaskProposal.parse(
-            envelope(now + 6_000L, now + 2 * 60 * 60 * 1000L, goal = "Different goal"),
+            envelope(now + 6_000L, now + 60 * 60 * 1000L, goal = "Different goal"),
             revision,
             now + 6_000L
         )
