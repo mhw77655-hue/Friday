@@ -356,6 +356,10 @@ func TestTaskHandoffIsDurableIdempotentAndRejectsChangedContent(t *testing.T) {
 	if err != nil || state != "WAITING_APPROVAL" {
 		t.Fatalf("replay after import with a new delivery timestamp was not idempotent: state=%s err=%v", state, err)
 	}
+	state, err = writeTaskProposal(root, changedExpiry)
+	if err != nil || state != "WAITING_APPROVAL" {
+		t.Fatalf("replay after import with a re-stamped expiry was not idempotent: state=%s err=%v", state, err)
+	}
 	changedAfterImport := proposal
 	changedAfterImport.Instructions = "Changed instructions under the same ID."
 	if _, err := writeTaskProposal(root, changedAfterImport); err == nil {
