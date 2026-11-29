@@ -50,7 +50,7 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            "This is the direct Android-hosted ChatGPT inspection path. Friday runs its own private MCP server and opens an outbound OpenAI Secure MCP Tunnel. ChatGPT can request the allowlisted operational snapshot directly from the app; Railway and Supabase are not in this transport path.",
+            "This is Friday's direct Android-hosted ChatGPT connection. Friday runs its own private MCP server and opens an outbound OpenAI Secure MCP Tunnel. ChatGPT can request the allowlisted operational snapshot and submit bounded engineering proposals into Friday's local Task Inbox; every proposal waits for owner review and this tunnel cannot execute it. Railway and Supabase are not in this transport path.",
             style = FridayType.Label,
             color = FridayColors.TextPrimary
         )
@@ -107,7 +107,7 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Enable direct ChatGPT inspection", style = FridayType.Body)
-                    Text("Owner-controlled · outbound-only · read-only snapshot", style = FridayType.Label)
+                    Text("Owner-controlled · outbound-only · diagnostics + approval-gated proposals", style = FridayType.Label)
                 }
                 Switch(
                     checked = enabled,
