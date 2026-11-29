@@ -120,7 +120,7 @@ class FridayTunnelCredentialStore(context: Context) {
         private const val KEY_STATUS = "status"
         private val TUNNEL_ID = Regex("^[A-Za-z0-9][A-Za-z0-9_-]{7,127}$")
         private val ALLOWED_STATUSES = setOf(
-            "not_configured", "configured_disabled", "disabled", "starting", "ready",
+            "not_configured", "configured_disabled", "disabled", "paused", "starting", "ready",
             "failed", "native_library_unavailable", "credentials_removed"
         )
     }
