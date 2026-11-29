@@ -25,6 +25,7 @@ import org.json.JSONObject
 import java.io.File
 import ai.friday.assistant.symbiosis.NanoSymbioticController
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 
 private const val TAG = "VoiceService"
 
@@ -132,12 +133,15 @@ class VoiceService : Service() {
         private val service: VoiceService
     ) : IVoiceService.Stub() {
 
+        private val synthesisGeneration = AtomicLong(0)
+
         override fun ping(): Long = SystemClock.elapsedRealtime()
 
         override fun synthesize(text: String, language: String, voiceId: String, optionsJson: String, outPath: String): String {
             if (text.isBlank()) {
                 return json(false, error = "empty text")
             }
+            val generation = synthesisGeneration.incrementAndGet()
             val params = parseOptions(optionsJson)
             val profile = ai.friday.assistant.voice.DefaultFridayVoiceProfile.copy(
                 language = language.ifBlank { "en" },
@@ -155,6 +159,10 @@ class VoiceService : Service() {
             // bounded attempt with Android's already-installed system TTS.
             // Reference-conditioned voice requests never silently change identity.
             val accepted = scheduler.submit {
+                if (synthesisGeneration.get() != generation) {
+                    result.complete(json(false, error = "synthesis cancelled"))
+                    return@submit
+                }
                 val primary = when (selection) {
                     is VoiceProviderSelector.Selection.Selected ->
                         runSynthesis(selection.provider, selection.voice?.id, text, language, params, outFile(outPath))
@@ -169,12 +177,16 @@ class VoiceService : Service() {
                     is VoiceProviderSelector.Selection.Failure -> ""
                 }
                 val primarySucceeded = runCatching { JSONObject(primary).optBoolean("success", false) }.getOrDefault(false)
-                if (!shouldAttemptSystemTtsFallback(primaryProviderId, primarySucceeded, params.referenceAudioPath)) {
+                if (synthesisGeneration.get() != generation) {
+                    result.complete(json(false, error = "synthesis cancelled"))
+                } else if (!shouldAttemptSystemTtsFallback(primaryProviderId, primarySucceeded, params.referenceAudioPath)) {
                     result.complete(primary)
                 } else {
                     val systemProvider = service.registry.get("system")
                     if (systemProvider == null) {
                         result.complete(primary)
+                    } else if (synthesisGeneration.get() != generation) {
+                        result.complete(json(false, error = "synthesis cancelled"))
                     } else {
                         val outputFile = outFile(outPath)
                         outputFile.delete()
@@ -206,8 +218,9 @@ class VoiceService : Service() {
         }
 
         override fun cancel(): Boolean {
-            // Flags every provider to stop; the scheduler's in-flight generation
-            // sees the flag via the generation callback and returns early.
+            // Invalidate the current request before stopping providers. A failed
+            // in-flight model must never start a fallback after the owner cancels.
+            synthesisGeneration.incrementAndGet()
             var any = false
             service.providers.forEach { runCatching { it.cancel(); any = true } }
             return any
