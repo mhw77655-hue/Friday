@@ -32,6 +32,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -145,6 +146,9 @@ fun SettingsScreen() {
     val updateStateStore = remember { FridayUpdateStateStore(context) }
     var updateStatus by remember { mutableStateOf("Checking update status…") }
     var stagedUpdate by remember { mutableStateOf<FridayUpdateClient.Result.Staged?>(null) }
+    var updateBusy by remember { mutableStateOf(false) }
+    var updateProgress by remember { mutableStateOf<Float?>(null) }
+    var updateProgressLabel by remember { mutableStateOf("") }
     val updateInstallPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
@@ -344,10 +348,26 @@ fun SettingsScreen() {
         Button(
             onClick = {
                 scope.launch {
-                    updateStatus = "Checking the official Friday release channel…"
+                    updateBusy = true
+                    updateProgress = null
+                    updateProgressLabel = "Checking the official Friday release channel…"
+                    updateStatus = updateProgressLabel
                     stagedUpdate = null
+                    try {
                     val result = withContext(Dispatchers.IO) {
-                        FridayUpdateClient(context).checkAndStage()
+                        FridayUpdateClient(context).checkAndStage { downloadedBytes, totalBytes ->
+                            withContext(Dispatchers.Main.immediate) {
+                                updateProgress = totalBytes.takeIf { it > 0L }?.let {
+                                    (downloadedBytes.toFloat() / it.toFloat()).coerceIn(0f, 1f)
+                                }
+                                updateProgressLabel = if (totalBytes > 0L) {
+                                    "Downloading Friday · ${downloadedBytes / (1024L * 1024L)} / ${totalBytes / (1024L * 1024L)} MB"
+                                } else {
+                                    "Downloading Friday · ${downloadedBytes / (1024L * 1024L)} MB"
+                                }
+                                updateStatus = updateProgressLabel
+                            }
+                        }
                     }
                     when (result) {
                         is FridayUpdateClient.Result.UpToDate -> {
@@ -392,10 +412,31 @@ fun SettingsScreen() {
                             updateStateStore.recordStatus(updateStatus)
                         }
                     }
+                    } finally {
+                        updateBusy = false
+                        updateProgress = null
+                        updateProgressLabel = ""
+                    }
                 }
             },
+            enabled = !updateBusy,
             modifier = Modifier.fillMaxWidth()
-        ) { Text("Check for Friday updates") }
+        ) { Text(if (updateBusy) "Checking / downloading…" else "Check for Friday updates") }
+        if (updateBusy) {
+            if (updateProgress == null) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            } else {
+                LinearProgressIndicator(
+                    progress = updateProgress ?: 0f,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            Text(
+                text = updateProgressLabel,
+                style = FridayType.Technical,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+        }
         if (stagedUpdate != null) {
             Button(
                 onClick = {
