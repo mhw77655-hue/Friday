@@ -1,6 +1,8 @@
 package ai.friday.assistant.diagnostics
 
 import org.json.JSONObject
+import java.nio.ByteBuffer
+import java.security.MessageDigest
 
 /**
  * A ChatGPT-originated task is untrusted proposal data, never an executable command.
@@ -20,6 +22,10 @@ internal data class FridayTaskProposal(
      * Canonical inbox identity intentionally excludes delivery timestamps so same-content retries
      * remain idempotent while changed content under the same task ID is rejected by submitOnce.
      */
+    fun identitySha256(): String = identityDigest(
+        taskId, taskKey, goal, instructions, acceptanceCriteria, sourceRevision, expiresAtEpochMs
+    )
+
     fun inboxArguments(): Map<String, Any> = mapOf(
         "task_key" to taskKey,
         "goal" to goal,
@@ -33,6 +39,46 @@ internal data class FridayTaskProposal(
         private val TASK_ID = Regex("^chatgpt-[0-9a-f]{32}$")
         private val TASK_KEY = Regex("^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$")
         private val REVISION = Regex("^[0-9a-f]{40}$")
+
+        /** Stable proposal identity excludes createdAt, which may change on transport retry. */
+        fun identitySha256(input: JSONObject): String {
+            val criteria = input.getJSONArray("acceptance_criteria")
+            return identityDigest(
+                input.getString("task_id"),
+                input.getString("task_key"),
+                input.getString("goal").trim(),
+                input.getString("instructions").trim(),
+                (0 until criteria.length()).map { criteria.getString(it).trim() },
+                input.getString("source_revision").lowercase(),
+                input.getLong("expires_at_epoch_ms")
+            )
+        }
+
+        private fun identityDigest(
+            taskId: String,
+            taskKey: String,
+            goal: String,
+            instructions: String,
+            criteria: List<String>,
+            sourceRevision: String,
+            expiresAtEpochMs: Long
+        ): String {
+            val digest = MessageDigest.getInstance("SHA-256")
+            fun field(value: String) {
+                val bytes = value.toByteArray(Charsets.UTF_8)
+                digest.update(ByteBuffer.allocate(8).putLong(bytes.size.toLong()).array())
+                digest.update(bytes)
+            }
+            field(taskId)
+            field(taskKey)
+            field(goal.trim())
+            field(instructions.trim())
+            field(criteria.size.toString())
+            criteria.forEach { field(it.trim()) }
+            field(sourceRevision.lowercase())
+            field(expiresAtEpochMs.toString())
+            return digest.digest().joinToString("") { "%02x".format(it) }
+        }
 
         fun parse(
             input: JSONObject,
