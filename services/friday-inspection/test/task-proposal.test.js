@@ -54,3 +54,12 @@ test("rejects proposals exceeding the total payload bound", () => {
     acceptance_criteria: Array.from({ length: 12 }, () => "c".repeat(500))
   }, now), /too_large/);
 });
+
+test("rejects obvious credentials before a public task crosses the phone relay", () => {
+  assert.throws(() => validateTaskProposal({
+    ...valid(), instructions: "Use Bearer " + "a".repeat(32) + " to authenticate."
+  }, now), /credential_like_content_rejected/);
+  assert.throws(() => validateTaskProposal({
+    ...valid(), goal: "Inspect key sk_" + "a".repeat(24)
+  }, now), /credential_like_content_rejected/);
+});
