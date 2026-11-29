@@ -2,6 +2,8 @@ package main
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -221,5 +223,104 @@ func TestInspectionSnapshotAcceptsClosedUpdaterProgressPhases(t *testing.T) {
 				t.Fatalf("closed updater phase rejected: %v", err)
 			}
 		})
+	}
+}
+
+
+func validTaskProposalArguments(now time.Time, revision string) map[string]any {
+	return map[string]any{
+		"task_id": "chatgpt-0123456789abcdef0123456789abcdef",
+		"task_key": "friday.updater.recovery",
+		"goal": "Repair the updater recovery state machine",
+		"instructions": "Inspect the current updater path, implement the missing state transition, and add regression tests.",
+		"acceptance_criteria": []any{"No duplicate install after an ambiguous commit", "A staged APK remains retryable when not installed"},
+		"source_revision": revision,
+		"created_at_epoch_ms": now.UnixMilli(),
+		"expires_at_epoch_ms": now.Add(time.Hour).UnixMilli(),
+	}
+}
+
+func TestParseTaskProposalBindsIdentityRevisionAndExpiry(t *testing.T) {
+	now := time.UnixMilli(1_800_000_000_000)
+	revision := "0123456789abcdef0123456789abcdef01234567"
+	valid := validTaskProposalArguments(now, revision)
+	proposal, err := parseTaskProposal(valid, revision, now)
+	if err != nil {
+		t.Fatalf("valid task proposal rejected: %v", err)
+	}
+	if proposal.TaskID != valid["task_id"] || proposal.SourceRevision != revision {
+		t.Fatalf("proposal identity was not preserved: %+v", proposal)
+	}
+	cases := []struct {
+		name string
+		mutate func(map[string]any)
+	}{
+		{"wrong source revision", func(a map[string]any) { a["source_revision"] = strings.Repeat("a", 40) }},
+		{"expired", func(a map[string]any) { a["expires_at_epoch_ms"] = now.Add(-time.Second).UnixMilli() }},
+		{"malformed task ID", func(a map[string]any) { a["task_id"] = "../escape" }},
+		{"unknown field", func(a map[string]any) { a["raw_prompt"] = "must not cross the tunnel" }},
+		{"empty acceptance criteria", func(a map[string]any) { a["acceptance_criteria"] = []any{} }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			arguments := validTaskProposalArguments(now, revision)
+			tc.mutate(arguments)
+			if _, err := parseTaskProposal(arguments, revision, now); err == nil {
+				t.Fatal("invalid proposal was accepted")
+			}
+		})
+	}
+}
+
+func TestTaskHandoffIsDurableIdempotentAndRejectsChangedContent(t *testing.T) {
+	now := time.UnixMilli(1_800_000_000_000)
+	revision := "0123456789abcdef0123456789abcdef01234567"
+	proposal, err := parseTaskProposal(validTaskProposalArguments(now, revision), revision, now)
+	if err != nil { t.Fatal(err) }
+	root := filepath.Join(t.TempDir(), "task-inbox")
+	state, err := writeTaskProposal(root, proposal)
+	if err != nil || state != "QUEUED_FOR_IMPORT" {
+		t.Fatalf("proposal was not durably queued: state=%s err=%v", state, err)
+	}
+	state, err = writeTaskProposal(root, proposal)
+	if err != nil || state != "QUEUED_FOR_IMPORT" {
+		t.Fatalf("identical retry was not idempotent: state=%s err=%v", state, err)
+	}
+	changed := proposal
+	changed.Goal = "Different goal under the same task ID"
+	if _, err := writeTaskProposal(root, changed); err == nil {
+		t.Fatal("changed content under a stable task ID must be rejected")
+	}
+	path := filepath.Join(root, "pending", proposal.TaskID+".json")
+	info, err := os.Stat(path)
+	if err != nil || info.Size() == 0 || info.Size() > 8*1024 {
+		t.Fatalf("durable proposal file is missing or unbounded: info=%v err=%v", info, err)
+	}
+}
+
+func TestTaskStatusReaderReturnsOnlyClosedStatusAndBoundedTimestamps(t *testing.T) {
+	root := t.TempDir()
+	taskID := "chatgpt-0123456789abcdef0123456789abcdef"
+	if _, err := readTaskStatus(root, taskID); !os.IsNotExist(err) {
+		t.Fatalf("missing status should remain not-found, got %v", err)
+	}
+	statusDir := filepath.Join(root, "status")
+	if err := os.MkdirAll(statusDir, 0700); err != nil { t.Fatal(err) }
+	started := int64(1_800_000_000_100)
+	status := taskStatusSnapshot{
+		TaskID: taskID, Status: "WAITING_APPROVAL",
+		CreatedAtEpochMs: 1_800_000_000_000, StartedAtEpochMs: &started,
+	}
+	encoded, _ := json.Marshal(status)
+	if err := os.WriteFile(filepath.Join(statusDir, taskID+".json"), encoded, 0600); err != nil { t.Fatal(err) }
+	loaded, err := readTaskStatus(root, taskID)
+	if err != nil || loaded.Status != "WAITING_APPROVAL" || loaded.TaskID != taskID {
+		t.Fatalf("valid status rejected: %+v err=%v", loaded, err)
+	}
+	status.Status = "RUNNING_WITH_PRIVATE_STACKTRACE"
+	encoded, _ = json.Marshal(status)
+	if err := os.WriteFile(filepath.Join(statusDir, taskID+".json"), encoded, 0600); err != nil { t.Fatal(err) }
+	if _, err := readTaskStatus(root, taskID); err == nil {
+		t.Fatal("free-form task status must be rejected")
 	}
 }
