@@ -563,12 +563,30 @@ fun SettingsScreen() {
                                                 updateStatus = "Update submitted to Android PackageInstaller (session ${native.sessionId}). Android may request confirmation."
                                                 updateStateStore.recordStatus(updateStatus)
                                             }
+                                            is FridayPackageInstaller.Result.Ambiguous -> {
+                                                updateStateStore.recordProgress("awaiting_health")
+                                                updateStatus = "Android PackageInstaller lost its reply after commit. Friday will verify the installed package on its next launch; do not start another installer. ${native.reason}"
+                                                updateStateStore.recordStatus(updateStatus)
+                                            }
+                                            is FridayPackageInstaller.Result.Blocked -> {
+                                                updateStateStore.recordProgress(if (native.verificationPending) "awaiting_health" else "staged")
+                                                if (!native.verificationPending) updateStateStore.clearPendingHealthCheck(retryableStaged = true)
+                                                updateStatus = native.reason
+                                                updateStateStore.recordStatus(updateStatus)
+                                            }
                                             is FridayPackageInstaller.Result.PermissionRequired -> {
+                                                if (!updateStateStore.clearPendingHealthCheck(retryableStaged = true)) {
+                                                    updateStateStore.recordProgress("awaiting_health")
+                                                    updateStatus = "Install permission is needed, but Friday could not preserve the retryable candidate state."
+                                                    updateStateStore.recordStatus(updateStatus)
+                                                    return@launch
+                                                }
                                                 updateStateStore.recordProgress("awaiting_approval")
                                                 updateStatus = "Android requires Friday's install-source permission before the fallback can continue."
                                                 updateInstallPermissionLauncher.launch(native.settingsIntent)
                                             }
                                             is FridayPackageInstaller.Result.Rejected -> {
+                                                updateStateStore.clearPendingHealthCheck(retryableStaged = true)
                                                 updateStateStore.recordProgress("staged")
                                                 updateStatus = "Native installation was not started: ${native.reason}"
                                                 updateStateStore.recordStatus(updateStatus)
@@ -583,12 +601,30 @@ fun SettingsScreen() {
                                         updateStatus = "Update submitted to Android PackageInstaller (session ${native.sessionId}). Android may request confirmation."
                                         updateStateStore.recordStatus(updateStatus)
                                     }
+                                    is FridayPackageInstaller.Result.Ambiguous -> {
+                                        updateStateStore.recordProgress("awaiting_health")
+                                        updateStatus = "Android PackageInstaller lost its reply after commit. Friday will verify the installed package on its next launch; do not start another installer. ${native.reason}"
+                                        updateStateStore.recordStatus(updateStatus)
+                                    }
+                                    is FridayPackageInstaller.Result.Blocked -> {
+                                        updateStateStore.recordProgress(if (native.verificationPending) "awaiting_health" else "staged")
+                                        if (!native.verificationPending) updateStateStore.clearPendingHealthCheck(retryableStaged = true)
+                                        updateStatus = native.reason
+                                        updateStateStore.recordStatus(updateStatus)
+                                    }
                                     is FridayPackageInstaller.Result.PermissionRequired -> {
+                                        if (!updateStateStore.clearPendingHealthCheck(retryableStaged = true)) {
+                                            updateStateStore.recordProgress("awaiting_health")
+                                            updateStatus = "Install permission is needed, but Friday could not preserve the retryable candidate state."
+                                            updateStateStore.recordStatus(updateStatus)
+                                            return@launch
+                                        }
                                         updateStateStore.recordProgress("awaiting_approval")
                                         updateStatus = "Android requires Friday's install-source permission before the fallback can continue."
                                         updateInstallPermissionLauncher.launch(native.settingsIntent)
                                     }
                                     is FridayPackageInstaller.Result.Rejected -> {
+                                        updateStateStore.clearPendingHealthCheck(retryableStaged = true)
                                         updateStateStore.recordProgress("staged")
                                         updateStatus = "Native installation was not started: ${native.reason}"
                                         updateStateStore.recordStatus(updateStatus)
