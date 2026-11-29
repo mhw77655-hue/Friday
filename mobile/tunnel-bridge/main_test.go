@@ -41,7 +41,7 @@ func TestValidTunnelConfigRejectsMalformedOrUnboundedInputs(t *testing.T) {
 }
 
 func inspectionSnapshotFixture(revision string, capturedAt int64) []byte {
-	payload := map[string]any{
+	inspection := map[string]any{
 		"schema": "friday-live-inspection-v1",
 		"source_revision": revision,
 		"captured_at_epoch_ms": capturedAt,
@@ -60,10 +60,6 @@ func inspectionSnapshotFixture(revision string, capturedAt int64) []byte {
 		"available_storage_bytes": float64(2048),
 		"event_count": float64(0),
 		"failure_count": float64(0),
-		"update_status": "unknown",
-		"update_target_version_code": float64(-1),
-		"update_progress_percent": float64(-1),
-		"update_failure_code": "none",
 		"turn_stage_counts": map[string]any{"MODEL_REQUEST_STARTED": float64(0)},
 		"turn_route_counts": map[string]any{"CHATGPT": float64(0)},
 		"turn_outcome_counts": map[string]any{"SUCCESS": float64(0)},
@@ -77,6 +73,18 @@ func inspectionSnapshotFixture(revision string, capturedAt int64) []byte {
 			"personal_files_or_memory_included": false,
 			"credentials_or_tokens_included": false,
 			"raw_events_or_failure_messages_included": false,
+		},
+	}
+	payload := map[string]any{
+		"schema": "friday-android-direct-inspection-v1",
+		"captured_at_epoch_ms": capturedAt,
+		"source_revision": revision,
+		"inspection": inspection,
+		"update": map[string]any{
+			"status": "unknown",
+			"target_version_code": float64(-1),
+			"progress_percent": float64(-1),
+			"failure_code": "none",
 		},
 	}
 	encoded, _ := json.Marshal(payload)
@@ -120,12 +128,13 @@ func TestBuildInspectionSnapshotResponseRejectsPrivacyAndIdentityViolations(t *t
 	if _, _, err := buildInspectionSnapshotResponse(valid, strings.Repeat("a", 40), now); err == nil {
 		t.Fatal("snapshot from a different source revision must be rejected")
 	}
-	var privacyViolation map[string]any
-	if err := json.Unmarshal(valid, &privacyViolation); err != nil {
+	var envelope map[string]any
+	if err := json.Unmarshal(valid, &envelope); err != nil {
 		t.Fatal(err)
 	}
-	privacyViolation["privacy"].(map[string]any)["screen_or_notification_content_included"] = true
-	badPrivacy, _ := json.Marshal(privacyViolation)
+	inspection := envelope["inspection"].(map[string]any)
+	inspection["privacy"].(map[string]any)["screen_or_notification_content_included"] = true
+	badPrivacy, _ := json.Marshal(envelope)
 	if _, _, err := buildInspectionSnapshotResponse(badPrivacy, revision, now); err == nil {
 		t.Fatal("snapshot violating the privacy contract must be rejected")
 	}
@@ -146,28 +155,30 @@ func TestInspectionSnapshotRejectsUnboundedUpdaterFields(t *testing.T) {
 	now := time.UnixMilli(1_800_000_000_000)
 	revision := "0123456789abcdef0123456789abcdef01234567"
 	valid := inspectionSnapshotFixture(revision, now.UnixMilli())
-	var payload map[string]any
-	if err := json.Unmarshal(valid, &payload); err != nil {
+	var envelope map[string]any
+	if err := json.Unmarshal(valid, &envelope); err != nil {
 		t.Fatal(err)
 	}
-	payload["update_status"] = "package-manager timed out with private detail"
-	invalidStatus, _ := json.Marshal(payload)
+	update := envelope["update"].(map[string]any)
+	update["status"] = "package-manager timed out with private detail"
+	invalidStatus, _ := json.Marshal(envelope)
 	if _, _, err := buildInspectionSnapshotResponse(invalidStatus, revision, now); err == nil {
 		t.Fatal("free-form updater status must be rejected")
 	}
-	payload["update_status"] = "failed"
-	payload["update_failure_code"] = "private stack trace"
-	invalidFailure, _ := json.Marshal(payload)
+	update["status"] = "failed"
+	update["failure_code"] = "private stack trace"
+	invalidFailure, _ := json.Marshal(envelope)
 	if _, _, err := buildInspectionSnapshotResponse(invalidFailure, revision, now); err == nil {
 		t.Fatal("free-form updater failure code must be rejected")
 	}
-	payload["update_failure_code"] = "package_manager_timeout"
-	payload["update_progress_percent"] = float64(101)
-	invalidProgress, _ := json.Marshal(payload)
+	update["failure_code"] = "package_manager_timeout"
+	update["progress_percent"] = float64(101)
+	invalidProgress, _ := json.Marshal(envelope)
 	if _, _, err := buildInspectionSnapshotResponse(invalidProgress, revision, now); err == nil {
 		t.Fatal("out-of-range updater progress must be rejected")
 	}
 }
+
 
 func TestValidSnapshotPathIsConstrainedToPrivateSnapshotFilename(t *testing.T) {
 	valid := "/data/user/0/ai.friday.assistant/files/friday-tunnel/inspection-snapshot.json"
