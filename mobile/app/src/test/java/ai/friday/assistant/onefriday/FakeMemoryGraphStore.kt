@@ -48,6 +48,30 @@ internal class FakeMemoryGraphStore(private val nowMs: () -> Long = { System.cur
     @Synchronized
     override fun nodeCount(): Long = rows.size.toLong()
 
+    /**
+     * Mirror the production SQLite store's forget contract: expire matching
+     * current rows instead of hard-deleting history. This test fake must not
+     * silently inherit MemoryGraphStore's default no-op implementation.
+     */
+    @Synchronized
+    override fun removeContaining(text: String): Int {
+        val needle = text.trim()
+        if (needle.isEmpty()) return 0
+        val now = nowMs()
+        var expired = 0
+        rows.indices.forEach { index ->
+            val node = rows[index]
+            if (node.validUntil == null &&
+                (node.subject.contains(needle, ignoreCase = true) ||
+                    node.`object`.contains(needle, ignoreCase = true))
+            ) {
+                rows[index] = node.copy(validUntil = now)
+                expired++
+            }
+        }
+        return expired
+    }
+
     @Synchronized
     override fun close() {
         rows.clear()
