@@ -67,7 +67,7 @@ fun TaskInboxScreen(
         )
 
         Text(
-            text = "${tasks.size} pending task(s)",
+            text = "${tasks.size} open task(s)",
             style = FridayType.Body.copy(fontSize = 14.sp),
             modifier = Modifier.padding(bottom = 16.dp)
         )
