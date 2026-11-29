@@ -31,7 +31,9 @@ class FridayUpdateWorker(
         return try {
             var retry = false
             var lastProgressNotificationAt = 0L
+            state.recordProgress("checking")
             when (val result = FridayUpdateClient(applicationContext).checkAndStage { downloadedBytes, totalBytes ->
+                state.recordProgress("downloading", downloadedBytes, totalBytes)
                 val now = System.currentTimeMillis()
                 if (now - lastProgressNotificationAt >= 1_000L ||
                     (totalBytes > 0L && downloadedBytes >= totalBytes)
@@ -51,6 +53,7 @@ class FridayUpdateWorker(
                 }
             }) {
                 is FridayUpdateClient.Result.UpToDate -> {
+                    state.recordProgress("current")
                     if (state.clearStagedUnlessRecoveryRequired()) {
                         state.recordStatus("Friday is up to date (version code ${result.installedVersionCode}).")
                     } else {
@@ -59,6 +62,7 @@ class FridayUpdateWorker(
                     }
                 }
                 is FridayUpdateClient.Result.Staged -> {
+                    state.recordProgress("staged")
                     if (!state.saveStagedUnlessRecoveryRequired(result)) {
                         val retainedPath = state.loadStaged()?.apk?.canonicalPath
                         if (result.apk.canonicalPath != retainedPath) {
@@ -78,6 +82,7 @@ class FridayUpdateWorker(
                             notifyUpdateReady(result.release.versionName)
                         } else {
                             when (val install = FridayShizukuPackageInstaller(applicationContext).install(result) { phase, transferred, total ->
+                                state.recordProgress(phase, transferred, total)
                                 val now = System.currentTimeMillis()
                                 if (now - lastProgressNotificationAt >= 1_000L ||
                                     (phase == "transferring" && total > 0L && transferred >= total)
@@ -97,6 +102,7 @@ class FridayUpdateWorker(
                                 }
                             }) {
                                 is FridayShizukuPackageInstaller.Result.Installed -> {
+                                    state.recordProgress("awaiting_health")
                                     state.recordStatus(
                                         "Friday update installed automatically through Shizuku UID ${install.uid}; post-update version/signer health check is pending process restart."
                                     )
@@ -107,6 +113,7 @@ class FridayUpdateWorker(
                                     )
                                 }
                                 is FridayShizukuPackageInstaller.Result.Unavailable -> {
+                                    state.recordProgress("staged")
                                     state.clearPendingHealthCheck()
                                     state.recordStatus(
                                         "Verified update staged; privileged installer became unavailable and the update remains queued: ${install.reason}"
@@ -114,6 +121,7 @@ class FridayUpdateWorker(
                                     notifyUpdateReady(result.release.versionName)
                                 }
                                 is FridayShizukuPackageInstaller.Result.Rejected -> {
+                                    state.recordProgress("failed")
                                     state.clearPendingHealthCheck()
                                     state.recordStatus("Privileged update rejected; installed Friday remains unchanged: ${install.reason}")
                                     FridayUpdateNotifications.showResult(
@@ -138,6 +146,7 @@ class FridayUpdateWorker(
                     }
                 }
                 is FridayUpdateClient.Result.Rejected -> {
+                    state.recordProgress("failed")
                     state.recordStatus("Update check deferred: ${result.reason}")
                     // No published release yet is an ordinary state. Transport,
                     // server and integrity errors retry with WorkManager backoff.
