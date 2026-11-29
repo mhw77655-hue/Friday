@@ -143,6 +143,7 @@ class VoiceService : Service() {
                 language = language.ifBlank { "en" },
                 preferredProvider = if (!params.referenceAudioPath.isNullOrBlank()) "pocket" else "piper",
                 preferredVoice = if (!params.referenceAudioPath.isNullOrBlank()) "reference" else voiceId.ifBlank { null },
+                fallbackProviders = if (params.referenceAudioPath.isNullOrBlank()) listOf("system") else emptyList(),
                 speechRate = params.speechRate,
                 pitch = params.pitch,
                 pronunciation = params.pronunciationHints
@@ -150,14 +151,46 @@ class VoiceService : Service() {
             val selection = service.selector.select(profile)
             val result = CompletableDeferred<String>()
             // Serialized inference: one synthesis at a time in the habitat.
+            // If a downloadable neural model is absent/unavailable, make one
+            // bounded attempt with Android's already-installed system TTS.
+            // Reference-conditioned voice requests never silently change identity.
             val accepted = scheduler.submit {
-                when (selection) {
+                val primary = when (selection) {
                     is VoiceProviderSelector.Selection.Selected ->
-                        result.complete(runSynthesis(selection.provider, selection.voice?.id, text, language, params, outFile(outPath)))
+                        runSynthesis(selection.provider, selection.voice?.id, text, language, params, outFile(outPath))
                     is VoiceProviderSelector.Selection.Fallback ->
-                        result.complete(runSynthesis(selection.provider, selection.voice?.id, text, language, params, outFile(outPath)))
+                        runSynthesis(selection.provider, selection.voice?.id, text, language, params, outFile(outPath))
                     is VoiceProviderSelector.Selection.Failure ->
-                        result.complete(json(false, error = selection.reason))
+                        json(false, error = selection.reason)
+                }
+                val primaryProviderId = when (selection) {
+                    is VoiceProviderSelector.Selection.Selected -> selection.provider.id
+                    is VoiceProviderSelector.Selection.Fallback -> selection.provider.id
+                    is VoiceProviderSelector.Selection.Failure -> ""
+                }
+                if (!shouldAttemptSystemTtsFallback(primaryProviderId, primary, params.referenceAudioPath)) {
+                    result.complete(primary)
+                } else {
+                    val systemProvider = service.registry.get("system")
+                    if (systemProvider == null) {
+                        result.complete(primary)
+                    } else {
+                        val outputFile = outFile(outPath)
+                        outputFile.delete()
+                        Log.w(TAG, "Primary voice provider $primaryProviderId failed; trying offline system TTS")
+                        val fallback = runSynthesis(systemProvider, null, text, language, params, outputFile)
+                        if (runCatching { JSONObject(fallback).optBoolean("success", false) }.getOrDefault(false)) {
+                            result.complete(fallback)
+                        } else {
+                            val combined = runCatching {
+                                JSONObject(fallback)
+                                    .put("primaryProvider", primaryProviderId)
+                                    .put("primaryError", JSONObject(primary).optString("error", "primary synthesis failed"))
+                                    .toString()
+                            }.getOrDefault(fallback)
+                            result.complete(combined)
+                        }
+                    }
                 }
             }
             if (!accepted) return json(false, error = "voice scheduler closed")
@@ -323,4 +356,14 @@ class VoiceService : Service() {
             .put("error", error ?: JSONObject.NULL)
             .toString()
     }
+}
+
+/** Pure policy: only a failed non-system, non-cloned request may fall back once to Android TTS. */
+internal fun shouldAttemptSystemTtsFallback(
+    primaryProviderId: String,
+    primaryResultJson: String,
+    referenceAudioPath: String?
+): Boolean {
+    if (primaryProviderId.isBlank() || primaryProviderId == "system" || !referenceAudioPath.isNullOrBlank()) return false
+    return !runCatching { org.json.JSONObject(primaryResultJson).optBoolean("success", false) }.getOrDefault(false)
 }
