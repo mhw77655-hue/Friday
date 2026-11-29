@@ -136,7 +136,9 @@ class BuildWorkflowContractTests(unittest.TestCase):
             "friday-build-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}",
         )
         self.assertIn("cancel-in-progress: true", self.workflow)
-        self.assertIn("run.id < currentRunId", self.workflow)
+        # The workflow excludes current/newer and completed runs; the remaining IDs are stale.
+        self.assertIn('if (run.id >= currentRunId || run.status === "completed") return false;', self.workflow)
+        self.assertIn("Number.isSafeInteger(currentRunId)", self.workflow)
         self.assertIn('run.event === "pull_request"', self.workflow)
         self.assertIn("github.rest.actions.cancelWorkflowRun", self.workflow)
         self.assertNotIn("cancel-in-progress: false", self.workflow)
