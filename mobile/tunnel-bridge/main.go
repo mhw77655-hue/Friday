@@ -10,6 +10,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -41,11 +44,12 @@ func validTunnelConfig(tunnelID, apiKey, sourceRevision string) bool {
 }
 
 //export FridayTunnelStart
-func FridayTunnelStart(tunnelIDValue *C.char, apiKeyValue *C.char, sourceRevisionValue *C.char) C.int {
+func FridayTunnelStart(tunnelIDValue *C.char, apiKeyValue *C.char, sourceRevisionValue *C.char, snapshotPathValue *C.char) C.int {
 	tunnelID := strings.TrimSpace(C.GoString(tunnelIDValue))
 	apiKey := strings.TrimSpace(C.GoString(apiKeyValue))
 	sourceRevision := strings.ToLower(strings.TrimSpace(C.GoString(sourceRevisionValue)))
-	if !validTunnelConfig(tunnelID, apiKey, sourceRevision) {
+	snapshotPath := strings.TrimSpace(C.GoString(snapshotPathValue))
+	if !validTunnelConfig(tunnelID, apiKey, sourceRevision) || !filepath.IsAbs(snapshotPath) || len(snapshotPath) > 1024 {
 		return 1
 	}
 
@@ -62,7 +66,7 @@ func FridayTunnelStart(tunnelIDValue *C.char, apiKeyValue *C.char, sourceRevisio
 	atomic.StoreInt32(&tunnelState, 1)
 	stateMu.Unlock()
 
-	go runTunnel(ctx, cancel, done, tunnelID, apiKey, sourceRevision)
+	go runTunnel(ctx, cancel, done, tunnelID, apiKey, sourceRevision, snapshotPath)
 	return 0
 }
 
@@ -109,6 +113,7 @@ func runTunnel(
 	tunnelID string,
 	apiKey string,
 	sourceRevision string,
+	snapshotPath string,
 ) {
 	var client *tunnelclient.Client
 	var stopServer context.CancelFunc
@@ -146,6 +151,53 @@ func runTunnel(
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{&mcp.TextContent{Text: text}},
 		}, map[string]string{"source_revision": sourceRevision}, nil
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "friday_inspection_snapshot",
+		Description: "Read Friday's current privacy-minimised Android operational snapshot. Includes only app/build identity, coarse subsystem readiness, resource availability and closed-enum lifecycle diagnostics. Never includes conversations, transcripts, screen content, personal files, memory or credentials.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, _ map[string]any) (*mcp.CallToolResult, map[string]string, error) {
+		payload, err := os.ReadFile(snapshotPath)
+		if err != nil {
+			return nil, nil, fmt.Errorf("Friday inspection snapshot unavailable: %w", err)
+		}
+		if len(payload) == 0 || len(payload) > 64*1024 {
+			return nil, nil, errors.New("Friday inspection snapshot is empty or exceeds the 64 KiB limit")
+		}
+		var snapshot map[string]any
+		if err := json.Unmarshal(payload, &snapshot); err != nil {
+			return nil, nil, errors.New("Friday inspection snapshot is not valid JSON")
+		}
+		if snapshot["schema"] != "friday-live-inspection-v1" ||
+			snapshot["source_revision"] != sourceRevision {
+			return nil, nil, errors.New("Friday inspection snapshot schema or source revision does not match this running build")
+		}
+		privacy, ok := snapshot["privacy"].(map[string]any)
+		if !ok || privacy["conversation_content_included"] != false ||
+			privacy["transcripts_or_audio_included"] != false ||
+			privacy["credentials_or_tokens_included"] != false {
+			return nil, nil, errors.New("Friday inspection snapshot failed its privacy contract")
+		}
+		capturedAt, ok := snapshot["captured_at_epoch_ms"].(float64)
+		if !ok || capturedAt <= 0 {
+			return nil, nil, errors.New("Friday inspection snapshot has no valid capture timestamp")
+		}
+		age := time.Now().UnixMilli() - int64(capturedAt)
+		if age < -60_000 {
+			return nil, nil, errors.New("Friday inspection snapshot timestamp is in the future")
+		}
+		snapshot["bridge_snapshot_age_ms"] = max(int64(0), age)
+		snapshot["bridge_snapshot_freshness"] = "fresh"
+		if age > 60_000 {
+			snapshot["bridge_snapshot_freshness"] = "stale"
+		}
+		encoded, err := json.Marshal(snapshot)
+		if err != nil {
+			return nil, nil, errors.New("Friday inspection snapshot could not be encoded")
+		}
+		return &mcp.CallToolResult{
+			Content: []mcp.Content{&mcp.TextContent{Text: string(encoded)}},
+		}, map[string]string{"snapshot_freshness": snapshot["bridge_snapshot_freshness"].(string)}, nil
 	})
 
 	serverTransport, clientTransport := mcp.NewInMemoryTransports()
