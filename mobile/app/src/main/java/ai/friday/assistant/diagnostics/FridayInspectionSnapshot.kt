@@ -31,6 +31,10 @@ data class FridayInspectionSnapshot(
     val availableStorageBytes: Long,
     val eventCount: Int,
     val failureCount: Int,
+    val updateStatus: String = "unknown",
+    val updateTargetVersionCode: Long = -1L,
+    val updateProgressPercent: Int = -1,
+    val updateFailureCode: String = "none",
     val turnStageCounts: Map<String, Int> = emptyMap(),
     val turnRouteCounts: Map<String, Int> = emptyMap(),
     val turnOutcomeCounts: Map<String, Int> = emptyMap(),
@@ -56,6 +60,10 @@ data class FridayInspectionSnapshot(
         .put("available_storage_bytes", availableStorageBytes)
         .put("event_count", eventCount)
         .put("failure_count", failureCount)
+        .put("update_status", updateStatus)
+        .put("update_target_version_code", updateTargetVersionCode)
+        .put("update_progress_percent", updateProgressPercent)
+        .put("update_failure_code", updateFailureCode)
         .put("turn_stage_counts", closedCounts(TurnDiagnosticJournal.Stage.values().map { it.name }, turnStageCounts))
         .put("turn_route_counts", closedCounts(TurnDiagnosticJournal.Route.values().map { it.name }, turnRouteCounts))
         .put("turn_outcome_counts", closedCounts(TurnDiagnosticJournal.Outcome.values().map { it.name }, turnOutcomeCounts))
