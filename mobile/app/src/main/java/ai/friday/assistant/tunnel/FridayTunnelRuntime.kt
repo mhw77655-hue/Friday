@@ -154,6 +154,9 @@ object FridayTunnelRuntime {
             previousTaskBridge?.join()
             nativeStopJob?.join()
         }
+        if (TunnelNative.isAvailable() && runCatching { TunnelNative.nativeStatus() }.getOrDefault(-1) != 0) {
+            throw IllegalStateException("The native tunnel did not confirm shutdown; encrypted credentials were retained.")
+        }
         FridayTunnelCredentialStore(context.applicationContext).clear()
     }
 
