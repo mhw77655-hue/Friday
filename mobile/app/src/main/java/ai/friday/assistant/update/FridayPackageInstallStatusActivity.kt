@@ -93,8 +93,10 @@ class FridayPackageInstallStatusActivity : Activity() {
  * can then be staged without overwriting that evidence.
  */
 internal fun completeNativeInstallVerification(state: FridayUpdateStateStore): String {
-    val staged = state.loadStaged()
-        ?: return "Android reported installation success, but Friday could not recover the staged release identity for the post-update health check."
+    val staged = state.loadStaged() ?: return state.lastStatus().takeIf {
+        it.startsWith("Post-update health check passed:") ||
+            it.startsWith("Post-update health check failed:")
+    } ?: "Android reported installation success, but Friday could not recover the staged release identity for the post-update health check."
 
     if (!state.ensurePendingHealthCheck(staged.release)) {
         return "Post-update health check blocked: the pending marker could not be committed. The staged APK is retained for recovery."
