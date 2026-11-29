@@ -254,6 +254,12 @@ internal object FridayTunnelTaskBridge {
             val destination = File(directory, "$taskId.json")
             val bytes = json.toString().toByteArray(Charsets.UTF_8)
             require(bytes.isNotEmpty() && bytes.size <= MAX_STATUS_BYTES)
+            check(destination.canonicalPath == destination.absolutePath) {
+                "Task status destination must not be a symbolic link."
+            }
+            check(!destination.exists() || destination.isFile) {
+                "Task status destination is not a regular file."
+            }
             if (destination.isFile && destination.length() == bytes.size.toLong() &&
                 destination.readBytes().contentEquals(bytes)
             ) {
