@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import org.json.JSONArray
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ai.friday.assistant.FridayEngine
 import ai.friday.assistant.inbox.InboxTask
@@ -93,7 +94,13 @@ private fun ExternalProposalReviewCard(task: InboxTask, taskInbox: LocalTaskInbo
     var busy by remember(task.id) { mutableStateOf(false) }
     var resultMessage by remember(task.id) { mutableStateOf("") }
     val instructions = task.arguments["instructions"] as? String
-    val criteria = task.arguments["acceptance_criteria"] as? List<*>
+    val criteria = when (val value = task.arguments["acceptance_criteria"]) {
+        is List<*> -> value.filterIsInstance<String>()
+        is JSONArray -> (0 until value.length()).mapNotNull { index ->
+            value.optString(index).takeIf { it.isNotBlank() }
+        }
+        else -> emptyList()
+    }
     val revision = task.arguments["source_revision"] as? String
     Column(
         modifier = Modifier
@@ -110,7 +117,7 @@ private fun ExternalProposalReviewCard(task: InboxTask, taskInbox: LocalTaskInbo
         instructions?.takeIf { it.isNotBlank() }?.let {
             Text(it, style = FridayType.Label, color = FridayColors.TextPrimary)
         }
-        criteria?.filterIsInstance<String>()?.forEach { criterion ->
+        criteria.forEach { criterion ->
             Text("• $criterion", style = FridayType.Label, color = FridayColors.TextSecondary)
         }
         revision?.let {
