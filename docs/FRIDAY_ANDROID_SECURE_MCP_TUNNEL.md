@@ -57,3 +57,35 @@ The exact-head workflow #46256432491 passed host Go unit tests, CGO-enabled Andr
 ## Current limitation
 
 This PR is a native build feasibility spike. It does not change Friday's installed APK, configure a Platform tunnel, replace the existing Railway service, or claim a direct live connection. The phone is currently disconnected, so physical acceptance cannot be performed yet.
+
+
+## Direct inspection integration in progress (2026-11-29)
+
+The Android tunnel prototype has advanced beyond JNI feasibility on this branch:
+
+- The Go MCP server now exposes `friday_inspection_snapshot` alongside `friday_bridge_health`.
+- The snapshot tool reads only the app-private file written by `FridayTunnelSnapshotStore`; it validates schema, exact packaged source revision, all privacy-exclusion flags, timestamp and a 64 KiB bound before returning data.
+- The direct-tunnel envelope keeps the existing Railway relay's `friday-live-inspection-v1` schema unchanged and adds a separate strict updater summary: closed status, staged version code, progress percentage when available, and a classified failure code (for example `package_manager_timeout`). Raw updater messages and exception text never cross the tunnel.
+- It labels snapshot freshness (fresh/stale) and age. It rejects mismatched builds, malformed payloads, privacy-contract violations and future timestamps.
+- Friday refreshes the strict existing `FridayInspectionSnapshotProvider` projection every 15 seconds while the owner-enabled tunnel is running. The snapshot file is under app-private internal storage and is atomically replaced.
+- The Platform runtime API key and tunnel ID are stored together as AES-GCM ciphertext under a non-exportable Android Keystore key. The direct tunnel has a separate explicit owner enable switch and is OFF by default.
+- The tunnel is started/stopped with Friday's foreground runtime and app foreground lifecycle. It does not start merely because credentials are saved or because the APK is installed.
+- The signed release workflow is being updated to build and bundle the Android native bridge for arm64 and x86_64. The default debug build remains without the large native library unless `-PfridayTunnelBridge=true` is supplied.
+
+### One-time OpenAI account setup still required
+
+OpenAI's current Secure MCP Tunnel guide requires a Platform `tunnel_id` and a runtime API key with Tunnels Read + Use. A tunnel manager creates/associates the tunnel with the Platform organization and ChatGPT workspace. In ChatGPT, the custom MCP app must be created with **Connection: Tunnel**, the same tunnel selected, and the app installed/refreshed so its frozen tool catalogue includes the Android-hosted tools.
+
+Official setup: https://developers.openai.com/api/docs/guides/secure-mcp-tunnels
+
+The runtime key is not the ChatGPT plan OAuth credential. Friday cannot manufacture this Platform credential from the ChatGPT plan seat. The owner must provision the Platform tunnel and runtime key once, then enter them into Friday's secure settings fields. Do not paste the key into GitHub, issue comments, chat, build arguments or logs.
+
+### Still not accepted
+
+- Exact-head CI for this integration branch.
+- Signed production release containing the bridge.
+- Physical Android arm64 tunnel connection and reconnect/background tests.
+- Owner's Platform tunnel/key setup and ChatGPT custom app connection.
+- A successful `friday_inspection_snapshot` call from this ChatGPT session.
+
+Until all gates pass, this is an implementation candidate, not a live direct connection. The existing Railway/Supabase relay remains unchanged as a separate optional transport and rollback path.

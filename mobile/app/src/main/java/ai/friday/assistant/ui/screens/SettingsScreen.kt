@@ -138,6 +138,7 @@ fun SettingsScreen() {
     var anthropicTesting by remember { mutableStateOf(false) }
     var anthropicExpanded by remember { mutableStateOf(true) }
     var updatesExpanded by remember { mutableStateOf(false) }
+    var directTunnelExpanded by remember { mutableStateOf(false) }
     var chatGptExpanded by remember { mutableStateOf(true) }
     var personalExpanded by remember { mutableStateOf(false) }
     var deviceExpanded by remember { mutableStateOf(false) }
@@ -547,6 +548,14 @@ fun SettingsScreen() {
         }
         Text(text = updateStatus, style = FridayType.Technical, modifier = Modifier.padding(bottom = 16.dp))
 
+        }
+        SettingsGroup(
+            "Direct ChatGPT inspection tunnel",
+            "Android-hosted · OpenAI Secure MCP Tunnel",
+            directTunnelExpanded,
+            { directTunnelExpanded = !directTunnelExpanded }
+        ) {
+            FridayDirectTunnelSettingsSection(context)
         }
         SettingsGroup("ChatGPT connection", when {
             chatGptConnected -> "Plan use enabled · " + chatGptAccountLabel

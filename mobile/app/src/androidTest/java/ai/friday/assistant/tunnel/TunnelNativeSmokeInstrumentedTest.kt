@@ -1,6 +1,9 @@
 package ai.friday.assistant.tunnel
 
 import ai.friday.assistant.BuildConfig
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import org.json.JSONObject
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -10,6 +13,83 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class TunnelNativeSmokeInstrumentedTest {
+    @Test
+    fun inspectionSnapshotIsPrivateAtomicAndSourceBound() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val file = FridayTunnelSnapshotStore.refresh(context)
+        assertTrue(file.isFile)
+        assertTrue(file.length() in 1L..(64L * 1024L))
+        val snapshot = JSONObject(file.readText())
+        assertEquals(FridayTunnelSnapshotStore.DIRECT_SCHEMA, snapshot.getString("schema"))
+        assertEquals(BuildConfig.SOURCE_REVISION.lowercase(), snapshot.getString("source_revision"))
+        val inspection = snapshot.getJSONObject("inspection")
+        assertEquals("friday-live-inspection-v1", inspection.getString("schema"))
+        val update = snapshot.getJSONObject("update")
+        assertTrue(update.getString("status") in setOf("checking", "downloading", "current", "staged", "transferring", "installing", "awaiting_approval", "awaiting_health", "healthy", "failed", "unknown"))
+        assertTrue(update.getInt("progress_percent") in -1..100)
+        val privacy = inspection.getJSONObject("privacy")
+        assertEquals(false, privacy.getBoolean("conversation_content_included"))
+        assertEquals(false, privacy.getBoolean("transcripts_or_audio_included"))
+        assertEquals(false, privacy.getBoolean("screen_or_notification_content_included"))
+        assertEquals(false, privacy.getBoolean("personal_files_or_memory_included"))
+        assertEquals(false, privacy.getBoolean("credentials_or_tokens_included"))
+        assertEquals(false, privacy.getBoolean("raw_events_or_failure_messages_included"))
+    }
+
+    @Test
+    fun inspectionSnapshotIncludesPersistedUpdaterPhaseAndByteProgress() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val updateStore = ai.friday.assistant.update.FridayUpdateStateStore(context)
+        updateStore.clearProgress()
+        try {
+            updateStore.recordProgress("downloading", completedBytes = 40L, totalBytes = 100L)
+            val snapshot = JSONObject(FridayTunnelSnapshotStore.refresh(context).readText())
+            val update = snapshot.getJSONObject("update")
+            assertEquals("downloading", update.getString("status"))
+            assertEquals(40, update.getInt("progress_percent"))
+        } finally {
+            updateStore.clearProgress()
+        }
+    }
+
+    @Test
+    fun tunnelRuntimeCredentialIsEncryptedAndCanBeRevoked() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = FridayTunnelCredentialStore(context)
+        store.clear()
+        val tunnelId = "tunnel_0123456789abcdef0123456789abcdef"
+        val key = "sk-test-placeholder-runtime-key-012345"
+        store.save(tunnelId, key)
+        assertTrue("Saving credentials must never implicitly enable the tunnel.", !store.isEnabled())
+
+        val preferences = context.getSharedPreferences("friday_openai_tunnel_secure", Context.MODE_PRIVATE)
+        val ciphertext = preferences.getString("credentials_ciphertext", null).orEmpty()
+        assertTrue(ciphertext.isNotBlank())
+        assertTrue("The runtime key must never be stored as plaintext.", !ciphertext.contains(key))
+        assertEquals(FridayTunnelCredentialStore.Credentials(tunnelId, key), store.read())
+        assertTrue(store.setEnabled(true))
+        assertTrue(store.isEnabled())
+
+        store.clear()
+        assertEquals(null, store.read())
+        assertTrue(!store.isEnabled())
+    }
+
+    @Test
+    fun nativeStartJniAcceptsSnapshotPathAndRejectsInvalidCredentialWithoutStarting() {
+        assumeTrue("Only run when the disposable tunnel bridge is packaged", BuildConfig.FRIDAY_TUNNEL_BRIDGE_ENABLED)
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val snapshot = FridayTunnelSnapshotStore.refresh(context)
+        val result = TunnelNative.nativeStart(
+            "tunnel_0123456789abcdef0123456789abcdef",
+            "short",
+            BuildConfig.SOURCE_REVISION.lowercase(),
+            snapshot.absolutePath
+        )
+        assertEquals(1, result)
+        assertEquals(0, TunnelNative.nativeStatus())
+    }
+
     @Test
     fun nativeLibraryLoadsAndExposesSafeStoppedState() {
         assumeTrue("Only run when the disposable tunnel bridge is packaged", BuildConfig.FRIDAY_TUNNEL_BRIDGE_ENABLED)

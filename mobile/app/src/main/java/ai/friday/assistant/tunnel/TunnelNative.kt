@@ -11,15 +11,18 @@ import androidx.annotation.Keep
  */
 @Keep
 object TunnelNative {
-    init {
+    private val libraryLoaded: Boolean = runCatching {
         System.loadLibrary("fridaytunnel")
-    }
+    }.isSuccess
+
+    fun isAvailable(): Boolean = libraryLoaded
 
     /** Returns 0 when start is accepted, 1 for invalid configuration, 2 if already active. */
     external fun nativeStart(
         tunnelId: String,
         apiKey: String,
-        sourceRevision: String
+        sourceRevision: String,
+        snapshotPath: String
     ): Int
 
     /** 0 stopped, 1 starting, 2 ready, -1 failed. */

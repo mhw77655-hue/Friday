@@ -1,0 +1,151 @@
+package ai.friday.assistant.ui.screens
+
+import android.content.Context
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import ai.friday.assistant.tunnel.FridayTunnelCredentialStore
+import ai.friday.assistant.tunnel.FridayTunnelRuntime
+import ai.friday.assistant.ui.theme.FridayColors
+import ai.friday.assistant.ui.theme.FridayType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+
+@Composable
+internal fun FridayDirectTunnelSettingsSection(context: Context) {
+    val app = context.applicationContext
+    val store = remember(app) { FridayTunnelCredentialStore(app) }
+    val scope = rememberCoroutineScope()
+    var tunnelId by remember { mutableStateOf("") }
+    var runtimeKey by remember { mutableStateOf("") }
+    var configured by remember { mutableStateOf(store.read() != null) }
+    var enabled by remember { mutableStateOf(store.isEnabled()) }
+    var status by remember { mutableStateOf(FridayTunnelRuntime.status(app)) }
+    var busy by remember { mutableStateOf(false) }
+
+    LaunchedEffect(enabled, configured) {
+        while (enabled && configured) {
+            status = FridayTunnelRuntime.status(app)
+            delay(1_000L)
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            "This is the direct Android-hosted ChatGPT inspection path. Friday runs its own private MCP server and opens an outbound OpenAI Secure MCP Tunnel. ChatGPT can request the allowlisted operational snapshot directly from the app; Railway and Supabase are not in this transport path.",
+            style = FridayType.Label,
+            color = FridayColors.TextPrimary
+        )
+        Text(
+            "The tunnel requires an OpenAI Platform tunnel ID and a restricted runtime API key with Tunnels Read + Use permission. The tunnel must also be associated with the ChatGPT workspace where you install the custom MCP app. Friday encrypts the key with Android Keystore. It is never stored in plaintext, included in the APK, logged, or sent to GitHub. The tunnel remains OFF until you explicitly enable it. It stays reachable while Friday is open; continuous background reachability also requires Friday's existing Keep Friday alive runtime to be enabled.",
+            style = FridayType.Label,
+            color = FridayColors.TextPrimary
+        )
+        if (!configured) {
+            OutlinedTextField(
+                value = tunnelId,
+                onValueChange = { tunnelId = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("OpenAI Platform tunnel ID") },
+                singleLine = true
+            )
+            OutlinedTextField(
+                value = runtimeKey,
+                onValueChange = { runtimeKey = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("OpenAI runtime API key") },
+                visualTransformation = PasswordVisualTransformation(),
+                singleLine = true
+            )
+            Button(
+                onClick = {
+                    busy = true
+                    scope.launch {
+                        val result = runCatching {
+                            withContext(Dispatchers.IO) { store.save(tunnelId, runtimeKey) }
+                        }
+                        status = result.fold(
+                            onSuccess = {
+                                runtimeKey = ""
+                                configured = true
+                                "configured_disabled"
+                            },
+                            onFailure = { failure ->
+                                failure.message ?: "Could not save tunnel credentials."
+                            }
+                        )
+                        busy = false
+                    }
+                },
+                enabled = !busy && tunnelId.isNotBlank() && runtimeKey.isNotBlank(),
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (busy) "Saving securely…" else "Save encrypted tunnel credentials") }
+        } else {
+            Text("OpenAI tunnel credentials are configured and encrypted on this device.", style = FridayType.Label)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Enable direct ChatGPT inspection", style = FridayType.Body)
+                    Text("Owner-controlled · outbound-only · read-only snapshot", style = FridayType.Label)
+                }
+                Switch(
+                    checked = enabled,
+                    onCheckedChange = { next ->
+                        busy = true
+                        scope.launch {
+                            val allowed = withContext(Dispatchers.IO) { store.setEnabled(next) }
+                            enabled = allowed
+                            if (enabled) {
+                                status = "starting"
+                                FridayTunnelRuntime.start(app)
+                            } else {
+                                FridayTunnelRuntime.stop()
+                                status = "disabled"
+                            }
+                            busy = false
+                        }
+                    }
+                )
+            }
+            Button(
+                onClick = {
+                    busy = true
+                    scope.launch {
+                        FridayTunnelRuntime.stop()
+                        withContext(Dispatchers.IO) { store.clear() }
+                        configured = false
+                        enabled = false
+                        tunnelId = ""
+                        runtimeKey = ""
+                        status = "credentials_removed"
+                        busy = false
+                    }
+                },
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Remove direct tunnel credentials") }
+        }
+        Text("Direct tunnel status: $status", style = FridayType.Technical, color = FridayColors.CoreIdle)
+    }
+}

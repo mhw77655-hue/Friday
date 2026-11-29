@@ -1,0 +1,136 @@
+package ai.friday.assistant.tunnel
+
+import android.content.Context
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import java.io.File
+
+/** Owns the embedded OpenAI tunnel lifecycle and keeps its read-only snapshot fresh. */
+object FridayTunnelRuntime {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @Volatile private var supervisor: Job? = null
+    @Volatile private var activeStore: FridayTunnelCredentialStore? = null
+    @Volatile private var nativeStopJob: Job? = null
+
+    fun isEnabled(context: Context): Boolean =
+        FridayTunnelCredentialStore(context).isEnabled()
+
+    fun status(context: Context): String {
+        val store = FridayTunnelCredentialStore(context)
+        if (!store.isEnabled()) return store.status()
+        if (!TunnelNative.isAvailable()) return "native_library_unavailable"
+        return when (runCatching { TunnelNative.nativeStatus() }.getOrDefault(-1)) {
+            2 -> "ready"
+            1 -> "starting"
+            -1 -> "failed"
+            else -> store.status()
+        }
+    }
+
+    @Synchronized
+    fun start(context: Context) {
+        val app = context.applicationContext
+        val store = FridayTunnelCredentialStore(app)
+        if (!store.isEnabled() || supervisor?.isActive == true) return
+        activeStore = store
+        val pendingStop = nativeStopJob
+        supervisor = scope.launch {
+            // Serialize a quick foreground/background transition: never start a
+            // second native client while the previous one is still shutting down.
+            pendingStop?.join()
+            if (TunnelNative.isAvailable() && TunnelNative.nativeStatus() != 0) {
+                store.setStatus("failed")
+                return@launch
+            }
+            if (!TunnelNative.isAvailable()) {
+                store.setStatus("native_library_unavailable")
+                return@launch
+            }
+            var retryDelayMs = 2_000L
+            while (isActive && store.isEnabled()) {
+                val credentials = store.read()
+                if (credentials == null) {
+                    store.setStatus("credentials_removed")
+                    break
+                }
+                try {
+                    val snapshotFile: File = FridayTunnelSnapshotStore.refresh(app)
+                    val result = TunnelNative.nativeStart(
+                        credentials.tunnelId,
+                        credentials.apiKey,
+                        ai.friday.assistant.BuildConfig.SOURCE_REVISION.lowercase(),
+                        snapshotFile.absolutePath
+                    )
+                    if (result != 0 && result != 2) {
+                        store.setStatus("failed")
+                        delay(retryDelayMs)
+                        retryDelayMs = (retryDelayMs * 2).coerceAtMost(30_000L)
+                        continue
+                    }
+                    store.setStatus("starting")
+                    while (isActive && store.isEnabled()) {
+                        when (TunnelNative.nativeStatus()) {
+                            2 -> {
+                                store.setStatus("ready")
+                                runCatching { FridayTunnelSnapshotStore.refresh(app) }
+                                retryDelayMs = 2_000L
+                                delay(SNAPSHOT_REFRESH_MS)
+                            }
+                            1 -> {
+                                store.setStatus("starting")
+                                delay(500L)
+                            }
+                            -1 -> {
+                                store.setStatus("failed")
+                                runCatching { TunnelNative.nativeLastError() }
+                                break
+                            }
+                            else -> break
+                        }
+                    }
+                    if (isActive && store.isEnabled()) {
+                        runCatching { TunnelNative.nativeStop() }
+                        delay(retryDelayMs)
+                        retryDelayMs = (retryDelayMs * 2).coerceAtMost(30_000L)
+                    }
+                } catch (_: Exception) {
+                    store.setStatus("failed")
+                    runCatching { TunnelNative.nativeStop() }
+                    delay(retryDelayMs)
+                    retryDelayMs = (retryDelayMs * 2).coerceAtMost(30_000L)
+                }
+            }
+        }
+    }
+
+    @Synchronized
+    fun stop() {
+        supervisor?.cancel()
+        supervisor = null
+        activeStore?.setStatus(if (activeStore?.isEnabled() == true) "paused" else "disabled")
+        if (nativeStopJob?.isActive != true && TunnelNative.isAvailable()) {
+            val store = activeStore
+            nativeStopJob = scope.launch {
+                val result = runCatching { TunnelNative.nativeStop() }.getOrDefault(1)
+                if (result != 0 || TunnelNative.nativeStatus() != 0) {
+                    // Do not silently restart over a native client that failed
+                    // to stop; this could retain an old credential in memory.
+                    store?.setStatus("failed")
+                }
+            }
+        }
+    }
+
+    fun clearCredentials(context: Context) {
+        FridayTunnelCredentialStore(context).clear()
+        stop()
+    }
+
+    private const val SNAPSHOT_REFRESH_MS = 15_000L
+}
