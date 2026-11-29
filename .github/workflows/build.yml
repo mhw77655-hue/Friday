@@ -35,7 +35,8 @@ concurrency:
   # One group per PR or branch: a newer commit supersedes the stale validation
   # for that same PR/branch instead of allowing every push to queue a full build.
   # PRs remain isolated from main and from one another.
-  group: friday-build-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  # v2 separates new validation from any pre-v2 run left in a stuck server-side state.
+  group: friday-build-v2-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions: {}
