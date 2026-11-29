@@ -31,10 +31,9 @@ class FridayUpdateStateStore(context: Context) {
      */
     fun saveStagedUnlessRecoveryRequired(staged: FridayUpdateClient.Result.Staged): Boolean {
         val pendingStatus = verifyPendingHealthCheck()
-        if (pendingStatus?.startsWith("Post-update health check failed:") == true &&
-            hasPendingHealthCheck()
-        ) {
-            // Could not durably preserve the failed marker; do not overwrite anything.
+        if (hasPendingHealthCheck()) {
+            // A pending or deferred install outcome must be resolved before
+            // replacing the candidate whose identity the marker references.
             return false
         }
         val failedArtifacts = loadFailedArtifacts()
@@ -108,6 +107,7 @@ class FridayUpdateStateStore(context: Context) {
             loadFailedArtifacts().maxOfOrNull { it.release.versionCode } ?: -1L
         )
         if (hasFailedRecoveryEvidence() && highestFailedVersion <= 0L) return false
+        if (hasPendingHealthCheck()) return false
         if (highestFailedVersion > 0L && release.versionCode <= highestFailedVersion) return false
         return prefs.edit()
             .putLong(KEY_PENDING_VERSION_CODE, release.versionCode)
@@ -297,9 +297,7 @@ class FridayUpdateStateStore(context: Context) {
      */
     fun clearStagedUnlessRecoveryRequired(): Boolean {
         val pendingStatus = verifyPendingHealthCheck()
-        if (pendingStatus?.startsWith("Post-update health check failed:") == true &&
-            hasPendingHealthCheck()
-        ) return false
+        if (hasPendingHealthCheck()) return false
         if (hasFailedRecoveryEvidence()) return false
         clearStaged()
         return true
