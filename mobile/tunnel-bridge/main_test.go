@@ -252,6 +252,14 @@ func TestParseTaskProposalBindsIdentityRevisionAndExpiry(t *testing.T) {
 	if proposal.TaskID != valid["task_id"] || proposal.SourceRevision != revision {
 		t.Fatalf("proposal identity was not preserved: %+v", proposal)
 	}
+	serverStamped := validTaskProposalArguments(now, revision)
+	delete(serverStamped, "created_at_epoch_ms")
+	delete(serverStamped, "expires_at_epoch_ms")
+	stamped, err := parseTaskProposal(serverStamped, revision, now)
+	if err != nil || stamped.CreatedAtEpochMs != now.UnixMilli() ||
+		stamped.ExpiresAtEpochMs != now.Add(time.Hour).UnixMilli() {
+		t.Fatalf("missing delivery timestamps should be assigned by Friday: proposal=%+v err=%v", stamped, err)
+	}
 	cases := []struct {
 		name string
 		mutate func(map[string]any)
