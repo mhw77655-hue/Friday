@@ -144,6 +144,28 @@ jobs:
             "ndk;27.3.13750724" \
             "cmake;3.22.1"
 
+      - name: Set up Go for the embedded Android tunnel
+        if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true'
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.4"
+          cache: true
+          cache-dependency-path: mobile/tunnel-bridge/go.sum
+
+      - name: Build the Android tunnel client for both supported ABIs
+        if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true'
+        working-directory: mobile/tunnel-bridge
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.3.13750724
+        run: bash build-android.sh
+
+      - name: Stage embedded tunnel libraries into the signed release
+        if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p mobile/app/src/main/jniLibs
+          cp -a mobile/tunnel-bridge/build/jniLibs/. mobile/app/src/main/jniLibs/
+
       - name: Check whether Android product code changed since last release
         if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true'
         id: changes
@@ -202,7 +224,8 @@ jobs:
           echo "FRIDAY_VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
           ./gradlew :mobile:app:assembleRelease \
             -PfridayVersionCode="$VERSION_CODE" \
-            -PfridayVersionName="$VERSION_NAME"
+            -PfridayVersionName="$VERSION_NAME" \\
+            -PfridayTunnelBridge=true
 
       - name: Verify APK signature and produce release metadata
         if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true'
