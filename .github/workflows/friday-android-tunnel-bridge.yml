@@ -98,7 +98,7 @@ jobs:
           mkdir -p mobile/app/src/main/jniLibs
           cp -a mobile/tunnel-bridge/build/jniLibs/. mobile/app/src/main/jniLibs/
           chmod +x gradlew
-          ./gradlew :mobile:app:assembleDebug :mobile:app:assembleDebugAndroidTest
+          ./gradlew :mobile:app:assembleDebug :mobile:app:assembleDebugAndroidTest -PfridayTunnelBridge=true
 
       - name: Enable KVM acceleration
         run: |
