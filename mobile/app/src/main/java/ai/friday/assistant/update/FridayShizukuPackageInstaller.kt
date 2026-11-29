@@ -119,18 +119,6 @@ class FridayShizukuPackageInstaller(context: Context) {
     }
 
 
-internal fun classifyShizukuCommitResult(
-    result: String?,
-    uid: Int
-): FridayShizukuPackageInstaller.Result = when {
-    result == null -> FridayShizukuPackageInstaller.Result.Ambiguous(
-        "Shizuku disconnected after the install request. Friday must verify the installed package before retrying."
-    )
-    result.startsWith("status=installed;") && result.contains("package=ai.friday.assistant") ->
-        FridayShizukuPackageInstaller.Result.Installed(uid, result.take(700))
-    else -> FridayShizukuPackageInstaller.Result.Rejected(result.take(700))
-}
-
     private fun sha256(file: java.io.File): String {
         val digest = MessageDigest.getInstance("SHA-256")
         FileInputStream(file).buffered().use { input ->
@@ -148,3 +136,16 @@ internal fun classifyShizukuCommitResult(
         const val CHUNK_BYTES = 128 * 1024
     }
 }
+
+internal fun classifyShizukuCommitResult(
+    result: String?,
+    uid: Int
+): FridayShizukuPackageInstaller.Result = when {
+    result == null -> FridayShizukuPackageInstaller.Result.Ambiguous(
+        "Shizuku disconnected after the install request. Friday must verify the installed package before retrying."
+    )
+    result.startsWith("status=installed;") && result.contains("package=ai.friday.assistant") ->
+        FridayShizukuPackageInstaller.Result.Installed(uid, result.take(700))
+    else -> FridayShizukuPackageInstaller.Result.Rejected(result.take(700))
+}
+
