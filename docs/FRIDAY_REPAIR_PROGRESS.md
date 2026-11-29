@@ -1080,3 +1080,33 @@ Evidence boundary: the phone is not treated as newly inspected or updated. CI/em
 4. Extend per-app diagnosis beyond PSS only where Android exposes trustworthy evidence; report unavailable CPU/battery/background metrics explicitly.
 5. In parallel, continue minimum-individual proof: production text turn, persisted conversation after process restart, STT final transcript, TTS synthesis and audible playback. Emulator success is not physical-device acceptance.
 6. After each working capability is demonstrated, accelerate quality and breadth rather than delaying delivery for nonessential polish.
+
+
+## 31. 2026-11-29 — direct ChatGPT path verified; collaboration and interface repair running in parallel
+
+### Direct app-to-ChatGPT connection: source findings
+- Verified `ChatGPTPlanAuth` implements Sign in with ChatGPT OAuth/PKCE, secure credential persistence/refresh, and a separate explicit plan-use scope.
+- Verified `ChatGPTTaskWorker` calls the OpenAI Responses API directly from Android at `https://api.openai.com/v1/responses`; this model-inference path does not pass through Railway or GitHub.
+- Verified the task worker sends bounded task projections, requires a digest-bound one-shot approval, sets `store=false`, streams results into an encrypted Android Keystore-backed local journal, and blocks automatic duplicate requests after ambiguous interruption.
+- Verified production call sites in `ObjectiveCloudDecompositionWorker` and `ObjectiveBuilderCandidateExecutor.generateCloudCandidate`. Settings exposes SIWC sign-in, a real Responses API test, and separate background Builder consent.
+- Important boundary: this is a direct Friday-app-to-OpenAI model/task channel, not a connection to the active ChatGPT product conversation. It cannot inherit this assistant session's identity or context, and it does not give ChatGPT direct phone control. Do not claim those capabilities.
+- Updated issue #186 with the source findings and remaining UI/observability work.
+
+### Interface defects confirmed and repair submitted
+- `CapabilityRow` accepted an `onTap` callback but never invoked it. It now becomes clickable when a callback is provided and has a minimum 48dp touch target.
+- Bottom navigation now exposes selected tab semantics to accessibility services and has a minimum 48dp touch target.
+- Conversation composer drafts now survive recreation via `rememberSaveable`; submitted text is the trimmed text that was validated.
+- Added Compose instrumentation coverage proving `CapabilityRow` invokes its callback.
+- PR #222: https://github.com/mhw77655-hue/Friday/pull/222
+- Exact-head validation run #46219992740: https://github.com/mhw77655-hue/Friday/actions/runs/46219992740 — queued/in progress at log update; no green result claimed.
+- This is a targeted interaction reliability pass, not completion of the full visual overhaul in issue #187. Route-by-route screenshots and broader touch/navigation tests remain.
+
+### Concurrent approval integrity work
+- PR #221: https://github.com/mhw77655-hue/Friday/pull/221 — atomic decision/expiry protection and regression tests.
+- Exact-head validation run #46219473237: https://github.com/mhw77655-hue/Friday/actions/runs/46219473237 — JVM shards, aggregate evidence, source audit and debug APK passed; disposable Android phone-twin instrumentation was still running at log update.
+
+### Next
+1. Finish exact-head CI for #221 and #222; fix any failures rather than weakening checks.
+2. Expand direct collaboration UI/observability on top of the existing Android → OpenAI task worker; do not add a relay/proxy to its inference path.
+3. Continue issue #187 as a complete screen-by-screen interface audit and visual consistency pass.
+4. Keep the exact ChatGPT-session limitation explicit; the active assistant conversation is not exposed to the Android app as an API session.
