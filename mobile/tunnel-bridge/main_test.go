@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -349,5 +350,22 @@ func TestTaskStatusReaderReturnsOnlyClosedStatusAndBoundedTimestamps(t *testing.
 	if err := os.WriteFile(filepath.Join(statusDir, taskID+".json"), encoded, 0600); err != nil { t.Fatal(err) }
 	if _, err := readTaskStatus(root, taskID); err == nil {
 		t.Fatal("free-form task status must be rejected")
+	}
+}
+
+
+func TestTaskHandoffRejectsQueueOverflow(t *testing.T) {
+	now := time.UnixMilli(1_800_000_000_000)
+	revision := "0123456789abcdef0123456789abcdef01234567"
+	proposal, err := parseTaskProposal(validTaskProposalArguments(now, revision), revision, now)
+	if err != nil { t.Fatal(err) }
+	pending := filepath.Join(t.TempDir(), "task-inbox", "pending")
+	if err := os.MkdirAll(pending, 0700); err != nil { t.Fatal(err) }
+	for i := 0; i < 64; i++ {
+		name := filepath.Join(pending, fmt.Sprintf("queued-%02d.json", i))
+		if err := os.WriteFile(name, []byte("{}"), 0600); err != nil { t.Fatal(err) }
+	}
+	if _, err := writeTaskProposal(filepath.Dir(pending), proposal); err == nil {
+		t.Fatal("the bounded task queue must reject a 65th pending proposal")
 	}
 }
