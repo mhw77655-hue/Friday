@@ -30,3 +30,14 @@ go build \
 file "${OUT_DIR}/libfridaytunnel.so"
 readelf -h "${OUT_DIR}/libfridaytunnel.so" | grep -E "Class:|Machine:"
 du -h "${OUT_DIR}/libfridaytunnel.so"
+
+for symbol in \
+  Java_ai_friday_assistant_tunnel_TunnelNative_nativeStart \
+  Java_ai_friday_assistant_tunnel_TunnelNative_nativeStatus \
+  Java_ai_friday_assistant_tunnel_TunnelNative_nativeLastError \
+  Java_ai_friday_assistant_tunnel_TunnelNative_nativeStop; do
+  readelf -Ws "${OUT_DIR}/libfridaytunnel.so" | grep -q "${symbol}" || {
+    echo "Missing JNI entry point: ${symbol}" >&2
+    exit 3
+  }
+done
