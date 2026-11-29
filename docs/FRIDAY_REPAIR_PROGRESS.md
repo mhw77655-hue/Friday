@@ -1245,3 +1245,11 @@ Physical-phone acceptance is still outstanding because the live phone connection
 - PR #227's new LocalTaskInbox integration test has passed in JVM shard 3 on exact-head run #46256513371; five JVM shards and source audit are green, with shard 0, debug APK and emulator instrumentation still running at this checkpoint.
 - PR #225's exact-head run #46256680405 has passed host Go tests and both Android arm64/x86_64 CGO-enabled JNI cross-builds. It is installing emulator build components before packaging the disposable APK and running the JNI smoke test. No Android runtime-load or live tunnel pass claimed.
 - Live Inspection status remains enrolled=true, revoked=false, connected=false. This is only the remote inspection WebSocket state; it does not mean the Android app process is stopped or unable to self-update.
+
+
+## 42. 2026-11-29 — latest exact-head verification updates
+
+- PR #227 run #46256513371 now has all six JVM shards, aggregate JVM evidence and whole-repository source audit green. The new LocalTaskInboxTest retry/idempotency integration case passed in shard 3. Debug APK and Android instrumentation remain in progress; do not merge until all required jobs finish.
+- PR #225 run #46256680405 has passed host Go tests and CGO-enabled Android arm64 + x86_64 shared-library builds, including all four JNI symbol checks. It is now packaging the disposable prototype APK; emulator load/status/stop smoke remains pending. Earlier runs were canceled by subsequent branch updates and should not be treated as product failures.
+- Release 1.0.873 is published and signature verified. It contains PR #224's first task-ingress implementation, but not PR #227's idempotency correction. Task intake remains default-OFF and should stay unused until the correction is released.
+- The Android tunnel prototype is not bundled in 1.0.873; the build flag is off in normal production builds. No direct OpenAI tunnel is configured or connected yet.
