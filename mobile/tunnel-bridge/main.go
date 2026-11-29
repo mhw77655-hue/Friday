@@ -123,6 +123,13 @@ func writeTaskProposal(root string, proposal taskProposal) (string, error) {
 	}
 	taskInboxMu.Lock()
 	defer taskInboxMu.Unlock()
+	if err := os.MkdirAll(root, 0700); err != nil {
+		return "", errors.New("could not create the private task inbox root")
+	}
+	rootInfo, rootErr := os.Lstat(root)
+	if rootErr != nil || !rootInfo.IsDir() || rootInfo.Mode()&os.ModeSymlink != 0 {
+		return "", errors.New("private task inbox root is invalid")
+	}
 	pendingDir := filepath.Join(root, "pending")
 	if err := os.MkdirAll(pendingDir, 0700); err != nil {
 		return "", errors.New("could not create the private task handoff directory")
@@ -187,7 +194,15 @@ func readTaskStatus(root, taskID string) (taskStatusSnapshot, error) {
 	if !taskIDPattern.MatchString(taskID) {
 		return status, errors.New("task ID is invalid")
 	}
-	path := filepath.Join(root, "status", taskID+".json")
+	statusDir := filepath.Join(root, "status")
+	dirInfo, dirErr := os.Lstat(statusDir)
+	if dirErr != nil {
+		return status, dirErr
+	}
+	if !dirInfo.IsDir() || dirInfo.Mode()&os.ModeSymlink != 0 {
+		return status, errors.New("task status directory is invalid")
+	}
+	path := filepath.Join(statusDir, taskID+".json")
 	info, err := os.Lstat(path)
 	if err != nil {
 		return status, err
@@ -208,10 +223,19 @@ func readTaskStatus(root, taskID string) (taskStatusSnapshot, error) {
 		return status, errors.New("task status snapshot contains trailing data")
 	}
 	allowed := map[string]bool{
-		"QUEUED_FOR_IMPORT": true, "WAITING_APPROVAL": true, "RUNNING": true,
+		"QUEUED_FOR_IMPORT": true, "WAITING_APPROVAL": true, "APPROVED": true, "RUNNING": true,
 		"COMPLETED": true, "FAILED": true, "EXPIRED": true, "CANCELLED": true, "REJECTED": true,
 	}
-	if status.TaskID != taskID || !allowed[status.Status] || status.CreatedAtEpochMs <= 0 {
+	allowedDecisions := map[string]bool{
+		"": true, "accepted_for_consideration": true, "declined": true, "expired": true,
+	}
+	allowedFailures := map[string]bool{
+		"": true, "owner_declined": true, "proposal_expired": true,
+		"task_failed": true, "proposal_invalid": true, "proposal_too_large": true,
+		"task_id_content_conflict": true,
+	}
+	if status.TaskID != taskID || !allowed[status.Status] || status.CreatedAtEpochMs <= 0 ||
+		!allowedDecisions[status.Decision] || !allowedFailures[status.FailureCode] {
 		return status, errors.New("task status snapshot failed identity validation")
 	}
 	return status, nil
