@@ -870,3 +870,14 @@ Evidence boundary: the phone is not treated as newly inspected or updated. CI/em
 3. Implement the biometric-confirmed exact-target receipt and actual ApprovalsScreen interaction as one security boundary; do not ship an API that accepts caller-authored owner identity.
 4. Only then wire the approval consumer into typed package operations, followed by fresh Package Manager verification, durable action receipts and rollback.
 5. Keep the installed Friday 1.0.747 baseline and physical phone status unchanged until a verified signed artifact and explicit device acceptance are available.
+
+
+## 22. 2026-11-29 — second CI failure isolated and corrected
+
+- The previously stale run #4105 has now completed. The emulator/instrumentation job passed, all six JVM shards and aggregate JVM evidence passed, whole-repository audit passed, debug APK compiled and Android Lint passed. The disposable CI-key release build also compiled and passed `apksigner` verification.
+- The overall build still failed because the earlier harness-test correction was itself wrong: it asserted the literal expression `run.id < currentRunId`, while the workflow implements the logically equivalent stale-run selection by excluding `run.id >= currentRunId` and completed runs. This was a test/source expression mismatch, not a failure in the cancellation implementation. I own this mistaken correction; the first repair was incomplete.
+- Corrected the test to assert the actual exclusion predicate and safe integer validation. Commit: `5c373fcfa0fefdc241922353d2c58bf4f41e8f34`.
+- The workflow's stable PR/branch concurrency group with `cancel-in-progress: true` matches GitHub's documented semantics: same-group newer runs cancel in-progress work. The explicit API cancellation step additionally handles older runs outside the concurrency group. Reference: https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax
+- Important artifact distinction: the debug APK and disposable-key signed release APK are build/test outputs only. The CI signing key is ephemeral and cannot be used as Friday's user update signing identity. No installable verified artifact was promoted because the harness gate failed.
+- New validation triggered by commit `5c373fc` must complete before claiming the build green. The three earlier PR runs (#206/#218/#219) were based on older commits and are not revalidated by this mainline test-only correction.
+- Approval provenance finding and #219 review remain open as recorded in section 21. Destructive package actions remain blocked.
