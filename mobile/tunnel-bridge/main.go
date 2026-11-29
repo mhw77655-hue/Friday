@@ -34,13 +34,18 @@ var (
 	revisionPattern = regexp.MustCompile("^[0-9a-fA-F]{40}$")
 )
 
+func validTunnelConfig(tunnelID, apiKey, sourceRevision string) bool {
+	return tunnelIDPattern.MatchString(tunnelID) &&
+		len(apiKey) >= 16 && len(apiKey) <= 512 &&
+		revisionPattern.MatchString(sourceRevision)
+}
+
 //export FridayTunnelStart
 func FridayTunnelStart(tunnelIDValue *C.char, apiKeyValue *C.char, sourceRevisionValue *C.char) C.int {
 	tunnelID := strings.TrimSpace(C.GoString(tunnelIDValue))
 	apiKey := strings.TrimSpace(C.GoString(apiKeyValue))
 	sourceRevision := strings.ToLower(strings.TrimSpace(C.GoString(sourceRevisionValue)))
-	if !tunnelIDPattern.MatchString(tunnelID) || len(apiKey) < 16 || len(apiKey) > 512 ||
-		!revisionPattern.MatchString(sourceRevision) {
+	if !validTunnelConfig(tunnelID, apiKey, sourceRevision) {
 		return 1
 	}
 
