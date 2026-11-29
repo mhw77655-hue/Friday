@@ -302,6 +302,18 @@ func buildInspectionSnapshotResponse(payload []byte, sourceRevision string, now 
 				return nil, "", errors.New("Friday inspection snapshot contains free-form lifecycle text")
 			}
 		}
+		for _, key := range []string{"at_epoch_ms", "exchange_id"} {
+			value, ok := event[key].(float64)
+			if !ok || value < 0 || value != float64(int64(value)) {
+				return nil, "", errors.New("Friday inspection snapshot contains invalid lifecycle numbers")
+			}
+		}
+		if elapsed := event["elapsed_ms"]; elapsed != nil {
+			value, ok := elapsed.(float64)
+			if !ok || value < 0 || value != float64(int64(value)) {
+				return nil, "", errors.New("Friday inspection snapshot contains invalid lifecycle duration")
+			}
+		}
 	}
 	capturedAt, ok := snapshot["captured_at_epoch_ms"].(float64)
 	if !ok || capturedAt <= 0 {
