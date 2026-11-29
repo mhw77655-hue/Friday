@@ -82,7 +82,7 @@ object FridayTunnelRuntime {
                         credentials.tunnelId,
                         credentials.apiKey,
                         ai.friday.assistant.BuildConfig.SOURCE_REVISION.lowercase(),
-                        snapshotFile.absolutePath
+                        snapshotFile.canonicalPath
                     )
                     if (result != 0 && result != 2) {
                         store.setStatus("failed")
