@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateCapabilityManifest } from "../src/capability-manifest.js";
+import { validateCapabilityManifest, validateCapabilityManifestEnvelope } from "../src/capability-manifest.js";
 
 const valid = () => ({
   schema_version: 2,
@@ -81,4 +81,22 @@ test("rejects unsupported manifest versions and oversized payloads", () => {
     }),
     /too_large|limitations_invalid/
   );
+});
+
+test("binds a capability manifest to an exact Android source revision", () => {
+  const envelope = validateCapabilityManifestEnvelope({
+    type: "capability_manifest",
+    source_revision: "a".repeat(40),
+    manifest: valid()
+  });
+  assert.equal(envelope.source_revision, "a".repeat(40));
+  assert.equal(envelope.manifest.schema_version, 2);
+});
+
+test("rejects capability manifests without exact source provenance", () => {
+  assert.throws(() => validateCapabilityManifestEnvelope({
+    type: "capability_manifest",
+    source_revision: "main",
+    manifest: valid()
+  }), /provenance_invalid/);
 });
