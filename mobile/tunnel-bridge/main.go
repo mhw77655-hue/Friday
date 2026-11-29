@@ -37,6 +37,14 @@ var (
 	revisionPattern = regexp.MustCompile("^[0-9a-fA-F]{40}$")
 )
 
+func validSnapshotPath(path string) bool {
+	clean := filepath.Clean(path)
+	return filepath.IsAbs(clean) &&
+		len(clean) <= 1024 &&
+		filepath.Base(clean) == "inspection-snapshot.json" &&
+		filepath.Base(filepath.Dir(clean)) == "friday-tunnel"
+}
+
 func validTunnelConfig(tunnelID, apiKey, sourceRevision string) bool {
 	return tunnelIDPattern.MatchString(tunnelID) &&
 		len(apiKey) >= 16 && len(apiKey) <= 512 &&
@@ -49,7 +57,7 @@ func FridayTunnelStart(tunnelIDValue *C.char, apiKeyValue *C.char, sourceRevisio
 	apiKey := strings.TrimSpace(C.GoString(apiKeyValue))
 	sourceRevision := strings.ToLower(strings.TrimSpace(C.GoString(sourceRevisionValue)))
 	snapshotPath := strings.TrimSpace(C.GoString(snapshotPathValue))
-	if !validTunnelConfig(tunnelID, apiKey, sourceRevision) || !filepath.IsAbs(snapshotPath) || len(snapshotPath) > 1024 {
+	if !validTunnelConfig(tunnelID, apiKey, sourceRevision) || !validSnapshotPath(snapshotPath) {
 		return 1
 	}
 
@@ -157,9 +165,13 @@ func runTunnel(
 		Name: "friday_inspection_snapshot",
 		Description: "Read Friday's current privacy-minimised Android operational snapshot. Includes only app/build identity, coarse subsystem readiness, resource availability and closed-enum lifecycle diagnostics. Never includes conversations, transcripts, screen content, personal files, memory or credentials.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, _ map[string]any) (*mcp.CallToolResult, map[string]string, error) {
+		info, err := os.Lstat(snapshotPath)
+		if err != nil || !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 || info.Size() > 64*1024 {
+			return nil, nil, errors.New("Friday private inspection snapshot is unavailable or invalid")
+		}
 		payload, err := os.ReadFile(snapshotPath)
 		if err != nil {
-			return nil, nil, fmt.Errorf("Friday inspection snapshot unavailable: %w", err)
+			return nil, nil, errors.New("Friday private inspection snapshot could not be read")
 		}
 		encoded, freshness, err := buildInspectionSnapshotResponse(payload, sourceRevision, time.Now())
 		if err != nil {
