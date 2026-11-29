@@ -191,6 +191,11 @@ class LocalTaskInbox(
     suspend fun retry(taskId: String): Result<InboxTask> = withContext(Dispatchers.IO) {
         val task = _tasks.value.find { it.id == taskId }
             ?: return@withContext Result.failure(IllegalArgumentException("Task not found"))
+        if (isExternalProposal(task)) {
+            return@withContext Result.failure(
+                IllegalStateException("External proposals are review records and cannot be retried as executable tasks.")
+            )
+        }
         val updated = task.copy(
             status = InboxTaskStatus.PENDING,
             attempts = task.attempts + 1,
