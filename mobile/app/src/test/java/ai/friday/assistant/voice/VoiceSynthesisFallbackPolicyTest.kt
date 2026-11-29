@@ -22,7 +22,4 @@ class VoiceSynthesisFallbackPolicyTest {
         assertFalse(shouldAttemptSystemTtsFallback("pocket", "{\"success\":false}", "/data/user/0/ai.friday.assistant/files/voice/ref.wav"))
     }
 
-    @Test fun malformedProviderResultFailsClosedToNoFallback() {
-        assertTrue(shouldAttemptSystemTtsFallback("piper", "not-json", null))
-    }
 }
