@@ -17,6 +17,7 @@ object FridayTunnelRuntime {
     @Volatile private var supervisor: Job? = null
     @Volatile private var activeStore: FridayTunnelCredentialStore? = null
     @Volatile private var nativeStopJob: Job? = null
+    @Volatile private var taskBridgeJob: Job? = null
 
     fun isEnabled(context: Context): Boolean =
         FridayTunnelCredentialStore(context).isEnabled()
@@ -37,7 +38,16 @@ object FridayTunnelRuntime {
     fun start(context: Context) {
         val app = context.applicationContext
         val store = FridayTunnelCredentialStore(app)
-        if (!store.isEnabled() || supervisor?.isActive == true) return
+        if (!store.isEnabled()) return
+        if (taskBridgeJob?.isActive != true) {
+            taskBridgeJob = scope.launch {
+                while (isActive && store.isEnabled()) {
+                    runCatching { FridayTunnelTaskBridge.run(app) }
+                    if (isActive && store.isEnabled()) delay(2_000L)
+                }
+            }
+        }
+        if (supervisor?.isActive == true) return
         activeStore = store
         val pendingStop = nativeStopJob
         supervisor = scope.launch {
@@ -113,6 +123,8 @@ object FridayTunnelRuntime {
     fun stop() {
         supervisor?.cancel()
         supervisor = null
+        taskBridgeJob?.cancel()
+        taskBridgeJob = null
         activeStore?.setStatus(if (activeStore?.isEnabled() == true) "paused" else "disabled")
         if (nativeStopJob?.isActive != true && TunnelNative.isAvailable()) {
             val store = activeStore
