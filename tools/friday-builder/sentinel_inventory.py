@@ -14,7 +14,10 @@ PATTERNS = {
     "shared_preferences": re.compile(r'getSharedPreferences\s*\(\s*"([^"]+)"'),
     "preferences_datastore": re.compile(r'preferencesDataStore\s*\([^)]*?name\s*=\s*"([^"]+)"', re.S),
     "room_database": re.compile(r'databaseBuilder\s*\([^,]+,\s*[^,]+,\s*"([^"]+)"', re.S),
-    "sqlite_database": re.compile(r'(?:DATABASE_NAME|databaseName)\s*=\s*"([^"]+)"'),
+    "sqlite_database": re.compile(
+        r'(?:\b(?:DATABASE_NAME|DB_NAME|databaseName|dbName)\s*(?::\s*String)?\s*=\s*"([^"]+)"|'
+        r'\bSQLiteOpenHelper\s*\(\s*[^,]+,\s*"([^"]+)")'
+    ),
     "work_worker": re.compile(
         r'\bclass\s+([A-Za-z_]\w*)\s*(?:\([^{}]*?\))?\s*:\s*'
         r'([^{};\n]*(?:\n[ \t]+[^{};\n]*)*)',
@@ -25,6 +28,14 @@ PATTERNS = {
 DYNAMIC_PREFS = re.compile(r'getSharedPreferences\s*\(\s*([A-Za-z_][A-Za-z0-9_.]*)')
 STRING_CONSTANT = re.compile(r'\b(?:private\s+|internal\s+|public\s+)?const\s+val\s+(\w+)\s*=\s*"([^"]+)"')
 WORKER_BASE = re.compile(r'\b(?:CoroutineWorker|Worker|ListenableWorker)\b')
+APP_PRIVATE_ROOT = re.compile(r'\b(?:filesDir|noBackupFilesDir|cacheDir|getExternalFilesDir)\b')
+FILE_STORAGE = re.compile(r'\bFileStorage\s*\(')
+APP_PRIVATE_FILE_PATHS = (
+    re.compile(r'\bFile\s*\([^,]+,\s*"([^"]+)"'),
+    re.compile(r'\.resolve\s*\(\s*"([^"]+)"'),
+    re.compile(r'\bAtomicFile\s*\(\s*File\s*\([^,]+,\s*"([^"]+)"'),
+)
+
 
 def build_inventory(root: Path) -> dict[str, Any]:
     main = root / "mobile/app/src/main"
@@ -33,6 +44,8 @@ def build_inventory(root: Path) -> dict[str, Any]:
     if not java.is_dir() or not manifest.is_file():
         raise ValueError("Friday production source root or AndroidManifest.xml is missing")
     kotlin = sorted(java.rglob("*.kt"))
+    go_root = root / "mobile/tunnel-bridge"
+    go_files = sorted(go_root.rglob("*.go")) if go_root.is_dir() else []
     if not kotlin:
         raise ValueError("No production Kotlin sources found; refusing an empty inventory")
     manifest_root = ET.parse(manifest).getroot()
@@ -57,7 +70,7 @@ def build_inventory(root: Path) -> dict[str, Any]:
                     "runtime_verified": False,
                 })
     kinds = ("shared_preferences", "preferences_datastore", "room_database",
-             "sqlite_database", "work_worker", "network_host")
+             "sqlite_database", "app_private_file", "work_worker", "network_host")
     resources = {kind: {} for kind in kinds}
     dynamic_preferences = []
     for path in kotlin:
@@ -71,11 +84,20 @@ def build_inventory(root: Path) -> dict[str, Any]:
                         continue
                     value = match.group(1)
                 else:
-                    value = match.group(1)
+                    value = next((group for group in match.groups() if group is not None), "")
                 resources[kind].setdefault(value, {
                     "name": value, "source": source,
                     "evidence_level": "source-declared", "runtime_verified": False,
                 })
+        if APP_PRIVATE_ROOT.search(content) or FILE_STORAGE.search(content):
+            for pattern in APP_PRIVATE_FILE_PATHS:
+                for match in pattern.finditer(content):
+                    value = next((group for group in match.groups() if group is not None), "")
+                    resources["app_private_file"].setdefault(value, {
+                        "name": value, "source": source,
+                        "evidence_level": "source-declared-app-private-path-candidate",
+                        "runtime_verified": False,
+                    })
         for match in DYNAMIC_PREFS.finditer(content):
             expression = match.group(1)
             resolved = constants.get(expression)
@@ -91,6 +113,15 @@ def build_inventory(root: Path) -> dict[str, Any]:
                     "expression": expression, "source": source,
                     "evidence_level": "dynamic-name-unresolved",
                 })
+    for path in go_files:
+        source = path.relative_to(root).as_posix()
+        content = path.read_text(encoding="utf-8", errors="replace")
+        for match in PATTERNS["network_host"].finditer(content):
+            value = match.group(1)
+            resources["network_host"].setdefault(value, {
+                "name": value, "source": source,
+                "evidence_level": "source-declared", "runtime_verified": False,
+            })
     resources = {key: sorted(value.values(), key=lambda row: row["name"])
                  for key, value in resources.items()}
     dynamic_preferences = sorted(
@@ -103,6 +134,7 @@ def build_inventory(root: Path) -> dict[str, Any]:
         "source_root": "mobile/app/src/main",
         "counts": {
             "production_kotlin_files": len(kotlin),
+            "production_go_files": len(go_files),
             "manifest_permissions": len(permissions),
             "manifest_components": len(components),
             **{key: len(value) for key, value in resources.items()},
@@ -115,6 +147,7 @@ def build_inventory(root: Path) -> dict[str, Any]:
         "limitations": [
             "Manifest declarations do not prove runtime registration or successful execution.",
             "Lexical storage discovery can miss wrappers, reflection, generated code, JNI, and dynamic names.",
+            "App-private file paths are source candidates; dynamic filenames and injected FileStorage roots may be incomplete.",
             "A test reference is not evidence that a test ran or asserted a meaningful postcondition.",
             "Production reachability and device verification require separate runtime/test evidence.",
         ],
@@ -139,6 +172,7 @@ def render_markdown(data: dict[str, Any]) -> str:
         "preferences_datastore": "Preferences DataStore",
         "room_database": "Room databases",
         "sqlite_database": "SQLite databases",
+        "app_private_file": "App-private file paths (candidates)",
         "work_worker": "WorkManager workers",
         "network_host": "HTTPS hosts",
     }
