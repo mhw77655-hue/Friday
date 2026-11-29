@@ -39,8 +39,14 @@ object FridayTunnelRuntime {
         val app = context.applicationContext
         val store = FridayTunnelCredentialStore(app)
         if (!store.isEnabled()) return
+        if (!TunnelNative.isAvailable()) {
+            store.setStatus("native_library_unavailable")
+            return
+        }
         if (taskBridgeJob?.isActive != true) {
+            val previousTaskBridge = taskBridgeJob
             taskBridgeJob = scope.launch {
+                previousTaskBridge?.join()
                 while (isActive && store.isEnabled()) {
                     runCatching { FridayTunnelTaskBridge.run(app) }
                     if (isActive && store.isEnabled()) delay(2_000L)
@@ -124,7 +130,6 @@ object FridayTunnelRuntime {
         supervisor?.cancel()
         supervisor = null
         taskBridgeJob?.cancel()
-        taskBridgeJob = null
         activeStore?.setStatus(if (activeStore?.isEnabled() == true) "paused" else "disabled")
         if (nativeStopJob?.isActive != true && TunnelNative.isAvailable()) {
             val store = activeStore
