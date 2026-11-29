@@ -322,8 +322,7 @@ class FridayUpdateStateStore(context: Context) {
         if (hasPendingHealthCheck()) return false
         if (hasRetryableStagedCandidate()) return false
         if (hasFailedRecoveryEvidence()) return false
-        clearStaged()
-        return true
+        return clearStaged()
     }
 
     fun loadFailedArtifacts(): List<FailedArtifact> {
