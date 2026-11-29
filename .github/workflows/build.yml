@@ -318,9 +318,12 @@ jobs:
         if: ${{ github.event_name == 'workflow_dispatch' && !cancelled() && steps.setup-java.outcome == 'success' && steps.android-home.outcome == 'success' && steps.install-sdk.outcome == 'success' }}
         run: bash tools/friday-builder/verify_mutation_sensitivity.sh
 
-      # Release signing is verified independently while the six JVM test
-      # shards execute in parallel. Neither lane masks the other's failures.
+      # The production signed-release workflow performs the authoritative
+      # release build. Keep this extra disposable-key smoke build for explicit
+      # deep-validation runs only; repeating a full native release build on
+      # every push needlessly serializes the fast debug/emulator/JVM gates.
       - name: Build and verify release variant with a disposable CI key
+        if: ${{ github.event_name == 'workflow_dispatch' && !cancelled() }}
         run: |
           set -euo pipefail
           KEYSTORE="$RUNNER_TEMP/friday-ci-smoke.p12"
