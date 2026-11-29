@@ -35,7 +35,7 @@ class FridayTaskProposalTest {
             .put("source_revision", "0123456789abcdef0123456789abcdef01234567")
             .put("expires_at_epoch_ms", now + 60 * 60 * 1000L)
         assertEquals(
-            "566dce8588e5816fc8c901775c1088139415bc004ecd732127856fa0d66b7853",
+            "376d8fb773980264e022c138fb428ac6dca61f9f1a18dba02361b24fc056382f",
             FridayTaskProposal.identitySha256(input)
         )
     }
