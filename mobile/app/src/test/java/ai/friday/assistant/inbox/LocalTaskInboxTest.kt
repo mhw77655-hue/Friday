@@ -264,6 +264,26 @@ class LocalTaskInboxTest {
     }
 
     @Test
+    fun `legacy pending external proposal is durably quarantined before execution`() = runBlocking {
+        val taskInbox = inbox(tempDir())
+        val task = taskInbox.submitOnce(
+            id = "chatgpt-" + "d".repeat(32),
+            source = "chatgpt-cloud",
+            description = "Legacy external proposal",
+            capability = "review_external_agent_proposal",
+            arguments = mapOf("proposal_sha256" to "a".repeat(64)),
+            requiresApproval = false
+        )
+        assertEquals(InboxTaskStatus.PENDING, task.status)
+        assertEquals(1, taskInbox.quarantineExternalProposals())
+        val quarantined = taskInbox.getTask(task.id)!!
+        assertEquals(InboxTaskStatus.WAITING_APPROVAL, quarantined.status)
+        assertTrue(quarantined.requiresApproval)
+        assertEquals(null, taskInbox.claimNext())
+        assertEquals(0, taskInbox.quarantineExternalProposals())
+    }
+
+    @Test
     fun `generic approval cannot place an external proposal in the executable queue`() = runBlocking {
         val taskInbox = inbox(tempDir())
         val now = System.currentTimeMillis()
