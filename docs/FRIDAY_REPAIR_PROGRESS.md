@@ -917,3 +917,24 @@ Evidence boundary: the phone is not treated as newly inspected or updated. CI/em
 2. Expose a clear owner setting for automatic install vs download-and-notify, with the prior explicit Shizuku grant respected and revocable.
 3. Ensure no silent downgrade, no install from non-official release, and no retry loop after a failed post-install health check.
 4. Complete the currently running mainline CI and resume approval-provenance/package-operation work independently of the self-update channel.
+
+
+## 24. 2026-11-29 — CI fast-path correction and next minimum-individual work
+
+### CI run #4106 diagnosis
+- Exact mainline run #4106 ([run 46207716195](https://github.com/mhw77655-hue/Friday/actions/runs/46207716195)) now has all six JVM shards, aggregate JVM evidence, repository source audit, debug APK, lint, launcher-icon check, artifact upload and disposable Android instrumentation complete and successful.
+- The only remaining step is the full release-variant build using an ephemeral CI signing key. It has remained `in_progress` since `2026-11-29T00:47:30Z`, with no workflow-run update timestamp change, while the job timeout is 120 minutes. This is an abnormally stale job; GitHub documents that stuck in-progress runs may require force cancellation or Support intervention, and can block concurrency groups.
+- The production signed-release workflow already independently builds/signs/verifies the actual release APK (demonstrated by successful release #828). Repeating a full native release build serially in every default push validation is unnecessary and slows the fast feedback loop.
+- Changed `.github/workflows/build.yml` so the disposable-key release smoke build runs only on explicit `workflow_dispatch` deep-validation runs. Normal pushes still require debug APK + lint + instrumentation + six JVM shards + source/harness audits. Production release continues through the separate signed-release workflow. This is a CI throughput change, not a weakening of the release workflow.
+- Commit: `b5a2ad88658e027eab859f94857e917001c01ee1`. The new push run has not appeared in the latest run listing yet; verify it starts and that the concurrency controller drains the stale #4106 run. Do not call #4106 green.
+- GitHub troubleshooting guidance: https://docs.github.com/en/actions/how-tos/troubleshoot-workflows
+
+### Package-management implementation baseline (issue #217)
+- Reconfirmed current source has working read-only Shizuku package inventory through direct `IPackageManager.getInstalledPackages(flags,userId)` with fixed `pm list packages` fallback, package metadata, AppOps read-only audit, and postcondition re-query.
+- Current direct metadata query only targets `currentUserId()`; it does not yet inventory arbitrary Android profiles/users. Current service Binder has no uninstall, restore, enable/disable, or force-stop typed transaction. No Canta-class mutation operation is actually implemented yet.
+- Existing `LocalApprovalQueue.approve(approvalId, decidedBy)` still accepts a caller-supplied identity string, and the approval screen lacks the decision interaction. Therefore do not expose destructive operations until the real owner-approval UI/receipt exists.
+- This is the concrete next slice under issue #217: complete multi-user inventory and role/critical-package preflight, then typed reversible operations and postcondition verification; integrate with approval before exposing mutation.
+
+### Execution policy reaffirmed
+- Minimum individual first: working continuous conversation, persistent identity/continuity, durable memory, useful voice, tool execution, recovery, and self-update. Current work is still proving integration rather than claiming the baseline complete.
+- Once each minimum capability demonstrably works, aggressively expand it. Do not block functional delivery on optional polish or theoretical future architecture. Keep safety gates only where an operation can materially harm the device, lose data, or violate owner intent.
