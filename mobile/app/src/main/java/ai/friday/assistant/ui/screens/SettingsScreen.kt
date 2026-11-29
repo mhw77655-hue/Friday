@@ -381,8 +381,28 @@ fun SettingsScreen() {
                                 stagedUpdate = null
                                 updateStatus = "Friday is up to date (version code ${result.installedVersionCode})."
                             } else {
-                                stagedUpdate = null
-                                updateStatus = "RECOVERY REQUIRED: failed-release evidence is retained. Friday is waiting for a higher-version signed repair; the failed APK is not offered for reinstall."
+                                val pending = withContext(Dispatchers.IO) {
+                                    updateStateStore.hasPendingHealthCheck()
+                                }
+                                val failed = withContext(Dispatchers.IO) {
+                                    updateStateStore.hasFailedRecoveryEvidence()
+                                }
+                                val previous = withContext(Dispatchers.IO) {
+                                    updateStateStore.lastStatus()
+                                }
+                                stagedUpdate = withContext(Dispatchers.IO) {
+                                    updateStateStore.loadStaged()
+                                }
+                                updateStatus = when {
+                                    pending ->
+                                        "Update verification is still pending. Friday retained the staged candidate and will not clear it until the install outcome is known. $previous"
+                                    previous.startsWith("Update not installed:") ->
+                                        "The update was not installed; the verified APK remains staged for retry. $previous"
+                                    failed ->
+                                        "RECOVERY REQUIRED: failed-release evidence is retained. Friday is waiting for a higher-version signed repair; the failed APK is not offered for reinstall."
+                                    else ->
+                                        "Friday could not safely clear the staged update. The existing verified candidate was retained. $previous"
+                                }
                             }
                             updateStateStore.recordStatus(updateStatus)
                         }
@@ -406,8 +426,21 @@ fun SettingsScreen() {
                                 if (recovery?.apk?.canonicalPath != result.apk.canonicalPath) {
                                     result.apk.delete()
                                 }
-                                stagedUpdate = null
-                                updateStatus = "RECOVERY REQUIRED: failed-release evidence is retained; this candidate is not a higher-version signed repair and was discarded."
+                                val pending = withContext(Dispatchers.IO) {
+                                    updateStateStore.hasPendingHealthCheck()
+                                }
+                                val failed = withContext(Dispatchers.IO) {
+                                    updateStateStore.hasFailedRecoveryEvidence()
+                                }
+                                stagedUpdate = recovery
+                                updateStatus = when {
+                                    pending ->
+                                        "A previous update install is still being verified. The new download was discarded; the existing staged candidate and marker are preserved."
+                                    failed ->
+                                        "RECOVERY REQUIRED: failed-release evidence is retained; this candidate is not a higher-version signed repair and was discarded."
+                                    else ->
+                                        "The candidate could not be staged safely; the existing verified update state was preserved."
+                                }
                             }
                             updateStateStore.recordStatus(updateStatus)
                         }
