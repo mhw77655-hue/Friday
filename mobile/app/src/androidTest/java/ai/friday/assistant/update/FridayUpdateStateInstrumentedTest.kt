@@ -207,6 +207,46 @@ class FridayUpdateStateInstrumentedTest {
     }
 
     @Test
+    fun secondInstallCannotOverwriteUnresolvedPendingMarker() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val info = context.packageManager.getPackageInfo(
+            context.packageName,
+            android.content.pm.PackageManager.PackageInfoFlags.of(
+                android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES.toLong()
+            )
+        )
+        val store = FridayUpdateStateStore(context)
+        store.clearStaged()
+        store.clearPendingHealthCheck()
+        store.clearFailedRecoveryEvidence()
+        fun release(version: Long, name: String) = FridayUpdateClient.Release(
+            packageId = context.packageName,
+            versionCode = version,
+            versionName = name,
+            sourceCommit = "a".repeat(40),
+            certificateSha256 = "B".repeat(64),
+            apkSha256 = "c".repeat(64),
+            apkUrl = "https://example.invalid/$name.apk"
+        )
+        val first = release(info.longVersionCode + 1L, "first-pending")
+        val second = release(info.longVersionCode + 2L, "second-pending")
+        val staging = File(context.noBackupFilesDir, "friday-update-staging").apply { mkdirs() }
+        val apk = File(staging, "first-pending.apk").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        try {
+            store.saveStaged(FridayUpdateClient.Result.Staged(first, apk))
+            assertTrue(store.recordPendingHealthCheck(first))
+            assertFalse("A second install cannot replace an unresolved commit marker.", store.recordPendingHealthCheck(second))
+            val outcome = store.verifyPendingHealthCheck()
+            assertTrue(outcome.orEmpty().contains(first.versionCode.toString()))
+            assertTrue("The first candidate remains staged.", store.loadStaged()?.release?.versionCode == first.versionCode)
+        } finally {
+            store.clearStaged()
+            store.clearPendingHealthCheck()
+            store.clearFailedRecoveryEvidence()
+        }
+    }
+
+    @Test
     fun newerInstalledVersionSupersedesOlderPendingCandidate() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val info = context.packageManager.getPackageInfo(
