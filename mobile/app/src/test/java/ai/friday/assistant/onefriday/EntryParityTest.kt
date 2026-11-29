@@ -52,7 +52,8 @@ class AndroidCompositionContractTest {
         val viewModel = source("src/main/java/ai/friday/assistant/ui/viewmodel/ConversationViewModel.kt")
         val body = source("src/main/java/ai/friday/assistant/body/BodyCoordinator.kt")
 
-        assertTrue(conversation.contains("bodyCoordinator.submitText(input)"))
+        assertTrue(conversation.contains("val message = input.trim()"))
+        assertTrue(conversation.contains("bodyCoordinator.submitText(message)"))
         assertFalse(conversation.contains("conversationViewModel.send(input)"))
         assertFalse(viewModel.contains("LatencyLayer.onUserInput(text)"))
         assertTrue(body.contains("fun submitText(text: String)"))

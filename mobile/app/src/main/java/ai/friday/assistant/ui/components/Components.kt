@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -128,13 +129,15 @@ fun StateChip(label: String, dotColor: Color, modifier: Modifier = Modifier) {
 fun CapabilityRow(
     name: String,
     active: Boolean,
-    onTap: () -> Unit = {},
+    onTap: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val dot = if (active) FridayColors.CoreSuccess else FridayColors.CoreOffline
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .then(if (onTap != null) Modifier.clickable(onClick = onTap) else Modifier)
+            .heightIn(min = 48.dp)
             .padding(vertical = 10.dp, horizontal = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
