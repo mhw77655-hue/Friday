@@ -73,6 +73,25 @@ class LocalTaskInbox(
             .asLiveData(Dispatchers.Main)
     }
 
+    private fun normalizeInboxArguments(values: Map<String, Any>): Map<String, Any?> =
+        values.toSortedMap().mapValues { (_, value) -> normalizeInboxValue(value) }
+
+    private fun normalizeInboxValue(value: Any?): Any? = when {
+        value == null || value === JSONObject.NULL -> null
+        value is JSONArray -> (0 until value.length()).map { index ->
+            normalizeInboxValue(value.opt(index))
+        }
+        value is JSONObject -> value.keys().asSequence().sorted().associateWith { key ->
+            normalizeInboxValue(value.opt(key))
+        }
+        value is Map<*, *> -> value.entries
+            .filter { it.key is String }
+            .sortedBy { it.key as String }
+            .associate { (it.key as String) to normalizeInboxValue(it.value) }
+        value is Iterable<*> -> value.map(::normalizeInboxValue)
+        else -> value
+    }
+
     /** Wait until the canonical local journal has been loaded before external deduplication/status reads. */
     suspend fun awaitReady() = withContext(Dispatchers.IO) {
         initialLoad.await()
@@ -127,7 +146,7 @@ class LocalTaskInbox(
                 require(
                     existing.source == source &&
                         existing.capability == capability &&
-                        existing.arguments == arguments &&
+                        normalizeInboxArguments(existing.arguments) == normalizeInboxArguments(arguments) &&
                         (
                             existing.requiresApproval == requiresApproval ||
                                 (source == "chatgpt-cloud" && capability == "review_external_agent_proposal")
