@@ -250,6 +250,8 @@ class LocalTaskInboxTest {
         assertEquals("accepted_for_consideration", reviewed.result?.get("decision"))
         assertEquals(false, reviewed.result?.get("executed"))
         assertEquals(null, taskInbox.claimNext())
+        assertTrue("review records must never be retried into the executable queue", taskInbox.retry(proposal.id).isFailure)
+        assertEquals(InboxTaskStatus.COMPLETED, taskInbox.getTask(proposal.id)?.status)
         val replay = taskInbox.submitOnce(
             id = proposal.id,
             source = "chatgpt-cloud",
