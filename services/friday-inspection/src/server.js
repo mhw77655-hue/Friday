@@ -699,7 +699,8 @@ websocketServer.on("connection", socket => {
       } else {
         const status = String(message.status || "");
         if (!["WAITING_APPROVAL", "PENDING", "RUNNING", "COMPLETED", "FAILED", "CANCELLED"].includes(status) ||
-            typeof message.requires_approval !== "boolean") {
+            typeof message.requires_approval !== "boolean" ||
+            !Number.isSafeInteger(message.created_at_epoch_ms) || message.executed !== false) {
           pending.reject(new Error("Friday returned invalid task status evidence."));
         } else {
           pending.resolve({
@@ -709,8 +710,7 @@ websocketServer.on("connection", socket => {
             capability: "review_external_agent_proposal",
             status,
             requires_approval: message.requires_approval,
-            created_at_epoch_ms: Number.isSafeInteger(message.created_at_epoch_ms)
-              ? message.created_at_epoch_ms : null,
+            created_at_epoch_ms: message.created_at_epoch_ms,
             completed_at_epoch_ms: Number.isSafeInteger(message.completed_at_epoch_ms)
               ? message.completed_at_epoch_ms : null,
             decision: ["accepted_for_consideration", "declined"].includes(String(message.decision || ""))
