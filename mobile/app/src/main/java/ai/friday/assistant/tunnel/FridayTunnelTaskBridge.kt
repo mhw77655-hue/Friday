@@ -26,7 +26,7 @@ internal object FridayTunnelTaskBridge {
 
     suspend fun run(context: Context) {
         val app = context.applicationContext
-        val root = File(app.filesDir, "friday-tunnel/task-inbox")
+        val root = File(app.filesDir.canonicalFile, "friday-tunnel/task-inbox")
         val pending = File(root, "pending")
         val statuses = File(root, "status")
         ensurePrivateDirectory(root)
@@ -60,7 +60,7 @@ internal object FridayTunnelTaskBridge {
 
     internal suspend fun importPendingOnce(context: Context, inbox: LocalTaskInbox) {
         val app = context.applicationContext
-        val root = File(app.filesDir, "friday-tunnel/task-inbox")
+        val root = File(app.filesDir.canonicalFile, "friday-tunnel/task-inbox")
         val pending = File(root, "pending")
         val statuses = File(root, "status")
         ensurePrivateDirectory(root)
