@@ -35,8 +35,14 @@ internal object FridayTunnelTaskBridge {
 
         val inbox = awaitCanonicalInbox()
 
+        var lastStatusRefreshAt = 0L
         while (currentCoroutineContext().isActive) {
-            importPendingOnce(app, inbox)
+            importPending(inbox, pending, statuses)
+            val now = System.currentTimeMillis()
+            if (now - lastStatusRefreshAt >= STATUS_REFRESH_MS) {
+                refreshStatuses(inbox, statuses)
+                lastStatusRefreshAt = now
+            }
             delay(POLL_INTERVAL_MS)
         }
     }
@@ -101,6 +107,19 @@ internal object FridayTunnelTaskBridge {
                         System.currentTimeMillis(),
                         if (expired) "proposal_expired" else "proposal_invalid",
                         sha256(payload)
+                    )) file.delete()
+                    return@forEach
+                }
+
+                val existingTask = inbox.getTask(proposal.taskId)
+                if (existingTask == null && inbox.listTasks().count {
+                        it.source == "chatgpt-cloud" &&
+                            it.capability == "review_external_agent_proposal"
+                    } >= MAX_EXTERNAL_TASKS
+                ) {
+                    if (writeTerminalStatus(
+                        statuses, taskId, "REJECTED", proposal.createdAtEpochMs,
+                        "task_inbox_capacity", sha256(payload)
                     )) file.delete()
                     return@forEach
                 }
@@ -202,11 +221,16 @@ internal object FridayTunnelTaskBridge {
         if (!taskIdPattern.matches(taskId)) return false
         return runCatching {
             val destination = File(directory, "$taskId.json")
+            val bytes = json.toString().toByteArray(Charsets.UTF_8)
+            require(bytes.isNotEmpty() && bytes.size <= MAX_STATUS_BYTES)
+            if (destination.isFile && destination.length() == bytes.size.toLong() &&
+                destination.readBytes().contentEquals(bytes)
+            ) {
+                return@runCatching
+            }
             val atomic = AtomicFile(destination)
             val output = atomic.startWrite()
             try {
-                val bytes = json.toString().toByteArray(Charsets.UTF_8)
-                require(bytes.isNotEmpty() && bytes.size <= MAX_STATUS_BYTES)
                 output.write(bytes)
                 atomic.finishWrite(output)
             } catch (failure: Throwable) {
@@ -241,7 +265,9 @@ internal object FridayTunnelTaskBridge {
         }.getOrDefault(false)
 
     private const val POLL_INTERVAL_MS = 750L
+    private const val STATUS_REFRESH_MS = 5_000L
     private const val MAX_IMPORTS_PER_CYCLE = 32
+    private const val MAX_EXTERNAL_TASKS = 512
     private const val MAX_PROPOSAL_BYTES = 8 * 1024
     private const val MAX_STATUS_BYTES = 2 * 1024
 }
