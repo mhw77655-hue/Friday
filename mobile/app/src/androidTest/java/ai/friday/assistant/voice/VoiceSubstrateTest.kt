@@ -3,6 +3,7 @@ package ai.friday.assistant.voice
 import android.os.Process
 import ai.friday.assistant.FridayEngine
 import ai.friday.assistant.EngineReadinessState
+import ai.friday.assistant.voice.provider.VoiceSynthesisParams
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -80,6 +81,18 @@ class VoiceSubstrateTest {
             } else {
                 android.util.Log.i("VoiceSubstrateTest", "kokoro model not present locally; skipping download-gated synthesis assert")
             }
+
+            // The offline system provider must produce a real WAV through the
+            // same isolated production habitat without downloading a neural model.
+            val systemAudio = runBlocking {
+                host.synthesizeText(
+                    text = "Friday voice output verification",
+                    language = "en",
+                    params = VoiceSynthesisParams(preferredProvider = "system")
+                )
+            }
+            assertNotNull("offline system TTS produces WAV in the :voice process", systemAudio)
+            assertTrue("system TTS output is a non-empty WAV", systemAudio!!.audioFile.exists() && systemAudio.audioFile.length() > 44)
 
             // Containment: crash the voice process, prove the app survives.
             val oldVoicePid = initial.voicePid
