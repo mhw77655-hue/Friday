@@ -51,6 +51,14 @@ class FridayTaskProposalTest {
     }
 
     @Test
+    fun acceptsQueuedProposalUntilItsBoundExpiryEvenAfterThirtySeconds() {
+        val delayedNow = now + 10 * 60 * 1000L
+        val parsed = FridayTaskProposal.parse(valid(), revision, delayedNow)
+        assertEquals(now, parsed.createdAtEpochMs)
+        assertEquals(now + 60 * 60 * 1000L, parsed.expiresAtEpochMs)
+    }
+
+    @Test
     fun rejectsUnknownFieldsAndMismatchedBuildRevision() {
         assertThrows(IllegalArgumentException::class.java) {
             FridayTaskProposal.parse(valid().put("shell", "unsafe"), revision, now)
