@@ -1027,3 +1027,26 @@ Evidence boundary: the phone is not treated as newly inspected or updated. CI/em
 2. Add an actual before/after playback acceptance path for VoiceOutputPath, not just WAV synthesis, then physical-phone audible verification when Live Inspection is available.
 3. Continue Canta-class Android agency: per-app resource evidence, user/profile inventory, exact authenticated owner decision, reversible typed package operations and post-action verification.
 4. Continue the minimum individual integration across natural conversation, persistent memory retrieval, voice, identity and recovery. Keep voice first user-visible priority and parallelize independent implementation without leaving work stranded in branches.
+
+
+## 29. 2026-11-29 — release 1.0.867 verified; package-level PSS attribution added
+
+### Release evidence
+- Latest GitHub release is [Friday 1.0.867](https://github.com/mhw77655-hue/Friday/releases/tag/friday-v1.0.867), tag target/source commit `c7b15b0c705308a26b662502329f384c09bf4dca`.
+- Release workflow run #867 / `46215981848` completed successfully. Release notes confirm the APK certificate is checked against the pinned release fingerprint.
+- APK asset `app-release.apk`: 129,972,320 bytes; GitHub asset digest `sha256:8e20657f0f87a405ab01b12c448f2422c6bdd043964af699a3a85c2b6caa573a`.
+- Companion checksum asset `friday.apk.sha256` and metadata JSON were published. This confirms the signed artifact is published; it does not prove the owner's phone installed it.
+- Build #4125 / run `46215168370` for source `c7b15b0c705308a26b662502329f384c09bf4dca` completed green: six JVM shards, aggregate JVM evidence, whole-repository source audit, disposable Android instrumentation, debug APK build and verified debug APK promotion all succeeded.
+
+### Android resource diagnosis improvement (new source, not in 1.0.867)
+- Existing Shizuku `diagnosticsSnapshot()` already captures Android's bounded `dumpsys meminfo -c` process table. The prior analyzer listed the largest individual processes but did not aggregate worker processes back to their owning app package.
+- Extended `PhoneMemoryPressureAnalyzer` to aggregate PSS by package, folding names such as `com.example.app:worker` into `com.example.app`, summing process PSS and showing the top package-level consumers in the diagnostic summary.
+- Added a deterministic JVM test covering two processes for one package, aggregation to 150 MB, and explicit statement that this snapshot does not provide per-app CPU or battery attribution.
+- Source commits: `244cc082916ecad235ebd2a191d8428b5c8abecb` (analyzer) and `a2bd99d46302e4148d0298bfc61668e2fd639863` (test).
+- Build #4126 / run `46217108254` for analyzer commit `244cc082916ecad235ebd2a191d8428b5c8abecb` was queued at the time of this update. Do not treat this addition as validated or released until its CI and subsequent signed release complete.
+
+### Remaining limits and next slice
+- Package PSS is a live process-memory observation, not a full app-resource attribution system. It does not prove CPU share, wakeups, battery consumption, background execution history, app role, profile ownership or whether an app is safe to remove.
+- Next: enrich the diagnosis with exact package metadata and user/profile boundaries; collect CPU/battery/background evidence only through supported OS interfaces; preserve explicit unknowns. Then build owner-authenticated exact-action approval before any package mutation.
+- PR #219 remains open and unsafe to merge as an owner-authorization boundary: a caller-supplied `decidedBy` string is not proof of a real owner interaction. Package mutations remain disabled.
+- Voice changes are included in 1.0.867 and passed the full Android instrumentation lane in #4125, including offline system-TTS WAV synthesis through the isolated `:voice` process. This still does not certify physical-phone playback quality, microphone behaviour or Egyptian Arabic quality.
