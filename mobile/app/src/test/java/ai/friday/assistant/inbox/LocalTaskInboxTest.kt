@@ -1,6 +1,7 @@
 package ai.friday.assistant.inbox
 
 import ai.friday.assistant.humancore.store.FileStorage
+import ai.friday.assistant.diagnostics.FridayTaskProposal
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -8,6 +9,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 
 /**
@@ -160,6 +163,70 @@ class LocalTaskInboxTest {
             )
         }
         assertTrue("recovered task identity must remain bound to its original content", conflictingReplay.isFailure)
+    }
+
+    @Test
+    fun `chatgpt proposal retry with new delivery timestamps is idempotent`() = runBlocking {
+        val revision = "a".repeat(40)
+        val now = 1_800_000_000_000L
+        fun envelope(createdAt: Long, expiresAt: Long, goal: String = "Review the public Friday build") =
+            JSONObject()
+                .put("task_id", "chatgpt-" + "c".repeat(32))
+                .put("task_key", "objective-186-idempotency")
+                .put("goal", goal)
+                .put("instructions", "Review source and report bounded evidence.")
+                .put("acceptance_criteria", JSONArray().put("Record a source revision"))
+                .put("source_revision", revision)
+                .put("created_at_epoch_ms", createdAt)
+                .put("expires_at_epoch_ms", expiresAt)
+
+        val firstProposal = FridayTaskProposal.parse(
+            envelope(now, now + 60 * 60 * 1000L),
+            revision,
+            now
+        )
+        val retryProposal = FridayTaskProposal.parse(
+            envelope(now + 5_000L, now + 2 * 60 * 60 * 1000L),
+            revision,
+            now + 5_000L
+        )
+
+        val taskInbox = inbox(tempDir())
+        val first = taskInbox.submitOnce(
+            id = firstProposal.taskId,
+            source = "chatgpt-cloud",
+            description = firstProposal.goal,
+            capability = "review_external_agent_proposal",
+            arguments = firstProposal.inboxArguments(),
+            requiresApproval = true
+        )
+        val retry = taskInbox.submitOnce(
+            id = retryProposal.taskId,
+            source = "chatgpt-cloud",
+            description = retryProposal.goal,
+            capability = "review_external_agent_proposal",
+            arguments = retryProposal.inboxArguments(),
+            requiresApproval = true
+        )
+        assertEquals(first.id, retry.id)
+        assertEquals(InboxTaskStatus.WAITING_APPROVAL, retry.status)
+
+        val changedProposal = FridayTaskProposal.parse(
+            envelope(now + 6_000L, now + 2 * 60 * 60 * 1000L, goal = "Different goal"),
+            revision,
+            now + 6_000L
+        )
+        val conflictingReplay = runCatching {
+            taskInbox.submitOnce(
+                id = changedProposal.taskId,
+                source = "chatgpt-cloud",
+                description = changedProposal.goal,
+                capability = "review_external_agent_proposal",
+                arguments = changedProposal.inboxArguments(),
+                requiresApproval = true
+            )
+        }
+        assertTrue("the stable ID must remain bound to its original content", conflictingReplay.isFailure)
     }
 
     @Test
