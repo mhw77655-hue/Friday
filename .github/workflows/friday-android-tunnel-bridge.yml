@@ -1,0 +1,66 @@
+name: Friday Android Secure MCP Tunnel feasibility
+
+on:
+  pull_request:
+    paths:
+      - "mobile/tunnel-bridge/**"
+      - ".github/workflows/friday-android-tunnel-bridge.yml"
+  push:
+    branches: [main]
+    paths:
+      - "mobile/tunnel-bridge/**"
+      - ".github/workflows/friday-android-tunnel-bridge.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: friday-android-tunnel-bridge-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android-arm64-c-shared:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.4"
+          cache: true
+          cache-dependency-path: mobile/tunnel-bridge/go.sum
+
+      - name: Configure writable Android SDK root
+        run: |
+          echo "ANDROID_HOME=${{ runner.temp }}/android-sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=${{ runner.temp }}/android-sdk" >> "$GITHUB_ENV"
+
+      - name: Install pinned Android NDK
+        run: |
+          SDKMANAGER=/usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager
+          mkdir -p "$ANDROID_HOME"
+          yes | "$SDKMANAGER" --licenses --sdk_root="$ANDROID_HOME" >/dev/null 2>&1 || true
+          "$SDKMANAGER" --install "ndk;27.3.13750724" --sdk_root="$ANDROID_HOME"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.3.13750724" >> "$GITHUB_ENV"
+
+      - name: Compile and test bridge on runner
+        working-directory: mobile/tunnel-bridge
+        run: |
+          go mod download
+          CGO_ENABLED=1 go test ./...
+
+      - name: Cross-compile Android arm64 shared library with Bionic DNS resolver
+        working-directory: mobile/tunnel-bridge
+        run: bash build-android.sh
+
+      - name: Upload Android tunnel bridge feasibility artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: friday-android-tunnel-bridge-arm64
+          path: mobile/tunnel-bridge/build/android-arm64/libfridaytunnel.so
+          if-no-files-found: error
+          retention-days: 14
