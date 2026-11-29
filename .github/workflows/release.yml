@@ -224,7 +224,7 @@ jobs:
           echo "FRIDAY_VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
           ./gradlew :mobile:app:assembleRelease \
             -PfridayVersionCode="$VERSION_CODE" \
-            -PfridayVersionName="$VERSION_NAME" \\
+            -PfridayVersionName="$VERSION_NAME" \
             -PfridayTunnelBridge=true
 
       - name: Verify APK signature and produce release metadata
