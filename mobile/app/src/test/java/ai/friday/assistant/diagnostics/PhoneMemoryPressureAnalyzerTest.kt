@@ -41,6 +41,21 @@ class PhoneMemoryPressureAnalyzerTest {
         assertEquals(125L, report.availableMb)
     }
 
+
+    @Test fun `aggregates multiple process PSS rows by package without inventing per-app CPU or battery attribution`() {
+        val report = PhoneMemoryPressureAnalyzer.analyze(
+            meminfo = "MemTotal: 8192000 kB\nMemAvailable: 2048000 kB",
+            psi = "some avg10=0.10 avg60=0.10 avg300=0.10 total=10",
+            vmstat = "",
+            memoryProcesses = "version,1\nproc,foreground,com.example.heavy,101,102400,a\nproc,service,com.example.heavy:worker,102,51200,\nproc,cached,com.example.light,103,25600,"
+        )
+        assertEquals("com.example.heavy", report.topPackagesByPss.first().packageName)
+        assertEquals(150L, report.topPackagesByPss.first().pssMb)
+        assertEquals(2, report.topPackagesByPss.first().processCount)
+        assertTrue(report.summary().contains("com.example.heavy 150MB"))
+        assertTrue(report.summary().contains("Per-app CPU or battery attribution are not available"))
+    }
+
     @Test fun `missing PSI remains explicitly unknown`() {
         val report = PhoneMemoryPressureAnalyzer.analyze(
             meminfo = "MemTotal: 8192000 kB",
