@@ -16,6 +16,7 @@ object FridayTunnelRuntime {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @Volatile private var supervisor: Job? = null
     @Volatile private var activeStore: FridayTunnelCredentialStore? = null
+    @Volatile private var nativeStopJob: Job? = null
 
     fun isEnabled(context: Context): Boolean =
         FridayTunnelCredentialStore(context).isEnabled()
@@ -38,7 +39,15 @@ object FridayTunnelRuntime {
         val store = FridayTunnelCredentialStore(app)
         if (!store.isEnabled() || supervisor?.isActive == true) return
         activeStore = store
+        val pendingStop = nativeStopJob
         supervisor = scope.launch {
+            // Serialize a quick foreground/background transition: never start a
+            // second native client while the previous one is still shutting down.
+            pendingStop?.join()
+            if (TunnelNative.isAvailable() && TunnelNative.nativeStatus() != 0) {
+                store.setStatus("failed")
+                return@launch
+            }
             if (!TunnelNative.isAvailable()) {
                 store.setStatus("native_library_unavailable")
                 return@launch
@@ -105,8 +114,16 @@ object FridayTunnelRuntime {
         supervisor?.cancel()
         supervisor = null
         activeStore?.setStatus(if (activeStore?.isEnabled() == true) "paused" else "disabled")
-        if (TunnelNative.isAvailable()) {
-            scope.launch { runCatching { TunnelNative.nativeStop() } }
+        if (nativeStopJob?.isActive != true && TunnelNative.isAvailable()) {
+            val store = activeStore
+            nativeStopJob = scope.launch {
+                val result = runCatching { TunnelNative.nativeStop() }.getOrDefault(1)
+                if (result != 0 || TunnelNative.nativeStatus() != 0) {
+                    // Do not silently restart over a native client that failed
+                    // to stop; this could retain an old credential in memory.
+                    store?.setStatus("failed")
+                }
+            }
         }
     }
 
