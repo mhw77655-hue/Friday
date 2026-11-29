@@ -1,5 +1,7 @@
 package ai.friday.assistant.diagnostics
 
+import ai.friday.assistant.BuildConfig
+
 import android.content.Context
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -147,6 +149,7 @@ class FridayInspectionRelayClient(context: Context) {
                                 webSocket.send(
                                     JSONObject()
                                         .put("type", "capability_manifest")
+                                        .put("source_revision", BuildConfig.SOURCE_REVISION.lowercase())
                                         .put("manifest", JSONObject(manifestText))
                                         .toString()
                                 )
