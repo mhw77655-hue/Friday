@@ -182,6 +182,7 @@ class VoiceOrganismHost(
             .put("pitch", p.pitch.toDouble())
             .put("utteranceId", p.utteranceId)
             .put("referenceAudioPath", p.referenceAudioPath ?: org.json.JSONObject.NULL)
+            .put("preferredProvider", p.preferredProvider ?: org.json.JSONObject.NULL)
             .toString()
     }.getOrDefault("{}")
 
