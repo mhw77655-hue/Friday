@@ -1,5 +1,7 @@
 package ai.friday.assistant.ui.screens
 
+import ai.friday.assistant.inbox.InboxTaskStatus
+import ai.friday.assistant.inbox.LocalTaskInbox
 import ai.friday.assistant.inbox.TaskEntry
 import ai.friday.assistant.ui.theme.FridayTheme
 import androidx.compose.runtime.getValue
@@ -14,6 +16,11 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.core.app.ApplicationProvider
+import android.content.Context
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class TaskInboxInteractionInstrumentedTest {
@@ -47,4 +54,48 @@ class TaskInboxInteractionInstrumentedTest {
             .performClick()
         compose.onNodeWithText("Selected task: task-12345678").assertIsDisplayed()
     }
+
+    @Test
+    fun ownerCanApproveExternalProposalForConsiderationWithoutExecutingIt() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val inbox = LocalTaskInbox.create(context)
+        val taskId = "chatgpt-" + UUID.randomUUID().toString().replace("-", "").lowercase()
+        val now = System.currentTimeMillis()
+        runBlocking {
+            inbox.awaitReady()
+            inbox.submitOnce(
+                id = taskId,
+                source = "chatgpt-cloud",
+                description = "Review a bounded Friday engineering proposal",
+                capability = "review_external_agent_proposal",
+                arguments = mapOf(
+                    "instructions" to "Inspect the updater recovery state machine.",
+                    "acceptance_criteria" to listOf("A regression test exists"),
+                    "source_revision" to "a".repeat(40),
+                    "expires_at_epoch_ms" to (now + 60L * 60L * 1000L)
+                ),
+                requiresApproval = true,
+                createdAtEpochMs = now
+            )
+        }
+
+        compose.setContent {
+            FridayTheme {
+                TaskInboxScreen(taskInbox = inbox, onNavigate = {})
+            }
+        }
+
+        compose.onNodeWithText("CHATGPT PROPOSAL · NOT EXECUTABLE").assertIsDisplayed()
+        compose.onNodeWithText("Approve for consideration").assertIsDisplayed().performClick()
+        compose.waitUntil(timeoutMillis = 5_000L) {
+            runBlocking { inbox.getTask(taskId)?.status == InboxTaskStatus.COMPLETED }
+        }
+        runBlocking {
+            val reviewed = inbox.getTask(taskId)!!
+            assertEquals("accepted_for_consideration", reviewed.result?.get("decision"))
+            assertEquals(false, reviewed.result?.get("executed"))
+            assertEquals(null, inbox.claimNext())
+        }
+    }
+
 }
