@@ -1165,3 +1165,15 @@ The invariant is now explicit:
 Added a strict anti-drift test: every proposed integration feature must materially improve ChatGPT↔Friday cooperation on Friday's real objectives while preserving Friday as the owner's own companion and local authority. Issue #186 supersedes older conflicting addenda and roadmap interpretations.
 
 No new runtime capability is claimed as implemented by this documentation reset. Next work must start with an end-to-end audit of the already-connected Friday MCP app and actual phone broker, then implement the shared task/evidence contract and prove both directions.
+
+
+## 34. 2026-11-29 — parallel execution across collaboration, interface and approval integrity
+
+- Renamed the canonical collaboration issue to **Integrate ChatGPT intelligence and capabilities into Friday's operation** and appended a concrete parallel execution update.
+- PR #222's failed JVM shard was traced to a stale AndroidCompositionContractTest assertion expecting bodyCoordinator.submitText(input). The implementation deliberately submits the already-validated trimmed message. Updated the source-contract test to assert val message = input.trim() and bodyCoordinator.submitText(message). New exact-head run #46221154922 is in progress; prior failure was not hidden or waived.
+- Started PR #223: authenticated Android app publishes the packaged capability_manifest.json over the existing owner-consented inspection WebSocket; server validates a closed, bounded schema; new MCP tool friday_capabilities returns the manifest with explicit source-declaration semantics and runtime_availability_verified=false. Unknown fields and malformed capability/limitation entries are rejected. Node tests added. CI runs #46221241921 and #46221254952 are in progress.
+- PR #221 full run #46219473237 passed all jobs. Not treated as sufficient for destructive package mutation because caller-supplied decidedBy is still not authenticated owner identity.
+- Closed obsolete GitHub public-thread runtime mailbox PRs #194 and #195 as superseded by the canonical architecture. GitHub remains code review/CI/source control, not the runtime agent bus.
+- Checked the live connected Friday MCP status: enrolled=true, revoked=false, connected=false. The phone-supplied capability manifest is not yet available until the consented Android connection is live. No fresh handset state claimed.
+
+Next: finish exact-head CI, expand MCP from source capability discovery to typed durable task/evidence operations reaching the Android dispatcher, link SIWC delegation to the same task identity/provenance, and continue the separate full UI overhaul in issue #187.
