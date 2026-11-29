@@ -108,6 +108,12 @@ class FridayRuntimeService : Service() {
             ai.friday.assistant.diagnostics.FridayInspectionRelayRuntime.start(applicationContext)
         }
 
+        // The direct OpenAI tunnel is a separate owner opt-in. It is hosted by
+        // this already user-visible runtime when persistence is enabled.
+        if (ai.friday.assistant.tunnel.FridayTunnelRuntime.isEnabled(applicationContext)) {
+            ai.friday.assistant.tunnel.FridayTunnelRuntime.start(applicationContext)
+        }
+
         runtimeScope.launch {
             runCatching {
                 val core = CompanionCoreHolder.init(applicationContext)
@@ -161,7 +167,10 @@ class FridayRuntimeService : Service() {
     override fun onDestroy() {
         val appVisible = ProcessLifecycleOwner.get().lifecycle.currentState
             .isAtLeast(Lifecycle.State.STARTED)
-        if (!appVisible) ai.friday.assistant.diagnostics.FridayInspectionRelayRuntime.stop()
+        if (!appVisible) {
+            ai.friday.assistant.diagnostics.FridayInspectionRelayRuntime.stop()
+            ai.friday.assistant.tunnel.FridayTunnelRuntime.stop()
+        }
         stopOwnedMicrophone()
         runtimeScope.cancel()
         super.onDestroy()
