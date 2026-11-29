@@ -72,6 +72,40 @@ class SentinelInventoryTests(unittest.TestCase):
                 [item["name"] for item in data["resources"]["work_worker"]],
             )
 
+    def test_discovers_sqlite_helper_defaults_app_private_files_and_go_hosts(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            main = root / "mobile/app/src/main"
+            java = main / "java/ai/friday"
+            java.mkdir(parents=True)
+            (main / "AndroidManifest.xml").write_text(
+                "<manifest><application/></manifest>", encoding="utf-8")
+            (java / "Persistence.kt").write_text(
+                '''
+                class AndroidMemoryGraphStore(context: Context, dbName: String = "galaxy_memory_graph.db") {
+                    private val helper = SQLiteOpenHelper(context, dbName, null, 2)
+                    private val direct = SQLiteOpenHelper(context, "direct-memory.db", null, 1)
+                    private val root = File(context.filesDir, "friday-memory")
+                    private val storage = FileStorage(context.noBackupFilesDir)
+                    private val tasks = storage.baseDir.resolve("tasks.jsonl")
+                }
+                ''', encoding="utf-8")
+            bridge = root / "mobile/tunnel-bridge"
+            bridge.mkdir(parents=True)
+            (bridge / "bridge.go").write_text(
+                'package main\nconst endpoint = "https://tunnels.openai.com/mcp"\n',
+                encoding="utf-8")
+            data = sentinel.build_inventory(root)
+            sqlite_names = {item["name"] for item in data["resources"]["sqlite_database"]}
+            self.assertIn("galaxy_memory_graph.db", sqlite_names)
+            self.assertIn("direct-memory.db", sqlite_names)
+            file_names = {item["name"] for item in data["resources"]["app_private_file"]}
+            self.assertIn("friday-memory", file_names)
+            self.assertIn("tasks.jsonl", file_names)
+            self.assertEqual(1, data["counts"]["production_go_files"])
+            hosts = {item["name"] for item in data["resources"]["network_host"]}
+            self.assertIn("tunnels.openai.com", hosts)
+
     def test_refuses_to_claim_inventory_when_manifest_or_source_is_missing(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaises(ValueError):
