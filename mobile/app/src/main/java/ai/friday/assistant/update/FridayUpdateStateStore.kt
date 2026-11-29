@@ -118,8 +118,9 @@ class FridayUpdateStateStore(context: Context) {
             .commit()
     }
 
-    fun clearPendingHealthCheck(): Boolean =
+    fun clearPendingHealthCheck(retryableStaged: Boolean = false): Boolean =
         prefs.edit()
+            .putBoolean(KEY_RETRYABLE_STAGED, retryableStaged)
             .remove(KEY_PENDING_VERSION_CODE)
             .remove(KEY_PENDING_VERSION_NAME)
             .remove(KEY_PENDING_SOURCE_COMMIT)
@@ -169,7 +170,7 @@ class FridayUpdateStateStore(context: Context) {
         if (actualVersion < expectedVersion) {
             val status = "Update not installed: installed version code $actualVersion is below " +
                 "the expected candidate $expectedVersion. The verified APK is retained for retry."
-            if (!clearPendingHealthCheck()) {
+            if (!clearPendingHealthCheck(retryableStaged = true)) {
                 val deferred = "$status The pending marker could not be cleared; verification will retry."
                 recordProgress("awaiting_health")
                 recordStatus(deferred)
@@ -298,7 +299,7 @@ class FridayUpdateStateStore(context: Context) {
     fun clearStagedUnlessRecoveryRequired(): Boolean {
         verifyPendingHealthCheck()
         if (hasPendingHealthCheck()) return false
-        if (lastStatus().startsWith("Update not installed:")) return false
+        if (hasRetryableStagedCandidate()) return false
         if (hasFailedRecoveryEvidence()) return false
         clearStaged()
         return true
@@ -362,6 +363,9 @@ class FridayUpdateStateStore(context: Context) {
 
     fun hasPendingHealthCheck(): Boolean =
         prefs.getLong(KEY_PENDING_VERSION_CODE, -1L) > 0L
+
+    fun hasRetryableStagedCandidate(): Boolean =
+        prefs.getBoolean(KEY_RETRYABLE_STAGED, false)
 
     private fun preserveFailedPendingHealthCheck(failure: String): Boolean {
         val versionCode = prefs.getLong(KEY_PENDING_VERSION_CODE, -1L)
