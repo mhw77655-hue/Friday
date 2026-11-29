@@ -301,6 +301,11 @@ func TestTaskHandoffIsDurableIdempotentAndRejectsChangedContent(t *testing.T) {
 	if err != nil || state != "QUEUED_FOR_IMPORT" {
 		t.Fatalf("proposal was not durably queued: state=%s err=%v", state, err)
 	}
+	queued, err := readPendingTaskStatus(root, proposal.TaskID)
+	if err != nil || queued.Status != "QUEUED_FOR_IMPORT" ||
+		queued.ProposalSHA256 != proposalIdentityDigest(proposal) {
+		t.Fatalf("pending task status was not projected safely: %+v err=%v", queued, err)
+	}
 	state, err = writeTaskProposal(root, proposal)
 	if err != nil || state != "QUEUED_FOR_IMPORT" {
 		t.Fatalf("identical retry was not idempotent: state=%s err=%v", state, err)
