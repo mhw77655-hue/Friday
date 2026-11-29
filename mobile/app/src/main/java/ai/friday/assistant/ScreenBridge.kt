@@ -317,11 +317,15 @@ object ScreenBridge {
             } ?: run { _status.value = "APK transfer chunk timed out"; null }
         }
 
-    /** Commit only a complete, digest-verified Friday APK through the fixed package-manager operation. */
+    /**
+     * Commit only a complete, digest-verified Friday APK through the fixed package-manager operation.
+     * PackageManager may need several minutes to scan, verify and optimize a large APK; the
+     * transport deadline must exceed the privileged service's own install deadline.
+     */
     suspend fun commitApkInstall(transferId: String): String? =
         withContext(Dispatchers.IO) {
             val svc = service ?: return@withContext null
-            withTimeoutOrNull(210_000) {
+            withTimeoutOrNull(630_000) {
                 runCatching { svc.commitApkInstall(transferId) }
                     .onFailure { _status.value = "Privileged APK install failed: ${it.javaClass.simpleName}" }
                     .getOrNull()
