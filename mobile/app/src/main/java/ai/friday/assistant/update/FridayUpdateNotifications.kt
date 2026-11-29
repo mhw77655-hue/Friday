@@ -9,7 +9,8 @@ import androidx.core.app.NotificationCompat
 /** One shared notification identity for every updater path (WorkManager, Shizuku and PackageInstaller). */
 internal object FridayUpdateNotifications {
     const val CHANNEL_ID = "friday_updates"
-    const val NOTIFICATION_ID = 74021
+    const val PROGRESS_NOTIFICATION_ID = 74021
+    const val RESULT_NOTIFICATION_ID = 74022
 
     fun showProgress(context: Context, title: String, message: String, progressPercent: Int? = null) {
         val notification = builder(context, title, message)
@@ -17,7 +18,7 @@ internal object FridayUpdateNotifications {
             .setOnlyAlertOnce(true)
             .setProgress(100, progressPercent ?: 0, progressPercent == null)
             .build()
-        manager(context).notify(NOTIFICATION_ID, notification)
+        manager(context).notify(PROGRESS_NOTIFICATION_ID, notification)
     }
 
     fun showWaitingForApproval(context: Context) {
@@ -30,7 +31,7 @@ internal object FridayUpdateNotifications {
             .setOnlyAlertOnce(true)
             .setProgress(0, 0, true)
             .build()
-        manager(context).notify(NOTIFICATION_ID, notification)
+        manager(context).notify(RESULT_NOTIFICATION_ID, notification)
     }
 
     fun showResult(context: Context, success: Boolean, message: String) {
@@ -46,8 +47,22 @@ internal object FridayUpdateNotifications {
         manager(context).notify(NOTIFICATION_ID, notification)
     }
 
+    fun showReady(context: Context, versionName: String) {
+        val notification = builder(
+            context,
+            "Friday update ready",
+            "Verified Friday $versionName is downloaded and ready to install from Settings."
+        )
+            .setOngoing(false)
+            .setAutoCancel(true)
+            .setProgress(0, 0, false)
+            .build()
+        manager(context).notify(RESULT_NOTIFICATION_ID, notification)
+    }
+
     fun clear(context: Context) {
-        manager(context).cancel(NOTIFICATION_ID)
+        manager(context).cancel(PROGRESS_NOTIFICATION_ID)
+        manager(context).cancel(RESULT_NOTIFICATION_ID)
     }
 
     private fun builder(context: Context, title: String, message: String): NotificationCompat.Builder {
