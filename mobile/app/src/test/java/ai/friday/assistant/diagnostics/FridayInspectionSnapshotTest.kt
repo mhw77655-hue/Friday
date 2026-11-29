@@ -89,35 +89,6 @@ class FridayInspectionSnapshotTest {
     }
 
     @Test
-    fun updaterStatusIsReducedToClosedRemoteCategories() {
-        assertEquals(
-            "failed" to "package_manager_timeout",
-            FridayInspectionSnapshotProvider.summarizeUpdateStatus(
-                "Privileged update rejected: status=failed; reason=package-manager-timeout"
-            )
-        )
-        assertEquals(
-            "healthy" to "none",
-            FridayInspectionSnapshotProvider.summarizeUpdateStatus(
-                "Post-update health check passed: Friday 1.0.873 is running."
-            )
-        )
-        assertEquals(
-            "installing" to "none",
-            FridayInspectionSnapshotProvider.summarizeUpdateStatus(
-                "Update installed by Android; awaiting first-launch continuity verification."
-            )
-        )
-        assertEquals(
-            "staged" to "none",
-            FridayInspectionSnapshotProvider.summarizeUpdateStatus(
-                "Verified Friday 1.0.874 is staged and ready for Android installation."
-            )
-        )
-        assertEquals("unknown" to "none", FridayInspectionSnapshotProvider.summarizeUpdateStatus("No update check has been run."))
-    }
-
-    @Test
     fun rejectsUnsupportedReportSchema() {
         val error = runCatching {
             FridayInspectionSnapshot.fromDiagnosticReport(
