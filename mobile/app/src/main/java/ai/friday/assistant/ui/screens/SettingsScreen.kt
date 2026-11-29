@@ -513,8 +513,9 @@ fun SettingsScreen() {
                                 }
                             }
                         } catch (failure: Exception) {
-                            updateStateStore.clearPendingHealthCheck()
-                            updateStatus = "Update installation failed: " +
+                            // Preserve the pending marker: the package may have installed before
+                            // the Binder reply failed, and the next launch must verify it.
+                            updateStatus = "Update installation failed: "
                                 (failure.message?.take(180) ?: failure.javaClass.simpleName)
                             updateStateStore.recordStatus(updateStatus)
                         } finally {
