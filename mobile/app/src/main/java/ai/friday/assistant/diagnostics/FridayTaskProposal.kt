@@ -135,9 +135,9 @@ internal data class FridayTaskProposal(
                 sourceRevision == expectedSourceRevision.lowercase()) {
                 "task_proposal_source_revision_mismatch"
             }
-            require(createdAt >= now - 30_000L && createdAt <= now + 30_000L &&
+            require(createdAt > 0L && createdAt <= now + 30_000L &&
                 expiresAt > now &&
-                expiresAt <= now + 24L * 60L * 60L * 1_000L &&
+                expiresAt <= createdAt + 24L * 60L * 60L * 1_000L &&
                 expiresAt > createdAt) {
                 "task_proposal_expiry_invalid"
             }
