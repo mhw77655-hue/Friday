@@ -8,6 +8,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicLong
@@ -26,6 +28,8 @@ class LocalApprovalQueue(
     private val approvalsDir = fileStorage.baseDir.resolve("approvals")
     private val approvalsFile = approvalsDir.resolve("approvals.jsonl")
     private val idCounter = AtomicLong(System.currentTimeMillis())
+    // Serializes read-check-write decisions so approve/deny cannot both win.
+    private val mutationMutex = Mutex()
 
     private val _approvals = MutableStateFlow<List<ApprovalRequest>>(emptyList())
     val approvals = _approvals.asStateFlow()
@@ -86,86 +90,122 @@ class LocalApprovalQueue(
 
     /** Approve a request */
     suspend fun approve(approvalId: String, decidedBy: String): Result<Unit> = withContext(Dispatchers.IO) {
-        val approval = _approvals.value.find { it.id == approvalId }
-            ?: return@withContext Result.failure(IllegalArgumentException("Approval not found"))
-        if (approval.status != ApprovalStatus.PENDING) {
-            return@withContext Result.failure(IllegalStateException("Approval not pending"))
+        mutationMutex.withLock {
+            val approval = _approvals.value.find { it.id == approvalId }
+                ?: return@withLock Result.failure(IllegalArgumentException("Approval not found"))
+            if (approval.status != ApprovalStatus.PENDING) {
+                return@withLock Result.failure(IllegalStateException("Approval not pending"))
+            }
+            val now = System.currentTimeMillis()
+            if (approval.expiresAt <= now) {
+                updateApprovalLocked(approval.copy(
+                    status = ApprovalStatus.EXPIRED,
+                    decidedAt = now,
+                    decidedBy = "system",
+                    decision = ApprovalDecision.EXPIRE
+                ))
+                return@withLock Result.failure(IllegalStateException("Approval expired"))
+            }
+            updateApprovalLocked(approval.copy(
+                status = ApprovalStatus.APPROVED,
+                decidedAt = now,
+                decidedBy = decidedBy,
+                decision = ApprovalDecision.APPROVE
+            ))
+            Result.success(Unit)
         }
-        val updated = approval.copy(
-            status = ApprovalStatus.APPROVED,
-            decidedAt = System.currentTimeMillis(),
-            decidedBy = decidedBy,
-            decision = ApprovalDecision.APPROVE
-        )
-        updateApproval(updated)
-        Result.success(Unit)
     }
 
     /** Deny a request */
     suspend fun deny(approvalId: String, decidedBy: String, reason: String): Result<Unit> = withContext(Dispatchers.IO) {
-        val approval = _approvals.value.find { it.id == approvalId }
-            ?: return@withContext Result.failure(IllegalArgumentException("Approval not found"))
-        if (approval.status != ApprovalStatus.PENDING) {
-            return@withContext Result.failure(IllegalStateException("Approval not pending"))
+        mutationMutex.withLock {
+            val approval = _approvals.value.find { it.id == approvalId }
+                ?: return@withLock Result.failure(IllegalArgumentException("Approval not found"))
+            if (approval.status != ApprovalStatus.PENDING) {
+                return@withLock Result.failure(IllegalStateException("Approval not pending"))
+            }
+            val now = System.currentTimeMillis()
+            if (approval.expiresAt <= now) {
+                updateApprovalLocked(approval.copy(
+                    status = ApprovalStatus.EXPIRED,
+                    decidedAt = now,
+                    decidedBy = "system",
+                    decision = ApprovalDecision.EXPIRE
+                ))
+                return@withLock Result.failure(IllegalStateException("Approval expired"))
+            }
+            updateApprovalLocked(approval.copy(
+                status = ApprovalStatus.DENIED,
+                decidedAt = now,
+                decidedBy = decidedBy,
+                decision = ApprovalDecision.DENY,
+                decisionReason = reason.trim().take(500).ifBlank { null }
+            ))
+            Result.success(Unit)
         }
-        val updated = approval.copy(
-            status = ApprovalStatus.DENIED,
-            decidedAt = System.currentTimeMillis(),
-            decidedBy = decidedBy,
-            decision = ApprovalDecision.DENY
-        )
-        updateApproval(updated)
-        Result.success(Unit)
     }
 
     /** Defer a request */
     suspend fun defer(approvalId: String, decidedBy: String): Result<Unit> = withContext(Dispatchers.IO) {
-        val approval = _approvals.value.find { it.id == approvalId }
-            ?: return@withContext Result.failure(IllegalArgumentException("Approval not found"))
-        if (approval.status != ApprovalStatus.PENDING) {
-            return@withContext Result.failure(IllegalStateException("Approval not pending"))
+        mutationMutex.withLock {
+            val approval = _approvals.value.find { it.id == approvalId }
+                ?: return@withLock Result.failure(IllegalArgumentException("Approval not found"))
+            if (approval.status != ApprovalStatus.PENDING) {
+                return@withLock Result.failure(IllegalStateException("Approval not pending"))
+            }
+            val now = System.currentTimeMillis()
+            if (approval.expiresAt <= now) {
+                updateApprovalLocked(approval.copy(
+                    status = ApprovalStatus.EXPIRED,
+                    decidedAt = now,
+                    decidedBy = "system",
+                    decision = ApprovalDecision.EXPIRE
+                ))
+                return@withLock Result.failure(IllegalStateException("Approval expired"))
+            }
+            updateApprovalLocked(approval.copy(
+                status = ApprovalStatus.DEFERRED,
+                decidedAt = now,
+                decidedBy = decidedBy,
+                decision = ApprovalDecision.DEFER
+            ))
+            Result.success(Unit)
         }
-        val updated = approval.copy(
-            status = ApprovalStatus.DEFERRED,
-            decidedAt = System.currentTimeMillis(),
-            decidedBy = decidedBy,
-            decision = ApprovalDecision.DEFER
-        )
-        updateApproval(updated)
-        Result.success(Unit)
     }
 
     /** Check for expired approvals */
     suspend fun checkExpired(): List<ApprovalRequest> = withContext(Dispatchers.IO) {
-        val now = System.currentTimeMillis()
-        val expired = _approvals.value.filter {
-            it.status == ApprovalStatus.PENDING && it.expiresAt < now
+        mutationMutex.withLock {
+            val now = System.currentTimeMillis()
+            val expired = _approvals.value.filter {
+                it.status == ApprovalStatus.PENDING && it.expiresAt <= now
+            }
+            expired.forEach { approval ->
+                updateApprovalLocked(approval.copy(
+                    status = ApprovalStatus.EXPIRED,
+                    decidedAt = now,
+                    decidedBy = "system",
+                    decision = ApprovalDecision.EXPIRE
+                ))
+            }
+            expired
         }
-        expired.forEach { approval ->
-            val updated = approval.copy(
-                status = ApprovalStatus.EXPIRED,
-                decidedAt = now,
-                decidedBy = "system",
-                decision = ApprovalDecision.EXPIRE
-            )
-            updateApproval(updated)
-        }
-        expired
     }
 
     private suspend fun addApproval(approval: ApprovalRequest) = withContext(Dispatchers.IO) {
-        val current = _approvals.value
-        _approvals.value = current + approval
-        persistApproval(approval)
-        refreshDerivedFlows()
+        mutationMutex.withLock {
+            _approvals.value = _approvals.value + approval
+            persistApproval(approval)
+            refreshDerivedFlows()
+        }
     }
 
-    private suspend fun updateApproval(approval: ApprovalRequest) = withContext(Dispatchers.IO) {
+    /** Caller must hold mutationMutex. */
+    private fun updateApprovalLocked(approval: ApprovalRequest) {
         val current = _approvals.value
         val index = current.indexOfFirst { it.id == approval.id }
         if (index >= 0) {
-            val updated = current.toMutableList().apply { set(index, approval) }
-            _approvals.value = updated
+            _approvals.value = current.toMutableList().apply { set(index, approval) }
             rewriteAllApprovals()
             refreshDerivedFlows()
         }
@@ -176,22 +216,22 @@ class LocalApprovalQueue(
     }
 
     private suspend fun loadApprovals() = withContext(Dispatchers.IO) {
-        if (!approvalsFile.exists()) return@withContext
-        val approvals = mutableListOf<ApprovalRequest>()
-        approvalsFile.readLines().forEach { line ->
-            if (line.isNotBlank()) {
-                try {
-                    approvals.add(ApprovalRequest.fromJson(JSONObject(line)))
-                } catch (e: Exception) {
-                    // Skip corrupted lines
+        mutationMutex.withLock {
+            if (!approvalsFile.exists()) return@withLock
+            val loaded = mutableListOf<ApprovalRequest>()
+            approvalsFile.readLines().forEach { line ->
+                if (line.isNotBlank()) {
+                    try {
+                        loaded.add(ApprovalRequest.fromJson(JSONObject(line)))
+                    } catch (_: Exception) {
+                        // Skip corrupted lines without blocking the queue.
+                    }
                 }
             }
-        }
-        // Init-load races with the first writes: if anything landed in memory
-        // before this disk read finished, in-memory state is authoritative.
-        if (_approvals.value.isEmpty()) {
-            _approvals.value = approvals
-            refreshDerivedFlows()
+            if (_approvals.value.isEmpty()) {
+                _approvals.value = loaded
+                refreshDerivedFlows()
+            }
         }
     }
 
@@ -226,7 +266,8 @@ data class ApprovalRequest(
     val expiresAt: Long,
     val decidedAt: Long?,
     val decidedBy: String?,
-    val decision: ApprovalDecision?
+    val decision: ApprovalDecision?,
+    val decisionReason: String? = null
 ) {
     /** Manual JSON round-trip (kotlinx-serialization is not in the build). */
     fun toJson(): JSONObject = JSONObject().apply {
@@ -243,6 +284,7 @@ data class ApprovalRequest(
         decidedAt?.let { put("decidedAt", it) }
         decidedBy?.let { put("decidedBy", it) }
         decision?.let { put("decision", it.name) }
+        decisionReason?.let { put("decisionReason", it) }
     }
 
     companion object {
@@ -262,7 +304,8 @@ data class ApprovalRequest(
             decidedAt = if (o.has("decidedAt")) o.optLong("decidedAt") else null,
             decidedBy = o.optString("decidedBy").takeIf { it.isNotBlank() },
             decision = o.optString("decision").takeIf { it.isNotBlank() }
-                ?.let { runCatching { ApprovalDecision.valueOf(it) }.getOrNull() }
+                ?.let { runCatching { ApprovalDecision.valueOf(it) }.getOrNull() },
+            decisionReason = o.optString("decisionReason").takeIf { it.isNotBlank() }
         )
 
         private fun fromJsonArguments(jo: JSONObject): Map<String, Any> {
