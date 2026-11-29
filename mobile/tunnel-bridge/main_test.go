@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -295,6 +297,30 @@ func TestTaskHandoffIsDurableIdempotentAndRejectsChangedContent(t *testing.T) {
 	info, err := os.Stat(path)
 	if err != nil || info.Size() == 0 || info.Size() > 8*1024 {
 		t.Fatalf("durable proposal file is missing or unbounded: info=%v err=%v", info, err)
+	}
+
+	// After Friday imports and removes the transient handoff file, the local
+	// status projection's digest still binds duplicate delivery to exact content.
+	encoded, _ := json.Marshal(proposal)
+	digest := sha256.Sum256(encoded)
+	statusDir := filepath.Join(root, "status")
+	if err := os.MkdirAll(statusDir, 0700); err != nil { t.Fatal(err) }
+	status := taskStatusSnapshot{
+		TaskID: proposal.TaskID, Status: "WAITING_APPROVAL",
+		ProposalSHA256: hex.EncodeToString(digest[:]),
+		CreatedAtEpochMs: proposal.CreatedAtEpochMs,
+	}
+	statusBytes, _ := json.Marshal(status)
+	if err := os.WriteFile(filepath.Join(statusDir, proposal.TaskID+".json"), statusBytes, 0600); err != nil { t.Fatal(err) }
+	if err := os.Remove(path); err != nil { t.Fatal(err) }
+	state, err = writeTaskProposal(root, proposal)
+	if err != nil || state != "WAITING_APPROVAL" {
+		t.Fatalf("identical replay after import was not idempotent: state=%s err=%v", state, err)
+	}
+	changedAfterImport := proposal
+	changedAfterImport.Instructions = "Changed instructions under the same ID."
+	if _, err := writeTaskProposal(root, changedAfterImport); err == nil {
+		t.Fatal("changed content after import must remain rejected")
 	}
 }
 
