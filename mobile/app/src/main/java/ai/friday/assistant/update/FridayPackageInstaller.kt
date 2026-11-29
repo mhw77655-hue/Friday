@@ -122,7 +122,7 @@ class FridayPackageInstaller(context: Context) {
             }
             return Result.Submitted(sessionId)
         } catch (error: Exception) {
-            stateStore.recordProgress("failed")
+            stateStore.recordProgress("staged")
             FridayUpdateNotifications.clear(appContext)
             if (sessionId >= 0) runCatching { installer.abandonSession(sessionId) }
             return Result.Rejected(
