@@ -311,6 +311,8 @@ class FridayInspectionRelayClient(context: Context) {
     fun status(): String = store.status()
     fun isEnabled(): Boolean = store.isEnabled()
     fun isEnrolled(): Boolean = store.isEnrolled()
+    fun isTaskIntakeEnabled(): Boolean = store.isTaskIntakeEnabled()
+    fun setTaskIntakeEnabled(enabled: Boolean) = store.setTaskIntakeEnabled(enabled)
 
     private fun validateServerUrl(input: String): String {
         val uri = runCatching { URI(input.trim()) }
@@ -347,4 +349,6 @@ object FridayInspectionRelayRuntime {
     fun status(context: Context): String = get(context).status()
     fun isEnabled(context: Context): Boolean = get(context).isEnabled()
     fun isEnrolled(context: Context): Boolean = get(context).isEnrolled()
+    fun isTaskIntakeEnabled(context: Context): Boolean = get(context).isTaskIntakeEnabled()
+    fun setTaskIntakeEnabled(context: Context, enabled: Boolean) = get(context).setTaskIntakeEnabled(enabled)
 }
