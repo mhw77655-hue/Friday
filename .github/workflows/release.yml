@@ -167,13 +167,35 @@ jobs:
             exit 0
           fi
           CHANGED_FILES="$(git diff --name-only "$PREVIOUS_RELEASE_SHA" "$TARGET_SHA")"
-          if grep -Eq '^(mobile/app/|gradle/|build.gradle.kts|settings.gradle.kts|gradle.properties)' <<< "$CHANGED_FILES"; then
+          if grep -Eq '^(mobile/app/|mobile/tunnel-bridge/|gradle/|build.gradle.kts|settings.gradle.kts|gradle.properties)' <<< "$CHANGED_FILES"; then
             echo "Android product/build source changed."
             echo "release_needed=true" >> "$GITHUB_OUTPUT"
           else
             echo "No Android product/build source changed; no release needed."
             echo "release_needed=false" >> "$GITHUB_OUTPUT"
           fi
+
+      - name: Set up Go for the embedded Android tunnel
+        if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true'
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.4"
+          cache: true
+          cache-dependency-path: mobile/tunnel-bridge/go.sum
+
+      - name: Build the Android tunnel client for both supported ABIs
+        if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true'
+        working-directory: mobile/tunnel-bridge
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.3.13750724
+        run: bash build-android.sh
+
+      - name: Stage embedded tunnel libraries into the signed release
+        if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p mobile/app/src/main/jniLibs
+          cp -a mobile/tunnel-bridge/build/jniLibs/. mobile/app/src/main/jniLibs/
 
       - name: Decode the permanent release keystore
         if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true'
@@ -202,7 +224,8 @@ jobs:
           echo "FRIDAY_VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
           ./gradlew :mobile:app:assembleRelease \
             -PfridayVersionCode="$VERSION_CODE" \
-            -PfridayVersionName="$VERSION_NAME"
+            -PfridayVersionName="$VERSION_NAME" \
+            -PfridayTunnelBridge=true
 
       - name: Verify APK signature and produce release metadata
         if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true'
