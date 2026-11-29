@@ -22,6 +22,8 @@ class FridayShizukuPackageInstaller(context: Context) {
     sealed interface Result {
         data class Installed(val uid: Int, val detail: String) : Result
         data class Unavailable(val reason: String) : Result
+        /** Commit was sent, but Binder lost the reply; PackageManager outcome is unknown. */
+        data class Ambiguous(val reason: String) : Result
         data class Rejected(val reason: String) : Result
     }
 
@@ -91,14 +93,17 @@ class FridayShizukuPackageInstaller(context: Context) {
             }
 
             onProgress("installing", 0L, 0L)
-            val result = ScreenBridge.commitApkInstall(transferId)
-                ?: return@withContext Result.Unavailable("The Shizuku UserService disconnected during package installation.")
+            // From this point the package manager may commit even if the
+            // Binder reply is lost. Never cancel the transfer or start a
+            // second installer after issuing commit.
+            val committedTransferId = transferId
+                ?: return@withContext Result.Rejected("The privileged installer transfer receipt disappeared before commit.")
             transferId = null
-            if (result.startsWith("status=installed;") && result.contains("package=ai.friday.assistant")) {
-                Result.Installed(uid, result.take(700))
-            } else {
-                Result.Rejected(result.take(700))
-            }
+            val result = ScreenBridge.commitApkInstall(committedTransferId)
+                ?: return@withContext Result.Ambiguous(
+                    "Shizuku disconnected after the install request. Friday must verify the installed package before retrying."
+                )
+            classifyShizukuCommitResult(result, uid)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -106,6 +111,17 @@ class FridayShizukuPackageInstaller(context: Context) {
         } finally {
             transferId?.let { runCatching { ScreenBridge.cancelApkInstall(it) } }
         }
+    }
+
+
+internal fun classifyShizukuCommitResult(
+    result: String,
+    uid: Int
+): FridayShizukuPackageInstaller.Result =
+    if (result.startsWith("status=installed;") && result.contains("package=ai.friday.assistant")) {
+        FridayShizukuPackageInstaller.Result.Installed(uid, result.take(700))
+    } else {
+        FridayShizukuPackageInstaller.Result.Rejected(result.take(700))
     }
 
     private fun sha256(file: java.io.File): String {
