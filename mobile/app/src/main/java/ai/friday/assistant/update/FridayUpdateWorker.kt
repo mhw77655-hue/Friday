@@ -78,8 +78,14 @@ class FridayUpdateWorker(
                         ai.friday.assistant.ShizukuBridge.isGranted.value
                     ) {
                         if (!state.recordPendingHealthCheck(result.release)) {
-                            state.recordStatus("Verified update staged, but the post-install health marker could not be committed; installation was not attempted.")
-                            notifyUpdateReady(result.release.versionName)
+                            state.recordProgress("awaiting_health")
+                            val message = "Verified update staged, but the post-install health marker could not be committed or an earlier outcome is still pending. Installation was not attempted."
+                            state.recordStatus(message)
+                            FridayUpdateNotifications.showProgress(
+                                applicationContext,
+                                "Friday update verification pending",
+                                message
+                            )
                         } else {
                             when (val install = FridayShizukuPackageInstaller(applicationContext).install(result) { phase, transferred, total ->
                                 state.recordProgress(phase, transferred, total)
@@ -112,23 +118,53 @@ class FridayUpdateWorker(
                                         "Android installed Friday. Post-update identity verification will complete after restart."
                                     )
                                 }
-                                is FridayShizukuPackageInstaller.Result.Unavailable -> {
-                                    state.recordProgress("staged")
-                                    state.clearPendingHealthCheck()
-                                    state.recordStatus(
-                                        "Verified update staged; privileged installer became unavailable and the update remains queued: ${install.reason}"
+                                is FridayShizukuPackageInstaller.Result.Ambiguous -> {
+                                    state.recordProgress("awaiting_health")
+                                    val message = "Shizuku lost its reply after the install request. Friday will verify the actual installed package on its next launch; no second installer will be started. ${install.reason}"
+                                    state.recordStatus(message)
+                                    FridayUpdateNotifications.showProgress(
+                                        applicationContext,
+                                        "Verifying Friday update",
+                                        message
                                     )
-                                    notifyUpdateReady(result.release.versionName)
+                                }
+                                is FridayShizukuPackageInstaller.Result.Unavailable -> {
+                                    if (state.clearPendingHealthCheck()) {
+                                        state.recordProgress("staged")
+                                        state.recordStatus(
+                                            "Verified update staged; privileged installer became unavailable before commit and the update remains queued: ${install.reason}"
+                                        )
+                                        notifyUpdateReady(result.release.versionName)
+                                    } else {
+                                        state.recordProgress("awaiting_health")
+                                        val message = "Shizuku became unavailable before commit, but Friday could not clear the pending marker. Native fallback is blocked until verification completes."
+                                        state.recordStatus(message)
+                                        FridayUpdateNotifications.showProgress(
+                                            applicationContext,
+                                            "Friday update verification pending",
+                                            message
+                                        )
+                                    }
                                 }
                                 is FridayShizukuPackageInstaller.Result.Rejected -> {
-                                    state.recordProgress("failed")
-                                    state.clearPendingHealthCheck()
-                                    state.recordStatus("Privileged update rejected; installed Friday remains unchanged: ${install.reason}")
-                                    FridayUpdateNotifications.showResult(
-                                        applicationContext,
-                                        false,
-                                        "Android could not install Friday. Open Friday Settings for the recorded failure reason."
-                                    )
+                                    if (state.clearPendingHealthCheck()) {
+                                        state.recordProgress("staged")
+                                        state.recordStatus("Privileged update rejected; the verified candidate remains staged for retry: ${install.reason}")
+                                        FridayUpdateNotifications.showResult(
+                                            applicationContext,
+                                            false,
+                                            "Android rejected the update. The verified APK remains staged; open Friday Settings for details."
+                                        )
+                                    } else {
+                                        state.recordProgress("awaiting_health")
+                                        val message = "Android rejected the update, but Friday could not clear its pending verification marker. The outcome will be reconciled on next launch."
+                                        state.recordStatus(message)
+                                        FridayUpdateNotifications.showProgress(
+                                            applicationContext,
+                                            "Friday update verification pending",
+                                            message
+                                        )
+                                    }
                                 }
                             }
                         }
