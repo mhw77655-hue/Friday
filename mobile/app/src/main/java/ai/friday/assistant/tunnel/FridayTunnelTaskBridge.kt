@@ -2,6 +2,7 @@ package ai.friday.assistant.tunnel
 
 import android.content.Context
 import android.util.AtomicFile
+import ai.friday.assistant.BuildConfig
 import ai.friday.assistant.FridayEngine
 import ai.friday.assistant.diagnostics.FridayTaskProposal
 import ai.friday.assistant.inbox.InboxTask
