@@ -41,6 +41,7 @@ class FridayPackageInstallStatusActivity : Activity() {
                     statusIntent.getParcelableExtra(Intent.EXTRA_INTENT)
                 }
                 if (confirmation == null) {
+                    FridayUpdateNotifications.showResult(this, false, "Android did not provide the required approval screen. Open Friday Settings for details.")
                     Toast.makeText(
                         this,
                         "Android requires approval but did not provide an installer screen.",
@@ -48,6 +49,7 @@ class FridayPackageInstallStatusActivity : Activity() {
                     ).show()
                     finish()
                 } else {
+                    FridayUpdateNotifications.showWaitingForApproval(this)
                     // This Activity is opened by the PackageInstaller callback,
                     // so the platform confirmation is launched from foreground.
                     startActivity(confirmation)
@@ -58,6 +60,7 @@ class FridayPackageInstallStatusActivity : Activity() {
                 val state = FridayUpdateStateStore(this)
                 val message = completeNativeInstallVerification(state)
                 state.recordStatus(message)
+                FridayUpdateNotifications.showResult(this, true, "Android installed Friday. Post-update verification: ${message.take(120)}")
                 Toast.makeText(this, message, Toast.LENGTH_LONG).show()
                 finish()
             }
@@ -72,6 +75,7 @@ class FridayPackageInstallStatusActivity : Activity() {
                 // but do not misclassify an install rejection as a failed
                 // post-install health check.
                 completeNativeInstallRejection(state, message)
+                FridayUpdateNotifications.showResult(this, false, "Android could not install Friday. Open Friday Settings for the recorded failure reason.")
                 Toast.makeText(this, message, Toast.LENGTH_LONG).show()
                 finish()
             }

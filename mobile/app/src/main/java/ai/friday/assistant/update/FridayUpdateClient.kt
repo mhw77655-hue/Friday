@@ -63,7 +63,9 @@ class FridayUpdateClient(
         it.message?.take(240) ?: "Staged APK could not be re-verified."
     }
 
-    suspend fun checkAndStage(): Result = withContext(Dispatchers.IO) {
+    suspend fun checkAndStage(
+        onDownloadProgress: suspend (downloadedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> }
+    ): Result = withContext(Dispatchers.IO) {
         try {
             if (!isOnUnmeteredNetwork()) {
                 return@withContext Result.Rejected("Friday update download is waiting for an unmetered network.")
@@ -116,7 +118,7 @@ class FridayUpdateClient(
                 }
                 apk.delete()
             }
-            download(apkLink, apk)
+            download(apkLink, apk, onDownloadProgress)
             val actualHash = sha256(apk)
             if (actualHash != release.apkSha256) {
                 apk.delete()
@@ -226,7 +228,11 @@ class FridayUpdateClient(
         }
     }
 
-    private fun download(url: String, destination: File) {
+    private suspend fun download(
+        url: String,
+        destination: File,
+        onProgress: suspend (downloadedBytes: Long, totalBytes: Long) -> Unit
+    ) {
         val partial = File(destination.parentFile, destination.name + ".part")
         partial.delete()
         try {
@@ -244,6 +250,8 @@ class FridayUpdateClient(
                 }
 
                 var totalBytes = 0L
+                var lastProgressAt = 0L
+                onProgress(0L, contentLength)
                 partial.outputStream().buffered().use { output ->
                     body.byteStream().use { input ->
                         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
@@ -255,6 +263,14 @@ class FridayUpdateClient(
                                 error("APK exceeded the configured streaming size limit.")
                             }
                             output.write(buffer, 0, count)
+                            val now = System.currentTimeMillis()
+                            if (totalBytes == count.toLong() ||
+                                (contentLength > 0L && totalBytes >= contentLength) ||
+                                now - lastProgressAt >= 400L
+                            ) {
+                                onProgress(totalBytes, contentLength)
+                                lastProgressAt = now
+                            }
                         }
                     }
                 }

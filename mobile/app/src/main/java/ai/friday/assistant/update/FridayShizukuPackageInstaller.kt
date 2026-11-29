@@ -25,7 +25,10 @@ class FridayShizukuPackageInstaller(context: Context) {
         data class Rejected(val reason: String) : Result
     }
 
-    suspend fun install(staged: FridayUpdateClient.Result.Staged): Result = withContext(Dispatchers.IO) {
+    suspend fun install(
+        staged: FridayUpdateClient.Result.Staged,
+        onProgress: suspend (phase: String, transferredBytes: Long, totalBytes: Long) -> Unit = { _, _, _ -> }
+    ): Result = withContext(Dispatchers.IO) {
         if (staged.release.packageId != appContext.packageName ||
             appContext.packageName != "ai.friday.assistant"
         ) return@withContext Result.Rejected("The update is not addressed to Friday's own package.")
@@ -61,6 +64,8 @@ class FridayShizukuPackageInstaller(context: Context) {
             transferId = Regex("transfer_id=([0-9a-f]{32})").find(begin)?.groupValues?.get(1)
                 ?: return@withContext Result.Rejected("The privileged installer returned an invalid transfer receipt.")
 
+            onProgress("transferring", 0L, apk.length())
+            var lastProgressAt = 0L
             FileInputStream(apk).buffered().use { input ->
                 val buffer = ByteArray(CHUNK_BYTES)
                 var offset = 0L
@@ -74,12 +79,18 @@ class FridayShizukuPackageInstaller(context: Context) {
                         return@withContext Result.Rejected(receipt.take(240))
                     }
                     offset += count
+                    val now = System.currentTimeMillis()
+                    if (offset == apk.length() || now - lastProgressAt >= 400L) {
+                        onProgress("transferring", offset, apk.length())
+                        lastProgressAt = now
+                    }
                 }
                 if (offset != apk.length()) {
                     return@withContext Result.Rejected("The APK transfer ended before all bytes were sent.")
                 }
             }
 
+            onProgress("installing", 0L, 0L)
             val result = ScreenBridge.commitApkInstall(transferId)
                 ?: return@withContext Result.Unavailable("The Shizuku UserService disconnected during package installation.")
             transferId = null

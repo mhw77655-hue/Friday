@@ -11,6 +11,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
+import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import ai.friday.assistant.MainActivity
 import kotlinx.coroutines.CancellationException
@@ -29,8 +30,30 @@ class FridayUpdateWorker(
         val state = FridayUpdateStateStore(applicationContext)
         return try {
             var retry = false
-            when (val result = FridayUpdateClient(applicationContext).checkAndStage()) {
+            var lastProgressNotificationAt = 0L
+            state.recordProgress("checking")
+            when (val result = FridayUpdateClient(applicationContext).checkAndStage { downloadedBytes, totalBytes ->
+                state.recordProgress("downloading", downloadedBytes, totalBytes)
+                val now = System.currentTimeMillis()
+                if (now - lastProgressNotificationAt >= 1_000L ||
+                    (totalBytes > 0L && downloadedBytes >= totalBytes)
+                ) {
+                    publishProgress(
+                        title = "Downloading Friday update",
+                        message = if (totalBytes > 0L) {
+                            "${downloadedBytes / (1024L * 1024L)} / ${totalBytes / (1024L * 1024L)} MB verified stream"
+                        } else {
+                            "${downloadedBytes / (1024L * 1024L)} MB downloaded"
+                        },
+                        progress = if (totalBytes > 0L) {
+                            ((downloadedBytes * 100L) / totalBytes).toInt().coerceIn(0, 100)
+                        } else null
+                    )
+                    lastProgressNotificationAt = now
+                }
+            }) {
                 is FridayUpdateClient.Result.UpToDate -> {
+                    state.recordProgress("current")
                     if (state.clearStagedUnlessRecoveryRequired()) {
                         state.recordStatus("Friday is up to date (version code ${result.installedVersionCode}).")
                     } else {
@@ -39,6 +62,7 @@ class FridayUpdateWorker(
                     }
                 }
                 is FridayUpdateClient.Result.Staged -> {
+                    state.recordProgress("staged")
                     if (!state.saveStagedUnlessRecoveryRequired(result)) {
                         val retainedPath = state.loadStaged()?.apk?.canonicalPath
                         if (result.apk.canonicalPath != retainedPath) {
@@ -57,13 +81,39 @@ class FridayUpdateWorker(
                             state.recordStatus("Verified update staged, but the post-install health marker could not be committed; installation was not attempted.")
                             notifyUpdateReady(result.release.versionName)
                         } else {
-                            when (val install = FridayShizukuPackageInstaller(applicationContext).install(result)) {
+                            when (val install = FridayShizukuPackageInstaller(applicationContext).install(result) { phase, transferred, total ->
+                                state.recordProgress(phase, transferred, total)
+                                val now = System.currentTimeMillis()
+                                if (now - lastProgressNotificationAt >= 1_000L ||
+                                    (phase == "transferring" && total > 0L && transferred >= total)
+                                ) {
+                                    publishProgress(
+                                        title = if (phase == "transferring") "Preparing Friday update" else "Installing Friday update",
+                                        message = if (phase == "transferring") {
+                                            "${transferred / (1024L * 1024L)} / ${total / (1024L * 1024L)} MB transferred to Android"
+                                        } else {
+                                            "Android PackageManager is installing Friday. This may take several minutes."
+                                        },
+                                        progress = if (phase == "transferring" && total > 0L) {
+                                            ((transferred * 100L) / total).toInt().coerceIn(0, 100)
+                                        } else null
+                                    )
+                                    lastProgressNotificationAt = now
+                                }
+                            }) {
                                 is FridayShizukuPackageInstaller.Result.Installed -> {
+                                    state.recordProgress("awaiting_health")
                                     state.recordStatus(
                                         "Friday update installed automatically through Shizuku UID ${install.uid}; post-update version/signer health check is pending process restart."
                                     )
+                                    FridayUpdateNotifications.showResult(
+                                        applicationContext,
+                                        true,
+                                        "Android installed Friday. Post-update identity verification will complete after restart."
+                                    )
                                 }
                                 is FridayShizukuPackageInstaller.Result.Unavailable -> {
+                                    state.recordProgress("staged")
                                     state.clearPendingHealthCheck()
                                     state.recordStatus(
                                         "Verified update staged; privileged installer became unavailable and the update remains queued: ${install.reason}"
@@ -71,8 +121,14 @@ class FridayUpdateWorker(
                                     notifyUpdateReady(result.release.versionName)
                                 }
                                 is FridayShizukuPackageInstaller.Result.Rejected -> {
+                                    state.recordProgress("failed")
                                     state.clearPendingHealthCheck()
                                     state.recordStatus("Privileged update rejected; installed Friday remains unchanged: ${install.reason}")
+                                    FridayUpdateNotifications.showResult(
+                                        applicationContext,
+                                        false,
+                                        "Android could not install Friday. Open Friday Settings for the recorded failure reason."
+                                    )
                                 }
                             }
                         }
@@ -90,6 +146,7 @@ class FridayUpdateWorker(
                     }
                 }
                 is FridayUpdateClient.Result.Rejected -> {
+                    state.recordProgress("failed")
                     state.recordStatus("Update check deferred: ${result.reason}")
                     // No published release yet is an ordinary state. Transport,
                     // server and integrity errors retry with WorkManager backoff.
@@ -100,9 +157,32 @@ class FridayUpdateWorker(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
+            state.recordProgress("failed")
             state.recordStatus("Update check failed: ${error.message ?: error.javaClass.simpleName}")
             Result.retry()
         }
+    }
+
+    private suspend fun publishProgress(title: String, message: String, progress: Int?) {
+        val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_ID,
+                "Friday updates",
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = "Live progress for verified Friday updates"
+            }
+        )
+        val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setContentTitle(title)
+            .setContentText(message)
+            .setOnlyAlertOnce(true)
+            .setOngoing(true)
+            .setProgress(100, progress ?: 0, progress == null)
+            .build()
+        setForeground(ForegroundInfo(NOTIFICATION_ID, notification))
     }
 
     private fun notifyUpdateReady(versionName: String) {
@@ -144,7 +224,7 @@ class FridayUpdateWorker(
             .setContentIntent(contentIntent)
             .setAutoCancel(true)
             .build()
-        manager.notify(NOTIFICATION_ID, notification)
+        manager.notify(RESULT_NOTIFICATION_ID, notification)
     }
 
     companion object {
@@ -152,5 +232,6 @@ class FridayUpdateWorker(
         const val UNIQUE_INITIAL_WORK = "friday-update-discovery-initial"
         private const val CHANNEL_ID = "friday_updates"
         private const val NOTIFICATION_ID = 74021
+        private const val RESULT_NOTIFICATION_ID = 74022
     }
 }

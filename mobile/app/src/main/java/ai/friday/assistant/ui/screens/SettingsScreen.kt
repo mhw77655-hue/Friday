@@ -32,6 +32,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -145,6 +146,9 @@ fun SettingsScreen() {
     val updateStateStore = remember { FridayUpdateStateStore(context) }
     var updateStatus by remember { mutableStateOf("Checking update status…") }
     var stagedUpdate by remember { mutableStateOf<FridayUpdateClient.Result.Staged?>(null) }
+    var updateBusy by remember { mutableStateOf(false) }
+    var updateProgress by remember { mutableStateOf<Float?>(null) }
+    var updateProgressLabel by remember { mutableStateOf("") }
     val updateInstallPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
@@ -344,13 +348,32 @@ fun SettingsScreen() {
         Button(
             onClick = {
                 scope.launch {
-                    updateStatus = "Checking the official Friday release channel…"
+                    updateBusy = true
+                    updateProgress = null
+                    updateProgressLabel = "Checking the official Friday release channel…"
+                    updateStatus = updateProgressLabel
+                    updateStateStore.recordProgress("checking")
                     stagedUpdate = null
+                    try {
                     val result = withContext(Dispatchers.IO) {
-                        FridayUpdateClient(context).checkAndStage()
+                        FridayUpdateClient(context).checkAndStage { downloadedBytes, totalBytes ->
+                            withContext(Dispatchers.Main.immediate) {
+                                updateStateStore.recordProgress("downloading", downloadedBytes, totalBytes)
+                                updateProgress = totalBytes.takeIf { it > 0L }?.let {
+                                    (downloadedBytes.toFloat() / it.toFloat()).coerceIn(0f, 1f)
+                                }
+                                updateProgressLabel = if (totalBytes > 0L) {
+                                    "Downloading Friday · ${downloadedBytes / (1024L * 1024L)} / ${totalBytes / (1024L * 1024L)} MB"
+                                } else {
+                                    "Downloading Friday · ${downloadedBytes / (1024L * 1024L)} MB"
+                                }
+                                updateStatus = updateProgressLabel
+                            }
+                        }
                     }
                     when (result) {
                         is FridayUpdateClient.Result.UpToDate -> {
+                            updateStateStore.recordProgress("current")
                             val cleared = withContext(Dispatchers.IO) {
                                 updateStateStore.clearStagedUnlessRecoveryRequired()
                             }
@@ -364,6 +387,7 @@ fun SettingsScreen() {
                             updateStateStore.recordStatus(updateStatus)
                         }
                         is FridayUpdateClient.Result.Staged -> {
+                            updateStateStore.recordProgress("staged")
                             val retained = withContext(Dispatchers.IO) {
                                 updateStateStore.saveStagedUnlessRecoveryRequired(result)
                             }
@@ -388,74 +412,138 @@ fun SettingsScreen() {
                             updateStateStore.recordStatus(updateStatus)
                         }
                         is FridayUpdateClient.Result.Rejected -> {
+                            updateStateStore.recordProgress("failed")
                             updateStatus = "Update not installed: ${result.reason}"
                             updateStateStore.recordStatus(updateStatus)
                         }
                     }
+                    } catch (failure: Exception) {
+                        updateStateStore.recordProgress("failed")
+                        updateStatus = "Update check failed: " + (failure.message?.take(180) ?: failure.javaClass.simpleName)
+                        updateStateStore.recordStatus(updateStatus)
+                    }
+                    finally {
+                        updateBusy = false
+                        updateProgress = null
+                        updateProgressLabel = ""
+                    }
                 }
             },
+            enabled = !updateBusy,
             modifier = Modifier.fillMaxWidth()
-        ) { Text("Check for Friday updates") }
+        ) { Text(if (updateBusy) "Checking / downloading…" else "Check for Friday updates") }
+        if (updateBusy) {
+            if (updateProgress == null) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            } else {
+                LinearProgressIndicator(
+                    progress = updateProgress ?: 0f,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            Text(
+                text = updateProgressLabel,
+                style = FridayType.Technical,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+        }
         if (stagedUpdate != null) {
             Button(
                 onClick = {
                     val staged = stagedUpdate
                     if (staged != null) scope.launch {
-                        val useShizuku = shizukuAvailable && shizukuGranted
-                        if (useShizuku) {
-                            updateStatus = "Verifying release and connecting to Friday's privileged installer…"
-                            updateStateStore.recordPendingHealthCheck(staged.release)
-                            when (val privileged = FridayShizukuPackageInstaller(context).install(staged)) {
-                                is FridayShizukuPackageInstaller.Result.Installed -> {
-                                    updateStatus = "Background update installed through Shizuku UID ${privileged.uid}. Friday will verify version, source revision and signer after restart."
-                                    updateStateStore.recordStatus(updateStatus)
-                                }
-                                is FridayShizukuPackageInstaller.Result.Rejected -> {
-                                    updateStateStore.clearPendingHealthCheck()
-                                    updateStatus = "Privileged update rejected: ${privileged.reason}"
-                                    updateStateStore.recordStatus(updateStatus)
-                                    return@launch
-                                }
-                                is FridayShizukuPackageInstaller.Result.Unavailable -> {
-                                    updateStateStore.clearPendingHealthCheck()
-                                    updateStatus = "Shizuku installer unavailable; using Android's native installer. ${privileged.reason}"
-                                    updateStateStore.recordStatus(updateStatus)
-                                    when (val native = FridayPackageInstaller(context).install(staged)) {
-                                        is FridayPackageInstaller.Result.Submitted -> {
-                                            updateStatus = "Update submitted to Android PackageInstaller (session ${native.sessionId}). Android may request confirmation."
-                                            updateStateStore.recordStatus(updateStatus)
+                        updateBusy = true
+                        updateProgress = null
+                        updateProgressLabel = "Verifying update and preparing installer…"
+                        updateStatus = updateProgressLabel
+                        try {
+                            val useShizuku = shizukuAvailable && shizukuGranted
+                            if (useShizuku) {
+                                updateStateStore.recordPendingHealthCheck(staged.release)
+                                when (val privileged = FridayShizukuPackageInstaller(context).install(staged) { phase, transferred, total ->
+                                    withContext(Dispatchers.Main.immediate) {
+                                        updateStateStore.recordProgress(phase, transferred, total)
+                                updateProgress = if (phase == "transferring" && total > 0L) {
+                                            (transferred.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                                        } else null
+                                        updateProgressLabel = if (phase == "transferring") {
+                                            "Transferring verified APK · ${transferred / (1024L * 1024L)} / ${total / (1024L * 1024L)} MB"
+                                        } else {
+                                            "Android PackageManager is installing Friday. This can take several minutes; keep Friday open."
                                         }
-                                        is FridayPackageInstaller.Result.PermissionRequired -> {
-                                            updateStatus = "Android requires Friday's install-source permission before the fallback can continue."
-                                            updateInstallPermissionLauncher.launch(native.settingsIntent)
-                                        }
-                                        is FridayPackageInstaller.Result.Rejected -> {
-                                            updateStatus = "Native installation was not started: ${native.reason}"
-                                            updateStateStore.recordStatus(updateStatus)
+                                        updateStatus = updateProgressLabel
+                                    }
+                                }) {
+                                    is FridayShizukuPackageInstaller.Result.Installed -> {
+                                        updateStateStore.recordProgress("awaiting_health")
+                                        updateStatus = "Background update installed through Shizuku UID ${privileged.uid}. Friday will verify version, source revision and signer after restart."
+                                        updateStateStore.recordStatus(updateStatus)
+                                    }
+                                    is FridayShizukuPackageInstaller.Result.Rejected -> {
+                                        updateStateStore.recordProgress("failed")
+                                        updateStateStore.clearPendingHealthCheck()
+                                        updateStatus = "Privileged update rejected: ${privileged.reason}"
+                                        updateStateStore.recordStatus(updateStatus)
+                                    }
+                                    is FridayShizukuPackageInstaller.Result.Unavailable -> {
+                                        updateStateStore.clearPendingHealthCheck()
+                                        updateStatus = "Shizuku installer unavailable; using Android's native installer. ${privileged.reason}"
+                                        updateStateStore.recordStatus(updateStatus)
+                                        when (val native = FridayPackageInstaller(context).install(staged)) {
+                                            is FridayPackageInstaller.Result.Submitted -> {
+                                        updateStateStore.recordProgress("installing")
+                                                updateStateStore.recordProgress("installing")
+                                                updateStatus = "Update submitted to Android PackageInstaller (session ${native.sessionId}). Android may request confirmation."
+                                                updateStateStore.recordStatus(updateStatus)
+                                            }
+                                            is FridayPackageInstaller.Result.PermissionRequired -> {
+                                        updateStateStore.recordProgress("awaiting_approval")
+                                                updateStateStore.recordProgress("awaiting_approval")
+                                                updateStatus = "Android requires Friday's install-source permission before the fallback can continue."
+                                                updateInstallPermissionLauncher.launch(native.settingsIntent)
+                                            }
+                                            is FridayPackageInstaller.Result.Rejected -> {
+                                        updateStateStore.recordProgress("failed")
+                                                updateStateStore.recordProgress("failed")
+                                                updateStatus = "Native installation was not started: ${native.reason}"
+                                                updateStateStore.recordStatus(updateStatus)
+                                            }
                                         }
                                     }
                                 }
+                            } else {
+                                when (val native = FridayPackageInstaller(context).install(staged)) {
+                                    is FridayPackageInstaller.Result.Submitted -> {
+                                        updateStatus = "Update submitted to Android PackageInstaller (session ${native.sessionId}). Android may request confirmation."
+                                        updateStateStore.recordStatus(updateStatus)
+                                    }
+                                    is FridayPackageInstaller.Result.PermissionRequired -> {
+                                        updateStatus = "Android requires Friday's install-source permission before the fallback can continue."
+                                        updateInstallPermissionLauncher.launch(native.settingsIntent)
+                                    }
+                                    is FridayPackageInstaller.Result.Rejected -> {
+                                        updateStatus = "Native installation was not started: ${native.reason}"
+                                        updateStateStore.recordStatus(updateStatus)
+                                    }
+                                }
                             }
-                        } else {
-                            when (val native = FridayPackageInstaller(context).install(staged)) {
-                                is FridayPackageInstaller.Result.Submitted -> {
-                                    updateStatus = "Update submitted to Android PackageInstaller (session ${native.sessionId}). Android may request confirmation."
-                                    updateStateStore.recordStatus(updateStatus)
-                                }
-                                is FridayPackageInstaller.Result.PermissionRequired -> {
-                                    updateStatus = "Android requires Friday's install-source permission before the fallback can continue."
-                                    updateInstallPermissionLauncher.launch(native.settingsIntent)
-                                }
-                                is FridayPackageInstaller.Result.Rejected -> {
-                                    updateStatus = "Native installation was not started: ${native.reason}"
-                                    updateStateStore.recordStatus(updateStatus)
-                                }
-                            }
+                        } catch (failure: Exception) {
+                            updateStateStore.recordProgress("awaiting_health")
+                            // Preserve the pending marker: the package may have installed before
+                            // the Binder reply failed, and the next launch must verify it.
+                            updateStatus = "Update installation failed: " +
+                                (failure.message?.take(180) ?: failure.javaClass.simpleName)
+                            updateStateStore.recordStatus(updateStatus)
+                        } finally {
+                            updateBusy = false
+                            updateProgress = null
+                            updateProgressLabel = ""
                         }
                     }
                 },
+                enabled = !updateBusy,
                 modifier = Modifier.fillMaxWidth()
-            ) { Text(if (shizukuAvailable && shizukuGranted) "Install verified update in background" else "Install verified update") }
+            ) { Text(if (updateBusy) "Installing…" else if (shizukuAvailable && shizukuGranted) "Install verified update in background" else "Install verified update") }
         }
         Text(text = updateStatus, style = FridayType.Technical, modifier = Modifier.padding(bottom = 16.dp))
 
