@@ -120,6 +120,7 @@ class FridayUpdateStateStore(context: Context) {
             .putString(KEY_PENDING_VERSION_NAME, release.versionName)
             .putString(KEY_PENDING_SOURCE_COMMIT, release.sourceCommit)
             .putString(KEY_PENDING_CERTIFICATE, release.certificateSha256)
+            .putString(KEY_PENDING_APK_SHA, release.apkSha256.uppercase())
             .putString(KEY_STATUS, "Update installed by Android; awaiting first-launch continuity verification.")
             .commit()
     }
@@ -130,7 +131,8 @@ class FridayUpdateStateStore(context: Context) {
         return prefs.getLong(KEY_PENDING_VERSION_CODE, -1L) == release.versionCode &&
             prefs.getString(KEY_PENDING_VERSION_NAME, null) == release.versionName &&
             prefs.getString(KEY_PENDING_SOURCE_COMMIT, null) == release.sourceCommit &&
-            prefs.getString(KEY_PENDING_CERTIFICATE, null).equals(release.certificateSha256, ignoreCase = true)
+            prefs.getString(KEY_PENDING_CERTIFICATE, null).equals(release.certificateSha256, ignoreCase = true) &&
+            prefs.getString(KEY_PENDING_APK_SHA, null).equals(release.apkSha256, ignoreCase = true)
     }
 
     fun clearPendingHealthCheck(retryableStaged: Boolean = false): Boolean =
@@ -140,6 +142,7 @@ class FridayUpdateStateStore(context: Context) {
             .remove(KEY_PENDING_VERSION_NAME)
             .remove(KEY_PENDING_SOURCE_COMMIT)
             .remove(KEY_PENDING_CERTIFICATE)
+            .remove(KEY_PENDING_APK_SHA)
             .commit()
 
     @Suppress("DEPRECATION")
@@ -470,6 +473,7 @@ class FridayUpdateStateStore(context: Context) {
         private const val KEY_PENDING_VERSION_NAME = "pending_version_name"
         private const val KEY_PENDING_SOURCE_COMMIT = "pending_source_commit"
         private const val KEY_PENDING_CERTIFICATE = "pending_certificate"
+        private const val KEY_PENDING_APK_SHA = "pending_apk_sha256"
         private const val KEY_RETRYABLE_STAGED = "retryable_staged_after_not_installed"
         private const val KEY_FAILED_ARTIFACTS = "failed_artifacts_json"
         private const val KEY_HIGHEST_FAILED_VERSION_CODE = "highest_failed_version_code"
