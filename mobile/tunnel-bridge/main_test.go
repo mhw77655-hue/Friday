@@ -137,3 +137,21 @@ func TestBuildInspectionSnapshotResponseRejectsPrivacyAndIdentityViolations(t *t
 		t.Fatal("future-dated snapshot must be rejected")
 	}
 }
+
+func TestValidSnapshotPathIsConstrainedToPrivateSnapshotFilename(t *testing.T) {
+	valid := "/data/user/0/ai.friday.assistant/files/friday-tunnel/inspection-snapshot.json"
+	if !validSnapshotPath(valid) {
+		t.Fatal("expected app-private snapshot path to be accepted")
+	}
+	for _, invalid := range []string{
+		"relative/friday-tunnel/inspection-snapshot.json",
+		"/data/user/0/ai.friday.assistant/files/other/inspection-snapshot.json",
+		"/data/user/0/ai.friday.assistant/files/friday-tunnel/other.json",
+		"/data/user/0/ai.friday.assistant/files/friday-tunnel/../other/inspection-snapshot.json",
+		"/" + strings.Repeat("a", 1100) + "/friday-tunnel/inspection-snapshot.json",
+	} {
+		if validSnapshotPath(invalid) {
+			t.Fatalf("expected path to be rejected: %q", invalid)
+		}
+	}
+}
