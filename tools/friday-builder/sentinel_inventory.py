@@ -15,10 +15,12 @@ PATTERNS = {
     "preferences_datastore": re.compile(r'preferencesDataStore\s*\([^)]*?name\s*=\s*"([^"]+)"', re.S),
     "room_database": re.compile(r'databaseBuilder\s*\([^,]+,\s*[^,]+,\s*"([^"]+)"', re.S),
     "sqlite_database": re.compile(r'(?:DATABASE_NAME|databaseName)\s*=\s*"([^"]+)"'),
-    "work_worker": re.compile(r'class\s+(\w+)\s*:[^{\n]*(?:CoroutineWorker|Worker|ListenableWorker)'),
+    "work_worker": re.compile(r'\\bclass\\s+([A-Za-z_]\\w*)\\b([^{};]{0,500})\\{', re.S),
     "network_host": re.compile(r'https://([A-Za-z0-9.-]+)'),
 }
-DYNAMIC_PREFS = re.compile(r'getSharedPreferences\s*\(\s*([A-Za-z_][A-Za-z0-9_.]*)')
+DYNAMIC_PREFS = re.compile(r'getSharedPreferences\\s*\\(\\s*([A-Za-z_][A-Za-z0-9_.]*)')
+STRING_CONSTANT = re.compile(r'\\b(?:private\\s+|internal\\s+|public\\s+)?const\\s+val\\s+(\\w+)\\s*=\\s*"([^"]+)"')
+WORKER_BASE = re.compile(r'\\b(?:CoroutineWorker|Worker|ListenableWorker)\\b')
 
 def build_inventory(root: Path) -> dict[str, Any]:
     main = root / "mobile/app/src/main"
@@ -57,20 +59,40 @@ def build_inventory(root: Path) -> dict[str, Any]:
     for path in kotlin:
         content = path.read_text(encoding="utf-8", errors="replace")
         source = path.relative_to(root).as_posix()
+        constants = {match.group(1): match.group(2) for match in STRING_CONSTANT.finditer(content)}
         for kind, pattern in PATTERNS.items():
             for match in pattern.finditer(content):
-                value = match.group(1)
+                if kind == "work_worker":
+                    if not WORKER_BASE.search(match.group(2)):
+                        continue
+                    value = match.group(1)
+                else:
+                    value = match.group(1)
                 resources[kind].setdefault(value, {
                     "name": value, "source": source,
                     "evidence_level": "source-declared", "runtime_verified": False,
                 })
         for match in DYNAMIC_PREFS.finditer(content):
-            dynamic_preferences.append({
-                "expression": match.group(1), "source": source,
-                "evidence_level": "dynamic-name-unresolved",
-            })
+            expression = match.group(1)
+            resolved = constants.get(expression)
+            if resolved:
+                resources["shared_preferences"].setdefault(resolved, {
+                    "name": resolved, "source": source,
+                    "constant_name": expression,
+                    "evidence_level": "source-declared-constant",
+                    "runtime_verified": False,
+                })
+            else:
+                dynamic_preferences.append({
+                    "expression": expression, "source": source,
+                    "evidence_level": "dynamic-name-unresolved",
+                })
     resources = {key: sorted(value.values(), key=lambda row: row["name"])
                  for key, value in resources.items()}
+    dynamic_preferences = sorted(
+        {(item["expression"], item["source"]): item for item in dynamic_preferences}.values(),
+        key=lambda item: (item["source"], item["expression"]),
+    )
     return {
         "schema_version": 1,
         "inventory_kind": "static-discovery-not-runtime-proof",
