@@ -73,6 +73,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: friday-android-tunnel-bridge-arm64
-          path: mobile/tunnel-bridge/build/android-arm64/libfridaytunnel.so
+          path: mobile/tunnel-bridge/build/jniLibs/
           if-no-files-found: error
           retention-days: 14
