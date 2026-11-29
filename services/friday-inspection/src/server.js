@@ -346,7 +346,7 @@ function createMcpServer() {
     }
     const now = Date.now();
     const taskId = "chatgpt-" + createHash("sha256")
-      .update(deviceId + "\\n" + task_key)
+      .update(deviceId + "\n" + task_key)
       .digest("hex").slice(0, 32);
     let proposal;
     try {
@@ -709,7 +709,8 @@ websocketServer.on("connection", socket => {
             capability: "review_external_agent_proposal",
             status,
             requires_approval: message.requires_approval,
-            created_at_epoch_ms: Number(message.created_at_epoch_ms),
+            created_at_epoch_ms: Number.isSafeInteger(message.created_at_epoch_ms)
+              ? message.created_at_epoch_ms : null,
             completed_at_epoch_ms: Number.isSafeInteger(message.completed_at_epoch_ms)
               ? message.completed_at_epoch_ms : null,
             decision: ["accepted_for_consideration", "declined"].includes(String(message.decision || ""))
@@ -728,7 +729,7 @@ websocketServer.on("connection", socket => {
       const accepted = message.accepted === true;
       const taskIdMatches = message.task_id === pending.taskId;
       const status = String(message.status || "");
-      const validStatus = ["WAITING_APPROVAL", "COMPLETED"].includes(status);
+      const validStatus = ["WAITING_APPROVAL", "PENDING", "RUNNING", "COMPLETED", "FAILED", "CANCELLED"].includes(status);
       const errorCode = String(message.error_code || "");
       if ((accepted && (!taskIdMatches || !validStatus)) ||
           (!accepted && !/^[a-z0-9_]{1,64}$/.test(errorCode))) {
