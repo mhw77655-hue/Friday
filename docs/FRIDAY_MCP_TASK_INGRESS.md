@@ -20,7 +20,7 @@ This is not a second owner-facing conversation, a model-provider replacement, or
 1. The external inspection session is explicitly enabled by the owner and expires after 15 minutes.
 2. A separate **Allow ChatGPT task proposals** switch is default-OFF and must be enabled during each inspection session. Pairing or inspection consent does not imply task-intake consent.
 3. Android validates the exact envelope fields, identifier formats, task size, expiry, clock skew and exact installed `BuildConfig.SOURCE_REVISION`.
-4. A stable task key is bound to the device identity and hashed into a stable task ID. Retrying the same proposal is idempotent; reusing the key with different content is rejected by the canonical local inbox.
+4. A stable task key is bound to the device identity and hashed into a stable task ID. The durable inbox arguments contain only stable task content and source revision, not per-delivery timestamps, so retrying the same proposal is idempotent; reusing the key with different content is rejected by the canonical local inbox. The expiry limits delivery acceptance; once imported, the task remains in the inbox for owner review.
 5. Friday imports the task with source `chatgpt-cloud`, capability `review_external_agent_proposal`, and `requiresApproval=true`. It therefore enters `WAITING_APPROVAL`.
 6. The proposal is not claimed, executed, approved, or converted into a privileged phone action. Existing owner review records acceptance for consideration only; a separate locally authored task is required for execution.
 7. The status tool returns only task ID, source/capability, state, approval flag, timestamps, decision and the explicit `executed=false` marker. It never returns arbitrary task arguments or private result payloads.
