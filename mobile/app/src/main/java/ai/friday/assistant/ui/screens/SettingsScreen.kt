@@ -373,11 +373,11 @@ fun SettingsScreen() {
                     }
                     when (result) {
                         is FridayUpdateClient.Result.UpToDate -> {
-                            updateStateStore.recordProgress("current")
                             val cleared = withContext(Dispatchers.IO) {
                                 updateStateStore.clearStagedUnlessRecoveryRequired()
                             }
                             if (cleared) {
+                                updateStateStore.recordProgress("current")
                                 stagedUpdate = null
                                 updateStatus = "Friday is up to date (version code ${result.installedVersionCode})."
                             } else {
@@ -393,6 +393,14 @@ fun SettingsScreen() {
                                 stagedUpdate = withContext(Dispatchers.IO) {
                                     updateStateStore.loadStaged()
                                 }
+                                updateStateStore.recordProgress(
+                                    when {
+                                        pending -> "awaiting_health"
+                                        previous.startsWith("Update not installed:") -> "staged"
+                                        failed -> "failed"
+                                        else -> "staged"
+                                    }
+                                )
                                 updateStatus = when {
                                     pending ->
                                         "Update verification is still pending. Friday retained the staged candidate and will not clear it until the install outcome is known. $previous"
@@ -433,6 +441,13 @@ fun SettingsScreen() {
                                     updateStateStore.hasFailedRecoveryEvidence()
                                 }
                                 stagedUpdate = recovery
+                                updateStateStore.recordProgress(
+                                    when {
+                                        pending -> "awaiting_health"
+                                        failed -> "failed"
+                                        else -> "staged"
+                                    }
+                                )
                                 updateStatus = when {
                                     pending ->
                                         "A previous update install is still being verified. The new download was discarded; the existing staged candidate and marker are preserved."
