@@ -1218,3 +1218,19 @@ Physical-phone acceptance is still outstanding because the live phone connection
 - Closed PR #196 as superseded; copied its unique hybrid AMOLED/true-3D acceptance spec to docs/FRIDAY_HYBRID_AMOLED_PRESENCE.md (commit 1fcf7d62d621dc69074bfb751c56f907b240cb5c).
 - Corrected the stale unverified-field assumption in Components.kt (commit a62f67c816db6bc1c7eb8f142592d6bde22eb731).
 - Full spatial/glass system across screens and physical screenshot/performance acceptance remain open under issue #187.
+
+
+## 39. 2026-11-29 — bounded task ingress merged and service deployed
+
+- PR #224 merged as commit 8f1ce3c2dfc5383a7ac81b1e0b3e4fcc74879463. Exact-head run #46254425254 passed all six JVM shards, Android instrumentation, source audit, debug APK and promotion.
+- Railway Friday inspection service deployed the matching source commit successfully. The existing cloud service is healthy and the new server-side MCP tool registrations are live on the deployed server.
+- Current ChatGPT connector tool inventory in this conversation still exposes only friday_live_status and friday_inspection_snapshot; the new friday_capabilities, friday_submit_task and friday_task_status tools are not yet callable in this session. This requires MCP tool re-discovery after connection/session refresh. Do not claim live task exchange until those operations are actually visible.
+- Phone Live Inspection remains enrolled=true, revoked=false, connected=false. No physical task submission or device state verification has occurred.
+- Found and corrected an idempotency flaw after merge: stable task IDs were being paired with per-delivery timestamps in LocalTaskInbox arguments. Same-content retries would conflict. Clean PR #227 removes delivery timestamps from canonical inbox arguments while retaining transport clock/expiry validation, and adds a regression test. Exact-head CI is in progress.
+- The installed APK has not yet received these changes; main signed-release/build workflow #46255407523 is still building at this checkpoint. Existing self-update behavior must not be assumed to have installed a new release until a signed release and phone-reported version confirm it.
+
+## 40. 2026-11-29 — JNI/runtime validation added to first-party tunnel spike
+
+- PR #225's first arm64 c-shared cross-build passed, producing a 22.3 MB stripped AArch64 ELF with only Android system dependencies. Added a C JNI shim, kept Kotlin TunnelNative wrapper, exported-symbol checks, and an Android instrumentation smoke test gated behind -PfridayTunnelBridge=true so normal production APKs do not bundle the experimental native library.
+- The dedicated workflow now resolves the pinned Go module graph, host-compiles the Go bridge, cross-builds Android arm64 and x86_64 shared libraries, packages them into a disposable test APK, and runs the JNI load/stop smoke test on an x86_64 emulator. Latest exact-head run #46255893720 is building the arm64 target; no JNI runtime pass claimed yet.
+- This remains a first-party OpenAI Secure MCP Tunnel feasibility spike. It does not yet run a live tunnel, store a Platform API key, expose Friday app data, or replace Railway/Supabase. Physical phone acceptance remains blocked by the disconnected device.
