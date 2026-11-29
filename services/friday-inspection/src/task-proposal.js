@@ -12,7 +12,7 @@ const TASK_FIELDS = new Set([
 const TASK_ID_PATTERN = /^chatgpt-[0-9a-f]{32}$/;
 const REVISION_PATTERN = /^[0-9a-f]{40}$/;
 const TASK_KEY_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$/;
-const CREDENTIAL_LIKE = /(?:\\bBearer\\s+[A-Za-z0-9._~-]{20,}\\b|\\b(?:sk|ghp|github_pat|gho|ghu|ghs)_[A-Za-z0-9_]{20,}\\b|-----BEGIN [A-Z ]*PRIVATE KEY-----)/i;
+const CREDENTIAL_LIKE = /(?:\bBearer\s+[A-Za-z0-9._~-]{20,}\b|\b(?:sk|ghp|github_pat|gho|ghu|ghs)_[A-Za-z0-9_]{20,}\b|-----BEGIN [A-Z ]*PRIVATE KEY-----)/i;
 
 /**
  * Validate a public, bounded proposal before it crosses the authenticated
