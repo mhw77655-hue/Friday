@@ -183,10 +183,9 @@ class FridayUpdateWorker(
                                     if (state.clearPendingHealthCheck(retryableStaged = true)) {
                                         state.recordProgress("staged")
                                         state.recordStatus("Privileged update rejected; the verified candidate remains staged for retry: ${install.reason}")
-                                        FridayUpdateNotifications.showResult(
+                                        FridayUpdateNotifications.showReady(
                                             applicationContext,
-                                            false,
-                                            "Android rejected the update. The verified APK remains staged; open Friday Settings for details."
+                                            result.release.versionName
                                         )
                                     } else {
                                         state.recordProgress("awaiting_health")
