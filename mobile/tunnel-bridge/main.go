@@ -279,7 +279,7 @@ func buildInspectionSnapshotResponse(payload []byte, sourceRevision string, now 
 		}
 	}
 	status, ok := update["status"].(string)
-	if !ok || !map[string]bool{"current": true, "staged": true, "installing": true, "healthy": true, "failed": true, "unknown": true}[status] {
+	if !ok || !map[string]bool{"checking": true, "downloading": true, "current": true, "staged": true, "transferring": true, "installing": true, "awaiting_approval": true, "awaiting_health": true, "healthy": true, "failed": true, "unknown": true}[status] {
 		return nil, "", errors.New("Friday updater diagnostics contain an invalid status")
 	}
 	failureCode, ok := update["failure_code"].(string)
