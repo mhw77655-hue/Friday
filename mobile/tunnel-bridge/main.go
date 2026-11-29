@@ -228,18 +228,80 @@ func buildInspectionSnapshotResponse(payload []byte, sourceRevision string, now 
 	if err := json.Unmarshal(payload, &snapshot); err != nil {
 		return nil, "", errors.New("Friday inspection snapshot is not valid JSON")
 	}
-	if snapshot["schema"] != "friday-live-inspection-v1" ||
+	allowedFields := map[string]bool{
+		"schema": true, "captured_at_epoch_ms": true, "device_capture_at_epoch_ms": true,
+		"source_revision": true, "app_version_name": true, "app_version_code": true,
+		"android_api": true, "network": true, "battery": true, "shizuku": true,
+		"microphone_permission": true, "speech_recognition": true, "voice_runtime": true,
+		"model_runtime": true, "available_memory_bytes": true, "available_storage_bytes": true,
+		"event_count": true, "failure_count": true, "turn_stage_counts": true,
+		"turn_route_counts": true, "turn_outcome_counts": true, "process_exit_reason_counts": true,
+		"recent_turn_events": true, "privacy": true,
+	}
+	for field := range snapshot {
+		if !allowedFields[field] {
+			return nil, "", errors.New("Friday inspection snapshot contains a field outside the allowlist")
+		}
+	}
+	if len(snapshot) != len(allowedFields) ||
+		snapshot["schema"] != "friday-live-inspection-v1" ||
 		snapshot["source_revision"] != sourceRevision {
-		return nil, "", errors.New("Friday inspection snapshot schema or source revision does not match this running build")
+		return nil, "", errors.New("Friday inspection snapshot schema, fields or source revision do not match this running build")
 	}
 	privacy, ok := snapshot["privacy"].(map[string]any)
-	if !ok || privacy["conversation_content_included"] != false ||
+	if !ok || len(privacy) != 7 ||
+		privacy["structured_turn_lifecycle_events_included"] != true ||
+		privacy["conversation_content_included"] != false ||
 		privacy["transcripts_or_audio_included"] != false ||
 		privacy["screen_or_notification_content_included"] != false ||
 		privacy["personal_files_or_memory_included"] != false ||
 		privacy["credentials_or_tokens_included"] != false ||
 		privacy["raw_events_or_failure_messages_included"] != false {
 		return nil, "", errors.New("Friday inspection snapshot failed its privacy contract")
+	}
+	for _, field := range []string{"network", "battery", "shizuku", "microphone_permission", "speech_recognition", "voice_runtime", "model_runtime"} {
+		status, ok := snapshot[field].(string)
+		if !ok || !map[string]bool{"ready": true, "unavailable": true, "unknown": true, "permission_required": true, "starting": true, "idle": true}[status] {
+			return nil, "", errors.New("Friday inspection snapshot contains an invalid subsystem status")
+		}
+	}
+	versionName, ok := snapshot["app_version_name"].(string)
+	if !ok || len(versionName) > 40 || !regexp.MustCompile("^[A-Za-z0-9.+_-]{1,40}$").MatchString(versionName) {
+		return nil, "", errors.New("Friday inspection snapshot contains an invalid app version")
+	}
+	for _, field := range []string{"turn_stage_counts", "turn_route_counts", "turn_outcome_counts", "process_exit_reason_counts"} {
+		counts, ok := snapshot[field].(map[string]any)
+		if !ok || len(counts) > 32 {
+			return nil, "", errors.New("Friday inspection snapshot contains invalid diagnostic counts")
+		}
+		for key, value := range counts {
+			count, ok := value.(float64)
+			if !ok || count < 0 || count > 1_000_000 || count != float64(int64(count)) ||
+				!regexp.MustCompile("^[A-Z_]{1,40}$").MatchString(key) {
+				return nil, "", errors.New("Friday inspection snapshot contains an invalid diagnostic count")
+			}
+		}
+	}
+	events, ok := snapshot["recent_turn_events"].([]any)
+	if !ok || len(events) > 100 {
+		return nil, "", errors.New("Friday inspection snapshot contains invalid lifecycle evidence")
+	}
+	for _, raw := range events {
+		event, ok := raw.(map[string]any)
+		if !ok || len(event) != 6 {
+			return nil, "", errors.New("Friday inspection snapshot contains an invalid lifecycle event")
+		}
+		for key := range event {
+			if !map[string]bool{"at_epoch_ms": true, "exchange_id": true, "stage": true, "route": true, "outcome": true, "elapsed_ms": true}[key] {
+				return nil, "", errors.New("Friday inspection snapshot contains an unapproved lifecycle field")
+			}
+		}
+		for _, key := range []string{"stage", "route", "outcome"} {
+			value, ok := event[key].(string)
+			if !ok || !regexp.MustCompile("^[A-Z_]{1,32}$").MatchString(value) {
+				return nil, "", errors.New("Friday inspection snapshot contains free-form lifecycle text")
+			}
+		}
 	}
 	capturedAt, ok := snapshot["captured_at_epoch_ms"].(float64)
 	if !ok || capturedAt <= 0 {
