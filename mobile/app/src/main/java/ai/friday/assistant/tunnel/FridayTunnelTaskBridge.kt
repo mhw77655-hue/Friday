@@ -13,6 +13,7 @@ import kotlinx.coroutines.isActive
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
+import java.security.MessageDigest
 
 /**
  * Bounded, app-private handoff from the native MCP server into Friday's one
@@ -58,7 +59,7 @@ internal object FridayTunnelTaskBridge {
                 val payload = runCatching { file.readBytes() }.getOrNull() ?: return@forEach
                 if (payload.isEmpty() || payload.size > MAX_PROPOSAL_BYTES) {
                     if (writeTerminalStatus(
-                        statuses, taskId, "REJECTED", System.currentTimeMillis(), "proposal_too_large"
+                        statuses, taskId, "REJECTED", System.currentTimeMillis(), "proposal_too_large", sha256(payload)
                     )) file.delete()
                     return@forEach
                 }
@@ -76,7 +77,8 @@ internal object FridayTunnelTaskBridge {
                         taskId,
                         if (expired) "EXPIRED" else "REJECTED",
                         System.currentTimeMillis(),
-                        if (expired) "proposal_expired" else "proposal_invalid"
+                        if (expired) "proposal_expired" else "proposal_invalid",
+                        sha256(payload)
                     )) file.delete()
                     return@forEach
                 }
@@ -87,7 +89,7 @@ internal object FridayTunnelTaskBridge {
                         source = "chatgpt-cloud",
                         description = proposal.goal,
                         capability = "review_external_agent_proposal",
-                        arguments = proposal.inboxArguments(),
+                        arguments = proposal.inboxArguments() + ("proposal_sha256" to sha256(payload)),
                         requiresApproval = true,
                         createdAtEpochMs = proposal.createdAtEpochMs
                     )
@@ -99,7 +101,8 @@ internal object FridayTunnelTaskBridge {
                     }
                 } catch (_: IllegalArgumentException) {
                     if (writeTerminalStatus(
-                        statuses, taskId, "REJECTED", proposal.createdAtEpochMs, "task_id_content_conflict"
+                        statuses, taskId, "REJECTED", proposal.createdAtEpochMs, "task_id_content_conflict",
+                        sha256(payload)
                     )) file.delete()
                 } catch (_: IOException) {
                     // The canonical journal is temporarily unavailable. Keep
@@ -124,6 +127,9 @@ internal object FridayTunnelTaskBridge {
     }
 
     private fun writeTaskStatus(directory: File, task: InboxTask): Boolean {
+        val proposalSha256 = (task.arguments["proposal_sha256"] as? String)
+            ?.takeIf { it.matches(Regex("^[0-9a-f]{64}$")) }
+            ?: return false
         val decision = (task.result?.get("decision") as? String)
             ?.takeIf { it in setOf("accepted_for_consideration", "declined", "expired") }
         val state = when (task.status) {
@@ -143,6 +149,7 @@ internal object FridayTunnelTaskBridge {
         val json = JSONObject()
             .put("task_id", task.id)
             .put("status", state)
+            .put("proposal_sha256", proposalSha256)
             .put("created_at_epoch_ms", task.createdAt)
         task.startedAt?.let { json.put("started_at_epoch_ms", it) }
         task.completedAt?.let { json.put("completed_at_epoch_ms", it) }
@@ -156,13 +163,15 @@ internal object FridayTunnelTaskBridge {
         taskId: String,
         status: String,
         createdAt: Long,
-        failureCode: String
+        failureCode: String,
+        proposalSha256: String
     ): Boolean {
         if (!taskIdPattern.matches(taskId)) return false
         val json = JSONObject()
             .put("task_id", taskId)
             .put("status", status)
             .put("created_at_epoch_ms", createdAt.coerceAtLeast(1L))
+            .put("proposal_sha256", proposalSha256)
             .put("failure_code", failureCode)
         return writeAtomic(directory, taskId, json)
     }
@@ -185,6 +194,10 @@ internal object FridayTunnelTaskBridge {
         }.isSuccess
     }
 
+    private fun sha256(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes)
+            .joinToString("") { "%02x".format(it) }
+
     private fun ensurePrivateDirectory(directory: File) {
         check(directory.mkdirs() || directory.isDirectory) {
             "Friday's private task handoff directory is unavailable."
@@ -200,7 +213,7 @@ internal object FridayTunnelTaskBridge {
     private fun isPrivateRegularFile(file: File, parent: File, maxBytes: Int): Boolean =
         runCatching {
             file.isFile &&
-                file.length() in 1..maxBytes.toLong() &&
+                file.length() in 1L..maxBytes.toLong() &&
                 file.canonicalFile.parentFile == parent.canonicalFile &&
                 file.canonicalPath == file.absolutePath
         }.getOrDefault(false)
