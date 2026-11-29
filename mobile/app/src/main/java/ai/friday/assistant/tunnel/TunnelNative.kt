@@ -19,7 +19,8 @@ object TunnelNative {
     external fun nativeStart(
         tunnelId: String,
         apiKey: String,
-        sourceRevision: String
+        sourceRevision: String,
+        snapshotPath: String
     ): Int
 
     /** 0 stopped, 1 starting, 2 ready, -1 failed. */
