@@ -15,6 +15,7 @@ import java.io.File
 object FridayTunnelRuntime {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @Volatile private var supervisor: Job? = null
+    @Volatile private var activeStore: FridayTunnelCredentialStore? = null
 
     fun isEnabled(context: Context): Boolean =
         FridayTunnelCredentialStore(context).isEnabled()
@@ -36,6 +37,7 @@ object FridayTunnelRuntime {
         val app = context.applicationContext
         val store = FridayTunnelCredentialStore(app)
         if (!store.isEnabled() || supervisor?.isActive == true) return
+        activeStore = store
         supervisor = scope.launch {
             if (!TunnelNative.isAvailable()) {
                 store.setStatus("native_library_unavailable")
@@ -102,6 +104,7 @@ object FridayTunnelRuntime {
     fun stop() {
         supervisor?.cancel()
         supervisor = null
+        activeStore?.setStatus(if (activeStore?.isEnabled() == true) "paused" else "disabled")
         if (TunnelNative.isAvailable()) {
             scope.launch { runCatching { TunnelNative.nativeStop() } }
         }
