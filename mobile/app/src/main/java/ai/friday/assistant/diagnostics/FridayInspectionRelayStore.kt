@@ -18,6 +18,7 @@ class FridayInspectionRelayStore(context: Context) {
                 .putBoolean(KEY_ENABLED, false)
                 .putLong(KEY_CONSENTED_AT, 0L)
                 .putLong(KEY_ENABLED_UNTIL, 0L)
+                .putBoolean(KEY_TASK_INTAKE_ENABLED, false)
                 .putInt(KEY_PRIVACY_DEFAULT_VERSION, 2)
                 .putString(KEY_STATUS, "External inspection paused by privacy update")
                 .apply()
@@ -28,6 +29,7 @@ class FridayInspectionRelayStore(context: Context) {
     fun deviceId(): String = preferences.getString(KEY_DEVICE_ID, null)
         ?: UUID.randomUUID().toString().also { preferences.edit().putString(KEY_DEVICE_ID, it).apply() }
     fun isEnrolled(): Boolean = preferences.getBoolean(KEY_ENROLLED, false)
+    fun isTaskIntakeEnabled(): Boolean = isEnabled() && preferences.getBoolean(KEY_TASK_INTAKE_ENABLED, false)
     fun isEnabled(): Boolean {
         val enabled = preferences.getBoolean(KEY_ENABLED, false)
         val expiresAt = preferences.getLong(KEY_ENABLED_UNTIL, 0L)
@@ -37,6 +39,7 @@ class FridayInspectionRelayStore(context: Context) {
                 .putBoolean(KEY_ENABLED, false)
                 .putLong(KEY_ENABLED_UNTIL, 0L)
                 .putLong(KEY_CONSENTED_AT, 0L)
+                .putBoolean(KEY_TASK_INTAKE_ENABLED, false)
                 .putString(KEY_STATUS, "Inspection session expired; external sharing is off")
                 .apply()
             return false
@@ -53,6 +56,7 @@ class FridayInspectionRelayStore(context: Context) {
             .putString(KEY_SERVER_URL, serverUrl)
             .putBoolean(KEY_ENROLLED, true)
             .putBoolean(KEY_ENABLED, false)
+            .putBoolean(KEY_TASK_INTAKE_ENABLED, false)
             .putLong(KEY_CONSENTED_AT, 0L)
             .putLong(KEY_ENABLED_UNTIL, 0L)
             .putString(KEY_STATUS, "Paired; external inspection is off")
@@ -63,10 +67,17 @@ class FridayInspectionRelayStore(context: Context) {
         val allowed = enabled && isEnrolled()
         preferences.edit()
             .putBoolean(KEY_ENABLED, allowed)
+            .putBoolean(KEY_TASK_INTAKE_ENABLED, false)
             .putLong(KEY_CONSENTED_AT, if (allowed) System.currentTimeMillis() else 0L)
             .putLong(KEY_ENABLED_UNTIL, if (allowed) System.currentTimeMillis() + SESSION_DURATION_MS else 0L)
             .putString(KEY_STATUS, if (allowed) "Inspection session enabled by owner (15 minute maximum)" else "Inspection paused")
             .apply()
+    }
+
+    /** Separate, default-OFF permission for receiving bounded proposals into the local inbox. */
+    fun setTaskIntakeEnabled(enabled: Boolean) {
+        val allowed = enabled && isEnabled() && isEnrolled()
+        preferences.edit().putBoolean(KEY_TASK_INTAKE_ENABLED, allowed).apply()
     }
 
     fun setStatus(status: String) {
@@ -79,6 +90,7 @@ class FridayInspectionRelayStore(context: Context) {
             .remove(KEY_DEVICE_ID)
             .putBoolean(KEY_ENROLLED, false)
             .putBoolean(KEY_ENABLED, false)
+            .putBoolean(KEY_TASK_INTAKE_ENABLED, false)
             .putLong(KEY_ENABLED_UNTIL, 0L)
             .putLong(KEY_CONSENTED_AT, 0L)
             .putString(KEY_STATUS, "Access revoked on this phone")
@@ -90,6 +102,7 @@ class FridayInspectionRelayStore(context: Context) {
         private const val KEY_DEVICE_ID = "device_id"
         private const val KEY_ENROLLED = "enrolled"
         private const val KEY_ENABLED = "enabled"
+        private const val KEY_TASK_INTAKE_ENABLED = "task_intake_enabled"
         private const val KEY_STATUS = "status"
         private const val KEY_CONSENTED_AT = "consented_at_epoch_ms"
         private const val KEY_PRIVACY_DEFAULT_VERSION = "privacy_default_version"

@@ -1,0 +1,60 @@
+package ai.friday.assistant.diagnostics
+
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class FridayTaskProposalTest {
+    private val now = 1_800_000_000_000L
+    private val revision = "a".repeat(40)
+
+    private fun valid(): JSONObject = JSONObject()
+        .put("task_id", "chatgpt-" + "b".repeat(32))
+        .put("task_key", "objective-186-phase-1")
+        .put("goal", "  Build a bounded proposal path  ")
+        .put("instructions", "Persist the task and wait for owner review.")
+        .put("acceptance_criteria", JSONArray()
+            .put("The proposal is persisted")
+            .put("The proposal requires owner approval"))
+        .put("source_revision", revision)
+        .put("created_at_epoch_ms", now)
+        .put("expires_at_epoch_ms", now + 60 * 60 * 1000L)
+
+    @Test
+    fun acceptsExactBoundedProposalAndBuildRevision() {
+        val parsed = FridayTaskProposal.parse(valid(), revision, now)
+        assertEquals("Build a bounded proposal path", parsed.goal)
+        assertEquals("chatgpt-" + "b".repeat(32), parsed.taskId)
+        assertEquals(revision, parsed.inboxArguments()["source_revision"])
+    }
+
+    @Test
+    fun rejectsUnknownFieldsAndMismatchedBuildRevision() {
+        assertThrows(IllegalArgumentException::class.java) {
+            FridayTaskProposal.parse(valid().put("shell", "unsafe"), revision, now)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            FridayTaskProposal.parse(valid(), "c".repeat(40), now)
+        }
+    }
+
+    @Test
+    fun rejectsExpiredAndMalformedProposals() {
+        assertThrows(IllegalArgumentException::class.java) {
+            FridayTaskProposal.parse(
+                valid().put("expires_at_epoch_ms", now),
+                revision,
+                now
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            FridayTaskProposal.parse(
+                valid().put("acceptance_criteria", JSONArray()),
+                revision,
+                now
+            )
+        }
+    }
+}

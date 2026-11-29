@@ -35,6 +35,7 @@ internal fun FridayInspectionSettingsSection(context: Context) {
     var pairingCode by remember { mutableStateOf("") }
     var enrolled by remember { mutableStateOf(FridayInspectionRelayRuntime.isEnrolled(appContext)) }
     var enabled by remember { mutableStateOf(FridayInspectionRelayRuntime.isEnabled(appContext)) }
+    var taskIntakeEnabled by remember { mutableStateOf(FridayInspectionRelayRuntime.isTaskIntakeEnabled(appContext)) }
     var status by remember { mutableStateOf(FridayInspectionRelayRuntime.status(appContext)) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -43,6 +44,7 @@ internal fun FridayInspectionSettingsSection(context: Context) {
     fun refresh() {
         enrolled = FridayInspectionRelayRuntime.isEnrolled(appContext)
         enabled = FridayInspectionRelayRuntime.isEnabled(appContext)
+        taskIntakeEnabled = FridayInspectionRelayRuntime.isTaskIntakeEnabled(appContext)
         status = FridayInspectionRelayRuntime.status(appContext)
         if (enabled) FridayInspectionRelayRuntime.start(appContext)
     }
@@ -132,6 +134,37 @@ internal fun FridayInspectionSettingsSection(context: Context) {
                 }
             )
         }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Allow ChatGPT task proposals", style = FridayType.Body)
+                Text(
+                    "Default OFF · proposals only · every task enters WAITING_APPROVAL · never executes automatically",
+                    style = FridayType.Label
+                )
+            }
+            Switch(
+                checked = taskIntakeEnabled,
+                enabled = enrolled && enabled && !busy,
+                onCheckedChange = { next ->
+                    FridayInspectionRelayRuntime.setTaskIntakeEnabled(appContext, next)
+                    taskIntakeEnabled = FridayInspectionRelayRuntime.isTaskIntakeEnabled(appContext)
+                    status = if (taskIntakeEnabled) {
+                        "ChatGPT task proposals enabled; owner review remains required"
+                    } else {
+                        "ChatGPT task proposals paused"
+                    }
+                }
+            )
+        }
+        Text(
+            "This separate permission lets ChatGPT send bounded public engineering proposals into Friday's local Task Inbox. It does not share conversations or private memory. Friday validates each proposal, binds it to this app build, stores it durably, and waits for your review. It cannot execute an action or approve itself.",
+            style = FridayType.Label,
+            color = FridayColors.TextPrimary
+        )
         Text("Connection status: $status", style = FridayType.Technical, color = FridayColors.CoreIdle)
         Button(
             onClick = {

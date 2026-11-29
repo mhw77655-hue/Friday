@@ -1,6 +1,7 @@
 package ai.friday.assistant.diagnostics
 
 import ai.friday.assistant.BuildConfig
+import ai.friday.assistant.FridayEngine
 
 import android.content.Context
 import kotlinx.coroutines.CompletableDeferred
@@ -161,6 +162,97 @@ class FridayInspectionRelayClient(context: Context) {
                             store.setStatus("Live inspection connected; source capability manifest shared")
                         "capability_manifest_rejected" ->
                             store.setStatus("Connected; server rejected the source capability manifest")
+                        "task_status_request" -> {
+                            val requestId = message.optString("requestId")
+                            val taskId = message.optString("task_id")
+                            scope.launch {
+                                val response = JSONObject()
+                                    .put("type", "task_status_result")
+                                    .put("requestId", requestId)
+                                    .put("task_id", taskId)
+                                runCatching {
+                                    require(requestId.matches(Regex("^[0-9a-f-]{36}$"))) {
+                                        "task_status_request_invalid"
+                                    }
+                                    require(taskId.matches(Regex("^chatgpt-[0-9a-f]{32}$"))) {
+                                        "task_status_id_invalid"
+                                    }
+                                    val task = FridayEngine.taskInbox?.getTask(taskId)
+                                    if (task == null || task.source != "chatgpt-cloud" ||
+                                        task.capability != "review_external_agent_proposal") {
+                                        response.put("found", false)
+                                    } else {
+                                        response
+                                            .put("found", true)
+                                            .put("status", task.status.name)
+                                            .put("requires_approval", task.requiresApproval)
+                                            .put("created_at_epoch_ms", task.createdAt)
+                                            .put("completed_at_epoch_ms", task.completedAt ?: JSONObject.NULL)
+                                            .put("decision", task.result?.get("decision") as? String ?: JSONObject.NULL)
+                                            .put("executed", task.result?.get("executed") as? Boolean ?: false)
+                                    }
+                                }.onFailure {
+                                    response.put("found", false)
+                                }
+                                webSocket.send(response.toString())
+                            }
+                        }
+                        "task_proposal" -> {
+                            val requestId = message.optString("requestId")
+                            val proposalJson = message.optJSONObject("proposal")
+                            scope.launch {
+                                val acknowledgement = JSONObject()
+                                    .put("type", "task_proposal_result")
+                                    .put("requestId", requestId)
+                                try {
+                                    require(requestId.matches(Regex("^[0-9a-f-]{36}$"))) {
+                                        "task_proposal_request_id_invalid"
+                                    }
+                                    check(store.isTaskIntakeEnabled()) {
+                                        "task_intake_not_enabled"
+                                    }
+                                    val proposal = requireNotNull(proposalJson) {
+                                        "task_proposal_missing"
+                                    }.let {
+                                        FridayTaskProposal.parse(
+                                            it,
+                                            expectedSourceRevision = BuildConfig.SOURCE_REVISION.lowercase()
+                                        )
+                                    }
+                                    val inbox = checkNotNull(FridayEngine.taskInbox) {
+                                        "task_inbox_unavailable"
+                                    }
+                                    val imported = inbox.submitOnce(
+                                        id = proposal.taskId,
+                                        source = "chatgpt-cloud",
+                                        description = proposal.goal,
+                                        capability = "review_external_agent_proposal",
+                                        arguments = proposal.inboxArguments(),
+                                        requiresApproval = true
+                                    )
+                                    acknowledgement
+                                        .put("accepted", true)
+                                        .put("task_id", imported.id)
+                                        .put("status", imported.status.name)
+                                    store.setStatus("A ChatGPT task proposal was saved for your review")
+                                } catch (failure: Throwable) {
+                                    val messageText = failure.message.orEmpty()
+                                    val code = when {
+                                        messageText == "task_intake_not_enabled" -> "task_intake_not_enabled"
+                                        messageText.contains("source_revision") -> "source_revision_mismatch"
+                                        messageText.contains("expired") || messageText.contains("expiry") -> "task_proposal_expired_or_invalid"
+                                        messageText.contains("already bound") -> "task_proposal_conflict"
+                                        messageText.contains("task_inbox_unavailable") -> "task_inbox_unavailable"
+                                        else -> "task_proposal_rejected"
+                                    }
+                                    acknowledgement
+                                        .put("accepted", false)
+                                        .put("error_code", code)
+                                    store.setStatus("A ChatGPT task proposal was rejected: $code")
+                                }
+                                webSocket.send(acknowledgement.toString())
+                            }
+                        }
                         "revoked" -> {
                             sessionExpiryJob?.cancel()
                             sessionExpiryJob = null
@@ -254,6 +346,8 @@ class FridayInspectionRelayClient(context: Context) {
     fun status(): String = store.status()
     fun isEnabled(): Boolean = store.isEnabled()
     fun isEnrolled(): Boolean = store.isEnrolled()
+    fun isTaskIntakeEnabled(): Boolean = store.isTaskIntakeEnabled()
+    fun setTaskIntakeEnabled(enabled: Boolean) = store.setTaskIntakeEnabled(enabled)
 
     private fun validateServerUrl(input: String): String {
         val uri = runCatching { URI(input.trim()) }
@@ -290,4 +384,6 @@ object FridayInspectionRelayRuntime {
     fun status(context: Context): String = get(context).status()
     fun isEnabled(context: Context): Boolean = get(context).isEnabled()
     fun isEnrolled(context: Context): Boolean = get(context).isEnrolled()
+    fun isTaskIntakeEnabled(context: Context): Boolean = get(context).isTaskIntakeEnabled()
+    fun setTaskIntakeEnabled(context: Context, enabled: Boolean) = get(context).setTaskIntakeEnabled(enabled)
 }
