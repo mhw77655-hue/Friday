@@ -1141,3 +1141,27 @@ OpenAI docs reviewed:
 - https://developers.openai.com/api/docs/guides/agents-api/tools/mcp
 
 No source implementation or production deployment was made in this correction pass. This entry records the corrected goal and verified architecture boundary so future work does not drift back into a messaging/mailbox design.
+
+
+## 33. 2026-11-29 — canonical anti-drift reset for the original ChatGPT ↔ Friday purpose
+
+The owner emphasized that ChatGPT collaboration with Friday was the original purpose, not a newly discovered direction. The prior execution notes had accumulated competing descriptions (ChatGPT as owner-facing replacement, an agent chat/mailbox, a standalone Friday capability server, or merely a separate model API worker). Those framings risked drifting away from the actual outcome.
+
+Rewrote issue #186 as the single canonical specification:
+https://github.com/mhw77655-hue/Friday/issues/186
+
+The invariant is now explicit:
+- Friday remains the owner's own Android companion, with her own identity, continuity, memory, local capabilities and execution authority.
+- ChatGPT is the cooperating cloud intelligence/engineering agent.
+- The purpose is joint operational work on Friday's real objectives, not two agents chatting and not replacing Friday's conversation model.
+- Both directions are required: ChatGPT invokes Friday through the connected Friday MCP app; Friday delegates bounded work to an authorized ChatGPT-backed worker.
+- Both directions coordinate through one Friday-owned durable task/evidence model: stable task IDs, typed schemas, scoped evidence manifests, provenance, leases, idempotency, checkpoints, cancellation, validation and recovery.
+- The current SIWC/Responses API worker is a separate model invocation, not the same active GPT-6 ChatGPT agent. It is one delegation route, not the whole integration.
+- Existing MCP is the starting point; audit and extend it rather than creating another parallel broker by default.
+- GitHub stays source control/CI/review, not the runtime bus. Never publish private phone/user data in public issues.
+- Keep the UI repair as a parallel independent track; it must not redefine the collaboration objective.
+- Remove Railway/Supabase only after a replacement transport is proven. Evaluate HTTPS MCP and Secure MCP Tunnel against actual ChatGPT plan/surface support and Android reliability; don't claim zero external transport where a tunnel necessarily uses OpenAI-hosted transport.
+
+Added a strict anti-drift test: every proposed integration feature must materially improve ChatGPT↔Friday cooperation on Friday's real objectives while preserving Friday as the owner's own companion and local authority. Issue #186 supersedes older conflicting addenda and roadmap interpretations.
+
+No new runtime capability is claimed as implemented by this documentation reset. Next work must start with an end-to-end audit of the already-connected Friday MCP app and actual phone broker, then implement the shared task/evidence contract and prove both directions.
