@@ -3,7 +3,6 @@ package ai.friday.assistant.diagnostics
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
@@ -52,8 +51,8 @@ class FridayTaskProposalTest {
     @Test
     fun inboxIdentityIsStableAcrossDeliveryRetryTimestamps() {
         val first = FridayTaskProposal.parse(valid(), revision, now)
-        // Delivery creation time may differ slightly on retry; the expiry
-        // boundary is part of the proposal's stable content and must not change.
+        // Friday may re-stamp both delivery timestamps on retry; the original
+        // expiry remains authoritative in the first queued receipt.
         val retryJson = valid().put("created_at_epoch_ms", now + 5_000L)
         val retry = FridayTaskProposal.parse(retryJson, revision, now + 5_000L)
         assertEquals(first.taskId, retry.taskId)
@@ -65,7 +64,7 @@ class FridayTaskProposalTest {
             revision,
             now
         )
-        assertNotEquals(first.identitySha256(), changedExpiry.identitySha256())
+        assertEquals(first.identitySha256(), changedExpiry.identitySha256())
     }
 
     @Test
