@@ -142,6 +142,33 @@ func TestBuildInspectionSnapshotResponseRejectsPrivacyAndIdentityViolations(t *t
 	}
 }
 
+func TestInspectionSnapshotRejectsUnboundedUpdaterFields(t *testing.T) {
+	now := time.UnixMilli(1_800_000_000_000)
+	revision := "0123456789abcdef0123456789abcdef01234567"
+	valid := inspectionSnapshotFixture(revision, now.UnixMilli())
+	var payload map[string]any
+	if err := json.Unmarshal(valid, &payload); err != nil {
+		t.Fatal(err)
+	}
+	payload["update_status"] = "package-manager timed out with private detail"
+	invalidStatus, _ := json.Marshal(payload)
+	if _, _, err := buildInspectionSnapshotResponse(invalidStatus, revision, now); err == nil {
+		t.Fatal("free-form updater status must be rejected")
+	}
+	payload["update_status"] = "failed"
+	payload["update_failure_code"] = "private stack trace"
+	invalidFailure, _ := json.Marshal(payload)
+	if _, _, err := buildInspectionSnapshotResponse(invalidFailure, revision, now); err == nil {
+		t.Fatal("free-form updater failure code must be rejected")
+	}
+	payload["update_failure_code"] = "package_manager_timeout"
+	payload["update_progress_percent"] = float64(101)
+	invalidProgress, _ := json.Marshal(payload)
+	if _, _, err := buildInspectionSnapshotResponse(invalidProgress, revision, now); err == nil {
+		t.Fatal("out-of-range updater progress must be rejected")
+	}
+}
+
 func TestValidSnapshotPathIsConstrainedToPrivateSnapshotFilename(t *testing.T) {
 	valid := "/data/user/0/ai.friday.assistant/files/friday-tunnel/inspection-snapshot.json"
 	if !validSnapshotPath(valid) {
