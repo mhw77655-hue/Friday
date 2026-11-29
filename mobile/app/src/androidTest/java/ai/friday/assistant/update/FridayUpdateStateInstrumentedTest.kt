@@ -210,6 +210,44 @@ class FridayUpdateStateInstrumentedTest {
     }
 
     @Test
+    fun stagedCandidatePointerIsCommittedBeforeOldApkIsDeleted() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = FridayUpdateStateStore(context)
+        store.clearStaged()
+        val staging = File(context.noBackupFilesDir, "friday-update-staging").apply { mkdirs() }
+        val firstApk = File(staging, "first-durable-candidate.apk").apply { writeBytes(byteArrayOf(1, 1, 1)) }
+        val secondApk = File(staging, "second-durable-candidate.apk").apply { writeBytes(byteArrayOf(2, 2, 2)) }
+        val first = FridayUpdateClient.Release(
+            packageId = context.packageName,
+            versionCode = 9001L,
+            versionName = "1.0.9001",
+            sourceCommit = "a".repeat(40),
+            certificateSha256 = "b".repeat(64),
+            apkSha256 = "c".repeat(64),
+            apkUrl = "https://example.invalid/first.apk"
+        )
+        val second = first.copy(
+            versionCode = 9002L,
+            versionName = "1.0.9002",
+            apkUrl = "https://example.invalid/second.apk"
+        )
+        try {
+            assertTrue(store.saveStaged(FridayUpdateClient.Result.Staged(first, firstApk)))
+            assertTrue(firstApk.exists())
+            assertTrue(store.saveStaged(FridayUpdateClient.Result.Staged(second, secondApk)))
+            assertEquals(9002L, store.loadStaged()?.release?.versionCode)
+            assertFalse("Old bytes are deleted only after the new pointer commits.", firstApk.exists())
+            assertTrue(secondApk.exists())
+            assertTrue(store.clearStaged())
+            assertFalse(secondApk.exists())
+        } finally {
+            firstApk.delete()
+            secondApk.delete()
+            store.clearStaged()
+        }
+    }
+
+    @Test
     fun ensurePendingHealthCheckIsIdempotentOnlyForTheSameReleaseIdentity() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val info = context.packageManager.getPackageInfo(
