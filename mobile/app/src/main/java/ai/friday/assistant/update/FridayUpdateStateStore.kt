@@ -50,6 +50,7 @@ class FridayUpdateStateStore(context: Context) {
 
     fun saveStaged(staged: FridayUpdateClient.Result.Staged): Boolean {
         val release = staged.release
+        if (release.versionCode <= 0L) return false
         val previous = loadStaged()
         val committed = prefs.edit()
             .putLong(KEY_VERSION_CODE, release.versionCode)
@@ -112,6 +113,7 @@ class FridayUpdateStateStore(context: Context) {
      */
     /** Must commit before handing control to either installer, which can kill this process. */
     fun recordPendingHealthCheck(release: FridayUpdateClient.Release): Boolean {
+        if (release.versionCode <= 0L) return false
         val highestFailedVersion = maxOf(
             prefs.getLong(KEY_HIGHEST_FAILED_VERSION_CODE, -1L),
             loadFailedArtifacts().maxOfOrNull { it.release.versionCode } ?: -1L
