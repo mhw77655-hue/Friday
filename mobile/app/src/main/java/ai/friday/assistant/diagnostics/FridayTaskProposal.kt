@@ -19,11 +19,11 @@ internal data class FridayTaskProposal(
     val expiresAtEpochMs: Long
 ) {
     /**
-     * Canonical inbox identity intentionally excludes delivery timestamps so same-content retries
-     * remain idempotent while changed content under the same task ID is rejected by submitOnce.
+     * Canonical identity excludes server-assigned creation/expiry metadata so retries
+     * remain idempotent while changed caller-authored content is rejected.
      */
     fun identitySha256(): String = identityDigest(
-        taskId, taskKey, goal, instructions, acceptanceCriteria, sourceRevision, expiresAtEpochMs
+        taskId, taskKey, goal, instructions, acceptanceCriteria, sourceRevision
     )
 
     fun inboxArguments(): Map<String, Any> = mapOf(
@@ -40,7 +40,7 @@ internal data class FridayTaskProposal(
         private val TASK_KEY = Regex("^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$")
         private val REVISION = Regex("^[0-9a-f]{40}$")
 
-        /** Stable proposal identity excludes createdAt, which may change on transport retry. */
+        /** Stable proposal identity excludes server-assigned delivery timestamps. */
         fun identitySha256(input: JSONObject): String {
             val criteria = input.getJSONArray("acceptance_criteria")
             return identityDigest(
@@ -49,8 +49,7 @@ internal data class FridayTaskProposal(
                 input.getString("goal").trim(),
                 input.getString("instructions").trim(),
                 (0 until criteria.length()).map { criteria.getString(it).trim() },
-                input.getString("source_revision").lowercase(),
-                input.getLong("expires_at_epoch_ms")
+                input.getString("source_revision").lowercase()
             )
         }
 
@@ -60,8 +59,7 @@ internal data class FridayTaskProposal(
             goal: String,
             instructions: String,
             criteria: List<String>,
-            sourceRevision: String,
-            expiresAtEpochMs: Long
+            sourceRevision: String
         ): String {
             val digest = MessageDigest.getInstance("SHA-256")
             fun field(value: String) {
@@ -76,7 +74,6 @@ internal data class FridayTaskProposal(
             field(criteria.size.toString())
             criteria.forEach { field(it.trim()) }
             field(sourceRevision.lowercase())
-            field(expiresAtEpochMs.toString())
             return digest.digest().joinToString("") { "%02x".format(it) }
         }
 
