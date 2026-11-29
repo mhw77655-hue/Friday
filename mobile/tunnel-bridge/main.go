@@ -112,7 +112,9 @@ func proposalIdentityDigest(proposal taskProposal) string {
 		writeField(strings.TrimSpace(criterion))
 	}
 	writeField(strings.ToLower(proposal.SourceRevision))
-	writeField(strconv.FormatInt(proposal.ExpiresAtEpochMs, 10))
+	// Expiry is server-assigned delivery metadata, not caller-controlled task
+	// content. Excluding it keeps retries stable while the first queued receipt
+	// retains its original expiry.
 	return hex.EncodeToString(h.Sum(nil))
 }
 
