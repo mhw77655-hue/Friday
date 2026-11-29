@@ -284,6 +284,43 @@ class LocalTaskInboxTest {
     }
 
     @Test
+    fun `same external proposal replay is idempotent after process restart`() = runBlocking {
+        val dir = tempDir()
+        val arguments = mapOf(
+            "task_key" to "friday.restart.idempotency",
+            "goal" to "Keep the same proposal after restart",
+            "instructions" to "Import once and preserve the canonical task.",
+            "acceptance_criteria" to listOf("One journal entry", "Same status after replay"),
+            "source_revision" to "a".repeat(40),
+            "expires_at_epoch_ms" to (System.currentTimeMillis() + 60L * 60L * 1000L),
+            "proposal_sha256" to "b".repeat(64)
+        )
+        val firstInbox = inbox(dir)
+        val first = firstInbox.submitOnce(
+            id = "chatgpt-" + "e".repeat(32),
+            source = "chatgpt-cloud",
+            description = "Keep the same proposal after restart",
+            capability = "review_external_agent_proposal",
+            arguments = arguments,
+            requiresApproval = true
+        )
+
+        val reopenedInbox = inbox(dir)
+        reopenedInbox.awaitReady()
+        val replay = reopenedInbox.submitOnce(
+            id = first.id,
+            source = "chatgpt-cloud",
+            description = "Keep the same proposal after restart",
+            capability = "review_external_agent_proposal",
+            arguments = arguments,
+            requiresApproval = true
+        )
+        assertEquals(first.id, replay.id)
+        assertEquals(InboxTaskStatus.WAITING_APPROVAL, replay.status)
+        assertEquals(1, reopenedInbox.listTasks().count { it.id == first.id })
+    }
+
+    @Test
     fun `tasks survive a simulated restart`() = runBlocking {
         val dir = tempDir()
         val i1 = inbox(dir)
