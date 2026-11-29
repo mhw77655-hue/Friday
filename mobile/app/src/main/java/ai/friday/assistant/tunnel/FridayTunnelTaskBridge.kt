@@ -87,7 +87,7 @@ internal object FridayTunnelTaskBridge {
                 val payload = runCatching { file.readBytes() }.getOrNull() ?: return@forEach
                 if (payload.isEmpty() || payload.size > MAX_PROPOSAL_BYTES) {
                     if (writeTerminalStatus(
-                        statuses, taskId, "REJECTED", System.currentTimeMillis(), "proposal_too_large", proposalDigest
+                        statuses, taskId, "REJECTED", System.currentTimeMillis(), "proposal_too_large", sha256(payload)
                     )) file.delete()
                     return@forEach
                 }
@@ -128,7 +128,7 @@ internal object FridayTunnelTaskBridge {
                 ) {
                     if (writeTerminalStatus(
                         statuses, taskId, "REJECTED", proposal.createdAtEpochMs,
-                        "task_inbox_capacity", sha256(payload)
+                        "task_inbox_capacity", proposalDigest
                     )) file.delete()
                     return@forEach
                 }
@@ -152,7 +152,7 @@ internal object FridayTunnelTaskBridge {
                 } catch (_: IllegalArgumentException) {
                     if (writeTerminalStatus(
                         statuses, taskId, "REJECTED", proposal.createdAtEpochMs, "task_id_content_conflict",
-                        sha256(payload)
+                        proposalDigest
                     )) file.delete()
                 } catch (_: IOException) {
                     // The canonical journal is temporarily unavailable. Keep
