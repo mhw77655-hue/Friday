@@ -62,7 +62,7 @@ object FridayTunnelSnapshotStore {
             value.contains("staged") -> "staged"
             value.contains("up to date") -> "current"
             value.contains("not installed") || value.contains("rejected") ||
-                value.contains("installation failed") || value.contains("check failed") ||
+                value.contains("update failed") || value.contains("installation failed") || value.contains("check failed") ||
                 value.contains("package-manager-timeout") -> "failed"
             else -> "unknown"
         }
