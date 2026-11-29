@@ -3,6 +3,8 @@ package ai.friday.assistant.tunnel
 import android.content.Context
 import android.util.AtomicFile
 import ai.friday.assistant.diagnostics.FridayInspectionSnapshotProvider
+import ai.friday.assistant.update.FridayUpdateStateStore
+import org.json.JSONObject
 import java.io.File
 
 /**
@@ -19,10 +21,21 @@ object FridayTunnelSnapshotStore {
         check(destination.parentFile?.mkdirs() == true || destination.parentFile?.isDirectory == true) {
             "Could not create Friday's private tunnel snapshot directory."
         }
-        val bytes = FridayInspectionSnapshotProvider.capture(context.applicationContext)
-            .toJson()
-            .toString()
-            .toByteArray(Charsets.UTF_8)
+        val app = context.applicationContext
+        val inspection = FridayInspectionSnapshotProvider.capture(app).toJson()
+        val updateStore = FridayUpdateStateStore(app)
+        val update = summarizeUpdateStatus(updateStore.lastStatus())
+        val payload = JSONObject()
+            .put("schema", DIRECT_SCHEMA)
+            .put("captured_at_epoch_ms", System.currentTimeMillis())
+            .put("source_revision", ai.friday.assistant.BuildConfig.SOURCE_REVISION.lowercase())
+            .put("inspection", inspection)
+            .put("update", JSONObject()
+                .put("status", update.first)
+                .put("target_version_code", updateStore.loadStaged()?.release?.versionCode ?: -1L)
+                .put("progress_percent", -1)
+                .put("failure_code", update.second))
+        val bytes = payload.toString().toByteArray(Charsets.UTF_8)
         require(bytes.isNotEmpty() && bytes.size <= MAX_SNAPSHOT_BYTES) {
             "Friday inspection snapshot exceeds the private tunnel size limit."
         }
@@ -38,5 +51,34 @@ object FridayTunnelSnapshotStore {
         return destination
     }
 
+    private fun summarizeUpdateStatus(status: String): Pair<String, String> {
+        val value = status.lowercase()
+        val state = when {
+            value.startsWith("post-update health check passed") -> "healthy"
+            value.startsWith("post-update health check failed") -> "failed"
+            value.contains("awaiting first-launch continuity verification") ||
+                value.contains("packagemanager is installing") ||
+                value.contains("update submitted to android packageinstaller") -> "installing"
+            value.contains("staged") -> "staged"
+            value.contains("up to date") -> "current"
+            value.contains("not installed") || value.contains("rejected") ||
+                value.contains("installation failed") || value.contains("check failed") ||
+                value.contains("package-manager-timeout") -> "failed"
+            else -> "unknown"
+        }
+        val failure = if (state != "failed") "none" else when {
+            value.contains("package-manager-timeout") -> "package_manager_timeout"
+            value.contains("timeout") -> "timeout"
+            value.contains("signature") || value.contains("certificate") -> "signature"
+            value.contains("checksum") || value.contains("sha-256") -> "checksum"
+            value.contains("permission") -> "permission"
+            value.contains("storage") || value.contains("space") -> "storage"
+            value.contains("network") || value.contains("http") -> "network"
+            else -> "other"
+        }
+        return state to failure
+    }
+
+    const val DIRECT_SCHEMA = "friday-android-direct-inspection-v1"
     private const val MAX_SNAPSHOT_BYTES = 64 * 1024
 }
