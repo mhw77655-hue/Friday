@@ -284,6 +284,40 @@ func writeTaskProposal(root string, proposal taskProposal) (string, error) {
 	return "QUEUED_FOR_IMPORT", nil
 }
 
+func readPendingTaskStatus(root, taskID string) (taskStatusSnapshot, error) {
+	var status taskStatusSnapshot
+	if !taskIDPattern.MatchString(taskID) {
+		return status, errors.New("task ID is invalid")
+	}
+	pendingDir := filepath.Join(root, "pending")
+	dirInfo, dirErr := os.Lstat(pendingDir)
+	if dirErr != nil { return status, dirErr }
+	if !dirInfo.IsDir() || dirInfo.Mode()&os.ModeSymlink != 0 {
+		return status, errors.New("pending task directory is invalid")
+	}
+	path := filepath.Join(pendingDir, taskID+".json")
+	info, err := os.Lstat(path)
+	if err != nil { return status, err }
+	if !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 || info.Size() > 8*1024 {
+		return status, errors.New("pending task receipt is invalid")
+	}
+	encoded, err := os.ReadFile(path)
+	if err != nil { return status, errors.New("pending task receipt could not be read") }
+	decoder := json.NewDecoder(bytes.NewReader(encoded))
+	decoder.DisallowUnknownFields()
+	var proposal taskProposal
+	if err := decoder.Decode(&proposal); err != nil || proposal.TaskID != taskID {
+		return status, errors.New("pending task receipt failed identity validation")
+	}
+	status = taskStatusSnapshot{
+		TaskID: taskID,
+		Status: "QUEUED_FOR_IMPORT",
+		ProposalSHA256: proposalIdentityDigest(proposal),
+		CreatedAtEpochMs: proposal.CreatedAtEpochMs,
+	}
+	return status, nil
+}
+
 func readTaskStatus(root, taskID string) (taskStatusSnapshot, error) {
 	var status taskStatusSnapshot
 	if !taskIDPattern.MatchString(taskID) {
@@ -510,10 +544,13 @@ func runTunnel(
 			return nil, nil, errors.New("task ID is invalid")
 		}
 		status, err := readTaskStatus(taskInboxRoot, taskID)
+		if err != nil && os.IsNotExist(err) {
+			status, err = readPendingTaskStatus(taskInboxRoot, taskID)
+		}
 		if err != nil {
 			if os.IsNotExist(err) {
 				return &mcp.CallToolResult{
-					Content: []mcp.Content{&mcp.TextContent{Text: "Friday has not imported or recorded this task yet."}},
+					Content: []mcp.Content{&mcp.TextContent{Text: "Friday has not received this task proposal yet."}},
 				}, map[string]string{"task_id": taskID, "status": "NOT_FOUND"}, nil
 			}
 			return nil, nil, err
