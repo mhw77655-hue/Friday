@@ -30,7 +30,7 @@ class FridayUpdateStateStore(context: Context) {
      * is not the active candidate pointer and is not overwritten.
      */
     fun saveStagedUnlessRecoveryRequired(staged: FridayUpdateClient.Result.Staged): Boolean {
-        val pendingStatus = verifyPendingHealthCheck()
+        verifyPendingHealthCheck()
         if (hasPendingHealthCheck()) {
             // A pending or deferred install outcome must be resolved before
             // replacing the candidate whose identity the marker references.
@@ -296,7 +296,7 @@ class FridayUpdateStateStore(context: Context) {
      * passes its post-install health check.
      */
     fun clearStagedUnlessRecoveryRequired(): Boolean {
-        val pendingStatus = verifyPendingHealthCheck()
+        verifyPendingHealthCheck()
         if (hasPendingHealthCheck()) return false
         if (hasFailedRecoveryEvidence()) return false
         clearStaged()
