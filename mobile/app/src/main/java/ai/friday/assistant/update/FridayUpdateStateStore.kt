@@ -135,15 +135,17 @@ class FridayUpdateStateStore(context: Context) {
             prefs.getString(KEY_PENDING_APK_SHA, null).equals(release.apkSha256, ignoreCase = true)
     }
 
-    fun clearPendingHealthCheck(retryableStaged: Boolean = false): Boolean =
-        prefs.edit()
-            .putBoolean(KEY_RETRYABLE_STAGED, retryableStaged)
+    fun clearPendingHealthCheck(retryableStaged: Boolean = false): Boolean {
+        val keepCandidateRetryable = retryableStaged && loadStaged() != null
+        return prefs.edit()
+            .putBoolean(KEY_RETRYABLE_STAGED, keepCandidateRetryable)
             .remove(KEY_PENDING_VERSION_CODE)
             .remove(KEY_PENDING_VERSION_NAME)
             .remove(KEY_PENDING_SOURCE_COMMIT)
             .remove(KEY_PENDING_CERTIFICATE)
             .remove(KEY_PENDING_APK_SHA)
             .commit()
+    }
 
     @Suppress("DEPRECATION")
     fun verifyPendingHealthCheck(): String? {
