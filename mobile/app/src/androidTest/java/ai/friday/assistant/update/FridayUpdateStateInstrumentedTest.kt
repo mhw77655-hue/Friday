@@ -8,6 +8,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.Assume.assumeTrue
 import org.json.JSONArray
 import org.junit.runner.RunWith
 import java.io.File
@@ -332,6 +333,9 @@ class FridayUpdateStateInstrumentedTest {
                 android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES.toLong()
             )
         )
+        // CI's normal debug APK intentionally uses Android's seed versionCode=1.
+        // A valid older positive version does not exist in that configuration.
+        assumeTrue("Superseded-version integration needs a non-seed build version.", info.longVersionCode > 1L)
         val store = FridayUpdateStateStore(context)
         store.clearStaged()
         store.clearPendingHealthCheck()
