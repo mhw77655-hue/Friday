@@ -306,6 +306,11 @@ func TestTaskHandoffIsDurableIdempotentAndRejectsChangedContent(t *testing.T) {
 	if _, err := writeTaskProposal(root, changed); err == nil {
 		t.Fatal("changed content under a stable task ID must be rejected")
 	}
+	changedExpiry := proposal
+	changedExpiry.ExpiresAtEpochMs += 60_000
+	if _, err := writeTaskProposal(root, changedExpiry); err == nil {
+		t.Fatal("changed expiry under a stable task ID must be rejected")
+	}
 	path := filepath.Join(root, "pending", proposal.TaskID+".json")
 	info, err := os.Stat(path)
 	if err != nil || info.Size() == 0 || info.Size() > 8*1024 {
