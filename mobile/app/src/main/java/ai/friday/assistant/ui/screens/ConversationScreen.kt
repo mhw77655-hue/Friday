@@ -29,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,13 +64,13 @@ fun ConversationScreen() {
     }
     val turns by conversationViewModel.turns.collectAsStateWithLifecycle()
     val partialTranscript by ai.friday.assistant.SpeechBridge.partialTranscript.collectAsStateWithLifecycle()
-    var input by remember { mutableStateOf("") }
+    var input by rememberSaveable { mutableStateOf("") }
     val listState = rememberLazyListState()
 
     fun sendCurrentInput() {
         val message = input.trim()
         if (message.isNotEmpty()) {
-            bodyCoordinator.submitText(input)
+            bodyCoordinator.submitText(message)
             input = ""
         }
     }
