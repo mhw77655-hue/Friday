@@ -31,6 +31,17 @@ class FridayTaskProposalTest {
     }
 
     @Test
+    fun inboxIdentityIsStableAcrossDeliveryRetryTimestamps() {
+        val first = FridayTaskProposal.parse(valid(), revision, now)
+        val retryJson = valid()
+            .put("created_at_epoch_ms", now + 5_000L)
+            .put("expires_at_epoch_ms", now + 2 * 60 * 60 * 1000L)
+        val retry = FridayTaskProposal.parse(retryJson, revision, now + 5_000L)
+        assertEquals(first.taskId, retry.taskId)
+        assertEquals(first.inboxArguments(), retry.inboxArguments())
+    }
+
+    @Test
     fun rejectsUnknownFieldsAndMismatchedBuildRevision() {
         assertThrows(IllegalArgumentException::class.java) {
             FridayTaskProposal.parse(valid().put("shell", "unsafe"), revision, now)
