@@ -24,6 +24,24 @@ class FridayTaskProposalTest {
         .put("expires_at_epoch_ms", now + 60 * 60 * 1000L)
 
     @Test
+    fun identityDigestMatchesNativeGoCanonicalVector() {
+        val input = JSONObject()
+            .put("task_id", "chatgpt-0123456789abcdef0123456789abcdef")
+            .put("task_key", "friday.updater.recovery")
+            .put("goal", "Repair the updater recovery state machine")
+            .put("instructions", "Inspect the current updater path, implement the missing state transition, and add regression tests.")
+            .put("acceptance_criteria", JSONArray()
+                .put("No duplicate install after an ambiguous commit")
+                .put("A staged APK remains retryable when not installed"))
+            .put("source_revision", "0123456789abcdef0123456789abcdef01234567")
+            .put("expires_at_epoch_ms", now + 60 * 60 * 1000L)
+        assertEquals(
+            "566dce8588e5816fc8c901775c1088139415bc004ecd732127856fa0d66b7853",
+            FridayTaskProposal.identitySha256(input)
+        )
+    }
+
+    @Test
     fun acceptsExactBoundedProposalAndBuildRevision() {
         val parsed = FridayTaskProposal.parse(valid(), revision, now)
         assertEquals("Build a bounded proposal path", parsed.goal)
