@@ -250,6 +250,37 @@ class LocalTaskInboxTest {
         assertEquals("accepted_for_consideration", reviewed.result?.get("decision"))
         assertEquals(false, reviewed.result?.get("executed"))
         assertEquals(null, taskInbox.claimNext())
+        val replay = taskInbox.submitOnce(
+            id = proposal.id,
+            source = "chatgpt-cloud",
+            description = "Consider the external engineering proposal",
+            capability = "review_external_agent_proposal",
+            arguments = mapOf("message_id" to "review-only-test"),
+            requiresApproval = true
+        )
+        assertEquals("A repeated delivery must return the reviewed canonical record.", InboxTaskStatus.COMPLETED, replay.status)
+    }
+
+    @Test
+    fun `expired external proposals become terminal and cannot be approved`() = runBlocking {
+        val taskInbox = inbox(tempDir())
+        val now = System.currentTimeMillis()
+        val proposal = taskInbox.submitOnce(
+            id = "chatgpt-" + "d".repeat(32),
+            source = "chatgpt-cloud",
+            description = "Expired direct proposal",
+            capability = "review_external_agent_proposal",
+            arguments = mapOf("expires_at_epoch_ms" to (now - 1L)),
+            requiresApproval = true,
+            createdAtEpochMs = now - 60_000L
+        )
+        assertEquals(InboxTaskStatus.WAITING_APPROVAL, proposal.status)
+        assertTrue(taskInbox.expireExternalProposal(proposal.id, now).isSuccess)
+        val expired = taskInbox.getTask(proposal.id)!!
+        assertEquals(InboxTaskStatus.FAILED, expired.status)
+        assertEquals("expired", expired.result?.get("decision"))
+        assertTrue(taskInbox.reviewExternalProposal(proposal.id, accepted = true).isFailure)
+        assertEquals(null, taskInbox.claimNext())
     }
 
     @Test
