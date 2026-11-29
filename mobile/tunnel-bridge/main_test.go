@@ -260,6 +260,13 @@ func TestParseTaskProposalBindsIdentityRevisionAndExpiry(t *testing.T) {
 		stamped.ExpiresAtEpochMs != now.Add(time.Hour).UnixMilli() {
 		t.Fatalf("missing delivery timestamps should be assigned by Friday: proposal=%+v err=%v", stamped, err)
 	}
+	delayedArguments := validTaskProposalArguments(now, revision)
+	delayedArguments["created_at_epoch_ms"] = now.Add(-10 * time.Minute).UnixMilli()
+	delayedArguments["expires_at_epoch_ms"] = now.Add(30 * time.Minute).UnixMilli()
+	delayed, err := parseTaskProposal(delayedArguments, revision, now.Add(10*time.Minute))
+	if err != nil || delayed.CreatedAtEpochMs != now.Add(-10*time.Minute).UnixMilli() {
+		t.Fatalf("queued proposal should remain valid before expiry: proposal=%+v err=%v", delayed, err)
+	}
 	cases := []struct {
 		name string
 		mutate func(map[string]any)
