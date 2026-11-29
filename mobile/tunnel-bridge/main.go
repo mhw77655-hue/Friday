@@ -18,6 +18,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -174,6 +175,66 @@ func parseTaskProposalJSON(encoded []byte, sourceRevision string, now time.Time)
 	return proposal, nil
 }
 
+const maxTaskStatusHistory = 512
+const retainedTerminalTaskStatuses = 384
+
+func pruneTerminalTaskStatuses(root string) error {
+	statusDir := filepath.Join(root, "status")
+	info, err := os.Lstat(statusDir)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+		return errors.New("task status directory is invalid")
+	}
+	entries, err := os.ReadDir(statusDir)
+	if err != nil {
+		return errors.New("task status history could not be inspected")
+	}
+	type terminalEntry struct {
+		name string
+		when int64
+	}
+	count := 0
+	terminal := make([]terminalEntry, 0, len(entries))
+	for _, entry := range entries {
+		if !strings.HasSuffix(entry.Name(), ".json") {
+			continue
+		}
+		count++
+		status, readErr := readTaskStatus(root, strings.TrimSuffix(entry.Name(), ".json"))
+		if readErr != nil {
+			return errors.New("task status history contains an untrusted entry")
+		}
+		switch status.Status {
+		case "COMPLETED", "FAILED", "EXPIRED", "CANCELLED", "REJECTED":
+			when := status.CreatedAtEpochMs
+			if status.CompletedAtEpochMs != nil {
+				when = *status.CompletedAtEpochMs
+			}
+			terminal = append(terminal, terminalEntry{name: entry.Name(), when: when})
+		}
+	}
+	if count <= maxTaskStatusHistory {
+		return nil
+	}
+	sort.Slice(terminal, func(i, j int) bool { return terminal[i].when < terminal[j].when })
+	for _, candidate := range terminal {
+		if count <= retainedTerminalTaskStatuses {
+			break
+		}
+		if err := os.Remove(filepath.Join(statusDir, candidate.name)); err != nil {
+			return errors.New("old terminal task status could not be pruned")
+		}
+		count--
+	}
+	if directory, openErr := os.Open(statusDir); openErr == nil {
+		_ = directory.Sync()
+		_ = directory.Close()
+	}
+	return nil
+}
+
 func writeTaskProposal(root string, proposal taskProposal) (string, error) {
 	if !taskIDPattern.MatchString(proposal.TaskID) {
 		return "", errors.New("task proposal ID is invalid")
@@ -209,14 +270,19 @@ func writeTaskProposal(root string, proposal taskProposal) (string, error) {
 	} else if !os.IsNotExist(statusErr) {
 		return "", errors.New("existing task status cannot be trusted for idempotency")
 	}
+	if err := pruneTerminalTaskStatuses(root); err != nil {
+		return "", err
+	}
 	statusDir := filepath.Join(root, "status")
 	if statusEntries, statusReadErr := os.ReadDir(statusDir); statusReadErr == nil {
 		statusCount := 0
 		for _, entry := range statusEntries {
-			if strings.HasSuffix(entry.Name(), ".json") { statusCount++ }
+			if strings.HasSuffix(entry.Name(), ".json") {
+				statusCount++
+			}
 		}
-		if statusCount >= 512 {
-			return "", errors.New("Friday's bounded task status history is full")
+		if statusCount >= maxTaskStatusHistory {
+			return "", errors.New("Friday's active task status history is full")
 		}
 	} else if !os.IsNotExist(statusReadErr) {
 		return "", errors.New("task status history could not be inspected")
