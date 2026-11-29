@@ -132,13 +132,18 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
                 onClick = {
                     busy = true
                     scope.launch {
-                        FridayTunnelRuntime.stop()
-                        withContext(Dispatchers.IO) { store.clear() }
-                        configured = false
-                        enabled = false
-                        tunnelId = ""
-                        runtimeKey = ""
-                        status = "credentials_removed"
+                        val result = runCatching {
+                            withContext(Dispatchers.IO) { FridayTunnelRuntime.clearCredentials(app) }
+                        }
+                        result.onSuccess {
+                            configured = false
+                            enabled = false
+                            tunnelId = ""
+                            runtimeKey = ""
+                            status = "credentials_removed"
+                        }.onFailure { failure ->
+                            status = failure.message ?: "Tunnel shutdown did not complete; credentials were retained."
+                        }
                         busy = false
                     }
                 },
