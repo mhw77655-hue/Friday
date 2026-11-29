@@ -968,3 +968,32 @@ Evidence boundary: the phone is not treated as newly inspected or updated. CI/em
 2. If UI test still fails, inspect the new artifact before changing behavior; do not weaken the interaction test.
 3. Once main is green, reconcile stale PR #206/#218/#219 bases and validate the exact heads; integrate working changes rather than leaving them indefinitely as open branches.
 4. Resume minimum-individual integration work, prioritizing production conversation continuity, reliable voice, durable memory and recovery. Then expand each proven capability aggressively.
+
+
+## 27. 2026-11-29 — clean mainline baseline and two integrations
+
+### Mainline validation
+- Build #4110 / run `46213919547` at commit `dc3d9ae379deac36552c8c2e42aa5a1e08bffe83` completed successfully.
+- All six JVM shards, aggregate JVM evidence, source audit, debug APK build/promotion and all 65 Android instrumentation tests passed. This validates the Settings main-thread fix and updated CI contract tests.
+
+### Integrated work
+- Merged PR #218 at exact head `51c60cbc7250f944744e8861a28b0803eb891a97`, merge commit `3c0c512e61d6ed36ae5b23c7ffe0f4be445baec4`.
+  - Adds Shizuku UserService kernel memory pressure snapshot, cached PSI/meminfo/vmstat telemetry, resource governor pressure-aware admission and model reclamation.
+  - Exact-head run `46199934729`: emulator instrumentation passed, all six JVM shards and aggregate evidence passed, source audit passed; only the stale workflow contract check failed because this branch predates the mainline v2/optional deep-validation contract changes. New mainline validation must still prove the integrated commit.
+- Merged PR #206 at exact head `cc1c110e48d269943abe46c27da17dd54d4430eb`, merge commit `a7c3be87bf4e1e5e5ae77327377db1f4b8cf08a0`.
+  - Adds locally trusted TLS to the Android Anthropic transport instrumented test (preserving cleartext network policy).
+  - Replaces a fact-recall-style learning test with production-path bounded lexical association transfer after composition restart, including learning-disabled ablation and explicit uncertainty language.
+  - Exact-head run `46199975306`: emulator instrumentation passed, all six JVM shards and aggregate evidence passed, source audit passed; only stale workflow contract check failed for the same old harness expectations. New mainline validation must still prove the integrated commit.
+- Mainline run for #218 merge `46214913452` was superseded/cancelled by the subsequent #206 merge while the aggregate JVM gate was running; it is not a green result.
+- Mainline run for #206 merge `46214933008` was queued at latest poll. Check the newest mainline run before claiming both integrations validated together.
+- Signed-release workflow triggered by progress-log commit `3e893662afaa7b52f121d6298c6358825f79f4f7` is still running at latest poll; it is not a published release.
+
+### Remaining approval work
+- PR #219 remains unmerged. Its exact-target one-shot queue consumption and mutation locking are useful, but it trusts caller-provided `decidedBy` strings and has no owner approve/deny UI. Existing `BiometricAuthResult.Success` is publicly constructible and its mapper is test-only, so it is not an unforgeable authorization receipt.
+- Keep package mutations disabled until an actual platform-authenticated owner decision is bound to the exact package/operation/profile/side effects and consumed once. Next implement the real owner decision interaction; do not merge the unsafe string-provenance shortcut.
+
+### Next delivery slice
+1. Verify newest mainline CI for the two merged integrations.
+2. Extend the existing read-only package evidence into per-app resource/behavior diagnosis, starting with bounded package-scoped memory/process evidence; clearly report unsupported CPU/battery/background metrics rather than invent them.
+3. Build the owner approval interaction and bind it to exact package actions; then add reversible typed Shizuku operations, fresh PackageManager verification and durable receipts.
+4. Continue minimum-individual proof across real typed/voice turns, durable memory retrieval and restart continuity. Keep voice first user-visible priority and work independent tracks in parallel.
