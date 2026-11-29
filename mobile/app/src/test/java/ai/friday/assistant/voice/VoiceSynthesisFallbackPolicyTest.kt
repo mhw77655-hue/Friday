@@ -6,20 +6,29 @@ import org.junit.Test
 
 class VoiceSynthesisFallbackPolicyTest {
     @Test fun failedNeuralProviderMayUseSystemVoice() {
-        assertTrue(shouldAttemptSystemTtsFallback("piper", "{\"success\":false}", null))
-        assertTrue(shouldAttemptSystemTtsFallback("sherpa", "{\"success\":false}", ""))
+        assertTrue(shouldAttemptSystemTtsFallback("piper", false, null))
+        assertTrue(shouldAttemptSystemTtsFallback("sherpa", false, ""))
     }
 
     @Test fun successfulPrimaryDoesNotFallBack() {
-        assertFalse(shouldAttemptSystemTtsFallback("piper", "{\"success\":true}", null))
+        assertFalse(shouldAttemptSystemTtsFallback("piper", true, null))
     }
 
     @Test fun systemProviderDoesNotFallBackToItself() {
-        assertFalse(shouldAttemptSystemTtsFallback("system", "{\"success\":false}", null))
+        assertFalse(shouldAttemptSystemTtsFallback("system", false, null))
     }
 
     @Test fun referenceVoiceNeverSilentlyChangesIdentity() {
-        assertFalse(shouldAttemptSystemTtsFallback("pocket", "{\"success\":false}", "/data/user/0/ai.friday.assistant/files/voice/ref.wav"))
+        assertFalse(
+            shouldAttemptSystemTtsFallback(
+                "pocket",
+                false,
+                "/data/user/0/ai.friday.assistant/files/voice/ref.wav"
+            )
+        )
     }
 
+    @Test fun missingPrimaryProviderDoesNotTriggerUnboundedFallback() {
+        assertFalse(shouldAttemptSystemTtsFallback("", false, null))
+    }
 }
