@@ -105,7 +105,7 @@ class FridayUpdateStateStore(context: Context) {
      * The next main-process launch compares the installed package against this
      * record before declaring the update healthy.
      */
-    /** Must commit before handing control to PackageInstaller, which can kill this process. */
+    /** Must commit before handing control to either installer, which can kill this process. */
     fun recordPendingHealthCheck(release: FridayUpdateClient.Release): Boolean {
         val highestFailedVersion = maxOf(
             prefs.getLong(KEY_HIGHEST_FAILED_VERSION_CODE, -1L),
@@ -121,7 +121,7 @@ class FridayUpdateStateStore(context: Context) {
             .putString(KEY_PENDING_SOURCE_COMMIT, release.sourceCommit)
             .putString(KEY_PENDING_CERTIFICATE, release.certificateSha256)
             .putString(KEY_PENDING_APK_SHA, release.apkSha256.uppercase())
-            .putString(KEY_STATUS, "Update installed by Android; awaiting first-launch continuity verification.")
+            .putString(KEY_STATUS, "Friday update installation is pending; waiting for PackageManager outcome and first-launch verification.")
             .commit()
     }
 
