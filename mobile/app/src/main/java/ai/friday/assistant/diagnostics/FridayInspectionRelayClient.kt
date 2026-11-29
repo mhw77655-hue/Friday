@@ -162,6 +162,41 @@ class FridayInspectionRelayClient(context: Context) {
                             store.setStatus("Live inspection connected; source capability manifest shared")
                         "capability_manifest_rejected" ->
                             store.setStatus("Connected; server rejected the source capability manifest")
+                        "task_status_request" -> {
+                            val requestId = message.optString("requestId")
+                            val taskId = message.optString("task_id")
+                            scope.launch {
+                                val response = JSONObject()
+                                    .put("type", "task_status_result")
+                                    .put("requestId", requestId)
+                                    .put("task_id", taskId)
+                                runCatching {
+                                    require(requestId.matches(Regex("^[0-9a-f-]{36}$"))) {
+                                        "task_status_request_invalid"
+                                    }
+                                    require(taskId.matches(Regex("^chatgpt-[0-9a-f]{32}$"))) {
+                                        "task_status_id_invalid"
+                                    }
+                                    val task = FridayEngine.taskInbox?.getTask(taskId)
+                                    if (task == null || task.source != "chatgpt-cloud" ||
+                                        task.capability != "review_external_agent_proposal") {
+                                        response.put("found", false)
+                                    } else {
+                                        response
+                                            .put("found", true)
+                                            .put("status", task.status.name)
+                                            .put("requires_approval", task.requiresApproval)
+                                            .put("created_at_epoch_ms", task.createdAt)
+                                            .put("completed_at_epoch_ms", task.completedAt ?: JSONObject.NULL)
+                                            .put("decision", task.result?.get("decision") as? String ?: JSONObject.NULL)
+                                            .put("executed", task.result?.get("executed") as? Boolean ?: false)
+                                    }
+                                }.onFailure {
+                                    response.put("found", false)
+                                }
+                                webSocket.send(response.toString())
+                            }
+                        }
                         "task_proposal" -> {
                             val requestId = message.optString("requestId")
                             val proposalJson = message.optJSONObject("proposal")
