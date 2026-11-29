@@ -1234,3 +1234,14 @@ Physical-phone acceptance is still outstanding because the live phone connection
 - PR #225's first arm64 c-shared cross-build passed, producing a 22.3 MB stripped AArch64 ELF with only Android system dependencies. Added a C JNI shim, kept Kotlin TunnelNative wrapper, exported-symbol checks, and an Android instrumentation smoke test gated behind -PfridayTunnelBridge=true so normal production APKs do not bundle the experimental native library.
 - The dedicated workflow now resolves the pinned Go module graph, host-compiles the Go bridge, cross-builds Android arm64 and x86_64 shared libraries, packages them into a disposable test APK, and runs the JNI load/stop smoke test on an x86_64 emulator. Latest exact-head run #46255893720 is building the arm64 target; no JNI runtime pass claimed yet.
 - This remains a first-party OpenAI Secure MCP Tunnel feasibility spike. It does not yet run a live tunnel, store a Platform API key, expose Friday app data, or replace Railway/Supabase. Physical phone acceptance remains blocked by the disconnected device.
+
+
+## 41. 2026-11-29 — first task-ingress APK released
+
+- Main CI run #46255407523 completed successfully for the PR #224 merge commit and all jobs passed.
+- Signed production release workflow #46256122690 completed successfully: APK built, signature verified, source freshness gate passed, and GitHub publication succeeded.
+- Published release: Friday 1.0.873 — https://github.com/mhw77655-hue/Friday/releases/tag/friday-v1.0.873. APK asset size 129,988,976 bytes. Owner-reported installed baseline remains 1.0.869; no fresh handset version confirmation is available.
+- Release 1.0.873 contains the merged interface reliability fixes, packaged capability discovery and first bounded ChatGPT task-ingress implementation from PR #224. The separate task-intake switch remains default-OFF. Do not enable it until PR #227's retry/idempotency correction has passed and shipped.
+- PR #227's new LocalTaskInbox integration test has passed in JVM shard 3 on exact-head run #46256513371; five JVM shards and source audit are green, with shard 0, debug APK and emulator instrumentation still running at this checkpoint.
+- PR #225's exact-head run #46256680405 has passed host Go tests and both Android arm64/x86_64 CGO-enabled JNI cross-builds. It is installing emulator build components before packaging the disposable APK and running the JNI smoke test. No Android runtime-load or live tunnel pass claimed.
+- Live Inspection status remains enrolled=true, revoked=false, connected=false. This is only the remote inspection WebSocket state; it does not mean the Android app process is stopped or unable to self-update.
