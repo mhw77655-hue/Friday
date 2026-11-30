@@ -73,7 +73,7 @@ class FridayOpenAITunnelAssociationTest {
             server.enqueue(MockResponse().setBody(payload))
 
             val result = FridayOpenAITunnelAssociation.ensureAssociatedAt(
-                server.url("/").toString(),
+                server.url("/").newBuilder().host("127.0.0.1").build().toString(),
                 "tunnel_0123456789abcdef0123456789abcdef",
                 "org-WBHny2fx55kAfLt1W8tnt5Aw",
                 "ws_personal_0123456789",
