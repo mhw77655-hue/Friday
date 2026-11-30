@@ -216,26 +216,30 @@ func TestStructuredInspectionFieldsExposeValidatedPrivacyAllowlist(t *testing.T)
 	if err != nil { t.Fatalf("valid snapshot rejected: %v", err) }
 	fields, err := structuredInspectionFields(encoded, freshness)
 	if err != nil { t.Fatalf("structured projection failed: %v", err) }
-	inspection, ok := fields["inspection"].(map[string]any)
-	if !ok { t.Fatalf("inspection must be returned as a nested JSON object: %#v", fields["inspection"]) }
-	update, ok := fields["update"].(map[string]any)
-	if !ok { t.Fatalf("updater must be returned as a nested JSON object: %#v", fields["update"]) }
 	for _, key := range []string{
 		"schema", "snapshot_freshness", "source_revision", "captured_at_epoch_ms",
-		"bridge_snapshot_age_ms", "inspection", "update",
+		"bridge_snapshot_age_ms", "snapshot_json",
 	} {
-		if _, exists := fields[key]; !exists { t.Errorf("structured diagnostic field %q is missing", key) }
+		if fields[key] == "" { t.Errorf("structured diagnostic field %q is missing", key) }
 	}
+	var envelope map[string]any
+	if err := json.Unmarshal([]byte(fields["snapshot_json"]), &envelope); err != nil {
+		t.Fatalf("snapshot_json must preserve valid JSON: %v", err)
+	}
+	inspection, ok := envelope["inspection"].(map[string]any)
+	if !ok { t.Fatalf("inspection must remain a nested JSON object: %#v", envelope["inspection"]) }
+	update, ok := envelope["update"].(map[string]any)
+	if !ok { t.Fatalf("updater must remain a nested JSON object: %#v", envelope["update"]) }
 	if fields["snapshot_freshness"] != "fresh" || fields["source_revision"] != revision ||
 		inspection["app_version_name"] != "1.0.999" || inspection["network"] != "ready" ||
 		update["status"] != "unknown" {
 		t.Fatalf("unexpected structured diagnostics: %+v", fields)
 	}
-	if _, ok := fields["captured_at_epoch_ms"].(float64); !ok {
-		t.Fatalf("capture timestamp must remain numeric, got %T", fields["captured_at_epoch_ms"])
+	if _, ok := envelope["captured_at_epoch_ms"].(float64); !ok {
+		t.Fatalf("capture timestamp must remain numeric, got %T", envelope["captured_at_epoch_ms"])
 	}
 	for _, forbidden := range []string{"conversation_content", "transcript_text", "screen_text", "api_key", "private_key", "raw_exception"} {
-		if _, exists := fields[forbidden]; exists {
+		if _, exists := inspection[forbidden]; exists {
 			t.Fatalf("private field %q must never be exported", forbidden)
 		}
 	}
