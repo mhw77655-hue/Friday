@@ -140,3 +140,19 @@ Engineering workflow:
 - The current connected runtime still returns only the older health and freshness fields until a build containing this change is installed and the custom MCP app refreshes its tool catalogue.
 
 PR: https://github.com/mhw77655-hue/Friday/pull/241
+
+
+## Friday engineering inventory (control-plane expansion)
+
+The Android-hosted MCP surface now has a versioned `friday_engineering_inventory` read tool, backed by an app-private file refreshed alongside the direct inspection snapshot. It reports:
+
+- Exact packaged app version and source revision.
+- Engine lifecycle readiness and the current source-wired capability flags.
+- Presence/absence of Friday's major runtime organs (model, cognitive, memory, continuity, identity, research, task, and device-control subsystems).
+- Aggregate memory graph row count, without exporting memory records.
+- Aggregate local task counts by state.
+- Direct tunnel enabled/readiness state.
+
+The Go bridge validates the inventory schema, exact source revision, bounded timestamp, closed field allowlist, numeric ranges and explicit privacy declaration before returning it. Unknown fields, malformed records, a mismatched build identity, and inventories older than five minutes are rejected. The tool never reads arbitrary paths.
+
+This is an observability expansion, not yet full engineering control. It gives ChatGPT a much better map of the actual running Friday instance, while source inspection remains available through the connected GitHub repository. It does not yet expose memory contents, arbitrary configuration values, filesystem access, shell execution, or remote Android actions. The existing proposal intake remains non-executable and owner-reviewed. The next control-plane stage must add narrow typed operations with owner-granted scopes, audit, expiry, idempotency and rollback rather than a generic remote command surface.

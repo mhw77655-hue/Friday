@@ -569,8 +569,8 @@ func runTunnel(
 		manifest := map[string]string{
 			"app_identity": "friday-android",
 			"source_revision": sourceRevision,
-			"mcp_tools": "friday_bridge_health,friday_capabilities,friday_inspection_snapshot,friday_submit_task,friday_task_status",
-			"read_capabilities": "bridge_health;privacy_filtered_device_snapshot;bounded_task_status",
+			"mcp_tools": "friday_bridge_health,friday_capabilities,friday_engineering_inventory,friday_inspection_snapshot,friday_submit_task,friday_task_status",
+			"read_capabilities": "bridge_health;privacy_filtered_device_snapshot;engineering_runtime_inventory;bounded_task_status",
 			"proposal_capability": "submit_bounded_engineering_or_research_proposal",
 			"proposal_import_state": "WAITING_APPROVAL",
 			"owner_approval_required": "true",
@@ -607,6 +607,37 @@ func runTunnel(
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{&mcp.TextContent{Text: string(encoded)}},
 		}, fields, nil
+	})
+
+	engineeringInventoryPath := filepath.Join(filepath.Dir(snapshotPath), "engineering-inventory.json")
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "friday_engineering_inventory",
+		Description: "Inspect Friday's own runtime architecture: engine readiness, wired subsystem presence, capability flags, memory graph count, local task counts, tunnel state and exact installed build identity. This is a bounded inventory, not a content export. It never returns conversations, memory contents, personal files, credentials, tokens or raw failure text.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, _ map[string]any) (*mcp.CallToolResult, map[string]string, error) {
+		info, err := os.Lstat(engineeringInventoryPath)
+		if err != nil || !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 || info.Size() > 64*1024 {
+			return nil, nil, errors.New("Friday engineering inventory is unavailable or invalid")
+		}
+		payload, err := os.ReadFile(engineeringInventoryPath)
+		if err != nil {
+			return nil, nil, errors.New("Friday engineering inventory could not be read")
+		}
+		encoded, freshness, err := buildEngineeringInventoryResponse(payload, sourceRevision, time.Now())
+		if err != nil {
+			return nil, nil, err
+		}
+		var inventory map[string]any
+		if err := json.Unmarshal(encoded, &inventory); err != nil {
+			return nil, nil, errors.New("validated Friday engineering inventory could not be decoded")
+		}
+		return &mcp.CallToolResult{
+			Content: []mcp.Content{&mcp.TextContent{Text: string(encoded)}},
+		}, map[string]string{
+			"schema": fmt.Sprint(inventory["schema"]),
+			"source_revision": fmt.Sprint(inventory["source_revision"]),
+			"inventory_freshness": freshness,
+			"inventory_json": string(encoded),
+		}, nil
 	})
 
 	taskInboxRoot := filepath.Join(filepath.Dir(snapshotPath), "task-inbox")
@@ -723,6 +754,113 @@ func runTunnel(
 	}
 }
 
+
+func buildEngineeringInventoryResponse(payload []byte, sourceRevision string, now time.Time) ([]byte, string, error) {
+	if len(payload) == 0 || len(payload) > 64*1024 {
+		return nil, "", errors.New("Friday engineering inventory is empty or exceeds the 64 KiB limit")
+	}
+	var inventory map[string]any
+	if err := json.Unmarshal(payload, &inventory); err != nil {
+		return nil, "", errors.New("Friday engineering inventory is not valid JSON")
+	}
+	allowed := map[string]bool{
+		"schema": true, "captured_at_epoch_ms": true, "source_revision": true,
+		"app_version_name": true, "app_version_code": true, "engine_readiness": true,
+		"capability_stage": true, "capabilities": true, "organs": true,
+		"memory": true, "tasks": true, "tunnel": true, "privacy": true,
+	}
+	for field := range inventory {
+		if !allowed[field] { return nil, "", errors.New("Friday engineering inventory contains an unapproved field") }
+	}
+	if len(inventory) != len(allowed) || inventory["schema"] != "friday-engineering-inventory-v1" ||
+		inventory["source_revision"] != sourceRevision {
+		return nil, "", errors.New("Friday engineering inventory schema or source revision does not match this running build")
+	}
+	captured, ok := inventory["captured_at_epoch_ms"].(float64)
+	if !ok || captured <= 0 || captured > float64(now.UnixMilli()+30_000) {
+		return nil, "", errors.New("Friday engineering inventory timestamp is invalid")
+	}
+	age := now.UnixMilli() - int64(captured)
+	if age > 5*60_000 { return nil, "", errors.New("Friday engineering inventory is stale") }
+	version, ok := inventory["app_version_name"].(string)
+	if !ok || !regexp.MustCompile("^[A-Za-z0-9.+_-]{1,40}$").MatchString(version) {
+		return nil, "", errors.New("Friday engineering inventory app version is invalid")
+	}
+	for _, field := range []string{"app_version_code", "capability_stage"} {
+		value, ok := inventory[field].(float64)
+		if !ok || value != float64(int64(value)) || value < -1 {
+			return nil, "", errors.New("Friday engineering inventory build metadata is invalid")
+		}
+	}
+	readiness, ok := inventory["engine_readiness"].(string)
+	if !ok || !map[string]bool{"not_started": true, "waking": true, "ready": true, "failed": true}[readiness] {
+		return nil, "", errors.New("Friday engineering inventory readiness is invalid")
+	}
+	capabilities, ok := inventory["capabilities"].(map[string]any)
+	if !ok || len(capabilities) > 256 { return nil, "", errors.New("Friday capability inventory is invalid") }
+	for key, value := range capabilities {
+		if !regexp.MustCompile("^[a-zA-Z0-9_.-]{1,80}$").MatchString(key) { return nil, "", errors.New("Friday capability name is invalid") }
+		if _, ok := value.(bool); !ok { return nil, "", errors.New("Friday capability value is invalid") }
+	}
+	organs, ok := inventory["organs"].(map[string]any)
+	allowedOrgans := map[string]bool{
+		"environment_manager": true, "model_manager": true, "nano_symbiosis": true,
+		"offline_model_backend": true, "runtime_binder": true, "session_manager": true,
+		"task_inbox": true, "approval_queue": true, "cognitive_engine": true,
+		"friday_individual": true, "continuity_law": true, "anchor_engine": true,
+		"graph_store": true, "blended_memory_retriever": true, "identity_context": true,
+		"continuity_gate": true, "turn_trace_store": true, "thread_tracker": true,
+		"provenance_ledger": true, "adapter_manifest": true, "memory_consolidation_loop": true,
+		"capability_fabric": true, "universal_research_engine": true,
+		"android_device_control_router": true, "system_graph": true, "application_self_study": true,
+	}
+	if !ok || len(organs) != len(allowedOrgans) { return nil, "", errors.New("Friday subsystem inventory is invalid") }
+	for key, value := range organs {
+		if !allowedOrgans[key] { return nil, "", errors.New("Friday subsystem inventory contains an unapproved organ") }
+		if _, ok := value.(bool); !ok { return nil, "", errors.New("Friday subsystem readiness is invalid") }
+	}
+	memory, ok := inventory["memory"].(map[string]any)
+	if !ok || len(memory) != 2 || memory["memory_content_exported"] != false {
+		return nil, "", errors.New("Friday memory inventory violates its privacy contract")
+	}
+	memoryCount, ok := memory["graph_node_count"].(float64)
+	if !ok || memoryCount < -1 || memoryCount != float64(int64(memoryCount)) {
+		return nil, "", errors.New("Friday memory inventory count is invalid")
+	}
+	tasks, ok := inventory["tasks"].(map[string]any)
+	allowedTaskCounts := map[string]bool{"total": true, "waiting_approval": true, "pending": true, "running": true, "completed": true, "failed": true, "cancelled": true}
+	if !ok || len(tasks) != len(allowedTaskCounts) { return nil, "", errors.New("Friday task inventory is invalid") }
+	for key, value := range tasks {
+		count, ok := value.(float64)
+		if !allowedTaskCounts[key] || !ok || count < 0 || count > 1_000_000 || count != float64(int64(count)) {
+			return nil, "", errors.New("Friday task inventory count is invalid")
+		}
+	}
+	tunnel, ok := inventory["tunnel"].(map[string]any)
+	if !ok || len(tunnel) != 2 { return nil, "", errors.New("Friday tunnel inventory is invalid") }
+	if _, ok := tunnel["enabled"].(bool); !ok { return nil, "", errors.New("Friday tunnel enabled state is invalid") }
+	tunnelStatus, ok := tunnel["status"].(string)
+	if !ok || !regexp.MustCompile("^[a-z_]{1,40}$").MatchString(tunnelStatus) {
+		return nil, "", errors.New("Friday tunnel status is invalid")
+	}
+	privacy, ok := inventory["privacy"].(map[string]any)
+	if !ok || len(privacy) != 6 ||
+		privacy["conversation_content_exported"] != false ||
+		privacy["transcripts_or_audio_exported"] != false ||
+		privacy["personal_files_exported"] != false ||
+		privacy["memory_content_exported"] != false ||
+		privacy["credentials_or_tokens_exported"] != false ||
+		privacy["raw_failure_text_exported"] != false {
+		return nil, "", errors.New("Friday engineering inventory failed its privacy contract")
+	}
+	freshness := "fresh"
+	if age > 60_000 { freshness = "stale" }
+	inventory["inventory_age_ms"] = max(int64(0), age)
+	inventory["inventory_freshness"] = freshness
+	encoded, err := json.Marshal(inventory)
+	if err != nil { return nil, "", errors.New("Friday engineering inventory could not be encoded") }
+	return encoded, freshness, nil
+}
 
 func buildInspectionSnapshotResponse(payload []byte, sourceRevision string, now time.Time) ([]byte, string, error) {
 	if len(payload) == 0 || len(payload) > 64*1024 {

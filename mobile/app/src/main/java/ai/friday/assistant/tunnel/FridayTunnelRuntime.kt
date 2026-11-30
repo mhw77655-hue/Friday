@@ -93,6 +93,7 @@ object FridayTunnelRuntime {
                 }
                 try {
                     val snapshotFile: File = FridayTunnelSnapshotStore.refresh(app)
+                    runCatching { FridayEngineeringInventoryStore.refresh(app) }
                     val result = TunnelNative.nativeStart(
                         credentials.tunnelId,
                         credentials.apiKey,
@@ -113,6 +114,7 @@ object FridayTunnelRuntime {
                             2 -> {
                                 store.setStatus("ready")
                                 runCatching { FridayTunnelSnapshotStore.refresh(app) }
+                                runCatching { FridayEngineeringInventoryStore.refresh(app) }
                                 retryDelayMs = 2_000L
                                 delay(SNAPSHOT_REFRESH_MS)
                             }
