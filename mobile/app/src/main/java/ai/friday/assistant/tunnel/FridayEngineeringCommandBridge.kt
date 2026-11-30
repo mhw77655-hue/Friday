@@ -103,6 +103,7 @@ internal object FridayEngineeringCommandBridge {
             "memory.query" -> queryMemory(args)
             "memory.history" -> memoryHistory(args)
             "memory.add_fact" -> addMemoryFact(args, commandId)
+            "tasks.list" -> listTasks(args)
             "runtime.refresh_inventory" -> {
                 val file = FridayEngineeringInventoryStore.refresh(context)
                 JSONObject().put("refreshed", true)
@@ -111,6 +112,26 @@ internal object FridayEngineeringCommandBridge {
             }
             else -> throw IllegalArgumentException("operation_not_allowlisted")
         }
+    }
+
+    private fun listTasks(args: JSONObject): JSONObject {
+        requireOnlyKeys(args, emptySet())
+        val tasks = FridayEngine.taskInbox?.tasks?.value.orEmpty().takeLast(MAX_TASK_RESULTS)
+        return JSONObject().put("count", tasks.size)
+            .put("tasks", JSONArray().apply {
+                tasks.forEach { task ->
+                    put(JSONObject()
+                        .put("id", task.id)
+                        .put("source", task.source)
+                        .put("description", task.description.take(1_000))
+                        .put("capability", task.capability)
+                        .put("status", task.status.name)
+                        .put("requires_approval", task.requiresApproval)
+                        .put("created_at_epoch_ms", task.createdAt)
+                        .put("started_at_epoch_ms", task.startedAt ?: JSONObject.NULL)
+                        .put("completed_at_epoch_ms", task.completedAt ?: JSONObject.NULL))
+                }
+            })
     }
 
     private fun queryMemory(args: JSONObject): JSONObject {
@@ -246,6 +267,7 @@ internal object FridayEngineeringCommandBridge {
     private const val MAX_RESPONSE_BYTES = 64 * 1024
     private const val MAX_AUDIT_BYTES = 256 * 1024L
     private const val MAX_MEMORY_RESULTS = 50
+    private const val MAX_TASK_RESULTS = 50
     private const val MAX_COMMAND_TTL_MS = 2 * 60 * 1000L
     private const val MAX_CLOCK_SKEW_MS = 30_000L
     private val EXPECTED_REQUEST_KEYS = setOf(
