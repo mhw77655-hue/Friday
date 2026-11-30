@@ -67,8 +67,12 @@ class TunnelNativeSmokeInstrumentedTest {
         assertTrue(ciphertext.isNotBlank())
         assertTrue("The runtime key must never be stored as plaintext.", !ciphertext.contains(key))
         assertEquals(FridayTunnelCredentialStore.Credentials(tunnelId, key), store.read())
-        store.setLastError("tunnel access denied")
-        assertEquals("tunnel access denied", store.lastError())
+        store.setLastError("tunnel access denied; Authorization: Bearer $key")
+        assertEquals(
+            "tunnel access denied; Authorization: Bearer [redacted]",
+            store.lastError()
+        )
+        assertTrue("Diagnostics must never expose the runtime API key.", !store.lastError().contains(key))
         store.setStatus("ready")
         assertEquals("A successful connection clears stale native errors.", "", store.lastError())
         assertTrue(store.setEnabled(true))
