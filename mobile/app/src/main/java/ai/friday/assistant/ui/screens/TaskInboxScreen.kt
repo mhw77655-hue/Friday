@@ -52,6 +52,16 @@ fun TaskInboxScreen(
         inboxTasks.filter {
             it.status == InboxTaskStatus.PENDING ||
                 it.status == InboxTaskStatus.RUNNING ||
+                it.status == InboxTaskStatus.WAITING_APPROVAL ||
+                (it.status == InboxTaskStatus.COMPLETED &&
+                    it.source == "chatgpt-cloud" &&
+                    it.capability == "review_external_agent_proposal")
+        }
+    }
+    val openTaskCount = remember(inboxTasks) {
+        inboxTasks.count {
+            it.status == InboxTaskStatus.PENDING ||
+                it.status == InboxTaskStatus.RUNNING ||
                 it.status == InboxTaskStatus.WAITING_APPROVAL
         }
     }
@@ -68,7 +78,7 @@ fun TaskInboxScreen(
         )
 
         Text(
-            text = "${tasks.size} open task(s)",
+            text = "${openTaskCount} open task(s)",
             style = FridayType.Body.copy(fontSize = 14.sp),
             modifier = Modifier.padding(bottom = 16.dp)
         )
@@ -78,15 +88,38 @@ fun TaskInboxScreen(
                 Column {
                     TaskRow(task = TaskEntry.from(task), onNavigate = onNavigate)
                     if (task.source == "chatgpt-cloud" &&
-                        task.capability == "review_external_agent_proposal" &&
-                        task.status == InboxTaskStatus.WAITING_APPROVAL
+                        task.capability == "review_external_agent_proposal"
                     ) {
-                        ExternalProposalReviewCard(task = task, taskInbox = taskInbox)
+                        if (task.status == InboxTaskStatus.WAITING_APPROVAL) {
+                            ExternalProposalReviewCard(task = task, taskInbox = taskInbox)
+                        } else if (task.status == InboxTaskStatus.COMPLETED) {
+                            ExternalProposalOutcomeCard(task = task)
+                        }
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun ExternalProposalOutcomeCard(task: InboxTask) {
+    val decision = task.result?.get("decision") as? String
+    val executed = task.result?.get("executed") as? Boolean
+    val message = when {
+        decision == "accepted_for_consideration" && executed == false ->
+            "Accepted for consideration. No action was executed."
+        decision == "declined" && executed == false ->
+            "Declined. No action was executed."
+        else -> "Proposal review completed. No action was executed."
+    }
+    Text(
+        text = message,
+        style = FridayType.Technical,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
+    )
 }
 
 @Composable
