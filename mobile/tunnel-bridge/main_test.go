@@ -216,27 +216,32 @@ func TestStructuredInspectionFieldsExposeValidatedPrivacyAllowlist(t *testing.T)
 	if err != nil { t.Fatalf("valid snapshot rejected: %v", err) }
 	fields, err := structuredInspectionFields(encoded, freshness)
 	if err != nil { t.Fatalf("structured projection failed: %v", err) }
+	inspection, ok := fields["inspection"].(map[string]any)
+	if !ok { t.Fatalf("inspection must be returned as a nested JSON object: %#v", fields["inspection"]) }
+	update, ok := fields["update"].(map[string]any)
+	if !ok { t.Fatalf("updater must be returned as a nested JSON object: %#v", fields["update"]) }
 	for _, key := range []string{
-		"snapshot_freshness", "snapshot_json", "source_revision", "app_version_name",
-		"android_api", "network_status", "battery_status", "shizuku_status",
-		"voice_runtime_status", "model_runtime_status", "available_memory_bytes",
-		"available_storage_bytes", "failure_count", "recent_turn_events_json",
-		"privacy_contract_json", "updater_status", "updater_progress_percent",
+		"schema", "snapshot_freshness", "source_revision", "captured_at_epoch_ms",
+		"bridge_snapshot_age_ms", "inspection", "update",
 	} {
-		if fields[key] == "" { t.Errorf("structured diagnostic field %q is missing", key) }
+		if _, exists := fields[key]; !exists { t.Errorf("structured diagnostic field %q is missing", key) }
 	}
 	if fields["snapshot_freshness"] != "fresh" || fields["source_revision"] != revision ||
-		fields["app_version_name"] != "1.0.999" || fields["network_status"] != "ready" ||
-		fields["updater_status"] != "unknown" {
+		inspection["app_version_name"] != "1.0.999" || inspection["network"] != "ready" ||
+		update["status"] != "unknown" {
 		t.Fatalf("unexpected structured diagnostics: %+v", fields)
+	}
+	if _, ok := fields["captured_at_epoch_ms"].(float64); !ok {
+		t.Fatalf("capture timestamp must remain numeric, got %T", fields["captured_at_epoch_ms"])
 	}
 	for _, forbidden := range []string{"conversation_content", "transcript_text", "screen_text", "api_key", "private_key", "raw_exception"} {
 		if _, exists := fields[forbidden]; exists {
 			t.Fatalf("private field %q must never be exported", forbidden)
 		}
 	}
-	if !strings.Contains(fields["snapshot_json"], "\"conversation_content_included\":false") {
-		t.Fatal("snapshot JSON must retain the validated privacy contract")
+	privacy, ok := inspection["privacy"].(map[string]any)
+	if !ok || privacy["conversation_content_included"] != false {
+		t.Fatal("nested inspection must retain the validated privacy contract")
 	}
 }
 
