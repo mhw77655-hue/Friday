@@ -592,9 +592,9 @@ func runTunnel(
 			"app_identity": "friday-android",
 			"source_revision": sourceRevision,
 			"mcp_tools": "friday_bridge_health,friday_capabilities,friday_engineering_inventory,friday_engineering_command,friday_engineering_command_status,friday_inspection_snapshot,friday_submit_task,friday_task_status",
-			"read_capabilities": "bridge_health;privacy_filtered_device_snapshot;engineering_runtime_inventory;owner_authorized_memory_query_history_task_listing_model_status_runtime_status_and_system_graph;bounded_task_status",
+			"read_capabilities": "bridge_health;privacy_filtered_device_snapshot;engineering_runtime_inventory;owner_authorized_memory_query_history_task_listing_model_status_runtime_status_privacy_filtered_failure_diagnostics_and_system_graph;bounded_task_status",
 			"proposal_capability": "submit_bounded_engineering_or_research_proposal",
-			"engineering_command_capability": "owner_authorized_typed_memory_query_history_add_fact_task_listing_model_selection_loading_unloading_health_runtime_status_and_system_graph",
+			"engineering_command_capability": "owner_authorized_typed_memory_query_history_add_fact_task_listing_model_selection_loading_unloading_health_runtime_status_failure_diagnostics_and_system_graph",
 			"proposal_import_state": "WAITING_APPROVAL",
 			"owner_approval_required": "true",
 			"remote_execution_allowed": "typed_friday_operations_only_when_owner_engineering_control_is_enabled",
@@ -730,7 +730,7 @@ func runTunnel(
 	engineeringCommandsRoot := filepath.Join(filepath.Dir(snapshotPath), "engineering-commands")
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "friday_engineering_command",
-		Description: "Run one typed operation against Friday-owned systems. Supported operations: memory.query (subject/predicate filter), memory.history (exact subject and predicate), memory.add_fact (subject/predicate/object), tasks.list (no arguments), models.status (no arguments), models.set_active_provider (provider_type), models.load_model (provider_type/model_id), models.unload_model (provider_type), models.refresh_health (no arguments), runtime.status (no arguments), system.graph (no arguments), runtime.refresh_inventory (no arguments). Requires the owner to enable Allow ChatGPT engineering control inside Friday. Does not expose shell, arbitrary files, credentials, unrelated Android apps or generic device control. Mutating memory operations are audited by Friday.",
+		Description: "Run one typed operation against Friday-owned systems. Supported operations: memory.query (subject/predicate filter), memory.history (exact subject and predicate), memory.add_fact (subject/predicate/object), tasks.list (no arguments), models.status (no arguments), models.set_active_provider (provider_type), models.load_model (provider_type/model_id), models.unload_model (provider_type), models.refresh_health (no arguments), runtime.status (no arguments), diagnostics.status (no arguments), diagnostics.failures (optional limit 1-50), system.graph (no arguments), runtime.refresh_inventory (no arguments). Requires the owner to enable Allow ChatGPT engineering control inside Friday. Does not expose shell, arbitrary files, credentials, unrelated Android apps or generic device control. Mutating memory operations are audited by Friday.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input engineeringCommandInput) (*mcp.CallToolResult, map[string]string, error) {
 		commandID, err := queueEngineeringCommand(engineeringCommandsRoot, input, sourceRevision, time.Now())
 		if err != nil { return nil, nil, err }
@@ -822,7 +822,7 @@ func runTunnel(
 
 
 func queueEngineeringCommand(root string, input engineeringCommandInput, sourceRevision string, now time.Time) (string, error) {
-	allowed := map[string]bool{"memory.query": true, "memory.history": true, "memory.add_fact": true, "tasks.list": true, "models.status": true, "models.set_active_provider": true, "models.load_model": true, "models.unload_model": true, "models.refresh_health": true, "runtime.status": true, "system.graph": true, "runtime.refresh_inventory": true}
+	allowed := map[string]bool{"memory.query": true, "memory.history": true, "memory.add_fact": true, "tasks.list": true, "models.status": true, "models.set_active_provider": true, "models.load_model": true, "models.unload_model": true, "models.refresh_health": true, "runtime.status": true, "diagnostics.status": true, "diagnostics.failures": true, "system.graph": true, "runtime.refresh_inventory": true}
 	if !allowed[input.Operation] { return "", errors.New("engineering operation is not allowlisted") }
 	if input.Arguments == nil { input.Arguments = map[string]any{} }
 	if !regexp.MustCompile("^[A-Za-z0-9._:-]{8,128}$").MatchString(input.IdempotencyKey) {
