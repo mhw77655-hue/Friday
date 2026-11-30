@@ -173,7 +173,8 @@ The initial closed operation set is:
 |---|---|
 | `memory.query` | Read current memory facts matching a required subject or predicate filter; maximum 50 records |
 | `memory.history` | Read the bounded history for one exact subject/predicate pair |
-| `memory.add_fact` | Add a fact to Friday's graph with source `chatgpt-engineering`; existing facts are superseded, not overwritten |
+| `memory.add_fact` | Add a fact to Friday's graph with a command-specific source marker; existing facts are superseded, not overwritten |
+| `tasks.list` | Inspect up to 50 local task records with bounded metadata |
 | `runtime.refresh_inventory` | Refresh the bounded engineering inventory |
 
 Each request is bound to the installed source revision, has a two-minute expiry, stable idempotency key, strict operation and argument allowlists, bounded request/response sizes, and an audit record. The Android app—not the Go tunnel bridge—performs the operation against its in-process Friday engine and memory store. Results are returned through a private completed-response directory.
