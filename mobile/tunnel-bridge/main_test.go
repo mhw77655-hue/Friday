@@ -547,6 +547,7 @@ func engineeringInventoryFixture(revision string, capturedAt int64) []byte {
 		"memory": map[string]any{"graph_node_count": float64(42), "memory_content_exported": false},
 		"tasks": map[string]any{"total": float64(4), "waiting_approval": float64(1), "pending": float64(1), "running": float64(0), "completed": float64(1), "failed": float64(1), "cancelled": float64(0)},
 		"tunnel": map[string]any{"enabled": true, "status": "ready"},
+		"engineering_control": map[string]any{"enabled": true, "authorization_required": true},
 		"privacy": map[string]any{
 			"conversation_content_exported": false,
 			"transcripts_or_audio_exported": false,
