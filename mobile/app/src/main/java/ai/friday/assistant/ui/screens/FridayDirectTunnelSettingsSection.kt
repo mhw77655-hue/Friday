@@ -223,6 +223,8 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
                             configured = false
                             legacyCredentials = false
                             enabled = false
+                            adminApiKey = ""
+                            associationStatus = ""
                             associated = false
                             tunnelId = ""
                             runtimeKey = ""
