@@ -64,7 +64,7 @@ internal object FridayOpenAITunnelAssociation {
             request(baseUrl, "POST", tunnelId, organizationId, adminApiKey, body)
         }
 
-        val verified = request("GET", tunnelId, organizationId, adminApiKey, null)
+        val verified = request(baseUrl, "GET", tunnelId, organizationId, adminApiKey, null)
         val verifiedOrganizations = readIds(verified.optJSONArray("organization_ids"))
         val verifiedWorkspaces = readIds(verified.optJSONArray("workspace_ids"))
         check(organizationId in verifiedOrganizations) {
