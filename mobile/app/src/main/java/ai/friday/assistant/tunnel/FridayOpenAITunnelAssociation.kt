@@ -7,12 +7,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.charset.StandardCharsets
 
-/**
- * One-time OpenAI Platform tunnel association repair.
- *
- * The Admin API key is used only in memory for this call and is never persisted.
- * Runtime traffic continues to use the restricted Tunnels Read + Use key.
- */
+/** Checks with the runtime credential first; admin authorization is needed only for a real change. */
 internal object FridayOpenAITunnelAssociation {
     data class Result(
         val organizationIds: List<String>,
@@ -24,57 +19,75 @@ internal object FridayOpenAITunnelAssociation {
         tunnelId: String,
         organizationId: String,
         workspaceId: String,
+        runtimeApiKey: String,
         adminApiKey: String
-    ): Result = ensureAssociatedAt("https://api.openai.com", tunnelId, organizationId, workspaceId, adminApiKey)
+    ): Result = ensureAssociatedAt(
+        "https://api.openai.com", tunnelId, organizationId, workspaceId, runtimeApiKey, adminApiKey
+    )
 
     internal fun ensureAssociatedAt(
         baseUrl: String,
         tunnelId: String,
         organizationId: String,
         workspaceId: String,
+        runtimeApiKey: String,
         adminApiKey: String
     ): Result {
         val parsedBaseUrl = URL(baseUrl)
         require(
             (parsedBaseUrl.protocol == "https" && parsedBaseUrl.host == "api.openai.com") ||
                 (parsedBaseUrl.protocol == "http" && parsedBaseUrl.host == "127.0.0.1")
-        ) {
-            "The OpenAI tunnel control-plane URL is invalid."
-        }
+        ) { "The OpenAI tunnel control-plane URL is invalid." }
         require(Regex("^tunnel_([a-z0-9]{4}_)?[a-z0-9]{32}$").matches(tunnelId)) {
             "The OpenAI tunnel ID is malformed."
         }
         require(Regex("^org-[A-Za-z0-9_-]{8,120}$").matches(organizationId)) {
             "The OpenAI Platform organization ID is malformed."
         }
-        require(Regex("^[A-Za-z0-9_-]{4,256}$").matches(workspaceId)) {
+        require(workspaceId.isBlank() || Regex("^[A-Za-z0-9_-]{4,256}$").matches(workspaceId)) {
             "The ChatGPT workspace ID is malformed."
         }
-        require(adminApiKey.length in 16..512) {
-            "A valid one-time OpenAI Admin API key is required to manage tunnel associations."
+        require(runtimeApiKey.length in 16..512) {
+            "The saved runtime API key is unavailable. Re-save the tunnel credentials in Friday."
         }
 
-        val current = request(baseUrl, "GET", tunnelId, organizationId, adminApiKey, null)
+        // OpenAI documents GET tunnel metadata as readable with the runtime key.
+        // Avoid asking for an admin key when the required associations already exist.
+        val current = request(baseUrl, "GET", tunnelId, organizationId, runtimeApiKey, null)
         val organizations = readIds(current.optJSONArray("organization_ids"))
         val workspaces = readIds(current.optJSONArray("workspace_ids"))
+        // When the tunnel already has exactly one workspace association, use it.
+        // This avoids asking the owner to hunt for an opaque workspace ID.
+        val effectiveWorkspaceId = workspaceId.ifBlank {
+            workspaces.singleOrNull() ?: throw IllegalStateException(
+                if (workspaces.isEmpty()) {
+                    "OpenAI reports no ChatGPT workspace associated with this tunnel. Add the Personal workspace in Platform → Tunnels, then retry; Friday cannot safely guess its ID."
+                } else {
+                    "This tunnel has multiple workspace associations. Enter the intended Personal ChatGPT workspace ID so Friday does not grant access to the wrong workspace."
+                }
+            )
+        }
         val updatedOrganizations = (organizations + organizationId).distinct()
-        val updatedWorkspaces = (workspaces + workspaceId).distinct()
+        val updatedWorkspaces = (workspaces + effectiveWorkspaceId).distinct()
         val changed = updatedOrganizations != organizations || updatedWorkspaces != workspaces
 
         if (changed) {
+            require(adminApiKey.length in 16..512) {
+                "This tunnel needs an association change. Enter a one-time Admin API key with Tunnels Read + Manage."
+            }
             val body = JSONObject()
                 .put("organization_ids", JSONArray(updatedOrganizations))
                 .put("workspace_ids", JSONArray(updatedWorkspaces))
             request(baseUrl, "POST", tunnelId, organizationId, adminApiKey, body)
         }
 
-        val verified = request(baseUrl, "GET", tunnelId, organizationId, adminApiKey, null)
+        val verified = request(baseUrl, "GET", tunnelId, organizationId, runtimeApiKey, null)
         val verifiedOrganizations = readIds(verified.optJSONArray("organization_ids"))
         val verifiedWorkspaces = readIds(verified.optJSONArray("workspace_ids"))
         check(organizationId in verifiedOrganizations) {
             "OpenAI did not confirm the Platform organization association."
         }
-        check(workspaceId in verifiedWorkspaces) {
+        check(effectiveWorkspaceId in verifiedWorkspaces) {
             "OpenAI did not confirm the ChatGPT workspace association."
         }
         return Result(verifiedOrganizations, verifiedWorkspaces, changed)
@@ -95,7 +108,7 @@ internal object FridayOpenAITunnelAssociation {
         method: String,
         tunnelId: String,
         organizationId: String,
-        adminApiKey: String,
+        apiKey: String,
         body: JSONObject?
     ): JSONObject {
         val connection = (URL(baseUrl.trimEnd('/') + "/v1/tunnels/$tunnelId").openConnection() as HttpURLConnection)
@@ -104,7 +117,7 @@ internal object FridayOpenAITunnelAssociation {
             connection.connectTimeout = CONNECT_TIMEOUT_MS
             connection.readTimeout = READ_TIMEOUT_MS
             connection.instanceFollowRedirects = false
-            connection.setRequestProperty("Authorization", "Bearer $adminApiKey")
+            connection.setRequestProperty("Authorization", "Bearer $apiKey")
             connection.setRequestProperty("OpenAI-Organization", organizationId)
             connection.setRequestProperty("Accept", "application/json")
             if (body != null) {
@@ -114,7 +127,6 @@ internal object FridayOpenAITunnelAssociation {
                     it.write(body.toString().toByteArray(StandardCharsets.UTF_8))
                 }
             }
-
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val payload = stream?.use { readBounded(it) }.orEmpty()
@@ -125,7 +137,7 @@ internal object FridayOpenAITunnelAssociation {
                 val message = error.optString("message").takeIf { it.isNotBlank() }
                     ?: "OpenAI tunnel management request failed (HTTP $status)."
                 val detail = listOfNotNull(code, message).joinToString(": ")
-                    .replace(adminApiKey, "[redacted]")
+                    .replace(apiKey, "[redacted]")
                     .take(MAX_ERROR_LENGTH)
                 throw IllegalStateException(detail)
             }
