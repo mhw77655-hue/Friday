@@ -690,3 +690,25 @@ func TestReadEngineeringCommandResultRejectsMissingIdentityDigest(t *testing.T) 
 		t.Fatal("result without a valid identity digest must be rejected")
 	}
 }
+
+func TestQueueEngineeringCommandAcceptsOnlyDeclaredTypedOperationFamilies(t *testing.T) {
+	root := t.TempDir()
+	now := time.UnixMilli(1_800_000_000_000)
+	revision := "0123456789abcdef0123456789abcdef01234567"
+	operations := []string{
+		"memory.query", "memory.history", "memory.add_fact", "tasks.list",
+		"models.status", "models.set_active_provider", "models.load_model",
+		"models.unload_model", "models.refresh_health", "runtime.status",
+		"system.graph", "runtime.refresh_inventory",
+	}
+	for i, operation := range operations {
+		input := engineeringCommandInput{
+			Operation: operation,
+			Arguments: map[string]any{},
+			IdempotencyKey: fmt.Sprintf("friday-operation-test-%02d", i),
+		}
+		if _, err := queueEngineeringCommand(root, input, revision, now); err != nil {
+			t.Fatalf("declared operation %q was rejected: %v", operation, err)
+		}
+	}
+}
