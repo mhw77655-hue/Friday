@@ -12,6 +12,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.security.MessageDigest
 
 /**
  * Closed, owner-authorized command surface for Friday-owned resources.
@@ -55,7 +56,10 @@ internal object FridayEngineeringCommandBridge {
                     onSuccess = { Triple("completed", null, it) },
                     onFailure = { failure -> Triple("failed", classifyFailure(failure), null) }
                 )
-                writeResponse(completed, commandId, outcome.first, outcome.second, outcome.third)
+                val identity = runCatching {
+                    JSONObject(String(bytes, Charsets.UTF_8)).optString("identity_sha256")
+                }.getOrNull()?.takeIf { it.matches(Regex("^[0-9a-f]{64}$")) } ?: sha256Hex(bytes)
+                writeResponse(completed, commandId, identity, outcome.first, outcome.second, outcome.third)
                 appendAudit(context, commandId, outcome.first, outcome.second)
                 requestFile.delete()
             }
@@ -77,9 +81,20 @@ internal object FridayEngineeringCommandBridge {
         require(createdAt > 0 && createdAt <= now + MAX_CLOCK_SKEW_MS &&
             expiresAt > now && expiresAt <= createdAt + MAX_COMMAND_TTL_MS
         ) { "command_expired_or_invalid" }
-        require(request.optString("idempotency_key").matches(Regex("^[A-Za-z0-9._:-]{8,128}$"))) {
+        val idempotencyKey = request.optString("idempotency_key")
+        require(idempotencyKey.matches(Regex("^[A-Za-z0-9._:-]{8,128}$"))) {
             "command_idempotency_invalid"
         }
+        val canonicalArguments = JSONObject().apply {
+            args.keys().asSequence().sorted().forEach { key -> put(key, args.get(key)) }
+        }
+        val identityPayload = JSONObject()
+            .put("operation", request.optString("operation"))
+            .put("arguments", canonicalArguments)
+            .put("source_revision", revision)
+            .put("idempotency_key", idempotencyKey)
+        require(sha256Hex(identityPayload.toString().toByteArray(Charsets.UTF_8)) ==
+            request.optString("identity_sha256")) { "command_identity_digest_invalid" }
         require(FridayTunnelCredentialStore(context).isEngineeringControlEnabled()) {
             "owner_engineering_authorization_disabled"
         }
@@ -162,11 +177,11 @@ internal object FridayEngineeringCommandBridge {
     }
 
     private fun writeResponse(
-        completed: File, commandId: String, status: String, failureCode: String?, result: JSONObject?
+        completed: File, commandId: String, identitySha256: String, status: String, failureCode: String?, result: JSONObject?
     ) {
         if (!commandIdPattern.matches(commandId)) return
         val payload = JSONObject().put("schema", RESPONSE_SCHEMA).put("command_id", commandId)
-            .put("status", status).put("completed_at_epoch_ms", System.currentTimeMillis())
+            .put("status", status).put("identity_sha256", identitySha256).put("completed_at_epoch_ms", System.currentTimeMillis())
         failureCode?.let { payload.put("failure_code", it) }
         result?.let { payload.put("result", it) }
         val bytes = payload.toString().toByteArray(Charsets.UTF_8)
@@ -193,6 +208,9 @@ internal object FridayEngineeringCommandBridge {
             FileOutputStream(file, true).use { it.write(line.toByteArray(Charsets.UTF_8)) }
         }
     }
+
+    private fun sha256Hex(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
     private fun classifyFailure(failure: Throwable): String {
         val message = failure.message.orEmpty()
@@ -227,6 +245,6 @@ internal object FridayEngineeringCommandBridge {
     private const val MAX_CLOCK_SKEW_MS = 30_000L
     private val EXPECTED_REQUEST_KEYS = setOf(
         "schema", "command_id", "operation", "arguments", "source_revision",
-        "idempotency_key", "created_at_epoch_ms", "expires_at_epoch_ms"
+        "idempotency_key", "identity_sha256", "created_at_epoch_ms", "expires_at_epoch_ms"
     )
 }
