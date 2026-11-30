@@ -521,3 +521,95 @@ func TestPruneTerminalTaskStatusesRetainsActiveAndNewestHistory(t *testing.T) {
 		t.Fatalf("newest terminal receipt should be retained: %v", err)
 	}
 }
+
+func engineeringInventoryFixture(revision string, capturedAt int64) []byte {
+	organs := map[string]any{
+		"environment_manager": true, "model_manager": true, "nano_symbiosis": true,
+		"offline_model_backend": true, "runtime_binder": true, "session_manager": true,
+		"task_inbox": true, "approval_queue": true, "cognitive_engine": true,
+		"friday_individual": true, "continuity_law": true, "anchor_engine": true,
+		"graph_store": true, "blended_memory_retriever": true, "identity_context": true,
+		"continuity_gate": true, "turn_trace_store": true, "thread_tracker": true,
+		"provenance_ledger": true, "adapter_manifest": true, "memory_consolidation_loop": true,
+		"capability_fabric": true, "universal_research_engine": true,
+		"android_device_control_router": true, "system_graph": true, "application_self_study": true,
+	}
+	payload := map[string]any{
+		"schema": "friday-engineering-inventory-v1",
+		"captured_at_epoch_ms": capturedAt,
+		"source_revision": revision,
+		"app_version_name": "1.0.885",
+		"app_version_code": float64(1885),
+		"engine_readiness": "ready",
+		"capability_stage": float64(5),
+		"capabilities": map[string]any{"memory_graph": true, "device_control": false},
+		"organs": organs,
+		"memory": map[string]any{"graph_node_count": float64(42), "memory_content_exported": false},
+		"tasks": map[string]any{"total": float64(4), "waiting_approval": float64(1), "pending": float64(1), "running": float64(0), "completed": float64(1), "failed": float64(1), "cancelled": float64(0)},
+		"tunnel": map[string]any{"enabled": true, "status": "ready"},
+		"privacy": map[string]any{
+			"conversation_content_exported": false,
+			"transcripts_or_audio_exported": false,
+			"personal_files_exported": false,
+			"memory_content_exported": false,
+			"credentials_or_tokens_exported": false,
+			"raw_failure_text_exported": false,
+		},
+	}
+	encoded, _ := json.Marshal(payload)
+	return encoded
+}
+
+func TestBuildEngineeringInventoryResponseValidatesIdentityAndFreshness(t *testing.T) {
+	now := time.UnixMilli(1_800_000_000_000)
+	revision := "0123456789abcdef0123456789abcdef01234567"
+	encoded, freshness, err := buildEngineeringInventoryResponse(
+		engineeringInventoryFixture(revision, now.UnixMilli()-5_000), revision, now,
+	)
+	if err != nil { t.Fatalf("valid inventory rejected: %v", err) }
+	if freshness != "fresh" || !strings.Contains(string(encoded), `"inventory_freshness":"fresh"`) {
+		t.Fatalf("freshness metadata missing: %s", encoded)
+	}
+	if _, _, err := buildEngineeringInventoryResponse(
+		engineeringInventoryFixture(revision, now.UnixMilli()-120_000), revision, now,
+	); err != nil {
+		t.Fatalf("stale-but-bounded inventory should remain readable and labelled: %v", err)
+	}
+	if _, _, err := buildEngineeringInventoryResponse(
+		engineeringInventoryFixture(revision, now.UnixMilli()-6*60_000), revision, now,
+	); err == nil {
+		t.Fatal("inventory older than five minutes must be rejected")
+	}
+	if _, _, err := buildEngineeringInventoryResponse(
+		engineeringInventoryFixture(revision, now.UnixMilli()), strings.Repeat("a", 40), now,
+	); err == nil {
+		t.Fatal("inventory from another installed source revision must be rejected")
+	}
+}
+
+func TestBuildEngineeringInventoryResponseRejectsPrivacyAndUnknownFields(t *testing.T) {
+	now := time.UnixMilli(1_800_000_000_000)
+	revision := "0123456789abcdef0123456789abcdef01234567"
+	valid := engineeringInventoryFixture(revision, now.UnixMilli())
+	var inventory map[string]any
+	if err := json.Unmarshal(valid, &inventory); err != nil { t.Fatal(err) }
+	inventory["unexpected_file_dump"] = "not allowed"
+	unknown, _ := json.Marshal(inventory)
+	if _, _, err := buildEngineeringInventoryResponse(unknown, revision, now); err == nil {
+		t.Fatal("unknown inventory fields must be rejected")
+	}
+	delete(inventory, "unexpected_file_dump")
+	inventory["privacy"].(map[string]any)["memory_content_exported"] = true
+	privacyViolation, _ := json.Marshal(inventory)
+	if _, _, err := buildEngineeringInventoryResponse(privacyViolation, revision, now); err == nil {
+		t.Fatal("memory content export must violate the inventory privacy contract")
+	}
+	delete(inventory, "privacy")
+	withoutPrivacy, _ := json.Marshal(inventory)
+	if _, _, err := buildEngineeringInventoryResponse(withoutPrivacy, revision, now); err == nil {
+		t.Fatal("missing privacy declaration must be rejected")
+	}
+	if _, _, err := buildEngineeringInventoryResponse(make([]byte, 64*1024+1), revision, now); err == nil {
+		t.Fatal("oversized inventory must be rejected")
+	}
+}
