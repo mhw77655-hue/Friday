@@ -25,7 +25,18 @@ internal object FridayOpenAITunnelAssociation {
         organizationId: String,
         workspaceId: String,
         adminApiKey: String
+    ): Result = ensureAssociatedAt("https://api.openai.com", tunnelId, organizationId, workspaceId, adminApiKey)
+
+    internal fun ensureAssociatedAt(
+        baseUrl: String,
+        tunnelId: String,
+        organizationId: String,
+        workspaceId: String,
+        adminApiKey: String
     ): Result {
+        require(baseUrl.startsWith("https://") || baseUrl.startsWith("http://127.0.0.1")) {
+            "The OpenAI tunnel control-plane URL is invalid."
+        }
         require(Regex("^tunnel_([a-z0-9]{4}_)?[a-z0-9]{32}$").matches(tunnelId)) {
             "The OpenAI tunnel ID is malformed."
         }
@@ -39,7 +50,7 @@ internal object FridayOpenAITunnelAssociation {
             "A valid one-time OpenAI Admin API key is required to manage tunnel associations."
         }
 
-        val current = request("GET", tunnelId, organizationId, adminApiKey, null)
+        val current = request(baseUrl, "GET", tunnelId, organizationId, adminApiKey, null)
         val organizations = readIds(current.optJSONArray("organization_ids"))
         val workspaces = readIds(current.optJSONArray("workspace_ids"))
         val updatedOrganizations = (organizations + organizationId).distinct()
@@ -50,7 +61,7 @@ internal object FridayOpenAITunnelAssociation {
             val body = JSONObject()
                 .put("organization_ids", JSONArray(updatedOrganizations))
                 .put("workspace_ids", JSONArray(updatedWorkspaces))
-            request("POST", tunnelId, organizationId, adminApiKey, body)
+            request(baseUrl, "POST", tunnelId, organizationId, adminApiKey, body)
         }
 
         val verified = request("GET", tunnelId, organizationId, adminApiKey, null)
@@ -76,13 +87,14 @@ internal object FridayOpenAITunnelAssociation {
     }
 
     private fun request(
+        baseUrl: String,
         method: String,
         tunnelId: String,
         organizationId: String,
         adminApiKey: String,
         body: JSONObject?
     ): JSONObject {
-        val connection = (URL("https://api.openai.com/v1/tunnels/$tunnelId").openConnection() as HttpsURLConnection)
+        val connection = (URL(baseUrl.trimEnd('/') + "/v1/tunnels/$tunnelId").openConnection() as HttpsURLConnection)
         try {
             connection.requestMethod = method
             connection.connectTimeout = CONNECT_TIMEOUT_MS
