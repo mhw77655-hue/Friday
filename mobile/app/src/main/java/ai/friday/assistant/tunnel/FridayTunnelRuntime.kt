@@ -35,12 +35,24 @@ object FridayTunnelRuntime {
         }
     }
 
+    /** Human-readable, API-key-redacted native error retained through reconnect attempts. */
+    fun lastError(context: Context): String {
+        val store = FridayTunnelCredentialStore(context)
+        val persisted = store.lastError()
+        if (persisted.isNotBlank()) return persisted
+        if (TunnelNative.isAvailable() && runCatching { TunnelNative.nativeStatus() }.getOrDefault(0) == -1) {
+            return runCatching { TunnelNative.nativeLastError() }.getOrNull().orEmpty()
+        }
+        return ""
+    }
+
     @Synchronized
     fun start(context: Context) {
         val app = context.applicationContext
         val store = FridayTunnelCredentialStore(app)
         if (!store.isEnabled()) return
         if (!TunnelNative.isAvailable()) {
+            store.setLastError("Friday tunnel native library is not packaged for this device ABI.")
             store.setStatus("native_library_unavailable")
             return
         }
@@ -62,10 +74,13 @@ object FridayTunnelRuntime {
             // second native client while the previous one is still shutting down.
             pendingStop?.join()
             if (TunnelNative.isAvailable() && TunnelNative.nativeStatus() != 0) {
+                val detail = runCatching { TunnelNative.nativeLastError() }.getOrNull().orEmpty()
+                store.setLastError(detail.ifBlank { "A previous native tunnel session did not stop cleanly." })
                 store.setStatus("failed")
                 return@launch
             }
             if (!TunnelNative.isAvailable()) {
+                store.setLastError("Friday tunnel native library is not packaged for this device ABI.")
                 store.setStatus("native_library_unavailable")
                 return@launch
             }
@@ -85,6 +100,7 @@ object FridayTunnelRuntime {
                         snapshotFile.canonicalPath
                     )
                     if (result != 0 && result != 2) {
+                        store.setLastError("Friday native tunnel start was rejected (code $result).")
                         store.setStatus("failed")
                         delay(retryDelayMs)
                         retryDelayMs = (retryDelayMs * 2).coerceAtMost(30_000L)
@@ -104,8 +120,9 @@ object FridayTunnelRuntime {
                                 delay(500L)
                             }
                             -1 -> {
+                                val detail = runCatching { TunnelNative.nativeLastError() }.getOrNull().orEmpty()
+                                store.setLastError(detail.ifBlank { "The OpenAI tunnel client stopped without an error detail." })
                                 store.setStatus("failed")
-                                runCatching { TunnelNative.nativeLastError() }
                                 break
                             }
                             else -> break
@@ -116,7 +133,8 @@ object FridayTunnelRuntime {
                         delay(retryDelayMs)
                         retryDelayMs = (retryDelayMs * 2).coerceAtMost(30_000L)
                     }
-                } catch (_: Exception) {
+                } catch (failure: Exception) {
+                    store.setLastError(failure.message ?: failure.javaClass.simpleName)
                     store.setStatus("failed")
                     runCatching { TunnelNative.nativeStop() }
                     delay(retryDelayMs)
