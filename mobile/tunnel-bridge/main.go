@@ -591,14 +591,15 @@ func runTunnel(
 			"app_identity": "friday-android",
 			"source_revision": sourceRevision,
 			"mcp_tools": "friday_bridge_health,friday_capabilities,friday_engineering_inventory,friday_engineering_command,friday_engineering_command_status,friday_inspection_snapshot,friday_submit_task,friday_task_status",
-			"read_capabilities": "bridge_health;privacy_filtered_device_snapshot;engineering_runtime_inventory;typed_memory_query_history_and_add;bounded_task_status",
+			"read_capabilities": "bridge_health;privacy_filtered_device_snapshot;engineering_runtime_inventory;owner_authorized_memory_query_and_history;bounded_task_status",
 			"proposal_capability": "submit_bounded_engineering_or_research_proposal",
+			"engineering_command_capability": "owner_authorized_typed_memory_query_history_add_fact_and_inventory_refresh",
 			"proposal_import_state": "WAITING_APPROVAL",
 			"owner_approval_required": "true",
-			"remote_execution_allowed": "false",
-			"private_content_access": "false",
-			"prohibited_access": "conversation_content;transcripts;audio;screen_content;notifications;personal_files;memory;credentials;tokens;arbitrary_filesystem;shell;generic_rpc;unrestricted_android_controls",
-			"future_mutations": "separate_explicit_owner_approved_allowlisted_actions_only",
+			"remote_execution_allowed": "typed_friday_operations_only_when_owner_engineering_control_is_enabled",
+			"private_content_access": "memory_graph_only_when_owner_engineering_control_is_enabled",
+			"prohibited_access": "conversation_content;transcripts;audio;screen_content;notifications;personal_files;credentials;tokens;arbitrary_filesystem;shell;generic_rpc;unrestricted_android_controls",
+			"authorization": "owner_granted_standing_scope_in_friday_settings;commands_are_build_bound_short_lived_bounded_idempotent_and_audited",
 		}
 		encoded, err := json.Marshal(manifest)
 		if err != nil { return nil, nil, errors.New("Friday capability manifest could not be encoded") }
