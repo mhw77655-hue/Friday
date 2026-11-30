@@ -16,7 +16,7 @@ import java.io.FileOutputStream
 import java.security.MessageDigest
 
 /**
- * Schema v1: closed, owner-authorized command surface for Friday-owned resources.
+ * Schema v1: owner-authorized command surface for Friday memory, tasks, models, runtime and architecture.
  * It never exposes shell execution, arbitrary paths, credentials, unrelated
  * Android apps, or generic reflection.
  */
