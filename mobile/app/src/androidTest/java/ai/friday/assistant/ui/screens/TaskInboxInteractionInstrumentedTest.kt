@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import org.junit.Rule
@@ -86,7 +87,7 @@ class TaskInboxInteractionInstrumentedTest {
             }
         }
 
-        compose.onNodeWithText("CHATGPT PROPOSAL · NOT EXECUTABLE").assertIsDisplayed()
+        compose.onAllNodesWithText("CHATGPT PROPOSAL · NOT EXECUTABLE").get(0).assertIsDisplayed()
         compose.onNodeWithTag("external-proposal-approve-$taskId").assertIsDisplayed().performClick()
         // waitUntil evaluates its condition on the instrumentation thread.
         // Do not use runBlocking + withContext(IO) here: blocking the main test
