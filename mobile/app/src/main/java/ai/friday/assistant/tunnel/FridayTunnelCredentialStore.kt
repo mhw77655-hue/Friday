@@ -32,6 +32,7 @@ class FridayTunnelCredentialStore(context: Context) {
                 .putString(KEY_IV, Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
                 .putBoolean(KEY_ENABLED, false)
                 .putString(KEY_STATUS, "configured_disabled")
+                .remove(KEY_LAST_ERROR)
                 .commit()
         ) { "Could not durably save the encrypted OpenAI tunnel credentials." }
     }
@@ -62,6 +63,7 @@ class FridayTunnelCredentialStore(context: Context) {
             prefs.edit()
                 .remove(KEY_CIPHERTEXT)
                 .remove(KEY_IV)
+                .remove(KEY_LAST_ERROR)
                 .putBoolean(KEY_ENABLED, false)
                 .putString(KEY_STATUS, "credentials_removed")
                 .commit()
@@ -87,9 +89,21 @@ class FridayTunnelCredentialStore(context: Context) {
 
     fun status(): String = prefs.getString(KEY_STATUS, "not_configured") ?: "not_configured"
 
+    /** Last redacted native tunnel error, retained across automatic reconnect attempts. */
+    fun lastError(): String = prefs.getString(KEY_LAST_ERROR, "").orEmpty()
+
+    fun setLastError(error: String) {
+        val safe = error.trim()
+            .replace(Regex("[\\r\\n\\t]+"), " ")
+            .take(MAX_LAST_ERROR_LENGTH)
+        prefs.edit().putString(KEY_LAST_ERROR, safe).apply()
+    }
+
     fun setStatus(status: String) {
         require(status in ALLOWED_STATUSES)
-        prefs.edit().putString(KEY_STATUS, status).apply()
+        val editor = prefs.edit().putString(KEY_STATUS, status)
+        if (status == "ready") editor.remove(KEY_LAST_ERROR)
+        editor.apply()
     }
 
     private fun getOrCreateKey(): SecretKey {
@@ -119,6 +133,8 @@ class FridayTunnelCredentialStore(context: Context) {
         private const val KEY_IV = "credentials_iv"
         private const val KEY_ENABLED = "enabled"
         private const val KEY_STATUS = "status"
+        private const val KEY_LAST_ERROR = "last_native_error"
+        private const val MAX_LAST_ERROR_LENGTH = 600
         private val TUNNEL_ID = Regex("^tunnel_([a-z0-9]{4}_)?[a-z0-9]{32}$")
         private val ALLOWED_STATUSES = setOf(
             "not_configured", "configured_disabled", "disabled", "paused", "starting", "ready",
