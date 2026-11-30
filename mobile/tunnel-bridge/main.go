@@ -554,7 +554,36 @@ func runTunnel(
 		text := fmt.Sprintf("Friday Android MCP bridge ready; source_revision=%s", sourceRevision)
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{&mcp.TextContent{Text: text}},
-		}, map[string]string{"source_revision": sourceRevision}, nil
+		}, map[string]string{
+			"bridge_status": "ready",
+			"mcp_server_status": "ready",
+			"tunnel_client_status": "ready",
+			"source_revision": sourceRevision,
+		}, nil
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "friday_capabilities",
+		Description: "Describe Friday's installed Android MCP capabilities, current source revision, privacy boundary and owner-approval requirements. This manifest is descriptive and grants no additional permissions.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, _ map[string]any) (*mcp.CallToolResult, map[string]string, error) {
+		manifest := map[string]string{
+			"app_identity": "friday-android",
+			"source_revision": sourceRevision,
+			"mcp_tools": "friday_bridge_health,friday_capabilities,friday_inspection_snapshot,friday_submit_task,friday_task_status",
+			"read_capabilities": "bridge_health;privacy_filtered_device_snapshot;bounded_task_status",
+			"proposal_capability": "submit_bounded_engineering_or_research_proposal",
+			"proposal_import_state": "WAITING_APPROVAL",
+			"owner_approval_required": "true",
+			"remote_execution_allowed": "false",
+			"private_content_access": "false",
+			"prohibited_access": "conversation_content;transcripts;audio;screen_content;notifications;personal_files;memory;credentials;tokens;arbitrary_filesystem;shell;generic_rpc;unrestricted_android_controls",
+			"future_mutations": "separate_explicit_owner_approved_allowlisted_actions_only",
+		}
+		encoded, err := json.Marshal(manifest)
+		if err != nil { return nil, nil, errors.New("Friday capability manifest could not be encoded") }
+		return &mcp.CallToolResult{
+			Content: []mcp.Content{&mcp.TextContent{Text: string(encoded)}},
+		}, manifest, nil
 	})
 
 	mcp.AddTool(server, &mcp.Tool{
@@ -573,9 +602,11 @@ func runTunnel(
 		if err != nil {
 			return nil, nil, err
 		}
+		fields, err := structuredInspectionFields(encoded, freshness)
+		if err != nil { return nil, nil, err }
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{&mcp.TextContent{Text: string(encoded)}},
-		}, map[string]string{"snapshot_freshness": freshness}, nil
+		}, fields, nil
 	})
 
 	taskInboxRoot := filepath.Join(filepath.Dir(snapshotPath), "task-inbox")
@@ -770,6 +801,62 @@ func buildInspectionSnapshotResponse(payload []byte, sourceRevision string, now 
 		return nil, "", errors.New("Friday direct inspection envelope could not be encoded")
 	}
 	return encoded, freshness, nil
+}
+
+func structuredInspectionFields(encoded []byte, freshness string) (map[string]string, error) {
+	var envelope map[string]any
+	if err := json.Unmarshal(encoded, &envelope); err != nil {
+		return nil, errors.New("validated Friday snapshot could not be decoded for structured output")
+	}
+	inspection, ok := envelope["inspection"].(map[string]any)
+	if !ok { return nil, errors.New("validated Friday snapshot has no inspection object") }
+	update, ok := envelope["update"].(map[string]any)
+	if !ok { return nil, errors.New("validated Friday snapshot has no updater object") }
+	stringValue := func(object map[string]any, key string) string {
+		value, exists := object[key]
+		if !exists || value == nil { return "" }
+		switch typed := value.(type) {
+		case string: return typed
+		case float64: return strconv.FormatInt(int64(typed), 10)
+		case bool: return strconv.FormatBool(typed)
+		default:
+			encodedValue, err := json.Marshal(value)
+			if err != nil { return "" }
+			return string(encodedValue)
+		}
+	}
+	fields := map[string]string{
+		"snapshot_freshness": freshness,
+		"snapshot_json": string(encoded),
+		"source_revision": stringValue(envelope, "source_revision"),
+		"captured_at_epoch_ms": stringValue(envelope, "captured_at_epoch_ms"),
+		"bridge_snapshot_age_ms": stringValue(envelope, "bridge_snapshot_age_ms"),
+		"app_version_name": stringValue(inspection, "app_version_name"),
+		"app_version_code": stringValue(inspection, "app_version_code"),
+		"android_api": stringValue(inspection, "android_api"),
+		"network_status": stringValue(inspection, "network"),
+		"battery_status": stringValue(inspection, "battery"),
+		"shizuku_status": stringValue(inspection, "shizuku"),
+		"microphone_permission": stringValue(inspection, "microphone_permission"),
+		"speech_recognition_status": stringValue(inspection, "speech_recognition"),
+		"voice_runtime_status": stringValue(inspection, "voice_runtime"),
+		"model_runtime_status": stringValue(inspection, "model_runtime"),
+		"available_memory_bytes": stringValue(inspection, "available_memory_bytes"),
+		"available_storage_bytes": stringValue(inspection, "available_storage_bytes"),
+		"event_count": stringValue(inspection, "event_count"),
+		"failure_count": stringValue(inspection, "failure_count"),
+		"turn_stage_counts_json": stringValue(inspection, "turn_stage_counts"),
+		"turn_route_counts_json": stringValue(inspection, "turn_route_counts"),
+		"turn_outcome_counts_json": stringValue(inspection, "turn_outcome_counts"),
+		"process_exit_reason_counts_json": stringValue(inspection, "process_exit_reason_counts"),
+		"recent_turn_events_json": stringValue(inspection, "recent_turn_events"),
+		"privacy_contract_json": stringValue(inspection, "privacy"),
+		"updater_status": stringValue(update, "status"),
+		"updater_target_version_code": stringValue(update, "target_version_code"),
+		"updater_progress_percent": stringValue(update, "progress_percent"),
+		"updater_failure_code": stringValue(update, "failure_code"),
+	}
+	return fields, nil
 }
 
 func validateAllowlistedInspectionSnapshot(snapshot map[string]any, sourceRevision string, now time.Time) error {
