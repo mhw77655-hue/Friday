@@ -803,23 +803,26 @@ func buildInspectionSnapshotResponse(payload []byte, sourceRevision string, now 
 	return encoded, freshness, nil
 }
 
-func structuredInspectionFields(encoded []byte, freshness string) (map[string]any, error) {
+func structuredInspectionFields(encoded []byte, freshness string) (map[string]string, error) {
 	var envelope map[string]any
 	if err := json.Unmarshal(encoded, &envelope); err != nil {
 		return nil, errors.New("validated Friday snapshot could not be decoded for structured output")
 	}
-	inspection, ok := envelope["inspection"].(map[string]any)
-	if !ok { return nil, errors.New("validated Friday snapshot has no inspection object") }
-	update, ok := envelope["update"].(map[string]any)
-	if !ok { return nil, errors.New("validated Friday snapshot has no updater object") }
-	return map[string]any{
-		"schema": envelope["schema"],
+	if _, ok := envelope["inspection"].(map[string]any); !ok {
+		return nil, errors.New("validated Friday snapshot has no inspection object")
+	}
+	if _, ok := envelope["update"].(map[string]any); !ok {
+		return nil, errors.New("validated Friday snapshot has no updater object")
+	}
+	// The bridge SDK's structured result contract is map[string]string.
+	// Preserve the original typed JSON envelope intact in snapshot_json.
+	return map[string]string{
+		"schema": fmt.Sprint(envelope["schema"]),
 		"snapshot_freshness": freshness,
-		"source_revision": envelope["source_revision"],
-		"captured_at_epoch_ms": envelope["captured_at_epoch_ms"],
-		"bridge_snapshot_age_ms": envelope["bridge_snapshot_age_ms"],
-		"inspection": inspection,
-		"update": update,
+		"source_revision": fmt.Sprint(envelope["source_revision"]),
+		"captured_at_epoch_ms": fmt.Sprint(envelope["captured_at_epoch_ms"]),
+		"bridge_snapshot_age_ms": fmt.Sprint(envelope["bridge_snapshot_age_ms"]),
+		"snapshot_json": string(encoded),
 	}, nil
 }
 
