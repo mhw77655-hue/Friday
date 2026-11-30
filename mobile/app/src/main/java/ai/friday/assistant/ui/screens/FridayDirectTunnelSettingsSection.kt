@@ -147,26 +147,28 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
                 onClick = {
                     busy = true
                     associationStatus = "Associating tunnel with OpenAI organization and ChatGPT workspace…"
+                    val requestedWorkspaceId = workspaceId.trim()
+                    val oneTimeAdminKey = adminApiKey
+                    adminApiKey = ""
                     scope.launch {
                         val result = runCatching {
                             withContext(Dispatchers.IO) {
                                 val credentials = store.read()
                                     ?: error("Encrypted OpenAI tunnel credentials are unavailable.")
-                                FridayOpenAITunnelAssociation.ensureAssociated(
+                                val association = FridayOpenAITunnelAssociation.ensureAssociated(
                                     credentials.tunnelId,
                                     credentials.organizationId,
-                                    workspaceId,
-                                    adminApiKey
+                                    requestedWorkspaceId,
+                                    oneTimeAdminKey
                                 )
+                                store.setWorkspaceId(requestedWorkspaceId)
+                                association
                             }
                         }
-                        adminApiKey = ""
-                        if (result.isSuccess) {
-                            withContext(Dispatchers.IO) { store.setWorkspaceId(workspaceId) }
-                            associationStatus = "Verified: personal Platform organization and ChatGPT workspace are associated."
-                        } else {
-                            associationStatus = result.exceptionOrNull()?.message ?: "OpenAI tunnel association failed."
-                        }
+                        associationStatus = result.fold(
+                            onSuccess = { "Verified: personal Platform organization and ChatGPT workspace are associated." },
+                            onFailure = { failure -> failure.message ?: "OpenAI tunnel association failed." }
+                        )
                         busy = false
                     }
                 },
