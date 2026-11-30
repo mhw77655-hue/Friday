@@ -60,7 +60,7 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            "This is Friday's direct Android-hosted ChatGPT connection. Friday runs its own private MCP server and opens an outbound OpenAI Secure MCP Tunnel. ChatGPT can request the allowlisted operational snapshot and submit bounded engineering proposals into Friday's local Task Inbox; every proposal waits for owner review and this tunnel cannot execute it. Railway and Supabase are not in this transport path.",
+            "This is Friday's direct Android-hosted ChatGPT connection. Friday runs its own private MCP server and opens an outbound OpenAI Secure MCP Tunnel. ChatGPT can inspect Friday's operational and engineering inventory, and—only when you separately enable the engineering-control switch—run a closed set of typed operations against Friday's own memory and runtime. The separate proposal inbox remains review-only. No shell, arbitrary files, credentials, unrelated Android apps or unrestricted device control are exposed. Railway and Supabase are not in this transport path.",
             style = FridayType.Label,
             color = FridayColors.TextPrimary
         )
