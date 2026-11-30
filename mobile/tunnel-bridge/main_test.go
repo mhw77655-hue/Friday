@@ -658,6 +658,7 @@ func TestReadEngineeringCommandResultValidatesIdentityAndStatus(t *testing.T) {
 		"schema": "friday-engineering-command-result-v1",
 		"command_id": commandID,
 		"status": "completed",
+		"identity_sha256": strings.Repeat("a", 64),
 		"completed_at_epoch_ms": int64(1_800_000_000_000),
 		"result": map[string]any{"stored": true},
 	}
@@ -668,5 +669,23 @@ func TestReadEngineeringCommandResultValidatesIdentityAndStatus(t *testing.T) {
 	if result["status"] != "completed" { t.Fatalf("unexpected status: %#v", result["status"]) }
 	if _, err := readEngineeringCommandResult(root, "cmd-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"); err == nil {
 		t.Fatal("missing command result should not be accepted")
+	}
+}
+
+func TestReadEngineeringCommandResultRejectsMissingIdentityDigest(t *testing.T) {
+	root := t.TempDir()
+	completed := filepath.Join(root, "completed")
+	if err := os.MkdirAll(completed, 0700); err != nil { t.Fatal(err) }
+	commandID := "cmd-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	payload := map[string]any{
+		"schema": "friday-engineering-command-result-v1",
+		"command_id": commandID,
+		"status": "completed",
+		"completed_at_epoch_ms": int64(1_800_000_000_000),
+	}
+	encoded, _ := json.Marshal(payload)
+	if err := os.WriteFile(filepath.Join(completed, commandID+".json"), encoded, 0600); err != nil { t.Fatal(err) }
+	if _, err := readEngineeringCommandResult(root, commandID); err == nil {
+		t.Fatal("result without a valid identity digest must be rejected")
 	}
 }
