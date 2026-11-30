@@ -164,7 +164,9 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
                                     credentials.apiKey,
                                     oneTimeAdminKey
                                 )
-                                store.setWorkspaceId(requestedWorkspaceId)
+                                store.setWorkspaceId(
+                                    requestedWorkspaceId.ifBlank { association.workspaceIds.singleOrNull().orEmpty() }
+                                )
                                 association
                             }
                         }
@@ -177,7 +179,7 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
                         busy = false
                     }
                 },
-                enabled = !busy && workspaceId.isNotBlank() && adminApiKey.isNotBlank(),
+                enabled = !busy && (workspaceId.isNotBlank() || adminApiKey.isNotBlank()),
                 modifier = Modifier.fillMaxWidth()
             ) { Text(if (busy) "Checking and connecting…" else "Connect Friday to ChatGPT") }
             if (associationStatus.isNotBlank()) {
