@@ -35,9 +35,10 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
     val store = remember(app) { FridayTunnelCredentialStore(app) }
     val scope = rememberCoroutineScope()
     var tunnelId by remember { mutableStateOf("") }
-    var organizationId by remember { mutableStateOf("") }
+    var organizationId by remember { mutableStateOf(store.read()?.organizationId.orEmpty()) }
     var runtimeKey by remember { mutableStateOf("") }
-    var configured by remember { mutableStateOf(store.read() != null) }
+    var configured by remember { mutableStateOf(store.isConfigured()) }
+    var legacyCredentials by remember { mutableStateOf(store.read()?.organizationId?.isBlank() == true) }
     var enabled by remember { mutableStateOf(store.isEnabled()) }
     var status by remember { mutableStateOf(FridayTunnelRuntime.status(app)) }
     var lastError by remember { mutableStateOf(FridayTunnelRuntime.lastError(app)) }
@@ -63,6 +64,7 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
             color = FridayColors.TextPrimary
         )
         if (!configured) {
+            if (!legacyCredentials) {
             OutlinedTextField(
                 value = tunnelId,
                 onValueChange = { tunnelId = it },
@@ -85,17 +87,22 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
                 visualTransformation = PasswordVisualTransformation(),
                 singleLine = true
             )
+            }
             Button(
                 onClick = {
                     busy = true
                     scope.launch {
                         val result = runCatching {
-                            withContext(Dispatchers.IO) { store.save(tunnelId, runtimeKey, organizationId) }
+                            withContext(Dispatchers.IO) {
+                                if (legacyCredentials) store.updateOrganizationId(organizationId)
+                                else store.save(tunnelId, runtimeKey, organizationId)
+                            }
                         }
                         status = result.fold(
                             onSuccess = {
                                 runtimeKey = ""
                                 configured = true
+                                legacyCredentials = false
                                 lastError = ""
                                 "configured_disabled"
                             },
@@ -106,9 +113,9 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
                         busy = false
                     }
                 },
-                enabled = !busy && tunnelId.isNotBlank() && organizationId.isNotBlank() && runtimeKey.isNotBlank(),
+                enabled = !busy && organizationId.isNotBlank() && (legacyCredentials || (tunnelId.isNotBlank() && runtimeKey.isNotBlank())),
                 modifier = Modifier.fillMaxWidth()
-            ) { Text(if (busy) "Saving securely…" else "Save encrypted tunnel credentials") }
+            ) { Text(if (busy) "Saving securely…" else if (legacyCredentials) "Add organization context securely" else "Save encrypted tunnel credentials") }
         } else {
             Text("OpenAI tunnel credentials are configured and encrypted on this device.", style = FridayType.Label)
             Row(
@@ -149,6 +156,7 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
                         }
                         result.onSuccess {
                             configured = false
+                            legacyCredentials = false
                             enabled = false
                             tunnelId = ""
                             runtimeKey = ""
