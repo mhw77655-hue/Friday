@@ -203,6 +203,7 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
                         scope.launch {
                             val allowed = withContext(Dispatchers.IO) { store.setEnabled(next) }
                             enabled = allowed
+                            engineeringControlEnabled = store.isEngineeringControlEnabled()
                             if (enabled) {
                                 status = "starting"
                                 lastError = ""
