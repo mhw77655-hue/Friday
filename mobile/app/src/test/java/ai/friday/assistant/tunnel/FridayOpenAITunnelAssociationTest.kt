@@ -23,7 +23,7 @@ class FridayOpenAITunnelAssociationTest {
             ))
 
             val result = FridayOpenAITunnelAssociation.ensureAssociatedAt(
-                server.url("/").toString(),
+                server.url("/").newBuilder().host("127.0.0.1").build().toString(),
                 "tunnel_0123456789abcdef0123456789abcdef",
                 "org-WBHny2fx55kAfLt1W8tnt5Aw",
                 "ws_personal_0123456789",
@@ -48,22 +48,16 @@ class FridayOpenAITunnelAssociationTest {
             val update = server.takeRequest()
             assertEquals("POST", update.method)
             val body = JSONObject(update.body.readUtf8())
-            assertEquals(
-                listOf("org-existing00000000", "org-WBHny2fx55kAfLt1W8tnt5Aw"),
-                body.getJSONArray("organization_ids").toString().let {
-                    (0 until body.getJSONArray("organization_ids").length()).map { index ->
-                        body.getJSONArray("organization_ids").getString(index)
-                    }
-                }
-            )
-            assertEquals(
-                listOf("ws-existing000000", "ws_personal_0123456789"),
-                (0 until body.getJSONArray("workspace_ids").length()).map { index ->
-                    body.getJSONArray("workspace_ids").getString(index)
-                }
-            )
+            val organizationIds = body.getJSONArray("organization_ids")
+            assertEquals(2, organizationIds.length())
+            assertEquals("org-existing00000000", organizationIds.getString(0))
+            assertEquals("org-WBHny2fx55kAfLt1W8tnt5Aw", organizationIds.getString(1))
+            val workspaceIds = body.getJSONArray("workspace_ids")
+            assertEquals(2, workspaceIds.length())
+            assertEquals("ws-existing000000", workspaceIds.getString(0))
+            assertEquals("ws_personal_0123456789", workspaceIds.getString(1))
             assertEquals("GET", server.takeRequest().method)
-            assertEquals(0, server.requestCount - 3)
+            assertEquals(3, server.requestCount)
         } finally {
             server.shutdown()
         }
