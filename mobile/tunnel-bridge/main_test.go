@@ -25,6 +25,7 @@ func TestValidTunnelConfigAcceptsProviderIdentifiersAndExactSourceRevision(t *te
 
 func TestValidTunnelConfigRejectsMalformedTunnelIdentifiers(t *testing.T) {
 	revision := "0123456789abcdef0123456789abcdef01234567"
+	organizationID := "org-WBHny2fx55kAfLt1W8tnt5Aw"
 	for _, tunnelID := range []string{
 		"",
 		"12345678-1234-1234-1234-123456789abc",
@@ -60,7 +61,10 @@ func TestValidTunnelConfigRejectsMalformedOrUnboundedInputs(t *testing.T) {
 				t.Fatal("expected configuration to be rejected")
 			}
 		})
-	}
+	
+	if validTunnelConfig("tunnel_0123456789abcdef0123456789abcdef", "sk-test-placeholder-key", "", revision) {
+		t.Fatal("missing organization ID must be rejected")
+	}}
 }
 
 func inspectionSnapshotFixture(revision string, capturedAt int64) []byte {
