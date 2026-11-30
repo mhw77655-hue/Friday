@@ -19,6 +19,7 @@ object FridayTunnelRuntime {
     @Volatile private var activeStore: FridayTunnelCredentialStore? = null
     @Volatile private var nativeStopJob: Job? = null
     @Volatile private var taskBridgeJob: Job? = null
+    @Volatile private var engineeringCommandBridgeJob: Job? = null
 
     fun isEnabled(context: Context): Boolean =
         FridayTunnelCredentialStore(context).isEnabled()
@@ -62,6 +63,16 @@ object FridayTunnelRuntime {
                 previousTaskBridge?.join()
                 while (isActive && store.isEnabled()) {
                     runCatching { FridayTunnelTaskBridge.run(app) }
+                    if (isActive && store.isEnabled()) delay(2_000L)
+                }
+            }
+        }
+        if (engineeringCommandBridgeJob?.isActive != true) {
+            val previousEngineeringBridge = engineeringCommandBridgeJob
+            engineeringCommandBridgeJob = scope.launch {
+                previousEngineeringBridge?.join()
+                while (isActive && store.isEnabled()) {
+                    runCatching { FridayEngineeringCommandBridge.run(app) }
                     if (isActive && store.isEnabled()) delay(2_000L)
                 }
             }
@@ -152,6 +163,7 @@ object FridayTunnelRuntime {
         supervisor?.cancel()
         supervisor = null
         taskBridgeJob?.cancel()
+        engineeringCommandBridgeJob?.cancel()
         activeStore?.setStatus(if (activeStore?.isEnabled() == true) "paused" else "disabled")
         if (nativeStopJob?.isActive != true && TunnelNative.isAvailable()) {
             val store = activeStore
@@ -169,10 +181,12 @@ object FridayTunnelRuntime {
     suspend fun clearCredentials(context: Context) {
         val previousSupervisor = supervisor
         val previousTaskBridge = taskBridgeJob
+        val previousEngineeringBridge = engineeringCommandBridgeJob
         stop()
         withTimeout(STOP_TIMEOUT_MS) {
             previousSupervisor?.join()
             previousTaskBridge?.join()
+            previousEngineeringBridge?.join()
             nativeStopJob?.join()
         }
         if (TunnelNative.isAvailable() && runCatching { TunnelNative.nativeStatus() }.getOrDefault(-1) != 0) {

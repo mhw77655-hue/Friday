@@ -33,6 +33,7 @@ class FridayTunnelCredentialStore(context: Context) {
                 .putString(KEY_CIPHERTEXT, Base64.encodeToString(encrypted, Base64.NO_WRAP))
                 .putString(KEY_IV, Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
                 .putBoolean(KEY_ENABLED, false)
+                .putBoolean(KEY_ENGINEERING_CONTROL_ENABLED, false)
                 .putString(KEY_STATUS, "configured_disabled")
                 .remove(KEY_LAST_ERROR)
                 .remove(KEY_WORKSPACE_ID)
@@ -73,6 +74,7 @@ class FridayTunnelCredentialStore(context: Context) {
                 .remove(KEY_LAST_ERROR)
                 .remove(KEY_WORKSPACE_ID)
                 .putBoolean(KEY_ENABLED, false)
+                .putBoolean(KEY_ENGINEERING_CONTROL_ENABLED, false)
                 .putString(KEY_STATUS, "credentials_removed")
                 .commit()
         ) { "Could not durably remove the OpenAI tunnel credentials." }
@@ -86,6 +88,18 @@ class FridayTunnelCredentialStore(context: Context) {
 
     fun isEnabled(): Boolean = prefs.getBoolean(KEY_ENABLED, false) && isConfigured() && workspaceId().isNotBlank()
 
+    /** Owner-granted standing scope for typed Friday-only engineering operations. */
+    fun isEngineeringControlEnabled(): Boolean =
+        prefs.getBoolean(KEY_ENGINEERING_CONTROL_ENABLED, false) && isEnabled()
+
+    fun setEngineeringControlEnabled(enabled: Boolean): Boolean {
+        val allowed = enabled && isEnabled()
+        check(prefs.edit().putBoolean(KEY_ENGINEERING_CONTROL_ENABLED, allowed).commit()) {
+            "Could not persist Friday engineering authorization."
+        }
+        return allowed
+    }
+
     /** Upgrade existing encrypted credentials without asking the owner to re-enter the API key. */
     fun updateOrganizationId(organizationId: String) = synchronized(credentialLock) {
         val existing = read() ?: error("Existing encrypted OpenAI tunnel credentials are unavailable.")
@@ -97,6 +111,7 @@ class FridayTunnelCredentialStore(context: Context) {
         check(
             prefs.edit()
                 .putBoolean(KEY_ENABLED, allowed)
+                .putBoolean(KEY_ENGINEERING_CONTROL_ENABLED, allowed && prefs.getBoolean(KEY_ENGINEERING_CONTROL_ENABLED, false))
                 .putString(KEY_STATUS, if (allowed) "starting" else "disabled")
                 .commit()
         ) { "Could not persist the direct tunnel setting." }
@@ -164,6 +179,7 @@ class FridayTunnelCredentialStore(context: Context) {
         private const val KEY_CIPHERTEXT = "credentials_ciphertext"
         private const val KEY_IV = "credentials_iv"
         private const val KEY_ENABLED = "enabled"
+        private const val KEY_ENGINEERING_CONTROL_ENABLED = "engineering_control_enabled"
         private const val KEY_STATUS = "status"
         private const val KEY_LAST_ERROR = "last_native_error"
         private const val KEY_WORKSPACE_ID = "chatgpt_workspace_id"

@@ -156,3 +156,35 @@ The Android-hosted MCP surface now has a versioned `friday_engineering_inventory
 The Go bridge validates the inventory schema, exact source revision, bounded timestamp, closed field allowlist, numeric ranges and explicit privacy declaration before returning it. Unknown fields, malformed records, a mismatched build identity, and inventories older than five minutes are rejected. The tool never reads arbitrary paths.
 
 This is an observability expansion, not yet full engineering control. It gives ChatGPT a much better map of the actual running Friday instance, while source inspection remains available through the connected GitHub repository. It does not yet expose memory contents, arbitrary configuration values, filesystem access, shell execution, or remote Android actions. The existing proposal intake remains non-executable and owner-reviewed. The next control-plane stage must add narrow typed operations with owner-granted scopes, audit, expiry, idempotency and rollback rather than a generic remote command surface.
+
+
+## Owner-authorized engineering command plane
+
+The direct MCP server now has a second, distinct path for typed Friday-only operations:
+
+- `friday_engineering_command`
+- `friday_engineering_command_status`
+
+The owner must enable **Allow ChatGPT engineering control** in Friday's direct-tunnel settings. This is a separate switch from enabling diagnostic inspection and is reset when tunnel credentials are replaced or removed.
+
+The initial closed operation set is:
+
+| Operation | Effect |
+|---|---|
+| `memory.query` | Read current memory facts matching a required subject or predicate filter; maximum 50 records |
+| `memory.history` | Read the bounded history for one exact subject/predicate pair |
+| `memory.add_fact` | Add a fact to Friday's graph with a command-specific source marker; existing facts are superseded, not overwritten |
+| `tasks.list` | Inspect up to 50 local task records with bounded metadata |
+| `models.status` | Read active/available providers, health and loading state |
+| `models.set_active_provider` | Switch to a provider already configured locally |
+| `models.load_model` / `models.unload_model` | Load or release a model through Friday's resource governor |
+| `models.refresh_health` | Request a provider health sweep |
+| `runtime.status` | Inspect the active runtime connection and discovered Friday runtimes; endpoint output is origin-only and strips paths/query data |\n| `diagnostics.status` | Read aggregate failure, action-trace, turn-trace and crash-record counts without exporting conversation text |\n| `diagnostics.failures` | Read up to 50 privacy-filtered failure classifications and recovery metadata; raw messages and free-text metadata are omitted |
+| `system.graph` | Read Friday's bounded architecture graph and fixed invariants |
+| `runtime.refresh_inventory` | Refresh the bounded engineering inventory |
+
+Each request is bound to the installed source revision, has a two-minute expiry, stable idempotency key, strict operation and argument allowlists, bounded request/response sizes, and an audit record. The Android app—not the Go tunnel bridge—performs the operation against its in-process Friday engine and memory store. Diagnostic failure records expose closed classifications and bounded subsystem/operation labels only; raw messages, user-facing text, arbitrary metadata, resource snapshots and turn-trace content remain local. Results are returned through a private completed-response directory.
+
+This is the first real read/write execution path, not merely a proposal review. It remains intentionally narrower than unrestricted control: no shell, arbitrary file access, unrelated Android apps, credentials, conversation transcripts, audio, notifications, generic RPC, or arbitrary device actions. The owner can revoke the standing engineering scope immediately in Friday settings. More operation families should be added only as typed capabilities with explicit tests and audit semantics.
+
+The legacy `friday_submit_task` proposal path remains separate. Its UI action **Accept for consideration** does not execute a task and must not be described as execution approval. Engineering commands use the dedicated owner-granted switch and their own closed operation set.

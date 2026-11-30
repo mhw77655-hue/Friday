@@ -70,6 +70,28 @@ type taskStatusRequest struct {
 	TaskID string `json:"task_id" jsonschema:"Stable chatgpt- task ID returned by friday_submit_task."`
 }
 
+type engineeringCommandStatusRequest struct {
+	CommandID string `json:"command_id" jsonschema:"Stable command ID returned by friday_engineering_command."`
+}
+
+type engineeringCommandInput struct {
+	Operation string         `json:"operation" jsonschema:"One of memory.query, memory.history, memory.add_fact, runtime.refresh_inventory."`
+	Arguments map[string]any `json:"arguments" jsonschema:"Typed operation arguments. Each operation has a closed argument allowlist enforced on Friday."`
+	IdempotencyKey string    `json:"idempotency_key" jsonschema:"Stable key for this operation; retries with the same key return the original result."`
+}
+
+type engineeringCommandRequest struct {
+	Schema string         `json:"schema"`
+	CommandID string      `json:"command_id"`
+	Operation string      `json:"operation"`
+	Arguments map[string]any `json:"arguments"`
+	SourceRevision string `json:"source_revision"`
+	IdempotencyKey string `json:"idempotency_key"`
+	IdentitySHA256 string `json:"identity_sha256"`
+	CreatedAtEpochMs int64 `json:"created_at_epoch_ms"`
+	ExpiresAtEpochMs int64 `json:"expires_at_epoch_ms"`
+}
+
 type taskStatusSnapshot struct {
 	TaskID             string `json:"task_id"`
 	Status             string `json:"status"`
@@ -569,15 +591,16 @@ func runTunnel(
 		manifest := map[string]string{
 			"app_identity": "friday-android",
 			"source_revision": sourceRevision,
-			"mcp_tools": "friday_bridge_health,friday_capabilities,friday_engineering_inventory,friday_inspection_snapshot,friday_submit_task,friday_task_status",
-			"read_capabilities": "bridge_health;privacy_filtered_device_snapshot;engineering_runtime_inventory;bounded_task_status",
+			"mcp_tools": "friday_bridge_health,friday_capabilities,friday_engineering_inventory,friday_engineering_command,friday_engineering_command_status,friday_inspection_snapshot,friday_submit_task,friday_task_status",
+			"read_capabilities": "bridge_health;privacy_filtered_device_snapshot;engineering_runtime_inventory;owner_authorized_memory_query_history_task_listing_model_status_runtime_status_privacy_filtered_failure_diagnostics_and_system_graph;bounded_task_status",
 			"proposal_capability": "submit_bounded_engineering_or_research_proposal",
+			"engineering_command_capability": "owner_authorized_typed_memory_query_history_add_fact_task_listing_model_selection_loading_unloading_health_runtime_status_failure_diagnostics_and_system_graph",
 			"proposal_import_state": "WAITING_APPROVAL",
 			"owner_approval_required": "true",
-			"remote_execution_allowed": "false",
-			"private_content_access": "false",
-			"prohibited_access": "conversation_content;transcripts;audio;screen_content;notifications;personal_files;memory;credentials;tokens;arbitrary_filesystem;shell;generic_rpc;unrestricted_android_controls",
-			"future_mutations": "separate_explicit_owner_approved_allowlisted_actions_only",
+			"remote_execution_allowed": "typed_friday_operations_only_when_owner_engineering_control_is_enabled",
+			"private_content_access": "memory_graph_only_when_owner_engineering_control_is_enabled",
+			"prohibited_access": "conversation_content;transcripts;audio;screen_content;notifications;personal_files;credentials;tokens;arbitrary_filesystem;shell;generic_rpc;unrestricted_android_controls",
+			"authorization": "owner_granted_standing_scope_in_friday_settings;commands_are_build_bound_short_lived_bounded_idempotent_and_audited",
 		}
 		encoded, err := json.Marshal(manifest)
 		if err != nil { return nil, nil, errors.New("Friday capability manifest could not be encoded") }
@@ -704,6 +727,49 @@ func runTunnel(
 		}, map[string]string{"task_id": status.TaskID, "status": status.Status}, nil
 	})
 
+	engineeringCommandsRoot := filepath.Join(filepath.Dir(snapshotPath), "engineering-commands")
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "friday_engineering_command",
+		Description: "Run one typed operation against Friday-owned systems. Supported operations: memory.query (subject/predicate filter), memory.history (exact subject and predicate), memory.add_fact (subject/predicate/object), tasks.list (no arguments), models.status (no arguments), models.set_active_provider (provider_type), models.load_model (provider_type/model_id), models.unload_model (provider_type), models.refresh_health (no arguments), runtime.status (no arguments), diagnostics.status (no arguments), diagnostics.failures (optional limit 1-50), system.graph (no arguments), runtime.refresh_inventory (no arguments). Requires the owner to enable Allow ChatGPT engineering control inside Friday. Does not expose shell, arbitrary files, credentials, unrelated Android apps or generic device control. Mutating memory operations are audited by Friday.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input engineeringCommandInput) (*mcp.CallToolResult, map[string]string, error) {
+		commandID, err := queueEngineeringCommand(engineeringCommandsRoot, input, sourceRevision, time.Now())
+		if err != nil { return nil, nil, err }
+		result, err := waitEngineeringCommand(engineeringCommandsRoot, commandID, 12*time.Second)
+		if err != nil {
+			return nil, map[string]string{"command_id": commandID, "status": "PENDING"}, err
+		}
+		encoded, _ := json.Marshal(result)
+		return &mcp.CallToolResult{
+			Content: []mcp.Content{&mcp.TextContent{Text: string(encoded)}},
+		}, map[string]string{
+			"command_id": commandID,
+			"status": fmt.Sprint(result["status"]),
+			"result_json": string(encoded),
+		}, nil
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "friday_engineering_command_status",
+		Description: "Retrieve the result of a previously submitted Friday engineering command by its stable command ID.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input engineeringCommandStatusRequest) (*mcp.CallToolResult, map[string]string, error) {
+		if !regexp.MustCompile("^cmd-[0-9a-f]{32}$").MatchString(input.CommandID) {
+			return nil, nil, errors.New("engineering command ID is invalid")
+		}
+		result, err := readEngineeringCommandResult(engineeringCommandsRoot, input.CommandID)
+		if err != nil {
+			if os.IsNotExist(err) {
+				return &mcp.CallToolResult{
+					Content: []mcp.Content{&mcp.TextContent{Text: "Friday has not completed this engineering command yet."}},
+				}, map[string]string{"command_id": input.CommandID, "status": "PENDING"}, nil
+			}
+			return nil, nil, err
+		}
+		encoded, _ := json.Marshal(result)
+		return &mcp.CallToolResult{
+			Content: []mcp.Content{&mcp.TextContent{Text: string(encoded)}},
+		}, map[string]string{"command_id": input.CommandID, "status": fmt.Sprint(result["status"])}, nil
+	})
+
 	serverTransport, clientTransport := mcp.NewInMemoryTransports()
 	serverCtx, stop := context.WithCancel(ctx)
 	stopServer = stop
@@ -755,6 +821,119 @@ func runTunnel(
 }
 
 
+func queueEngineeringCommand(root string, input engineeringCommandInput, sourceRevision string, now time.Time) (string, error) {
+	allowed := map[string]bool{"memory.query": true, "memory.history": true, "memory.add_fact": true, "tasks.list": true, "models.status": true, "models.set_active_provider": true, "models.load_model": true, "models.unload_model": true, "models.refresh_health": true, "runtime.status": true, "diagnostics.status": true, "diagnostics.failures": true, "system.graph": true, "runtime.refresh_inventory": true}
+	if !allowed[input.Operation] { return "", errors.New("engineering operation is not allowlisted") }
+	if input.Arguments == nil { input.Arguments = map[string]any{} }
+	if !regexp.MustCompile("^[A-Za-z0-9._:-]{8,128}$").MatchString(input.IdempotencyKey) {
+		return "", errors.New("engineering command idempotency key is invalid")
+	}
+	if !revisionPattern.MatchString(sourceRevision) { return "", errors.New("installed source revision is invalid") }
+	argumentsJSON, err := json.Marshal(input.Arguments)
+	if err != nil || len(argumentsJSON) > 8*1024 { return "", errors.New("engineering command arguments are invalid or too large") }
+	identityValue := struct {
+		Operation string `json:"operation"`
+		Arguments map[string]any `json:"arguments"`
+		SourceRevision string `json:"source_revision"`
+		IdempotencyKey string `json:"idempotency_key"`
+	}{input.Operation, input.Arguments, strings.ToLower(sourceRevision), input.IdempotencyKey}
+	var identityBuffer bytes.Buffer
+	identityEncoder := json.NewEncoder(&identityBuffer)
+	identityEncoder.SetEscapeHTML(false)
+	if err := identityEncoder.Encode(identityValue); err != nil {
+		return "", errors.New("engineering command identity is invalid")
+	}
+	identityPayload := bytes.TrimSpace(identityBuffer.Bytes())
+	identityDigest := sha256.Sum256(identityPayload)
+	identitySHA256 := hex.EncodeToString(identityDigest[:])
+	commandDigest := sha256.Sum256([]byte(input.IdempotencyKey))
+	commandID := "cmd-" + hex.EncodeToString(commandDigest[:16])
+	nowMs := now.UnixMilli()
+	request := engineeringCommandRequest{
+		Schema: "friday-engineering-command-v1",
+		CommandID: commandID,
+		Operation: input.Operation,
+		Arguments: input.Arguments,
+		SourceRevision: strings.ToLower(sourceRevision),
+		IdempotencyKey: input.IdempotencyKey,
+		IdentitySHA256: identitySHA256,
+		CreatedAtEpochMs: nowMs,
+		ExpiresAtEpochMs: now.Add(2*time.Minute).UnixMilli(),
+	}
+	encoded, err := json.Marshal(request)
+	if err != nil || len(encoded) > 12*1024 { return "", errors.New("engineering command envelope is too large") }
+	pending := filepath.Join(root, "pending")
+	completed := filepath.Join(root, "completed")
+	for _, directory := range []string{root, pending, completed} {
+		if err := os.MkdirAll(directory, 0700); err != nil { return "", errors.New("engineering command queue is unavailable") }
+		info, err := os.Lstat(directory)
+		if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+			return "", errors.New("engineering command queue directory is invalid")
+		}
+	}
+	if result, err := readEngineeringCommandResult(root, commandID); err == nil {
+		if result["identity_sha256"] != identitySHA256 { return "", errors.New("idempotency key was reused with different command content") }
+		return commandID, nil
+	}
+	target := filepath.Join(pending, commandID+".json")
+	if existing, err := os.ReadFile(target); err == nil {
+		var queued engineeringCommandRequest
+		if json.Unmarshal(existing, &queued) != nil || queued.IdentitySHA256 != identitySHA256 {
+			return "", errors.New("idempotency key was reused with different command content")
+		}
+		return commandID, nil
+	} else if !os.IsNotExist(err) { return "", errors.New("existing engineering command could not be read") }
+	entries, err := os.ReadDir(pending)
+	if err != nil { return "", errors.New("engineering command queue could not be inspected") }
+	if len(entries) >= 32 { return "", errors.New("engineering command queue is full") }
+	file, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		if os.IsExist(err) { return commandID, nil }
+		return "", errors.New("engineering command could not be queued")
+	}
+	if _, err := file.Write(encoded); err != nil { _ = file.Close(); _ = os.Remove(target); return "", errors.New("engineering command could not be persisted") }
+	if err := file.Sync(); err != nil { _ = file.Close(); _ = os.Remove(target); return "", errors.New("engineering command could not be synchronized") }
+	if err := file.Close(); err != nil { _ = os.Remove(target); return "", errors.New("engineering command could not be closed") }
+	return commandID, nil
+}
+
+func waitEngineeringCommand(root, commandID string, timeout time.Duration) (map[string]any, error) {
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		result, err := readEngineeringCommandResult(root, commandID)
+		if err == nil { return result, nil }
+		if !os.IsNotExist(err) { return nil, err }
+		time.Sleep(200*time.Millisecond)
+	}
+	return nil, errors.New("Friday engineering command is still pending; query friday_engineering_command_status")
+}
+
+func readEngineeringCommandResult(root, commandID string) (map[string]any, error) {
+	if !regexp.MustCompile("^cmd-[0-9a-f]{32}$").MatchString(commandID) { return nil, errors.New("engineering command ID is invalid") }
+	directory := filepath.Join(root, "completed")
+	info, err := os.Lstat(directory)
+	if err != nil { return nil, err }
+	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 { return nil, errors.New("engineering command result directory is invalid") }
+	path := filepath.Join(directory, commandID+".json")
+	info, err = os.Lstat(path)
+	if err != nil { return nil, err }
+	if !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 || info.Size() <= 0 || info.Size() > 64*1024 {
+		return nil, errors.New("engineering command result is invalid")
+	}
+	encoded, err := os.ReadFile(path)
+	if err != nil { return nil, errors.New("engineering command result could not be read") }
+	var result map[string]any
+	if err := json.Unmarshal(encoded, &result); err != nil { return nil, errors.New("engineering command result is malformed") }
+	if result["schema"] != "friday-engineering-command-result-v1" || result["command_id"] != commandID || !regexp.MustCompile("^[0-9a-f]{64}$").MatchString(fmt.Sprint(result["identity_sha256"])) {
+		return nil, errors.New("engineering command result identity is invalid")
+	}
+	status, ok := result["status"].(string)
+	if !ok || (status != "completed" && status != "failed" && status != "rejected") {
+		return nil, errors.New("engineering command result status is invalid")
+	}
+	return result, nil
+}
+
 func buildEngineeringInventoryResponse(payload []byte, sourceRevision string, now time.Time) ([]byte, string, error) {
 	if len(payload) == 0 || len(payload) > 64*1024 {
 		return nil, "", errors.New("Friday engineering inventory is empty or exceeds the 64 KiB limit")
@@ -767,7 +946,7 @@ func buildEngineeringInventoryResponse(payload []byte, sourceRevision string, no
 		"schema": true, "captured_at_epoch_ms": true, "source_revision": true,
 		"app_version_name": true, "app_version_code": true, "engine_readiness": true,
 		"capability_stage": true, "capabilities": true, "organs": true,
-		"memory": true, "tasks": true, "tunnel": true, "privacy": true,
+		"memory": true, "tasks": true, "tunnel": true, "engineering_control": true, "privacy": true,
 	}
 	for field := range inventory {
 		if !allowed[field] { return nil, "", errors.New("Friday engineering inventory contains an unapproved field") }
@@ -835,6 +1014,13 @@ func buildEngineeringInventoryResponse(payload []byte, sourceRevision string, no
 		if !allowedTaskCounts[key] || !ok || count < 0 || count > 1_000_000 || count != float64(int64(count)) {
 			return nil, "", errors.New("Friday task inventory count is invalid")
 		}
+	}
+	engineeringControl, ok := inventory["engineering_control"].(map[string]any)
+	if !ok || len(engineeringControl) != 2 || engineeringControl["authorization_required"] != true {
+		return nil, "", errors.New("Friday engineering authorization inventory is invalid")
+	}
+	if _, ok := engineeringControl["enabled"].(bool); !ok {
+		return nil, "", errors.New("Friday engineering authorization state is invalid")
 	}
 	tunnel, ok := inventory["tunnel"].(map[string]any)
 	if !ok || len(tunnel) != 2 { return nil, "", errors.New("Friday tunnel inventory is invalid") }
