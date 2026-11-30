@@ -39,7 +39,48 @@ var (
 )
 
 var (
-	tunnelIDPattern = regexp.MustCompile("^[A-Za-z0-9][A-Za-z0-9_-]{7,127}$")
+	tunnelIDPattern = regexp.MustCompile(`^tunnel_([a-z0-9]{4}_)?[a-z0-9]{32}package main
+
+/*
+#include <stdlib.h>
+*/
+import "C"
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/hex"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+	"unsafe"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+	tunnelclient "github.com/openai/tunnel-client"
+)
+
+var (
+	stateMu     sync.Mutex
+	activeCancel context.CancelFunc
+	activeDone   chan struct{}
+	lastError    string
+	tunnelState  int32 // 0 stopped, 1 starting, 2 ready, -1 failed
+)
+
+var (
+	)
 	revisionPattern = regexp.MustCompile("^[0-9a-fA-F]{40}$")
 	taskIDPattern = regexp.MustCompile("^chatgpt-[0-9a-f]{32}$")
 	taskInboxMu sync.Mutex
