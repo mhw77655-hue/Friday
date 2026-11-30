@@ -70,6 +70,23 @@ type taskStatusRequest struct {
 	TaskID string `json:"task_id" jsonschema:"Stable chatgpt- task ID returned by friday_submit_task."`
 }
 
+type engineeringCommandInput struct {
+	Operation string         `json:"operation" jsonschema:"One of memory.query, memory.history, memory.add_fact, runtime.refresh_inventory."`
+	Arguments map[string]any `json:"arguments" jsonschema:"Typed operation arguments. Each operation has a closed argument allowlist enforced on Friday."`
+	IdempotencyKey string    `json:"idempotency_key" jsonschema:"Stable key for this operation; retries with the same key return the original result."`
+}
+
+type engineeringCommandRequest struct {
+	Schema string         `json:"schema"`
+	CommandID string      `json:"command_id"`
+	Operation string      `json:"operation"`
+	Arguments map[string]any `json:"arguments"`
+	SourceRevision string `json:"source_revision"`
+	IdempotencyKey string `json:"idempotency_key"`
+	CreatedAtEpochMs int64 `json:"created_at_epoch_ms"`
+	ExpiresAtEpochMs int64 `json:"expires_at_epoch_ms"`
+}
+
 type taskStatusSnapshot struct {
 	TaskID             string `json:"task_id"`
 	Status             string `json:"status"`
