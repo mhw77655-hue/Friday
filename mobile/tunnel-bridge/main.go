@@ -87,6 +87,7 @@ type engineeringCommandRequest struct {
 	Arguments map[string]any `json:"arguments"`
 	SourceRevision string `json:"source_revision"`
 	IdempotencyKey string `json:"idempotency_key"`
+	IdentitySHA256 string `json:"identity_sha256"`
 	CreatedAtEpochMs int64 `json:"created_at_epoch_ms"`
 	ExpiresAtEpochMs int64 `json:"expires_at_epoch_ms"`
 }
@@ -828,10 +829,19 @@ func queueEngineeringCommand(root string, input engineeringCommandInput, sourceR
 		return "", errors.New("engineering command idempotency key is invalid")
 	}
 	if !revisionPattern.MatchString(sourceRevision) { return "", errors.New("installed source revision is invalid") }
-	identity, err := json.Marshal(map[string]any{"operation": input.Operation, "arguments": input.Arguments})
-	if err != nil || len(identity) > 8*1024 { return "", errors.New("engineering command arguments are invalid or too large") }
-	digest := sha256.Sum256([]byte(input.IdempotencyKey))
-	commandID := "cmd-" + hex.EncodeToString(digest[:16])
+	argumentsJSON, err := json.Marshal(input.Arguments)
+	if err != nil || len(argumentsJSON) > 8*1024 { return "", errors.New("engineering command arguments are invalid or too large") }
+	identityPayload, err := json.Marshal(struct {
+		Operation string `json:"operation"`
+		Arguments map[string]any `json:"arguments"`
+		SourceRevision string `json:"source_revision"`
+		IdempotencyKey string `json:"idempotency_key"`
+	}{input.Operation, input.Arguments, strings.ToLower(sourceRevision), input.IdempotencyKey})
+	if err != nil { return "", errors.New("engineering command identity is invalid") }
+	identityDigest := sha256.Sum256(identityPayload)
+	identitySHA256 := hex.EncodeToString(identityDigest[:])
+	commandDigest := sha256.Sum256([]byte(input.IdempotencyKey))
+	commandID := "cmd-" + hex.EncodeToString(commandDigest[:16])
 	nowMs := now.UnixMilli()
 	request := engineeringCommandRequest{
 		Schema: "friday-engineering-command-v1",
@@ -840,6 +850,7 @@ func queueEngineeringCommand(root string, input engineeringCommandInput, sourceR
 		Arguments: input.Arguments,
 		SourceRevision: strings.ToLower(sourceRevision),
 		IdempotencyKey: input.IdempotencyKey,
+		IdentitySHA256: identitySHA256,
 		CreatedAtEpochMs: nowMs,
 		ExpiresAtEpochMs: now.Add(2*time.Minute).UnixMilli(),
 	}
@@ -854,10 +865,16 @@ func queueEngineeringCommand(root string, input engineeringCommandInput, sourceR
 			return "", errors.New("engineering command queue directory is invalid")
 		}
 	}
-	if _, err := readEngineeringCommandResult(root, commandID); err == nil { return commandID, nil }
+	if result, err := readEngineeringCommandResult(root, commandID); err == nil {
+		if result["identity_sha256"] != identitySHA256 { return "", errors.New("idempotency key was reused with different command content") }
+		return commandID, nil
+	}
 	target := filepath.Join(pending, commandID+".json")
 	if existing, err := os.ReadFile(target); err == nil {
-		if !bytes.Equal(existing, encoded) { return "", errors.New("idempotency key was reused with different command content") }
+		var queued engineeringCommandRequest
+		if json.Unmarshal(existing, &queued) != nil || queued.IdentitySHA256 != identitySHA256 {
+			return "", errors.New("idempotency key was reused with different command content")
+		}
 		return commandID, nil
 	} else if !os.IsNotExist(err) { return "", errors.New("existing engineering command could not be read") }
 	entries, err := os.ReadDir(pending)
@@ -901,7 +918,7 @@ func readEngineeringCommandResult(root, commandID string) (map[string]any, error
 	if err != nil { return nil, errors.New("engineering command result could not be read") }
 	var result map[string]any
 	if err := json.Unmarshal(encoded, &result); err != nil { return nil, errors.New("engineering command result is malformed") }
-	if result["schema"] != "friday-engineering-command-result-v1" || result["command_id"] != commandID {
+	if result["schema"] != "friday-engineering-command-result-v1" || result["command_id"] != commandID || !regexp.MustCompile("^[0-9a-f]{64}$").MatchString(fmt.Sprint(result["identity_sha256"])) {
 		return nil, errors.New("engineering command result identity is invalid")
 	}
 	status, ok := result["status"].(string)
