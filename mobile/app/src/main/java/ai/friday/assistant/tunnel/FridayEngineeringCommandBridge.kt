@@ -102,7 +102,7 @@ internal object FridayEngineeringCommandBridge {
         return when (request.optString("operation")) {
             "memory.query" -> queryMemory(args)
             "memory.history" -> memoryHistory(args)
-            "memory.add_fact" -> addMemoryFact(args)
+            "memory.add_fact" -> addMemoryFact(args, commandId)
             "runtime.refresh_inventory" -> {
                 val file = FridayEngineeringInventoryStore.refresh(context)
                 JSONObject().put("refreshed", true)
@@ -134,15 +134,20 @@ internal object FridayEngineeringCommandBridge {
             .put("nodes", JSONArray().apply { nodes.forEach { put(nodeJson(it)) } })
     }
 
-    private fun addMemoryFact(args: JSONObject): JSONObject {
+    private fun addMemoryFact(args: JSONObject, commandId: String): JSONObject {
         requireOnlyKeys(args, setOf("subject", "predicate", "object"))
         val subject = requiredBoundedString(args, "subject", 240)
         val predicate = requiredBoundedString(args, "predicate", 160)
         val value = requiredBoundedString(args, "object", 2_000)
         val store = checkNotNull(FridayEngine.graphStore) { "memory_graph_unavailable" }
-        val id = store.addFact(subject, predicate, value, "chatgpt-engineering")
+        val source = "chatgpt-engineering:$commandId"
+        // If Android stops after the graph transaction commits but before the
+        // response file is written, replay finds the original source marker and
+        // returns the existing node instead of inserting a duplicate fact.
+        val existing = store.allNodes().firstOrNull { it.source == source }
+        val id = existing?.id ?: store.addFact(subject, predicate, value, source)
         return JSONObject().put("node_id", id).put("subject", subject)
-            .put("predicate", predicate).put("stored", true)
+            .put("predicate", predicate).put("stored", true).put("replayed", existing != null)
     }
 
     private fun nodeJson(node: MemoryNode): JSONObject = JSONObject()
