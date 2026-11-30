@@ -34,7 +34,11 @@ internal object FridayOpenAITunnelAssociation {
         workspaceId: String,
         adminApiKey: String
     ): Result {
-        require(baseUrl.startsWith("https://") || baseUrl.startsWith("http://127.0.0.1")) {
+        val parsedBaseUrl = URL(baseUrl)
+        require(
+            (parsedBaseUrl.protocol == "https" && parsedBaseUrl.host == "api.openai.com") ||
+                (parsedBaseUrl.protocol == "http" && parsedBaseUrl.host == "127.0.0.1")
+        ) {
             "The OpenAI tunnel control-plane URL is invalid."
         }
         require(Regex("^tunnel_([a-z0-9]{4}_)?[a-z0-9]{32}$").matches(tunnelId)) {
