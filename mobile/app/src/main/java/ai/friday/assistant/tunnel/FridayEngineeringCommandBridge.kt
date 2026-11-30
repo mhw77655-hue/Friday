@@ -5,6 +5,7 @@ import android.util.AtomicFile
 import ai.friday.assistant.BuildConfig
 import ai.friday.assistant.FridayEngine
 import ai.friday.assistant.memory.MemoryNode
+import ai.friday.assistant.env.ModelProviderType
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -37,7 +38,7 @@ internal object FridayEngineeringCommandBridge {
         }
     }
 
-    private fun processPending(context: Context, pending: File, completed: File) {
+    private suspend fun processPending(context: Context, pending: File, completed: File) {
         pending.listFiles().orEmpty().asSequence()
             .filter { it.name.endsWith(".json") }
             .take(MAX_COMMANDS_PER_CYCLE)
@@ -65,7 +66,7 @@ internal object FridayEngineeringCommandBridge {
             }
     }
 
-    private fun execute(context: Context, commandId: String, bytes: ByteArray): JSONObject {
+    private suspend fun execute(context: Context, commandId: String, bytes: ByteArray): JSONObject {
         require(bytes.isNotEmpty() && bytes.size <= MAX_REQUEST_BYTES) { "request_too_large" }
         val request = JSONObject(String(bytes, Charsets.UTF_8))
         require(request.keys().asSequence().toSet() == EXPECTED_REQUEST_KEYS) { "command_envelope_invalid" }
@@ -104,6 +105,12 @@ internal object FridayEngineeringCommandBridge {
             "memory.history" -> memoryHistory(args)
             "memory.add_fact" -> addMemoryFact(args, commandId)
             "tasks.list" -> listTasks(args)
+            "models.status" -> modelsStatus(args)
+            "models.set_active_provider" -> setActiveProvider(args)
+            "models.load_model" -> loadModel(args)
+            "models.unload_model" -> unloadModel(args)
+            "models.refresh_health" -> refreshModelHealth(args)
+            "system.graph" -> systemGraph(args)
             "runtime.refresh_inventory" -> {
                 val file = FridayEngineeringInventoryStore.refresh(context)
                 JSONObject().put("refreshed", true)
@@ -112,6 +119,95 @@ internal object FridayEngineeringCommandBridge {
             }
             else -> throw IllegalArgumentException("operation_not_allowlisted")
         }
+    }
+
+    private fun modelsStatus(args: JSONObject): JSONObject {
+        requireOnlyKeys(args, emptySet())
+        val manager = checkNotNull(FridayEngine.modelManager) { "model_manager_unavailable" }
+        return JSONObject()
+            .put("active_provider", manager.activeProvider.value.providerType.name)
+            .put("available_providers", JSONArray(manager.availableProviders.value.map { it.providerType.name }))
+            .put("is_loading", manager.isLoading.value)
+            .put("active_health", providerHealthJson(manager.providerHealth.value))
+            .put("provider_health", JSONObject().apply {
+                manager.providerHealths.value.toSortedMap(compareBy { it.name }).forEach { (type, health) ->
+                    put(type.name, providerHealthJson(health))
+                }
+            })
+    }
+
+    private fun providerHealthJson(health: ai.friday.assistant.model.ProviderHealth): JSONObject =
+        JSONObject().put("healthy", health.isHealthy)
+            .put("latency_ms", health.latencyMs)
+            .put("model_loaded", health.modelLoaded)
+            .put("current_model", health.currentModel ?: JSONObject.NULL)
+            .put("checked_at_epoch_ms", health.checkedAt)
+            .put("error_present", !health.error.isNullOrBlank())
+
+    private suspend fun setActiveProvider(args: JSONObject): JSONObject {
+        requireOnlyKeys(args, setOf("provider_type"))
+        val type = providerType(args)
+        val manager = checkNotNull(FridayEngine.modelManager) { "model_manager_unavailable" }
+        manager.setActiveProvider(type).getOrThrow()
+        return JSONObject().put("active_provider", manager.activeProvider.value.providerType.name)
+            .put("changed", true)
+    }
+
+    private suspend fun loadModel(args: JSONObject): JSONObject {
+        requireOnlyKeys(args, setOf("provider_type", "model_id"))
+        val type = providerType(args)
+        val modelId = requiredBoundedString(args, "model_id", 240)
+        val manager = checkNotNull(FridayEngine.modelManager) { "model_manager_unavailable" }
+        manager.loadModel(type, modelId).getOrThrow()
+        return JSONObject().put("provider_type", type.name).put("model_id", modelId).put("loaded", true)
+    }
+
+    private suspend fun unloadModel(args: JSONObject): JSONObject {
+        requireOnlyKeys(args, setOf("provider_type"))
+        val type = providerType(args)
+        val manager = checkNotNull(FridayEngine.modelManager) { "model_manager_unavailable" }
+        manager.unloadModel(type).getOrThrow()
+        return JSONObject().put("provider_type", type.name).put("unload_requested", true)
+    }
+
+    private fun refreshModelHealth(args: JSONObject): JSONObject {
+        requireOnlyKeys(args, emptySet())
+        val manager = checkNotNull(FridayEngine.modelManager) { "model_manager_unavailable" }
+        manager.refreshHealth()
+        return JSONObject().put("refresh_requested", true)
+    }
+
+    private fun providerType(args: JSONObject): ModelProviderType {
+        val value = requiredBoundedString(args, "provider_type", 40)
+        return runCatching { ModelProviderType.valueOf(value) }
+            .getOrElse { throw IllegalArgumentException("provider_type_invalid") }
+    }
+
+    private fun systemGraph(args: JSONObject): JSONObject {
+        requireOnlyKeys(args, emptySet())
+        val graph = checkNotNull(FridayEngine.systemGraph) { "system_graph_unavailable" }
+        val nodes = graph.allNodes().take(MAX_SYSTEM_NODES)
+        val edges = nodes.flatMap { graph.edgesFrom(it.id) }.distinct().take(MAX_SYSTEM_EDGES)
+        return JSONObject()
+            .put("node_count", graph.nodeCount())
+            .put("edge_count", graph.edgeCount())
+            .put("nodes_truncated", graph.nodeCount() > MAX_SYSTEM_NODES)
+            .put("edges_truncated", graph.edgeCount() > MAX_SYSTEM_EDGES)
+            .put("fixed_invariants", JSONArray(graph.fixedInvariants().map { it.id }.take(MAX_SYSTEM_NODES)))
+            .put("nodes", JSONArray().apply {
+                nodes.forEach { node ->
+                    put(JSONObject().put("id", node.id).put("name", node.name)
+                        .put("organ_type", node.organType.name)
+                        .put("qualified_class_name", node.qualifiedClassName ?: JSONObject.NULL)
+                        .put("fixed_invariant", node.isFixedInvariant)
+                        .put("description", node.description.take(500)))
+                }
+            })
+            .put("edges", JSONArray().apply {
+                edges.forEach { edge ->
+                    put(JSONObject().put("from", edge.fromId).put("to", edge.toId).put("kind", edge.kind.name))
+                }
+            })
     }
 
     private fun listTasks(args: JSONObject): JSONObject {
@@ -268,6 +364,8 @@ internal object FridayEngineeringCommandBridge {
     private const val MAX_AUDIT_BYTES = 256 * 1024L
     private const val MAX_MEMORY_RESULTS = 50
     private const val MAX_TASK_RESULTS = 50
+    private const val MAX_SYSTEM_NODES = 100
+    private const val MAX_SYSTEM_EDGES = 300
     private const val MAX_COMMAND_TTL_MS = 2 * 60 * 1000L
     private const val MAX_CLOCK_SKEW_MS = 30_000L
     private val EXPECTED_REQUEST_KEYS = setOf(
