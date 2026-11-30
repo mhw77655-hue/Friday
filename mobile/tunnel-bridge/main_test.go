@@ -613,3 +613,60 @@ func TestBuildEngineeringInventoryResponseRejectsPrivacyAndUnknownFields(t *test
 		t.Fatal("oversized inventory must be rejected")
 	}
 }
+
+func TestQueueEngineeringCommandIsIdempotentAndRejectsChangedContent(t *testing.T) {
+	root := t.TempDir()
+	now := time.UnixMilli(1_800_000_000_000)
+	input := engineeringCommandInput{
+		Operation: "memory.query",
+		Arguments: map[string]any{"subject": "Friday"},
+		IdempotencyKey: "friday-memory-read-001",
+	}
+	first, err := queueEngineeringCommand(root, input, "0123456789abcdef0123456789abcdef01234567", now)
+	if err != nil { t.Fatalf("queue command: %v", err) }
+	second, err := queueEngineeringCommand(root, input, "0123456789abcdef0123456789abcdef01234567", now.Add(time.Second))
+	if err != nil { t.Fatalf("retry command: %v", err) }
+	if first != second { t.Fatalf("idempotent retry changed command ID: %s != %s", first, second) }
+	changed := input
+	changed.Arguments = map[string]any{"subject": "Unrelated"}
+	if _, err := queueEngineeringCommand(root, changed, "0123456789abcdef0123456789abcdef01234567", now.Add(2*time.Second)); err == nil {
+		t.Fatal("reusing an idempotency key with changed content must be rejected")
+	}
+}
+
+func TestQueueEngineeringCommandRejectsUnapprovedOperationsAndMalformedKeys(t *testing.T) {
+	root := t.TempDir()
+	now := time.UnixMilli(1_800_000_000_000)
+	revision := "0123456789abcdef0123456789abcdef01234567"
+	cases := []engineeringCommandInput{
+		{Operation: "shell.exec", Arguments: map[string]any{"command": "id"}, IdempotencyKey: "friday-command-001"},
+		{Operation: "memory.query", Arguments: map[string]any{}, IdempotencyKey: "short"},
+	}
+	for _, input := range cases {
+		if _, err := queueEngineeringCommand(root, input, revision, now); err == nil {
+			t.Fatalf("expected invalid command to be rejected: %#v", input)
+		}
+	}
+}
+
+func TestReadEngineeringCommandResultValidatesIdentityAndStatus(t *testing.T) {
+	root := t.TempDir()
+	completed := filepath.Join(root, "completed")
+	if err := os.MkdirAll(completed, 0700); err != nil { t.Fatal(err) }
+	commandID := "cmd-0123456789abcdef0123456789abcdef"
+	payload := map[string]any{
+		"schema": "friday-engineering-command-result-v1",
+		"command_id": commandID,
+		"status": "completed",
+		"completed_at_epoch_ms": int64(1_800_000_000_000),
+		"result": map[string]any{"stored": true},
+	}
+	encoded, _ := json.Marshal(payload)
+	if err := os.WriteFile(filepath.Join(completed, commandID+".json"), encoded, 0600); err != nil { t.Fatal(err) }
+	result, err := readEngineeringCommandResult(root, commandID)
+	if err != nil { t.Fatalf("valid result rejected: %v", err) }
+	if result["status"] != "completed" { t.Fatalf("unexpected status: %#v", result["status"]) }
+	if _, err := readEngineeringCommandResult(root, "cmd-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"); err == nil {
+		t.Fatal("missing command result should not be accepted")
+	}
+}
