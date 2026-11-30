@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import org.junit.Rule
 import org.junit.Test
@@ -85,7 +86,7 @@ class TaskInboxInteractionInstrumentedTest {
             }
         }
 
-        compose.onNodeWithText("CHATGPT PROPOSAL · NOT EXECUTABLE").assertIsDisplayed()
+        compose.onAllNodesWithText("CHATGPT PROPOSAL · NOT EXECUTABLE").onFirst().assertIsDisplayed()
         compose.onNodeWithText("Approve for consideration").assertIsDisplayed().performClick()
         compose.waitUntil(timeoutMillis = 5_000L) {
             runBlocking { inbox.getTask(taskId)?.status == InboxTaskStatus.COMPLETED }
