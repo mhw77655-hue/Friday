@@ -119,3 +119,24 @@ The currently exposed write-shaped tool is proposal intake only. Every proposal 
 - Friday 1.0.880 remains the user's installed baseline. The embedded client is not in that installed APK until a signed release containing the integration is installed.
 
 This update supersedes the earlier feasibility-only wording above where it conflicts with the current implementation status. The historical build evidence remains historical and must not be treated as current acceptance.
+
+
+## ChatGPT engineering observability surface (PR #241)
+
+The direct Android MCP bridge is being extended so a connected engineering assistant can inspect the phone's privacy-allowlisted operational state without asking the owner to transcribe diagnostics.
+
+The proposed MCP surface adds:
+
+- `friday_capabilities`: a manifest of the installed revision, actual tool names, read-only capabilities, proposal-only write boundary and prohibited data/actions.
+- `friday_inspection_snapshot`: returns the versioned, validated snapshot as JSON text in the MCP content plus string metadata fields (`schema`, `snapshot_freshness`, `source_revision`, `captured_at_epoch_ms`, `bridge_snapshot_age_ms`, and `snapshot_json`). The JSON payload preserves the original typed booleans, numbers, arrays and objects; clients must parse `snapshot_json` to inspect its nested data.
+- `friday_bridge_health`: explicitly reports the responding MCP bridge, tunnel client and source revision. A successful call through the OpenAI tunnel is the end-to-end transport evidence; a local settings label alone is not.
+
+The snapshot remains the existing strict Android-produced allowlist. It is bounded, timestamped, revision-bound and validated before export. No conversation text, transcripts/audio, screen or notification contents, private files, memories, credentials, tokens, raw exception text, arbitrary filesystem access, shell execution, generic RPC or unrestricted Android controls are added.
+
+Engineering workflow:
+- ChatGPT can independently inspect the repository through the connected GitHub integration.
+- ChatGPT can call Friday's read-only health, capability and diagnostic tools.
+- ChatGPT can submit a bounded engineering proposal to Friday's local inbox. Friday records it as `WAITING_APPROVAL`; the owner must approve it locally. Remote approval or execution is not exposed.
+- The current connected runtime still returns only the older health and freshness fields until a build containing this change is installed and the custom MCP app refreshes its tool catalogue.
+
+PR: https://github.com/mhw77655-hue/Friday/pull/241

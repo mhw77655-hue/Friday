@@ -207,6 +207,48 @@ func TestInspectionSnapshotRejectsUnboundedUpdaterFields(t *testing.T) {
 }
 
 
+func TestStructuredInspectionFieldsExposeValidatedPrivacyAllowlist(t *testing.T) {
+	now := time.UnixMilli(1_800_000_000_000)
+	revision := "0123456789abcdef0123456789abcdef01234567"
+	encoded, freshness, err := buildInspectionSnapshotResponse(
+		inspectionSnapshotFixture(revision, now.UnixMilli()-5_000), revision, now,
+	)
+	if err != nil { t.Fatalf("valid snapshot rejected: %v", err) }
+	fields, err := structuredInspectionFields(encoded, freshness)
+	if err != nil { t.Fatalf("structured projection failed: %v", err) }
+	for _, key := range []string{
+		"schema", "snapshot_freshness", "source_revision", "captured_at_epoch_ms",
+		"bridge_snapshot_age_ms", "snapshot_json",
+	} {
+		if fields[key] == "" { t.Errorf("structured diagnostic field %q is missing", key) }
+	}
+	var envelope map[string]any
+	if err := json.Unmarshal([]byte(fields["snapshot_json"]), &envelope); err != nil {
+		t.Fatalf("snapshot_json must preserve valid JSON: %v", err)
+	}
+	inspection, ok := envelope["inspection"].(map[string]any)
+	if !ok { t.Fatalf("inspection must remain a nested JSON object: %#v", envelope["inspection"]) }
+	update, ok := envelope["update"].(map[string]any)
+	if !ok { t.Fatalf("updater must remain a nested JSON object: %#v", envelope["update"]) }
+	if fields["snapshot_freshness"] != "fresh" || fields["source_revision"] != revision ||
+		inspection["app_version_name"] != "1.0.999" || inspection["network"] != "ready" ||
+		update["status"] != "unknown" {
+		t.Fatalf("unexpected structured diagnostics: %+v", fields)
+	}
+	if _, ok := envelope["captured_at_epoch_ms"].(float64); !ok {
+		t.Fatalf("capture timestamp must remain numeric, got %T", envelope["captured_at_epoch_ms"])
+	}
+	for _, forbidden := range []string{"conversation_content", "transcript_text", "screen_text", "api_key", "private_key", "raw_exception"} {
+		if _, exists := inspection[forbidden]; exists {
+			t.Fatalf("private field %q must never be exported", forbidden)
+		}
+	}
+	privacy, ok := inspection["privacy"].(map[string]any)
+	if !ok || privacy["conversation_content_included"] != false {
+		t.Fatal("nested inspection must retain the validated privacy contract")
+	}
+}
+
 func TestValidSnapshotPathIsConstrainedToPrivateSnapshotFilename(t *testing.T) {
 	valid := "/data/user/0/ai.friday.assistant/files/friday-tunnel/inspection-snapshot.json"
 	if !validSnapshotPath(valid) {

@@ -554,7 +554,36 @@ func runTunnel(
 		text := fmt.Sprintf("Friday Android MCP bridge ready; source_revision=%s", sourceRevision)
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{&mcp.TextContent{Text: text}},
-		}, map[string]string{"source_revision": sourceRevision}, nil
+		}, map[string]string{
+			"bridge_status": "ready",
+			"mcp_server_status": "ready",
+			"tunnel_transport_status": "connected",
+			"source_revision": sourceRevision,
+		}, nil
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "friday_capabilities",
+		Description: "Describe Friday's installed Android MCP capabilities, current source revision, privacy boundary and owner-approval requirements. This manifest is descriptive and grants no additional permissions.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, _ map[string]any) (*mcp.CallToolResult, map[string]string, error) {
+		manifest := map[string]string{
+			"app_identity": "friday-android",
+			"source_revision": sourceRevision,
+			"mcp_tools": "friday_bridge_health,friday_capabilities,friday_inspection_snapshot,friday_submit_task,friday_task_status",
+			"read_capabilities": "bridge_health;privacy_filtered_device_snapshot;bounded_task_status",
+			"proposal_capability": "submit_bounded_engineering_or_research_proposal",
+			"proposal_import_state": "WAITING_APPROVAL",
+			"owner_approval_required": "true",
+			"remote_execution_allowed": "false",
+			"private_content_access": "false",
+			"prohibited_access": "conversation_content;transcripts;audio;screen_content;notifications;personal_files;memory;credentials;tokens;arbitrary_filesystem;shell;generic_rpc;unrestricted_android_controls",
+			"future_mutations": "separate_explicit_owner_approved_allowlisted_actions_only",
+		}
+		encoded, err := json.Marshal(manifest)
+		if err != nil { return nil, nil, errors.New("Friday capability manifest could not be encoded") }
+		return &mcp.CallToolResult{
+			Content: []mcp.Content{&mcp.TextContent{Text: string(encoded)}},
+		}, manifest, nil
 	})
 
 	mcp.AddTool(server, &mcp.Tool{
@@ -573,9 +602,11 @@ func runTunnel(
 		if err != nil {
 			return nil, nil, err
 		}
+		fields, err := structuredInspectionFields(encoded, freshness)
+		if err != nil { return nil, nil, err }
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{&mcp.TextContent{Text: string(encoded)}},
-		}, map[string]string{"snapshot_freshness": freshness}, nil
+		}, fields, nil
 	})
 
 	taskInboxRoot := filepath.Join(filepath.Dir(snapshotPath), "task-inbox")
@@ -770,6 +801,29 @@ func buildInspectionSnapshotResponse(payload []byte, sourceRevision string, now 
 		return nil, "", errors.New("Friday direct inspection envelope could not be encoded")
 	}
 	return encoded, freshness, nil
+}
+
+func structuredInspectionFields(encoded []byte, freshness string) (map[string]string, error) {
+	var envelope map[string]any
+	if err := json.Unmarshal(encoded, &envelope); err != nil {
+		return nil, errors.New("validated Friday snapshot could not be decoded for structured output")
+	}
+	if _, ok := envelope["inspection"].(map[string]any); !ok {
+		return nil, errors.New("validated Friday snapshot has no inspection object")
+	}
+	if _, ok := envelope["update"].(map[string]any); !ok {
+		return nil, errors.New("validated Friday snapshot has no updater object")
+	}
+	// The bridge SDK's structured result contract is map[string]string.
+	// Preserve the original typed JSON envelope intact in snapshot_json.
+	return map[string]string{
+		"schema": fmt.Sprint(envelope["schema"]),
+		"snapshot_freshness": freshness,
+		"source_revision": fmt.Sprint(envelope["source_revision"]),
+		"captured_at_epoch_ms": fmt.Sprint(envelope["captured_at_epoch_ms"]),
+		"bridge_snapshot_age_ms": fmt.Sprint(envelope["bridge_snapshot_age_ms"]),
+		"snapshot_json": string(encoded),
+	}, nil
 }
 
 func validateAllowlistedInspectionSnapshot(snapshot map[string]any, sourceRevision string, now time.Time) error {
