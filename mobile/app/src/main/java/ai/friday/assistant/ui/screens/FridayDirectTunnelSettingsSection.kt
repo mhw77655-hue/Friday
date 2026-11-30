@@ -65,13 +65,14 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
         )
         if (!configured) {
             if (!legacyCredentials) {
-            OutlinedTextField(
-                value = tunnelId,
-                onValueChange = { tunnelId = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("OpenAI Platform tunnel ID") },
-                singleLine = true
-            )
+                OutlinedTextField(
+                    value = tunnelId,
+                    onValueChange = { tunnelId = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("OpenAI Platform tunnel ID") },
+                    singleLine = true
+                )
+            }
             OutlinedTextField(
                 value = organizationId,
                 onValueChange = { organizationId = it },
@@ -79,14 +80,15 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
                 label = { Text("OpenAI Platform organization ID (org-…)") },
                 singleLine = true
             )
-            OutlinedTextField(
-                value = runtimeKey,
-                onValueChange = { runtimeKey = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("OpenAI runtime API key") },
-                visualTransformation = PasswordVisualTransformation(),
-                singleLine = true
-            )
+            if (!legacyCredentials) {
+                OutlinedTextField(
+                    value = runtimeKey,
+                    onValueChange = { runtimeKey = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("OpenAI runtime API key") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true
+                )
             }
             Button(
                 onClick = {
