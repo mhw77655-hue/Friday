@@ -21,6 +21,7 @@ object TunnelNative {
     external fun nativeStart(
         tunnelId: String,
         apiKey: String,
+        organizationId: String,
         sourceRevision: String,
         snapshotPath: String
     ): Int
