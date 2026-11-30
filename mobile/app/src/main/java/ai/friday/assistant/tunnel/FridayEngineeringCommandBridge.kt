@@ -15,7 +15,7 @@ import java.io.FileOutputStream
 import java.security.MessageDigest
 
 /**
- * Closed, owner-authorized command surface for Friday-owned resources.
+ * Schema v1: closed, owner-authorized command surface for Friday-owned resources.
  * It never exposes shell execution, arbitrary paths, credentials, unrelated
  * Android apps, or generic reflection.
  */
