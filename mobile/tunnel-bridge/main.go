@@ -922,7 +922,7 @@ func buildEngineeringInventoryResponse(payload []byte, sourceRevision string, no
 		"schema": true, "captured_at_epoch_ms": true, "source_revision": true,
 		"app_version_name": true, "app_version_code": true, "engine_readiness": true,
 		"capability_stage": true, "capabilities": true, "organs": true,
-		"memory": true, "tasks": true, "tunnel": true, "privacy": true,
+		"memory": true, "tasks": true, "tunnel": true, "engineering_control": true, "privacy": true,
 	}
 	for field := range inventory {
 		if !allowed[field] { return nil, "", errors.New("Friday engineering inventory contains an unapproved field") }
@@ -990,6 +990,13 @@ func buildEngineeringInventoryResponse(payload []byte, sourceRevision string, no
 		if !allowedTaskCounts[key] || !ok || count < 0 || count > 1_000_000 || count != float64(int64(count)) {
 			return nil, "", errors.New("Friday task inventory count is invalid")
 		}
+	}
+	engineeringControl, ok := inventory["engineering_control"].(map[string]any)
+	if !ok || len(engineeringControl) != 2 || engineeringControl["authorization_required"] != true {
+		return nil, "", errors.New("Friday engineering authorization inventory is invalid")
+	}
+	if _, ok := engineeringControl["enabled"].(bool); !ok {
+		return nil, "", errors.New("Friday engineering authorization state is invalid")
 	}
 	tunnel, ok := inventory["tunnel"].(map[string]any)
 	if !ok || len(tunnel) != 2 { return nil, "", errors.New("Friday tunnel inventory is invalid") }
