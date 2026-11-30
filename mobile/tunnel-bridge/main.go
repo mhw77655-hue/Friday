@@ -569,8 +569,8 @@ func runTunnel(
 		manifest := map[string]string{
 			"app_identity": "friday-android",
 			"source_revision": sourceRevision,
-			"mcp_tools": "friday_bridge_health,friday_capabilities,friday_inspection_snapshot,friday_submit_task,friday_task_status",
-			"read_capabilities": "bridge_health;privacy_filtered_device_snapshot;bounded_task_status",
+			"mcp_tools": "friday_bridge_health,friday_capabilities,friday_engineering_inventory,friday_inspection_snapshot,friday_submit_task,friday_task_status",
+			"read_capabilities": "bridge_health;privacy_filtered_device_snapshot;engineering_runtime_inventory;bounded_task_status",
 			"proposal_capability": "submit_bounded_engineering_or_research_proposal",
 			"proposal_import_state": "WAITING_APPROVAL",
 			"owner_approval_required": "true",
