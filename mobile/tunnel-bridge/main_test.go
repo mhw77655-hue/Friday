@@ -14,11 +14,30 @@ func TestValidTunnelConfigAcceptsProviderIdentifiersAndExactSourceRevision(t *te
 	revision := "0123456789abcdef0123456789abcdef01234567"
 	for _, tunnelID := range []string{
 		"tunnel_0123456789abcdef0123456789abcdef",
-		"12345678-1234-1234-1234-123456789abc",
+		"tunnel_ab12_0123456789abcdef0123456789abcdef",
 	} {
 		if !validTunnelConfig(tunnelID, "sk-test-placeholder-key", revision) {
 			t.Fatalf("expected valid tunnel configuration for %q", tunnelID)
 		}
+	}
+}
+
+func TestValidTunnelConfigRejectsMalformedTunnelIdentifiers(t *testing.T) {
+	revision := "0123456789abcdef0123456789abcdef01234567"
+	for _, tunnelID := range []string{
+		"",
+		"12345678-1234-1234-1234-123456789abc",
+		"tunnel_0123456789abcdef",
+		"tunnel_0123456789abcdef0123456789abcdefEXTRA",
+		"tunnel_ABCD_0123456789abcdef0123456789abcdef",
+		"tunnel_abc_0123456789abcdef0123456789abcdef",
+		"tunnel_abcde_0123456789abcdef0123456789abcdef",
+	} {
+		t.Run(tunnelID, func(t *testing.T) {
+			if validTunnelConfig(tunnelID, "sk-test-placeholder-key", revision) {
+				t.Fatalf("expected malformed tunnel ID %q to be rejected", tunnelID)
+			}
+		})
 	}
 }
 
