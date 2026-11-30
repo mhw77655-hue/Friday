@@ -70,6 +70,10 @@ type taskStatusRequest struct {
 	TaskID string `json:"task_id" jsonschema:"Stable chatgpt- task ID returned by friday_submit_task."`
 }
 
+type engineeringCommandStatusRequest struct {
+	CommandID string `json:"command_id" jsonschema:"Stable command ID returned by friday_engineering_command."`
+}
+
 type engineeringCommandInput struct {
 	Operation string         `json:"operation" jsonschema:"One of memory.query, memory.history, memory.add_fact, runtime.refresh_inventory."`
 	Arguments map[string]any `json:"arguments" jsonschema:"Typed operation arguments. Each operation has a closed argument allowlist enforced on Friday."`
@@ -586,8 +590,8 @@ func runTunnel(
 		manifest := map[string]string{
 			"app_identity": "friday-android",
 			"source_revision": sourceRevision,
-			"mcp_tools": "friday_bridge_health,friday_capabilities,friday_engineering_inventory,friday_inspection_snapshot,friday_submit_task,friday_task_status",
-			"read_capabilities": "bridge_health;privacy_filtered_device_snapshot;engineering_runtime_inventory;bounded_task_status",
+			"mcp_tools": "friday_bridge_health,friday_capabilities,friday_engineering_inventory,friday_engineering_command,friday_engineering_command_status,friday_inspection_snapshot,friday_submit_task,friday_task_status",
+			"read_capabilities": "bridge_health;privacy_filtered_device_snapshot;engineering_runtime_inventory;typed_memory_query_history_and_add;bounded_task_status",
 			"proposal_capability": "submit_bounded_engineering_or_research_proposal",
 			"proposal_import_state": "WAITING_APPROVAL",
 			"owner_approval_required": "true",
@@ -745,23 +749,23 @@ func runTunnel(
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "friday_engineering_command_status",
 		Description: "Retrieve the result of a previously submitted Friday engineering command by its stable command ID.",
-	}, func(_ context.Context, _ *mcp.CallToolRequest, input taskStatusRequest) (*mcp.CallToolResult, map[string]string, error) {
-		if !regexp.MustCompile("^cmd-[0-9a-f]{32}$").MatchString(input.TaskID) {
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input engineeringCommandStatusRequest) (*mcp.CallToolResult, map[string]string, error) {
+		if !regexp.MustCompile("^cmd-[0-9a-f]{32}$").MatchString(input.CommandID) {
 			return nil, nil, errors.New("engineering command ID is invalid")
 		}
-		result, err := readEngineeringCommandResult(engineeringCommandsRoot, input.TaskID)
+		result, err := readEngineeringCommandResult(engineeringCommandsRoot, input.CommandID)
 		if err != nil {
 			if os.IsNotExist(err) {
 				return &mcp.CallToolResult{
 					Content: []mcp.Content{&mcp.TextContent{Text: "Friday has not completed this engineering command yet."}},
-				}, map[string]string{"command_id": input.TaskID, "status": "PENDING"}, nil
+				}, map[string]string{"command_id": input.CommandID, "status": "PENDING"}, nil
 			}
 			return nil, nil, err
 		}
 		encoded, _ := json.Marshal(result)
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{&mcp.TextContent{Text: string(encoded)}},
-		}, map[string]string{"command_id": input.TaskID, "status": fmt.Sprint(result["status"])}, nil
+		}, map[string]string{"command_id": input.CommandID, "status": fmt.Sprint(result["status"])}, nil
 	})
 
 	serverTransport, clientTransport := mcp.NewInMemoryTransports()
