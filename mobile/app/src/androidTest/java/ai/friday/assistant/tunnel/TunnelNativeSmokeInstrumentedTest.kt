@@ -76,6 +76,39 @@ class TunnelNativeSmokeInstrumentedTest {
     }
 
     @Test
+    fun tunnelCredentialStoreAcceptsOnlyOfficialLegacyAndNamespacedIds() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = FridayTunnelCredentialStore(context)
+        val key = "sk-test-placeholder-runtime-key-012345"
+        val accepted = listOf(
+            "tunnel_0123456789abcdef0123456789abcdef",
+            "tunnel_ab12_0123456789abcdef0123456789abcdef"
+        )
+        accepted.forEach { id ->
+            store.save(id, key)
+            assertEquals(id, store.read()?.tunnelId)
+            store.clear()
+        }
+        val rejected = listOf(
+            "12345678-1234-1234-1234-123456789abc",
+            "tunnel_0123456789abcdef",
+            "tunnel_ABCD_0123456789abcdef0123456789abcdef",
+            "tunnel_abc_0123456789abcdef0123456789abcdef",
+            "tunnel_abcde_0123456789abcdef0123456789abcdef"
+        )
+        rejected.forEach { id ->
+            try {
+                store.save(id, key)
+                throw AssertionError("Malformed OpenAI tunnel ID was accepted: $id")
+            } catch (_: IllegalArgumentException) {
+                // Expected: reject malformed IDs before persisting credentials.
+            } finally {
+                store.clear()
+            }
+        }
+    }
+
+    @Test
     fun nativeStartJniAcceptsSnapshotPathAndRejectsInvalidCredentialWithoutStarting() {
         assumeTrue("Only run when the disposable tunnel bridge is packaged", BuildConfig.FRIDAY_TUNNEL_BRIDGE_ENABLED)
         val context = ApplicationProvider.getApplicationContext<Context>()
