@@ -68,6 +68,13 @@ class TunnelNativeSmokeInstrumentedTest {
         assertTrue(ciphertext.isNotBlank())
         assertTrue("The runtime key must never be stored as plaintext.", !ciphertext.contains(key))
         assertEquals(FridayTunnelCredentialStore.Credentials(tunnelId, key, organizationId), store.read())
+        val replacementOrganizationId = "org-Tkxfm8owx4zIPaJGNDVrPs6m"
+        store.updateOrganizationId(replacementOrganizationId)
+        assertEquals(
+            FridayTunnelCredentialStore.Credentials(tunnelId, key, replacementOrganizationId),
+            store.read()
+        )
+        assertTrue("Organization migration must preserve the encrypted runtime key.", store.read()?.apiKey == key)
         store.setLastError("tunnel access denied; Authorization: Bearer $key")
         assertEquals(
             "tunnel access denied; Authorization: Bearer [redacted]",
