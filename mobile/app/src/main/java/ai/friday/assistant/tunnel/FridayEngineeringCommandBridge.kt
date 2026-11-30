@@ -1,0 +1,232 @@
+package ai.friday.assistant.tunnel
+
+import android.content.Context
+import android.util.AtomicFile
+import ai.friday.assistant.BuildConfig
+import ai.friday.assistant.FridayEngine
+import ai.friday.assistant.memory.MemoryNode
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+
+/**
+ * Closed, owner-authorized command surface for Friday-owned resources.
+ * It never exposes shell execution, arbitrary paths, credentials, unrelated
+ * Android apps, or generic reflection.
+ */
+internal object FridayEngineeringCommandBridge {
+    private val commandIdPattern = Regex("^cmd-[0-9a-f]{32}$")
+    private val revisionPattern = Regex("^[0-9a-f]{40}$")
+
+    suspend fun run(context: Context) {
+        val app = context.applicationContext
+        val root = File(app.filesDir.canonicalFile, "friday-tunnel/engineering-commands")
+        val pending = File(root, "pending")
+        val completed = File(root, "completed")
+        ensureDirectory(root)
+        ensureDirectory(pending)
+        ensureDirectory(completed)
+        while (currentCoroutineContext().isActive) {
+            processPending(app, pending, completed)
+            delay(POLL_INTERVAL_MS)
+        }
+    }
+
+    private fun processPending(context: Context, pending: File, completed: File) {
+        pending.listFiles().orEmpty().asSequence()
+            .filter { it.name.endsWith(".json") }
+            .take(MAX_COMMANDS_PER_CYCLE)
+            .forEach { requestFile ->
+                val commandId = requestFile.name.removeSuffix(".json")
+                if (!commandIdPattern.matches(commandId) ||
+                    !isPrivateRegularFile(requestFile, pending, MAX_REQUEST_BYTES)
+                ) return@forEach
+                if (File(completed, "$commandId.json").exists()) {
+                    requestFile.delete()
+                    return@forEach
+                }
+                val bytes = runCatching { requestFile.readBytes() }.getOrNull()
+                    ?: return@forEach
+                val outcome = runCatching { execute(context, commandId, bytes) }.fold(
+                    onSuccess = { Triple("completed", null, it) },
+                    onFailure = { failure -> Triple("failed", classifyFailure(failure), null) }
+                )
+                writeResponse(completed, commandId, outcome.first, outcome.second, outcome.third)
+                appendAudit(context, commandId, outcome.first, outcome.second)
+                requestFile.delete()
+            }
+    }
+
+    private fun execute(context: Context, commandId: String, bytes: ByteArray): JSONObject {
+        require(bytes.isNotEmpty() && bytes.size <= MAX_REQUEST_BYTES) { "request_too_large" }
+        val request = JSONObject(String(bytes, Charsets.UTF_8))
+        require(request.keys().asSequence().toSet() == EXPECTED_REQUEST_KEYS) { "command_envelope_invalid" }
+        require(request.optString("schema") == SCHEMA) { "command_schema_invalid" }
+        require(request.optString("command_id") == commandId) { "command_identity_invalid" }
+        val revision = request.optString("source_revision").lowercase()
+        require(revisionPattern.matches(revision) && revision == BuildConfig.SOURCE_REVISION.lowercase()) {
+            "command_source_revision_mismatch"
+        }
+        val now = System.currentTimeMillis()
+        val createdAt = request.getLong("created_at_epoch_ms")
+        val expiresAt = request.getLong("expires_at_epoch_ms")
+        require(createdAt > 0 && createdAt <= now + MAX_CLOCK_SKEW_MS &&
+            expiresAt > now && expiresAt <= createdAt + MAX_COMMAND_TTL_MS
+        ) { "command_expired_or_invalid" }
+        require(request.optString("idempotency_key").matches(Regex("^[A-Za-z0-9._:-]{8,128}$"))) {
+            "command_idempotency_invalid"
+        }
+        require(FridayTunnelCredentialStore(context).isEngineeringControlEnabled()) {
+            "owner_engineering_authorization_disabled"
+        }
+        val args = request.optJSONObject("arguments") ?: JSONObject()
+        return when (request.optString("operation")) {
+            "memory.query" -> queryMemory(args)
+            "memory.history" -> memoryHistory(args)
+            "memory.add_fact" -> addMemoryFact(args)
+            "runtime.refresh_inventory" -> {
+                val file = FridayEngineeringInventoryStore.refresh(context)
+                JSONObject().put("refreshed", true)
+                    .put("inventory_schema", FridayEngineeringInventoryStore.SCHEMA)
+                    .put("inventory_bytes", file.length())
+            }
+            else -> throw IllegalArgumentException("operation_not_allowlisted")
+        }
+    }
+
+    private fun queryMemory(args: JSONObject): JSONObject {
+        requireOnlyKeys(args, setOf("subject", "predicate"))
+        val subject = optionalBoundedString(args, "subject", 240)
+        val predicate = optionalBoundedString(args, "predicate", 160)
+        require(subject != null || predicate != null) { "memory_query_requires_filter" }
+        val store = checkNotNull(FridayEngine.graphStore) { "memory_graph_unavailable" }
+        val nodes = store.query(subject = subject, predicate = predicate).take(MAX_MEMORY_RESULTS)
+        return JSONObject().put("count", nodes.size).put("truncated", nodes.size == MAX_MEMORY_RESULTS)
+            .put("nodes", JSONArray().apply { nodes.forEach { put(nodeJson(it)) } })
+    }
+
+    private fun memoryHistory(args: JSONObject): JSONObject {
+        requireOnlyKeys(args, setOf("subject", "predicate"))
+        val subject = requiredBoundedString(args, "subject", 240)
+        val predicate = requiredBoundedString(args, "predicate", 160)
+        val store = checkNotNull(FridayEngine.graphStore) { "memory_graph_unavailable" }
+        val nodes = store.getHistory(subject, predicate).take(MAX_MEMORY_RESULTS)
+        return JSONObject().put("count", nodes.size).put("truncated", nodes.size == MAX_MEMORY_RESULTS)
+            .put("nodes", JSONArray().apply { nodes.forEach { put(nodeJson(it)) } })
+    }
+
+    private fun addMemoryFact(args: JSONObject): JSONObject {
+        requireOnlyKeys(args, setOf("subject", "predicate", "object"))
+        val subject = requiredBoundedString(args, "subject", 240)
+        val predicate = requiredBoundedString(args, "predicate", 160)
+        val value = requiredBoundedString(args, "object", 2_000)
+        val store = checkNotNull(FridayEngine.graphStore) { "memory_graph_unavailable" }
+        val id = store.addFact(subject, predicate, value, "chatgpt-engineering")
+        return JSONObject().put("node_id", id).put("subject", subject)
+            .put("predicate", predicate).put("stored", true)
+    }
+
+    private fun nodeJson(node: MemoryNode): JSONObject = JSONObject()
+        .put("id", node.id)
+        .put("subject", node.subject)
+        .put("predicate", node.predicate)
+        .put("object", node.`object`)
+        .put("source", node.source)
+        .put("valid_from_epoch_ms", node.validFrom)
+        .put("valid_until_epoch_ms", node.validUntil ?: JSONObject.NULL)
+        .put("superseded_by", node.supersededBy ?: JSONObject.NULL)
+        .put("salience", node.salience.toDouble())
+        .put("access_count", node.accessCount)
+        .put("accessibility", node.accessibility?.toDouble() ?: JSONObject.NULL)
+        .put("relevance", node.relevance?.toDouble() ?: JSONObject.NULL)
+        .put("importance", node.importance?.toDouble() ?: JSONObject.NULL)
+        .put("uncertainty", node.uncertainty?.toDouble() ?: JSONObject.NULL)
+        .put("novelty", node.novelty?.toDouble() ?: JSONObject.NULL)
+        .put("consent", node.consent?.toDouble() ?: JSONObject.NULL)
+        .put("cost", node.cost?.toDouble() ?: JSONObject.NULL)
+
+    private fun requiredBoundedString(args: JSONObject, key: String, max: Int): String =
+        args.optString(key, "").trim().also {
+            require(it.isNotEmpty() && it.length <= max) { "command_argument_invalid" }
+        }
+
+    private fun optionalBoundedString(args: JSONObject, key: String, max: Int): String? =
+        if (!args.has(key) || args.isNull(key)) null else requiredBoundedString(args, key, max)
+
+    private fun requireOnlyKeys(args: JSONObject, allowed: Set<String>) {
+        require(args.keys().asSequence().all { it in allowed }) { "command_arguments_invalid" }
+    }
+
+    private fun writeResponse(
+        completed: File, commandId: String, status: String, failureCode: String?, result: JSONObject?
+    ) {
+        if (!commandIdPattern.matches(commandId)) return
+        val payload = JSONObject().put("schema", RESPONSE_SCHEMA).put("command_id", commandId)
+            .put("status", status).put("completed_at_epoch_ms", System.currentTimeMillis())
+        failureCode?.let { payload.put("failure_code", it) }
+        result?.let { payload.put("result", it) }
+        val bytes = payload.toString().toByteArray(Charsets.UTF_8)
+        if (bytes.size > MAX_RESPONSE_BYTES) return
+        val destination = File(completed, "$commandId.json")
+        if (destination.canonicalFile.parentFile != completed.canonicalFile) return
+        val atomic = AtomicFile(destination)
+        val output = atomic.startWrite()
+        try { output.write(bytes); atomic.finishWrite(output) }
+        catch (failure: Throwable) { atomic.failWrite(output); throw failure }
+    }
+
+    private fun appendAudit(context: Context, commandId: String, status: String, failureCode: String?) {
+        runCatching {
+            val file = File(context.filesDir, "friday-tunnel/engineering-audit.jsonl")
+            if (file.length() > MAX_AUDIT_BYTES) {
+                val previous = File(file.parentFile, "engineering-audit.previous.jsonl")
+                previous.delete()
+                file.renameTo(previous)
+            }
+            val line = JSONObject().put("command_id", commandId)
+                .put("at_epoch_ms", System.currentTimeMillis()).put("status", status)
+                .put("failure_code", failureCode ?: JSONObject.NULL).toString() + "\n"
+            FileOutputStream(file, true).use { it.write(line.toByteArray(Charsets.UTF_8)) }
+        }
+    }
+
+    private fun classifyFailure(failure: Throwable): String {
+        val message = failure.message.orEmpty()
+        return when {
+            message.matches(Regex("^[a-z0-9_]{1,80}$")) -> message
+            failure is IllegalArgumentException -> "command_rejected"
+            else -> "command_failed"
+        }
+    }
+
+    private fun isPrivateRegularFile(file: File, parent: File, maxBytes: Long): Boolean = runCatching {
+        val canonical = file.canonicalFile
+        canonical.parentFile == parent.canonicalFile && file.absoluteFile == canonical &&
+            file.isFile && !java.nio.file.Files.isSymbolicLink(file.toPath()) &&
+            file.length() in 1..maxBytes
+    }.getOrDefault(false)
+
+    private fun ensureDirectory(directory: File) {
+        require(directory.mkdirs() || directory.isDirectory)
+        require(directory.canonicalFile == directory.absoluteFile)
+    }
+
+    private const val SCHEMA = "friday-engineering-command-v1"
+    private const val RESPONSE_SCHEMA = "friday-engineering-command-result-v1"
+    private const val POLL_INTERVAL_MS = 250L
+    private const val MAX_COMMANDS_PER_CYCLE = 8
+    private const val MAX_REQUEST_BYTES = 12 * 1024L
+    private const val MAX_RESPONSE_BYTES = 64 * 1024
+    private const val MAX_AUDIT_BYTES = 256 * 1024L
+    private const val MAX_MEMORY_RESULTS = 50
+    private const val MAX_COMMAND_TTL_MS = 2 * 60 * 1000L
+    private const val MAX_CLOCK_SKEW_MS = 30_000L
+    private val EXPECTED_REQUEST_KEYS = setOf(
+        "schema", "command_id", "operation", "arguments", "source_revision",
+        "idempotency_key", "created_at_epoch_ms", "expires_at_epoch_ms"
+    )
+}
