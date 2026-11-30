@@ -82,6 +82,7 @@ internal object FridayEngineeringCommandBridge {
             expiresAt > now && expiresAt <= createdAt + MAX_COMMAND_TTL_MS
         ) { "command_expired_or_invalid" }
         val idempotencyKey = request.optString("idempotency_key")
+        val args = request.optJSONObject("arguments") ?: JSONObject()
         require(idempotencyKey.matches(Regex("^[A-Za-z0-9._:-]{8,128}$"))) {
             "command_idempotency_invalid"
         }
@@ -98,7 +99,6 @@ internal object FridayEngineeringCommandBridge {
         require(FridayTunnelCredentialStore(context).isEngineeringControlEnabled()) {
             "owner_engineering_authorization_disabled"
         }
-        val args = request.optJSONObject("arguments") ?: JSONObject()
         return when (request.optString("operation")) {
             "memory.query" -> queryMemory(args)
             "memory.history" -> memoryHistory(args)
