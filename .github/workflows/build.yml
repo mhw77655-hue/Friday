@@ -6,6 +6,7 @@ on:
     paths:
       - .github/workflows/**
       - mobile/app/**
+      - mobile/tunnel-bridge/**
       - build.gradle.kts
       - settings.gradle.kts
       - gradle/**
