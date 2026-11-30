@@ -183,7 +183,7 @@ The initial closed operation set is:
 | `system.graph` | Read Friday's bounded architecture graph and fixed invariants |
 | `runtime.refresh_inventory` | Refresh the bounded engineering inventory |
 
-Each request is bound to the installed source revision, has a two-minute expiry, stable idempotency key, strict operation and argument allowlists, bounded request/response sizes, and an audit record. The Android app—not the Go tunnel bridge—performs the operation against its in-process Friday engine and memory store. Results are returned through a private completed-response directory.
+Each request is bound to the installed source revision, has a two-minute expiry, stable idempotency key, strict operation and argument allowlists, bounded request/response sizes, and an audit record. The Android app—not the Go tunnel bridge—performs the operation against its in-process Friday engine and memory store. Diagnostic failure records expose closed classifications and bounded subsystem/operation labels only; raw messages, user-facing text, arbitrary metadata, resource snapshots and turn-trace content remain local. Results are returned through a private completed-response directory.
 
 This is the first real read/write execution path, not merely a proposal review. It remains intentionally narrower than unrestricted control: no shell, arbitrary file access, unrelated Android apps, credentials, conversation transcripts, audio, notifications, generic RPC, or arbitrary device actions. The owner can revoke the standing engineering scope immediately in Friday settings. More operation families should be added only as typed capabilities with explicit tests and audit semantics.
 
