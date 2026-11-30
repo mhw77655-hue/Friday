@@ -86,7 +86,7 @@ class TaskInboxInteractionInstrumentedTest {
             }
         }
 
-        compose.onAllNodesWithText("CHATGPT PROPOSAL · NOT EXECUTABLE").get(0).assertIsDisplayed()
+        compose.onNodeWithText("CHATGPT PROPOSAL · NOT EXECUTABLE").assertIsDisplayed()
         compose.onNodeWithTag("external-proposal-approve-$taskId").assertIsDisplayed().performClick()
         // waitUntil evaluates its condition on the instrumentation thread.
         // Do not use runBlocking + withContext(IO) here: blocking the main test
@@ -98,9 +98,9 @@ class TaskInboxInteractionInstrumentedTest {
             val reviewed = inbox.getTask(taskId)!!
             assertEquals("accepted_for_consideration", reviewed.result?.get("decision"))
             assertEquals(false, reviewed.result?.get("executed"))
-        compose.onNodeWithText("Accepted for consideration. No action was executed.").assertIsDisplayed()
             assertEquals(null, inbox.claimNext())
         }
+        compose.onNodeWithText("Accepted for consideration. No action was executed.").assertIsDisplayed()
     }
 
 }
