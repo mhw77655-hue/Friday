@@ -35,6 +35,7 @@ class FridayTunnelCredentialStore(context: Context) {
                 .putBoolean(KEY_ENABLED, false)
                 .putString(KEY_STATUS, "configured_disabled")
                 .remove(KEY_LAST_ERROR)
+                .remove(KEY_WORKSPACE_ID)
                 .commit()
         ) { "Could not durably save the encrypted OpenAI tunnel credentials." }
     }
@@ -70,6 +71,7 @@ class FridayTunnelCredentialStore(context: Context) {
                 .remove(KEY_CIPHERTEXT)
                 .remove(KEY_IV)
                 .remove(KEY_LAST_ERROR)
+                .remove(KEY_WORKSPACE_ID)
                 .putBoolean(KEY_ENABLED, false)
                 .putString(KEY_STATUS, "credentials_removed")
                 .commit()
@@ -99,6 +101,16 @@ class FridayTunnelCredentialStore(context: Context) {
                 .commit()
         ) { "Could not persist the direct tunnel setting." }
         return allowed
+    }
+
+    fun workspaceId(): String = prefs.getString(KEY_WORKSPACE_ID, "").orEmpty()
+
+    fun setWorkspaceId(workspaceId: String) {
+        val id = workspaceId.trim()
+        require(WORKSPACE_ID.matches(id)) { "Enter a valid ChatGPT workspace ID." }
+        check(prefs.edit().putString(KEY_WORKSPACE_ID, id).commit()) {
+            "Could not save the ChatGPT workspace association."
+        }
     }
 
     fun status(): String = prefs.getString(KEY_STATUS, "not_configured") ?: "not_configured"
@@ -154,9 +166,11 @@ class FridayTunnelCredentialStore(context: Context) {
         private const val KEY_ENABLED = "enabled"
         private const val KEY_STATUS = "status"
         private const val KEY_LAST_ERROR = "last_native_error"
+        private const val KEY_WORKSPACE_ID = "chatgpt_workspace_id"
         private const val MAX_LAST_ERROR_LENGTH = 600
         private val TUNNEL_ID = Regex("^tunnel_([a-z0-9]{4}_)?[a-z0-9]{32}$")
         private val ORGANIZATION_ID = Regex("^org-[A-Za-z0-9_-]{8,120}$")
+        private val WORKSPACE_ID = Regex("^[A-Za-z0-9_-]{4,256}$")
         private val ALLOWED_STATUSES = setOf(
             "not_configured", "configured_disabled", "disabled", "paused", "starting", "ready",
             "failed", "native_library_unavailable", "credentials_removed"
