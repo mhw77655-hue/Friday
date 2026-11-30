@@ -62,6 +62,7 @@ class TunnelNativeSmokeInstrumentedTest {
         val organizationId = "org-WBHny2fx55kAfLt1W8tnt5Aw"
         store.save(tunnelId, key, organizationId)
         assertTrue("Saving credentials must never implicitly enable the tunnel.", !store.isEnabled())
+        assertTrue("Tunnel cannot be enabled before its ChatGPT workspace is associated.", !store.setEnabled(true))
 
         val preferences = context.getSharedPreferences("friday_openai_tunnel_secure", Context.MODE_PRIVATE)
         val ciphertext = preferences.getString("credentials_ciphertext", null).orEmpty()
