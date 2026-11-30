@@ -37,6 +37,23 @@ class FridayOpenAITunnelAssociationTest {
     }
 
     @Test
+    fun infersTheOnlyExistingWorkspaceWithoutAskingForWorkspaceIdOrAdminKey() {
+        val server = MockWebServer()
+        server.start()
+        try {
+            val payload = """{"organization_ids":["$organizationId"],"workspace_ids":["$workspaceId"]}"""
+            server.enqueue(MockResponse().setBody(payload))
+            server.enqueue(MockResponse().setBody(payload))
+            val result = FridayOpenAITunnelAssociation.ensureAssociatedAt(
+                localUrl(server), tunnelId, organizationId, "", runtimeKey, ""
+            )
+            assertFalse(result.changed)
+            assertEquals(listOf(workspaceId), result.workspaceIds)
+            assertEquals(2, server.requestCount)
+        } finally { server.shutdown() }
+    }
+
+    @Test
     fun missingAssociationUsesAdminOnlyForUpdateAndRuntimeKeyForVerification() {
         val server = MockWebServer()
         server.start()
