@@ -38,6 +38,7 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
     var tunnelId by remember { mutableStateOf("") }
     var organizationId by remember { mutableStateOf(store.read()?.organizationId.orEmpty()) }
     var workspaceId by remember { mutableStateOf(store.workspaceId()) }
+    var associated by remember { mutableStateOf(store.workspaceId().isNotBlank()) }
     var adminApiKey by remember { mutableStateOf("") }
     var associationStatus by remember { mutableStateOf("") }
     var runtimeKey by remember { mutableStateOf("") }
@@ -109,6 +110,7 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
                                 runtimeKey = ""
                                 configured = true
                                 legacyCredentials = false
+                                associated = false
                                 lastError = ""
                                 "configured_disabled"
                             },
@@ -170,6 +172,7 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
                             onSuccess = { "Verified: personal Platform organization and ChatGPT workspace are associated." },
                             onFailure = { failure -> failure.message ?: "OpenAI tunnel association failed." }
                         )
+                        associated = result.isSuccess
                         busy = false
                     }
                 },
@@ -189,6 +192,7 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
                     Text("Owner-controlled · outbound-only · diagnostics + approval-gated proposals", style = FridayType.Label)
                 }
                 Switch(
+                    enabled = !busy && associated,
                     checked = enabled,
                     onCheckedChange = { next ->
                         busy = true
@@ -219,6 +223,7 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
                             configured = false
                             legacyCredentials = false
                             enabled = false
+                            associated = false
                             tunnelId = ""
                             runtimeKey = ""
                             organizationId = ""
