@@ -57,7 +57,8 @@ class FridayTunnelCredentialStore(context: Context) {
             val key = json.getString("api_key")
             val organization = json.optString("organization_id", "")
             Credentials(id, key, organization).takeIf {
-                TUNNEL_ID.matches(id) && key.length in 16..512 && ORGANIZATION_ID.matches(organization)
+                TUNNEL_ID.matches(id) && key.length in 16..512 &&
+                    (organization.isEmpty() || ORGANIZATION_ID.matches(organization))
             }
         }.getOrNull()
     }
@@ -78,10 +79,19 @@ class FridayTunnelCredentialStore(context: Context) {
         }
     }
 
-    fun isEnabled(): Boolean = prefs.getBoolean(KEY_ENABLED, false) && read() != null
+    fun isConfigured(): Boolean =
+        read()?.organizationId?.let(ORGANIZATION_ID::matches) == true
+
+    fun isEnabled(): Boolean = prefs.getBoolean(KEY_ENABLED, false) && isConfigured()
+
+    /** Upgrade existing encrypted credentials without asking the owner to re-enter the API key. */
+    fun updateOrganizationId(organizationId: String) = synchronized(credentialLock) {
+        val existing = read() ?: error("Existing encrypted OpenAI tunnel credentials are unavailable.")
+        save(existing.tunnelId, existing.apiKey, organizationId)
+    }
 
     fun setEnabled(enabled: Boolean): Boolean {
-        val allowed = enabled && read() != null
+        val allowed = enabled && isConfigured()
         check(
             prefs.edit()
                 .putBoolean(KEY_ENABLED, allowed)
