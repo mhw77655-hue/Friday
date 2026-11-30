@@ -557,7 +557,7 @@ func runTunnel(
 		}, map[string]string{
 			"bridge_status": "ready",
 			"mcp_server_status": "ready",
-			"tunnel_client_status": "ready",
+			"tunnel_transport_status": "connected",
 			"source_revision": sourceRevision,
 		}, nil
 	})
