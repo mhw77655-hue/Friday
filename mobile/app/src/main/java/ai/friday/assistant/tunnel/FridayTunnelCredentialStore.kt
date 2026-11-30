@@ -13,18 +13,20 @@ import javax.crypto.spec.GCMParameterSpec
 
 /** Platform runtime tunnel credentials encrypted with a non-exportable Android Keystore key. */
 class FridayTunnelCredentialStore(context: Context) {
-    data class Credentials(val tunnelId: String, val apiKey: String)
+    data class Credentials(val tunnelId: String, val apiKey: String, val organizationId: String)
 
     private val prefs = context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 
-    fun save(tunnelId: String, apiKey: String) = synchronized(credentialLock) {
+    fun save(tunnelId: String, apiKey: String, organizationId: String) = synchronized(credentialLock) {
         val id = tunnelId.trim()
         val key = apiKey.trim()
+        val organization = organizationId.trim()
         require(TUNNEL_ID.matches(id)) { "Enter the tunnel ID created in OpenAI Platform." }
         require(key.length in 16..512) { "The OpenAI runtime API key is missing or malformed." }
+        require(ORGANIZATION_ID.matches(organization)) { "Enter the OpenAI Platform organization ID that owns this tunnel (org-…)."}
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
-        val payload = JSONObject().put("tunnel_id", id).put("api_key", key)
+        val payload = JSONObject().put("tunnel_id", id).put("api_key", key).put("organization_id", organization)
         val encrypted = cipher.doFinal(payload.toString().toByteArray(Charsets.UTF_8))
         check(
             prefs.edit()
@@ -53,7 +55,10 @@ class FridayTunnelCredentialStore(context: Context) {
             ))
             val id = json.getString("tunnel_id")
             val key = json.getString("api_key")
-            Credentials(id, key).takeIf { TUNNEL_ID.matches(id) && key.length in 16..512 }
+            val organization = json.optString("organization_id", "")
+            Credentials(id, key, organization).takeIf {
+                TUNNEL_ID.matches(id) && key.length in 16..512 && ORGANIZATION_ID.matches(organization)
+            }
         }.getOrNull()
     }
 
@@ -73,8 +78,7 @@ class FridayTunnelCredentialStore(context: Context) {
         }
     }
 
-    fun isEnabled(): Boolean = prefs.getBoolean(KEY_ENABLED, false) &&
-        prefs.contains(KEY_CIPHERTEXT) && prefs.contains(KEY_IV)
+    fun isEnabled(): Boolean = prefs.getBoolean(KEY_ENABLED, false) && read() != null
 
     fun setEnabled(enabled: Boolean): Boolean {
         val allowed = enabled && read() != null
@@ -142,6 +146,7 @@ class FridayTunnelCredentialStore(context: Context) {
         private const val KEY_LAST_ERROR = "last_native_error"
         private const val MAX_LAST_ERROR_LENGTH = 600
         private val TUNNEL_ID = Regex("^tunnel_([a-z0-9]{4}_)?[a-z0-9]{32}$")
+        private val ORGANIZATION_ID = Regex("^org-[A-Za-z0-9_-]{8,120}$")
         private val ALLOWED_STATUSES = setOf(
             "not_configured", "configured_disabled", "disabled", "paused", "starting", "ready",
             "failed", "native_library_unavailable", "credentials_removed"
