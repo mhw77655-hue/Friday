@@ -36,6 +36,9 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
     val scope = rememberCoroutineScope()
     var tunnelId by remember { mutableStateOf("") }
     var organizationId by remember { mutableStateOf(store.read()?.organizationId.orEmpty()) }
+    var workspaceId by remember { mutableStateOf(store.workspaceId()) }
+    var adminApiKey by remember { mutableStateOf("") }
+    var associationStatus by remember { mutableStateOf("") }
     var runtimeKey by remember { mutableStateOf("") }
     var configured by remember { mutableStateOf(store.isConfigured()) }
     var legacyCredentials by remember { mutableStateOf(store.read()?.organizationId?.isBlank() == true) }
@@ -120,6 +123,62 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
             ) { Text(if (busy) "Saving securely…" else if (legacyCredentials) "Add organization context securely" else "Save encrypted tunnel credentials") }
         } else {
             Text("OpenAI tunnel credentials are configured and encrypted on this device.", style = FridayType.Label)
+            Text(
+                "ChatGPT access also requires this tunnel to be associated with your personal ChatGPT workspace. Friday can apply that association directly through the OpenAI Platform management API. Supply a one-time Admin API key with Tunnels Read + Manage; it is used only in memory and is never saved.",
+                style = FridayType.Label,
+                color = FridayColors.TextPrimary
+            )
+            OutlinedTextField(
+                value = workspaceId,
+                onValueChange = { workspaceId = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Personal ChatGPT workspace ID") },
+                singleLine = true
+            )
+            OutlinedTextField(
+                value = adminApiKey,
+                onValueChange = { adminApiKey = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("One-time OpenAI Admin API key") },
+                visualTransformation = PasswordVisualTransformation(),
+                singleLine = true
+            )
+            Button(
+                onClick = {
+                    busy = true
+                    associationStatus = "Associating tunnel with OpenAI organization and ChatGPT workspace…"
+                    scope.launch {
+                        val result = runCatching {
+                            withContext(Dispatchers.IO) {
+                                val credentials = store.read()
+                                    ?: error("Encrypted OpenAI tunnel credentials are unavailable.")
+                                FridayOpenAITunnelAssociation.ensureAssociated(
+                                    credentials.tunnelId,
+                                    credentials.organizationId,
+                                    workspaceId,
+                                    adminApiKey
+                                )
+                            }
+                        }
+                        adminApiKey = ""
+                        associationStatus = result.fold(
+                            onSuccess = {
+                                withContext(Dispatchers.IO) { store.setWorkspaceId(workspaceId) }
+                                "Verified: personal Platform organization and ChatGPT workspace are associated."
+                            },
+                            onFailure = { failure ->
+                                failure.message ?: "OpenAI tunnel association failed."
+                            }
+                        )
+                        busy = false
+                    }
+                },
+                enabled = !busy && workspaceId.isNotBlank() && adminApiKey.isNotBlank(),
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (busy) "Associating with OpenAI…" else "Associate this tunnel with ChatGPT") }
+            if (associationStatus.isNotBlank()) {
+                Text(associationStatus, style = FridayType.Technical, color = FridayColors.TextPrimary)
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
