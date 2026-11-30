@@ -161,15 +161,12 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
                             }
                         }
                         adminApiKey = ""
-                        associationStatus = result.fold(
-                            onSuccess = {
-                                withContext(Dispatchers.IO) { store.setWorkspaceId(workspaceId) }
-                                "Verified: personal Platform organization and ChatGPT workspace are associated."
-                            },
-                            onFailure = { failure ->
-                                failure.message ?: "OpenAI tunnel association failed."
-                            }
-                        )
+                        if (result.isSuccess) {
+                            withContext(Dispatchers.IO) { store.setWorkspaceId(workspaceId) }
+                            associationStatus = "Verified: personal Platform organization and ChatGPT workspace are associated."
+                        } else {
+                            associationStatus = result.exceptionOrNull()?.message ?: "OpenAI tunnel association failed."
+                        }
                         busy = false
                     }
                 },
