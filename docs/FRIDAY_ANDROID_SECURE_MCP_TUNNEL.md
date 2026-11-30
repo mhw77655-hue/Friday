@@ -175,6 +175,11 @@ The initial closed operation set is:
 | `memory.history` | Read the bounded history for one exact subject/predicate pair |
 | `memory.add_fact` | Add a fact to Friday's graph with a command-specific source marker; existing facts are superseded, not overwritten |
 | `tasks.list` | Inspect up to 50 local task records with bounded metadata |
+| `models.status` | Read active/available providers, health and loading state |
+| `models.set_active_provider` | Switch to a provider already configured locally |
+| `models.load_model` / `models.unload_model` | Load or release a model through Friday's resource governor |
+| `models.refresh_health` | Request a provider health sweep |
+| `system.graph` | Read Friday's bounded architecture graph and fixed invariants |
 | `runtime.refresh_inventory` | Refresh the bounded engineering inventory |
 
 Each request is bound to the installed source revision, has a two-minute expiry, stable idempotency key, strict operation and argument allowlists, bounded request/response sizes, and an audit record. The Android app—not the Go tunnel bridge—performs the operation against its in-process Friday engine and memory store. Results are returned through a private completed-response directory.
