@@ -50,12 +50,12 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            "This is the direct Android-hosted ChatGPT inspection path. Friday runs its own private MCP server and opens an outbound OpenAI Secure MCP Tunnel. ChatGPT can request the allowlisted operational snapshot directly from the app; Railway and Supabase are not in this transport path.",
+            "This is Friday's direct Android-hosted ChatGPT connection. Friday runs its own private MCP server and opens an outbound OpenAI Secure MCP Tunnel. ChatGPT can request the allowlisted operational snapshot and submit bounded engineering proposals into Friday's local Task Inbox; every proposal waits for owner review and this tunnel cannot execute it. Railway and Supabase are not in this transport path.",
             style = FridayType.Label,
             color = FridayColors.TextPrimary
         )
         Text(
-            "The tunnel requires an OpenAI Platform tunnel ID and a restricted runtime API key with Tunnels Read + Use permission. The tunnel must also be associated with the ChatGPT workspace where you install the custom MCP app. Friday encrypts the key with Android Keystore. It is never stored in plaintext, included in the APK, logged, or sent to GitHub. The tunnel remains OFF until you explicitly enable it. It stays reachable while Friday is open; continuous background reachability also requires Friday's existing Keep Friday alive runtime to be enabled.",
+            "The tunnel requires an OpenAI Platform tunnel ID and a restricted runtime API key with Tunnels Read + Use permission. Enter both values here in Friday; do not put them in cloud-service variables, source code, chat, or GitHub. The tunnel must also be associated with the ChatGPT workspace where you install the custom MCP app. Friday encrypts the key with Android Keystore. It is never stored in plaintext, included in the APK, logged, or sent to GitHub. For this Android-hosted MCP server, choose No authentication in the ChatGPT custom MCP setup: this server does not publish OAuth authorization metadata. Access is bounded by the tunnel/workspace association, the owner-controlled switch in Friday, and the allowlisted tools. Do not associate it with a shared workspace unless you intend its members to be able to invoke those tools. The tunnel remains OFF until you explicitly enable it. It stays reachable while Friday is open; continuous background reachability also requires Friday's existing Keep Friday alive runtime to be enabled.",
             style = FridayType.Label,
             color = FridayColors.TextPrimary
         )
@@ -107,7 +107,7 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Enable direct ChatGPT inspection", style = FridayType.Body)
-                    Text("Owner-controlled · outbound-only · read-only snapshot", style = FridayType.Label)
+                    Text("Owner-controlled · outbound-only · diagnostics + approval-gated proposals", style = FridayType.Label)
                 }
                 Switch(
                     checked = enabled,
@@ -132,13 +132,18 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
                 onClick = {
                     busy = true
                     scope.launch {
-                        FridayTunnelRuntime.stop()
-                        withContext(Dispatchers.IO) { store.clear() }
-                        configured = false
-                        enabled = false
-                        tunnelId = ""
-                        runtimeKey = ""
-                        status = "credentials_removed"
+                        val result = runCatching {
+                            withContext(Dispatchers.IO) { FridayTunnelRuntime.clearCredentials(app) }
+                        }
+                        result.onSuccess {
+                            configured = false
+                            enabled = false
+                            tunnelId = ""
+                            runtimeKey = ""
+                            status = "credentials_removed"
+                        }.onFailure { failure ->
+                            status = failure.message ?: "Tunnel shutdown did not complete; credentials were retained."
+                        }
                         busy = false
                     }
                 },

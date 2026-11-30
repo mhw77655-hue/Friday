@@ -5,9 +5,9 @@ import androidx.annotation.Keep
 /**
  * Thin JNI surface for the Android-hosted OpenAI Secure MCP Tunnel prototype.
  *
- * The API key is passed in memory only; callers must retrieve it from an
+ * The API key is passed in memory only; callers retrieve it from the
  * Android Keystore-backed credential store and must never log or persist it
- * in plaintext. This wrapper is not wired into the production lifecycle yet.
+ * in plaintext. FridayTunnelRuntime owns the opt-in production lifecycle.
  */
 @Keep
 object TunnelNative {

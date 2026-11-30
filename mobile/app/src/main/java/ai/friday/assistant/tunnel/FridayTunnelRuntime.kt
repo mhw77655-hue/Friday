@@ -9,6 +9,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import java.io.File
 
 /** Owns the embedded OpenAI tunnel lifecycle and keeps its read-only snapshot fresh. */
@@ -17,6 +18,7 @@ object FridayTunnelRuntime {
     @Volatile private var supervisor: Job? = null
     @Volatile private var activeStore: FridayTunnelCredentialStore? = null
     @Volatile private var nativeStopJob: Job? = null
+    @Volatile private var taskBridgeJob: Job? = null
 
     fun isEnabled(context: Context): Boolean =
         FridayTunnelCredentialStore(context).isEnabled()
@@ -37,7 +39,22 @@ object FridayTunnelRuntime {
     fun start(context: Context) {
         val app = context.applicationContext
         val store = FridayTunnelCredentialStore(app)
-        if (!store.isEnabled() || supervisor?.isActive == true) return
+        if (!store.isEnabled()) return
+        if (!TunnelNative.isAvailable()) {
+            store.setStatus("native_library_unavailable")
+            return
+        }
+        if (taskBridgeJob?.isActive != true) {
+            val previousTaskBridge = taskBridgeJob
+            taskBridgeJob = scope.launch {
+                previousTaskBridge?.join()
+                while (isActive && store.isEnabled()) {
+                    runCatching { FridayTunnelTaskBridge.run(app) }
+                    if (isActive && store.isEnabled()) delay(2_000L)
+                }
+            }
+        }
+        if (supervisor?.isActive == true) return
         activeStore = store
         val pendingStop = nativeStopJob
         supervisor = scope.launch {
@@ -65,7 +82,7 @@ object FridayTunnelRuntime {
                         credentials.tunnelId,
                         credentials.apiKey,
                         ai.friday.assistant.BuildConfig.SOURCE_REVISION.lowercase(),
-                        snapshotFile.absolutePath
+                        snapshotFile.canonicalPath
                     )
                     if (result != 0 && result != 2) {
                         store.setStatus("failed")
@@ -113,6 +130,7 @@ object FridayTunnelRuntime {
     fun stop() {
         supervisor?.cancel()
         supervisor = null
+        taskBridgeJob?.cancel()
         activeStore?.setStatus(if (activeStore?.isEnabled() == true) "paused" else "disabled")
         if (nativeStopJob?.isActive != true && TunnelNative.isAvailable()) {
             val store = activeStore
@@ -127,10 +145,21 @@ object FridayTunnelRuntime {
         }
     }
 
-    fun clearCredentials(context: Context) {
-        FridayTunnelCredentialStore(context).clear()
+    suspend fun clearCredentials(context: Context) {
+        val previousSupervisor = supervisor
+        val previousTaskBridge = taskBridgeJob
         stop()
+        withTimeout(STOP_TIMEOUT_MS) {
+            previousSupervisor?.join()
+            previousTaskBridge?.join()
+            nativeStopJob?.join()
+        }
+        if (TunnelNative.isAvailable() && runCatching { TunnelNative.nativeStatus() }.getOrDefault(-1) != 0) {
+            throw IllegalStateException("The native tunnel did not confirm shutdown; encrypted credentials were retained.")
+        }
+        FridayTunnelCredentialStore(context.applicationContext).clear()
     }
 
     private const val SNAPSHOT_REFRESH_MS = 15_000L
+    private const val STOP_TIMEOUT_MS = 10_000L
 }

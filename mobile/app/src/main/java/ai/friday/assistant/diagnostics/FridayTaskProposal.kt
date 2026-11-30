@@ -1,6 +1,8 @@
 package ai.friday.assistant.diagnostics
 
 import org.json.JSONObject
+import java.nio.ByteBuffer
+import java.security.MessageDigest
 
 /**
  * A ChatGPT-originated task is untrusted proposal data, never an executable command.
@@ -17,21 +19,63 @@ internal data class FridayTaskProposal(
     val expiresAtEpochMs: Long
 ) {
     /**
-     * Canonical inbox identity intentionally excludes delivery timestamps so same-content retries
-     * remain idempotent while changed content under the same task ID is rejected by submitOnce.
+     * Canonical identity excludes server-assigned creation/expiry metadata so retries
+     * remain idempotent while changed caller-authored content is rejected.
      */
+    fun identitySha256(): String = identityDigest(
+        taskId, taskKey, goal, instructions, acceptanceCriteria, sourceRevision
+    )
+
     fun inboxArguments(): Map<String, Any> = mapOf(
         "task_key" to taskKey,
         "goal" to goal,
         "instructions" to instructions,
         "acceptance_criteria" to acceptanceCriteria,
-        "source_revision" to sourceRevision
+        "source_revision" to sourceRevision,
+        "expires_at_epoch_ms" to expiresAtEpochMs
     )
 
     companion object {
         private val TASK_ID = Regex("^chatgpt-[0-9a-f]{32}$")
         private val TASK_KEY = Regex("^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$")
         private val REVISION = Regex("^[0-9a-f]{40}$")
+
+        /** Stable proposal identity excludes server-assigned delivery timestamps. */
+        fun identitySha256(input: JSONObject): String {
+            val criteria = input.getJSONArray("acceptance_criteria")
+            return identityDigest(
+                input.getString("task_id"),
+                input.getString("task_key"),
+                input.getString("goal").trim(),
+                input.getString("instructions").trim(),
+                (0 until criteria.length()).map { criteria.getString(it).trim() },
+                input.getString("source_revision").lowercase()
+            )
+        }
+
+        private fun identityDigest(
+            taskId: String,
+            taskKey: String,
+            goal: String,
+            instructions: String,
+            criteria: List<String>,
+            sourceRevision: String
+        ): String {
+            val digest = MessageDigest.getInstance("SHA-256")
+            fun field(value: String) {
+                val bytes = value.toByteArray(Charsets.UTF_8)
+                digest.update(ByteBuffer.allocate(8).putLong(bytes.size.toLong()).array())
+                digest.update(bytes)
+            }
+            field(taskId)
+            field(taskKey)
+            field(goal.trim())
+            field(instructions.trim())
+            field(criteria.size.toString())
+            criteria.forEach { field(it.trim()) }
+            field(sourceRevision.lowercase())
+            return digest.digest().joinToString("") { "%02x".format(it) }
+        }
 
         fun parse(
             input: JSONObject,
@@ -88,9 +132,9 @@ internal data class FridayTaskProposal(
                 sourceRevision == expectedSourceRevision.lowercase()) {
                 "task_proposal_source_revision_mismatch"
             }
-            require(createdAt >= now - 30_000L && createdAt <= now + 30_000L &&
+            require(createdAt > 0L && createdAt <= now + 30_000L &&
                 expiresAt > now &&
-                expiresAt <= now + 24L * 60L * 60L * 1_000L &&
+                expiresAt <= createdAt + 24L * 60L * 60L * 1_000L &&
                 expiresAt > createdAt) {
                 "task_proposal_expiry_invalid"
             }

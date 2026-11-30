@@ -210,9 +210,13 @@ class LocalTaskInboxTest {
         )
         assertEquals(first.id, retry.id)
         assertEquals(InboxTaskStatus.WAITING_APPROVAL, retry.status)
+        assertEquals(
+            now + 60 * 60 * 1000L,
+            (taskInbox.getTask(first.id)!!.arguments["expires_at_epoch_ms"] as Number).toLong()
+        )
 
         val changedProposal = FridayTaskProposal.parse(
-            envelope(now + 6_000L, now + 2 * 60 * 60 * 1000L, goal = "Different goal"),
+            envelope(now + 6_000L, now + 60 * 60 * 1000L, goal = "Different goal"),
             revision,
             now + 6_000L
         )
@@ -250,6 +254,131 @@ class LocalTaskInboxTest {
         assertEquals("accepted_for_consideration", reviewed.result?.get("decision"))
         assertEquals(false, reviewed.result?.get("executed"))
         assertEquals(null, taskInbox.claimNext())
+        assertTrue("review records must never be retried into the executable queue", taskInbox.retry(proposal.id).isFailure)
+        assertEquals(InboxTaskStatus.COMPLETED, taskInbox.getTask(proposal.id)?.status)
+        val replay = taskInbox.submitOnce(
+            id = proposal.id,
+            source = "chatgpt-cloud",
+            description = "Consider the external engineering proposal",
+            capability = "review_external_agent_proposal",
+            arguments = mapOf("message_id" to "review-only-test"),
+            requiresApproval = true
+        )
+        assertEquals("A repeated delivery must return the reviewed canonical record.", InboxTaskStatus.COMPLETED, replay.status)
+    }
+
+    @Test
+    fun `legacy pending external proposal is durably quarantined before execution`() = runBlocking {
+        val taskInbox = inbox(tempDir())
+        val task = taskInbox.submitOnce(
+            id = "chatgpt-" + "d".repeat(32),
+            source = "chatgpt-cloud",
+            description = "Legacy external proposal",
+            capability = "review_external_agent_proposal",
+            arguments = mapOf("proposal_sha256" to "a".repeat(64)),
+            requiresApproval = false
+        )
+        assertEquals(InboxTaskStatus.PENDING, task.status)
+        assertEquals(1, taskInbox.quarantineExternalProposals())
+        val quarantined = taskInbox.getTask(task.id)!!
+        assertEquals(InboxTaskStatus.WAITING_APPROVAL, quarantined.status)
+        assertTrue(quarantined.requiresApproval)
+        assertEquals(null, taskInbox.claimNext())
+        assertEquals(0, taskInbox.quarantineExternalProposals())
+    }
+
+    @Test
+    fun `generic approval cannot place an external proposal in the executable queue`() = runBlocking {
+        val taskInbox = inbox(tempDir())
+        val now = System.currentTimeMillis()
+        val proposal = taskInbox.submitOnce(
+            id = "chatgpt-" + "f".repeat(32),
+            source = "chatgpt-cloud",
+            description = "External proposal",
+            capability = "review_external_agent_proposal",
+            arguments = mapOf("expires_at_epoch_ms" to (now + 60L * 60L * 1000L)),
+            requiresApproval = true
+        )
+        assertTrue(taskInbox.approve(proposal.id).isFailure)
+        assertEquals(InboxTaskStatus.WAITING_APPROVAL, taskInbox.getTask(proposal.id)?.status)
+        assertEquals(null, taskInbox.claimNext())
+    }
+
+    @Test
+    fun `legacy pending external proposals are quarantined before worker claim`() = runBlocking {
+        val taskInbox = inbox(tempDir())
+        val legacy = taskInbox.submit(
+            source = "chatgpt-cloud",
+            description = "Legacy external proposal",
+            capability = "review_external_agent_proposal",
+            arguments = emptyMap(),
+            requiresApproval = false
+        )
+        assertEquals(InboxTaskStatus.PENDING, legacy.status)
+        assertEquals(null, taskInbox.claimNext())
+        val quarantined = taskInbox.getTask(legacy.id)!!
+        assertEquals(InboxTaskStatus.WAITING_APPROVAL, quarantined.status)
+        assertTrue(quarantined.requiresApproval)
+        assertEquals("EXTERNAL_PROPOSAL_QUARANTINED", quarantined.history.last().action)
+    }
+
+    @Test
+    fun `expired external proposals become terminal and cannot be approved`() = runBlocking {
+        val taskInbox = inbox(tempDir())
+        val now = System.currentTimeMillis()
+        val proposal = taskInbox.submitOnce(
+            id = "chatgpt-" + "d".repeat(32),
+            source = "chatgpt-cloud",
+            description = "Expired direct proposal",
+            capability = "review_external_agent_proposal",
+            arguments = mapOf("expires_at_epoch_ms" to (now - 1L)),
+            requiresApproval = true,
+            createdAtEpochMs = now - 60_000L
+        )
+        assertEquals(InboxTaskStatus.WAITING_APPROVAL, proposal.status)
+        assertTrue(taskInbox.expireExternalProposal(proposal.id, now).isSuccess)
+        val expired = taskInbox.getTask(proposal.id)!!
+        assertEquals(InboxTaskStatus.FAILED, expired.status)
+        assertEquals("expired", expired.result?.get("decision"))
+        assertTrue(taskInbox.reviewExternalProposal(proposal.id, accepted = true).isFailure)
+        assertEquals(null, taskInbox.claimNext())
+    }
+
+    @Test
+    fun `same external proposal replay is idempotent after process restart`() = runBlocking {
+        val dir = tempDir()
+        val arguments = mapOf(
+            "task_key" to "friday.restart.idempotency",
+            "goal" to "Keep the same proposal after restart",
+            "instructions" to "Import once and preserve the canonical task.",
+            "acceptance_criteria" to listOf("One journal entry", "Same status after replay"),
+            "source_revision" to "a".repeat(40),
+            "expires_at_epoch_ms" to (System.currentTimeMillis() + 60L * 60L * 1000L),
+            "proposal_sha256" to "b".repeat(64)
+        )
+        val firstInbox = inbox(dir)
+        val first = firstInbox.submitOnce(
+            id = "chatgpt-" + "e".repeat(32),
+            source = "chatgpt-cloud",
+            description = "Keep the same proposal after restart",
+            capability = "review_external_agent_proposal",
+            arguments = arguments,
+            requiresApproval = true
+        )
+
+        val reopenedInbox = inbox(dir)
+        reopenedInbox.awaitReady()
+        val replay = reopenedInbox.submitOnce(
+            id = first.id,
+            source = "chatgpt-cloud",
+            description = "Keep the same proposal after restart",
+            capability = "review_external_agent_proposal",
+            arguments = arguments,
+            requiresApproval = true
+        )
+        assertEquals(first.id, replay.id)
+        assertEquals(InboxTaskStatus.WAITING_APPROVAL, replay.status)
+        assertEquals(1, reopenedInbox.listTasks().count { it.id == first.id })
     }
 
     @Test
