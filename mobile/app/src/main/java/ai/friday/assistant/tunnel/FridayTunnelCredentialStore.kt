@@ -92,11 +92,17 @@ class FridayTunnelCredentialStore(context: Context) {
     /** Last redacted native tunnel error, retained across automatic reconnect attempts. */
     fun lastError(): String = prefs.getString(KEY_LAST_ERROR, "").orEmpty()
 
-    fun setLastError(error: String) {
-        val safe = error.trim()
+    /** Redact the exact runtime key before any diagnostic is persisted or displayed. */
+    fun redactDiagnostic(error: String): String {
+        val apiKey = read()?.apiKey
+        val redacted = if (!apiKey.isNullOrBlank()) error.replace(apiKey, "[redacted]") else error
+        return redacted.trim()
             .replace(Regex("[\\r\\n\\t]+"), " ")
             .take(MAX_LAST_ERROR_LENGTH)
-        prefs.edit().putString(KEY_LAST_ERROR, safe).apply()
+    }
+
+    fun setLastError(error: String) {
+        prefs.edit().putString(KEY_LAST_ERROR, redactDiagnostic(error)).apply()
     }
 
     fun setStatus(status: String) {
