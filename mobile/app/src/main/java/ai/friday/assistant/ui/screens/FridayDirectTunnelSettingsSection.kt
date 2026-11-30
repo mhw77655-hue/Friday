@@ -172,7 +172,7 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
                             onSuccess = { "Verified: personal Platform organization and ChatGPT workspace are associated." },
                             onFailure = { failure -> failure.message ?: "OpenAI tunnel association failed." }
                         )
-                        associated = result.isSuccess
+                        associated = result.isSuccess || withContext(Dispatchers.IO) { store.workspaceId().isNotBlank() }
                         busy = false
                     }
                 },
