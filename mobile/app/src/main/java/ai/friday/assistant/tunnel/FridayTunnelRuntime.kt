@@ -41,7 +41,7 @@ object FridayTunnelRuntime {
         val persisted = store.lastError()
         if (persisted.isNotBlank()) return persisted
         if (TunnelNative.isAvailable() && runCatching { TunnelNative.nativeStatus() }.getOrDefault(0) == -1) {
-            return runCatching { TunnelNative.nativeLastError() }.getOrNull().orEmpty()
+            return store.redactDiagnostic(runCatching { TunnelNative.nativeLastError() }.getOrNull().orEmpty())
         }
         return ""
     }
