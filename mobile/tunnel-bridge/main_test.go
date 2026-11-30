@@ -207,6 +207,39 @@ func TestInspectionSnapshotRejectsUnboundedUpdaterFields(t *testing.T) {
 }
 
 
+func TestStructuredInspectionFieldsExposeValidatedPrivacyAllowlist(t *testing.T) {
+	now := time.UnixMilli(1_800_000_000_000)
+	revision := "0123456789abcdef0123456789abcdef01234567"
+	encoded, freshness, err := buildInspectionSnapshotResponse(
+		inspectionSnapshotFixture(revision, now.UnixMilli()-5_000), revision, now,
+	)
+	if err != nil { t.Fatalf("valid snapshot rejected: %v", err) }
+	fields, err := structuredInspectionFields(encoded, freshness)
+	if err != nil { t.Fatalf("structured projection failed: %v", err) }
+	for _, key := range []string{
+		"snapshot_freshness", "snapshot_json", "source_revision", "app_version_name",
+		"android_api", "network_status", "battery_status", "shizuku_status",
+		"voice_runtime_status", "model_runtime_status", "available_memory_bytes",
+		"available_storage_bytes", "failure_count", "recent_turn_events_json",
+		"privacy_contract_json", "updater_status", "updater_progress_percent",
+	} {
+		if fields[key] == "" { t.Errorf("structured diagnostic field %q is missing", key) }
+	}
+	if fields["snapshot_freshness"] != "fresh" || fields["source_revision"] != revision ||
+		fields["app_version_name"] != "1.0.999" || fields["network_status"] != "ready" ||
+		fields["updater_status"] != "unknown" {
+		t.Fatalf("unexpected structured diagnostics: %+v", fields)
+	}
+	for _, forbidden := range []string{"conversation_content", "transcript_text", "screen_text", "api_key", "private_key", "raw_exception"} {
+		if _, exists := fields[forbidden]; exists {
+			t.Fatalf("private field %q must never be exported", forbidden)
+		}
+	}
+	if !strings.Contains(fields["snapshot_json"], "\"conversation_content_included\":false") {
+		t.Fatal("snapshot JSON must retain the validated privacy contract")
+	}
+}
+
 func TestValidSnapshotPathIsConstrainedToPrivateSnapshotFilename(t *testing.T) {
 	valid := "/data/user/0/ai.friday.assistant/files/friday-tunnel/inspection-snapshot.json"
 	if !validSnapshotPath(valid) {
