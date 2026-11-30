@@ -7,7 +7,6 @@ import org.json.JSONObject
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -141,7 +140,8 @@ class TunnelNativeSmokeInstrumentedTest {
 
     @Test
     fun nativeStartJniAcceptsSnapshotPathAndRejectsInvalidCredentialWithoutStarting() {
-        assumeTrue("Only run when the disposable tunnel bridge is packaged", BuildConfig.FRIDAY_TUNNEL_BRIDGE_ENABLED)
+        assertTrue("The disposable phone gate must build with the embedded tunnel enabled.", BuildConfig.FRIDAY_TUNNEL_BRIDGE_ENABLED)
+        assertTrue("The embedded tunnel JNI library must load on the emulator ABI.", TunnelNative.isAvailable())
         val context = ApplicationProvider.getApplicationContext<Context>()
         val snapshot = FridayTunnelSnapshotStore.refresh(context)
         val result = TunnelNative.nativeStart(
@@ -157,7 +157,8 @@ class TunnelNativeSmokeInstrumentedTest {
 
     @Test
     fun nativeLibraryLoadsAndExposesSafeStoppedState() {
-        assumeTrue("Only run when the disposable tunnel bridge is packaged", BuildConfig.FRIDAY_TUNNEL_BRIDGE_ENABLED)
+        assertTrue("The disposable phone gate must build with the embedded tunnel enabled.", BuildConfig.FRIDAY_TUNNEL_BRIDGE_ENABLED)
+        assertTrue("The embedded tunnel JNI library must load on the emulator ABI.", TunnelNative.isAvailable())
         assertEquals(0, TunnelNative.nativeStatus())
         assertTrue(TunnelNative.nativeLastError().isEmpty())
         assertEquals(0, TunnelNative.nativeStop())
