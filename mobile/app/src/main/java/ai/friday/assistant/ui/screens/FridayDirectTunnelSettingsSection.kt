@@ -127,7 +127,7 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
         } else {
             Text("OpenAI tunnel credentials are configured and encrypted on this device.", style = FridayType.Label)
             Text(
-                "ChatGPT access also requires this tunnel to be associated with your personal ChatGPT workspace. Find its workspace identifier in ChatGPT profile → Workspace Settings → General, if shown. Friday can apply the association directly through the OpenAI Platform management API. Supply a one-time Admin API key with Tunnels Read + Manage; it is used only in memory and is never saved.",
+                "Friday first checks the tunnel using your saved runtime key. If the personal organization and workspace are already associated, no admin key is needed. Only if OpenAI confirms an association is missing will Friday use the one-time Admin API key to make that change. The admin key is never saved.",
                 style = FridayType.Label,
                 color = FridayColors.TextPrimary
             )
@@ -152,7 +152,6 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
                     associationStatus = "Associating tunnel with OpenAI organization and ChatGPT workspace…"
                     val requestedWorkspaceId = workspaceId.trim()
                     val oneTimeAdminKey = adminApiKey
-                    adminApiKey = ""
                     scope.launch {
                         val result = runCatching {
                             withContext(Dispatchers.IO) {
@@ -162,6 +161,7 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
                                     credentials.tunnelId,
                                     credentials.organizationId,
                                     requestedWorkspaceId,
+                                    credentials.apiKey,
                                     oneTimeAdminKey
                                 )
                                 store.setWorkspaceId(requestedWorkspaceId)
@@ -172,13 +172,14 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
                             onSuccess = { "Verified: personal Platform organization and ChatGPT workspace are associated." },
                             onFailure = { failure -> failure.message ?: "OpenAI tunnel association failed." }
                         )
-                        associated = result.isSuccess || withContext(Dispatchers.IO) { store.workspaceId().isNotBlank() }
+                        associated = result.isSuccess
+                        if (result.isSuccess) adminApiKey = ""
                         busy = false
                     }
                 },
                 enabled = !busy && workspaceId.isNotBlank() && adminApiKey.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()
-            ) { Text(if (busy) "Associating with OpenAI…" else "Associate this tunnel with ChatGPT") }
+            ) { Text(if (busy) "Checking and connecting…" else "Connect Friday to ChatGPT") }
             if (associationStatus.isNotBlank()) {
                 Text(associationStatus, style = FridayType.Technical, color = FridayColors.TextPrimary)
             }
