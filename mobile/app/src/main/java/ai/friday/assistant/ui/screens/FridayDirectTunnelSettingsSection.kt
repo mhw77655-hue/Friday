@@ -45,6 +45,7 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
     var configured by remember { mutableStateOf(store.isConfigured()) }
     var legacyCredentials by remember { mutableStateOf(store.read()?.organizationId?.isBlank() == true) }
     var enabled by remember { mutableStateOf(store.isEnabled()) }
+    var engineeringControlEnabled by remember { mutableStateOf(store.isEngineeringControlEnabled()) }
     var status by remember { mutableStateOf(FridayTunnelRuntime.status(app)) }
     var lastError by remember { mutableStateOf(FridayTunnelRuntime.lastError(app)) }
     var busy by remember { mutableStateOf(false) }
@@ -215,6 +216,34 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
                     }
                 )
             }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Allow ChatGPT engineering control", style = FridayType.Body)
+                    Text(
+                        "Owner-granted standing scope for typed operations on Friday's own runtime and memory. No arbitrary shell, personal files, credentials or unrelated Android apps. Destructive actions remain separately gated.",
+                        style = FridayType.Label,
+                        color = FridayColors.TextPrimary
+                    )
+                }
+                Switch(
+                    enabled = !busy && enabled && associated,
+                    checked = engineeringControlEnabled,
+                    onCheckedChange = { next ->
+                        busy = true
+                        scope.launch {
+                            val allowed = withContext(Dispatchers.IO) {
+                                store.setEngineeringControlEnabled(next)
+                            }
+                            engineeringControlEnabled = allowed
+                            busy = false
+                        }
+                    }
+                )
+            }
             Button(
                 onClick = {
                     busy = true
@@ -226,6 +255,7 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
                             configured = false
                             legacyCredentials = false
                             enabled = false
+                            engineeringControlEnabled = false
                             adminApiKey = ""
                             associationStatus = ""
                             associated = false
