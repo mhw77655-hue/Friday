@@ -110,6 +110,7 @@ internal object FridayEngineeringCommandBridge {
             "models.load_model" -> loadModel(args)
             "models.unload_model" -> unloadModel(args)
             "models.refresh_health" -> refreshModelHealth(args)
+            "runtime.status" -> runtimeStatus(args)
             "system.graph" -> systemGraph(args)
             "runtime.refresh_inventory" -> {
                 val file = FridayEngineeringInventoryStore.refresh(context)
@@ -181,6 +182,41 @@ internal object FridayEngineeringCommandBridge {
         val value = requiredBoundedString(args, "provider_type", 40)
         return runCatching { ModelProviderType.valueOf(value) }
             .getOrElse { throw IllegalArgumentException("provider_type_invalid") }
+    }
+
+    private fun runtimeStatus(args: JSONObject): JSONObject {
+        requireOnlyKeys(args, emptySet())
+        val binder = checkNotNull(FridayEngine.runtimeBinder) { "runtime_binder_unavailable" }
+        val active = binder.activeConnection.value
+        return JSONObject()
+            .put("active_connection", active?.let { connection ->
+                val health = when (val state = connection.health) {
+                    ai.friday.assistant.runtime.RuntimeHealth.HEALTHY -> "healthy"
+                    is ai.friday.assistant.runtime.RuntimeHealth.DEGRADED -> "degraded"
+                    is ai.friday.assistant.runtime.RuntimeHealth.UNHEALTHY -> "unhealthy"
+                    ai.friday.assistant.runtime.RuntimeHealth.UNKNOWN -> "unknown"
+                }
+                JSONObject()
+                    .put("connection_type", connection.connectionType.name)
+                    .put("endpoint", connection.endpoint)
+                    .put("connected", connection.isConnected)
+                    .put("health", health)
+                    .put("capabilities", JSONArray(connection.capabilities.sorted()))
+            } ?: JSONObject.NULL)
+            .put("available_runtimes", JSONArray().apply {
+                binder.availableRuntimes.value.take(MAX_RUNTIME_RESULTS).forEach { runtime ->
+                    put(JSONObject()
+                        .put("id", runtime.id)
+                        .put("name", runtime.name)
+                        .put("endpoint", runtime.endpoint)
+                        .put("model", runtime.model)
+                        .put("capabilities", JSONArray(runtime.capabilities.take(32)))
+                        .put("last_seen_epoch_ms", runtime.lastSeen)
+                        .put("is_local", runtime.isLocal)
+                        .put("provider_type", runtime.providerType.name))
+                }
+            })
+            .put("available_runtimes_truncated", binder.availableRuntimes.value.size > MAX_RUNTIME_RESULTS)
     }
 
     private fun systemGraph(args: JSONObject): JSONObject {
@@ -364,6 +400,7 @@ internal object FridayEngineeringCommandBridge {
     private const val MAX_AUDIT_BYTES = 256 * 1024L
     private const val MAX_MEMORY_RESULTS = 50
     private const val MAX_TASK_RESULTS = 50
+    private const val MAX_RUNTIME_RESULTS = 40
     private const val MAX_SYSTEM_NODES = 100
     private const val MAX_SYSTEM_EDGES = 300
     private const val MAX_COMMAND_TTL_MS = 2 * 60 * 1000L
