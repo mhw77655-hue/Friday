@@ -3,9 +3,9 @@ package ai.friday.assistant.tunnel
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
+import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.charset.StandardCharsets
-import javax.net.ssl.HttpsURLConnection
 
 /**
  * One-time OpenAI Platform tunnel association repair.
@@ -94,7 +94,7 @@ internal object FridayOpenAITunnelAssociation {
         adminApiKey: String,
         body: JSONObject?
     ): JSONObject {
-        val connection = (URL(baseUrl.trimEnd('/') + "/v1/tunnels/$tunnelId").openConnection() as HttpsURLConnection)
+        val connection = (URL(baseUrl.trimEnd('/') + "/v1/tunnels/$tunnelId").openConnection() as HttpURLConnection)
         try {
             connection.requestMethod = method
             connection.connectTimeout = CONNECT_TIMEOUT_MS
