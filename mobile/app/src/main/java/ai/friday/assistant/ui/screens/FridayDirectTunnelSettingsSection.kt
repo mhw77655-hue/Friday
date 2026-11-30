@@ -179,7 +179,7 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
                         busy = false
                     }
                 },
-                enabled = !busy && (workspaceId.isNotBlank() || adminApiKey.isNotBlank()),
+                enabled = !busy,
                 modifier = Modifier.fillMaxWidth()
             ) { Text(if (busy) "Checking and connecting…" else "Connect Friday to ChatGPT") }
             if (associationStatus.isNotBlank()) {
