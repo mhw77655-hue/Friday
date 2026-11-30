@@ -651,10 +651,10 @@ func runTunnel(
 	}()
 
 	client, err := tunnelclient.New(tunnelclient.Config{
-		TunnelID:      tunnelID,
-		APIKey:        apiKey,
+		TunnelID:       tunnelID,
+		APIKey:         apiKey,
 		OrganizationID: organizationID,
-		LogWriter: io.Discard,
+		LogWriter:      io.Discard,
 	}, clientTransport)
 	if err != nil {
 		setFailure(err, apiKey)
