@@ -13,18 +13,20 @@ import javax.crypto.spec.GCMParameterSpec
 
 /** Platform runtime tunnel credentials encrypted with a non-exportable Android Keystore key. */
 class FridayTunnelCredentialStore(context: Context) {
-    data class Credentials(val tunnelId: String, val apiKey: String)
+    data class Credentials(val tunnelId: String, val apiKey: String, val organizationId: String)
 
     private val prefs = context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 
-    fun save(tunnelId: String, apiKey: String) = synchronized(credentialLock) {
+    fun save(tunnelId: String, apiKey: String, organizationId: String) = synchronized(credentialLock) {
         val id = tunnelId.trim()
         val key = apiKey.trim()
+        val organization = organizationId.trim()
         require(TUNNEL_ID.matches(id)) { "Enter the tunnel ID created in OpenAI Platform." }
         require(key.length in 16..512) { "The OpenAI runtime API key is missing or malformed." }
+        require(ORGANIZATION_ID.matches(organization)) { "Enter the OpenAI Platform organization ID that owns this tunnel (org-…)."}
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
-        val payload = JSONObject().put("tunnel_id", id).put("api_key", key)
+        val payload = JSONObject().put("tunnel_id", id).put("api_key", key).put("organization_id", organization)
         val encrypted = cipher.doFinal(payload.toString().toByteArray(Charsets.UTF_8))
         check(
             prefs.edit()
@@ -32,6 +34,8 @@ class FridayTunnelCredentialStore(context: Context) {
                 .putString(KEY_IV, Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
                 .putBoolean(KEY_ENABLED, false)
                 .putString(KEY_STATUS, "configured_disabled")
+                .remove(KEY_LAST_ERROR)
+                .remove(KEY_WORKSPACE_ID)
                 .commit()
         ) { "Could not durably save the encrypted OpenAI tunnel credentials." }
     }
@@ -52,7 +56,11 @@ class FridayTunnelCredentialStore(context: Context) {
             ))
             val id = json.getString("tunnel_id")
             val key = json.getString("api_key")
-            Credentials(id, key).takeIf { TUNNEL_ID.matches(id) && key.length in 16..512 }
+            val organization = json.optString("organization_id", "")
+            Credentials(id, key, organization).takeIf {
+                TUNNEL_ID.matches(id) && key.length in 16..512 &&
+                    (organization.isEmpty() || ORGANIZATION_ID.matches(organization))
+            }
         }.getOrNull()
     }
 
@@ -62,6 +70,8 @@ class FridayTunnelCredentialStore(context: Context) {
             prefs.edit()
                 .remove(KEY_CIPHERTEXT)
                 .remove(KEY_IV)
+                .remove(KEY_LAST_ERROR)
+                .remove(KEY_WORKSPACE_ID)
                 .putBoolean(KEY_ENABLED, false)
                 .putString(KEY_STATUS, "credentials_removed")
                 .commit()
@@ -71,11 +81,19 @@ class FridayTunnelCredentialStore(context: Context) {
         }
     }
 
-    fun isEnabled(): Boolean = prefs.getBoolean(KEY_ENABLED, false) &&
-        prefs.contains(KEY_CIPHERTEXT) && prefs.contains(KEY_IV)
+    fun isConfigured(): Boolean =
+        read()?.organizationId?.let(ORGANIZATION_ID::matches) == true
+
+    fun isEnabled(): Boolean = prefs.getBoolean(KEY_ENABLED, false) && isConfigured() && workspaceId().isNotBlank()
+
+    /** Upgrade existing encrypted credentials without asking the owner to re-enter the API key. */
+    fun updateOrganizationId(organizationId: String) = synchronized(credentialLock) {
+        val existing = read() ?: error("Existing encrypted OpenAI tunnel credentials are unavailable.")
+        save(existing.tunnelId, existing.apiKey, organizationId)
+    }
 
     fun setEnabled(enabled: Boolean): Boolean {
-        val allowed = enabled && read() != null
+        val allowed = enabled && isConfigured() && workspaceId().isNotBlank()
         check(
             prefs.edit()
                 .putBoolean(KEY_ENABLED, allowed)
@@ -85,11 +103,39 @@ class FridayTunnelCredentialStore(context: Context) {
         return allowed
     }
 
+    fun workspaceId(): String = prefs.getString(KEY_WORKSPACE_ID, "").orEmpty()
+
+    fun setWorkspaceId(workspaceId: String) {
+        val id = workspaceId.trim()
+        require(WORKSPACE_ID.matches(id)) { "Enter a valid ChatGPT workspace ID." }
+        check(prefs.edit().putString(KEY_WORKSPACE_ID, id).commit()) {
+            "Could not save the ChatGPT workspace association."
+        }
+    }
+
     fun status(): String = prefs.getString(KEY_STATUS, "not_configured") ?: "not_configured"
+
+    /** Last redacted native tunnel error, retained across automatic reconnect attempts. */
+    fun lastError(): String = prefs.getString(KEY_LAST_ERROR, "").orEmpty()
+
+    /** Redact the exact runtime key before any diagnostic is persisted or displayed. */
+    fun redactDiagnostic(error: String): String {
+        val apiKey = read()?.apiKey
+        val redacted = if (!apiKey.isNullOrBlank()) error.replace(apiKey, "[redacted]") else error
+        return redacted.trim()
+            .replace(Regex("[\\r\\n\\t]+"), " ")
+            .take(MAX_LAST_ERROR_LENGTH)
+    }
+
+    fun setLastError(error: String) {
+        prefs.edit().putString(KEY_LAST_ERROR, redactDiagnostic(error)).apply()
+    }
 
     fun setStatus(status: String) {
         require(status in ALLOWED_STATUSES)
-        prefs.edit().putString(KEY_STATUS, status).apply()
+        val editor = prefs.edit().putString(KEY_STATUS, status)
+        if (status == "ready") editor.remove(KEY_LAST_ERROR)
+        editor.apply()
     }
 
     private fun getOrCreateKey(): SecretKey {
@@ -119,7 +165,12 @@ class FridayTunnelCredentialStore(context: Context) {
         private const val KEY_IV = "credentials_iv"
         private const val KEY_ENABLED = "enabled"
         private const val KEY_STATUS = "status"
+        private const val KEY_LAST_ERROR = "last_native_error"
+        private const val KEY_WORKSPACE_ID = "chatgpt_workspace_id"
+        private const val MAX_LAST_ERROR_LENGTH = 600
         private val TUNNEL_ID = Regex("^tunnel_([a-z0-9]{4}_)?[a-z0-9]{32}$")
+        private val ORGANIZATION_ID = Regex("^org-[A-Za-z0-9_-]{8,120}$")
+        private val WORKSPACE_ID = Regex("^[A-Za-z0-9_-]{4,256}$")
         private val ALLOWED_STATUSES = setOf(
             "not_configured", "configured_disabled", "disabled", "paused", "starting", "ready",
             "failed", "native_library_unavailable", "credentials_removed"

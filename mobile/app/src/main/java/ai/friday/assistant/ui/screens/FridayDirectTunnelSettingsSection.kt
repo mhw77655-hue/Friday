@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import ai.friday.assistant.tunnel.FridayOpenAITunnelAssociation
 import ai.friday.assistant.tunnel.FridayTunnelCredentialStore
 import ai.friday.assistant.tunnel.FridayTunnelRuntime
 import ai.friday.assistant.ui.theme.FridayColors
@@ -35,15 +36,23 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
     val store = remember(app) { FridayTunnelCredentialStore(app) }
     val scope = rememberCoroutineScope()
     var tunnelId by remember { mutableStateOf("") }
+    var organizationId by remember { mutableStateOf(store.read()?.organizationId.orEmpty()) }
+    var workspaceId by remember { mutableStateOf(store.workspaceId()) }
+    var associated by remember { mutableStateOf(store.workspaceId().isNotBlank()) }
+    var adminApiKey by remember { mutableStateOf("") }
+    var associationStatus by remember { mutableStateOf("") }
     var runtimeKey by remember { mutableStateOf("") }
-    var configured by remember { mutableStateOf(store.read() != null) }
+    var configured by remember { mutableStateOf(store.isConfigured()) }
+    var legacyCredentials by remember { mutableStateOf(store.read()?.organizationId?.isBlank() == true) }
     var enabled by remember { mutableStateOf(store.isEnabled()) }
     var status by remember { mutableStateOf(FridayTunnelRuntime.status(app)) }
+    var lastError by remember { mutableStateOf(FridayTunnelRuntime.lastError(app)) }
     var busy by remember { mutableStateOf(false) }
 
     LaunchedEffect(enabled, configured) {
         while (enabled && configured) {
             status = FridayTunnelRuntime.status(app)
+            lastError = FridayTunnelRuntime.lastError(app)
             delay(1_000L)
         }
     }
@@ -55,37 +64,54 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
             color = FridayColors.TextPrimary
         )
         Text(
-            "The tunnel requires an OpenAI Platform tunnel ID and a restricted runtime API key with Tunnels Read + Use permission. Enter both values here in Friday; do not put them in cloud-service variables, source code, chat, or GitHub. The tunnel must also be associated with the ChatGPT workspace where you install the custom MCP app. Friday encrypts the key with Android Keystore. It is never stored in plaintext, included in the APK, logged, or sent to GitHub. For this Android-hosted MCP server, choose No authentication in the ChatGPT custom MCP setup: this server does not publish OAuth authorization metadata. Access is bounded by the tunnel/workspace association, the owner-controlled switch in Friday, and the allowlisted tools. Do not associate it with a shared workspace unless you intend its members to be able to invoke those tools. The tunnel remains OFF until you explicitly enable it. It stays reachable while Friday is open; continuous background reachability also requires Friday's existing Keep Friday alive runtime to be enabled.",
+            "The tunnel requires its OpenAI Platform tunnel ID, the owning OpenAI Platform organization ID, and a restricted runtime API key with Tunnels Read + Use permission. Enter all three values here in Friday; the organization ID is sent as OpenAI-Organization context by the embedded SDK; do not put them in cloud-service variables, source code, chat, or GitHub. The tunnel must be associated with both the personal Platform organization and the personal ChatGPT workspace where you install the custom MCP app. Friday encrypts the key with Android Keystore. It is never stored in plaintext, included in the APK, logged, or sent to GitHub. For this Android-hosted MCP server, choose No authentication in the ChatGPT custom MCP setup: this server does not publish OAuth authorization metadata. Access is bounded by the tunnel/workspace association, the owner-controlled switch in Friday, and the allowlisted tools. Do not associate it with a shared workspace unless you intend its members to be able to invoke those tools. The tunnel remains OFF until you explicitly enable it. It stays reachable while Friday is open; continuous background reachability also requires Friday's existing Keep Friday alive runtime to be enabled.",
             style = FridayType.Label,
             color = FridayColors.TextPrimary
         )
         if (!configured) {
+            if (!legacyCredentials) {
+                OutlinedTextField(
+                    value = tunnelId,
+                    onValueChange = { tunnelId = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("OpenAI Platform tunnel ID") },
+                    singleLine = true
+                )
+            }
             OutlinedTextField(
-                value = tunnelId,
-                onValueChange = { tunnelId = it },
+                value = organizationId,
+                onValueChange = { organizationId = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("OpenAI Platform tunnel ID") },
+                label = { Text("OpenAI Platform organization ID (org-…)") },
                 singleLine = true
             )
-            OutlinedTextField(
-                value = runtimeKey,
-                onValueChange = { runtimeKey = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("OpenAI runtime API key") },
-                visualTransformation = PasswordVisualTransformation(),
-                singleLine = true
-            )
+            if (!legacyCredentials) {
+                OutlinedTextField(
+                    value = runtimeKey,
+                    onValueChange = { runtimeKey = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("OpenAI runtime API key") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true
+                )
+            }
             Button(
                 onClick = {
                     busy = true
                     scope.launch {
                         val result = runCatching {
-                            withContext(Dispatchers.IO) { store.save(tunnelId, runtimeKey) }
+                            withContext(Dispatchers.IO) {
+                                if (legacyCredentials) store.updateOrganizationId(organizationId)
+                                else store.save(tunnelId, runtimeKey, organizationId)
+                            }
                         }
                         status = result.fold(
                             onSuccess = {
                                 runtimeKey = ""
                                 configured = true
+                                legacyCredentials = false
+                                associated = false
+                                lastError = ""
                                 "configured_disabled"
                             },
                             onFailure = { failure ->
@@ -95,11 +121,67 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
                         busy = false
                     }
                 },
-                enabled = !busy && tunnelId.isNotBlank() && runtimeKey.isNotBlank(),
+                enabled = !busy && organizationId.isNotBlank() && (legacyCredentials || (tunnelId.isNotBlank() && runtimeKey.isNotBlank())),
                 modifier = Modifier.fillMaxWidth()
-            ) { Text(if (busy) "Saving securely…" else "Save encrypted tunnel credentials") }
+            ) { Text(if (busy) "Saving securely…" else if (legacyCredentials) "Add organization context securely" else "Save encrypted tunnel credentials") }
         } else {
             Text("OpenAI tunnel credentials are configured and encrypted on this device.", style = FridayType.Label)
+            Text(
+                "ChatGPT access also requires this tunnel to be associated with your personal ChatGPT workspace. Find its workspace identifier in ChatGPT profile → Workspace Settings → General, if shown. Friday can apply the association directly through the OpenAI Platform management API. Supply a one-time Admin API key with Tunnels Read + Manage; it is used only in memory and is never saved.",
+                style = FridayType.Label,
+                color = FridayColors.TextPrimary
+            )
+            OutlinedTextField(
+                value = workspaceId,
+                onValueChange = { workspaceId = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Personal ChatGPT workspace ID") },
+                singleLine = true
+            )
+            OutlinedTextField(
+                value = adminApiKey,
+                onValueChange = { adminApiKey = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("One-time OpenAI Admin API key") },
+                visualTransformation = PasswordVisualTransformation(),
+                singleLine = true
+            )
+            Button(
+                onClick = {
+                    busy = true
+                    associationStatus = "Associating tunnel with OpenAI organization and ChatGPT workspace…"
+                    val requestedWorkspaceId = workspaceId.trim()
+                    val oneTimeAdminKey = adminApiKey
+                    adminApiKey = ""
+                    scope.launch {
+                        val result = runCatching {
+                            withContext(Dispatchers.IO) {
+                                val credentials = store.read()
+                                    ?: error("Encrypted OpenAI tunnel credentials are unavailable.")
+                                val association = FridayOpenAITunnelAssociation.ensureAssociated(
+                                    credentials.tunnelId,
+                                    credentials.organizationId,
+                                    requestedWorkspaceId,
+                                    oneTimeAdminKey
+                                )
+                                store.setWorkspaceId(requestedWorkspaceId)
+                                association
+                            }
+                        }
+                        associationStatus = result.fold(
+                            onSuccess = { "Verified: personal Platform organization and ChatGPT workspace are associated." },
+                            onFailure = { failure -> failure.message ?: "OpenAI tunnel association failed." }
+                        )
+                        associated = result.isSuccess || withContext(Dispatchers.IO) { store.workspaceId().isNotBlank() }
+                        busy = false
+                    }
+                },
+                enabled = !busy && workspaceId.isNotBlank() && adminApiKey.isNotBlank(),
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (busy) "Associating with OpenAI…" else "Associate this tunnel with ChatGPT") }
+            if (associationStatus.isNotBlank()) {
+                Text(associationStatus, style = FridayType.Technical, color = FridayColors.TextPrimary)
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -110,6 +192,7 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
                     Text("Owner-controlled · outbound-only · diagnostics + approval-gated proposals", style = FridayType.Label)
                 }
                 Switch(
+                    enabled = !busy && associated,
                     checked = enabled,
                     onCheckedChange = { next ->
                         busy = true
@@ -118,6 +201,7 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
                             enabled = allowed
                             if (enabled) {
                                 status = "starting"
+                                lastError = ""
                                 FridayTunnelRuntime.start(app)
                             } else {
                                 FridayTunnelRuntime.stop()
@@ -137,9 +221,14 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
                         }
                         result.onSuccess {
                             configured = false
+                            legacyCredentials = false
                             enabled = false
+                            adminApiKey = ""
+                            associationStatus = ""
+                            associated = false
                             tunnelId = ""
                             runtimeKey = ""
+                            organizationId = ""
                             status = "credentials_removed"
                         }.onFailure { failure ->
                             status = failure.message ?: "Tunnel shutdown did not complete; credentials were retained."
@@ -152,5 +241,13 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
             ) { Text("Remove direct tunnel credentials") }
         }
         Text("Direct tunnel status: $status", style = FridayType.Technical, color = FridayColors.CoreIdle)
+        if (lastError.isNotBlank()) {
+            Text("Connection diagnostic: $lastError", style = FridayType.Technical, color = FridayColors.TextPrimary)
+        }
+        Text(
+            "Access prerequisite: Friday now sends the owning personal Platform organization ID in the OpenAI-Organization header; the runtime key needs Tunnels Read + Use, and the same tunnel must be associated with this personal ChatGPT workspace. For Friday's Android-hosted MCP server, ChatGPT authentication is No authentication; OAuth discovery is not supported by this server.",
+            style = FridayType.Label,
+            color = FridayColors.TextPrimary
+        )
     }
 }

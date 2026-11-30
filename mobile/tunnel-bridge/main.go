@@ -41,6 +41,7 @@ var (
 var (
 	tunnelIDPattern = regexp.MustCompile("^tunnel_([a-z0-9]{4}_)?[a-z0-9]{32}$")
 	revisionPattern = regexp.MustCompile("^[0-9a-fA-F]{40}$")
+	organizationIDPattern = regexp.MustCompile("^org-[A-Za-z0-9_-]{8,120}$")
 	taskIDPattern = regexp.MustCompile("^chatgpt-[0-9a-f]{32}$")
 	taskInboxMu sync.Mutex
 )
@@ -88,9 +89,10 @@ func validSnapshotPath(path string) bool {
 		filepath.Base(filepath.Dir(clean)) == "friday-tunnel"
 }
 
-func validTunnelConfig(tunnelID, apiKey, sourceRevision string) bool {
+func validTunnelConfig(tunnelID, apiKey, organizationID, sourceRevision string) bool {
 	return tunnelIDPattern.MatchString(tunnelID) &&
 		len(apiKey) >= 16 && len(apiKey) <= 512 &&
+		organizationIDPattern.MatchString(organizationID) &&
 		revisionPattern.MatchString(sourceRevision)
 }
 
@@ -444,12 +446,13 @@ func readTaskStatus(root, taskID string) (taskStatusSnapshot, error) {
 }
 
 //export FridayTunnelStart
-func FridayTunnelStart(tunnelIDValue *C.char, apiKeyValue *C.char, sourceRevisionValue *C.char, snapshotPathValue *C.char) C.int {
+func FridayTunnelStart(tunnelIDValue *C.char, apiKeyValue *C.char, organizationIDValue *C.char, sourceRevisionValue *C.char, snapshotPathValue *C.char) C.int {
 	tunnelID := strings.TrimSpace(C.GoString(tunnelIDValue))
 	apiKey := strings.TrimSpace(C.GoString(apiKeyValue))
+	organizationID := strings.TrimSpace(C.GoString(organizationIDValue))
 	sourceRevision := strings.ToLower(strings.TrimSpace(C.GoString(sourceRevisionValue)))
 	snapshotPath := strings.TrimSpace(C.GoString(snapshotPathValue))
-	if !validTunnelConfig(tunnelID, apiKey, sourceRevision) || !validSnapshotPath(snapshotPath) {
+	if !validTunnelConfig(tunnelID, apiKey, organizationID, sourceRevision) || !validSnapshotPath(snapshotPath) {
 		return 1
 	}
 
@@ -466,7 +469,7 @@ func FridayTunnelStart(tunnelIDValue *C.char, apiKeyValue *C.char, sourceRevisio
 	atomic.StoreInt32(&tunnelState, 1)
 	stateMu.Unlock()
 
-	go runTunnel(ctx, cancel, done, tunnelID, apiKey, sourceRevision, snapshotPath)
+	go runTunnel(ctx, cancel, done, tunnelID, apiKey, organizationID, sourceRevision, snapshotPath)
 	return 0
 }
 
@@ -512,6 +515,7 @@ func runTunnel(
 	done chan struct{},
 	tunnelID string,
 	apiKey string,
+	organizationID string,
 	sourceRevision string,
 	snapshotPath string,
 ) {
@@ -647,9 +651,10 @@ func runTunnel(
 	}()
 
 	client, err := tunnelclient.New(tunnelclient.Config{
-		TunnelID: tunnelID,
-		APIKey:   apiKey,
-		LogWriter: io.Discard,
+		TunnelID:       tunnelID,
+		APIKey:         apiKey,
+		OrganizationID: organizationID,
+		LogWriter:      io.Discard,
 	}, clientTransport)
 	if err != nil {
 		setFailure(err, apiKey)

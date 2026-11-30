@@ -59,18 +59,40 @@ class TunnelNativeSmokeInstrumentedTest {
         store.clear()
         val tunnelId = "tunnel_0123456789abcdef0123456789abcdef"
         val key = "sk-test-placeholder-runtime-key-012345"
-        store.save(tunnelId, key)
+        val organizationId = "org-WBHny2fx55kAfLt1W8tnt5Aw"
+        store.save(tunnelId, key, organizationId)
         assertTrue("Saving credentials must never implicitly enable the tunnel.", !store.isEnabled())
+        assertTrue("Tunnel cannot be enabled before its ChatGPT workspace is associated.", !store.setEnabled(true))
 
         val preferences = context.getSharedPreferences("friday_openai_tunnel_secure", Context.MODE_PRIVATE)
         val ciphertext = preferences.getString("credentials_ciphertext", null).orEmpty()
         assertTrue(ciphertext.isNotBlank())
         assertTrue("The runtime key must never be stored as plaintext.", !ciphertext.contains(key))
-        assertEquals(FridayTunnelCredentialStore.Credentials(tunnelId, key), store.read())
+        assertEquals(FridayTunnelCredentialStore.Credentials(tunnelId, key, organizationId), store.read())
+        val replacementOrganizationId = "org-Tkxfm8owx4zIPaJGNDVrPs6m"
+        store.updateOrganizationId(replacementOrganizationId)
+        assertEquals(
+            FridayTunnelCredentialStore.Credentials(tunnelId, key, replacementOrganizationId),
+            store.read()
+        )
+        assertTrue("Organization migration must preserve the encrypted runtime key.", store.read()?.apiKey == key)
+        store.setWorkspaceId("ws_0123456789abcdef")
+        assertEquals("ws_0123456789abcdef", store.workspaceId())
+        store.setLastError("tunnel access denied; Authorization: Bearer $key")
+        assertEquals(
+            "tunnel access denied; Authorization: Bearer [redacted]",
+            store.lastError()
+        )
+        assertTrue("Diagnostics must never expose the runtime API key.", !store.lastError().contains(key))
+        store.setStatus("ready")
+        assertEquals("A successful connection clears stale native errors.", "", store.lastError())
         assertTrue(store.setEnabled(true))
         assertTrue(store.isEnabled())
 
+        store.setLastError("temporary failure")
         store.clear()
+        assertEquals("Credential removal also clears diagnostics.", "", store.lastError())
+        assertEquals("Credential removal also clears workspace association.", "", store.workspaceId())
         assertEquals(null, store.read())
         assertTrue(!store.isEnabled())
     }
@@ -80,12 +102,13 @@ class TunnelNativeSmokeInstrumentedTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val store = FridayTunnelCredentialStore(context)
         val key = "sk-test-placeholder-runtime-key-012345"
+        val organizationId = "org-WBHny2fx55kAfLt1W8tnt5Aw"
         val accepted = listOf(
             "tunnel_0123456789abcdef0123456789abcdef",
             "tunnel_ab12_0123456789abcdef0123456789abcdef"
         )
         accepted.forEach { id ->
-            store.save(id, key)
+            store.save(id, key, organizationId)
             assertEquals(id, store.read()?.tunnelId)
             store.clear()
         }
@@ -98,13 +121,21 @@ class TunnelNativeSmokeInstrumentedTest {
         )
         rejected.forEach { id ->
             try {
-                store.save(id, key)
+                store.save(id, key, organizationId)
                 throw AssertionError("Malformed OpenAI tunnel ID was accepted: $id")
             } catch (_: IllegalArgumentException) {
                 // Expected: reject malformed IDs before persisting credentials.
             } finally {
                 store.clear()
             }
+        }
+        try {
+            store.save("tunnel_0123456789abcdef0123456789abcdef", key, "not-an-org")
+            throw AssertionError("Malformed OpenAI organization ID was accepted.")
+        } catch (_: IllegalArgumentException) {
+            // Organization context is required before the tunnel can start.
+        } finally {
+            store.clear()
         }
     }
 
@@ -116,6 +147,7 @@ class TunnelNativeSmokeInstrumentedTest {
         val result = TunnelNative.nativeStart(
             "tunnel_0123456789abcdef0123456789abcdef",
             "short",
+            "org-WBHny2fx55kAfLt1W8tnt5Aw",
             BuildConfig.SOURCE_REVISION.lowercase(),
             snapshot.absolutePath
         )
