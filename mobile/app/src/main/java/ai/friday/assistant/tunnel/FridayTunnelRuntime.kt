@@ -96,6 +96,7 @@ object FridayTunnelRuntime {
                     val result = TunnelNative.nativeStart(
                         credentials.tunnelId,
                         credentials.apiKey,
+                        credentials.organizationId,
                         ai.friday.assistant.BuildConfig.SOURCE_REVISION.lowercase(),
                         snapshotFile.canonicalPath
                     )
