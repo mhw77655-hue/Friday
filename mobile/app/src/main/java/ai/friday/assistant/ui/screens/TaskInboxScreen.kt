@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -130,7 +131,7 @@ private fun ExternalProposalReviewCard(task: InboxTask, taskInbox: LocalTaskInbo
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).testTag("external-proposal-approve-${task.id}"),
                 enabled = !busy,
                 onClick = {
                     scope.launch {
