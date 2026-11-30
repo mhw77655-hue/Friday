@@ -831,13 +831,19 @@ func queueEngineeringCommand(root string, input engineeringCommandInput, sourceR
 	if !revisionPattern.MatchString(sourceRevision) { return "", errors.New("installed source revision is invalid") }
 	argumentsJSON, err := json.Marshal(input.Arguments)
 	if err != nil || len(argumentsJSON) > 8*1024 { return "", errors.New("engineering command arguments are invalid or too large") }
-	identityPayload, err := json.Marshal(struct {
+	identityValue := struct {
 		Operation string `json:"operation"`
 		Arguments map[string]any `json:"arguments"`
 		SourceRevision string `json:"source_revision"`
 		IdempotencyKey string `json:"idempotency_key"`
-	}{input.Operation, input.Arguments, strings.ToLower(sourceRevision), input.IdempotencyKey})
-	if err != nil { return "", errors.New("engineering command identity is invalid") }
+	}{input.Operation, input.Arguments, strings.ToLower(sourceRevision), input.IdempotencyKey}
+	var identityBuffer bytes.Buffer
+	identityEncoder := json.NewEncoder(&identityBuffer)
+	identityEncoder.SetEscapeHTML(false)
+	if err := identityEncoder.Encode(identityValue); err != nil {
+		return "", errors.New("engineering command identity is invalid")
+	}
+	identityPayload := bytes.TrimSpace(identityBuffer.Bytes())
 	identityDigest := sha256.Sum256(identityPayload)
 	identitySHA256 := hex.EncodeToString(identityDigest[:])
 	commandDigest := sha256.Sum256([]byte(input.IdempotencyKey))
