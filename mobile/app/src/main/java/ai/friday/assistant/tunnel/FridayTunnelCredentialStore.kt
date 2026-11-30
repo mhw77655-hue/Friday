@@ -84,7 +84,7 @@ class FridayTunnelCredentialStore(context: Context) {
     fun isConfigured(): Boolean =
         read()?.organizationId?.let(ORGANIZATION_ID::matches) == true
 
-    fun isEnabled(): Boolean = prefs.getBoolean(KEY_ENABLED, false) && isConfigured()
+    fun isEnabled(): Boolean = prefs.getBoolean(KEY_ENABLED, false) && isConfigured() && workspaceId().isNotBlank()
 
     /** Upgrade existing encrypted credentials without asking the owner to re-enter the API key. */
     fun updateOrganizationId(organizationId: String) = synchronized(credentialLock) {
@@ -93,7 +93,7 @@ class FridayTunnelCredentialStore(context: Context) {
     }
 
     fun setEnabled(enabled: Boolean): Boolean {
-        val allowed = enabled && isConfigured()
+        val allowed = enabled && isConfigured() && workspaceId().isNotBlank()
         check(
             prefs.edit()
                 .putBoolean(KEY_ENABLED, allowed)
