@@ -111,6 +111,8 @@ internal object FridayEngineeringCommandBridge {
             "models.unload_model" -> unloadModel(args)
             "models.refresh_health" -> refreshModelHealth(args)
             "runtime.status" -> runtimeStatus(args)
+            "diagnostics.status" -> diagnosticsStatus(args, context)
+            "diagnostics.failures" -> diagnosticsFailures(args)
             "system.graph" -> systemGraph(args)
             "runtime.refresh_inventory" -> {
                 val file = FridayEngineeringInventoryStore.refresh(context)
@@ -198,7 +200,7 @@ internal object FridayEngineeringCommandBridge {
                 }
                 JSONObject()
                     .put("connection_type", connection.connectionType.name)
-                    .put("endpoint", connection.endpoint)
+                    .put("endpoint", safeEndpoint(connection.endpoint))
                     .put("connected", connection.isConnected)
                     .put("health", health)
                     .put("capabilities", JSONArray(connection.capabilities.sorted()))
@@ -208,7 +210,7 @@ internal object FridayEngineeringCommandBridge {
                     put(JSONObject()
                         .put("id", runtime.id)
                         .put("name", runtime.name)
-                        .put("endpoint", runtime.endpoint)
+                        .put("endpoint", safeEndpoint(runtime.endpoint))
                         .put("model", runtime.model)
                         .put("capabilities", JSONArray(runtime.capabilities.take(32)))
                         .put("last_seen_epoch_ms", runtime.lastSeen)
@@ -218,6 +220,62 @@ internal object FridayEngineeringCommandBridge {
             })
             .put("available_runtimes_truncated", binder.availableRuntimes.value.size > MAX_RUNTIME_RESULTS)
     }
+
+    private fun safeEndpoint(value: String): String {
+        val parsed = android.net.Uri.parse(value)
+        val scheme = parsed.scheme?.takeIf { it.matches(Regex("^[A-Za-z][A-Za-z0-9+.-]{0,15}$")) }
+            ?: return "configured"
+        val host = parsed.host?.takeIf { it.length <= 253 && it.isNotBlank() }
+            ?: return "configured"
+        val port = parsed.port.takeIf { it in 1..65535 }?.let { ":$it" }.orEmpty()
+        // Never return user-info, paths, query strings or fragments from a configured endpoint.
+        return "$scheme://$host$port"
+    }
+
+    private fun diagnosticsStatus(args: JSONObject, context: Context): JSONObject {
+        requireOnlyKeys(args, emptySet())
+        val recentFailures = checkNotNull(FridayEngine.getFailureStore()) { "failure_store_unavailable" }
+            .loadRecent(MAX_FAILURE_RESULTS)
+        val turnTrace = FridayEngine.turnTraceStore
+        return JSONObject()
+            .put("recent_failure_count", recentFailures.size)
+            .put("recent_failures_truncated", recentFailures.size == MAX_FAILURE_RESULTS)
+            .put("phone_action_trace_event_count", ai.friday.assistant.diagnostics.PhoneActionDiagnostics.eventCount())
+            .put("turn_trace_enabled", turnTrace?.enabled == true)
+            .put("turn_trace_record_count", turnTrace?.count() ?: 0L)
+            .put("crash_record_count", ai.friday.assistant.diagnostics.CrashJournal.readAll(
+                context.applicationContext as android.app.Application
+            ).length())
+    }
+
+    private fun diagnosticsFailures(args: JSONObject): JSONObject {
+        requireOnlyKeys(args, setOf("limit"))
+        val limit = if (args.has("limit")) args.getInt("limit") else 20
+        require(limit in 1..MAX_FAILURE_RESULTS) { "diagnostics_failure_limit_invalid" }
+        val failures = checkNotNull(FridayEngine.getFailureStore()) { "failure_store_unavailable" }
+            .loadRecent(limit)
+        return JSONObject()
+            .put("count", failures.size)
+            .put("events", JSONArray().apply {
+                failures.forEach { event ->
+                    put(JSONObject()
+                        .put("id", event.id.take(80))
+                        .put("timestamp_epoch_ms", event.timestamp)
+                        .put("source", safeDiagnosticLabel(event.source))
+                        .put("subsystem", safeDiagnosticLabel(event.subsystem))
+                        .put("operation", safeDiagnosticLabel(event.operation))
+                        .put("severity", event.severity.name)
+                        .put("category", event.category.name)
+                        .put("failure_cause", event.failureCause?.name ?: JSONObject.NULL)
+                        .put("recoverability", event.recoverability.name)
+                        .put("attempt", event.attempt.coerceIn(1, 1_000))
+                        .put("recovery_action", event.recoveryAction.name))
+                }
+            })
+    }
+
+    private fun safeDiagnosticLabel(value: String): String =
+        value.replace(Regex("[^A-Za-z0-9_.:/-]"), "_").take(80)
 
     private fun systemGraph(args: JSONObject): JSONObject {
         requireOnlyKeys(args, emptySet())
@@ -401,6 +459,7 @@ internal object FridayEngineeringCommandBridge {
     private const val MAX_MEMORY_RESULTS = 50
     private const val MAX_TASK_RESULTS = 50
     private const val MAX_RUNTIME_RESULTS = 40
+    private const val MAX_FAILURE_RESULTS = 50
     private const val MAX_SYSTEM_NODES = 100
     private const val MAX_SYSTEM_EDGES = 300
     private const val MAX_COMMAND_TTL_MS = 2 * 60 * 1000L
