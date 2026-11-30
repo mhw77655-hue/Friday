@@ -86,7 +86,7 @@ class TaskInboxInteractionInstrumentedTest {
             }
         }
 
-        compose.onAllNodesWithText("CHATGPT PROPOSAL · NOT EXECUTABLE").onFirst().assertIsDisplayed()
+        compose.onAllNodesWithText("CHATGPT PROPOSAL · NOT EXECUTABLE").get(0).assertIsDisplayed()
         compose.onNodeWithText("Approve for consideration").assertIsDisplayed().performClick()
         compose.waitUntil(timeoutMillis = 5_000L) {
             runBlocking { inbox.getTask(taskId)?.status == InboxTaskStatus.COMPLETED }
