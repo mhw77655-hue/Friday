@@ -179,7 +179,7 @@ The initial closed operation set is:
 | `models.set_active_provider` | Switch to a provider already configured locally |
 | `models.load_model` / `models.unload_model` | Load or release a model through Friday's resource governor |
 | `models.refresh_health` | Request a provider health sweep |
-| `runtime.status` | Inspect the active runtime connection and discovered Friday runtimes |
+| `runtime.status` | Inspect the active runtime connection and discovered Friday runtimes; endpoint output is origin-only and strips paths/query data |\n| `diagnostics.status` | Read aggregate failure, action-trace, turn-trace and crash-record counts without exporting conversation text |\n| `diagnostics.failures` | Read up to 50 privacy-filtered failure classifications and recovery metadata; raw messages and free-text metadata are omitted |
 | `system.graph` | Read Friday's bounded architecture graph and fixed invariants |
 | `runtime.refresh_inventory` | Refresh the bounded engineering inventory |
 
