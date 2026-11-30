@@ -124,7 +124,7 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
         } else {
             Text("OpenAI tunnel credentials are configured and encrypted on this device.", style = FridayType.Label)
             Text(
-                "ChatGPT access also requires this tunnel to be associated with your personal ChatGPT workspace. Friday can apply that association directly through the OpenAI Platform management API. Supply a one-time Admin API key with Tunnels Read + Manage; it is used only in memory and is never saved.",
+                "ChatGPT access also requires this tunnel to be associated with your personal ChatGPT workspace. Find its workspace identifier in ChatGPT profile → Workspace Settings → General, if shown. Friday can apply the association directly through the OpenAI Platform management API. Supply a one-time Admin API key with Tunnels Read + Manage; it is used only in memory and is never saved.",
                 style = FridayType.Label,
                 color = FridayColors.TextPrimary
             )
