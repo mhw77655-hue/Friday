@@ -815,6 +815,97 @@ func runTunnel(
 }
 
 
+func queueEngineeringCommand(root string, input engineeringCommandInput, sourceRevision string, now time.Time) (string, error) {
+	allowed := map[string]bool{"memory.query": true, "memory.history": true, "memory.add_fact": true, "runtime.refresh_inventory": true}
+	if !allowed[input.Operation] { return "", errors.New("engineering operation is not allowlisted") }
+	if input.Arguments == nil { input.Arguments = map[string]any{} }
+	if !regexp.MustCompile("^[A-Za-z0-9._:-]{8,128}$").MatchString(input.IdempotencyKey) {
+		return "", errors.New("engineering command idempotency key is invalid")
+	}
+	if !revisionPattern.MatchString(sourceRevision) { return "", errors.New("installed source revision is invalid") }
+	identity, err := json.Marshal(map[string]any{"operation": input.Operation, "arguments": input.Arguments})
+	if err != nil || len(identity) > 8*1024 { return "", errors.New("engineering command arguments are invalid or too large") }
+	digest := sha256.Sum256([]byte(input.IdempotencyKey))
+	commandID := "cmd-" + hex.EncodeToString(digest[:16])
+	nowMs := now.UnixMilli()
+	request := engineeringCommandRequest{
+		Schema: "friday-engineering-command-v1",
+		CommandID: commandID,
+		Operation: input.Operation,
+		Arguments: input.Arguments,
+		SourceRevision: strings.ToLower(sourceRevision),
+		IdempotencyKey: input.IdempotencyKey,
+		CreatedAtEpochMs: nowMs,
+		ExpiresAtEpochMs: now.Add(2*time.Minute).UnixMilli(),
+	}
+	encoded, err := json.Marshal(request)
+	if err != nil || len(encoded) > 12*1024 { return "", errors.New("engineering command envelope is too large") }
+	pending := filepath.Join(root, "pending")
+	completed := filepath.Join(root, "completed")
+	for _, directory := range []string{root, pending, completed} {
+		if err := os.MkdirAll(directory, 0700); err != nil { return "", errors.New("engineering command queue is unavailable") }
+		info, err := os.Lstat(directory)
+		if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+			return "", errors.New("engineering command queue directory is invalid")
+		}
+	}
+	if _, err := readEngineeringCommandResult(root, commandID); err == nil { return commandID, nil }
+	target := filepath.Join(pending, commandID+".json")
+	if existing, err := os.ReadFile(target); err == nil {
+		if !bytes.Equal(existing, encoded) { return "", errors.New("idempotency key was reused with different command content") }
+		return commandID, nil
+	} else if !os.IsNotExist(err) { return "", errors.New("existing engineering command could not be read") }
+	entries, err := os.ReadDir(pending)
+	if err != nil { return "", errors.New("engineering command queue could not be inspected") }
+	if len(entries) >= 32 { return "", errors.New("engineering command queue is full") }
+	file, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		if os.IsExist(err) { return commandID, nil }
+		return "", errors.New("engineering command could not be queued")
+	}
+	if _, err := file.Write(encoded); err != nil { _ = file.Close(); _ = os.Remove(target); return "", errors.New("engineering command could not be persisted") }
+	if err := file.Sync(); err != nil { _ = file.Close(); _ = os.Remove(target); return "", errors.New("engineering command could not be synchronized") }
+	if err := file.Close(); err != nil { _ = os.Remove(target); return "", errors.New("engineering command could not be closed") }
+	return commandID, nil
+}
+
+func waitEngineeringCommand(root, commandID string, timeout time.Duration) (map[string]any, error) {
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		result, err := readEngineeringCommandResult(root, commandID)
+		if err == nil { return result, nil }
+		if !os.IsNotExist(err) { return nil, err }
+		time.Sleep(200*time.Millisecond)
+	}
+	return nil, errors.New("Friday engineering command is still pending; query friday_engineering_command_status")
+}
+
+func readEngineeringCommandResult(root, commandID string) (map[string]any, error) {
+	if !regexp.MustCompile("^cmd-[0-9a-f]{32}$").MatchString(commandID) { return nil, errors.New("engineering command ID is invalid") }
+	directory := filepath.Join(root, "completed")
+	info, err := os.Lstat(directory)
+	if err != nil { return nil, err }
+	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 { return nil, errors.New("engineering command result directory is invalid") }
+	path := filepath.Join(directory, commandID+".json")
+	info, err = os.Lstat(path)
+	if err != nil { return nil, err }
+	if !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 || info.Size() <= 0 || info.Size() > 64*1024 {
+		return nil, errors.New("engineering command result is invalid")
+	}
+	encoded, err := os.ReadFile(path)
+	if err != nil { return nil, errors.New("engineering command result could not be read") }
+	var result map[string]any
+	if err := json.Unmarshal(encoded, &result); err != nil { return nil, errors.New("engineering command result is malformed") }
+	if result["schema"] != "friday-engineering-command-result-v1" || result["command_id"] != commandID {
+		return nil, errors.New("engineering command result identity is invalid")
+	}
+	status, ok := result["status"].(string)
+	if !ok || (status != "completed" && status != "failed" && status != "rejected") {
+		return nil, errors.New("engineering command result status is invalid")
+	}
+	return result, nil
+}
+
 func buildEngineeringInventoryResponse(payload []byte, sourceRevision string, now time.Time) ([]byte, string, error) {
 	if len(payload) == 0 || len(payload) > 64*1024 {
 		return nil, "", errors.New("Friday engineering inventory is empty or exceeds the 64 KiB limit")
