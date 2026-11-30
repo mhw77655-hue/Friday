@@ -35,6 +35,7 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
     val store = remember(app) { FridayTunnelCredentialStore(app) }
     val scope = rememberCoroutineScope()
     var tunnelId by remember { mutableStateOf("") }
+    var organizationId by remember { mutableStateOf("") }
     var runtimeKey by remember { mutableStateOf("") }
     var configured by remember { mutableStateOf(store.read() != null) }
     var enabled by remember { mutableStateOf(store.isEnabled()) }
@@ -57,7 +58,7 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
             color = FridayColors.TextPrimary
         )
         Text(
-            "The tunnel requires an OpenAI Platform tunnel ID and a restricted runtime API key with Tunnels Read + Use permission. Enter both values here in Friday; do not put them in cloud-service variables, source code, chat, or GitHub. The tunnel must be associated with both the personal Platform organization and the personal ChatGPT workspace where you install the custom MCP app. Friday encrypts the key with Android Keystore. It is never stored in plaintext, included in the APK, logged, or sent to GitHub. For this Android-hosted MCP server, choose No authentication in the ChatGPT custom MCP setup: this server does not publish OAuth authorization metadata. Access is bounded by the tunnel/workspace association, the owner-controlled switch in Friday, and the allowlisted tools. Do not associate it with a shared workspace unless you intend its members to be able to invoke those tools. The tunnel remains OFF until you explicitly enable it. It stays reachable while Friday is open; continuous background reachability also requires Friday's existing Keep Friday alive runtime to be enabled.",
+            "The tunnel requires its OpenAI Platform tunnel ID, the owning OpenAI Platform organization ID, and a restricted runtime API key with Tunnels Read + Use permission. Enter all three values here in Friday; the organization ID is sent as OpenAI-Organization context by the embedded SDK; do not put them in cloud-service variables, source code, chat, or GitHub. The tunnel must be associated with both the personal Platform organization and the personal ChatGPT workspace where you install the custom MCP app. Friday encrypts the key with Android Keystore. It is never stored in plaintext, included in the APK, logged, or sent to GitHub. For this Android-hosted MCP server, choose No authentication in the ChatGPT custom MCP setup: this server does not publish OAuth authorization metadata. Access is bounded by the tunnel/workspace association, the owner-controlled switch in Friday, and the allowlisted tools. Do not associate it with a shared workspace unless you intend its members to be able to invoke those tools. The tunnel remains OFF until you explicitly enable it. It stays reachable while Friday is open; continuous background reachability also requires Friday's existing Keep Friday alive runtime to be enabled.",
             style = FridayType.Label,
             color = FridayColors.TextPrimary
         )
@@ -67,6 +68,13 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
                 onValueChange = { tunnelId = it },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("OpenAI Platform tunnel ID") },
+                singleLine = true
+            )
+            OutlinedTextField(
+                value = organizationId,
+                onValueChange = { organizationId = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("OpenAI Platform organization ID (org-…)") },
                 singleLine = true
             )
             OutlinedTextField(
@@ -82,7 +90,7 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
                     busy = true
                     scope.launch {
                         val result = runCatching {
-                            withContext(Dispatchers.IO) { store.save(tunnelId, runtimeKey) }
+                            withContext(Dispatchers.IO) { store.save(tunnelId, runtimeKey, organizationId) }
                         }
                         status = result.fold(
                             onSuccess = {
@@ -98,7 +106,7 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
                         busy = false
                     }
                 },
-                enabled = !busy && tunnelId.isNotBlank() && runtimeKey.isNotBlank(),
+                enabled = !busy && tunnelId.isNotBlank() && organizationId.isNotBlank() && runtimeKey.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()
             ) { Text(if (busy) "Saving securely…" else "Save encrypted tunnel credentials") }
         } else {
@@ -144,6 +152,7 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
                             enabled = false
                             tunnelId = ""
                             runtimeKey = ""
+                            organizationId = ""
                             status = "credentials_removed"
                         }.onFailure { failure ->
                             status = failure.message ?: "Tunnel shutdown did not complete; credentials were retained."
@@ -160,7 +169,7 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
             Text("Connection diagnostic: $lastError", style = FridayType.Technical, color = FridayColors.TextPrimary)
         }
         Text(
-            "Access prerequisite: the tunnel runtime key needs Tunnels Read + Use, and the same tunnel must be associated with this personal ChatGPT workspace and its personal Platform organization. For Friday's Android-hosted MCP server, ChatGPT authentication is No authentication; OAuth discovery is not supported by this server.",
+            "Access prerequisite: Friday now sends the owning personal Platform organization ID in the OpenAI-Organization header; the runtime key needs Tunnels Read + Use, and the same tunnel must be associated with this personal ChatGPT workspace. For Friday's Android-hosted MCP server, ChatGPT authentication is No authentication; OAuth discovery is not supported by this server.",
             style = FridayType.Label,
             color = FridayColors.TextPrimary
         )
