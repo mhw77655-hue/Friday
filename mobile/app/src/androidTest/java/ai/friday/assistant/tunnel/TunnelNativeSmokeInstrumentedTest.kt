@@ -110,7 +110,7 @@ class TunnelNativeSmokeInstrumentedTest {
         )
         rejected.forEach { id ->
             try {
-                store.save(id, key)
+                store.save(id, key, organizationId)
                 throw AssertionError("Malformed OpenAI tunnel ID was accepted: $id")
             } catch (_: IllegalArgumentException) {
                 // Expected: reject malformed IDs before persisting credentials.
@@ -128,6 +128,7 @@ class TunnelNativeSmokeInstrumentedTest {
         val result = TunnelNative.nativeStart(
             "tunnel_0123456789abcdef0123456789abcdef",
             "short",
+            "org-WBHny2fx55kAfLt1W8tnt5Aw",
             BuildConfig.SOURCE_REVISION.lowercase(),
             snapshot.absolutePath
         )
