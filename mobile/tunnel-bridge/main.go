@@ -721,6 +721,49 @@ func runTunnel(
 		}, map[string]string{"task_id": status.TaskID, "status": status.Status}, nil
 	})
 
+	engineeringCommandsRoot := filepath.Join(filepath.Dir(snapshotPath), "engineering-commands")
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "friday_engineering_command",
+		Description: "Run one typed operation against Friday-owned systems. Supported operations: memory.query (subject/predicate filter), memory.history (exact subject and predicate), memory.add_fact (subject/predicate/object), runtime.refresh_inventory (no arguments). Requires the owner to enable Allow ChatGPT engineering control inside Friday. Does not expose shell, arbitrary files, credentials, unrelated Android apps or generic device control. Mutating memory operations are audited by Friday.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input engineeringCommandInput) (*mcp.CallToolResult, map[string]string, error) {
+		commandID, err := queueEngineeringCommand(engineeringCommandsRoot, input, sourceRevision, time.Now())
+		if err != nil { return nil, nil, err }
+		result, err := waitEngineeringCommand(engineeringCommandsRoot, commandID, 12*time.Second)
+		if err != nil {
+			return nil, map[string]string{"command_id": commandID, "status": "PENDING"}, err
+		}
+		encoded, _ := json.Marshal(result)
+		return &mcp.CallToolResult{
+			Content: []mcp.Content{&mcp.TextContent{Text: string(encoded)}},
+		}, map[string]string{
+			"command_id": commandID,
+			"status": fmt.Sprint(result["status"]),
+			"result_json": string(encoded),
+		}, nil
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "friday_engineering_command_status",
+		Description: "Retrieve the result of a previously submitted Friday engineering command by its stable command ID.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input taskStatusRequest) (*mcp.CallToolResult, map[string]string, error) {
+		if !regexp.MustCompile("^cmd-[0-9a-f]{32}$").MatchString(input.TaskID) {
+			return nil, nil, errors.New("engineering command ID is invalid")
+		}
+		result, err := readEngineeringCommandResult(engineeringCommandsRoot, input.TaskID)
+		if err != nil {
+			if os.IsNotExist(err) {
+				return &mcp.CallToolResult{
+					Content: []mcp.Content{&mcp.TextContent{Text: "Friday has not completed this engineering command yet."}},
+				}, map[string]string{"command_id": input.TaskID, "status": "PENDING"}, nil
+			}
+			return nil, nil, err
+		}
+		encoded, _ := json.Marshal(result)
+		return &mcp.CallToolResult{
+			Content: []mcp.Content{&mcp.TextContent{Text: string(encoded)}},
+		}, map[string]string{"command_id": input.TaskID, "status": fmt.Sprint(result["status"])}, nil
+	})
+
 	serverTransport, clientTransport := mcp.NewInMemoryTransports()
 	serverCtx, stop := context.WithCancel(ctx)
 	stopServer = stop
