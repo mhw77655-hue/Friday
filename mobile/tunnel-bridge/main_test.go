@@ -61,10 +61,10 @@ func TestValidTunnelConfigRejectsMalformedOrUnboundedInputs(t *testing.T) {
 				t.Fatal("expected configuration to be rejected")
 			}
 		})
-	
+	}
 	if validTunnelConfig("tunnel_0123456789abcdef0123456789abcdef", "sk-test-placeholder-key", "", revision) {
 		t.Fatal("missing organization ID must be rejected")
-	}}
+	}
 }
 
 func inspectionSnapshotFixture(revision string, capturedAt int64) []byte {
