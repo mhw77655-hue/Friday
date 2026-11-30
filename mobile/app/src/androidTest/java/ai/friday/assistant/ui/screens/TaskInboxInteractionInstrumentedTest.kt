@@ -88,8 +88,11 @@ class TaskInboxInteractionInstrumentedTest {
 
         compose.onAllNodesWithText("CHATGPT PROPOSAL · NOT EXECUTABLE").get(0).assertIsDisplayed()
         compose.onAllNodesWithText("Approve for consideration").get(0).assertIsDisplayed().performClick()
+        // waitUntil evaluates its condition on the instrumentation thread.
+        // Do not use runBlocking + withContext(IO) here: blocking the main test
+        // thread prevents the Compose coroutine launched by the button from running.
         compose.waitUntil(timeoutMillis = 5_000L) {
-            runBlocking { inbox.getTask(taskId)?.status == InboxTaskStatus.COMPLETED }
+            inbox.tasks.value.firstOrNull { it.id == taskId }?.status == InboxTaskStatus.COMPLETED
         }
         runBlocking {
             val reviewed = inbox.getTask(taskId)!!
