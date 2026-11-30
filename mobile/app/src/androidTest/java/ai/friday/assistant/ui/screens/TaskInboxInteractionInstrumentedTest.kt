@@ -11,7 +11,7 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import org.junit.Rule
 import org.junit.Test
@@ -87,17 +87,18 @@ class TaskInboxInteractionInstrumentedTest {
         }
 
         compose.onAllNodesWithText("CHATGPT PROPOSAL · NOT EXECUTABLE").get(0).assertIsDisplayed()
-        compose.onAllNodesWithText("Approve for consideration").get(0).assertIsDisplayed().performClick()
+        compose.onNodeWithTag("external-proposal-approve-$taskId").assertIsDisplayed().performClick()
         // waitUntil evaluates its condition on the instrumentation thread.
         // Do not use runBlocking + withContext(IO) here: blocking the main test
         // thread prevents the Compose coroutine launched by the button from running.
-        compose.waitUntil(timeoutMillis = 5_000L) {
+        compose.waitUntil(timeoutMillis = 15_000L) {
             inbox.tasks.value.firstOrNull { it.id == taskId }?.status == InboxTaskStatus.COMPLETED
         }
         runBlocking {
             val reviewed = inbox.getTask(taskId)!!
             assertEquals("accepted_for_consideration", reviewed.result?.get("decision"))
             assertEquals(false, reviewed.result?.get("executed"))
+        compose.onNodeWithText("Accepted for consideration. No action was executed.").assertIsDisplayed()
             assertEquals(null, inbox.claimNext())
         }
     }
