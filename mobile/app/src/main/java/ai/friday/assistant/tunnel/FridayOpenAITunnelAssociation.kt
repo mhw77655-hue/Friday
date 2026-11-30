@@ -44,7 +44,7 @@ internal object FridayOpenAITunnelAssociation {
         require(Regex("^org-[A-Za-z0-9_-]{8,120}$").matches(organizationId)) {
             "The OpenAI Platform organization ID is malformed."
         }
-        require(Regex("^[A-Za-z0-9_-]{4,256}$").matches(workspaceId)) {
+        require(workspaceId.isBlank() || Regex("^[A-Za-z0-9_-]{4,256}$").matches(workspaceId)) {
             "The ChatGPT workspace ID is malformed."
         }
         require(runtimeApiKey.length in 16..512) {
@@ -56,8 +56,19 @@ internal object FridayOpenAITunnelAssociation {
         val current = request(baseUrl, "GET", tunnelId, organizationId, runtimeApiKey, null)
         val organizations = readIds(current.optJSONArray("organization_ids"))
         val workspaces = readIds(current.optJSONArray("workspace_ids"))
+        // When the tunnel already has exactly one workspace association, use it.
+        // This avoids asking the owner to hunt for an opaque workspace ID.
+        val effectiveWorkspaceId = workspaceId.ifBlank {
+            workspaces.singleOrNull() ?: throw IllegalStateException(
+                if (workspaces.isEmpty()) {
+                    "OpenAI reports no ChatGPT workspace associated with this tunnel. Add the Personal workspace in Platform → Tunnels, then retry; Friday cannot safely guess its ID."
+                } else {
+                    "This tunnel has multiple workspace associations. Enter the intended Personal ChatGPT workspace ID so Friday does not grant access to the wrong workspace."
+                }
+            )
+        }
         val updatedOrganizations = (organizations + organizationId).distinct()
-        val updatedWorkspaces = (workspaces + workspaceId).distinct()
+        val updatedWorkspaces = (workspaces + effectiveWorkspaceId).distinct()
         val changed = updatedOrganizations != organizations || updatedWorkspaces != workspaces
 
         if (changed) {
@@ -76,7 +87,7 @@ internal object FridayOpenAITunnelAssociation {
         check(organizationId in verifiedOrganizations) {
             "OpenAI did not confirm the Platform organization association."
         }
-        check(workspaceId in verifiedWorkspaces) {
+        check(effectiveWorkspaceId in verifiedWorkspaces) {
             "OpenAI did not confirm the ChatGPT workspace association."
         }
         return Result(verifiedOrganizations, verifiedWorkspaces, changed)
