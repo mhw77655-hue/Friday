@@ -111,6 +111,7 @@ class FridayTunnelCredentialStore(context: Context) {
         check(
             prefs.edit()
                 .putBoolean(KEY_ENABLED, allowed)
+                .putBoolean(KEY_ENGINEERING_CONTROL_ENABLED, allowed && prefs.getBoolean(KEY_ENGINEERING_CONTROL_ENABLED, false))
                 .putString(KEY_STATUS, if (allowed) "starting" else "disabled")
                 .commit()
         ) { "Could not persist the direct tunnel setting." }
