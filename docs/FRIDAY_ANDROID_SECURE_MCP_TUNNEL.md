@@ -128,7 +128,7 @@ The direct Android MCP bridge is being extended so a connected engineering assis
 The proposed MCP surface adds:
 
 - `friday_capabilities`: a manifest of the installed revision, actual tool names, read-only capabilities, proposal-only write boundary and prohibited data/actions.
-- `friday_inspection_snapshot`: returns a versioned structured object containing the validated `inspection` and `update` objects, capture timestamp, snapshot age, source revision and freshness. The nested JSON preserves booleans, numbers, arrays and objects instead of flattening everything into strings.
+- `friday_inspection_snapshot`: returns the versioned, validated snapshot as JSON text in the MCP content plus string metadata fields (`schema`, `snapshot_freshness`, `source_revision`, `captured_at_epoch_ms`, `bridge_snapshot_age_ms`, and `snapshot_json`). The JSON payload preserves the original typed booleans, numbers, arrays and objects; clients must parse `snapshot_json` to inspect its nested data.
 - `friday_bridge_health`: explicitly reports the responding MCP bridge, tunnel client and source revision. A successful call through the OpenAI tunnel is the end-to-end transport evidence; a local settings label alone is not.
 
 The snapshot remains the existing strict Android-produced allowlist. It is bounded, timestamped, revision-bound and validated before export. No conversation text, transcripts/audio, screen or notification contents, private files, memories, credentials, tokens, raw exception text, arbitrary filesystem access, shell execution, generic RPC or unrestricted Android controls are added.
