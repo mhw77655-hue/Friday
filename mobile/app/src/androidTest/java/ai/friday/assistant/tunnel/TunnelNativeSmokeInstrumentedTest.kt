@@ -118,6 +118,14 @@ class TunnelNativeSmokeInstrumentedTest {
                 store.clear()
             }
         }
+        try {
+            store.save("tunnel_0123456789abcdef0123456789abcdef", key, "not-an-org")
+            throw AssertionError("Malformed OpenAI organization ID was accepted.")
+        } catch (_: IllegalArgumentException) {
+            // Organization context is required before the tunnel can start.
+        } finally {
+            store.clear()
+        }
     }
 
     @Test
