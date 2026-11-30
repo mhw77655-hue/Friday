@@ -59,14 +59,15 @@ class TunnelNativeSmokeInstrumentedTest {
         store.clear()
         val tunnelId = "tunnel_0123456789abcdef0123456789abcdef"
         val key = "sk-test-placeholder-runtime-key-012345"
-        store.save(tunnelId, key)
+        val organizationId = "org-WBHny2fx55kAfLt1W8tnt5Aw"
+        store.save(tunnelId, key, organizationId)
         assertTrue("Saving credentials must never implicitly enable the tunnel.", !store.isEnabled())
 
         val preferences = context.getSharedPreferences("friday_openai_tunnel_secure", Context.MODE_PRIVATE)
         val ciphertext = preferences.getString("credentials_ciphertext", null).orEmpty()
         assertTrue(ciphertext.isNotBlank())
         assertTrue("The runtime key must never be stored as plaintext.", !ciphertext.contains(key))
-        assertEquals(FridayTunnelCredentialStore.Credentials(tunnelId, key), store.read())
+        assertEquals(FridayTunnelCredentialStore.Credentials(tunnelId, key, organizationId), store.read())
         store.setLastError("tunnel access denied; Authorization: Bearer $key")
         assertEquals(
             "tunnel access denied; Authorization: Bearer [redacted]",
@@ -90,12 +91,13 @@ class TunnelNativeSmokeInstrumentedTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val store = FridayTunnelCredentialStore(context)
         val key = "sk-test-placeholder-runtime-key-012345"
+        val organizationId = "org-WBHny2fx55kAfLt1W8tnt5Aw"
         val accepted = listOf(
             "tunnel_0123456789abcdef0123456789abcdef",
             "tunnel_ab12_0123456789abcdef0123456789abcdef"
         )
         accepted.forEach { id ->
-            store.save(id, key)
+            store.save(id, key, organizationId)
             assertEquals(id, store.read()?.tunnelId)
             store.clear()
         }
