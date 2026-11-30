@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -88,7 +89,7 @@ class TaskInboxInteractionInstrumentedTest {
         }
 
         compose.onAllNodesWithText("CHATGPT PROPOSAL · NOT EXECUTABLE").get(0).assertIsDisplayed()
-        compose.onNodeWithTag("external-proposal-approve-$taskId").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("external-proposal-approve-$taskId").performScrollTo().assertIsDisplayed().performClick()
         // waitUntil evaluates its condition on the instrumentation thread.
         // Do not use runBlocking + withContext(IO) here: blocking the main test
         // thread prevents the Compose coroutine launched by the button from running.
