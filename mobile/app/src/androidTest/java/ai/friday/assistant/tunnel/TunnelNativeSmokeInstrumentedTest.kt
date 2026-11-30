@@ -75,6 +75,8 @@ class TunnelNativeSmokeInstrumentedTest {
             store.read()
         )
         assertTrue("Organization migration must preserve the encrypted runtime key.", store.read()?.apiKey == key)
+        store.setWorkspaceId("ws_0123456789abcdef")
+        assertEquals("ws_0123456789abcdef", store.workspaceId())
         store.setLastError("tunnel access denied; Authorization: Bearer $key")
         assertEquals(
             "tunnel access denied; Authorization: Bearer [redacted]",
@@ -89,6 +91,7 @@ class TunnelNativeSmokeInstrumentedTest {
         store.setLastError("temporary failure")
         store.clear()
         assertEquals("Credential removal also clears diagnostics.", "", store.lastError())
+        assertEquals("Credential removal also clears workspace association.", "", store.workspaceId())
         assertEquals(null, store.read())
         assertTrue(!store.isEnabled())
     }
