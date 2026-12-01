@@ -8,7 +8,7 @@
 
 **Tech Stack:** Go tunnel bridge, Kotlin Android command dispatcher, JUnit, Go testing, GitHub Actions.
 
-**Spec:** `.ralph/FRIDAY_DELIVERY_PLAN.md` Section 23; companion engineering conversation log: https://app.notion.com/p/429133f3c0b581a2b50cffbc6757b425?pvs=204
+**Spec:** `.ralph/FRIDAY_DELIVERY_PLAN.md` Section 23 (merged to main in PR #263); companion engineering conversation log: https://app.notion.com/p/429133f3c0b581a2b50cffbc6757b425?pvs=204
 
 ## Global Constraints
 
