@@ -124,10 +124,11 @@ object FridayOrganGraph {
         // relationship:<person>:trust tier) is accepted only after enough real
         // accumulated evidence claims and enough real elapsed time, and CORE
         // identity (the real SelfIdentity name/version) is rejected outright and
-        // left to the frozen-invariant path. No live caller publishes an
-        // identity-adjacent claim yet, so the law does not gate a per-turn claim
-        // today; it is the acceptance path those claims must use, and
-        // ReplayCheck is what catches a change that bypasses it.
+        // left to the frozen-invariant path. Production PersonaTuner now submits
+        // PERSONA_TRAIT claims through this exact instance before writing durable
+        // persona facts. The TRUST_TIER writer remains a separate integration
+        // gap and must be routed through the same gate before that path is called
+        // continuity-enforced. ReplayCheck catches changes that bypass the gate.
         g.registerNode(SystemGraph.SystemNode(
             id = "cognition.continuityLaw",
             name = "ContinuityLaw",
@@ -140,8 +141,9 @@ object FridayOrganGraph {
                 "justifying claim ids, instant) to the durable FileChangeLog. ReplayCheck re-renders a " +
                 "committed set of recorded turns and judges them against a human-authored CORE-fact " +
                 "expectation, so a change that bypasses this gate shows up as drift. CONSTRUCTION-SITE " +
-                "GROUND TRUTH: built in FridayEngine.init (FridayEngine.kt:392, over a real durable log " +
-                "at FridayEngine.kt:389) ; desktop tests exercise the same contract with test doubles."
+                "GROUND TRUTH: built once in TurnPathAssembly.assemble over the shared workspace and " +
+                "durable identity/change_log.jsonl; the production PersonaTuner receives that same instance. " +
+                "Desktop tests exercise the same contract with test doubles."
         ))
 
         // Memory organs
