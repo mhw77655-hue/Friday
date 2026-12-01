@@ -278,6 +278,7 @@ class ResidentModelBootstrapWorker(
             if (!directory.exists()) directory.mkdirs()
             val report = JSONObject()
                 .put("schema_version", 1)
+                .put("source_revision", BuildConfig.SOURCE_REVISION)
                 .put("state", state)
                 .put("reason", reason.take(500))
                 .put("updated_at_epoch_ms", System.currentTimeMillis())
