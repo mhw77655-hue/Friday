@@ -135,7 +135,7 @@ class ChatGPTPlanSeat(
         if (selected == null) credentials.updateModel(modelSlug)
 
         val payload = JSONObject()
-            .put("model", model.first)
+            .put("model", modelSlug)
             .put("input", JSONArray()
                 .put(JSONObject().put("role", "developer").put("content", systemPrompt))
                 .put(JSONObject().put("role", "user").put("content", prompt)))
