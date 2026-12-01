@@ -66,7 +66,7 @@ class ChatGPTPlanSeat(
         val model = loadModels(token).firstOrNull()
             ?: error("The authorized account returned no available ChatGPT models.")
         val payload = JSONObject()
-            .put("model", model.first)
+            .put("model", modelSlug)
             .put("input", JSONArray()
                 .put(JSONObject().put("role", "developer").put("content", "You are testing a connection. Reply exactly with the words: Friday connection verified."))
                 .put(JSONObject().put("role", "user").put("content", "Confirm the connection.")))
@@ -129,11 +129,10 @@ class ChatGPTPlanSeat(
 
         val token = tokenProvider.validAccessToken()
             ?: throw IOException("ChatGPT plan usage is not authorized; reconnect ChatGPT and enable plan use.")
-        val models = loadModels(token)
-        if (models.isEmpty()) throw IOException("The authorized ChatGPT account returned no available models.")
-        val selected = credentials.read()?.modelSlug
-        val model = models.firstOrNull { it.first == selected } ?: models.first()
-        if (model.first != selected) credentials.updateModel(model.first)
+        val selected = credentials.read()?.modelSlug?.takeIf { it.isNotBlank() }
+        val modelSlug = selected ?: loadModels(token).firstOrNull()?.first
+            ?: throw IOException("The authorized ChatGPT account returned no available models.")
+        if (selected == null) credentials.updateModel(modelSlug)
 
         val payload = JSONObject()
             .put("model", model.first)
@@ -187,7 +186,7 @@ class ChatGPTPlanSeat(
             if (!completed) throw IOException("ChatGPT stream ended without response.completed; partial output was discarded.")
             val text = output.toString().trim()
             if (text.isBlank()) throw IOException("ChatGPT completed without a non-empty response.")
-            ChatGPTPlanConversationResult(model = model.first, text = text)
+            ChatGPTPlanConversationResult(model = modelSlug, text = text)
         }
     }
 
