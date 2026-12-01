@@ -43,6 +43,24 @@ class FridayEngineeringEventLedgerRecoveryTest {
     }
 
     @Test
+    fun observerVerifiesTheEntireHashChainAndRejectsTampering() {
+        val file = File.createTempFile("friday-ledger", ".jsonl")
+        val ledger = FridayEngineeringEventLedger(file)
+        ledger.append("COMMAND_STARTED", commandId, "ui.act", "STARTED", null, revision, manifestHash, 1L)
+        ledger.append("COMMAND_FINISHED", commandId, "ui.act", "completed", null, revision, manifestHash, 2L)
+
+        val page = ledger.observe(0L, 10)
+        assertEquals("VERIFIED", page.getString("integrity"))
+        assertEquals(2, page.getInt("head_sequence"))
+        assertEquals(2, page.getJSONArray("events").length())
+
+        file.writeText(file.readText().replace("\\"ui.act\\"", "\\"ui.axx\\""))
+        assertThrows(IllegalArgumentException::class.java) {
+            ledger.observe(0L, 10)
+        }
+    }
+
+    @Test
     fun rejectsFinishWithoutPriorStart() {
         val ledger = FridayEngineeringEventLedger(File.createTempFile("friday-ledger", ".jsonl"))
         assertThrows(IllegalArgumentException::class.java) {
