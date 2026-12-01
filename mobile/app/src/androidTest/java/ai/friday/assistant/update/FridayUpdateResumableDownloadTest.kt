@@ -7,6 +7,7 @@ import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.SocketPolicy
 import okio.Buffer
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
@@ -120,4 +121,62 @@ class FridayUpdateResumableDownloadTest {
             metadata.delete()
         }
     }
+    @Test
+    fun interruptedFirstAttemptKeepsBytesAndNextAttemptResumesThem() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val server = MockWebServer()
+        val payload = ByteArray(96 * 1024) { (it % 239).toByte() }
+        val validator = "\"resumable-v1\""
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setHeader("Content-Length", payload.size)
+                .setHeader("ETag", validator)
+                .setBody(Buffer().write(payload))
+                .setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY)
+        )
+        server.start()
+
+        val staging = File(context.noBackupFilesDir, "friday-update-staging").apply { mkdirs() }
+        val destination = File(staging, "interrupted-instrumented.apk")
+        val partial = File(staging, destination.name + ".part")
+        val metadata = File(staging, destination.name + ".part.json")
+        val url = server.url("/friday.apk").toString()
+        val client = FridayUpdateClient(
+            context,
+            OkHttpClient.Builder()
+                .readTimeout(5, TimeUnit.SECONDS)
+                .callTimeout(0, TimeUnit.MILLISECONDS)
+                .build()
+        )
+
+        try {
+            runCatching { client.download(url, destination) { _, _ -> } }
+            val retainedBytes = partial.length()
+            assertTrue("An interrupted transfer must retain a non-empty partial APK.", retainedBytes > 0L)
+            assertTrue("Resume metadata must survive the failed attempt.", metadata.isFile)
+            server.takeRequest()
+
+            server.enqueue(
+                MockResponse()
+                    .setResponseCode(206)
+                    .setHeader("Content-Range", "bytes $retainedBytes-${payload.lastIndex}/${payload.size}")
+                    .setHeader("Content-Length", payload.size - retainedBytes)
+                    .setHeader("ETag", validator)
+                    .setBody(Buffer().write(payload, retainedBytes.toInt(), payload.size - retainedBytes.toInt()))
+            )
+            client.download(url, destination) { _, _ -> }
+
+            val resumedRequest = server.takeRequest()
+            assertEquals("bytes=$retainedBytes-", resumedRequest.getHeader("Range"))
+            assertEquals(validator, resumedRequest.getHeader("If-Range"))
+            assertArrayEquals(payload, destination.readBytes())
+        } finally {
+            server.shutdown()
+            destination.delete()
+            partial.delete()
+            metadata.delete()
+        }
+    }
+
 }
