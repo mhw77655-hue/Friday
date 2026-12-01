@@ -104,7 +104,9 @@ internal object FridayEngineeringCommandBridge {
         // representation explicitly. JSONObject.toString() does not promise a
         // cross-runtime canonical key order, which can otherwise make a valid
         // command fail its integrity check on Android.
-        val identityPayload = """{"operation":${JSONObject.quote(request.optString("operation"))},"arguments":${canonicalJson(args)},"manifest_hash":${JSONObject.quote(manifestHash)},"source_revision":${JSONObject.quote(revision)},"idempotency_key":${JSONObject.quote(idempotencyKey)}}"""
+        val identityPayload = commandIdentityPayload(
+            request.optString("operation"), args, manifestHash, revision, idempotencyKey
+        )
         require(sha256Hex(identityPayload.toByteArray(Charsets.UTF_8)) ==
             request.optString("identity_sha256")) { "command_identity_digest_invalid" }
         require(FridayTunnelCredentialStore(context).isEngineeringControlEnabled()) {
@@ -640,6 +642,25 @@ internal object FridayEngineeringCommandBridge {
             FileOutputStream(file, true).use { it.write(line.toByteArray(Charsets.UTF_8)) }
         }
     }
+
+    internal fun commandIdentityPayload(
+        operation: String,
+        arguments: JSONObject,
+        manifestHash: String,
+        sourceRevision: String,
+        idempotencyKey: String
+    ): String = """{"operation":${JSONObject.quote(operation)},"arguments":${canonicalJson(arguments)},"manifest_hash":${JSONObject.quote(manifestHash)},"source_revision":${JSONObject.quote(sourceRevision.lowercase())},"idempotency_key":${JSONObject.quote(idempotencyKey)}}"""
+
+    internal fun commandIdentitySha256(
+        operation: String,
+        arguments: JSONObject,
+        manifestHash: String,
+        sourceRevision: String,
+        idempotencyKey: String
+    ): String = sha256Hex(
+        commandIdentityPayload(operation, arguments, manifestHash, sourceRevision, idempotencyKey)
+            .toByteArray(Charsets.UTF_8)
+    )
 
     internal fun canonicalJson(value: Any?): String = when (value) {
         null, JSONObject.NULL -> "null"
