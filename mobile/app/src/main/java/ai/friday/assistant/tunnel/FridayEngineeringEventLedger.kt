@@ -148,7 +148,7 @@ internal class FridayEngineeringEventLedger(private val file: File) {
         const val MAX_BYTES = 4 * 1024 * 1024L
         private const val RESERVED_BYTES = 8 * 1024L
         private const val MAX_LINE_CHARS = 4096
-        private const val ZERO_HASH = "0".repeat(64)
+        private val ZERO_HASH = "0".repeat(64)
         private val COMMAND_ID = Regex("^cmd-[0-9a-f]{32}$")
         private val OPERATION_ID = Regex("^[a-z][a-z0-9_.]{1,63}$")
         private val FAILURE_CODE = Regex("^[a-z][a-z0-9_]{1,63}$")
