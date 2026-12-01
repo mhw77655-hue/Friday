@@ -580,7 +580,7 @@ func engineeringInventoryFixture(revision string, capturedAt int64) []byte {
 		"android_device_control_router": true, "system_graph": true, "application_self_study": true,
 	}
 	payload := map[string]any{
-		"schema": "friday-engineering-inventory-v1",
+		"schema": "friday-engineering-inventory-v2",
 		"captured_at_epoch_ms": capturedAt,
 		"source_revision": revision,
 		"app_version_name": "1.0.885",
