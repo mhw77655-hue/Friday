@@ -113,6 +113,7 @@ class ChatGPTPlanSeatApiInstrumentedTest {
             val body = inferenceRequest.body.readUtf8()
             assertTrue(body.contains("\"store\":false"))
             assertTrue(body.contains("\"stream\":true"))
+            assertTrue(body.contains("\"max_output_tokens\":2048"))
             assertTrue(body.contains("Friday remains the individual"))
             assertTrue(body.contains("current user turn"))
         } finally {
