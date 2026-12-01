@@ -331,7 +331,11 @@ class TurnPathAssembly private constructor(
             // Network and cloud are resources AROUND this Friday, never a
             // different Friday: an empty provider list is an honest "none
             // configured today", not a separate route to a cognitive outcome.
-            val cloudModelRouter = CloudModelRouter(ports.cloudProviders())
+            val cloudProviders = ports.cloudProviders()
+            val cloudModelRouter = CloudModelRouter(
+                providers = cloudProviders,
+                preferredProviderId = cloudProviders.firstOrNull()?.id
+            )
             val cloudModelProvider = ai.friday.assistant.cloud.CloudRouterModelProvider(cloudModelRouter)
                 .takeIf { it.isConfigured }
 
