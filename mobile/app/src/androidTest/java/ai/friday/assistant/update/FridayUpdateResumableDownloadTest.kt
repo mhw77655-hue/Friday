@@ -179,4 +179,49 @@ class FridayUpdateResumableDownloadTest {
         }
     }
 
+
+    @Test
+    fun partialWithoutRepresentationValidatorIsDiscardedBeforeFreshDownload() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val server = MockWebServer()
+        val payload = ByteArray(16 * 1024) { (it % 239).toByte() }
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setHeader("Content-Length", payload.size)
+                .setBody(Buffer().write(payload))
+        )
+        server.start()
+
+        val staging = File(context.noBackupFilesDir, "friday-update-staging").apply { mkdirs() }
+        val destination = File(staging, "no-validator-instrumented.apk")
+        val partial = File(staging, destination.name + ".part")
+        val metadata = File(staging, destination.name + ".part.json")
+        partial.writeBytes(ByteArray(4096) { 7 })
+        val url = server.url("/friday.apk").toString()
+        metadata.writeText(
+            JSONObject()
+                .put("url", url)
+                .put("validator", "")
+                .put("validator_header", "")
+                .toString()
+        )
+
+        try {
+            val client = FridayUpdateClient(
+                context,
+                OkHttpClient.Builder().callTimeout(0, TimeUnit.MILLISECONDS).build()
+            )
+            client.download(url, destination) { _, _ -> }
+
+            val request = server.takeRequest()
+            assertEquals(null, request.getHeader("Range"))
+            assertArrayEquals(payload, destination.readBytes())
+        } finally {
+            server.shutdown()
+            destination.delete()
+            partial.delete()
+            metadata.delete()
+        }
+    }
 }
