@@ -228,3 +228,36 @@ No new owner account, password, phone pairing, or APK update is required. Next a
 4. Approve explicitly; confirm redirect to ChatGPT with authorization code and successful PKCE token exchange.
 5. Confirm valid MCP bearer token accepted, tools/list returns exactly `friday_live_status` and `friday_inspection_snapshot`.
 6. Call both tools and verify fresh phone snapshot; then test revocation.
+
+
+## Session log — 2026-12-02 (read-only diagnostics authorization and live recheck)
+
+### Actions completed
+1. Re-read `.ralph/FRIDAY_DELIVERY_PLAN.md`, the latest owner corrections in `.ralph/VISION.md`, `.ralph/OWNER_WORDS.md`, `AGENTS.md`, and this work log before continuing.
+2. Reviewed PR #267 exact head `a721a6cafc2e5f9b73ac7b76c7515570961fea52`. Exact-head GitHub Actions completed successfully:
+   - Android debug build: SUCCESS.
+   - Six JVM shards (0–5): SUCCESS.
+   - Aggregate JVM evidence: SUCCESS.
+   - Disposable Android phone-twin instrumentation: SUCCESS.
+   - Whole-repository source inventory / Kotlin vision audit: SUCCESS.
+   - ARM64 native tunnel bridge build: SUCCESS.
+3. Merged PR #267 to `main` using the exact expected head. Merge commit: `556b59726004ed4bb95d0fcce641f1ab04ba0a94`.
+4. The change permits ten narrowly scoped read-only operational commands over the already enabled signed, expiring, manifest-bound tunnel session without the separate engineering-control toggle. It retains source binding, manifest digest, expiry, idempotency and audit checks. Sensitive memory reads, mutations, model changes, UI actions, inventory refresh and Builder kick remain protected. Task descriptions are not exported.
+5. Queried both device inspection paths:
+   - Direct Android bridge: READY, tunnel connected, 21 capabilities.
+   - Direct snapshot: fresh; installed Friday 1.0.904, version code 1904, source `c7040c34433c4cb79458ada1ec6ebf42f837bd26`, Android API 34, Shizuku/network/voice/speech ready.
+   - Separate Live Inspection relay: enrolled but `connected=false`; fresh relay snapshot unavailable. This is a separate service health signal.
+6. Confirmed the handset is still running the pre-merge source and old capability manifest digest `27825bf1...`; merged source pins new digest `c3932dd2...`. Therefore the new read-only command authorization is NOT YET active on the phone. No claim of successful typed diagnostics or Builder/objective status calls is made.
+7. Snapshot reports model runtime unavailable, zero installed GGUF models, model bootstrap UNKNOWN, and zero recorded structured turns. This is a baseline observation, not a defect finding: the owner has not installed/downloaded models. Do not treat zero models as an unexpected failure.
+8. Main merge commit is `556b597...`; the PR-specific exact-head validation is green. A main-push production release and physical installation are still unverified.
+
+### Next actions
+1. Verify the main-push build/release workflow for merge commit `556b597...`; if it did not trigger, use the repository's authorized release workflow path rather than claiming a release exists.
+2. Verify signed APK provenance, signer and digest against the exact main commit.
+3. Publish one consolidated update and ask the owner to install only when the verified artifact is ready.
+4. After installation, recheck bridge source revision and manifest digest; then run the ten read-only diagnostics without the separate engineering-control toggle.
+5. Retrieve objective ledger, Builder readiness, task metadata, model/provider status, runtime status and safe process-exit evidence. Keep model acquisition as a planned capability task, not a diagnosis of an absent download.
+6. Continue parallel source inspection against the canonical objectives, prioritizing the December seed vertical slice: stable Android conversation/voice/continuity, Shizuku app diagnosis and approved package operations, hybrid local/cloud cognition, and the Builder/REA development loop.
+
+### Truthful status
+PR #267 is merged and exact-head CI passed. The source change is not yet installed on the phone. Direct bridge is connected; separate Live Inspection relay is disconnected. Physical-device acceptance of the new read-only authorization behavior remains pending.
