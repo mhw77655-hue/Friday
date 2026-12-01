@@ -283,7 +283,13 @@ class FridayUpdateClient(
                     append = false
                 } else if (offset > 0L && response.code == 206) {
                     append = true
+                } else if (offset == 0L && response.code == 200) {
+                    append = false
                 } else {
+                    if (offset > 0L && response.code == 416) {
+                        partial.delete()
+                        resumeState.delete()
+                    }
                     error("APK download returned HTTP \${response.code} while resuming at byte $offset.")
                 }
 
