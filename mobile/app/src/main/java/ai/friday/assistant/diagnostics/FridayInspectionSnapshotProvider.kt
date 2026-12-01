@@ -130,6 +130,7 @@ object FridayInspectionSnapshotProvider {
         bootstrapState: String = "UNKNOWN"
     ): String = when {
         residentModelAvailable -> "ready"
+        bootstrapState in setOf("ENGINE_INITIALIZATION_FAILED", "ENGINE_COMPOSITION_INCOMPLETE", "FAILED") -> "unavailable"
         bootstrapState in setOf("DOWNLOADING", "LOADING", "WAITING_FOR_ENGINE", "WAITING_FOR_HOST_REPORT") -> "starting"
         bootstrapState in setOf(
             "WAITING_FOR_NATIVE_RUNTIME", "WAITING_FOR_STORAGE", "WAITING_FOR_HOST_CAPACITY",
