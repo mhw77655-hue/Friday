@@ -398,7 +398,7 @@ class SystemGraphTest {
         // placeholder.
         val node = realOrgans.node("cognition.workspace")
         assertNotNull("cognition.workspace node must exist", node)
-        assertEquals("ai.friday.assistant.cognition.workspace.InMemoryWorkspace", node!!.qualifiedClassName)
+        assertEquals("ai.friday.assistant.cognition.workspace.FileIdentityEvidenceWorkspace", node!!.qualifiedClassName)
         assertEquals(SystemGraph.OrganType.COGNITIVE, node.organType)
         assertTrue(
             "the workspace must be a REAL organ, not PLANNED",
