@@ -3,6 +3,7 @@ package ai.friday.assistant.tunnel
 import android.content.Context
 import android.util.AtomicFile
 import ai.friday.assistant.BuildConfig
+import ai.friday.assistant.bootstrap.plan.ObjectiveExecutionLedgerStore
 import ai.friday.assistant.FridayEngine
 import ai.friday.assistant.memory.MemoryNode
 import ai.friday.assistant.env.ModelProviderType
@@ -111,6 +112,7 @@ internal object FridayEngineeringCommandBridge {
             "diagnostics.status" -> diagnosticsStatus(args, context)
             "diagnostics.failures" -> diagnosticsFailures(args)
             "system.graph" -> systemGraph(args)
+            "objectives.status" -> objectivesStatus(context, args)
             "runtime.refresh_inventory" -> {
                 val file = FridayEngineeringInventoryStore.refresh(context)
                 val inventoryBytes = file.length()
@@ -128,6 +130,73 @@ internal object FridayEngineeringCommandBridge {
         }
     }
 
+    private fun objectivesStatus(context: Context, args: JSONObject): JSONObject {
+        requireOnlyKeys(args, emptySet())
+        return summarizeObjectiveLedger(ObjectiveExecutionLedgerStore(context).snapshot())
+    }
+
+    internal fun summarizeObjectiveLedger(ledger: JSONObject?): JSONObject {
+        if (ledger == null) {
+            return JSONObject().put("available", false).put("reason", "objective_ledger_not_initialized")
+        }
+        val objectives = ledger.optJSONArray("objectives") ?: JSONArray()
+        val phases = ledger.optJSONArray("phases") ?: JSONArray()
+        val tasks = ledger.optJSONArray("tasks") ?: JSONArray()
+        return JSONObject()
+            .put("available", true)
+            .put("schema_version", ledger.optInt("schema_version", 0))
+            .put("plan_sha256", ledger.optString("plan_sha256"))
+            .put("source_revision", ledger.optString("source_revision"))
+            .put("execution_state", ledger.optString("execution_state"))
+            .put("active_task_id", ledger.opt("active_task_id") ?: JSONObject.NULL)
+            .put("created_at_epoch_ms", ledger.optLong("created_at_epoch_ms"))
+            .put("updated_at_epoch_ms", ledger.optLong("updated_at_epoch_ms"))
+            .put("objective_count", objectives.length())
+            .put("objectives", JSONArray().apply {
+                for (index in 0 until minOf(objectives.length(), 7)) {
+                    val item = objectives.optJSONObject(index) ?: continue
+                    put(JSONObject()
+                        .put("id", item.optString("id"))
+                        .put("title", item.optString("title").take(180))
+                        .put("status", item.optString("status"))
+                        .put("previous_status", item.opt("previous_status") ?: JSONObject.NULL)
+                        .put("content_sha256", item.optString("content_sha256")))
+                }
+            })
+            .put("phase_count", phases.length())
+            .put("phases", JSONArray().apply {
+                for (index in 0 until minOf(phases.length(), 9)) {
+                    val item = phases.optJSONObject(index) ?: continue
+                    put(JSONObject()
+                        .put("id", item.optInt("id", -1))
+                        .put("title", item.optString("title").take(180))
+                        .put("status", item.optString("status"))
+                        .put("previous_status", item.opt("previous_status") ?: JSONObject.NULL)
+                        .put("content_sha256", item.optString("content_sha256"))
+                        .put("last_verified_at_epoch_ms", item.opt("last_verified_at_epoch_ms") ?: JSONObject.NULL)
+                        .put("evidence_ref_count", item.optJSONArray("evidence_refs")?.length() ?: 0))
+                }
+            })
+            .put("task_count", tasks.length())
+            .put("tasks", JSONArray().apply {
+                for (index in 0 until minOf(tasks.length(), 20)) {
+                    val item = tasks.optJSONObject(index) ?: continue
+                    put(JSONObject()
+                        .put("task_id", item.optString("task_id").take(160))
+                        .put("objective_id", item.optString("objective_id"))
+                        .put("phase_id", item.opt("phase_id") ?: JSONObject.NULL)
+                        .put("task_type", item.optString("task_type"))
+                        .put("goal", item.optString("goal").take(220))
+                        .put("status", item.optString("status"))
+                        .put("executor", item.optString("executor"))
+                        .put("dependency_state", item.optString("dependency_state"))
+                        .put("checkpoint_stage", item.optJSONObject("checkpoint")?.optString("stage") ?: "UNKNOWN")
+                        .put("created_at_epoch_ms", item.optLong("created_at_epoch_ms"))
+                        .put("updated_at_epoch_ms", item.optLong("updated_at_epoch_ms")))
+                }
+            })
+            .put("tasks_truncated", tasks.length() > 20)
+    }
     private fun modelsStatus(args: JSONObject): JSONObject {
         requireOnlyKeys(args, emptySet())
         val manager = checkNotNull(FridayEngine.modelManager) { "model_manager_unavailable" }
