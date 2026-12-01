@@ -151,8 +151,15 @@ class AndroidPlatformPorts(
     }
 
     override fun cloudProviders(): List<CloudProvider> {
+        val providers = mutableListOf<CloudProvider>()
+        // Prefer the owner's already-authorized ChatGPT plan for live conversation.
+        // It is not silently replaced with a paid API provider on auth/quota failure.
+        ai.friday.assistant.cloud.ChatGPTPlanCloudProvider(context)
+            .takeIf { it.isConfigured }
+            ?.let(providers::add)
+
         val credentials = AnthropicApiKeyStore(context)
-        if (credentials.readApiKey().isNullOrBlank()) return emptyList()
+        if (credentials.readApiKey().isNullOrBlank()) return providers
         val preferences = context.getSharedPreferences("friday_anthropic_secure", Context.MODE_PRIVATE)
         val storedModelId = preferences.getString("model_id", null)
         val selectedModelId = if (storedModelId.isNullOrBlank() || storedModelId == "claude-opus-5-5") {
@@ -169,13 +176,12 @@ class AndroidPlatformPorts(
             preferences.getString("model_id", selectedModelId).orEmpty()
         }
         if (modelProvider().isBlank()) return emptyList()
-        return listOf(
-            AnthropicMessagesProvider(
-                apiKeySource = credentials,
-                modelProvider = modelProvider,
-                systemPrompt = AnthropicMessagesProvider.FRIDAY_CONVERSATION_SYSTEM_INSTRUCTIONS
-            )
+        providers += AnthropicMessagesProvider(
+            apiKeySource = credentials,
+            modelProvider = modelProvider,
+            systemPrompt = AnthropicMessagesProvider.FRIDAY_CONVERSATION_SYSTEM_INSTRUCTIONS
         )
+        return providers
     }
 
     override fun hasLanguageModel(modelManager: ai.friday.assistant.model.ModelManager): Boolean {
