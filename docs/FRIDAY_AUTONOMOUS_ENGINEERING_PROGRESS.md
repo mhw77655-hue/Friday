@@ -19,7 +19,8 @@ The owner's intended authority transition is also explicit: the owner supplies o
 - Identity-development gate and restart-durable evidence (PR #251) merged at `1a23382cd5b3dc09cdf4e3fd81831e4663ee0342`. Exact-head workflow run `46580856249` completed successfully: six JVM shards, aggregate JVM evidence, disposable Android instrumentation, debug APK, source/vision audit and APK promotion all passed.
 - Arabic TTS provider routing is present on main at `b9d804a309aee7dff994d5c757b035337ac29137`. The historical PR #252 metadata has been inconsistent with the main-branch commit; rely on the source commit, not a claim that the PR metadata is closed.
 - PR #253's original voice-diagnostics branch passed CI but was based on the older main. A rebased replacement is PR #254, head `634eae88e35696fae8b06658c6a527da8896cb63`; workflow `46645848707` was still running at the time of this record.
-- PR #255 adds an immediate Builder-queue wake after explicit ChatGPT background consent and successful reconnection when consent remains enabled. Head `c54b85461af118f5951699fd2064fe32751780de`; workflow `46646239469` was queued at the time of this record.
+- PR #255 adds an immediate Builder-queue wake after explicit ChatGPT background consent and successful reconnection when consent remains enabled. Its branch also carries this progress record; current head and exact-head CI are rechecked from GitHub on each run.
+- PR #256 adds live isolated-inference availability checks to the anchor, bootstrap, Builder and inspection paths. It prevents a cached main-process handle from being mistaken for a usable model after the inference service dies. Current head and exact-head CI are rechecked from GitHub on each run.
 - Main validation after PR #251: workflow `46645945681` was running at the time of this record.
 
 ## Fresh phone evidence
@@ -27,7 +28,7 @@ The owner's intended authority transition is also explicit: the owner supplies o
 The Friday direct bridge and MCP server both reported ready; tunnel transport was connected. The live snapshot was fresh (approximately 12 seconds old) and reported:
 
 - Installed app: `1.0.892`, source revision `a987530245215e2122ff894cfe752ff955fca8b3`.
-- Model runtime: unavailable.
+- Legacy `model_runtime` field: unavailable, but this value was derived from the active HTTP provider health flow, not the process-isolated resident llama.cpp backend. It is **not authoritative evidence** that the in-app resident model is absent.
 - Voice runtime and speech recognition: unknown in the installed app's older diagnostic schema.
 - Available memory: 2,009,792,512 bytes; available storage: 16,929,955,840 bytes.
 - 99 recorded failures; process-exit counts included 49 low-memory exits, 11 crashes, one native crash, one excessive-resource exit and 12 package-update exits.
@@ -39,7 +40,7 @@ This is a point-in-time snapshot, not proof of the phone's current model-install
 
 1. **Continuity:** identity-adjacent persona and relationship trust proposals now pass through the shared continuity law. SLOW identity evidence is persisted across process restart; ordinary per-turn claims remain ephemeral. This is an important developmental foundation, not proof yet that experience changes later cognition in replay-blocked, held-out situations.
 2. **Voice:** Arabic TTS default routing now selects the Arabic-capable provider rather than inheriting the English Piper default. Real Egyptian Arabic quality, ASR quality, turn-taking, interruption and owner listening evaluation remain unproven. The new diagnostics work exposes actual supervisor/recognizer readiness without exporting transcripts or audio.
-3. **Local inference:** no usable resident model is currently proven loaded on the phone. The Android code has an in-app llama.cpp JNI route and a resource-admitted bootstrap ladder, but source presence is not runtime proof. Live model status is unavailable.
+3. **Local inference:** the phone snapshot does not yet provide an authoritative resident-model result. The current status projection consults the active HTTP provider rather than the isolated `:inference` backend. PR #256 adds a live backend-availability check, repairs stale cached-handle readiness across service death, and corrects the snapshot source. The Android code has an in-app llama.cpp JNI route and a resource-admitted bootstrap ladder, but source presence is not runtime proof.
 4. **Builder throughput:** the current objective worker has a six-hour periodic reconciliation cadence, plus event-triggered runs after GitHub credential save and resident-model readiness. The ChatGPT background-consent switch previously failed to wake the queue; PR #255 repairs that event gap. The current Builder can decompose tasks and create isolated candidate PRs under strict gates, but Objective 1 is not complete until Friday proves an app-managed, no-Termux, restart-durable development cycle.
 5. **External intelligence:** background ChatGPT use remains explicitly owner-consented; GitHub repository write credentials are separate. No consent is enabled automatically and no private phone content is sent to the Builder.
 
