@@ -71,6 +71,7 @@ internal object FridayEngineeringUiOperator {
                     "ui_sensitive_text_blocked"
                 }
                 require(before.optInt("focused_editable_count") > 0) { "ui_no_focused_editable_field" }
+                require(before.optInt("focused_password_count") == 0) { "ui_password_field_blocked" }
                 require(expectedInputLength == text.length) { "ui_input_length_postcondition_required" }
                 PhoneControlCommand.TypeText(text)
             }
@@ -109,13 +110,22 @@ internal object FridayEngineeringUiOperator {
 
         val deadline = System.currentTimeMillis() + timeoutMs
         var after = snapshot(context)
-        while (!postconditionMatches(action, after, before, expectedLabel, expectedResourceId, expectedInputLength) &&
-            System.currentTimeMillis() < deadline
-        ) {
+        var inputMatches = if (action == "type_text") withContext(Dispatchers.Main.immediate) {
+            FridayAccessibilityService.focusedEditableTextMatches(packageName, text)
+        } else false
+        fun postconditionSatisfied(): Boolean =
+            if (action == "type_text") inputMatches
+            else postconditionMatches(action, after, before, expectedLabel, expectedResourceId, expectedInputLength)
+        while (!postconditionSatisfied() && System.currentTimeMillis() < deadline) {
             delay(POLL_INTERVAL_MS)
             after = snapshot(context)
+            if (action == "type_text") {
+                inputMatches = withContext(Dispatchers.Main.immediate) {
+                    FridayAccessibilityService.focusedEditableTextMatches(packageName, text)
+                }
+            }
         }
-        val verified = postconditionMatches(action, after, before, expectedLabel, expectedResourceId, expectedInputLength)
+        val verified = postconditionSatisfied()
         return JSONObject()
             .put("verified", verified)
             .put("action", action)
@@ -152,9 +162,7 @@ internal object FridayEngineeringUiOperator {
                 !existedBefore && existsAfter &&
                     after.optString("tree_sha256") != before.optString("tree_sha256")
             }
-            "type_text" ->
-                after.optInt("focused_editable_text_length", -1) == expectedInputLength &&
-                    before.optInt("focused_editable_text_length", -1) != expectedInputLength
+            "type_text" -> false // The caller must use the local exact-text comparison, never a length-only proxy.
             "scroll_forward", "scroll_backward" ->
                 after.optString("tree_sha256") != before.optString("tree_sha256")
             else -> false
