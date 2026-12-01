@@ -51,6 +51,7 @@ class CloudRouterModelProvider(
         val result = withContext(Dispatchers.IO) {
             router.submit(CloudReasoningRequest(prompt = prompt))
         }
+        recordHealth(result)
         return result.toGenerateResult()
     }
 
