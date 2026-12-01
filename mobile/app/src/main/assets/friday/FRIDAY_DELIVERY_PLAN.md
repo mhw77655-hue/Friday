@@ -1008,3 +1008,91 @@ Before any future agent/session interprets, prioritizes, edits or reports progre
 https://app.notion.com/p/429133f3c0b581a2b50cffbc6757b425?pvs=204
 
 Read both together whenever asked to read the objectives plan, continue objectives or resume Friday engineering. The delivery plan is the canonical implementation/backlog structure; the companion log is the canonical rationale, decision history and architectural context. Reconcile them rather than creating a competing roadmap. Preserve the distinction between proposed, implemented, merged, built, published, installed and physically verified. If they conflict, surface and resolve the conflict explicitly. Update both records or add a dated cross-reference when material decisions change. This is a required read protocol, not evidence that proposals in the log have been implemented.
+
+
+## 23. Oracle-first engineering, independent judgement and persistent experimentation — 2026-12-01
+
+This section incorporates the owner's subsequent architecture review into the existing Objectives A, D, F and G. It refines the delivery method; it does not create a second roadmap, a fixed cognitive architecture or a claim that these mechanisms already exist.
+
+### 23.1 Objective is a signed, falsifiable contract
+
+Represent each engineering objective as a versioned, signed contract containing at minimum:
+- immutable probe/test bundle digest;
+- target scope and exact source/artifact/device identity;
+- execution, time and resource budget;
+- maximum permitted risk and required authorization;
+- required capabilities and their manifest versions;
+- known-bad reference and known-good reference (or independently specified fixture for a genuinely new feature);
+- expected evidence schema, verifier identity and rollback/promotion policy.
+
+The natural-language outcome remains the owner's direction and explanatory context. The signed contract makes the acceptance claim executable and auditable; it must not narrow Friday's broader identity or development into a closed set of tests.
+
+### 23.2 Probe admission and immutability
+
+Before an engineering attempt, admit a probe only when:
+1. it runs RED against the known-bad/current defective reference;
+2. it runs GREEN against the known-good reference or independent fixture;
+3. repeated runs establish a recorded flake rate and stable preconditions;
+4. a negative-control/mutation check demonstrates that a meaningful regression is detected rather than allowing vacuous green;
+5. its scope, budgets, required capabilities and risk are explicit.
+
+Freeze the admitted probe and verifier for the duration of an attempt. Engineers may submit implementation patches and evidence, but cannot weaken, replace or edit the certification probe during that attempt. A probe that has never demonstrated failure is not evidence of defect detection.
+
+For historical defects, preserve the exact buggy build/source and the known fix commit. For new features without a historical known-good build, define the independent reference behavior before implementation.
+
+### 23.3 Independent judge and promotion
+
+The judge and its trusted probe bundle must be outside the proposing engineer's write scope. A separate code path in the same writable workspace is not sufficient independence.
+
+Use a separate protected execution identity/failure domain where practical: initially the Stable application slot or an independently controlled tablet/host can judge a Candidate slot. A/B package flavors provide operational separation, not complete security isolation; shared signing identity, shared permissions, shared storage brokers and OS-level authority must be accounted for. Keep judge keys, immutable probes and promotion authority inaccessible to Candidate and proposer workspaces.
+
+The judge verifies exact candidate identity, runs the frozen probe, validates the evidence chain and emits a signed verdict. Passing permits human review; it does not itself authorize merge, signing, release or installation. Promotion remains one explicit owner approval bound to the exact candidate digest and evidence pack.
+
+### 23.4 Capability gaps become work; workers remain necessary
+
+When an admitted probe returns a structured `CAPABILITY_MISSING{needed}` result, create a capability-acquisition objective linked to the originating objective and probe. Derive required capabilities from the probe contract and declared reads/writes; retain explicit ordering dependencies for effects that cannot be inferred from data access alone.
+
+Oracle-first removes trust in the executor's correctness claims, not the need for execution infrastructure. Keep durable scheduling, exclusive leases, heartbeats, checkpoints, idempotency, cancellation, resource arbitration and bounded retries. Engineers (ChatGPT, Claude, Gemini, local models, scheduled jobs or future workers) are interchangeable patch proposers. The judge owns the verdict; the worker owns only its attempted work.
+
+### 23.5 A/B slots, history benchmark and night shift
+
+- **A/B slots:** build Stable and Candidate flavors from a common source revision with distinct application IDs. Stable remains the independent controller while Candidate is installed and tested. Verify separate Shizuku/Accessibility authorization, package filtering, signer/dex/assets digests, versioned state transfer and handoff on the actual ROM. Never claim uninterrupted rollback or security isolation before probing it.
+- **Historical repair benchmark:** use retained release APKs and exact pre-fix source revisions as a private benchmark. Rebuild historical revisions under the Candidate flavor where package coexistence is needed. Hide the known fix from the proposer; score pass@k, defect class, regression rate, time and resource cost. Use results to route future work empirically, not to infer general competence from one planted bug.
+- **Night shift:** run small checkpointed units when charging, idle and thermally safe. Prioritize deterministic probes, historical replay, regression bisection and resource measurements. WorkManager is persistent scheduling, not an unlimited daemon; every unit must tolerate deferral, process death and quota limits. External intelligence is consulted asynchronously when available; the phone records results locally meanwhile.
+
+### 23.6 Canonical hash-chained evidence ledger
+
+Use one append-only, canonical event ledger as the state/evidence interface for MCP, GitHub mailbox and local transport. Events include observations, hypotheses, actions, task leases, checkpoints, probe versions, verdicts, approvals, candidate identities, activation and recovery. State is reconstructed by replay/fold.
+
+Each entry uses canonical serialization, sequence number, previous-entry hash, event hash and an authenticated device/host signature where supported. Anchor checkpoints outside the writer's failure domain. A hash chain is tamper-evident, not by itself tamper-proof; signing, access control, external anchoring and independent verification remain required. The same ledger powers the flight recorder and replayable CI fixtures.
+
+### 23.7 Total, bounded Procedures instead of arbitrary downloaded logic
+
+Hot-update data/configuration first. For executable workflows, define a finite declarative Procedure language:
+- no recursion or unbounded loops;
+- statically bounded step count, wall-clock budget, memory and input sizes;
+- no ambient filesystem, network or process access;
+- all I/O and side effects only through declared manifest capabilities;
+- each capability has its own timeout, cancellation, idempotency and risk contract;
+- static risk is the maximum/composition of reachable capability risks, with explicit handling of cumulative effects.
+
+This makes termination and pre-activation risk analysis tractable. Arbitrary DEX/general-purpose code loading remains out of scope for this path. Native code, manifest, permissions and unsupported runtime changes use the signed Android package update channel.
+
+### 23.8 Evidence pack and golden campaign
+
+A judge-signed evidence pack contains objective/probe digest, known-bad and known-good admission results, exact source and artifact digests, build provenance, proposer identity, action/observation trace, device/emulator identity, before/after results, flake measurements, judge identity/signature and rollback plan.
+
+A planted defect is only a smoke test. Validate the loop against a curated set of historical defects across multiple defect classes and repeat runs. The benchmark must detect attempts to weaken tests, alter the probe, spoof candidate identity or report a pass without executing the required target.
+
+### 23.9 Current verified handoff and next dependency
+
+- PR #264 is merged into `main` at `05de23aa2b7f869c560a870ad64606a1de2b551f`; it adds `builder.status` and `builder.kick` to the Go bridge's closed typed-operation allowlist.
+- Signed release `friday-v1.0.897` is published from that merge commit. Release publication is verified; installation on the handset is not.
+- A fresh direct phone snapshot still reports Friday `1.0.892`, version code `1892`, source `a987530245215e2122ff894cfe752ff955fca8b3`, Android API 34, Shizuku/network/battery/microphone permission ready, model unavailable, voice/speech unknown, 99 classified failures (49 LOW_MEMORY, 11 CRASH, 1 NATIVE_CRASH, 1 EXCESSIVE_RESOURCE, 12 PACKAGE_UPDATED, 12 USER_REQUESTED, 3 OTHER) and approximately 2.16 GiB available memory. This is a point-in-time snapshot, not a diagnosis of the low-memory exits.
+- The direct Friday bridge is ready and its tunnel connected; the separate Live Inspection status currently reports disconnected while the direct bridge snapshot succeeds. Treat these as separate service health signals.
+- The ChatGPT Friday connector still exposes four top-level functions. A read-only typed command attempt through the current installed phone returned `engineering operation is not allowlisted`; therefore do not claim that the merged #264 Builder operations are usable on the installed handset yet.
+- PR #263 carries Sections 21 and 22 on a branch based on the pre-#264 mainline. Its two plan copies are byte-identical on that branch. Its exact-head build was still in progress at the latest check; it is not merge- or CI-verified until that run completes and the latest mainline is reconciled.
+
+**Immediate next move:** reconcile PR #263 with current `main`, retain Sections 21–23 and the mandatory Notion conversation-log link, keep the two plan copies byte-identical, rerun exact-head CI, then use the approved update path to install release 1.0.897 and verify the physical phone's package/version/source/signer plus `builder.status`. Do not start A/B slots or claim the new operator is ready before this release and phone gate is passed.
+
+This status subsection supersedes older December 1 snapshots in Sections 20 and 21 where they conflict. Historical evidence remains preserved as history.
