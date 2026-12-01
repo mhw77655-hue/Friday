@@ -71,6 +71,7 @@ class CloudRouterModelProvider(
                 }
             }
         }
+        recordHealth(result)
         if (result.succeeded) {
             val usage = result.toTokenUsage()
             if (usage != null) lastUsage.set(usage)
