@@ -81,7 +81,9 @@ class ModelManager(
     private val autoSweep: Boolean = true,
     // NAE learns from real model-load outcomes; this callback stores aggregate
     // evidence only and cannot influence the current load's result.
-    private val workloadOutcomeRecorder: ((String, Boolean, Long, Long) -> Unit)? = null
+    private val workloadOutcomeRecorder: ((String, Boolean, Long, Long) -> Unit)? = null,
+    /** Optional authenticated cloud conversation provider; absent means CLOUD is unavailable. */
+    private val cloudAdapter: ModelProvider? = null
 ) {
     // One down-episode, one entry: the flag is what makes "not one per retry"
     // true by construction rather than a property of the surface's dedupe.
@@ -99,10 +101,8 @@ class ModelManager(
         ModelProviderType.OLLAMA to ollamaAdapter,
         ModelProviderType.REMOTE_FRIDAY to remoteFridayAdapter,
         ModelProviderType.HEURISTIC to heuristicAdapter,
-        // CLOUD is intentionally absent until a real authenticated cloud adapter
-        // is implemented. Mapping it to the heuristic adapter made Cloud Assisted
-        // appear configured/healthy while silently running local fallback logic.
         ModelProviderType.NONE to heuristicAdapter
+    ) + (cloudAdapter?.let { mapOf(ModelProviderType.CLOUD to it) } ?: emptyMap())
     )
 
     // All model loading/unloading in the app flows through this one backend.
@@ -124,17 +124,21 @@ class ModelManager(
 
     // Available provider profiles for the Model Manager UI
     private val _availableProviders = MutableStateFlow<List<ModelProvider>>(
-        listOf(llamaCppAdapter, ollamaAdapter, remoteFridayAdapter, heuristicAdapter)
+        listOfNotNull(llamaCppAdapter, ollamaAdapter, remoteFridayAdapter, cloudAdapter, heuristicAdapter)
     )
     val availableProviders = _availableProviders.asStateFlow()
 
     // Active provider state
-    private val _activeProvider = MutableStateFlow<ModelProvider>(heuristicAdapter)
+    private val _activeProvider = MutableStateFlow<ModelProvider>(cloudAdapter ?: heuristicAdapter)
     val activeProvider = _activeProvider.asStateFlow()
 
     // Health aggregation
     private val _providerHealth = MutableStateFlow<ProviderHealth>(ProviderHealth(
-        isHealthy = false, latencyMs = -1, modelLoaded = false, currentModel = null
+        isHealthy = cloudAdapter != null,
+        latencyMs = -1,
+        modelLoaded = cloudAdapter != null,
+        currentModel = if (cloudAdapter != null) "cloud-router (connectivity pending)" else null,
+        error = if (cloudAdapter != null) "Cloud credentials are configured; connectivity is checked on the first request." else null
     ))
     val providerHealth = _providerHealth.asStateFlow()
 
@@ -171,10 +175,8 @@ class ModelManager(
             }
             ModelProviderType.HEURISTIC -> heuristicAdapter
             ModelProviderType.NONE -> heuristicAdapter
-            ModelProviderType.CLOUD -> return Result.failure(
-                UnsupportedOperationException(
-                    "Cloud provider is not implemented. Friday remains on the existing provider; no cloud connection was made."
-                )
+            ModelProviderType.CLOUD -> cloudAdapter ?: return Result.failure(
+                UnsupportedOperationException("No authenticated cloud conversation provider is configured.")
             )
         }
 
@@ -207,6 +209,7 @@ class ModelManager(
             ModelProviderType.LLAMA_CPP -> llamaCppAdapter.configure(defaultModelSource(type), config)
             ModelProviderType.OLLAMA -> ollamaAdapter.configure(defaultModelSource(type), config)
             ModelProviderType.REMOTE_FRIDAY -> remoteFridayAdapter.configure(defaultModelSource(type), config)
+            ModelProviderType.CLOUD -> if (cloudAdapter == null) return Result.failure(IllegalArgumentException("No cloud provider is configured"))
             else -> return Result.failure(IllegalArgumentException("Provider $type is not configurable"))
         }
         Result.success(Unit)
@@ -217,9 +220,9 @@ class ModelManager(
     /** Load a model on the given provider (Model Manager UI). */
     suspend fun loadModel(type: ModelProviderType, modelId: String): Result<Unit> {
         if (type == ModelProviderType.CLOUD) {
-            return Result.failure(
-                UnsupportedOperationException("Cloud model loading is unavailable until a real cloud provider is configured.")
-            )
+            val provider = cloudAdapter ?: return Result.failure(UnsupportedOperationException("No cloud provider is configured."))
+            val loaded = provider.load(LoadRequest(modelId))
+            return if (loaded.success) Result.success(Unit) else Result.failure(IllegalStateException(loaded.error ?: "Cloud provider is unavailable."))
         }
         if (type == ModelProviderType.HEURISTIC || type == ModelProviderType.NONE) {
             return Result.success(Unit) // the explicit local heuristic fallback has no model artifact
@@ -235,9 +238,8 @@ class ModelManager(
     /** Unload a model from the given provider (Model Manager UI). */
     suspend fun unloadModel(type: ModelProviderType): Result<Unit> {
         if (type == ModelProviderType.CLOUD) {
-            return Result.failure(
-                UnsupportedOperationException("No cloud provider is active, so there is no cloud model to unload.")
-            )
+            return if (cloudAdapter != null) Result.success(Unit)
+            else Result.failure(UnsupportedOperationException("No cloud provider is configured."))
         }
         // The manager now owns idle-unload: release starts the per-tier
         // cooldown and the sweep unloads from memory. Nothing to unload for
@@ -750,8 +752,9 @@ class ModelManager(
         attempt: Int,
         pinnedHandle: PinnedHandle? = null
     ) {
+        val providerLabel = if (_activeProvider.value.providerType == ModelProviderType.CLOUD) "cloud" else "local"
         _status.value =
-            if (attempt == 0) "sending (local)" else "retrying local (attempt ${attempt + 1})"
+            if (attempt == 0) "sending ($providerLabel)" else "retrying $providerLabel (attempt ${attempt + 1})"
         try {
             val result = if (pinnedHandle != null) {
                 val content = modelBackend.generate(pinnedHandle.handle, message)
@@ -770,15 +773,17 @@ class ModelManager(
             }
             val content = result.content
             if (content.isNotBlank() && result.finishReason != FinishReason.ERROR) {
-                _status.value = "ok (local)"
+                _status.value = "ok ($providerLabel)"
                 _lastReply.value = content
             } else {
                 if (attempt < MAX_RETRIES) {
                     delay(RETRY_DELAYS_MS.getOrElse(attempt) { RETRY_DELAYS_MS.last() })
                     attemptSend(message, attempt + 1, pinnedHandle)
                 } else {
-                    _status.value = "local brain unreachable after ${attempt + 1} attempts"
-                    _lastReply.value = MODEL_SERVER_UNREACHABLE_REPLY
+                    _status.value = "$providerLabel brain unreachable after ${attempt + 1} attempts"
+                    _lastReply.value = if (providerLabel == "cloud") {
+                        "My configured cloud intelligence providers are unavailable. I couldn't generate an answer; your conversation remains here, and you can retry when a provider is reachable."
+                    } else MODEL_SERVER_UNREACHABLE_REPLY
                 }
             }
         } catch (e: Exception) {
@@ -787,8 +792,10 @@ class ModelManager(
                 attemptSend(message, attempt + 1, pinnedHandle)
             } else {
                 _status.value =
-                    "local brain unreachable after ${attempt + 1} attempts (${e.message})"
-                _lastReply.value = MODEL_SERVER_UNREACHABLE_REPLY
+                    "$providerLabel brain unreachable after ${attempt + 1} attempts (${e.message})"
+                _lastReply.value = if (providerLabel == "cloud") {
+                    "My configured cloud intelligence providers are unavailable. I couldn't generate an answer; your conversation remains here, and you can retry when a provider is reachable."
+                } else MODEL_SERVER_UNREACHABLE_REPLY
             }
         }
     }
