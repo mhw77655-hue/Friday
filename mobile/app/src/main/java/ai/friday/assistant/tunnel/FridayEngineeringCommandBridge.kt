@@ -443,22 +443,56 @@ internal object FridayEngineeringCommandBridge {
         null, JSONObject.NULL -> "null"
         is JSONObject -> value.keys().asSequence().toList().sorted().joinToString(
             prefix = "{", postfix = "}", separator = ","
-        ) { key -> "${JSONObject.quote(key)}:${canonicalJson(value.get(key))}" }
+        ) { key ->
+            require(key.all { it.code <= 0x7f }) { "command_object_keys_must_be_ascii" }
+            "${quoteGoJsonString(key)}:${canonicalJson(value.get(key))}"
+        }
         is JSONArray -> (0 until value.length()).joinToString(
             prefix = "[", postfix = "]", separator = ","
         ) { index -> canonicalJson(value.get(index)) }
-        is String -> JSONObject.quote(value)
+        is String -> quoteGoJsonString(value)
         is Boolean -> value.toString()
         is Number -> {
             val number = value.toString()
             require(number.matches(Regex("-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?"))) {
                 "command_argument_number_invalid"
             }
-            java.math.BigDecimal(number).stripTrailingZeros().toPlainString().let {
-                if (it == "-0") "0" else it
+            val integer = java.math.BigDecimal(number).stripTrailingZeros()
+            require(integer.scale() <= 0 && integer.abs() <= java.math.BigDecimal("9007199254740991")) {
+                "command_argument_number_invalid"
             }
+            if (integer.compareTo(java.math.BigDecimal.ZERO) == 0) "0" else integer.toPlainString()
         }
         else -> throw IllegalArgumentException("command_argument_type_invalid")
+    }
+
+    // Mirrors Go encoding/json with SetEscapeHTML(false).
+    private fun quoteGoJsonString(value: String): String = buildString {
+        append('"')
+        var index = 0
+        while (index < value.length) {
+            val ch = value[index]
+            when (ch) {
+                '"' -> append("\\\"")
+                '\\' -> append("\\\\")
+                '\b' -> append("\\b")
+                '\u000C' -> append("\\f")
+                '\n' -> append("\\n")
+                '\r' -> append("\\r")
+                '\t' -> append("\\t")
+                else -> when {
+                    ch.code < 0x20 || ch == '\u2028' || ch == '\u2029' -> append("\\u%04x".format(ch.code))
+                    ch.isHighSurrogate() -> {
+                        require(index + 1 < value.length && value[index + 1].isLowSurrogate()) { "command_string_unicode_invalid" }
+                        append(ch); index++; append(value[index])
+                    }
+                    ch.isLowSurrogate() -> throw IllegalArgumentException("command_string_unicode_invalid")
+                    else -> append(ch)
+                }
+            }
+            index++
+        }
+        append('"')
     }
 
     private fun sha256Hex(bytes: ByteArray): String =
