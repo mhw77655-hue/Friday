@@ -1134,3 +1134,12 @@ This is the implementation record for the first vertical slice of Sections 21–
 2. Review the full source diff and verify the fixed four-tool connector route against the actual connected bridge when it is available.
 3. Reconnect and inspect the handset before installation; record exact installed package/version/source/signer and test the new operations against the live app.
 4. Only after those checks, merge and publish a source-matched signed APK. The owner decides when to install; do not conflate a successful build or release with physical acceptance.
+
+
+## 25. Typed bridge merge and crash-log diagnosis — 2026-12-01
+
+PR #265 was merged to main as commit 5f98869e7d5b437e1f21bb225a9ca26ab8a1516e after the exact-head GitHub Actions checks completed successfully: six JVM shards, aggregate evidence, Android debug APK, disposable Android instrumentation (including the real isolated inference-process SIGKILL/exit-history test), whole-repository source audit, and ARM64 native tunnel build. The PR head check suite reported 14 completed checks: 13 successful and the failure-report job skipped. This is CI acceptance of the merged source, not physical handset acceptance.
+
+The owner's Shizuku log 20261201-200707-Friday.log identifies the immediate startup crash path: WorkManager's FridayUpdateWorker (notification ID 74021) starts SystemForegroundService with foreground notification type 0, which Android rejects for target SDK 36. The source at release 1.0.897/1.0.898 already constructs ForegroundInfo with FOREGROUND_SERVICE_TYPE_DATA_SYNC on Android 14+, and the merged main source retains that correction. The log is consistent with an older installed APK predating that corrected source; the exact installed version cannot be proven from this log alone. Do not claim that the new APK has been built or that the handset is repaired until signed-release CI completes and the owner installs/accepts it.
+
+The direct bridge and Live Inspection remain disconnected. Physical-phone invocation, process-exit query, crash-free restart and end-to-end command acceptance therefore remain unverified. The first merged connection slice is now in main; subsequent work is release build verification followed by live device acceptance, then the deferred screenshot evidence, runtime capability self-tests, probe/judge, A/B slots and autonomous execution stages.
