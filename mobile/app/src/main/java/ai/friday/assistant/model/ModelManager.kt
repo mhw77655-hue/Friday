@@ -488,7 +488,7 @@ class ModelManager(
      */
     fun isTierAvailable(tier: ModelTier): Boolean {
         val handle = synchronized(lifecycleLock) { cachedByTier[tier] } ?: return false
-        return modelBackend.isAvailable(handle)
+        return modelBackend.isLoaded(handle) && modelBackend.isAvailable(handle)
     }
 
     /**
