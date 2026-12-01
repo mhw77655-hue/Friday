@@ -305,7 +305,8 @@ func buildCapabilityManifest(sourceRevision string) (map[string]any, string, err
 		"manifest_version": core.ManifestVersion,
 		"source_revision": strings.ToLower(sourceRevision),
 		"manifest_hash": hash,
-		"self_test_status": "PASS",
+		"schema_self_test_status": "PASS",
+		"runtime_self_test_status": "NOT_RUN",
 		"capabilities": core.Capabilities,
 	}
 	encoded, err := json.Marshal(payload)
