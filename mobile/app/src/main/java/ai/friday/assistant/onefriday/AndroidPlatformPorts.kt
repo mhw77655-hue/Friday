@@ -186,6 +186,11 @@ class AndroidPlatformPorts(
 
     override fun hasLanguageModel(modelManager: ai.friday.assistant.model.ModelManager): Boolean {
         val provider = modelManager.activeProvider.value
+        if (provider.providerType == ai.friday.assistant.env.ModelProviderType.CLOUD) {
+            // Configuration is enough to attempt a foreground request; connectivity
+            // is established by that request and reported separately as health.
+            return (provider as? ai.friday.assistant.cloud.CloudRouterModelProvider)?.isConfigured == true
+        }
         val health = modelManager.providerHealth.value
         return provider.providerType != ai.friday.assistant.env.ModelProviderType.HEURISTIC &&
             health.isHealthy && health.modelLoaded
