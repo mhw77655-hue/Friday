@@ -30,7 +30,9 @@ sealed class CloudResult {
     data class Failure(
         val providerId: String,
         val reason: String,
-        val rateLimited: Boolean
+        val rateLimited: Boolean,
+        /** False when switching providers would violate the caller's cost/consent policy. */
+        val fallbackAllowed: Boolean = true
     ) : CloudResult()
 }
 
