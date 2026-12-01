@@ -929,7 +929,7 @@ This entry supersedes the earlier December 1 handoff proposed in PR #250. It dis
 
 - The old `objective1-builder-mainline` candidate branch is 86 commits ahead and 948 behind current main. It contains divergent implementations and an anonymous OVHcloud guest route, which is not an accepted dependency for this OpenAI-first objective. Do not merge it wholesale; selectively reimplement only reviewed, provider-neutral ideas.
 - The canonical graph still has no implemented Fabricator organ. The current objective worker/candidate executor is not yet proof of Friday-owned autonomous development.
-- PR #260 integrates consent-triggered Builder wake, Builder readiness/status and a constrained queue trigger, live isolated-model availability and bootstrap diagnostics, and voice readiness diagnostics. It does not install a model, enable consent, create a GitHub credential, or claim the Fabricator is complete.
+- PR #260 integrates consent-triggered Builder wake, Builder readiness/status and a constrained queue trigger, live isolated-model availability and bootstrap diagnostics, voice readiness diagnostics, updater notification cleanup, and OpenAI-only independent review. It does not install a model, enable consent, create a GitHub credential, or claim the Fabricator is complete.
 
 ### Next gates
 
