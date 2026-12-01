@@ -38,6 +38,8 @@ class CloudRouterModelProvider(
     override val config: ProviderConfig = ProviderConfig.Default
 
     private val lastUsage = AtomicReference(TokenUsage(0, 0, 0))
+    // Configuration is not connectivity: health remains unverified until a real request succeeds.
+    private val lastHealth = AtomicReference<ProviderHealth?>(null)
 
     val isConfigured: Boolean
         get() = router.poolMembers().isNotEmpty()
