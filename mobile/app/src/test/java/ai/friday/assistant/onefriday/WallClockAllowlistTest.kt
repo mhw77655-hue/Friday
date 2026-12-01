@@ -185,7 +185,6 @@ class WallClockAllowlistTest {
         put("humancore/HumanCore.kt", 3)
 
         // ── identity ──────────────────────────────────────────────────────────
-        put("identity/PersonaTuner.kt", 1)
         put("identity/WorldModelService.kt", 1)
         put("identity/owner/PlatformBiometricPromptResultMapper.kt", 1)
 
@@ -286,7 +285,6 @@ class WallClockAllowlistTest {
         put("failure/RecoveryController.kt", "two System.nanoTime reads measure a monotonic deadline and remaining verification time; they are elapsed-time controls, not wall-clock timestamps")
         put("humancore/HumanCore.kt", "injected clock default, session-end instant default and the legacy session-gap observation")
 
-        put("identity/PersonaTuner.kt", "durable adjustment record timestamp")
         put("identity/WorldModelService.kt", "constructor fallback for isolated callers; the composition root injects the shared platform clock")
         put("identity/owner/PlatformBiometricPromptResultMapper.kt", "biometric result timestamp on a device-only mapper")
 
