@@ -820,7 +820,8 @@ func runTunnel(
 			"schema": "friday-capability-manifest-v1",
 			"source_revision": sourceRevision,
 			"manifest_hash": hash,
-			"self_test_status": "PASS",
+			"schema_self_test_status": "PASS",
+			"runtime_self_test_status": "NOT_RUN",
 		}, nil
 	})
 
