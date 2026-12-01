@@ -18,7 +18,9 @@ package ai.friday.assistant.cloud
  * failure when the whole pool is exhausted).
  */
 class CloudModelRouter(
-    providers: List<CloudProvider>
+    providers: List<CloudProvider>,
+    /** Optional deterministic primary provider; remaining members are failover only. */
+    private val preferredProviderId: String? = null
 ) {
 
     private val pool: List<CloudProvider> = providers.toList()
@@ -57,16 +59,19 @@ class CloudModelRouter(
             )
         }
 
-        // Advance once per request, including requests where every provider
-        // fails. Otherwise an exhausted pool retries the same first member on
-        // every subsequent request and never changes its starting point.
-        val startCursor = rotationCursor
-        rotationCursor = (rotationCursor + 1) % pool.size
-
-        // Rotate through the pool round-robin, starting at the current cursor,
-        // mirroring ralph.sh's (i-1) % POOL_SIZE walk.
-        val order = (0 until pool.size).map { rotationIndex ->
-            pool[(startCursor + rotationIndex) % pool.size]
+        val preferred = preferredProviderId?.let { id -> pool.firstOrNull { it.id == id } }
+        val order = if (preferred != null) {
+            // Keep the chosen provider primary on every turn. Other providers
+            // are fallback candidates only when the primary explicitly permits it.
+            listOf(preferred) + pool.filterNot { it.id == preferred.id }
+        } else {
+            // Advance once per request, including exhausted requests, so the
+            // next automatic route does not always start with the same member.
+            val startCursor = rotationCursor
+            rotationCursor = (rotationCursor + 1) % pool.size
+            (0 until pool.size).map { rotationIndex ->
+                pool[(startCursor + rotationIndex) % pool.size]
+            }
         }
 
         for (provider in order) {
@@ -92,6 +97,7 @@ class CloudModelRouter(
                 }
                 is CloudResult.Failure -> {
                     failures.add(result)
+                    if (!result.fallbackAllowed) return PoolResult(null, null, failures)
                 }
             }
         }
