@@ -81,6 +81,17 @@ class CurrentActionDiscriminatorTest {
     }
 
     @Test
+    fun `cloud generation follows the same presence state transitions`() {
+        val d = CurrentActionDiscriminator()
+        d.onUserSubmitted()
+        d.onBridgeStatus("sending (cloud)")
+        assertEquals(CurrentAction.GENERATING, d.current)
+        d.onBridgeStatus("ok (cloud)")
+        d.onFirstSegmentReady()
+        assertEquals(CurrentAction.DONE, d.current)
+    }
+
+    @Test
     fun `done plus utterance completed returns to idle`() {
         val d = CurrentActionDiscriminator()
         d.onUserSubmitted()
@@ -147,6 +158,8 @@ class CurrentActionDiscriminatorTest {
         assertEquals(BridgePhase.SENDING, BridgeStatusClassifier.classify("sending (local)"))
         assertEquals(BridgePhase.SENDING, BridgeStatusClassifier.classify("retrying local (attempt 2)"))
         assertEquals(BridgePhase.OK, BridgeStatusClassifier.classify("ok (local)"))
+        assertEquals(BridgePhase.SENDING, BridgeStatusClassifier.classify("sending (cloud)"))
+        assertEquals(BridgePhase.OK, BridgeStatusClassifier.classify("ok (cloud)"))
         assertEquals(BridgePhase.ERROR, BridgeStatusClassifier.classify("failed to build local request"))
         assertEquals(BridgePhase.ERROR, BridgeStatusClassifier.classify("local brain unreachable after 3 attempts"))
         assertEquals(BridgePhase.ERROR, BridgeStatusClassifier.classify("parse failed: boom"))
