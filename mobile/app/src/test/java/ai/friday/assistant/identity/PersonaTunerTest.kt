@@ -172,6 +172,27 @@ class PersonaTunerTest {
     }
 
     @Test
+    fun `Egyptian Arabic dialect preference passes the production continuity gate with repeated evidence`() {
+        val g = graph()
+        val w = world(g)
+        val workspace = InMemoryWorkspace()
+        val log = FileChangeLog(temp.newFolder("arabic-continuity").resolve("change_log.jsonl"))
+        var now = 5_000L
+        val law = ContinuityLaw(workspace, log, now = { now })
+        val gated = PersonaTuner(w, continuityLaw = law, nowMs = { now })
+
+        assertNull(gated.ingest("اتكلم بالمصري"))
+        assertNull(gated.currentValue("dialect"))
+        now += 1_000L
+        val accepted = gated.ingest("اتكلم بالمصري")
+
+        assertNotNull(accepted)
+        assertEquals("egyptian_arabic", gated.currentValue("dialect"))
+        assertEquals("egyptian_arabic", law.valueOf("persona:dialect"))
+        assertEquals(1L, log.count())
+    }
+
+    @Test
     fun `ambient Egyptian Arabic warmth does not silently mutate persona`() {
         val g = graph()
         val t = tuner(world(g))
