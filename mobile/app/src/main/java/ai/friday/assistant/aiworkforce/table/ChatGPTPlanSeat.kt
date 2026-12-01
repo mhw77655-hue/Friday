@@ -95,7 +95,13 @@ class ChatGPTPlanSeat(
                 if (data.isBlank() || data == "[DONE]") continue
                 val event = runCatching { JSONObject(data) }.getOrNull() ?: continue
                 when (event.optString("type")) {
-                    "response.output_text.delta" -> output.append(event.optString("delta"))
+                    "response.output_text.delta" -> {
+                        val delta = event.optString("delta")
+                        if (delta.isNotEmpty()) {
+                            output.append(delta)
+                            onDelta(delta)
+                        }
+                    }
                     "response.completed" -> { completed = true; break }
                     "response.failed" -> {
                         failure = event.optJSONObject("response")?.optJSONObject("error")?.optString("message")
@@ -121,7 +127,8 @@ class ChatGPTPlanSeat(
      */
     suspend fun respondToFridayConversation(
         systemPrompt: String,
-        prompt: String
+        prompt: String,
+        onDelta: (String) -> Unit = {}
     ): ChatGPTPlanConversationResult = withContext(Dispatchers.IO) {
         require(systemPrompt.isNotBlank() && systemPrompt.length <= 8_000)
         require(prompt.isNotBlank() && prompt.length <= MAX_CONVERSATION_PROMPT_CHARS)
