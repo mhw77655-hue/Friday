@@ -196,7 +196,8 @@ internal object FridayEngineeringCommandBridge {
         if (!residentModelAvailable && chatGptConsentEnabled && !chatGptConnected) blockers.put("chatgpt_plan_not_connected")
         if (!githubCredentialConfigured) blockers.put("github_repository_credential_missing")
         val allStates = initialWorkStates + periodicWorkStates
-        val activeStates = setOf("ENQUEUED", "RUNNING", "BLOCKED")
+        val workerActive = allStates.any { it == "RUNNING" }
+        val workerScheduled = allStates.any { it == "ENQUEUED" || it == "BLOCKED" }
         return JSONObject()
             .put("chatgpt_background_consent_enabled", chatGptConsentEnabled)
             .put("chatgpt_plan_connected", chatGptConnected)
@@ -206,7 +207,8 @@ internal object FridayEngineeringCommandBridge {
             .put("local_execution_authorized", residentModelAvailable)
             .put("execution_ready", executionReady)
             .put("candidate_publication_ready", executionReady && githubCredentialConfigured)
-            .put("worker_active", allStates.any { it in activeStates })
+            .put("worker_active", workerActive)
+            .put("worker_scheduled", workerScheduled)
             .put("initial_work_states", JSONArray(initialWorkStates))
             .put("periodic_work_states", JSONArray(periodicWorkStates))
             .put("blockers", blockers)
