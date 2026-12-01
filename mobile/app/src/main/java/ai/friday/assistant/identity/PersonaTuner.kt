@@ -1,5 +1,10 @@
 package ai.friday.assistant.identity
 
+import ai.friday.assistant.cognition.workspace.Claim
+import ai.friday.assistant.cognition.workspace.ClaimKind
+import ai.friday.assistant.cognition.workspace.ContinuityLaw
+import java.util.UUID
+
 /**
  * Persistent, offline-capable personality adjustment from EXPLICIT user
  * feedback ("be more direct", "be more like that", "stop doing X"). This is a
@@ -18,7 +23,9 @@ package ai.friday.assistant.identity
  */
 class PersonaTuner(
     private val worldModel: WorldModelService,
-    private val gate: PersonaFeedbackGate = PersonaFeedbackGate()
+    private val gate: PersonaFeedbackGate = PersonaFeedbackGate(),
+    private val continuityLaw: ContinuityLaw? = null,
+    private val nowMs: () -> Long = System::currentTimeMillis
 ) {
 
     /**
@@ -32,9 +39,24 @@ class PersonaTuner(
             trait = feedback.trait,
             value = feedback.value,
             triggeredBy = text.trim(),
-            ts = System.currentTimeMillis()
+            ts = nowMs()
         )
-        // Persist as a fact on the user node: (Venon, "persona:<trait>", value, "persona: <text>").
+        // Production identity changes pass through the evidence/time gate. A
+        // rejected proposal remains evidence but cannot mutate durable persona.
+        continuityLaw?.let { law ->
+            val decision = law.propose(
+                Claim(
+                    id = "persona-${UUID.randomUUID()}",
+                    kind = ClaimKind.PERSONA_TRAIT,
+                    payload = adjustment.value,
+                    confidence = 0.6,
+                    sourceOrgan = "identity.personaTuner",
+                    createdAt = adjustment.ts,
+                    target = "persona:${adjustment.trait}"
+                )
+            )
+            if (!decision.accepted) return null
+        }
         removeOld(adjustment.trait)
         worldModel.persistPersonaAdjustment(adjustment.trait, adjustment.value, adjustment.triggeredBy)
         return adjustment
