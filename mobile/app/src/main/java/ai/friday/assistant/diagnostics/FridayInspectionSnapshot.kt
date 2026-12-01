@@ -35,7 +35,10 @@ data class FridayInspectionSnapshot(
     val turnRouteCounts: Map<String, Int> = emptyMap(),
     val turnOutcomeCounts: Map<String, Int> = emptyMap(),
     val processExitReasonCounts: Map<String, Int> = emptyMap(),
-    val recentTurnEvents: List<TurnDiagnosticJournal.Event> = emptyList()
+    val recentTurnEvents: List<TurnDiagnosticJournal.Event> = emptyList(),
+    val nativeInferenceLibraryPresent: Boolean? = null,
+    val installedGgufCount: Int? = null,
+    val modelBootstrapState: String = "UNKNOWN"
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("schema", SCHEMA)
@@ -52,6 +55,9 @@ data class FridayInspectionSnapshot(
         .put("speech_recognition", speechRecognition)
         .put("voice_runtime", voiceRuntime)
         .put("model_runtime", modelRuntime)
+        .put("native_inference_library_present", nativeInferenceLibraryPresent ?: JSONObject.NULL)
+        .put("installed_gguf_count", installedGgufCount?.coerceAtLeast(0) ?: JSONObject.NULL)
+        .put("model_bootstrap_state", closedModelBootstrapState(modelBootstrapState))
         .put("available_memory_bytes", availableMemoryBytes)
         .put("available_storage_bytes", availableStorageBytes)
         .put("event_count", eventCount)
@@ -83,6 +89,15 @@ data class FridayInspectionSnapshot(
     companion object {
         const val SCHEMA = "friday-live-inspection-v1"
         const val MAX_REMOTE_TURN_EVENTS = 100
+        private val MODEL_BOOTSTRAP_STATES = setOf(
+            "UNKNOWN", "ENGINE_INITIALIZATION_FAILED", "WAITING_FOR_ENGINE",
+            "ENGINE_COMPOSITION_INCOMPLETE", "WAITING_FOR_HOST_REPORT",
+            "WAITING_FOR_NATIVE_RUNTIME", "WAITING_FOR_STORAGE",
+            "WAITING_FOR_HOST_CAPACITY", "WAITING_FOR_SAFE_DOWNLOAD_WINDOW",
+            "DOWNLOADING", "LOADING", "MODEL_READY", "RETRYABLE_IO_FAILURE", "FAILED"
+        )
+        internal fun closedModelBootstrapState(value: String?): String =
+            value?.takeIf { it in MODEL_BOOTSTRAP_STATES } ?: "UNKNOWN"
         private val PROCESS_EXIT_REASONS = listOf(
             "ANR", "CRASH", "NATIVE_CRASH", "LOW_MEMORY", "EXCESSIVE_RESOURCE",
             "INITIALIZATION_FAILURE", "DEPENDENCY_DIED", "APP_FREEZER", "PERMISSION_CHANGE",
