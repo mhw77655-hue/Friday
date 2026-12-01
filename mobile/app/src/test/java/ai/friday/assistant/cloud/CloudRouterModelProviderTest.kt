@@ -43,15 +43,18 @@ class CloudRouterModelProviderTest {
         }
         val adapter = CloudRouterModelProvider(CloudModelRouter(listOf(provider)))
 
-        val health = adapter.health()
+        val healthBeforeRequest = adapter.health()
         val result = adapter.generate(
             GenerateRequest(messages = listOf(Message(MessageRole.USER, "hello Friday")))
         )
+        val healthAfterRequest = adapter.health()
 
         assertEquals(ModelProviderType.CLOUD, adapter.providerType)
         assertTrue(adapter.isConfigured)
-        assertTrue(health.isHealthy)
-        assertTrue(health.modelLoaded)
+        assertFalse(healthBeforeRequest.isHealthy)
+        assertFalse(healthBeforeRequest.modelLoaded)
+        assertTrue(healthAfterRequest.isHealthy)
+        assertTrue(healthAfterRequest.modelLoaded)
         assertEquals("Friday's reply", result.content)
         assertEquals(FinishReason.STOP, result.finishReason)
         assertEquals("test-model", result.model)
