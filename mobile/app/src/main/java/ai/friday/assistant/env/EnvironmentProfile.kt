@@ -166,6 +166,23 @@ data class EnvironmentProfile(
                 safetyRestrictions = SafetyRestrictions.CLOUD_ONLY,
                 isBuiltIn = true
             ),
+            // 10. Friday Hybrid: cloud language/reasoning with local identity, memory and tool authority.
+            // This is the human-facing default when an authenticated cloud provider is configured.
+            EnvironmentProfile(
+                id = "friday-hybrid",
+                label = "Friday Hybrid",
+                provider = ModelProviderType.CLOUD,
+                modelSource = ModelSource.Remote(host = "cloud-provider"),
+                memoryPolicy = MemoryPolicy.FULL,
+                permissionPolicy = PermissionPolicy.RESTRICTED,
+                toolsAvailable = ToolCapability.ALL,
+                syncBehavior = SyncBehavior.REAL_TIME,
+                latencyPreference = LatencyPreference.THOROUGH,
+                offlineBehavior = OfflineBehavior.DEGRADE,
+                uiBehavior = UIBehavior.NORMAL,
+                safetyRestrictions = SafetyRestrictions.MODEL_REMOTE,
+                isBuiltIn = true
+            ),
             // 5. Offline persona: no model, heuristic fallback only
             EnvironmentProfile(
                 id = "offline-persona",
