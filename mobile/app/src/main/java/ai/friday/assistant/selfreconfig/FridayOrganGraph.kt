@@ -92,20 +92,22 @@ object FridayOrganGraph {
                 "claim from cognition.workspace and publishes the assembled union as a CONTEXT_WINDOW claim."
         ))
 
-        // COGNITION-WORKSPACE (Gate 3c): the shared cognitive workspace is a REAL
-        // COGNITIVE organ, not a PLANNED placeholder. InMemoryWorkspace is
-        // constructed at the single Android production composition point (FridayEngine.init)
-        // and handed to both migrated organs:
-        // the estimator publishes each turn's MENTAL_STATE claim into it, and the
-        // context-window assembler reads that claim and publishes the assembled
-        // CONTEXT_WINDOW claim back. In-memory and per-turn by construction — no
-        // storage target and no network hop; supersession/decay, never deletion.
+        // COGNITION-WORKSPACE (Gate 3c): the shared workspace is a REAL
+        // COGNITIVE organ, constructed once in TurnPathAssembly.assemble.
+        // Ordinary per-turn claims remain in-memory; SLOW PERSONA_TRAIT and
+        // TRUST_TIER evidence is appended to identity/evidence_claims.jsonl and
+        // restored on restart before the continuity law evaluates new evidence.
+        // The per-turn estimator/context-window exchange remains local and has
+        // no network hop; supersession/decay never deletes retained claims.
         g.registerNode(SystemGraph.SystemNode(
             id = "cognition.workspace",
-            name = "InMemoryWorkspace",
+            name = "FileIdentityEvidenceWorkspace",
             organType = SystemGraph.OrganType.COGNITIVE,
-            qualifiedClassName = "ai.friday.assistant.cognition.workspace.InMemoryWorkspace",
-            description = "COGNITION-WORKSPACE (Gate 3c): the ONE place per-turn organs publish what they " +
+            qualifiedClassName = "ai.friday.assistant.cognition.workspace.FileIdentityEvidenceWorkspace",
+            description = "COGNITION-WORKSPACE (Gate 3c): the shared workspace publishes typed claims. " +
+                "The FileIdentityEvidenceWorkspace persists only SLOW PERSONA_TRAIT and TRUST_TIER evidence " +
+                "to identity/evidence_claims.jsonl and restores it after restart; ordinary per-turn claims " +
+                "remain in the in-memory delegate. The ONE place per-turn organs publish what they " +
                 "know, addressed by ClaimKind instead of by naming the organ. Claim(id, kind, payload, " +
                 "confidence 0..1, sourceOrgan, personId?, decayRate, createdAt, supersedes?) plus a required " +
                 "baseline and a set-once wasCorrect outcome on every PREDICTION kind, so no prediction can " +
