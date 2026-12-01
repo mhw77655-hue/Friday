@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.pm.ServiceInfo
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -258,7 +259,16 @@ class FridayUpdateWorker(
             .setOngoing(true)
             .setProgress(100, progress ?: 0, progress == null)
             .build()
-        setForeground(ForegroundInfo(NOTIFICATION_ID, notification))
+        val foregroundInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            ForegroundInfo(
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+            )
+        } else {
+            ForegroundInfo(NOTIFICATION_ID, notification)
+        }
+        setForeground(foregroundInfo)
     }
 
     private fun notifyUpdateReady(versionName: String) {
