@@ -115,7 +115,7 @@ internal class ObjectiveBuilderCandidateExecutor(
             Do not claim tests were run. Never include secrets. If no safe change can be made, return {"title":"","summary":"PASS: ...","files":[]}.
         """.trimIndent()
 
-        val localModel = modelManager?.takeIf { it.isTierLoaded(ModelTier.RESIDENT) }
+        val localModel = modelManager?.takeIf { it.isTierAvailable(ModelTier.RESIDENT) }
         val (generatedContent, candidateModelLabel) = if (localModel != null) {
             val generated = localModel.generateOnTier(ModelTier.RESIDENT, prompt)
             require(generated.finishReason != FinishReason.ERROR &&
