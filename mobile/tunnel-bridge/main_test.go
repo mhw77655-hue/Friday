@@ -643,7 +643,7 @@ func TestQueueEngineeringCommandRejectsUnapprovedOperationsAndMalformedKeys(t *t
 	revision := "0123456789abcdef0123456789abcdef01234567"
 	cases := []engineeringCommandInput{
 		{Operation: "shell.exec", Arguments: map[string]any{"command": "id"}, IdempotencyKey: "friday-command-001", ManifestHash: currentCapabilityManifestHash()},
-		{Operation: "memory.query", Arguments: map[string]any{}, IdempotencyKey: "short", ManifestHash: currentCapabilityManifestHash()},
+		{Operation: "memory.query", Arguments: map[string]any{"subject": "Friday"}, IdempotencyKey: "short", ManifestHash: currentCapabilityManifestHash()},
 	}
 	for _, input := range cases {
 		if _, err := queueEngineeringCommand(root, input, revision, now); err == nil {
@@ -697,22 +697,31 @@ func TestQueueEngineeringCommandAcceptsOnlyDeclaredTypedOperationFamilies(t *tes
 	root := t.TempDir()
 	now := time.UnixMilli(1_800_000_000_000)
 	revision := "0123456789abcdef0123456789abcdef01234567"
-	operations := []string{
-		"memory.query", "memory.history", "memory.add_fact", "tasks.list",
-		"models.status", "models.set_active_provider", "models.load_model",
-		"models.unload_model", "models.refresh_health", "runtime.status",
-		"diagnostics.status", "diagnostics.failures", "system.graph", "runtime.refresh_inventory",
-		"objectives.status", "builder.status", "builder.kick",
-	}
-	for i, operation := range operations {
+	for _, capability := range capabilityDescriptors() {
+		validArguments, ok := capability.SelfTest["valid_arguments"].(map[string]any)
+		if !ok { t.Fatalf("capability %q has no valid self-test arguments", capability.ID) }
 		input := engineeringCommandInput{
-			Operation: operation,
-			Arguments: map[string]any{},
-			IdempotencyKey: fmt.Sprintf("friday-operation-test-%02d", i),
+			Operation: capability.ID,
+			Arguments: validArguments,
+			IdempotencyKey: "friday-operation-test-" + strings.ReplaceAll(capability.ID, ".", "-"),
 			ManifestHash: currentCapabilityManifestHash(),
 		}
 		if _, err := queueEngineeringCommand(root, input, revision, now); err != nil {
-			t.Fatalf("declared operation %q was rejected: %v", operation, err)
+			t.Fatalf("declared operation %q rejected its manifest self-test arguments: %v", capability.ID, err)
+		}
+	}
+}
+
+func TestQueueEngineeringCommandRejectsArgumentsOutsideCapabilitySchema(t *testing.T) {
+	revision := "0123456789abcdef0123456789abcdef01234567"
+	cases := []engineeringCommandInput{
+		{Operation: "builder.status", Arguments: map[string]any{"unexpected": true}, IdempotencyKey: "builder-schema-test-001", ManifestHash: currentCapabilityManifestHash()},
+		{Operation: "memory.history", Arguments: map[string]any{"subject": "Friday"}, IdempotencyKey: "memory-history-schema-001", ManifestHash: currentCapabilityManifestHash()},
+		{Operation: "models.set_active_provider", Arguments: map[string]any{"provider_type": "NOT_A_PROVIDER"}, IdempotencyKey: "model-provider-schema-001", ManifestHash: currentCapabilityManifestHash()},
+	}
+	for _, input := range cases {
+		if _, err := queueEngineeringCommand(t.TempDir(), input, revision, time.Now()); err == nil {
+			t.Fatalf("capability schema accepted invalid arguments: %#v", input)
 		}
 	}
 }
