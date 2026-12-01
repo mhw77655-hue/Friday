@@ -7,11 +7,10 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.os.Build
 import android.os.IBinder
-import android.os.ParcelFileDescriptor
+import android.os.Process
 import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import ai.friday.assistant.diagnostics.ProcessExitDiagnostics
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -56,11 +55,11 @@ class InferenceProcessExitInstrumentedTest {
             val pid = awaitProcessPid(activityManager, expectedProcess)
             assertTrue("Inference process PID was not discovered", pid > 0)
 
-            // UiAutomation executes as shell, matching the Shizuku shell-level
-            // process-kill probe intended for the physical phone.
-            val output = InstrumentationRegistry.getInstrumentation().uiAutomation
-                .executeShellCommand("kill -9 $pid")
-            ParcelFileDescriptor.AutoCloseInputStream(output).use { it.readBytes() }
+            // Kill from the app's own UID. A shell-backed Shizuku session runs
+            // as uid 2000 and is not entitled to signal an unrelated app UID;
+            // Android still enforces normal Linux PID ownership checks.
+            assertEquals("Instrumentation must share Friday's app UID", context.applicationInfo.uid, Process.myUid())
+            Process.killProcess(pid)
 
             assertTrue("SIGKILL did not terminate the isolated inference PID", awaitProcessGone(activityManager, pid))
 
