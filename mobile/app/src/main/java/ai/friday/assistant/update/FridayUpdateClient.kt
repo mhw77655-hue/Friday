@@ -8,10 +8,12 @@ import android.os.Build
 import android.os.StatFs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CancellationException
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
@@ -130,6 +132,10 @@ class FridayUpdateClient(
                 return@withContext Result.Rejected(archiveProblem)
             }
             Result.Staged(release, apk)
+        } catch (cancelled: CancellationException) {
+            // WorkManager cancellation must propagate. The downloader has
+            // already closed the stream and retained its resumable partial.
+            throw cancelled
         } catch (error: Exception) {
             Result.Rejected(error.message?.take(240) ?: error.javaClass.simpleName)
         }
@@ -228,62 +234,190 @@ class FridayUpdateClient(
         }
     }
 
-    private suspend fun download(
+    /**
+     * Resumable, integrity-checked download. A failed attempt deliberately keeps
+     * the partial bytes and the representation validator so WorkManager's retry
+     * (or the owner's next manual check) can continue with HTTP Range.
+     */
+    internal suspend fun download(
         url: String,
         destination: File,
         onProgress: suspend (downloadedBytes: Long, totalBytes: Long) -> Unit
     ) {
+        stagingDirectory.mkdirs()
         val partial = File(destination.parentFile, destination.name + ".part")
-        partial.delete()
+        val resumeState = File(destination.parentFile, destination.name + ".part.json")
+
+        var offset = partial.length()
+        var resumeValidator: String? = null
+        var resumeHeader: String? = null
+        if (offset > 0L) {
+            val saved = runCatching { JSONObject(resumeState.readText()) }.getOrNull()
+            if (saved?.optString("url") == url) {
+                resumeValidator = saved.optString("validator").takeIf { it.isNotBlank() }
+                resumeHeader = saved.optString("validator_header").takeIf { it.isNotBlank() }
+            }
+            if (saved?.optString("url") != url || resumeValidator == null || resumeHeader !in setOf("ETag", "Last-Modified")) {
+                partial.delete()
+                resumeState.delete()
+                offset = 0L
+                resumeValidator = null
+                resumeHeader = null
+            }
+        } else {
+            resumeState.delete()
+        }
+
         try {
-            val request = Request.Builder().url(url).build()
-            http.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) error("APK download returned HTTP ${response.code}.")
-                val body = response.body ?: error("APK download had no response body.")
-                val contentLength = body.contentLength()
-                if (contentLength > MAX_APK_BYTES) error("APK exceeds the configured size limit.")
-                val requiredBytes = (if (contentLength > 0L) contentLength else MAX_APK_BYTES) +
-                    MIN_FREE_SPACE_RESERVE_BYTES
-                val availableBytes = StatFs(stagingDirectory.absolutePath).availableBytes
-                if (availableBytes < requiredBytes) {
-                    error("Not enough free storage to safely stage the Friday update.")
+            val requestBuilder = Request.Builder().url(url)
+            if (offset > 0L) {
+                requestBuilder.header("Range", "bytes=$offset-")
+                if (resumeValidator != null && resumeHeader != null) {
+                    requestBuilder.header("If-Range", resumeValidator)
+                }
+            }
+
+            http.newCall(requestBuilder.build()).execute().use { response ->
+                val append: Boolean
+                if (offset > 0L && response.code == 200) {
+                    // The server ignored Range or the representation changed. A
+                    // full 200 response is safe only when we truncate and restart.
+                    partial.delete()
+                    resumeState.delete()
+                    offset = 0L
+                    append = false
+                } else if (offset > 0L && response.code == 206) {
+                    append = true
+                } else if (offset == 0L && response.code == 200) {
+                    append = false
+                } else {
+                    if (offset > 0L && response.code == 416) {
+                        partial.delete()
+                        resumeState.delete()
+                    }
+                    error("APK download returned HTTP ${response.code} while resuming at byte $offset.")
                 }
 
-                var totalBytes = 0L
+                if (!response.isSuccessful) error("APK download returned HTTP ${response.code}.")
+                val body = response.body ?: error("APK download had no response body.")
+                val responseLength = body.contentLength()
+                val totalLength = if (append) {
+                    val range = CONTENT_RANGE_REGEX.matchEntire(response.header("Content-Range").orEmpty())
+                        ?: run {
+                            partial.delete()
+                            resumeState.delete()
+                            error("APK server returned an invalid Content-Range; partial download was reset.")
+                        }
+                    val rangeStart = range.groupValues[1].toLong()
+                    val rangeEnd = range.groupValues[2].toLong()
+                    val rangeTotal = range.groupValues[3].toLongOrNull()
+                    val rangeBytes = rangeEnd - rangeStart + 1L
+                    if (rangeStart != offset || rangeEnd < rangeStart ||
+                        (rangeTotal != null && rangeEnd >= rangeTotal) ||
+                        (responseLength > 0L && responseLength != rangeBytes)
+                    ) {
+                        partial.delete()
+                        resumeState.delete()
+                        error("APK server returned a mismatched Content-Range; partial download was reset.")
+                    }
+                    val currentValidator = response.header(resumeHeader ?: "ETag")
+                    if (resumeValidator != null && currentValidator != resumeValidator) {
+                        partial.delete()
+                        resumeState.delete()
+                        error("APK changed while resuming; partial download was reset.")
+                    }
+                    rangeTotal ?: if (responseLength > 0L) offset + responseLength else -1L
+                } else {
+                    responseLength
+                }
+
+                if (totalLength > MAX_APK_BYTES) {
+                    partial.delete()
+                    resumeState.delete()
+                    error("APK exceeds the configured size limit.")
+                }
+                val remainingBytes = if (totalLength > 0L) {
+                    (totalLength - offset).coerceAtLeast(0L)
+                } else {
+                    (MAX_APK_BYTES - offset).coerceAtLeast(0L)
+                }
+                val availableBytes = StatFs(stagingDirectory.absolutePath).availableBytes
+                if (availableBytes < remainingBytes + MIN_FREE_SPACE_RESERVE_BYTES) {
+                    error("Not enough free storage to safely resume the Friday update.")
+                }
+
+                val etag = response.header("ETag")
+                val lastModified = response.header("Last-Modified")
+                val validatorHeader = when {
+                    etag != null -> "ETag"
+                    lastModified != null -> "Last-Modified"
+                    else -> null
+                }
+                val validator = when (validatorHeader) {
+                    "ETag" -> etag
+                    "Last-Modified" -> lastModified
+                    else -> null
+                }
+                // Persist resume metadata before writing bytes. If the process
+                // dies during streaming, the next run can safely issue Range.
+                resumeState.writeText(
+                    JSONObject()
+                        .put("url", url)
+                        .put("validator", validator ?: "")
+                        .put("validator_header", validatorHeader ?: "")
+                        .put("total_bytes", totalLength)
+                        .toString()
+                )
+
+                var downloadedBytes = offset
+                var bytesThisResponse = 0L
                 var lastProgressAt = 0L
-                onProgress(0L, contentLength)
-                partial.outputStream().buffered().use { output ->
+                onProgress(downloadedBytes, totalLength)
+                FileOutputStream(partial, append).buffered().use { output ->
                     body.byteStream().use { input ->
                         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                         while (true) {
                             val count = input.read(buffer)
                             if (count < 0) break
-                            totalBytes += count
-                            if (totalBytes > MAX_APK_BYTES) {
+                            bytesThisResponse += count
+                            downloadedBytes += count
+                            if (downloadedBytes > MAX_APK_BYTES) {
                                 error("APK exceeded the configured streaming size limit.")
                             }
                             output.write(buffer, 0, count)
                             val now = System.currentTimeMillis()
-                            if (totalBytes == count.toLong() ||
-                                (contentLength > 0L && totalBytes >= contentLength) ||
+                            if (bytesThisResponse == count.toLong() ||
+                                (totalLength > 0L && downloadedBytes >= totalLength) ||
                                 now - lastProgressAt >= 400L
                             ) {
-                                onProgress(totalBytes, contentLength)
+                                onProgress(downloadedBytes, totalLength)
                                 lastProgressAt = now
                             }
                         }
+                        output.flush()
                     }
                 }
-                if (totalBytes == 0L || (contentLength > 0L && totalBytes != contentLength)) {
-                    error("Downloaded APK ended before its declared content length.")
+                if (bytesThisResponse == 0L ||
+                    (responseLength > 0L && bytesThisResponse != responseLength)
+                ) {
+                    error("APK download was interrupted; the partial file is retained for resume.")
+                }
+                if (totalLength > 0L && partial.length() != totalLength) {
+                    error("APK download is incomplete; the partial file is retained for resume.")
                 }
             }
-            if (!partial.isFile || !partial.renameTo(destination)) {
-                error("Verified APK could not be atomically moved into Friday's staging directory.")
+
+            if (!partial.isFile || partial.length() <= 0L || !partial.renameTo(destination)) {
+                error("Downloaded APK could not be atomically moved into Friday's staging directory.")
             }
+            resumeState.delete()
         } catch (error: Exception) {
-            partial.delete()
-            destination.delete()
+            // Keep non-empty partial data and its validator. A later WorkManager
+            // retry/manual check resumes it instead of downloading from byte zero.
+            if (!partial.isFile || partial.length() <= 0L) {
+                partial.delete()
+                resumeState.delete()
+            }
             throw error
         }
     }
@@ -323,11 +457,12 @@ class FridayUpdateClient(
         private const val APK_ASSET = "friday.apk"
         private const val MAX_APK_BYTES = 1_500L * 1024L * 1024L
         private const val MIN_FREE_SPACE_RESERVE_BYTES = 128L * 1024L * 1024L
+        private val CONTENT_RANGE_REGEX = Regex("^bytes (\\d+)-(\\d+)/(\\d+|\\*)$")
 
         private fun defaultHttpClient(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(90, TimeUnit.SECONDS)
-            .callTimeout(2, TimeUnit.MINUTES)
+            .callTimeout(0, TimeUnit.MILLISECONDS)
             .followRedirects(true)
             .build()
     }

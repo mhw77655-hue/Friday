@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.pm.ServiceInfo
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -32,6 +33,14 @@ class FridayUpdateWorker(
             var retry = false
             var lastProgressNotificationAt = 0L
             state.recordProgress("checking")
+            // Promote the user-triggered/periodic update to a visible data-sync
+            // foreground operation before network work begins. Large APKs must
+            // not spend their first minutes as an ordinary deferrable worker.
+            publishProgress(
+                title = "Checking for Friday updates",
+                message = "Preparing a resumable, verified download.",
+                progress = null
+            )
             when (val result = FridayUpdateClient(applicationContext).checkAndStage { downloadedBytes, totalBytes ->
                 state.recordProgress("downloading", downloadedBytes, totalBytes)
                 val now = System.currentTimeMillis()
@@ -250,7 +259,16 @@ class FridayUpdateWorker(
             .setOngoing(true)
             .setProgress(100, progress ?: 0, progress == null)
             .build()
-        setForeground(ForegroundInfo(NOTIFICATION_ID, notification))
+        val foregroundInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            ForegroundInfo(
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+            )
+        } else {
+            ForegroundInfo(NOTIFICATION_ID, notification)
+        }
+        setForeground(foregroundInfo)
     }
 
     private fun notifyUpdateReady(versionName: String) {
