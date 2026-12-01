@@ -700,6 +700,7 @@ func TestQueueEngineeringCommandAcceptsOnlyDeclaredTypedOperationFamilies(t *tes
 		"models.status", "models.set_active_provider", "models.load_model",
 		"models.unload_model", "models.refresh_health", "runtime.status",
 		"diagnostics.status", "diagnostics.failures", "system.graph", "runtime.refresh_inventory",
+		"objectives.status", "builder.status", "builder.kick",
 	}
 	for i, operation := range operations {
 		input := engineeringCommandInput{
