@@ -661,6 +661,32 @@ func TestBuildEngineeringInventoryResponseRejectsPrivacyAndUnknownFields(t *test
 	}
 }
 
+func TestBuildEngineeringInventoryResponseRejectsMalformedRuntimeServiceState(t *testing.T) {
+	now := time.UnixMilli(1_800_000_000_000)
+	revision := "0123456789abcdef0123456789abcdef01234567"
+	valid := engineeringInventoryFixture(revision, now.UnixMilli())
+	for _, mutate := range []func(map[string]any){
+		func(inventory map[string]any) {
+			delete(inventory["runtime_service"].(map[string]any), "running")
+		},
+		func(inventory map[string]any) {
+			inventory["runtime_service"].(map[string]any)["keep_alive_enabled"] = "yes"
+		},
+		func(inventory map[string]any) {
+			inventory["runtime_service"] = map[string]any{"keep_alive_enabled": true}
+		},
+	} {
+		var inventory map[string]any
+		if err := json.Unmarshal(valid, &inventory); err != nil { t.Fatal(err) }
+		mutate(inventory)
+		encoded, err := json.Marshal(inventory)
+		if err != nil { t.Fatal(err) }
+		if _, _, err := buildEngineeringInventoryResponse(encoded, revision, now); err == nil {
+			t.Fatal("malformed runtime service state must be rejected")
+		}
+	}
+}
+
 func TestQueueEngineeringCommandIsIdempotentAndRejectsChangedContent(t *testing.T) {
 	root := t.TempDir()
 	now := time.UnixMilli(1_800_000_000_000)
