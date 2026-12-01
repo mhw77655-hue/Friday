@@ -136,23 +136,6 @@ class CloudRouterModelProvider(
 
     override suspend fun tokenUsage(): TokenUsage = lastUsage.get()
 
-    override fun requestChat(
-        messages: List<Pair<String, String>>,
-        maxTokens: Int,
-        timeoutMs: Long
-    ): String? {
-        if (!isConfigured || messages.isEmpty()) return null
-        val prompt = messages.joinToString("\n\n") { (role, text) -> "[$role]\n$text" }
-            .take(MAX_PROMPT_CHARS)
-        if (prompt.isBlank()) return null
-        val result = router.submit(CloudReasoningRequest(prompt = prompt))
-        if (!result.succeeded) return null
-        result.usage?.let {
-            lastUsage.set(TokenUsage(it.inputTokens, it.outputTokens, it.inputTokens + it.outputTokens))
-        }
-        return result.text
-    }
-
     companion object {
         private const val MAX_PROMPT_CHARS = 24_000
     }
