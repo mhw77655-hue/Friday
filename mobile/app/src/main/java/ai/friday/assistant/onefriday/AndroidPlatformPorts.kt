@@ -162,8 +162,8 @@ class AndroidPlatformPorts(
         if (credentials.readApiKey().isNullOrBlank()) return providers
         val preferences = context.getSharedPreferences("friday_anthropic_secure", Context.MODE_PRIVATE)
         val storedModelId = preferences.getString("model_id", null)
-        val selectedModelId = if (storedModelId.isNullOrBlank() || storedModelId == "claude-opus-5-5") {
-            "claude-sonnet-5"
+        val selectedModelId = if (storedModelId.isNullOrBlank() || storedModelId == "claude-opus-5-5" || storedModelId == "claude-sonnet-5") {
+            "claude-sonnet-5-5"
         } else {
             storedModelId
         }
