@@ -303,7 +303,13 @@ class FridayUpdateStateStore(context: Context) {
     }
 
     fun recordStatus(status: String) {
-        prefs.edit().putString(KEY_STATUS, status.take(240)).apply()
+        // The caller may immediately read the status after a multi-step
+        // verification has cleared related markers. Commit this small,
+        // user-visible terminal state synchronously so it cannot be lost
+        // behind a later SharedPreferences commit.
+        check(prefs.edit().putString(KEY_STATUS, status.take(240)).commit()) {
+            "Could not persist Friday update status."
+        }
     }
 
     fun lastStatus(): String = prefs.getString(KEY_STATUS, "No update check has been run.")
