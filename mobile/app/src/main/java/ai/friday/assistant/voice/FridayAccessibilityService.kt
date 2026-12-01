@@ -113,7 +113,7 @@ class FridayAccessibilityService : AccessibilityService() {
                         .put("focused_editable_text_length", if (editable && focused) node.text?.length ?: 0 else JSONObject.NULL)
                         .put("bounds", bounds.flattenToString())
                     controls.put(record)
-                    canonical.append(record.toString()).append('\\n')
+                    canonical.append(record.toString()).append('\n')
                 }
                 val nextClickableAncestor = clickableAncestor || node.isClickable
                 for (index in 0 until node.childCount) {
