@@ -894,15 +894,15 @@ func TestCapabilityManifestIsVersionedStructuredAndHasSelfTestVectors(t *testing
 	if manifest["source_revision"] != revision {
 		t.Fatalf("manifest source revision is not bound to this build: %#v", manifest["source_revision"])
 	}
-	if digest != "36c6d00219ca0ab781e8e61411134275d0365873a9154f246d1a45dbcfc35e94" {
+	if digest != "UPDATE_ANDROID_PINNED_DIGEST" {
 		t.Fatalf("capability manifest changed without updating the Android-pinned digest: %s", digest)
 	}
 	if manifest["manifest_hash"] != digest || !regexp.MustCompile("^[0-9a-f]{64}$").MatchString(digest) {
 		t.Fatalf("manifest digest is missing or malformed: %q / %#v", digest, manifest["manifest_hash"])
 	}
 	capabilities, ok := manifest["capabilities"].([]any)
-	if !ok || len(capabilities) != 18 {
-		t.Fatalf("expected all 18 typed operations, got %#v", manifest["capabilities"])
+	if !ok || len(capabilities) != 20 {
+		t.Fatalf("expected all 20 typed operations, got %#v", manifest["capabilities"])
 	}
 	seen := map[string]bool{}
 	for _, raw := range capabilities {
@@ -986,7 +986,7 @@ func TestCommandIdentityDigestMatchesAndroidManifestBoundEnvelope(t *testing.T) 
 	if err != nil { t.Fatalf("read queued command: %v", err) }
 	var request engineeringCommandRequest
 	if err := json.Unmarshal(encoded, &request); err != nil { t.Fatalf("decode queued command: %v", err) }
-	const expected = "e96fee0f9cd7cb4faf8b5db1af63e50e8d8f9dade66e2e30ec3b0cd14b23baf4"
+	const expected = "UPDATE_COMMAND_IDENTITY_DIGEST"
 	if request.IdentitySHA256 != expected {
 		t.Fatalf("Go command digest differs from Android's canonical contract: got %s want %s", request.IdentitySHA256, expected)
 	}
@@ -999,7 +999,7 @@ func TestFrozenConnectorHealthRouteDescribesManifestInvokeAndObserve(t *testing.
 	if fields["manifest_hash"] != currentCapabilityManifestHash() {
 		t.Fatalf("health route manifest hash differs from command dispatcher")
 	}
-	if fields["capability_count"] != "18" {
+	if fields["capability_count"] != "20" {
 		t.Fatalf("health route did not describe all typed capabilities: %s", fields["capability_count"])
 	}
 	if !strings.Contains(fields["invoke_transport"], "engineering-command-v1") ||
