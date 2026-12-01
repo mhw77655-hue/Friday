@@ -1,22 +1,15 @@
 package ai.friday.assistant.cloud
 
 /**
- * Cloud model router — a faithful port of ralph.sh's MODEL_POOL rotation
- * pattern into the live app. The pool is an ordered list of free zero-signup
- * model providers; on a failure or rate-limit the router rotates to the next
- * pool member and retries. Returns which provider succeeded.
+ * Cloud model router for Friday's external intelligence providers.
  *
- * ralph.sh pattern (as audited):
- *   - MODEL_POOL: ordered array of ~9 free zero-signup model ids
- *   - rotation: round-robin index per iteration (MODEL_IDX = (i-1) % POOL_SIZE)
- *   - failure detection: grep output for quota|rate.limit|capacity is busy|
- *     Cannot connect|exhausted|429, then the next call uses a different member
- *
- * This port makes the rotation explicit and typed: each [CloudProvider] is one
- * pool member, and [CloudModelRouter.submit] tries members in order, rotating
- * on failure/rate-limit, returning the provider that succeeded (or an aggregate
- * failure when the whole pool is exhausted).
+ * A configured preferred provider stays primary; other members are failover
+ * candidates only when the failing provider explicitly permits fallback.
+ * Without a preferred provider, the router uses round-robin rotation. Each
+ * provider can forbid failover to protect subscription quotas, privacy choices
+ * and the owner's decision not to incur another provider's charges.
  */
+
 class CloudModelRouter(
     providers: List<CloudProvider>,
     /** Optional deterministic primary provider; remaining members are failover only. */
