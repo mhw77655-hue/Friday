@@ -86,7 +86,8 @@ class ChatGPTPlanSeatApiInstrumentedTest {
             server.enqueue(MockResponse()
                 .setHeader("Content-Type", "text/event-stream")
                 .setBody(
-                    "data: {\"type\":\"response.output_text.delta\",\"delta\":\"Friday is here.\"}\n\n" +
+                    "data: {\"type\":\"response.output_text.delta\",\"delta\":\"Friday \"}\n\n" +
+                    "data: {\"type\":\"response.output_text.delta\",\"delta\":\"is here.\"}\n\n" +
                     "data: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_foreground\"}}\n\n"
                 ))
             val seat = ChatGPTPlanSeat(
@@ -98,11 +99,14 @@ class ChatGPTPlanSeatApiInstrumentedTest {
                 http = fixture.client
             )
 
+            val deltas = mutableListOf<String>()
             val response = seat.respondToFridayConversation(
                 systemPrompt = "Friday remains the individual; ChatGPT supplies language only.",
-                prompt = "The current user turn and relevant Friday context."
+                prompt = "The current user turn and relevant Friday context.",
+                onDelta = deltas::add
             )
 
+            assertEquals(listOf("Friday ", "is here."), deltas)
             assertEquals("gpt-test", response.model)
             assertEquals("Friday is here.", response.text)
             assertEquals(2, server.requestCount)
