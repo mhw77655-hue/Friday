@@ -86,7 +86,7 @@ class ChatGPTPlanSeatApiInstrumentedTest {
             server.enqueue(MockResponse()
                 .setHeader("Content-Type", "text/event-stream")
                 .setBody(
-                    "data: {\"type\":\"response.output_text.delta\",\"delta\":\"Friday is here.\n\u00a0\"}\n\n" +
+                    "data: {\"type\":\"response.output_text.delta\",\"delta\":\"Friday is here.\"}\n\n" +
                     "data: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_foreground\"}}\n\n"
                 ))
             val seat = ChatGPTPlanSeat(
