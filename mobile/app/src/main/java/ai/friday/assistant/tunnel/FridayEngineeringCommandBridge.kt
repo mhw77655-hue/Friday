@@ -116,9 +116,16 @@ internal object FridayEngineeringCommandBridge {
             "system.graph" -> systemGraph(args)
             "runtime.refresh_inventory" -> {
                 val file = FridayEngineeringInventoryStore.refresh(context)
-                JSONObject().put("refreshed", true)
+                val inventoryBytes = file.length()
+                require(inventoryBytes > 0L && inventoryBytes <= MAX_INVENTORY_RESPONSE_BYTES) {
+                    "engineering_inventory_response_too_large"
+                }
+                val inventory = JSONObject(file.readText(Charsets.UTF_8))
+                JSONObject()
+                    .put("refreshed", true)
                     .put("inventory_schema", FridayEngineeringInventoryStore.SCHEMA)
-                    .put("inventory_bytes", file.length())
+                    .put("inventory_bytes", inventoryBytes)
+                    .put("inventory", inventory)
             }
             else -> throw IllegalArgumentException("operation_not_allowlisted")
         }
@@ -208,11 +215,11 @@ internal object FridayEngineeringCommandBridge {
             .put("available_runtimes", JSONArray().apply {
                 binder.availableRuntimes.value.take(MAX_RUNTIME_RESULTS).forEach { runtime ->
                     put(JSONObject()
-                        .put("id", runtime.id)
-                        .put("name", runtime.name)
+                        .put("id", runtime.id.take(120))
+                        .put("name", runtime.name.take(120))
                         .put("endpoint", safeEndpoint(runtime.endpoint))
-                        .put("model", runtime.model)
-                        .put("capabilities", JSONArray(runtime.capabilities.take(32)))
+                        .put("model", runtime.model.take(120))
+                        .put("capabilities", JSONArray(runtime.capabilities.take(16).map { it.take(80) }))
                         .put("last_seen_epoch_ms", runtime.lastSeen)
                         .put("is_local", runtime.isLocal)
                         .put("provider_type", runtime.providerType.name))
@@ -290,11 +297,11 @@ internal object FridayEngineeringCommandBridge {
             .put("fixed_invariants", JSONArray(graph.fixedInvariants().map { it.id }.take(MAX_SYSTEM_NODES)))
             .put("nodes", JSONArray().apply {
                 nodes.forEach { node ->
-                    put(JSONObject().put("id", node.id).put("name", node.name)
+                    put(JSONObject().put("id", node.id.take(120)).put("name", node.name.take(120))
                         .put("organ_type", node.organType.name)
-                        .put("qualified_class_name", node.qualifiedClassName ?: JSONObject.NULL)
+                        .put("qualified_class_name", node.qualifiedClassName?.take(160) ?: JSONObject.NULL)
                         .put("fixed_invariant", node.isFixedInvariant)
-                        .put("description", node.description.take(500)))
+                        .put("description", node.description.take(240)))
                 }
             })
             .put("edges", JSONArray().apply {
@@ -313,8 +320,8 @@ internal object FridayEngineeringCommandBridge {
                     put(JSONObject()
                         .put("id", task.id)
                         .put("source", task.source)
-                        .put("description", task.description.take(1_000))
-                        .put("capability", task.capability)
+                        .put("description", task.description.take(300))
+                        .put("capability", task.capability.take(80))
                         .put("status", task.status.name)
                         .put("requires_approval", task.requiresApproval)
                         .put("created_at_epoch_ms", task.createdAt)
@@ -361,12 +368,15 @@ internal object FridayEngineeringCommandBridge {
             .put("predicate", predicate).put("stored", true).put("replayed", existing != null)
     }
 
-    private fun nodeJson(node: MemoryNode): JSONObject = JSONObject()
-        .put("id", node.id)
-        .put("subject", node.subject)
-        .put("predicate", node.predicate)
-        .put("object", node.`object`)
-        .put("source", node.source)
+    private fun nodeJson(node: MemoryNode): JSONObject {
+        val objectValue = node.`object`
+        return JSONObject()
+        .put("id", node.id.take(120))
+        .put("subject", node.subject.take(240))
+        .put("predicate", node.predicate.take(160))
+        .put("object", objectValue.take(MAX_MEMORY_OBJECT_CHARS))
+        .put("object_truncated", objectValue.length > MAX_MEMORY_OBJECT_CHARS)
+        .put("source", node.source.take(160))
         .put("valid_from_epoch_ms", node.validFrom)
         .put("valid_until_epoch_ms", node.validUntil ?: JSONObject.NULL)
         .put("superseded_by", node.supersededBy ?: JSONObject.NULL)
@@ -379,6 +389,7 @@ internal object FridayEngineeringCommandBridge {
         .put("novelty", node.novelty?.toDouble() ?: JSONObject.NULL)
         .put("consent", node.consent?.toDouble() ?: JSONObject.NULL)
         .put("cost", node.cost?.toDouble() ?: JSONObject.NULL)
+    }
 
     private fun requiredBoundedString(args: JSONObject, key: String, max: Int): String =
         args.optString(key, "").trim().also {
@@ -400,8 +411,14 @@ internal object FridayEngineeringCommandBridge {
             .put("status", status).put("identity_sha256", identitySha256).put("completed_at_epoch_ms", System.currentTimeMillis())
         failureCode?.let { payload.put("failure_code", it) }
         result?.let { payload.put("result", it) }
-        val bytes = payload.toString().toByteArray(Charsets.UTF_8)
-        if (bytes.size > MAX_RESPONSE_BYTES) return
+        var bytes = payload.toString().toByteArray(Charsets.UTF_8)
+        if (bytes.size > MAX_RESPONSE_BYTES) {
+            payload.remove("result")
+            payload.put("status", "failed")
+            payload.put("failure_code", "response_too_large")
+            bytes = payload.toString().toByteArray(Charsets.UTF_8)
+            if (bytes.size > MAX_RESPONSE_BYTES) return
+        }
         val destination = File(completed, "$commandId.json")
         if (destination.canonicalFile.parentFile != completed.canonicalFile) return
         val atomic = AtomicFile(destination)
@@ -456,12 +473,14 @@ internal object FridayEngineeringCommandBridge {
     private const val MAX_REQUEST_BYTES = 12 * 1024L
     private const val MAX_RESPONSE_BYTES = 64 * 1024
     private const val MAX_AUDIT_BYTES = 256 * 1024L
-    private const val MAX_MEMORY_RESULTS = 50
-    private const val MAX_TASK_RESULTS = 50
-    private const val MAX_RUNTIME_RESULTS = 40
+    private const val MAX_MEMORY_RESULTS = 20
+    private const val MAX_MEMORY_OBJECT_CHARS = 1_200
+    private const val MAX_TASK_RESULTS = 20
+    private const val MAX_RUNTIME_RESULTS = 20
     private const val MAX_FAILURE_RESULTS = 50
-    private const val MAX_SYSTEM_NODES = 100
-    private const val MAX_SYSTEM_EDGES = 300
+    private const val MAX_INVENTORY_RESPONSE_BYTES = 48L * 1024L
+    private const val MAX_SYSTEM_NODES = 50
+    private const val MAX_SYSTEM_EDGES = 150
     private const val MAX_COMMAND_TTL_MS = 2 * 60 * 1000L
     private const val MAX_CLOCK_SKEW_MS = 30_000L
     private val EXPECTED_REQUEST_KEYS = setOf(

@@ -188,3 +188,15 @@ Each request is bound to the installed source revision, has a two-minute expiry,
 This is the first real read/write execution path, not merely a proposal review. It remains intentionally narrower than unrestricted control: no shell, arbitrary file access, unrelated Android apps, credentials, conversation transcripts, audio, notifications, generic RPC, or arbitrary device actions. The owner can revoke the standing engineering scope immediately in Friday settings. More operation families should be added only as typed capabilities with explicit tests and audit semantics.
 
 The legacy `friday_submit_task` proposal path remains separate. Its UI action **Accept for consideration** does not execute a task and must not be described as execution approval. Engineering commands use the dedicated owner-granted switch and their own closed operation set.
+
+### Backwards-compatible command transport for a frozen ChatGPT tool catalogue
+
+Some ChatGPT custom-app connections retain a snapshot of the MCP tool list. Until the new `friday_engineering_command` tool is discoverable, the existing `friday_submit_task` tool can carry the same typed command without changing its input schema:
+
+- Set `task_key` exactly to `engineering-command-v1`.
+- Set `goal` to one allowlisted operation name, such as `memory.query`.
+- Set `instructions` to a JSON object containing that operation's arguments.
+- Set `acceptance_criteria` to an empty list.
+- Set `task_id` to the stable `chatgpt-<32 lowercase hex>` idempotency key and `source_revision` to the installed build revision.
+
+In this explicit compatibility mode, `friday_submit_task` routes through the exact same owner-authorized command queue, operation allowlist, source binding, expiry, idempotency and audit checks. `friday_task_status` with the same task ID retrieves the command result. Every other `task_key` remains a review-only proposal and still requires owner approval. This is a typed compatibility adapter, not arbitrary RPC or shell access.

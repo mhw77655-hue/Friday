@@ -664,10 +664,32 @@ func runTunnel(
 	})
 
 	taskInboxRoot := filepath.Join(filepath.Dir(snapshotPath), "task-inbox")
+	engineeringCommandsRoot := filepath.Join(filepath.Dir(snapshotPath), "engineering-commands")
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "friday_submit_task",
-		Description: "Submit one bounded engineering proposal to Friday's local Task Inbox. Friday stamps creation time and a one-hour expiry. The proposal is untrusted and is always imported as WAITING_APPROVAL; this tool cannot execute it.",
+		Description: "Submit a bounded engineering proposal, or use the backwards-compatible typed command transport by setting task_key exactly to engineering-command-v1, goal to an allowlisted operation, instructions to a JSON arguments object, and acceptance_criteria to an empty list. Command mode requires the owner to enable Allow ChatGPT engineering control in Friday and uses the same source binding, allowlist, expiry, idempotency and audit checks as friday_engineering_command. All other task keys remain proposal-only and require owner approval. No shell or arbitrary file access.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input taskProposalInput) (*mcp.CallToolResult, map[string]string, error) {
+		commandInput, isCommand, commandErr := engineeringCommandFromTaskProposal(input, sourceRevision)
+		if commandErr != nil { return nil, nil, commandErr }
+		if isCommand {
+			commandID, err := queueEngineeringCommand(engineeringCommandsRoot, commandInput, sourceRevision, time.Now())
+			if err != nil { return nil, nil, err }
+			result, waitErr := waitEngineeringCommand(engineeringCommandsRoot, commandID, 12*time.Second)
+			if waitErr != nil {
+				return &mcp.CallToolResult{
+					Content: []mcp.Content{&mcp.TextContent{Text: "Friday accepted the typed engineering command and it is still pending. Poll friday_task_status with the same task_id."}},
+				}, map[string]string{"task_id": input.TaskID, "command_id": commandID, "status": "PENDING"}, nil
+			}
+			encoded, _ := json.Marshal(result)
+			return &mcp.CallToolResult{
+				Content: []mcp.Content{&mcp.TextContent{Text: string(encoded)}},
+			}, map[string]string{
+				"task_id": input.TaskID,
+				"command_id": commandID,
+				"status": fmt.Sprint(result["status"]),
+				"result_json": string(encoded),
+			}, nil
+		}
 		arguments := map[string]any{
 			"task_id": input.TaskID,
 			"task_key": input.TaskKey,
@@ -694,11 +716,30 @@ func runTunnel(
 	})
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "friday_task_status",
-		Description: "Read the bounded status of one ChatGPT-originated task from Friday's local Task Inbox. Returns only its ID, closed status, and timestamps.",
+		Description: "Read the bounded status of one ChatGPT-originated proposal or backwards-compatible typed engineering command. Command mode returns the command status and bounded result.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input taskStatusRequest) (*mcp.CallToolResult, map[string]string, error) {
 		taskID := input.TaskID
 		if !taskIDPattern.MatchString(taskID) {
 			return nil, nil, errors.New("task ID is invalid")
+		}
+		commandID := engineeringCommandIDForIdempotencyKey("legacy-command:" + taskID)
+		if commandResult, commandErr := readEngineeringCommandResult(engineeringCommandsRoot, commandID); commandErr == nil {
+			encoded, _ := json.Marshal(commandResult)
+			return &mcp.CallToolResult{
+				Content: []mcp.Content{&mcp.TextContent{Text: string(encoded)}},
+			}, map[string]string{
+				"task_id": taskID,
+				"command_id": commandID,
+				"status": fmt.Sprint(commandResult["status"]),
+				"result_json": string(encoded),
+			}, nil
+		} else if !os.IsNotExist(commandErr) {
+			return nil, nil, commandErr
+		}
+		if engineeringCommandIsPending(engineeringCommandsRoot, commandID) {
+			return &mcp.CallToolResult{
+				Content: []mcp.Content{&mcp.TextContent{Text: "Friday is still processing this typed engineering command."}},
+			}, map[string]string{"task_id": taskID, "command_id": commandID, "status": "PENDING"}, nil
 		}
 		status, err := readTaskStatus(taskInboxRoot, taskID)
 		if err != nil && os.IsNotExist(err) {
@@ -727,7 +768,6 @@ func runTunnel(
 		}, map[string]string{"task_id": status.TaskID, "status": status.Status}, nil
 	})
 
-	engineeringCommandsRoot := filepath.Join(filepath.Dir(snapshotPath), "engineering-commands")
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "friday_engineering_command",
 		Description: "Run one typed operation against Friday-owned systems. Supported operations: memory.query (subject/predicate filter), memory.history (exact subject and predicate), memory.add_fact (subject/predicate/object), tasks.list (no arguments), models.status (no arguments), models.set_active_provider (provider_type), models.load_model (provider_type/model_id), models.unload_model (provider_type), models.refresh_health (no arguments), runtime.status (no arguments), diagnostics.status (no arguments), diagnostics.failures (optional limit 1-50), system.graph (no arguments), runtime.refresh_inventory (no arguments). Requires the owner to enable Allow ChatGPT engineering control inside Friday. Does not expose shell, arbitrary files, credentials, unrelated Android apps or generic device control. Mutating memory operations are audited by Friday.",
@@ -821,6 +861,57 @@ func runTunnel(
 }
 
 
+func engineeringCommandFromTaskProposal(input taskProposalInput, sourceRevision string) (engineeringCommandInput, bool, error) {
+	if input.TaskKey != "engineering-command-v1" {
+		return engineeringCommandInput{}, false, nil
+	}
+	if !taskIDPattern.MatchString(input.TaskID) {
+		return engineeringCommandInput{}, true, errors.New("engineering command task ID is invalid")
+	}
+	if !revisionPattern.MatchString(input.SourceRevision) || !strings.EqualFold(input.SourceRevision, sourceRevision) {
+		return engineeringCommandInput{}, true, errors.New("engineering command source revision does not match the installed Friday build")
+	}
+	if len(input.AcceptanceCriteria) != 0 {
+		return engineeringCommandInput{}, true, errors.New("typed engineering command mode requires empty acceptance_criteria")
+	}
+	if len(input.Instructions) == 0 || len(input.Instructions) > 8*1024 {
+		return engineeringCommandInput{}, true, errors.New("typed engineering command arguments are empty or too large")
+	}
+	var arguments map[string]any
+	if err := json.Unmarshal([]byte(input.Instructions), &arguments); err != nil || arguments == nil {
+		return engineeringCommandInput{}, true, errors.New("typed engineering command instructions must be a JSON object")
+	}
+	return engineeringCommandInput{
+		Operation: strings.TrimSpace(input.Goal),
+		Arguments: arguments,
+		IdempotencyKey: "legacy-command:" + input.TaskID,
+	}, true, nil
+}
+
+func engineeringCommandIDForIdempotencyKey(key string) string {
+	digest := sha256.Sum256([]byte(key))
+	return "cmd-" + hex.EncodeToString(digest[:16])
+}
+
+func engineeringCommandIsPending(root, commandID string) bool {
+	if !regexp.MustCompile("^cmd-[0-9a-f]{32}$").MatchString(commandID) { return false }
+	directory := filepath.Join(root, "pending")
+	info, err := os.Lstat(directory)
+	if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 { return false }
+	path := filepath.Join(directory, commandID+".json")
+	info, err = os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 || info.Size() <= 0 || info.Size() > 12*1024 {
+		return false
+	}
+	encoded, err := os.ReadFile(path)
+	if err != nil { return false }
+	var request engineeringCommandRequest
+	if json.Unmarshal(encoded, &request) != nil { return false }
+	return request.Schema == "friday-engineering-command-v1" &&
+		request.CommandID == commandID &&
+		regexp.MustCompile("^[0-9a-f]{64}$").MatchString(request.IdentitySHA256)
+}
+
 func queueEngineeringCommand(root string, input engineeringCommandInput, sourceRevision string, now time.Time) (string, error) {
 	allowed := map[string]bool{"memory.query": true, "memory.history": true, "memory.add_fact": true, "tasks.list": true, "models.status": true, "models.set_active_provider": true, "models.load_model": true, "models.unload_model": true, "models.refresh_health": true, "runtime.status": true, "diagnostics.status": true, "diagnostics.failures": true, "system.graph": true, "runtime.refresh_inventory": true}
 	if !allowed[input.Operation] { return "", errors.New("engineering operation is not allowlisted") }
@@ -846,8 +937,7 @@ func queueEngineeringCommand(root string, input engineeringCommandInput, sourceR
 	identityPayload := bytes.TrimSpace(identityBuffer.Bytes())
 	identityDigest := sha256.Sum256(identityPayload)
 	identitySHA256 := hex.EncodeToString(identityDigest[:])
-	commandDigest := sha256.Sum256([]byte(input.IdempotencyKey))
-	commandID := "cmd-" + hex.EncodeToString(commandDigest[:16])
+	commandID := engineeringCommandIDForIdempotencyKey(input.IdempotencyKey)
 	nowMs := now.UnixMilli()
 	request := engineeringCommandRequest{
 		Schema: "friday-engineering-command-v1",
