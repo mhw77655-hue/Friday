@@ -848,3 +848,50 @@ This is a read-only foundation. It does not yet implement the owner's Canta-clas
 ### Evidence boundary
 
 Green source/JVM/emulator CI does not prove that the owner's physical phone has received a release or that Shizuku operations work on that handset. The phone remains reported as Friday 1.0.747; physical validation awaits a named acceptance session after Live Inspection/phone access is available. A disconnected inspection connector is not evidence that Friday itself is broken.
+
+
+## 20. Live execution update — 2026-12-01
+
+This section supersedes older phone-version and connectivity snapshots above where they conflict. It does not change the vision or create a competing roadmap.
+
+### Direct Friday connection — DEVICE-OBSERVED
+
+A live call through the Android-hosted Friday MCP bridge returned:
+- Bridge, MCP server and tunnel transport: ready / connected.
+- Installed app: Friday 1.0.889, version code 1889, Android API 34.
+- Installed source revision: \`ecc51e7ec9bd67a763d7efc960448cdef9b4d05a\`.
+- Network, battery, microphone permission and Shizuku: ready.
+- Owner engineering control: enabled; typed commands remain owner-authorized, source-bound, short-lived, idempotent and audited.
+
+The connected ChatGPT surface exposes four Friday functions while the Go MCP server registers eight. The current tool catalogue is therefore incomplete/frozen, but adding more top-level tools is not required to keep work moving: the already-exposed \`friday_submit_task\` schema has a backwards-compatible typed-command mode. With \`task_key=engineering-command-v1\`, \`goal=<allowlisted operation>\`, \`instructions=<JSON arguments object>\`, empty \`acceptance_criteria\`, and the exact installed source revision, it dispatches a bounded command through Friday's existing queue and returns its result. This route was exercised successfully from ChatGPT for \`runtime.status\`, \`models.status\`, \`diagnostics.status\`, \`diagnostics.failures\`, \`system.graph\`, \`runtime.refresh_inventory\`, \`tasks.list\` and \`models.refresh_health\`.
+
+Do not add a new MCP top-level tool for every capability. Keep the existing stable transport and expand/version the allowlisted operation contract behind it. Keep proposal intake distinct from typed execution; do not weaken owner authorization or expose arbitrary shell/filesystem access.
+
+### Current live capability evidence
+
+- Engineering inventory refreshed successfully. It reports the engine ready, tunnel enabled/ready, 25 named organs present, nine memory-graph nodes, and owner engineering control enabled.
+- The live task inbox contains two historical ChatGPT-originated tasks: one completed and one failed; none pending or running.
+- The system graph reports 61 nodes and 89 edges (node list truncated by its response bound).
+- The model manager reports \`LLAMA_CPP\` as active but no model loaded; \`LLAMA_CPP\`, \`OLLAMA\` and \`REMOTE_FRIDAY\` are unhealthy, while the heuristic fallback is healthy. The owner previously clarified that no local model is installed and the model/ASR/voice runtime indicators are future-objective placeholders. Do not misclassify this as a regression in the current connection milestone.
+- Voice runtime and speech-recognition readiness remain unknown. Microphone permission being ready is not proof of a working voice route.
+- Diagnostics report 69 historical failure records and four crash records; process-exit categories include 44 low-memory exits and one native crash. This is evidence to retain for the reliability workstream, not permission to derail the current delivery into speculative crash repair.
+
+### Repository and CI state
+
+- The installed source revision is the base of current \`main\` and the published Friday 1.0.889 release. The main build and signed-release workflow runs for that revision completed successfully. Physical installation/version identity is now directly observed through the live snapshot; signing-key continuity, in-place update and rollback acceptance remain separate gates.
+- PR #236 (local task inbox tunnel), #231 (current direct inspection tunnel), #240 (retry-safe setup), #241 (diagnostics/capability visibility) and #215 (read-only AppOps audit) are merged.
+- PR #229 was closed as superseded by #231; do not revive its old-base branch.
+- PR #247 remains open for the Go/Android command identity digest mismatch. Its first expanded build exposed one incorrect golden-test escape expectation; that expectation was corrected in commit \`a52e35b94d9fbf90ffc142e619107bca3d9362c4\`. Exact-head build run #46559389623 is in progress; do not count it as passing until all required jobs finish.
+- PRs #219 and #221 remain old-base, non-mergeable approval-queue work. Review and port their useful changes only after reconciling them into one implementation. In particular, a caller-supplied \`decidedBy\` string is not owner authentication; exact-target approval consumption must be bound to a real authenticated owner decision before destructive package operations are enabled.
+- PR #216 was closed unmerged; its memory-pressure/PSI work must be re-audited before any selective port.
+
+### Updated execution order
+
+1. Finish and merge the cross-runtime command digest repair after exact-head Go, JVM, Android build, lint and instrumented validation. Then verify a non-empty-argument typed command through the installed phone.
+2. Keep the stable MCP surface; formalize a versioned capability manifest and generic operation dispatcher so the stale four-tool catalogue does not block new bounded operations. Refresh/dynamic discovery is a convenience, not a dependency.
+3. Complete Objective A's remaining real-phone acceptance: natural typed interaction, actual response path, durable memory retrieval, offline continuity, process restart and same-key update/rollback. Do not equate the live tunnel with full companion acceptance.
+4. Continue the voice-first route and developmental individuality in parallel, while preserving the owner's instruction that the major voice/visual rebuild follows stabilization of the underlying application.
+5. Integrate Shizuku package diagnosis and Canta-class operations only after exact-target, owner-authenticated, one-shot approval, consequence checks, rollback and fresh postcondition verification are production-wired.
+6. Close the live REA/Builder repair loop and durable engineering workspace; then extend the same Friday's self-development and adaptive model/resource fabric.
+
+The owner should not be asked to repeat tunnel setup or manually relay ordinary diagnostics. Ask only for a real authorization, a physical-device interaction that cannot be triggered remotely, or a decision reserved to the owner.
