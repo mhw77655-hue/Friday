@@ -25,10 +25,10 @@ class FridayEngineeringUiPostconditionTest {
         val afterTransition = snapshot("b".repeat(64), "Advanced" to "app:id/advanced")
 
         assertFalse(FridayEngineeringUiOperator.postconditionMatches(
-            "tap_text", afterSameScreen, before, "Settings", "", -1
+            "tap_text", afterSameScreen, before, "Settings", ""
         ))
         assertTrue(FridayEngineeringUiOperator.postconditionMatches(
-            "tap_text", afterTransition, before, "Advanced", "", -1
+            "tap_text", afterTransition, before, "Advanced", ""
         ))
     }
 
@@ -39,10 +39,10 @@ class FridayEngineeringUiPostconditionTest {
         val unchanged = snapshot("b".repeat(64), inputLength = 4)
 
         assertTrue(FridayEngineeringUiOperator.postconditionMatches(
-            "type_text", after, before, "", "", 9
+            "type_text", after, before, "", "", true
         ))
         assertFalse(FridayEngineeringUiOperator.postconditionMatches(
-            "type_text", unchanged, before, "", "", 4
+            "type_text", unchanged, before, "", "", false
         ))
     }
 
@@ -53,10 +53,10 @@ class FridayEngineeringUiPostconditionTest {
         val changed = snapshot("b".repeat(64))
 
         assertFalse(FridayEngineeringUiOperator.postconditionMatches(
-            "scroll_forward", unchanged, before, "", "", -1
+            "scroll_forward", unchanged, before, "", ""
         ))
         assertTrue(FridayEngineeringUiOperator.postconditionMatches(
-            "scroll_forward", changed, before, "", "", -1
+            "scroll_forward", changed, before, "", ""
         ))
     }
 }
