@@ -1,5 +1,6 @@
 package ai.friday.assistant.tunnel
 
+import ai.friday.assistant.voice.FridayEngineeringUiPolicy
 import ai.friday.assistant.voice.PhoneCommandInterpreter
 import ai.friday.assistant.voice.PhoneControlCommand
 import org.junit.Assert.assertFalse
