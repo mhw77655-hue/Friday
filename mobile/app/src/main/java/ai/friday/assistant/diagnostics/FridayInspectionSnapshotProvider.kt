@@ -24,10 +24,14 @@ object FridayInspectionSnapshotProvider {
         val developmentDirectory = java.io.File(context.applicationContext.filesDir, "friday-development")
         val hostBootstrap = runCatching {
             org.json.JSONObject(java.io.File(developmentDirectory, "host-bootstrap.json").readText(Charsets.UTF_8))
-        }.getOrNull()
+        }.getOrNull()?.takeIf {
+            it.optString("source_revision") == BuildConfig.SOURCE_REVISION
+        }
         val modelBootstrap = runCatching {
             org.json.JSONObject(java.io.File(developmentDirectory, "model-bootstrap.json").readText(Charsets.UTF_8))
-        }.getOrNull()
+        }.getOrNull()?.takeIf {
+            it.optString("source_revision") == BuildConfig.SOURCE_REVISION
+        }
         val capacity = hostBootstrap?.optJSONObject("capacity")
         val nativeInferenceLibraryPresent = capacity?.takeIf {
             it.has("native_inference_library_present")
