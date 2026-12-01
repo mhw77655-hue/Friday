@@ -45,7 +45,15 @@ class ChatGPTPlanCloudProvider(context: Context) : CloudProvider {
     val isConfigured: Boolean
         get() = credentials.read()?.scopes?.contains(ChatGPTPlanAuth.REQUIRED_SCOPE) == true
 
-    override fun generate(prompt: String): CloudResult {
+    override val supportsStreaming: Boolean = true
+
+    override fun generate(prompt: String): CloudResult =
+        generateInternal(prompt, onDelta = {})
+
+    override fun generateStreaming(prompt: String, onDelta: (String) -> Unit): CloudResult =
+        generateInternal(prompt, onDelta)
+
+    private fun generateInternal(prompt: String, onDelta: (String) -> Unit): CloudResult {
         if (!isConfigured) {
             return CloudResult.Failure(
                 providerId = id,
@@ -58,7 +66,8 @@ class ChatGPTPlanCloudProvider(context: Context) : CloudProvider {
             val response = runBlocking {
                 seat.respondToFridayConversation(
                     systemPrompt = FridayConversationPrompt.SYSTEM_INSTRUCTIONS,
-                    prompt = prompt
+                    prompt = prompt,
+                    onDelta = onDelta
                 )
             }
             CloudResult.Success(
