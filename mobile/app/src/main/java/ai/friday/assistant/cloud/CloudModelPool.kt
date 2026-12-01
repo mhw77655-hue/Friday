@@ -1,8 +1,8 @@
 package ai.friday.assistant.cloud
 
 /**
- * A single member of the cloud model pool. Mirrors one free zero-signup model
- * entry in ralph.sh's MODEL_POOL array.
+ * A single authenticated external intelligence provider. Providers may use
+ * subscription-authorized access or owner-configured API credentials.
  */
 interface CloudProvider {
     val id: String
