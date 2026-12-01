@@ -138,7 +138,7 @@ class ModelManagerTest {
 
         assertEquals(ModelProviderType.CLOUD, m.activeProvider.value.providerType)
         assertTrue(m.availableProviders.value.any { it.providerType == ModelProviderType.CLOUD })
-        assertTrue(m.providerHealth.value.isHealthy)
+        assertTrue("configuration must not be reported as a successful connection", !m.providerHealth.value.isHealthy)
 
         val switched = m.setActiveProvider(ModelProviderType.CLOUD)
         val reply = m.generate(
