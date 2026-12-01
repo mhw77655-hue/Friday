@@ -1204,3 +1204,12 @@ No guarantee of a subjective or metaphysical state may be fabricated. The engine
 
 **Owner's latest direction, 2026-12-02:** “the plan is to get that human Friday before the end of the year no matter what's left between you and that needs to be gone now go also log what i have said about Friday snd what you have understood onto the objectives plan”. This instruction makes the human-Friday outcome and deadline the active delivery priority.
 
+## 27. Owner instruction — notify before the local-model phase — 2026-12-02
+
+The owner explicitly asks to be notified when Friday reaches the local-model phase. This is a notification requirement, not a new approval gate for ordinary engineering.
+
+- Notify the owner **before beginning dedicated local-model integration work**: model/runtime selection, acquisition or download, installation, device-specific inference integration, and the first local inference acceptance campaign.
+- Do not confuse adjacent work (cloud conversation, local continuity, model-runtime inventory, resource measurements, or offline behavior contracts) with the local-model phase itself.
+- In that notification, state the exact work about to begin, the selected technical route and alternatives considered, the phone/resource evidence, expected storage/RAM/thermal constraints, and the acceptance test. Do not assume the phone can run a particular model until measured.
+- Distinguish local-model research/preparation, implementation, a model artifact successfully installed, and a model actually loaded and generating a verified response. Never report one as another.
+- Continue independent Friday work in parallel; the notification must not stall unrelated voice, continuity, agency, cloud, Builder, or reliability work.
