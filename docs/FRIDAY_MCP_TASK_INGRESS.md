@@ -53,7 +53,7 @@ A normal `friday_submit_task` proposal is untrusted input. It is imported into F
 
 ## Physical-phone evidence
 
-The connected Android bridge has returned fresh health and inspection snapshots. On installed source revision `a987530245215e2122ff894cfe752ff955fca8b3`, typed read commands for objective status, task listing, model status, runtime status, diagnostics, failure summaries and the system graph completed successfully. That proves the existing command path is callable on the phone; it does not prove the newer Builder operations in PR #257 until an APK containing them is installed and checked.
+The connected Android bridge has returned fresh health and inspection snapshots. On installed source revision `a987530245215e2122ff894cfe752ff955fca8b3`, typed read commands for objective status, task listing, model status, runtime status, diagnostics, failure summaries and the system graph completed successfully. That proves the existing command path is callable on the phone; it does not prove the newer Builder operations in PR #260 until an APK containing them is installed and checked.
 
 The latest inspected phone is on app version `1.0.892`. Do not infer the status of newer source code from this older installed build.
 

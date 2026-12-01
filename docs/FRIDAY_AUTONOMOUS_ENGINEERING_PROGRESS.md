@@ -20,7 +20,6 @@ The owner's intended authority transition is also explicit: the owner supplies o
 - Arabic TTS provider routing is present on main at `b9d804a309aee7dff994d5c757b035337ac29137`. The historical PR #252 metadata has been inconsistent with the main-branch commit; rely on the source commit, not a claim that the PR metadata is closed.
 - PR #253's original voice-diagnostics branch passed exact-head CI on an older base. Its voice readiness projection and tests are integrated with the corrected model-status projection and Builder control in PR #260.
 - PR #260 combines the consent-triggered Builder queue wake, live inference readiness, voice readiness diagnostics, and the generic Builder status/kick command surface so one exact-head validation and one release can cover the integrated change.
-- PR #257 adds Builder readiness and a safe queue trigger through the existing MCP dispatcher, without adding another top-level tool. Current head and exact-head CI are rechecked from GitHub on each run.
 
 ## Fresh phone evidence
 
