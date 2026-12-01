@@ -114,8 +114,7 @@ internal object FridayEngineeringUiOperator {
             FridayAccessibilityService.focusedEditableTextMatches(packageName, text)
         } else false
         fun postconditionSatisfied(): Boolean =
-            if (action == "type_text") inputMatches
-            else postconditionMatches(action, after, before, expectedLabel, expectedResourceId, expectedInputLength)
+            postconditionMatches(action, after, before, expectedLabel, expectedResourceId, inputMatches)
         while (!postconditionSatisfied() && System.currentTimeMillis() < deadline) {
             delay(POLL_INTERVAL_MS)
             after = snapshot(context)
@@ -150,7 +149,7 @@ internal object FridayEngineeringUiOperator {
         before: JSONObject,
         expectedLabel: String,
         expectedResourceId: String,
-        expectedInputLength: Int
+        expectedInputMatches: Boolean = false
     ): Boolean {
         if (!after.optBoolean("available") || !before.optBoolean("available")) return false
         return when (action) {
@@ -162,7 +161,7 @@ internal object FridayEngineeringUiOperator {
                 !existedBefore && existsAfter &&
                     after.optString("tree_sha256") != before.optString("tree_sha256")
             }
-            "type_text" -> false // The caller must use the local exact-text comparison, never a length-only proxy.
+            "type_text" -> expectedInputMatches
             "scroll_forward", "scroll_backward" ->
                 after.optString("tree_sha256") != before.optString("tree_sha256")
             else -> false
