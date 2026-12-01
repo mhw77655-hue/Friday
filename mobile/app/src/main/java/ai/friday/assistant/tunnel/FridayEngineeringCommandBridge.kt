@@ -88,15 +88,17 @@ internal object FridayEngineeringCommandBridge {
                         onFailure = { failure -> Triple("failed", classifyFailure(failure), null) }
                     )
                 }
-                if (started) {
-                    runCatching {
+                val finalOutcome = if (started) {
+                    val finishRecorded = runCatching {
                         appendEngineeringEvent(context, "COMMAND_FINISHED", commandId, operation,
                             outcome.first, outcome.second, BuildConfig.SOURCE_REVISION, manifestHash)
-                    }
-                }
+                    }.isSuccess
+                    if (finishRecorded) outcome else
+                        Triple("failed", "event_ledger_finish_unavailable", outcome.third)
+                } else outcome
                 val identity = envelope?.optString("identity_sha256")
                     ?.takeIf { it.matches(Regex("^[0-9a-f]{64}$")) } ?: sha256Hex(bytes)
-                writeResponse(completed, commandId, identity, outcome.first, outcome.second, outcome.third)
+                writeResponse(completed, commandId, identity, finalOutcome.first, finalOutcome.second, finalOutcome.third)
                 requestFile.delete()
             }
     }
