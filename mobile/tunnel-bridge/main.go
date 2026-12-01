@@ -956,7 +956,7 @@ func normalizeEngineeringCommandArguments(arguments map[string]any) (map[string]
 	return result, nil
 }
 func queueEngineeringCommand(root string, input engineeringCommandInput, sourceRevision string, now time.Time) (string, error) {
-	allowed := map[string]bool{"memory.query": true, "memory.history": true, "memory.add_fact": true, "tasks.list": true, "models.status": true, "models.set_active_provider": true, "models.load_model": true, "models.unload_model": true, "models.refresh_health": true, "runtime.status": true, "diagnostics.status": true, "diagnostics.failures": true, "system.graph": true, "runtime.refresh_inventory": true}
+	allowed := map[string]bool{"memory.query": true, "memory.history": true, "memory.add_fact": true, "tasks.list": true, "models.status": true, "models.set_active_provider": true, "models.load_model": true, "models.unload_model": true, "models.refresh_health": true, "runtime.status": true, "diagnostics.status": true, "diagnostics.failures": true, "system.graph": true, "runtime.refresh_inventory": true, "objectives.status": true}
 	if !allowed[input.Operation] { return "", errors.New("engineering operation is not allowlisted") }
 	if input.Arguments == nil { input.Arguments = map[string]any{} }
 	var normalizeErr error
