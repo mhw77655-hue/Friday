@@ -161,7 +161,8 @@ class AndroidPlatformPorts(
         return listOf(
             AnthropicMessagesProvider(
                 apiKeySource = credentials,
-                modelProvider = modelProvider
+                modelProvider = modelProvider,
+                systemPrompt = AnthropicMessagesProvider.FRIDAY_CONVERSATION_SYSTEM_INSTRUCTIONS
             )
         )
     }
