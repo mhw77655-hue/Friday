@@ -851,7 +851,7 @@ func runTunnel(
 	engineeringInventoryPath := filepath.Join(filepath.Dir(snapshotPath), "engineering-inventory.json")
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "friday_engineering_inventory",
-		Description: "Inspect Friday's own runtime architecture: engine readiness, wired subsystem presence, capability flags, memory graph count, local task counts, tunnel state and exact installed build identity. This is a bounded inventory, not a content export. It never returns conversations, memory contents, personal files, credentials, tokens or raw failure text.",
+		Description: "Inspect Friday's own runtime architecture: engine readiness, wired subsystem presence, capability flags, memory graph count, local task counts, tunnel state, owner-enabled keep-alive preference, foreground runtime service state and exact installed build identity. The service failure is exposed only as a boolean. This is a bounded inventory, not a content export. It never returns conversations, memory contents, personal files, credentials, tokens or raw failure text.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, _ map[string]any) (*mcp.CallToolResult, map[string]string, error) {
 		info, err := os.Lstat(engineeringInventoryPath)
 		if err != nil || !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 || info.Size() > 64*1024 {
@@ -1309,12 +1309,12 @@ func buildEngineeringInventoryResponse(payload []byte, sourceRevision string, no
 		"schema": true, "captured_at_epoch_ms": true, "source_revision": true,
 		"app_version_name": true, "app_version_code": true, "engine_readiness": true,
 		"capability_stage": true, "capabilities": true, "organs": true,
-		"memory": true, "tasks": true, "tunnel": true, "engineering_control": true, "privacy": true,
+		"memory": true, "tasks": true, "tunnel": true, "engineering_control": true, "runtime_service": true, "privacy": true,
 	}
 	for field := range inventory {
 		if !allowed[field] { return nil, "", errors.New("Friday engineering inventory contains an unapproved field") }
 	}
-	if len(inventory) != len(allowed) || inventory["schema"] != "friday-engineering-inventory-v1" ||
+	if len(inventory) != len(allowed) || inventory["schema"] != "friday-engineering-inventory-v2" ||
 		inventory["source_revision"] != sourceRevision {
 		return nil, "", errors.New("Friday engineering inventory schema or source revision does not match this running build")
 	}
@@ -1391,6 +1391,15 @@ func buildEngineeringInventoryResponse(payload []byte, sourceRevision string, no
 	tunnelStatus, ok := tunnel["status"].(string)
 	if !ok || !regexp.MustCompile("^[a-z_]{1,40}$").MatchString(tunnelStatus) {
 		return nil, "", errors.New("Friday tunnel status is invalid")
+	}
+	runtimeService, ok := inventory["runtime_service"].(map[string]any)
+	if !ok || len(runtimeService) != 3 {
+		return nil, "", errors.New("Friday runtime service inventory is invalid")
+	}
+	for _, field := range []string{"keep_alive_enabled", "running", "last_start_failure_present"} {
+		if _, ok := runtimeService[field].(bool); !ok {
+			return nil, "", errors.New("Friday runtime service state is invalid")
+		}
 	}
 	privacy, ok := inventory["privacy"].(map[string]any)
 	if !ok || len(privacy) != 6 ||

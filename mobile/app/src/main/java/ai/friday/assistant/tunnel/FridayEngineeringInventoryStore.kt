@@ -98,6 +98,10 @@ object FridayEngineeringInventoryStore {
             .put("engineering_control", JSONObject()
                 .put("enabled", FridayTunnelCredentialStore(app).isEngineeringControlEnabled())
                 .put("authorization_required", true))
+            .put("runtime_service", JSONObject()
+                .put("keep_alive_enabled", ai.friday.assistant.runtime.FridayRuntimeController.isEnabled(app))
+                .put("running", ai.friday.assistant.runtime.FridayRuntimeController.isServiceRunning(app))
+                .put("last_start_failure_present", ai.friday.assistant.runtime.FridayRuntimeController.lastStartFailure(app).isNotBlank()))
             .put("privacy", JSONObject()
                 .put("conversation_content_exported", false)
                 .put("transcripts_or_audio_exported", false)
@@ -122,6 +126,6 @@ object FridayEngineeringInventoryStore {
         return destination
     }
 
-    const val SCHEMA = "friday-engineering-inventory-v1"
+    const val SCHEMA = "friday-engineering-inventory-v2"
     private const val MAX_INVENTORY_BYTES = 64 * 1024
 }

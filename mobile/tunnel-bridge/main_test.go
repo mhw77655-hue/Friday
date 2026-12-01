@@ -580,7 +580,7 @@ func engineeringInventoryFixture(revision string, capturedAt int64) []byte {
 		"android_device_control_router": true, "system_graph": true, "application_self_study": true,
 	}
 	payload := map[string]any{
-		"schema": "friday-engineering-inventory-v1",
+		"schema": "friday-engineering-inventory-v2",
 		"captured_at_epoch_ms": capturedAt,
 		"source_revision": revision,
 		"app_version_name": "1.0.885",
@@ -592,6 +592,7 @@ func engineeringInventoryFixture(revision string, capturedAt int64) []byte {
 		"memory": map[string]any{"graph_node_count": float64(42), "memory_content_exported": false},
 		"tasks": map[string]any{"total": float64(4), "waiting_approval": float64(1), "pending": float64(1), "running": float64(0), "completed": float64(1), "failed": float64(1), "cancelled": float64(0)},
 		"tunnel": map[string]any{"enabled": true, "status": "ready"},
+		"runtime_service": map[string]any{"keep_alive_enabled": true, "running": true, "last_start_failure_present": false},
 		"engineering_control": map[string]any{"enabled": true, "authorization_required": true},
 		"privacy": map[string]any{
 			"conversation_content_exported": false,
@@ -657,6 +658,32 @@ func TestBuildEngineeringInventoryResponseRejectsPrivacyAndUnknownFields(t *test
 	}
 	if _, _, err := buildEngineeringInventoryResponse(make([]byte, 64*1024+1), revision, now); err == nil {
 		t.Fatal("oversized inventory must be rejected")
+	}
+}
+
+func TestBuildEngineeringInventoryResponseRejectsMalformedRuntimeServiceState(t *testing.T) {
+	now := time.UnixMilli(1_800_000_000_000)
+	revision := "0123456789abcdef0123456789abcdef01234567"
+	valid := engineeringInventoryFixture(revision, now.UnixMilli())
+	for _, mutate := range []func(map[string]any){
+		func(inventory map[string]any) {
+			delete(inventory["runtime_service"].(map[string]any), "running")
+		},
+		func(inventory map[string]any) {
+			inventory["runtime_service"].(map[string]any)["keep_alive_enabled"] = "yes"
+		},
+		func(inventory map[string]any) {
+			inventory["runtime_service"] = map[string]any{"keep_alive_enabled": true}
+		},
+	} {
+		var inventory map[string]any
+		if err := json.Unmarshal(valid, &inventory); err != nil { t.Fatal(err) }
+		mutate(inventory)
+		encoded, err := json.Marshal(inventory)
+		if err != nil { t.Fatal(err) }
+		if _, _, err := buildEngineeringInventoryResponse(encoded, revision, now); err == nil {
+			t.Fatal("malformed runtime service state must be rejected")
+		}
 	}
 }
 
