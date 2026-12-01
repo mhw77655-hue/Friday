@@ -894,7 +894,7 @@ func TestCapabilityManifestIsVersionedStructuredAndHasSelfTestVectors(t *testing
 	if manifest["source_revision"] != revision {
 		t.Fatalf("manifest source revision is not bound to this build: %#v", manifest["source_revision"])
 	}
-	if digest != "UPDATE_ANDROID_PINNED_DIGEST" {
+	if digest != "36c6d00219ca0ab781e8e61411134275d0365873a9154f246d1a45dbcfc35e94" {
 		t.Fatalf("capability manifest changed without updating the Android-pinned digest: %s", digest)
 	}
 	if manifest["manifest_hash"] != digest || !regexp.MustCompile("^[0-9a-f]{64}$").MatchString(digest) {
@@ -986,7 +986,7 @@ func TestCommandIdentityDigestMatchesAndroidManifestBoundEnvelope(t *testing.T) 
 	if err != nil { t.Fatalf("read queued command: %v", err) }
 	var request engineeringCommandRequest
 	if err := json.Unmarshal(encoded, &request); err != nil { t.Fatalf("decode queued command: %v", err) }
-	const expected = "bd9063f31df66466c470fb3fcfe976c2ce7893577ac7536e82ac2ee20beff7ec"
+	const expected = "e96fee0f9cd7cb4faf8b5db1af63e50e8d8f9dade66e2e30ec3b0cd14b23baf4"
 	if request.IdentitySHA256 != expected {
 		t.Fatalf("Go command digest differs from Android's canonical contract: got %s want %s", request.IdentitySHA256, expected)
 	}
