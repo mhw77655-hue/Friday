@@ -133,11 +133,11 @@ class ModelManager(
 
     // Health aggregation
     private val _providerHealth = MutableStateFlow<ProviderHealth>(ProviderHealth(
-        isHealthy = cloudAdapter != null,
+        isHealthy = false,
         latencyMs = -1,
-        modelLoaded = cloudAdapter != null,
-        currentModel = if (cloudAdapter != null) "cloud-router (connectivity pending)" else null,
-        error = if (cloudAdapter != null) "Cloud credentials are configured; connectivity is checked on the first request." else null
+        modelLoaded = false,
+        currentModel = if (cloudAdapter != null) "cloud-router (configured; unverified)" else null,
+        error = if (cloudAdapter != null) "Cloud provider is configured; live connectivity has not yet been verified." else null
     ))
     val providerHealth = _providerHealth.asStateFlow()
 
