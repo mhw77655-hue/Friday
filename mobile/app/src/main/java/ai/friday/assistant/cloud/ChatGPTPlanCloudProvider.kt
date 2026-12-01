@@ -6,6 +6,8 @@ import ai.friday.assistant.aiworkforce.table.ChatGPTPlanCredentialStore
 import ai.friday.assistant.aiworkforce.table.ChatGPTPlanSeat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
+import java.util.concurrent.TimeUnit
 
 /**
  * Foreground ChatGPT-plan provider for Friday's normal conversation.
@@ -18,12 +20,24 @@ import kotlinx.coroutines.runBlocking
 class ChatGPTPlanCloudProvider(context: Context) : CloudProvider {
     private val appContext = context.applicationContext
     private val credentials = ChatGPTPlanCredentialStore(appContext)
-    private val auth = ChatGPTPlanAuth(appContext, credentials = credentials)
+    // Keep the foreground turn bounded below LatencyPipeline's reply deadline.
+    // Background/Table operations use their own ChatGPTPlanSeat and longer budget.
+    private val conversationHttp = OkHttpClient.Builder()
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(25, TimeUnit.SECONDS)
+        .callTimeout(28, TimeUnit.SECONDS)
+        .build()
+    private val auth = ChatGPTPlanAuth(
+        context = appContext,
+        credentials = credentials,
+        http = conversationHttp
+    )
     private val seat = ChatGPTPlanSeat(
         context = appContext,
         tokenProvider = auth,
         credentials = credentials,
-        appContext = appContext
+        appContext = appContext,
+        http = conversationHttp
     )
 
     override val id: String = "openai-chatgpt-plan"
