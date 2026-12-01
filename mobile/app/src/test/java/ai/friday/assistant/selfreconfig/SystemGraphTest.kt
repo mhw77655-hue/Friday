@@ -495,8 +495,9 @@ class SystemGraphTest {
         // a claim of "wired" can be checked against the real file.
         assertTrue(
             "the law node carries its construction-site ground truth",
-            node.description.contains("FridayEngine.kt:392") &&
-                node.description.contains("desktop tests exercise the same contract with test doubles")
+            node.description.contains("TurnPathAssembly.assemble") &&
+                node.description.contains("durable identity/change_log.jsonl") &&
+                node.description.contains("PersonaTuner receives that same instance")
         )
     }
 
