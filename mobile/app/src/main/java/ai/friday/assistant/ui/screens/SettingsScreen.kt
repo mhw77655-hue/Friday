@@ -133,7 +133,7 @@ fun SettingsScreen() {
     val anthropicPrefs = remember(context) { context.getSharedPreferences("friday_anthropic_secure", Context.MODE_PRIVATE) }
     var anthropicKey by remember { mutableStateOf("") }
     var anthropicConfigured by remember { mutableStateOf(anthropicKeyStore.readApiKey() != null) }
-    var anthropicModel by remember { mutableStateOf(anthropicPrefs.getString("model_id", "claude-sonnet-5") ?: "claude-sonnet-5") }
+    var anthropicModel by remember { mutableStateOf(anthropicPrefs.getString("model_id", "claude-sonnet-5")?.takeUnless { it == "claude-opus-5-5" } ?: "claude-sonnet-5") }
     var anthropicStatus by remember { mutableStateOf("Claude API is not connected.") }
     var anthropicBusy by remember { mutableStateOf(false) }
     var anthropicTesting by remember { mutableStateOf(false) }
