@@ -110,7 +110,7 @@ class VoiceProviderSelectorTest {
         val system = FakeProvider("system", setOf("ar", "ar-EG"), VoiceQuality.MEDIUM, memoryMb = 24)
         val profile = DefaultFridayVoiceProfile.copy(
             language = "ar-EG",
-            preferredProvider = defaultVoiceProviderForLanguage("ar-EG"),
+            preferredProvider = defaultVoiceProviderForLanguage("ar-EG", DefaultFridayVoiceProfile.preferredProvider),
             fallbackProviders = listOf("system")
         )
 
@@ -125,6 +125,11 @@ class VoiceProviderSelectorTest {
     fun `English remains on the speed first Piper provider by default`() {
         assertEquals("piper", defaultVoiceProviderForLanguage("en"))
         assertEquals("piper", defaultVoiceProviderForLanguage("en-US"))
+        assertEquals(
+            "sherpa-arabic",
+            defaultVoiceProviderForLanguage("ar-EG", DefaultFridayVoiceProfile.preferredProvider)
+        )
+        assertEquals("system", defaultVoiceProviderForLanguage("ar-EG", "system"))
     }
 
     @Test
