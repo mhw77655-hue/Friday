@@ -321,9 +321,7 @@ class FridayUpdateClient(
                         error("APK server returned a mismatched Content-Range; partial download was reset.")
                     }
                     val currentValidator = response.header(resumeHeader ?: "ETag")
-                    if (resumeValidator != null && currentValidator != null &&
-                        currentValidator != resumeValidator
-                    ) {
+                    if (resumeValidator != null && currentValidator != resumeValidator) {
                         partial.delete()
                         resumeState.delete()
                         error("APK changed while resuming; partial download was reset.")
