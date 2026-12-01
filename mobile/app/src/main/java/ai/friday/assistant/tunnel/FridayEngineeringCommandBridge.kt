@@ -64,15 +64,32 @@ internal object FridayEngineeringCommandBridge {
                 }
                 val bytes = runCatching { requestFile.readBytes() }.getOrNull()
                     ?: return@forEach
-                val outcome = runCatching { execute(context, commandId, bytes) }.fold(
-                    onSuccess = { Triple("completed", null, it) },
-                    onFailure = { failure -> Triple("failed", classifyFailure(failure), null) }
-                )
-                val identity = runCatching {
-                    JSONObject(String(bytes, Charsets.UTF_8)).optString("identity_sha256")
-                }.getOrNull()?.takeIf { it.matches(Regex("^[0-9a-f]{64}$")) } ?: sha256Hex(bytes)
+                val envelope = runCatching { JSONObject(String(bytes, Charsets.UTF_8)) }.getOrNull()
+                val operation = envelope?.optString("operation")
+                    ?.takeIf { it.matches(Regex("^[a-z][a-z0-9_.]{1,63}$")) } ?: "unknown"
+                val manifestHash = envelope?.optString("manifest_hash")
+                    ?.takeIf { it.matches(Regex("^[0-9a-f]{64}$")) } ?: CAPABILITY_MANIFEST_HASH
+                val started = runCatching {
+                    appendEngineeringEvent(context, "COMMAND_STARTED", commandId, operation,
+                        "STARTED", null, BuildConfig.SOURCE_REVISION, manifestHash)
+                }.isSuccess
+                val outcome = if (!started) {
+                    Triple("failed", "event_ledger_unavailable", null)
+                } else {
+                    runCatching { execute(context, commandId, bytes) }.fold(
+                        onSuccess = { Triple("completed", null, it) },
+                        onFailure = { failure -> Triple("failed", classifyFailure(failure), null) }
+                    )
+                }
+                if (started) {
+                    runCatching {
+                        appendEngineeringEvent(context, "COMMAND_FINISHED", commandId, operation,
+                            outcome.first, outcome.second, BuildConfig.SOURCE_REVISION, manifestHash)
+                    }
+                }
+                val identity = envelope?.optString("identity_sha256")
+                    ?.takeIf { it.matches(Regex("^[0-9a-f]{64}$")) } ?: sha256Hex(bytes)
                 writeResponse(completed, commandId, identity, outcome.first, outcome.second, outcome.third)
-                appendAudit(context, commandId, outcome.first, outcome.second)
                 requestFile.delete()
             }
     }
@@ -125,6 +142,7 @@ internal object FridayEngineeringCommandBridge {
             "runtime.status" -> runtimeStatus(args)
             "diagnostics.status" -> diagnosticsStatus(args, context)
             "diagnostics.failures" -> diagnosticsFailures(args)
+            "events.observe" -> observeEngineeringEvents(context, args)
             "system.graph" -> systemGraph(args)
             "objectives.status" -> objectivesStatus(context, args)
             "builder.status" -> builderStatus(context, args)
@@ -144,6 +162,16 @@ internal object FridayEngineeringCommandBridge {
             }
             else -> throw IllegalArgumentException("operation_not_allowlisted")
         }
+    }
+
+    private fun observeEngineeringEvents(context: Context, args: JSONObject): JSONObject {
+        requireOnlyKeys(args, setOf("after_sequence", "limit"))
+        val afterSequence = args.optLong("after_sequence", 0L)
+        val limit = args.optInt("limit", 50)
+        val root = File(context.filesDir, "friday-tunnel")
+        ensureDirectory(root)
+        return FridayEngineeringEventLedger(File(root, "engineering-ledger.jsonl"))
+            .observe(afterSequence, limit)
     }
 
     private fun objectivesStatus(context: Context, args: JSONObject): JSONObject {
@@ -628,19 +656,27 @@ internal object FridayEngineeringCommandBridge {
         catch (failure: Throwable) { atomic.failWrite(output); throw failure }
     }
 
-    private fun appendAudit(context: Context, commandId: String, status: String, failureCode: String?) {
-        runCatching {
-            val file = File(context.filesDir, "friday-tunnel/engineering-audit.jsonl")
-            if (file.length() > MAX_AUDIT_BYTES) {
-                val previous = File(file.parentFile, "engineering-audit.previous.jsonl")
-                previous.delete()
-                file.renameTo(previous)
-            }
-            val line = JSONObject().put("command_id", commandId)
-                .put("at_epoch_ms", System.currentTimeMillis()).put("status", status)
-                .put("failure_code", failureCode ?: JSONObject.NULL).toString() + "\n"
-            FileOutputStream(file, true).use { it.write(line.toByteArray(Charsets.UTF_8)) }
-        }
+    private fun appendEngineeringEvent(
+        context: Context,
+        eventType: String,
+        commandId: String,
+        operation: String,
+        status: String,
+        failureCode: String?,
+        sourceRevision: String,
+        manifestHash: String
+    ) {
+        val root = File(context.filesDir, "friday-tunnel")
+        ensureDirectory(root)
+        FridayEngineeringEventLedger(File(root, "engineering-ledger.jsonl")).append(
+            eventType = eventType,
+            commandId = commandId,
+            operation = operation,
+            status = status,
+            failureCode = failureCode,
+            sourceRevision = sourceRevision,
+            manifestHash = manifestHash
+        )
     }
 
     internal fun commandIdentityPayload(
@@ -749,7 +785,6 @@ internal object FridayEngineeringCommandBridge {
     private const val MAX_COMMANDS_PER_CYCLE = 8
     private const val MAX_REQUEST_BYTES = 12 * 1024L
     private const val MAX_RESPONSE_BYTES = 64 * 1024
-    private const val MAX_AUDIT_BYTES = 256 * 1024L
     private const val MAX_MEMORY_RESULTS = 20
     private const val MAX_MEMORY_OBJECT_CHARS = 1_200
     private const val MAX_TASK_RESULTS = 20
