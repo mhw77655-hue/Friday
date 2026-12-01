@@ -895,3 +895,42 @@ Do not add a new MCP top-level tool for every capability. Keep the existing stab
 6. Close the live REA/Builder repair loop and durable engineering workspace; then extend the same Friday's self-development and adaptive model/resource fabric.
 
 The owner should not be asked to repeat tunnel setup or manually relay ordinary diagnostics. Ask only for a real authorization, a physical-device interaction that cannot be triggered remotely, or a decision reserved to the owner.
+
+
+## 20. Verified engineering handoff — 2026-12-01
+
+This entry records only evidence observed through the connected GitHub and Friday inspection tools in this session.
+
+### Mainline and release
+
+- Mainline commit at inspection: `db0b4e9b92d4febb9d26a671755834874024a5b6`.
+- PR #249 (truthful model status) is merged into mainline.
+- Latest published Android release observed: `friday-v1.0.892`, published 2026-12-01T02:56:52Z. Release assets include the production APK, metadata and SHA-256 file.
+- PR #248 (resumable updater) remains open. Head: `faeea45d13919bb1b569a5920c34566f575fa88d`; base at PR creation: `a987530245215e2122ff894cfe752ff955fca8b3`. Its exact-head Actions run `46572912382` was still in progress at the time of this entry. Do not merge or publish until all required exact-head checks finish successfully and the change is reviewed.
+
+### Live installed-phone evidence
+
+- Inspection snapshot captured 2026-12-01; reported app version `1.0.892`, source revision `a987530245215e2122ff894cfe752ff955fca8b3`.
+- Direct bridge and tunnel transport reported ready/connected; snapshot freshness was 11.7 seconds.
+- Model runtime reported unavailable; voice runtime and speech recognition reported unknown.
+- Snapshot reported 72 classified failures: 4 crashes, 44 low-memory exits, 12 package-update exits and 7 user-requested exits (remaining categories zero).
+- Snapshot deliberately excludes raw failure messages, conversation content, transcripts, credentials and personal files. These aggregate counts do not identify root causes; inspect approved local diagnostics or instrumented traces before changing code.
+
+### Authority and execution boundary
+
+- The ChatGPT-visible Friday tool surface currently exposes health, privacy-minimised inspection, task proposal submission and task status.
+- `friday_submit_task` is explicitly proposal-only: submitted tasks enter `WAITING_APPROVAL` and expire after one hour. It is not a remote command executor. Do not describe it as autonomous device execution.
+- Continue using GitHub as the verified code/build surface. Treat any future Friday execution interface as a separate capability requiring explicit authorization, typed operations, audit evidence and round-trip tests.
+
+### Next verified work
+
+1. Finish exact-head CI and review PR #248; include interrupted-transfer, resume-validator, range-response, cancellation, integrity and staging cleanup cases.
+2. Publish an APK only after merge and signed release verification; then verify the installed phone revision and real-device interruption/resume behavior.
+3. Investigate the local model runtime using installed-model inventory, NAE admission decisions, native library availability and exact backend failure evidence. Do not infer a model-load fix from the coarse `unavailable` status.
+4. Investigate voice binding/recovery from lifecycle traces and isolated-process evidence before modifying its restart policy.
+5. Establish a genuinely executable, owner-authorized objective executor; proposal-only task inbox does not meet this requirement.
+6. Prove developmental learning causally: persistent change across restart, blocked replay of the original episode, mechanism-off control and observable transfer to a different situation.
+
+### Evidence discipline
+
+A green debug build is not a signed production release. A published release is not proof it installed. A connected tunnel is not proof of arbitrary execution authority. A stored experience is not proof of development. A process restart is not proof of recovery. Preserve these distinctions in every status report.
