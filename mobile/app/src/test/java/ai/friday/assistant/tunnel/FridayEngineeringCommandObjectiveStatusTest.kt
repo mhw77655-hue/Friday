@@ -116,7 +116,7 @@ class FridayEngineeringCommandObjectiveStatusTest {
     fun capabilityManifestInvocationRequiresExactInstalledDigest() {
         assertTrue(
             FridayEngineeringCommandBridge.isCurrentManifestHash(
-                "49e9376f265b5397890ae5d4629ace63e8f3359a576e07f61eb100b9866a06d9"
+                "22dcbd907bceb66ec173f450a69954ccb80e6a3b0cf784068836999528bdb90a"
             )
         )
         assertFalse(FridayEngineeringCommandBridge.isCurrentManifestHash("0".repeat(64)))
@@ -128,21 +128,21 @@ class FridayEngineeringCommandObjectiveStatusTest {
     fun commandIdentityDigestMatchesGoManifestBoundEnvelope() {
         val args = JSONObject()
         assertEquals(
-            """{"operation":"builder.status","arguments":{},"manifest_hash":"49e9376f265b5397890ae5d4629ace63e8f3359a576e07f61eb100b9866a06d9","source_revision":"0123456789abcdef0123456789abcdef01234567","idempotency_key":"builder-status-manifest-001"}""",
+            """{"operation":"builder.status","arguments":{},"manifest_hash":"22dcbd907bceb66ec173f450a69954ccb80e6a3b0cf784068836999528bdb90a","source_revision":"0123456789abcdef0123456789abcdef01234567","idempotency_key":"builder-status-manifest-001"}""",
             FridayEngineeringCommandBridge.commandIdentityPayload(
                 "builder.status",
                 args,
-                "49e9376f265b5397890ae5d4629ace63e8f3359a576e07f61eb100b9866a06d9",
+                "22dcbd907bceb66ec173f450a69954ccb80e6a3b0cf784068836999528bdb90a",
                 "0123456789abcdef0123456789abcdef01234567",
                 "builder-status-manifest-001"
             )
         )
         assertEquals(
-            "60ebdbba72fa0f31f5379cbbce04676b44318261c5a338f833226c359869e2eb",
+            "bd9063f31df66466c470fb3fcfe976c2ce7893577ac7536e82ac2ee20beff7ec",
             FridayEngineeringCommandBridge.commandIdentitySha256(
                 "builder.status",
                 args,
-                "49e9376f265b5397890ae5d4629ace63e8f3359a576e07f61eb100b9866a06d9",
+                "22dcbd907bceb66ec173f450a69954ccb80e6a3b0cf784068836999528bdb90a",
                 "0123456789abcdef0123456789abcdef01234567",
                 "builder-status-manifest-001"
             )
