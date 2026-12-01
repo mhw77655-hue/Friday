@@ -121,16 +121,38 @@ class CloudRouterModelProvider(
         }
     }
 
+    private fun recordHealth(result: CloudModelRouter.PoolResult) {
+        val next = if (result.succeeded) {
+            ProviderHealth(
+                isHealthy = true,
+                latencyMs = -1L,
+                modelLoaded = true,
+                currentModel = result.model ?: result.succeededProviderId,
+                error = null
+            )
+        } else {
+            ProviderHealth(
+                isHealthy = false,
+                latencyMs = -1L,
+                modelLoaded = false,
+                currentModel = null,
+                error = result.failures.lastOrNull()?.reason
+                    ?: "No configured cloud provider returned a usable response."
+            )
+        }
+        lastHealth.set(next)
+    }
+
     override suspend fun health(): ProviderHealth {
+        lastHealth.get()?.let { return it }
         val members = router.poolMembers()
-        val configured = members.isNotEmpty()
         return ProviderHealth(
-            isHealthy = configured,
+            isHealthy = false,
             latencyMs = -1L,
-            modelLoaded = configured,
+            modelLoaded = false,
             currentModel = members.joinToString(",").takeIf { it.isNotBlank() },
-            error = if (configured) {
-                "Credentials/provider configuration present; live connectivity is verified on the first request."
+            error = if (members.isNotEmpty()) {
+                "Provider credentials are configured; live connectivity has not yet been verified."
             } else {
                 "No authenticated cloud provider is configured."
             }
