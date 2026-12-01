@@ -26,6 +26,13 @@ object ProcessExitDiagnostics {
     private const val MAX_SEEN_IDS = 128
     private const val MAX_BYTES = 256 * 1024L
 
+    /** Whether this Android build can report dedicated low-memory process exits. */
+    fun lowMemoryKillReportSupport(): String = when {
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.R -> "UNAVAILABLE_API"
+        ActivityManager.isLowMemoryKillReportSupported() -> "SUPPORTED"
+        else -> "UNSUPPORTED_DEVICE"
+    }
+
     fun capture(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
         runCatching {
