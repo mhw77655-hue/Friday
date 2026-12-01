@@ -149,4 +149,48 @@ class FridayEngineeringCommandObjectiveStatusTest {
         )
     }
 
+
+    @Test
+    fun eventLedgerChainsCommandsAndPaginatesBySequenceCursor() {
+        val file = java.io.File.createTempFile("friday-ledger", ".jsonl")
+        file.delete()
+        val ledger = FridayEngineeringEventLedger(file)
+        val revision = "0123456789abcdef0123456789abcdef01234567"
+        val manifest = "a".repeat(64)
+        ledger.append("COMMAND_STARTED", "cmd-" + "1".repeat(32), "builder.status",
+            "STARTED", null, revision, manifest, 1_800_000_000_000L)
+        ledger.append("COMMAND_FINISHED", "cmd-" + "1".repeat(32), "builder.status",
+            "completed", null, revision, manifest, 1_800_000_000_001L)
+        ledger.append("COMMAND_STARTED", "cmd-" + "2".repeat(32), "events.observe",
+            "STARTED", null, revision, manifest, 1_800_000_000_002L)
+
+        val firstPage = ledger.observe(afterSequence = 0, limit = 2)
+        assertEquals("VERIFIED", firstPage.getString("integrity"))
+        assertEquals(3, firstPage.getInt("head_sequence"))
+        assertEquals(2, firstPage.getJSONArray("events").length())
+        assertEquals(2, firstPage.getLong("next_cursor"))
+        assertTrue(firstPage.getBoolean("has_more"))
+
+        val secondPage = ledger.observe(afterSequence = firstPage.getLong("next_cursor"), limit = 2)
+        assertEquals(1, secondPage.getJSONArray("events").length())
+        assertEquals(3, secondPage.getLong("next_cursor"))
+        assertFalse(secondPage.getBoolean("has_more"))
+        assertFalse(firstPage.toString().contains("arguments"))
+        file.delete()
+    }
+
+    @Test
+    fun eventLedgerRejectsTamperedRecordsInsteadOfReturningUnverifiedHistory() {
+        val file = java.io.File.createTempFile("friday-ledger-tamper", ".jsonl")
+        file.delete()
+        val ledger = FridayEngineeringEventLedger(file)
+        ledger.append("COMMAND_STARTED", "cmd-" + "3".repeat(32), "builder.status",
+            "STARTED", null, "0123456789abcdef0123456789abcdef01234567", "b".repeat(64), 1_800_000_000_000L)
+        file.writeText(file.readText().replace("builder.status", "builder.kick"))
+        val failure = runCatching { ledger.observe(afterSequence = 0, limit = 10) }.exceptionOrNull()
+        assertTrue(failure?.message.orEmpty().contains("ledger_event_hash_invalid"))
+        file.delete()
+    }
+
+
 }
