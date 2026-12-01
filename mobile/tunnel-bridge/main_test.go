@@ -978,6 +978,37 @@ func TestCapabilityManifestIsVersionedStructuredAndHasSelfTestVectors(t *testing
 	if !seen["builder.status"] || !seen["builder.kick"] || !seen["objectives.status"] {
 		t.Fatalf("manifest omits required Builder operations: %#v", seen)
 	}
+	readOnly := []string{
+		"tasks.list", "models.status", "runtime.status", "diagnostics.status",
+		"diagnostics.failures", "diagnostics.process_exits", "events.observe",
+		"system.graph", "objectives.status", "builder.status",
+	}
+	for _, id := range readOnly {
+		capability := capabilityByID(capabilities, id)
+		if capability == nil || capability["authorization"] != "TUNNEL_SESSION" {
+			t.Fatalf("read-only operation %q must require only the enabled tunnel session: %#v", id, capability)
+		}
+	}
+	protected := []string{
+		"memory.query", "memory.history", "memory.add_fact", "models.set_active_provider",
+		"models.load_model", "models.unload_model", "models.refresh_health",
+		"runtime.refresh_inventory", "ui.snapshot", "ui.act", "builder.kick",
+	}
+	for _, id := range protected {
+		capability := capabilityByID(capabilities, id)
+		if capability == nil || capability["authorization"] == "TUNNEL_SESSION" {
+			t.Fatalf("sensitive or state-changing operation %q must retain a stronger authorization scope: %#v", id, capability)
+		}
+	}
+}
+
+func capabilityByID(capabilities []any, id string) map[string]any {
+	for _, raw := range capabilities {
+		if capability, ok := raw.(map[string]any); ok && capability["id"] == id {
+			return capability
+		}
+	}
+	return nil
 }
 
 func TestCapabilityManifestRejectsMalformedSourceRevision(t *testing.T) {
