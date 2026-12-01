@@ -193,4 +193,49 @@ class FridayEngineeringCommandObjectiveStatusTest {
     }
 
 
+    @Test
+    fun readOnlyOperationalInspectionDoesNotRequireSeparateEngineeringControlGrant() {
+        val readOnly = listOf(
+            "tasks.list",
+            "models.status",
+            "runtime.status",
+            "diagnostics.status",
+            "diagnostics.failures",
+            "diagnostics.process_exits",
+            "events.observe",
+            "objectives.status",
+            "builder.status",
+            "system.graph"
+        )
+        readOnly.forEach { operation ->
+            assertFalse(
+                "$operation should be available through the enabled, signed read-only tunnel scope",
+                FridayEngineeringCommandBridge.requiresStandingEngineeringAuthorization(operation)
+            )
+        }
+    }
+
+    @Test
+    fun stateChangingAndSensitiveCommandsStillRequireStandingEngineeringControlGrant() {
+        val protectedOperations = listOf(
+            "memory.query",
+            "memory.history",
+            "memory.add_fact",
+            "models.set_active_provider",
+            "models.load_model",
+            "models.unload_model",
+            "models.refresh_health",
+            "runtime.refresh_inventory",
+            "ui.snapshot",
+            "ui.act",
+            "builder.kick",
+            "unknown"
+        )
+        protectedOperations.forEach { operation ->
+            assertTrue(
+                "$operation must remain behind the standing engineering-control grant",
+                FridayEngineeringCommandBridge.requiresStandingEngineeringAuthorization(operation)
+            )
+        }
+    }
 }
