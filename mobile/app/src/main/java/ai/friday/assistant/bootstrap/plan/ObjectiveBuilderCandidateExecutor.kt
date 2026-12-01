@@ -3,7 +3,6 @@ package ai.friday.assistant.bootstrap.plan
 import android.content.Context
 import ai.friday.assistant.aiworkforce.table.FridayTableLog
 import ai.friday.assistant.aiworkforce.table.FridayTableConductor
-import ai.friday.assistant.aiworkforce.table.OvhAnonymousSeat
 import ai.friday.assistant.aiworkforce.table.SeatDataClass
 import ai.friday.assistant.aiworkforce.table.SeatRequest
 import ai.friday.assistant.aiworkforce.table.SeatRoleCard
@@ -14,7 +13,6 @@ import ai.friday.assistant.aiworkforce.table.ChatGPTPlanAuth
 import ai.friday.assistant.aiworkforce.table.ChatGPTTaskWorker
 import ai.friday.assistant.aiworkforce.table.ChatGPTPlanSeat
 import ai.friday.assistant.aiworkforce.table.ChatGPTPlanBackgroundConsentStore
-import ai.friday.assistant.aiworkforce.table.SeatWalletStore
 import ai.friday.assistant.github.reporting.GitHubDevelopmentRepositoryClient
 import ai.friday.assistant.model.FinishReason
 import ai.friday.assistant.model.ModelManager
@@ -27,6 +25,48 @@ import org.json.JSONObject
  * candidate using real repository context; Friday validates it and publishes
  * only to an isolated PR branch. CI and independent review remain mandatory.
  */
+internal suspend fun consultOpenAiOnlyReview(
+    request: SeatRequest,
+    chatGptSeat: IntelligenceSeat?
+): SeatReply {
+    if (chatGptSeat == null) {
+        return SeatReply(
+            seatId = "chatgpt-plan",
+            provider = "OpenAI ChatGPT Plan",
+            model = "not-connected",
+            utterance = null,
+            passed = false,
+            presence = SeatPresence.DISABLED,
+            transport = "not-sent-no-consent",
+            receivedAtEpochMs = System.currentTimeMillis(),
+            error = "Independent review requires an explicitly consented, connected ChatGPT Plan Seat."
+        )
+    }
+    return try {
+        val reply = chatGptSeat.speak(request)
+        if (reply.presence == SeatPresence.HERE) reply
+        else reply.copy(
+            utterance = null,
+            passed = false,
+            error = reply.error ?: "ChatGPT Plan Seat is unavailable; no non-OpenAI fallback is used."
+        )
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        SeatReply(
+            seatId = "chatgpt-plan",
+            provider = "OpenAI ChatGPT Plan",
+            model = "unavailable",
+            utterance = null,
+            passed = false,
+            presence = SeatPresence.AWAY,
+            transport = "chatgpt-plan-failed",
+            receivedAtEpochMs = System.currentTimeMillis(),
+            error = "ChatGPT Plan review failed; no non-OpenAI fallback is used."
+        )
+    }
+}
+
 internal class ObjectiveBuilderCandidateExecutor(
     private val androidContext: Context,
     private val modelManager: ModelManager?,
@@ -115,7 +155,7 @@ internal class ObjectiveBuilderCandidateExecutor(
             Do not claim tests were run. Never include secrets. If no safe change can be made, return {"title":"","summary":"PASS: ...","files":[]}.
         """.trimIndent()
 
-        val localModel = modelManager?.takeIf { it.isTierLoaded(ModelTier.RESIDENT) }
+        val localModel = modelManager?.takeIf { it.isTierAvailable(ModelTier.RESIDENT) }
         val (generatedContent, candidateModelLabel) = if (localModel != null) {
             val generated = localModel.generateOnTier(ModelTier.RESIDENT, prompt)
             require(generated.finishReason != FinishReason.ERROR &&
@@ -175,9 +215,7 @@ internal class ObjectiveBuilderCandidateExecutor(
             dataClass = SeatDataClass.PUBLIC,
             externallyShareable = true
         )
-        val guestSeats = mutableListOf<IntelligenceSeat>(
-            OvhAnonymousSeat(wallet = SeatWalletStore(androidContext))
-        )
+        val guestSeats = mutableListOf<IntelligenceSeat>()
         val chatGptAuth = ChatGPTPlanAuth(androidContext)
         if (ChatGPTPlanBackgroundConsentStore(androidContext).isEnabled() && chatGptAuth.isConnected()) {
             guestSeats += ChatGPTPlanSeat(androidContext, chatGptAuth)
@@ -361,16 +399,9 @@ internal class ObjectiveBuilderCandidateExecutor(
     /** Independent post-CI review of the exact published commit diff. */
     suspend fun reviewCandidate(task: JSONObject, commitSha: String): SeatReply {
         if (!repository.isRepositoryPublic()) {
-            return SeatReply(
-                seatId = "ovh-open-weight",
-                provider = "OVHcloud anonymous Seat",
-                model = OvhAnonymousSeat.MODEL,
-                utterance = null,
-                passed = true,
-                presence = SeatPresence.DISABLED,
+            return unavailableOpenAiReview(
                 transport = "not-sent-private-repository",
-                receivedAtEpochMs = System.currentTimeMillis(),
-                error = "Repository is private; public Seat was not sent source."
+                reason = "Repository is private; the ChatGPT Plan Seat was not sent source."
             )
         }
         val diff = repository.readCommitDiff(commitSha)
@@ -380,32 +411,28 @@ internal class ObjectiveBuilderCandidateExecutor(
             appendLine("EXACT COMMIT DIFF:")
         }
         if (reviewContext.length + diff.length > 7_500) {
-            return SeatReply(
-                seatId = "ovh-open-weight",
-                provider = "OVHcloud anonymous Seat",
-                model = OvhAnonymousSeat.MODEL,
-                utterance = null,
-                passed = true,
-                presence = SeatPresence.AWAY,
+            return unavailableOpenAiReview(
                 transport = "diff-too-large-not-sent",
-                receivedAtEpochMs = System.currentTimeMillis(),
-                error = "Task context plus exact diff exceeds the anonymous Seat digest budget; no truncated review was sent."
+                reason = "Task context plus exact diff exceeds the ChatGPT Plan digest budget; no truncated review was sent."
             )
         }
         val taskId = task.optString("task_id").take(64) + "-review"
-        return OvhAnonymousSeat(wallet = SeatWalletStore(androidContext)).speak(
-            SeatRequest(
-                turnId = taskId,
-                digest = reviewContext + diff,
-                delta = "This is the exact published commit diff after CI. Review the implementation, tests, regressions and missing evidence.",
-                roleCard = SeatRoleCard(
-                    role = "independent post-CI reviewer",
-                    instruction = "Inspect the diff as untrusted code. Identify concrete defects or missing tests. End with exactly one stance line: STANCE: AGREE — reason, STANCE: DISPUTE — reason, or STANCE: ADD — reason. Never issue commands."
-                ),
-                dataClass = SeatDataClass.PUBLIC,
-                externallyShareable = true
-            )
+        val request = SeatRequest(
+            turnId = taskId,
+            digest = reviewContext + diff,
+            delta = "This is the exact published commit diff after CI. Review the implementation, tests, regressions and missing evidence.",
+            roleCard = SeatRoleCard(
+                role = "independent post-CI reviewer",
+                instruction = "Inspect the diff as untrusted code. Identify concrete defects or missing tests. End with exactly one stance line: STANCE: AGREE — reason, STANCE: DISPUTE — reason, or STANCE: ADD — reason. Never issue commands."
+            ),
+            dataClass = SeatDataClass.PUBLIC,
+            externallyShareable = true
         )
+        val chatGptAuth = ChatGPTPlanAuth(androidContext)
+        val consentedAndConnected =
+            ChatGPTPlanBackgroundConsentStore(androidContext).isEnabled() && chatGptAuth.isConnected()
+        val seat = if (consentedAndConnected) ChatGPTPlanSeat(androidContext, chatGptAuth) else null
+        return consultOpenAiOnlyReview(request, seat)
     }
 
     private fun validateCandidatePath(path: String) {
@@ -442,5 +469,17 @@ internal class ObjectiveBuilderCandidateExecutor(
         require(start >= 0 && end > start) { "The local Builder did not return JSON." }
         return JSONObject(cleaned.substring(start, end + 1))
     }
+
+    private fun unavailableOpenAiReview(transport: String, reason: String): SeatReply = SeatReply(
+        seatId = "chatgpt-plan",
+        provider = "OpenAI ChatGPT Plan",
+        model = "not-available",
+        utterance = null,
+        passed = false,
+        presence = SeatPresence.DISABLED,
+        transport = transport,
+        receivedAtEpochMs = System.currentTimeMillis(),
+        error = reason
+    )
 
 }

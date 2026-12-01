@@ -277,6 +277,18 @@ class FridayTableLog(context: Context) {
     }
 }
 
+internal fun failedSeatReply(seatId: String, failure: Exception): SeatReply = SeatReply(
+    seatId = seatId,
+    provider = "unknown",
+    model = "unknown",
+    utterance = null,
+    passed = false,
+    presence = SeatPresence.AWAY,
+    transport = "seat-error",
+    receivedAtEpochMs = System.currentTimeMillis(),
+    error = failure.message?.take(240) ?: "Seat request failed."
+)
+
 /** Local Friday conducts: it decides if a public guest is worth waking. */
 class FridayTableConductor(
     private val guestSeats: List<IntelligenceSeat>,
@@ -308,17 +320,7 @@ class FridayTableConductor(
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (failure: Exception) {
-                        SeatReply(
-                            seatId = seat.id,
-                            provider = "unknown",
-                            model = "unknown",
-                            utterance = null,
-                            passed = true,
-                            presence = SeatPresence.AWAY,
-                            transport = "seat-error",
-                            receivedAtEpochMs = System.currentTimeMillis(),
-                            error = failure.message?.take(240) ?: "Seat request failed."
-                        )
+                        failedSeatReply(seat.id, failure)
                     }
                     arrivals.send(reply)
                 }

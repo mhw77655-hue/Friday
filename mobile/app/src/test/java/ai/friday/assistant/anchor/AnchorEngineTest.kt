@@ -170,6 +170,24 @@ class AnchorEngineTest {
     }
 
     @Test
+    fun `serve recovers resident anchor after isolated backend invalidates its handle`() = runBlocking {
+        val h = AnchorHarness()
+        val first = h.engine.anchor()
+        assertTrue(h.engine.anchorHeld())
+
+        // Simulate the isolated :inference process dying and dropping its handle
+        // while the main-process ModelManager still has a cached entry.
+        h.backend.unloadModel(first.handle)
+        assertFalse(h.engine.anchorHeld())
+
+        val outcome = h.engine.serve(lowDoubt)
+
+        assertTrue("the next real turn must re-establish the resident anchor", outcome.anchorRecovered)
+        assertTrue(outcome.anchorHeld)
+        assertEquals("one original load plus one recovery load", 2, h.backend.loadCount)
+    }
+
+    @Test
     fun `serve degrades onto the resident anchor when the governor denies the reasoning wake`() =
         runBlocking {
             val h = AnchorHarness(governor = DegradeGovernor())

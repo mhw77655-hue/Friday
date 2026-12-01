@@ -36,7 +36,7 @@ class AnchorEngine(
 ) {
 
     /** Whether the resident anchor tier currently holds a loaded model. */
-    fun anchorHeld(): Boolean = modelManager.isTierLoaded(ModelTier.RESIDENT)
+    fun anchorHeld(): Boolean = modelManager.isTierAvailable(ModelTier.RESIDENT)
 
     /**
      * Establish or confirm the resident anchor. The RESIDENT tier is the only

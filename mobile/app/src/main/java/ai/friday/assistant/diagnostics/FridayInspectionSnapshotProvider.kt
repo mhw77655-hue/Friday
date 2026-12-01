@@ -13,18 +13,50 @@ import ai.friday.assistant.env.AndroidHostSnapshot
 object FridayInspectionSnapshotProvider {
     fun capture(context: Context): FridayInspectionSnapshot {
         val host = AndroidHostSnapshot.capture(context.applicationContext, BuildConfig.SOURCE_REVISION)
-        val health = FridayEngine.modelManager?.providerHealth?.value
-        val modelStatus = when {
-            health?.modelLoaded == true && health.isHealthy -> "ready"
-            health?.isHealthy == true -> "starting"
-            health == null -> "unknown"
-            else -> "unavailable"
+        val developmentDirectory = java.io.File(context.applicationContext.filesDir, "friday-development")
+        val hostBootstrap = runCatching {
+            org.json.JSONObject(java.io.File(developmentDirectory, "host-bootstrap.json").readText(Charsets.UTF_8))
+        }.getOrNull()?.takeIf {
+            it.optString("source_revision") == BuildConfig.SOURCE_REVISION
         }
+        val modelBootstrap = runCatching {
+            org.json.JSONObject(java.io.File(developmentDirectory, "model-bootstrap.json").readText(Charsets.UTF_8))
+        }.getOrNull()?.takeIf {
+            it.optString("source_revision") == BuildConfig.SOURCE_REVISION
+        }
+        val capacity = hostBootstrap?.optJSONObject("capacity")
+        val nativeInferenceLibraryPresent = capacity?.takeIf {
+            it.has("native_inference_library_present")
+        }?.optBoolean("native_inference_library_present")
+        val installedGgufCount = capacity?.takeIf {
+            it.has("installed_gguf_count")
+        }?.optInt("installed_gguf_count")?.coerceAtLeast(0)
+        val modelBootstrapState = FridayInspectionSnapshot.closedModelBootstrapState(
+            modelBootstrap?.optString("state")
+        )
+        // Resident inference runs in the isolated :inference process. The
+        // active HTTP provider's health flow does not describe that backend.
+        val modelManager = FridayEngine.modelManager
+        val modelStatus = modelRuntimeStatus(
+            modelManagerAvailable = modelManager != null,
+            residentModelAvailable = modelManager?.isTierAvailable(ai.friday.assistant.model.ModelTier.RESIDENT) == true,
+            bootstrapState = modelBootstrapState
+        )
         val batteryStatus = when {
             host.batteryPercent == null -> "unknown"
             host.batteryPercent >= 15 -> "ready"
             else -> "unavailable"
         }
+        val voiceHost = runCatching { FridayEngine.getVoiceOrganismHost() }.getOrNull()
+        val voiceSubstrate = voiceHost?.state?.value
+        val voiceState = voiceHost?.voiceState?.value
+        val voiceRuntimeStatus = voiceRuntimeStatus(
+            voiceSubstrate?.state?.name,
+            voiceState?.name
+        )
+        val speechStatus = runCatching {
+            android.speech.SpeechRecognizer.isRecognitionAvailable(context.applicationContext)
+        }.getOrNull().let(::speechRecognitionStatus)
         // Only aggregate counts cross the inspection boundary. Read the bounded
         // lifecycle journal and filenames/metadata; never forward raw event or
         // crash contents, exception text, stack traces or conversation data.
@@ -75,9 +107,16 @@ object FridayInspectionSnapshotProvider {
             battery = batteryStatus,
             shizuku = if (host.shizukuBinderReachable) "ready" else "unavailable",
             microphonePermission = if (host.permissions["record_audio"] == true) "ready" else "permission_required",
-            speechRecognition = "unknown",
-            voiceRuntime = "unknown",
+            speechRecognition = speechStatus,
+            voiceRuntime = voiceRuntimeStatus,
+            voiceHostState = voiceSubstrate?.state?.name ?: "UNKNOWN",
+            voiceState = voiceState?.name ?: "UNKNOWN",
+            voiceRestartCount = voiceSubstrate?.restartCount ?: 0,
+            voicePingLatencyMs = voiceSubstrate?.pingLatencyMs,
             modelRuntime = modelStatus,
+            nativeInferenceLibraryPresent = nativeInferenceLibraryPresent,
+            installedGgufCount = installedGgufCount,
+            modelBootstrapState = modelBootstrapState,
             availableMemoryBytes = host.availableRamBytes,
             availableStorageBytes = host.appStorageAvailableBytes,
             eventCount = counts.first,
@@ -98,4 +137,39 @@ object FridayInspectionSnapshotProvider {
     ): Pair<Int, Int> =
         turnEvents.coerceAtLeast(0) to
             (crashRecords.coerceAtLeast(0) + processExitRecords.coerceAtLeast(0))
+    /** Uses the backend's live availability, not the unrelated active HTTP provider. */
+    internal fun modelRuntimeStatus(
+        modelManagerAvailable: Boolean,
+        residentModelAvailable: Boolean,
+        bootstrapState: String = "UNKNOWN"
+    ): String = when {
+        residentModelAvailable -> "ready"
+        bootstrapState in setOf("ENGINE_INITIALIZATION_FAILED", "ENGINE_COMPOSITION_INCOMPLETE", "FAILED") -> "unavailable"
+        bootstrapState in setOf("DOWNLOADING", "LOADING", "WAITING_FOR_ENGINE", "WAITING_FOR_HOST_REPORT") -> "starting"
+        bootstrapState in setOf(
+            "WAITING_FOR_NATIVE_RUNTIME", "WAITING_FOR_STORAGE", "WAITING_FOR_HOST_CAPACITY",
+            "WAITING_FOR_SAFE_DOWNLOAD_WINDOW", "RETRYABLE_IO_FAILURE"
+        ) -> "degraded"
+        modelManagerAvailable -> "unavailable"
+        else -> "unknown"
+    }
+
+    /** Maps actual voice supervisor state to a closed, privacy-safe status. */
+    internal fun voiceRuntimeStatus(hostState: String?, voiceState: String?): String = when {
+        hostState == "BOUND" && voiceState in setOf("READY", "BUSY") -> "ready"
+        voiceState == "DEGRADED" -> "degraded"
+        hostState == "BINDING" || hostState == "REBINDING" ||
+            voiceState == "STARTING" || voiceState == "RESTARTING" -> "starting"
+        hostState == "DISABLED" || voiceState == "FAILED" -> "unavailable"
+        hostState == "OFFLINE" || voiceState == "CREATED" || voiceState == "STOPPED" -> "idle"
+        else -> "unknown"
+    }
+
+    /** Null means the Android recognizer capability could not be queried. */
+    internal fun speechRecognitionStatus(available: Boolean?): String = when (available) {
+        true -> "ready"
+        false -> "unavailable"
+        null -> "unknown"
+    }
+
 }

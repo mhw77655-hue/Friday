@@ -198,7 +198,7 @@ class ResidentModelBootstrapWorker(
                 task = "first-run-resident-model",
                 modelId = "friday-resident:latest"
             )
-            check(manager.isTierLoaded(ModelTier.RESIDENT)) {
+            check(manager.isTierAvailable(ModelTier.RESIDENT)) {
                 "The local inference backend did not load the resident model."
             }
 
@@ -278,6 +278,7 @@ class ResidentModelBootstrapWorker(
             if (!directory.exists()) directory.mkdirs()
             val report = JSONObject()
                 .put("schema_version", 1)
+                .put("source_revision", BuildConfig.SOURCE_REVISION)
                 .put("state", state)
                 .put("reason", reason.take(500))
                 .put("updated_at_epoch_ms", System.currentTimeMillis())

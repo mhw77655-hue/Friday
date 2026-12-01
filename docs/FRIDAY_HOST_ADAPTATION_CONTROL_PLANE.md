@@ -101,3 +101,26 @@ The normative design is now [Friday Local Station and Cloud Development Architec
 **Verified repository state at this update:** the existing `HostAdaptationEnvelope` is a schema-versioned payload builder. The existing host bootstrap and objective-plan sync code provide useful local foundations. This does not prove an authenticated cloud endpoint, device enrollment, signed task delivery, replay protection, result upload, declarative proposal verification or end-to-end physical-phone adaptation. Those remain open gates. Do not describe the local station as operational until the LS-0 through LS-8 gates in the architecture document are independently evidenced.
 
 The local station must minimise data by default. Technical host facts, redacted failure evidence and explicitly requested test outcomes may be shared under the enrolled station policy. Conversation content, raw audio/video, screen contents, notifications, contacts, location, personal files, account identifiers, serials, credentials and private keys are excluded by default. The phone keeps a durable local outbox and can resume after offline periods or process death.
+
+
+## Friday is the principal; external intelligence is delegated
+
+This is the intended post-install division of responsibility, not a request for the owner to keep acting as project manager.
+
+- **Friday owns the development loop.** She reads the canonical plan and repository/device evidence, maintains the dependency-aware task graph, selects the next safe high-value task, prepares bounded work packets, requests external assistance when useful, evaluates returned work, integrates only verified changes, runs tests/security checks, records evidence and resumes from durable checkpoints.
+- **External AI systems are workers, not additional Friday identities.** The currently intended first external route is OpenAI/ChatGPT. Other providers are not silently configured or used; a provider becomes available only after the owner explicitly connects and authorizes it. A worker supplies analysis, implementation candidates, research or independent criticism. It does not become Friday, own her memory, set her priorities or overrule her policies.
+- **Friday directs the work.** She defines the task contract and acceptance criteria, chooses whether a deterministic tool, local model or external worker is appropriate, provides only the minimum authorized context, challenges the result and decides whether it is safe to integrate. Worker output is untrusted candidate material until independently verified.
+- **The owner is not the routine task dispatcher.** Friday must not repeatedly ask the owner to choose the next task, relay prompts/logs, compare model answers or run routine repository commands already inside her granted authority. She reports concise progress, evidence, material risks and meaningful decisions.
+- **Owner approval remains mandatory at real authority boundaries:** new provider/account connection or data disclosure, paid use/budget increases, permission or privilege changes, destructive/irreversible actions, signing/application identity changes, publication choices that expose data, and other consequential actions. The owner can always inspect, redirect, pause or stop Friday.
+
+### Provider and task contract
+
+A provider adapter records provider/model identity, authentication method (never the secret), availability, quota/rate-limit state, cost where supplied, latency, task result, provenance and failure reason. Provider choice is based on task fit, privacy, quality evidence, cost ceiling, latency and availability. Retries are bounded; provider outages must not block local deterministic work. Credentials remain in platform-appropriate secret storage and are never placed in prompts, source control, logs, reports or another provider's context.
+
+Every delegated packet carries a task ID, objective/phase, source revision, bounded context, explicit acceptance tests, allowed output shape, expiry and idempotency key. Friday records assignment, checkpoint, provider provenance, candidate diff, tests, independent review, decision, rollback point and residual risks. Replayed, expired, wrong-revision or out-of-scope results are rejected. A worker cannot directly merge, release, install, grant permissions or perform unrelated device actions.
+
+### Behavioral acceptance
+
+After one-time setup and the required owner authorizations, Friday must independently select and complete a safe plan task; use the configured OpenAI worker when useful; obtain a genuinely independent challenge/review; reject or repair a seeded bad suggestion; produce a tested repository change with traceable evidence; survive process interruption and resume without duplicate side effects; and report the result to the owner. Repeating this loop across later objectives—not merely generating a plan, one report or one candidate PR—is the required capability.
+
+**Current truth:** this section defines the authority contract. PR #260 improves Builder readiness, scheduling, model/voice diagnostics and OpenAI-only review routing, but it does not yet implement the complete Friday-owned task delegation/lease loop or prove the first installed autonomous mission.

@@ -53,7 +53,7 @@ class ObjectiveExecutionWorker(
             val manager = FridayEngine.modelManager
             val parent = store.nextQueuedParentTask()
             if (parent != null) {
-                if (manager == null || !manager.isTierLoaded(ModelTier.RESIDENT)) {
+                if (manager == null || !manager.isTierAvailable(ModelTier.RESIDENT)) {
                     val chatGptConsent = ai.friday.assistant.aiworkforce.table.ChatGPTPlanBackgroundConsentStore(applicationContext)
                     val chatGptAuth = ai.friday.assistant.aiworkforce.table.ChatGPTPlanAuth(applicationContext)
                     if (chatGptConsent.isEnabled() && chatGptAuth.isConnected()) {
@@ -295,7 +295,7 @@ class ObjectiveExecutionWorker(
                 return@withContext Result.success()
             }
             val taskId = child.optString("task_id")
-            val localModelReady = manager?.isTierLoaded(ModelTier.RESIDENT) == true
+            val localModelReady = manager?.isTierAvailable(ModelTier.RESIDENT) == true
             val cloudReady = ai.friday.assistant.aiworkforce.table.ChatGPTPlanBackgroundConsentStore(applicationContext).isEnabled() &&
                 ai.friday.assistant.aiworkforce.table.ChatGPTPlanAuth(applicationContext).isConnected() &&
                 runCatching { ai.friday.assistant.github.reporting.GitHubDevelopmentRepositoryClient(token).isRepositoryPublic() }.getOrDefault(false)

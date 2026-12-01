@@ -473,13 +473,22 @@ class ModelManager(
     }
 
     /**
-     * Whether [tier] currently holds a loaded model handle (under the
-     * lifecycle lock). The resident tier is the never-auto-unloaded anchor;
-     * this read is what the AnchorEngine uses to verify the anchor is held
-     * and to detect the moment a turn finds it missing.
+     * Whether [tier] has a cached lifecycle handle. This is a cache fact only:
+     * an isolated inference process may die while the main-process handle
+     * remains cached. Use [isTierAvailable] for runtime readiness.
      */
     fun isTierLoaded(tier: ModelTier): Boolean =
         synchronized(lifecycleLock) { cachedByTier.containsKey(tier) }
+
+    /**
+     * Whether the cached tier is still backed by a live, usable model in the
+     * backend. A process-isolated backend can lose its service and invalidate
+     * handles without the manager's cache being synchronously notified.
+     */
+    fun isTierAvailable(tier: ModelTier): Boolean {
+        val handle = synchronized(lifecycleLock) { cachedByTier[tier] } ?: return false
+        return modelBackend.isLoaded(handle) && modelBackend.isAvailable(handle)
+    }
 
     /**
      * Release an organ: stamp [role]'s tier as last-used *now*, starting its

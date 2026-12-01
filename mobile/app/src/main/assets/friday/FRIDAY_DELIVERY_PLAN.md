@@ -895,3 +895,48 @@ Do not add a new MCP top-level tool for every capability. Keep the existing stab
 6. Close the live REA/Builder repair loop and durable engineering workspace; then extend the same Friday's self-development and adaptive model/resource fabric.
 
 The owner should not be asked to repeat tunnel setup or manually relay ordinary diagnostics. Ask only for a real authorization, a physical-device interaction that cannot be triggered remotely, or a decision reserved to the owner.
+
+
+## 20. Verified engineering handoff — 2026-12-01 (current)
+
+This entry supersedes the earlier December 1 handoff proposed in PR #250. It distinguishes current repository evidence from the older installed phone build.
+
+### Mainline and release
+
+- Mainline at handoff: `1a23382cd5b3dc09cdf4e3fd81831e4663ee0342`, after PR #251 merged.
+- PR #248 (resumable updater) and PR #251 (durable identity continuity) are merged.
+- Signed release `friday-v1.0.895` was built from that exact mainline commit. Its signed-release workflow passed six JVM shards, Android debug build, disposable Android instrumentation, source/vision audit, permanent signing-secret checks, keystore decode, APK signature verification and publication.
+- Release 1.0.895 is an intermediate build. It does not contain the integrated Builder/model/voice changes in PR #260. Do not request owner installation until the integrated PR is merged and its signed release is verified.
+
+### Live installed-phone evidence
+
+- Installed phone remains on app `1.0.892`, source revision `a987530245215e2122ff894cfe752ff955fca8b3`. The direct bridge is connected and owner engineering control is enabled.
+- The canonical objective ledger reports 7 objectives, 9 phases and 16 queued work packets; execution state is `ALL_OBJECTIVES_DECOMPOSED_AWAITING_EXECUTOR`. All 16 packets have `executor=NOT_ASSIGNED` and `dependency_state=NOT_EXTRACTED_FROM_CANONICAL_PLAN`.
+- Live inventory reports the in-app GGUF backend, process-isolated inference path and resource-aware model admission are present, but `offline_model_installed_and_loaded=false` and `cloud_reasoning_provider_configured=false`. Runtime reports LOCAL disconnected and zero available runtimes.
+- The legacy `model_runtime` inspection field was derived from active HTTP-provider health, not the isolated resident backend; it is not authoritative. PR #260 corrects the source and exposes only source-revision-matched bootstrap state, native-library presence and installed GGUF count.
+- Voice runtime and speech recognition were hardcoded to unknown in the installed build. Recent diagnostics show repeated model-load and voice-process-bind retries. PR #260 adds closed, privacy-safe supervisor and recognizer readiness.
+- The installed system graph still reports `InMemoryWorkspace` and a `planned.fabricator` node with no implementation class. PR #251's durable identity workspace is merged but not yet installed on this phone.
+- The app-side `permanent_production_signing_configured=false` inventory flag does not reflect CI signing: the permanent CI keystore was decoded and release 1.0.895 was signature-verified. No signing credentials were modified.
+
+### MCP and authority truth
+
+- The Android server registers eight stable MCP tools; this ChatGPT session exposes a frozen subset. Do not add one top-level tool for every internal capability.
+- The existing `friday_submit_task` transport has a backward-compatible typed command mode when `task_key=engineering-command-v1`. Read-only phone commands for objective status, task listing, model/runtime status, diagnostics, failure summaries, system graph and inventory refresh completed successfully.
+- Ordinary task proposals remain approval-gated. Typed engineering commands are a separate owner-authorized scope; neither scope grants arbitrary shell, arbitrary file access, permission grants or control of unrelated apps.
+- The current app reports no local resident model and no configured ChatGPT cloud reasoning provider. Engineering-control authorization is not the same as ChatGPT Plan sign-in or background-use consent. Never enable cloud-use consent or create credentials silently.
+
+### Builder and Fabricator gap
+
+- The old `objective1-builder-mainline` candidate branch is 86 commits ahead and 948 behind current main. It contains divergent implementations and an anonymous OVHcloud guest route, which is not an accepted dependency for this OpenAI-first objective. Do not merge it wholesale; selectively reimplement only reviewed, provider-neutral ideas.
+- The canonical graph still has no implemented Fabricator organ. The current objective worker/candidate executor is not yet proof of Friday-owned autonomous development.
+- PR #260 integrates consent-triggered Builder wake, Builder readiness/status and a constrained queue trigger, live isolated-model availability and bootstrap diagnostics, voice readiness diagnostics, updater notification cleanup, and OpenAI-only independent review. It does not install a model, enable consent, create a GitHub credential, or claim the Fabricator is complete.
+
+### Next gates
+
+1. Finish exact-head CI for PR #260, inspect every job, then verify the signed release and source revision.
+2. Install one integrated signed update only after publication; perform one physical-phone snapshot and Builder readiness check.
+3. If cloud execution is selected, complete the one-time OpenAI ChatGPT Plan sign-in and explicit background-use consent. Otherwise, make the pinned local resident model install/load successfully. Do not bypass either boundary.
+4. Implement the actual Friday-owned Fabricator/authority loop: dependency-aware task leases, external-intelligence delegation, evidence verification, isolated candidate construction, independent review, and restart-durable learning.
+5. Prove the first complete bounded Builder mission and a causal developmental-learning change across restart before promoting Objective 1.
+
+A connected tunnel is not proof of an execution model. A queued objective is not an assigned task. A candidate PR is not a verified repair. A merged source change is not installed behavior. Preserve these distinctions in every status report.
