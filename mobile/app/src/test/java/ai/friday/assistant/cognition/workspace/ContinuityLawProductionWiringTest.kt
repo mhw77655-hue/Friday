@@ -162,4 +162,25 @@ class ContinuityLawProductionWiringTest {
         assertNull("a composition over a different directory shares no accepted state", other.continuityLaw!!.valueOf("persona:directness"))
         assertTrue("and its replay check is still clean", other.replayCheck!!.verify(other.replayCheck!!.replay()).consistent)
     }
+    @Test
+    fun `live production persona feedback is accepted only through the shared continuity law`() {
+        val server = newServer()
+
+        assertNull(
+            "one explicit turn is retained as evidence but cannot rewrite the durable persona",
+            server.personaTuner.ingest("please be more direct")
+        )
+        assertNull(server.personaTuner.currentValue("directness"))
+        assertEquals(1, server.workspace.claims(ClaimKind.PERSONA_TRAIT).size)
+        assertEquals(0L, server.changeLog.count())
+
+        assertNotNull(
+            "a second independent turn can establish the same preference",
+            server.personaTuner.ingest("please be more direct")
+        )
+        assertEquals("high", server.personaTuner.currentValue("directness"))
+        assertEquals("high", server.continuityLaw.valueOf("persona:directness"))
+        assertEquals(1L, server.changeLog.count())
+    }
+
 }
