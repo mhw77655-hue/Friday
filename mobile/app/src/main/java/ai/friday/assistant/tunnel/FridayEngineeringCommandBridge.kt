@@ -87,15 +87,12 @@ internal object FridayEngineeringCommandBridge {
         require(idempotencyKey.matches(Regex("^[A-Za-z0-9._:-]{8,128}$"))) {
             "command_idempotency_invalid"
         }
-        val canonicalArguments = JSONObject().apply {
-            args.keys().asSequence().sorted().forEach { key -> put(key, args.get(key)) }
-        }
-        val identityPayload = JSONObject()
-            .put("operation", request.optString("operation"))
-            .put("arguments", canonicalArguments)
-            .put("source_revision", revision)
-            .put("idempotency_key", idempotencyKey)
-        require(sha256Hex(identityPayload.toString().toByteArray(Charsets.UTF_8)) ==
+        // Match Go encoding/json's deterministic object-key ordering and compact
+        // representation explicitly. JSONObject.toString() does not promise a
+        // cross-runtime canonical key order, which can otherwise make a valid
+        // command fail its integrity check on Android.
+        val identityPayload = """{"operation":${JSONObject.quote(request.optString("operation"))},"arguments":${canonicalJson(args)},"source_revision":${JSONObject.quote(revision)},"idempotency_key":${JSONObject.quote(idempotencyKey)}}"""
+        require(sha256Hex(identityPayload.toByteArray(Charsets.UTF_8)) ==
             request.optString("identity_sha256")) { "command_identity_digest_invalid" }
         require(FridayTunnelCredentialStore(context).isEngineeringControlEnabled()) {
             "owner_engineering_authorization_disabled"
@@ -440,6 +437,28 @@ internal object FridayEngineeringCommandBridge {
                 .put("failure_code", failureCode ?: JSONObject.NULL).toString() + "\n"
             FileOutputStream(file, true).use { it.write(line.toByteArray(Charsets.UTF_8)) }
         }
+    }
+
+    private fun canonicalJson(value: Any?): String = when (value) {
+        null, JSONObject.NULL -> "null"
+        is JSONObject -> value.keys().asSequence().toList().sorted().joinToString(
+            prefix = "{", postfix = "}", separator = ","
+        ) { key -> "${JSONObject.quote(key)}:${canonicalJson(value.get(key))}" }
+        is JSONArray -> (0 until value.length()).joinToString(
+            prefix = "[", postfix = "]", separator = ","
+        ) { index -> canonicalJson(value.get(index)) }
+        is String -> JSONObject.quote(value)
+        is Boolean -> value.toString()
+        is Number -> {
+            val number = value.toString()
+            require(number.matches(Regex("-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?"))) {
+                "command_argument_number_invalid"
+            }
+            java.math.BigDecimal(number).stripTrailingZeros().toPlainString().let {
+                if (it == "-0") "0" else it
+            }
+        }
+        else -> throw IllegalArgumentException("command_argument_type_invalid")
     }
 
     private fun sha256Hex(bytes: ByteArray): String =
