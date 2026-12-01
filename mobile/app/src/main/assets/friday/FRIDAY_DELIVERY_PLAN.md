@@ -999,3 +999,12 @@ The following are repository/connection facts, not assumptions about the install
 Do not install YADE, OpenWorker Desktop, all CLI-Anything harnesses or a second agent platform into Friday merely because they inspired these mechanisms. Reuse patterns only where they remove a measured blocker. Keep GitHub as source/CI/artifact infrastructure, not the live Android control plane. Keep Friday's objective/task/evidence ledger canonical. Android screen control must be explicit, scoped, auditable and serialized per device. Hot updates may change only declared dynamic surfaces; never bypass Android package signatures, inject arbitrary DEX/native code, or silently expand permissions. Every remote capability bundle must be signed, versioned, sandboxed where applicable, revocable and rollback-capable. Keep all model outputs untrusted until validated. Preserve owner control over paid model usage, new permissions, private-data disclosure, destructive device actions, signing, merge/release authority and irreversible changes.
 
 This section is an implementation map under the existing objectives, not evidence that any referenced external project has been integrated or that the acceptance gates have passed.
+
+
+## 22. Mandatory conversation-log context when reading this objectives plan
+
+Before any future agent/session interprets, prioritizes, edits or reports progress against this delivery plan, it must also read the companion Notion record **Friday — Complete Engineering Conversation Log and Oracle-First Architecture**:
+
+https://app.notion.com/p/429133f3c0b581a2b50cffbc6757b425?pvs=204
+
+Read both together whenever asked to read the objectives plan, continue objectives or resume Friday engineering. The delivery plan is the canonical implementation/backlog structure; the companion log is the canonical rationale, decision history and architectural context. Reconcile them rather than creating a competing roadmap. Preserve the distinction between proposed, implemented, merged, built, published, installed and physically verified. If they conflict, surface and resolve the conflict explicitly. Update both records or add a dated cross-reference when material decisions change. This is a required read protocol, not evidence that proposals in the log have been implemented.
