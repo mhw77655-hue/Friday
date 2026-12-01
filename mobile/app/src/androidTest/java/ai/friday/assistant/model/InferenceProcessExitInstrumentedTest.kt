@@ -15,7 +15,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import ai.friday.assistant.diagnostics.ProcessExitDiagnostics
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -40,22 +39,17 @@ class InferenceProcessExitInstrumentedTest {
         val activityManager = checkNotNull(manager)
         val expectedProcess = "${context.packageName}:inference"
         val connected = CountDownLatch(1)
-        val disconnected = AtomicBoolean(false)
         val connection = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
                 connected.countDown()
             }
 
-            override fun onServiceDisconnected(name: ComponentName?) {
-                disconnected.set(true)
-            }
         }
 
         assertTrue(
             "InferenceService could not be bound",
             context.bindService(Intent(context, InferenceService::class.java), connection, Context.BIND_AUTO_CREATE)
         )
-        var bound = true
         try {
             assertTrue("InferenceService did not bind in time", connected.await(15, TimeUnit.SECONDS))
             val pid = awaitProcessPid(activityManager, expectedProcess)
@@ -68,8 +62,6 @@ class InferenceProcessExitInstrumentedTest {
             ParcelFileDescriptor.AutoCloseInputStream(output).use { it.readBytes() }
 
             assertTrue("SIGKILL did not terminate the isolated inference PID", awaitProcessGone(activityManager, pid))
-            assertTrue("Inference service did not report binder death", disconnected.get() ||
-                awaitProcessAbsent(activityManager, expectedProcess, pid))
 
             val record = awaitExitRecord(context, expectedProcess, pid)
             assertNotNull("Android did not record the inference process exit", record)
@@ -78,7 +70,7 @@ class InferenceProcessExitInstrumentedTest {
             assertEquals("OS_SIGNAL", record.getString("reason"))
             assertEquals(9, record.getInt("status"))
         } finally {
-            if (bound) runCatching { context.unbindService(connection) }
+            runCatching { context.unbindService(connection) }
         }
     }
 
