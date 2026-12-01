@@ -15,7 +15,7 @@ The owner's intended authority transition is also explicit: the owner supplies o
 
 - Main after the identity-continuity merge: `1a23382cd5b3dc09cdf4e3fd81831e4663ee0342`.
 - PR #248 (resumable updater) is merged at `0a2abdc8b6a3c9595850df6bf9e2b57cda3e8f27`.
-- Signed release `friday-v1.0.894` is published with APK, metadata and SHA-256 assets. It was built from the main revision containing PR #248. Do not claim it contains later commits.
+- Signed release `friday-v1.0.894` was built from the main revision containing PR #248. After PR #251 merged, signed release `friday-v1.0.895` was published from exact main commit `1a23382cd5b3dc09cdf4e3fd81831e4663ee0342` with APK, metadata and SHA-256 assets. It contains PR #251, but not pending PRs #255, #256 or #258; it is an intermediate release, not the combined update to request from the owner.
 - Identity-development gate and restart-durable evidence (PR #251) merged at `1a23382cd5b3dc09cdf4e3fd81831e4663ee0342`. Exact-head workflow run `46580856249` completed successfully: six JVM shards, aggregate JVM evidence, disposable Android instrumentation, debug APK, source/vision audit and APK promotion all passed.
 - Arabic TTS provider routing is present on main at `b9d804a309aee7dff994d5c757b035337ac29137`. The historical PR #252 metadata has been inconsistent with the main-branch commit; rely on the source commit, not a claim that the PR metadata is closed.
 - PR #253's original voice-diagnostics branch passed exact-head CI but was based on the older main. PR #254 was then closed because its diagnostics edit overlapped the corrected model-status projection in PR #256. The voice-readiness diagnostics will be reapplied on the latest main after #256 lands; the source and tests from #253 remain available as the implementation reference.
@@ -65,9 +65,9 @@ A second live read refreshed Friday's bounded engineering inventory. It reports 
 
 This resolves the immediate Builder stall: **the current installed phone has neither a loaded local resident model nor a configured ChatGPT cloud reasoning provider.** Engineering-control authorization is enabled, but that is not the same as the separate ChatGPT Plan sign-in/background-use consent. Do not silently enable that consent or invent a local model. The next Builder readiness command will make the separate gates visible; an actual execution model must be made available before the 16 queued packets can be assigned and run.
 
-The installed app's inventory reports `permanent_production_signing_configured=false`, but the subsequent main signed-release workflow independently passed its check for all permanent signing secrets and decoded the permanent release keystore. Treat the app-side flag as stale or scoped to on-device signing, not as evidence that CI signing is absent. The APK signature and release metadata steps are still pending. No signing credential or key was touched.
+The installed app's inventory reports `permanent_production_signing_configured=false`, but the signed-release workflow proved permanent CI signing is configured and published a signature-verified production APK. Treat the app-side flag as stale or scoped to on-device signing, not as evidence that CI signing is absent. No signing credential or key was touched.
 
-Main signed-release workflow `46647840570` is building from the exact CI-verified main commit `1a23382cd5b3dc09cdf4e3fd81831e4663ee0342`. The permanent-secret check and keystore decode steps passed; APK signature verification and publication have not yet completed.
+Main signed-release workflow `46647840570` completed successfully from exact main commit `1a23382cd5b3dc09cdf4e3fd81831e4663ee0342`. It verified all permanent signing secrets, decoded the permanent release keystore, built the production APK, verified its signature and published `friday-v1.0.895`. The run's six JVM shards, aggregate JVM evidence, disposable Android instrumentation, debug APK and source/vision audit also passed.
 
 ## Current engineering interpretation
 
