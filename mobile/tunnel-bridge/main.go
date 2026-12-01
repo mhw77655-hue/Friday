@@ -154,8 +154,8 @@ func capabilityDescriptors() []capabilityDescriptor {
 		cap("memory.add_fact", "Append one bounded fact to Friday's memory graph.",
 			capabilityObjectSchema(map[string]any{"object": capabilityStringSchema(2000), "predicate": capabilityStringSchema(160), "subject": capabilityStringSchema(240)}, []string{"object", "predicate", "subject"}, 0),
 			map[string]any{"subject": "Friday", "predicate": "capability_self_test", "object": "schema-only vector"}, "MUTATING_LOCAL", "ENGINEERING_CONTROL", 5000),
-		cap("tasks.list", "List bounded task inbox metadata.", noArgs(), map[string]any{}, "READ_ONLY", "ENGINEERING_CONTROL", 5000),
-		cap("models.status", "Read active provider and model readiness.", noArgs(), map[string]any{}, "READ_ONLY", "ENGINEERING_CONTROL", 5000),
+		cap("tasks.list", "List bounded task inbox metadata.", noArgs(), map[string]any{}, "READ_ONLY", "TUNNEL_SESSION", 5000),
+		cap("models.status", "Read active provider and model readiness.", noArgs(), map[string]any{}, "READ_ONLY", "TUNNEL_SESSION", 5000),
 		cap("models.set_active_provider", "Select an installed model provider.",
 			capabilityObjectSchema(map[string]any{"provider_type": providerSchema}, []string{"provider_type"}, 0),
 			map[string]any{"provider_type": "HEURISTIC"}, "RESOURCE_MUTATING", "ENGINEERING_CONTROL", 12000),
@@ -166,19 +166,19 @@ func capabilityDescriptors() []capabilityDescriptor {
 			capabilityObjectSchema(map[string]any{"provider_type": providerSchema}, []string{"provider_type"}, 0),
 			map[string]any{"provider_type": "HEURISTIC"}, "RESOURCE_MUTATING", "ENGINEERING_CONTROL", 12000),
 		cap("models.refresh_health", "Refresh configured model provider health.", noArgs(), map[string]any{}, "RESOURCE_MUTATING", "ENGINEERING_CONTROL", 12000),
-		cap("runtime.status", "Read the active runtime connection and health.", noArgs(), map[string]any{}, "READ_ONLY", "ENGINEERING_CONTROL", 5000),
-		cap("diagnostics.status", "Read privacy-filtered aggregate diagnostics.", noArgs(), map[string]any{}, "READ_ONLY", "ENGINEERING_CONTROL", 5000),
+		cap("runtime.status", "Read the active runtime connection and health.", noArgs(), map[string]any{}, "READ_ONLY", "TUNNEL_SESSION", 5000),
+		cap("diagnostics.status", "Read privacy-filtered aggregate diagnostics.", noArgs(), map[string]any{}, "READ_ONLY", "TUNNEL_SESSION", 5000),
 		cap("diagnostics.process_exits", "Read safe per-process Android exit history for Friday's own package; omit free-form descriptions.",
-			noArgs(), map[string]any{}, "READ_ONLY", "ENGINEERING_CONTROL", 5000),
+			noArgs(), map[string]any{}, "READ_ONLY", "TUNNEL_SESSION", 5000),
 		cap("diagnostics.failures", "Read bounded classified failure summaries.",
 			capabilityObjectSchema(map[string]any{"limit": map[string]any{"type": "integer", "minimum": 1, "maximum": 50}}, []string{}, 0),
-			map[string]any{"limit": 20}, "READ_ONLY", "ENGINEERING_CONTROL", 5000),
+			map[string]any{"limit": 20}, "READ_ONLY", "TUNNEL_SESSION", 5000),
 		cap("events.observe", "Read the verified hash-chained engineering event ledger after a sequence cursor.",
 			capabilityObjectSchema(map[string]any{
 				"after_sequence": map[string]any{"type": "integer", "minimum": 0},
 				"limit": map[string]any{"type": "integer", "minimum": 1, "maximum": 100},
 			}, []string{}, 0),
-			map[string]any{"after_sequence": 0, "limit": 50}, "READ_ONLY", "ENGINEERING_CONTROL", 5000),
+			map[string]any{"after_sequence": 0, "limit": 50}, "READ_ONLY", "TUNNEL_SESSION", 5000),
 		cap("ui.snapshot", "Read a privacy-filtered semantic snapshot of Friday's own foreground Android UI.",
 			noArgs(), map[string]any{}, "READ_ONLY", "ENGINEERING_CONTROL_AND_FRIDAY_PACKAGE_SCOPE", 5000),
 		cap("ui.act", "Perform one bounded action inside Friday's own foreground UI and verify a caller-supplied postcondition.",
@@ -195,10 +195,10 @@ func capabilityDescriptors() []capabilityDescriptor {
 			}, []string{"action", "expected_package", "expected_tree_sha256"}, 0),
 			map[string]any{"action": "scroll_forward", "expected_package": "ai.friday.assistant", "expected_tree_sha256": strings.Repeat("a", 64), "timeout_ms": 3000},
 			"MEDIUM", "ENGINEERING_CONTROL_AND_FRIDAY_PACKAGE_SCOPE", 8000),
-		cap("system.graph", "Read bounded system graph structure.", noArgs(), map[string]any{}, "READ_ONLY", "ENGINEERING_CONTROL", 5000),
+		cap("system.graph", "Read bounded system graph structure.", noArgs(), map[string]any{}, "READ_ONLY", "TUNNEL_SESSION", 5000),
 		cap("runtime.refresh_inventory", "Refresh Friday's bounded engineering inventory.", noArgs(), map[string]any{}, "MUTATING_LOCAL", "ENGINEERING_CONTROL", 12000),
-		cap("objectives.status", "Read canonical objective and task ledger status.", noArgs(), map[string]any{}, "READ_ONLY", "ENGINEERING_CONTROL", 5000),
-		cap("builder.status", "Read Builder readiness, consent and scheduler state.", noArgs(), map[string]any{}, "READ_ONLY", "ENGINEERING_CONTROL", 5000),
+		cap("objectives.status", "Read canonical objective and task ledger status.", noArgs(), map[string]any{}, "READ_ONLY", "TUNNEL_SESSION", 5000),
+		cap("builder.status", "Read Builder readiness, consent and scheduler state.", noArgs(), map[string]any{}, "READ_ONLY", "TUNNEL_SESSION", 5000),
 		cap("builder.kick", "Schedule the constrained Builder worker if an authorized execution model is ready.",
 			noArgs(), map[string]any{}, "SCHEDULING", "ENGINEERING_CONTROL_AND_BUILDER_READINESS", 12000),
 	}
@@ -883,7 +883,7 @@ func runTunnel(
 	engineeringCommandsRoot := filepath.Join(filepath.Dir(snapshotPath), "engineering-commands")
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "friday_submit_task",
-		Description: "Submit a bounded engineering proposal, or use the backwards-compatible typed command transport by setting task_key exactly to engineering-command-v1, goal to an allowlisted operation, instructions to a JSON arguments object, and acceptance_criteria to an empty list. Command mode requires the owner to enable Allow ChatGPT engineering control in Friday and uses the same source binding, current capability-manifest digest, allowlist, expiry, idempotency and audit checks as friday_engineering_command. All other task keys remain proposal-only and require owner approval. No shell or arbitrary file access.",
+		Description: "Submit a bounded engineering proposal, or use the backwards-compatible typed command transport by setting task_key exactly to engineering-command-v1, goal to an allowlisted operation, instructions to a JSON arguments object, and acceptance_criteria to an empty list. Read-only operational status commands require only the already enabled direct tunnel and retain source binding, manifest digest, expiry, idempotency and audit checks. Sensitive memory reads, mutations, model changes, UI actions, inventory refresh and Builder kick still require the owner engineering-control grant. All other task keys remain proposal-only and require owner approval. No shell or arbitrary file access.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input taskProposalInput) (*mcp.CallToolResult, map[string]string, error) {
 		commandInput, isCommand, commandErr := engineeringCommandFromTaskProposal(input, sourceRevision)
 		if commandErr != nil { return nil, nil, commandErr }
@@ -986,7 +986,7 @@ func runTunnel(
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "friday_engineering_command",
-		Description: "Run one typed operation against Friday-owned systems. Call friday_capabilities first and supply its exact manifest_hash. Supported operations: memory.query (subject/predicate filter), memory.history (exact subject and predicate), memory.add_fact (subject/predicate/object), tasks.list (no arguments), models.status (no arguments), models.set_active_provider (provider_type), models.load_model (provider_type/model_id), models.unload_model (provider_type), models.refresh_health (no arguments), runtime.status (no arguments), diagnostics.status (no arguments), diagnostics.failures (optional limit 1-50), system.graph (no arguments), runtime.refresh_inventory (no arguments), events.observe (after_sequence/limit; verified hash-chained event pages), diagnostics.process_exits (safe per-process exit history), ui.snapshot (privacy-filtered Friday foreground UI), ui.act (one scoped action with a precondition and verified postcondition), objectives.status (no arguments; bounded objective/phase/task ledger summary only), builder.status (no arguments; consent and execution readiness booleans plus WorkManager states), builder.kick (no arguments; schedules the existing constrained objective worker without bypassing consent). Requires the owner to enable Allow ChatGPT engineering control inside Friday. Does not expose shell, arbitrary files, credentials, unrelated Android apps or generic device control. Mutating memory operations are audited by Friday.",
+		Description: "Run one typed operation against Friday-owned systems. Call friday_capabilities first and supply its exact manifest_hash. Read-only operational status operations (tasks.list, models.status, runtime.status, diagnostics.status, diagnostics.failures, diagnostics.process_exits, events.observe, system.graph, objectives.status and builder.status) require only the already enabled direct tunnel. Sensitive memory reads, memory writes, model changes, inventory refresh, UI operations and Builder kick still require the owner to enable Allow ChatGPT engineering control inside Friday. Does not expose shell, arbitrary files, credentials, unrelated Android apps or generic device control. All commands retain exact source binding, current manifest digest, expiry, idempotency and audit checks.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input engineeringCommandInput) (*mcp.CallToolResult, map[string]string, error) {
 		commandID, err := queueEngineeringCommand(engineeringCommandsRoot, input, sourceRevision, time.Now())
 		if err != nil { return nil, nil, err }
