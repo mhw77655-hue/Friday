@@ -257,7 +257,7 @@ class FridayUpdateClient(
                 resumeValidator = saved.optString("validator").takeIf { it.isNotBlank() }
                 resumeHeader = saved.optString("validator_header").takeIf { it.isNotBlank() }
             }
-            if (saved?.optString("url") != url || (resumeValidator == null && resumeHeader != null)) {
+            if (saved?.optString("url") != url || resumeValidator == null || resumeHeader !in setOf("ETag", "Last-Modified")) {
                 partial.delete()
                 resumeState.delete()
                 offset = 0L
