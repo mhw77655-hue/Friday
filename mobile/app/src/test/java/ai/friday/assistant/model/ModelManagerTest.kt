@@ -148,6 +148,7 @@ class ModelManagerTest {
         assertTrue("a configured cloud adapter must activate", switched.isSuccess)
         assertEquals("Friday answered through cloud", reply.content)
         assertEquals("test-model", reply.model)
+        assertTrue("successful cloud inference must update live health", m.providerHealth.value.isHealthy)
     }
 
 }
