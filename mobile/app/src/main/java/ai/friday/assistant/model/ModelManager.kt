@@ -281,7 +281,16 @@ class ModelManager(
 
     /** Generate (non-streaming) - delegates to active provider */
     suspend fun generate(request: GenerateRequest): GenerateResult {
-        return _activeProvider.value.generate(request)
+        val provider = _activeProvider.value
+        val result = provider.generate(request)
+        if (provider.providerType == ModelProviderType.CLOUD) {
+            // A real turn, not credential presence, is the cloud health probe.
+            val health = provider.health()
+            _providerHealth.value = health
+            _providerHealths.update { it + (ModelProviderType.CLOUD to health) }
+            _healthEvents.emit(health)
+        }
+        return result
     }
 
     /**
