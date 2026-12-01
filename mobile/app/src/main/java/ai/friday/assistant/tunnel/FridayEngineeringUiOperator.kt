@@ -70,7 +70,7 @@ internal object FridayEngineeringUiOperator {
                 require(!PhoneCommandInterpreter.requiresExplicitConfirmation(PhoneControlCommand.TypeText(text))) {
                     "ui_sensitive_text_blocked"
                 }
-                require(before.optInt("focused_editable_count") > 0) { "ui_no_focused_editable_field" }
+                require(before.optInt("focused_editable_count") == 1) { "ui_focused_editable_missing_or_ambiguous" }
                 require(before.optInt("focused_password_count") == 0) { "ui_password_field_blocked" }
                 require(expectedInputLength == text.length) { "ui_input_length_postcondition_required" }
                 PhoneControlCommand.TypeText(text)
