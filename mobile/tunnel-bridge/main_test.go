@@ -894,7 +894,7 @@ func TestCapabilityManifestIsVersionedStructuredAndHasSelfTestVectors(t *testing
 	if manifest["source_revision"] != revision {
 		t.Fatalf("manifest source revision is not bound to this build: %#v", manifest["source_revision"])
 	}
-	if digest != "49e9376f265b5397890ae5d4629ace63e8f3359a576e07f61eb100b9866a06d9" {
+	if digest != "22dcbd907bceb66ec173f450a69954ccb80e6a3b0cf784068836999528bdb90a" {
 		t.Fatalf("capability manifest changed without updating the Android-pinned digest: %s", digest)
 	}
 	if manifest["manifest_hash"] != digest || !regexp.MustCompile("^[0-9a-f]{64}$").MatchString(digest) {
