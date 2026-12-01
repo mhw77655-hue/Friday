@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.StatFs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CancellationException
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
@@ -131,6 +132,10 @@ class FridayUpdateClient(
                 return@withContext Result.Rejected(archiveProblem)
             }
             Result.Staged(release, apk)
+        } catch (cancelled: CancellationException) {
+            // WorkManager cancellation must propagate. The downloader has
+            // already closed the stream and retained its resumable partial.
+            throw cancelled
         } catch (error: Exception) {
             Result.Rejected(error.message?.take(240) ?: error.javaClass.simpleName)
         }
