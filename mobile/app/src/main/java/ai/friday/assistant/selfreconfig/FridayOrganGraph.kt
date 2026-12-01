@@ -141,7 +141,7 @@ object FridayOrganGraph {
                 "committed set of recorded turns and judges them against a human-authored CORE-fact " +
                 "expectation, so a change that bypasses this gate shows up as drift. CONSTRUCTION-SITE " +
                 "GROUND TRUTH: built once in TurnPathAssembly.assemble over the shared workspace and " +
-                "durable identity/change_log.jsonl; the production PersonaTuner receives that same instance. " +
+                "durable identity/change_log.jsonl; production PersonaTuner and PersonRelationshipModel receive that same instance. " +
                 "Desktop tests exercise the same contract with test doubles."
         ))
 
