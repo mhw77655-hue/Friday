@@ -124,4 +124,29 @@ class FridayEngineeringCommandObjectiveStatusTest {
         assertFalse(FridayEngineeringCommandBridge.isCurrentManifestHash("missing"))
     }
 
+    @Test
+    fun commandIdentityDigestMatchesGoManifestBoundEnvelope() {
+        val args = JSONObject()
+        assertEquals(
+            """{"operation":"builder.status","arguments":{},"manifest_hash":"49e9376f265b5397890ae5d4629ace63e8f3359a576e07f61eb100b9866a06d9","source_revision":"0123456789abcdef0123456789abcdef01234567","idempotency_key":"builder-status-manifest-001"}""",
+            FridayEngineeringCommandBridge.commandIdentityPayload(
+                "builder.status",
+                args,
+                "49e9376f265b5397890ae5d4629ace63e8f3359a576e07f61eb100b9866a06d9",
+                "0123456789abcdef0123456789abcdef01234567",
+                "builder-status-manifest-001"
+            )
+        )
+        assertEquals(
+            "60ebdbba72fa0f31f5379cbbce04676b44318261c5a338f833226c359869e2eb",
+            FridayEngineeringCommandBridge.commandIdentitySha256(
+                "builder.status",
+                args,
+                "49e9376f265b5397890ae5d4629ace63e8f3359a576e07f61eb100b9866a06d9",
+                "0123456789abcdef0123456789abcdef01234567",
+                "builder-status-manifest-001"
+            )
+        )
+    }
+
 }
