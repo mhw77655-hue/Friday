@@ -42,8 +42,16 @@ enum class ResourcePreference { BATTERY, BALANCED, QUALITY }
  * still verifies availability and falls back explicitly; this only prevents
  * the English Piper preference from outranking Friday's Arabic-capable pack.
  */
-fun defaultVoiceProviderForLanguage(language: String): String =
-    if (language.trim().lowercase().startsWith("ar")) "sherpa-arabic" else "piper"
+fun defaultVoiceProviderForLanguage(language: String, preferredProvider: String? = null): String {
+    val requested = preferredProvider?.trim().orEmpty()
+    val isArabic = language.trim().lowercase().startsWith("ar")
+    // The built-in Friday profile's "piper" value is an English default, not
+    // an instruction to send Arabic text to a provider that cannot speak it.
+    if (isArabic && (requested.isBlank() || requested == DefaultFridayVoiceProfile.preferredProvider)) {
+        return "sherpa-arabic"
+    }
+    return requested.ifBlank { "piper" }
+}
 
 /** The built-in default voice profile — "Friday" — seeded when no profiles exist yet. */
 val DefaultFridayVoiceProfile = VoiceProfile(
