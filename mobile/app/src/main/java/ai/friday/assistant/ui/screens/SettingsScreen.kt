@@ -133,7 +133,7 @@ fun SettingsScreen() {
     val anthropicPrefs = remember(context) { context.getSharedPreferences("friday_anthropic_secure", Context.MODE_PRIVATE) }
     var anthropicKey by remember { mutableStateOf("") }
     var anthropicConfigured by remember { mutableStateOf(anthropicKeyStore.readApiKey() != null) }
-    var anthropicModel by remember { mutableStateOf(anthropicPrefs.getString("model_id", "claude-opus-5-5") ?: "claude-opus-5-5") }
+    var anthropicModel by remember { mutableStateOf(anthropicPrefs.getString("model_id", "claude-sonnet-5") ?: "claude-sonnet-5") }
     var anthropicStatus by remember { mutableStateOf("Claude API is not connected.") }
     var anthropicBusy by remember { mutableStateOf(false) }
     var anthropicTesting by remember { mutableStateOf(false) }
@@ -833,10 +833,10 @@ fun SettingsScreen() {
         Text(text = chatGptStatus, style = FridayType.Technical, modifier = Modifier.padding(bottom = 16.dp))
 
         }
-        SettingsGroup("Claude connection", if (anthropicConfigured) "Anthropic API key encrypted · ${anthropicModel}" else "Not connected · owner-controlled task delegation", anthropicExpanded, { anthropicExpanded = !anthropicExpanded }) {
-        SectionLabel("ANTHROPIC CLAUDE — TASK REASONING")
+        SettingsGroup("Claude connection", if (anthropicConfigured) "Anthropic API key encrypted · ${anthropicModel}" else "Not connected · optional cloud conversation provider", anthropicExpanded, { anthropicExpanded = !anthropicExpanded }) {
+        SectionLabel("ANTHROPIC CLAUDE — CLOUD CONVERSATION & REASONING")
         Text(
-            text = "Friday can use Claude as an external reasoning worker. Her identity and memory stay local. Only a task capsule selected by Friday is eligible to leave the phone; every task requires its own approval. Claude receives no phone-control tools.",
+            text = "Claude can provide language and reasoning for Friday’s live conversations and separately approved engineering tasks. When cloud conversation is active, the current turn and relevant context Friday includes in its request are sent to Anthropic. Friday remains the individual; her local identity store, durable memory authority and phone-action permissions stay under Friday’s control. Claude receives no phone-control tools.",
             style = FridayType.Label,
             modifier = Modifier.padding(bottom = 8.dp)
         )
@@ -871,7 +871,7 @@ fun SettingsScreen() {
                     saved.onSuccess {
                         anthropicKey = ""
                         anthropicConfigured = true
-                        anthropicStatus = "Claude credentials encrypted locally. Restart Friday to register Claude in the cloud reasoning pool."
+                        anthropicStatus = "Claude credentials encrypted locally. Restart Friday to register Claude as a live conversation provider and task-reasoning resource."
                     }.onFailure {
                         anthropicStatus = it.message ?: "Could not save Claude credentials."
                     }
