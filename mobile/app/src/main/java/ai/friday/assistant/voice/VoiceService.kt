@@ -145,7 +145,7 @@ class VoiceService : Service() {
             val params = parseOptions(optionsJson)
             val profile = ai.friday.assistant.voice.DefaultFridayVoiceProfile.copy(
                 language = language.ifBlank { "en" },
-                preferredProvider = if (!params.referenceAudioPath.isNullOrBlank()) "pocket" else params.preferredProvider ?: "piper",
+                preferredProvider = if (!params.referenceAudioPath.isNullOrBlank()) "pocket" else defaultVoiceProviderForLanguage(language, params.preferredProvider),
                 preferredVoice = if (!params.referenceAudioPath.isNullOrBlank()) "reference" else voiceId.ifBlank { null },
                 fallbackProviders = if (params.referenceAudioPath.isNullOrBlank()) listOf("system") else emptyList(),
                 speechRate = params.speechRate,

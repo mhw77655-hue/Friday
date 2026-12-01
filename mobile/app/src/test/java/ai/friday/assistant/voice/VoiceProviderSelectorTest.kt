@@ -99,6 +99,39 @@ class VoiceProviderSelectorTest {
         assertEquals("system", (sel as VoiceProviderSelector.Selection.Selected).provider.id)
     }
 
+
+    @Test
+    fun `synthesis default keeps Arabic requests on the Arabic neural provider ahead of system fallback`() {
+        val arabic = FakeProvider(
+            "sherpa-arabic", setOf("ar", "ar-EG"), VoiceQuality.HIGH,
+            listOf(VoiceInfo("nabra", "Nabra", "ar-EG", quality = VoiceQuality.HIGH)),
+            memoryMb = 190
+        )
+        val system = FakeProvider("system", setOf("ar", "ar-EG"), VoiceQuality.MEDIUM, memoryMb = 24)
+        val profile = DefaultFridayVoiceProfile.copy(
+            language = "ar-EG",
+            preferredProvider = defaultVoiceProviderForLanguage("ar-EG", DefaultFridayVoiceProfile.preferredProvider),
+            fallbackProviders = listOf("system")
+        )
+
+        val selection = VoiceProviderSelector(registry(system to 0, arabic to 50)).select(profile)
+
+        assertTrue(selection is VoiceProviderSelector.Selection.Selected)
+        assertEquals("sherpa-arabic", (selection as VoiceProviderSelector.Selection.Selected).provider.id)
+        assertEquals("nabra", selection.voice?.id)
+    }
+
+    @Test
+    fun `English remains on the speed first Piper provider by default`() {
+        assertEquals("piper", defaultVoiceProviderForLanguage("en"))
+        assertEquals("piper", defaultVoiceProviderForLanguage("en-US"))
+        assertEquals(
+            "sherpa-arabic",
+            defaultVoiceProviderForLanguage("ar-EG", DefaultFridayVoiceProfile.preferredProvider)
+        )
+        assertEquals("system", defaultVoiceProviderForLanguage("ar-EG", "system"))
+    }
+
     @Test
     fun `cross-language fallback is explicit`() {
         val sel = VoiceProviderSelector(registry(en() to 0)).select(
