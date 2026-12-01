@@ -118,9 +118,9 @@ object FridayOrganGraph {
 
         // CONTINUITY-LAW (Gate 3c): the gate every change to identity-adjacent
         // state passes through, and the ONE place a ChangeLayer is enforced. REAL
-        // COGNITIVE organ: constructed at the Android production composition point
-        // (FridayEngine.init) over the shared
-        // workspace and a real durable FileChangeLog. FAST self-model state is
+        // COGNITIVE organ: constructed once in TurnPathAssembly.assemble over
+        // the shared durable-evidence workspace and a real FileChangeLog. FAST
+        // self-model state is
         // unrestricted (SelfModel derives it from a live source every call), SLOW
         // state (the persona:<trait> facts PersonaTuner persists, the
         // relationship:<person>:trust tier) is accepted only after enough real
