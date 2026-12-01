@@ -74,6 +74,7 @@ class FridayAccessibilityService : AccessibilityService() {
             val canonical = StringBuilder(packageName)
             var visited = 0
             var focusedEditableCount = 0
+            var focusedPasswordCount = 0
             var focusedEditableTextLength = -1
 
             fun visit(node: AccessibilityNodeInfo, depth: Int, path: String, clickableAncestor: Boolean) {
@@ -96,7 +97,8 @@ class FridayAccessibilityService : AccessibilityService() {
                 ) labelCandidate.trim().replace(Regex("\\s+"), " ").take(64) else null
                 if (editable && focused) {
                     focusedEditableCount++
-                    if (focusedEditableTextLength < 0) focusedEditableTextLength = node.text?.length ?: 0
+                    if (password) focusedPasswordCount++
+                    else if (focusedEditableTextLength < 0) focusedEditableTextLength = node.text?.length ?: 0
                 }
                 if (clickable || editable || scrollable || focused || resourceId.isNotBlank()) {
                     val bounds = Rect()
@@ -134,6 +136,7 @@ class FridayAccessibilityService : AccessibilityService() {
                 .put("visible_node_count", visited)
                 .put("control_count", controls.length())
                 .put("focused_editable_count", focusedEditableCount)
+                .put("focused_password_count", focusedPasswordCount)
                 .put("focused_editable_text_length", focusedEditableTextLength)
                 .put("controls", controls)
                 .put("tree_sha256", sha256(canonical.toString()))
@@ -145,6 +148,34 @@ class FridayAccessibilityService : AccessibilityService() {
     private fun sha256(value: String): String =
         MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
+
+    /** Compare locally without returning or logging the entered text. */
+    private fun focusedEditableTextMatches(expectedPackage: String, expectedText: String): Boolean {
+        val root = rootInActiveWindow ?: return false
+        try {
+            if (root.packageName?.toString() != expectedPackage) return false
+            var visited = 0
+            fun visit(node: AccessibilityNodeInfo, depth: Int): Boolean {
+                if (visited >= MAX_ENGINEERING_UI_NODES || depth > MAX_ENGINEERING_UI_DEPTH ||
+                    !node.isVisibleToUser
+                ) return false
+                visited++
+                if (node.isEditable && node.isFocused && !node.isPassword &&
+                    node.text?.toString() == expectedText
+                ) return true
+                for (index in 0 until node.childCount) {
+                    if (visited >= MAX_ENGINEERING_UI_NODES) break
+                    val child = node.getChild(index) ?: continue
+                    val matched = try { visit(child, depth + 1) } finally { child.recycle() }
+                    if (matched) return true
+                }
+                return false
+            }
+            return visit(root, 0)
+        } finally {
+            root.recycle()
+        }
+    }
 
     private fun describeActiveWindow(): String {
         val root = rootInActiveWindow ?: return "No accessible active window."
@@ -466,7 +497,11 @@ class FridayAccessibilityService : AccessibilityService() {
             active.get()?.describeEngineeringWindow()
                 ?: JSONObject().put("available", false).put("package", JSONObject.NULL)
                     .put("controls", JSONArray()).put("focused_editable_count", 0)
+                    .put("focused_password_count", 0)
                     .put("focused_editable_text_length", -1).put("tree_sha256", "0".repeat(64))
+
+        fun focusedEditableTextMatches(expectedPackage: String, expectedText: String): Boolean =
+            active.get()?.focusedEditableTextMatches(expectedPackage, expectedText) == true
 
         fun isEnabled(): Boolean = active.get() != null
 
