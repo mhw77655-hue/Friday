@@ -62,6 +62,7 @@ class FridayEngineeringCommandObjectiveStatusTest {
         assertFalse(consentOnly.getBoolean("execution_ready"))
         assertFalse(consentOnly.getBoolean("cloud_execution_authorized"))
         assertFalse(consentOnly.getBoolean("worker_active"))
+        assertTrue(consentOnly.getBoolean("worker_scheduled"))
         assertTrue(consentOnly.getJSONArray("blockers").toString().contains("chatgpt_plan_not_connected"))
 
         val connected = FridayEngineeringCommandBridge.summarizeBuilderReadiness(
