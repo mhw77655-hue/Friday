@@ -3,6 +3,7 @@ package ai.friday.assistant.tunnel
 import android.content.Context
 import android.util.AtomicFile
 import ai.friday.assistant.BuildConfig
+import ai.friday.assistant.diagnostics.ProcessExitDiagnostics
 import ai.friday.assistant.bootstrap.plan.ObjectiveExecutionLedgerStore
 import ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker
 import ai.friday.assistant.aiworkforce.table.ChatGPTPlanAuth
@@ -149,6 +150,10 @@ internal object FridayEngineeringCommandBridge {
             "diagnostics.status" -> diagnosticsStatus(args, context)
             "diagnostics.failures" -> diagnosticsFailures(args)
             "events.observe" -> observeEngineeringEvents(context, args)
+            "diagnostics.process_exits" -> {
+                requireOnlyKeys(args, emptySet())
+                FridayProcessExitSummary.fromRecords(ProcessExitDiagnostics.readSummary(context))
+            }
             "ui.snapshot" -> FridayEngineeringUiOperator.snapshot(context)
             "ui.act" -> FridayEngineeringUiOperator.act(context, args)
             "system.graph" -> systemGraph(args)

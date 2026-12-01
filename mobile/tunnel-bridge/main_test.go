@@ -901,8 +901,8 @@ func TestCapabilityManifestIsVersionedStructuredAndHasSelfTestVectors(t *testing
 		t.Fatalf("manifest digest is missing or malformed: %q / %#v", digest, manifest["manifest_hash"])
 	}
 	capabilities, ok := manifest["capabilities"].([]any)
-	if !ok || len(capabilities) != 20 {
-		t.Fatalf("expected all 20 typed operations, got %#v", manifest["capabilities"])
+	if !ok || len(capabilities) != 21 {
+		t.Fatalf("expected all 21 typed operations, got %#v", manifest["capabilities"])
 	}
 	seen := map[string]bool{}
 	for _, raw := range capabilities {
@@ -999,7 +999,7 @@ func TestFrozenConnectorHealthRouteDescribesManifestInvokeAndObserve(t *testing.
 	if fields["manifest_hash"] != currentCapabilityManifestHash() {
 		t.Fatalf("health route manifest hash differs from command dispatcher")
 	}
-	if fields["capability_count"] != "20" {
+	if fields["capability_count"] != "21" {
 		t.Fatalf("health route did not describe all typed capabilities: %s", fields["capability_count"])
 	}
 	if !strings.Contains(fields["invoke_transport"], "engineering-command-v1") ||
@@ -1017,4 +1017,9 @@ func TestFrozenConnectorHealthRouteDescribesManifestInvokeAndObserve(t *testing.
 		if capability.ID == "events.observe" { foundObserver = true }
 	}
 	if !foundObserver { t.Fatal("health route omitted the cursor-based event observer") }
+	foundProcessExits := false
+	for _, capability := range manifest.Capabilities {
+		if capability.ID == "diagnostics.process_exits" { foundProcessExits = true }
+	}
+	if !foundProcessExits { t.Fatal("health route omitted safe per-process exit diagnostics") }
 }
