@@ -131,7 +131,16 @@ class PersonaFeedbackGate {
         Rule(Regex("""\bmore casual\b""", RegexOption.IGNORE_CASE), "formality", "low"),
         Rule(Regex("""\bmore friendly\b""", RegexOption.IGNORE_CASE), "friendliness", "high"),
         Rule(Regex("""\bbe more like that\b""", RegexOption.IGNORE_CASE), "stylePreference", "moreLikeThat"),
-        Rule(Regex("""\bmore like that\b""", RegexOption.IGNORE_CASE), "stylePreference", "moreLikeThat")
+        Rule(Regex("""\bmore like that\b""", RegexOption.IGNORE_CASE), "stylePreference", "moreLikeThat"),
+
+        // Explicit Egyptian Arabic feedback is durable too; Friday must not
+        // require the owner to switch to English to shape her own voice.
+        Rule(Regex("""خليك\s+مباشر|كون\s+مباشر|اتكلم\s+بصراحة|بلاش\s+لف\s+ودوران|من\s+غير\s+لف\s+ودوران"""), "directness", "high"),
+        Rule(Regex("""خليك\s+مختصر|كون\s+مختصر|اختصر(?:\s+الكلام)?|قلل\s+الكلام|ما\s+تطولش|متطولش|بلاش\s+كلام\s+كتير"""), "verbosity", "low"),
+        Rule(Regex("""اشرح\s+بالتفصيل|وضح\s+(?:أكتر|اكثر)|فصل\s+(?:أكتر|اكثر)|ادخل\s+في\s+التفاصيل"""), "verbosity", "high"),
+        Rule(Regex("""خليك\s+ودود|اتكلم\s+بود|خليك\s+لطيف"""), "friendliness", "high"),
+        Rule(Regex("""اتكلم\s+عادي|بلاش\s+رسمي|خليك\s+على\s+طبيعتك"""), "formality", "low"),
+        Rule(Regex("""اتكلم\s+بالمصري|كلمني\s+بالمصري|كلميني\s+بالمصري|استخدم\s+اللهجة\s+المصرية|خليك\s+بالمصري"""), "dialect", "egyptian_arabic")
     )
 
     // stop being so <adj> -> reduce the trait named <adj>
