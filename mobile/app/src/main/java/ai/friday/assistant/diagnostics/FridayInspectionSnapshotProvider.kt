@@ -13,13 +13,13 @@ import ai.friday.assistant.env.AndroidHostSnapshot
 object FridayInspectionSnapshotProvider {
     fun capture(context: Context): FridayInspectionSnapshot {
         val host = AndroidHostSnapshot.capture(context.applicationContext, BuildConfig.SOURCE_REVISION)
-        val health = FridayEngine.modelManager?.providerHealth?.value
-        val modelStatus = when {
-            health?.modelLoaded == true && health.isHealthy -> "ready"
-            health?.isHealthy == true -> "starting"
-            health == null -> "unknown"
-            else -> "unavailable"
-        }
+        // Resident inference runs in the isolated :inference process. The
+        // active HTTP provider's health flow does not describe that backend.
+        val modelManager = FridayEngine.modelManager
+        val modelStatus = modelRuntimeStatus(
+            modelManagerAvailable = modelManager != null,
+            residentModelAvailable = modelManager?.isTierAvailable(ai.friday.assistant.model.ModelTier.RESIDENT) == true
+        )
         val batteryStatus = when {
             host.batteryPercent == null -> "unknown"
             host.batteryPercent >= 15 -> "ready"
@@ -98,4 +98,11 @@ object FridayInspectionSnapshotProvider {
     ): Pair<Int, Int> =
         turnEvents.coerceAtLeast(0) to
             (crashRecords.coerceAtLeast(0) + processExitRecords.coerceAtLeast(0))
+    /** Uses the backend's live availability, not the unrelated active HTTP provider. */
+    internal fun modelRuntimeStatus(modelManagerAvailable: Boolean, residentModelAvailable: Boolean): String = when {
+        residentModelAvailable -> "ready"
+        modelManagerAvailable -> "unavailable"
+        else -> "unknown"
+    }
+
 }
