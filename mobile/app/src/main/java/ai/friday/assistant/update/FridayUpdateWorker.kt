@@ -32,6 +32,14 @@ class FridayUpdateWorker(
             var retry = false
             var lastProgressNotificationAt = 0L
             state.recordProgress("checking")
+            // Promote the user-triggered/periodic update to a visible data-sync
+            // foreground operation before network work begins. Large APKs must
+            // not spend their first minutes as an ordinary deferrable worker.
+            publishProgress(
+                title = "Checking for Friday updates",
+                message = "Preparing a resumable, verified download.",
+                progress = null
+            )
             when (val result = FridayUpdateClient(applicationContext).checkAndStage { downloadedBytes, totalBytes ->
                 state.recordProgress("downloading", downloadedBytes, totalBytes)
                 val now = System.currentTimeMillis()
