@@ -154,8 +154,19 @@ class AndroidPlatformPorts(
         val credentials = AnthropicApiKeyStore(context)
         if (credentials.readApiKey().isNullOrBlank()) return emptyList()
         val preferences = context.getSharedPreferences("friday_anthropic_secure", Context.MODE_PRIVATE)
+        val storedModelId = preferences.getString("model_id", null)
+        val selectedModelId = if (storedModelId.isNullOrBlank() || storedModelId == "claude-opus-5-5") {
+            "claude-sonnet-5"
+        } else {
+            storedModelId
+        }
+        if (selectedModelId != storedModelId) {
+            check(preferences.edit().putString("model_id", selectedModelId).commit()) {
+                "Could not migrate the stored Claude model selection."
+            }
+        }
         val modelProvider = {
-            preferences.getString("model_id", "claude-sonnet-5").orEmpty()
+            preferences.getString("model_id", selectedModelId).orEmpty()
         }
         if (modelProvider().isBlank()) return emptyList()
         return listOf(
