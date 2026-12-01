@@ -198,7 +198,7 @@ class ResidentModelBootstrapWorker(
                 task = "first-run-resident-model",
                 modelId = "friday-resident:latest"
             )
-            check(manager.isTierLoaded(ModelTier.RESIDENT)) {
+            check(manager.isTierAvailable(ModelTier.RESIDENT)) {
                 "The local inference backend did not load the resident model."
             }
 
