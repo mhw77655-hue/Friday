@@ -134,6 +134,7 @@ class FridayInspectionSnapshotTest {
         assertEquals("ready", FridayInspectionSnapshotProvider.modelRuntimeStatus(true, true))
         assertEquals("starting", FridayInspectionSnapshotProvider.modelRuntimeStatus(true, false, "LOADING"))
         assertEquals("degraded", FridayInspectionSnapshotProvider.modelRuntimeStatus(true, false, "WAITING_FOR_NATIVE_RUNTIME"))
+        assertEquals("unavailable", FridayInspectionSnapshotProvider.modelRuntimeStatus(false, false, "ENGINE_INITIALIZATION_FAILED"))
         assertEquals("unavailable", FridayInspectionSnapshotProvider.modelRuntimeStatus(true, false))
         assertEquals("unknown", FridayInspectionSnapshotProvider.modelRuntimeStatus(false, false))
     }
