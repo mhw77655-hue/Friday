@@ -124,11 +124,10 @@ object FridayOrganGraph {
         // relationship:<person>:trust tier) is accepted only after enough real
         // accumulated evidence claims and enough real elapsed time, and CORE
         // identity (the real SelfIdentity name/version) is rejected outright and
-        // left to the frozen-invariant path. Production PersonaTuner now submits
-        // PERSONA_TRAIT claims through this exact instance before writing durable
-        // persona facts. The TRUST_TIER writer remains a separate integration
-        // gap and must be routed through the same gate before that path is called
-        // continuity-enforced. ReplayCheck catches changes that bypass the gate.
+        // left to the frozen-invariant path. Production PersonaTuner and
+        // PersonRelationshipModel.setTrust both submit their typed claims through
+        // this exact instance before writing durable persona/trust facts.
+        // ReplayCheck catches changes that bypass the gate.
         g.registerNode(SystemGraph.SystemNode(
             id = "cognition.continuityLaw",
             name = "ContinuityLaw",
