@@ -8,6 +8,7 @@ import ai.friday.assistant.cloud.CloudModelRouter
 import ai.friday.assistant.cognition.workspace.ContinuityLaw
 import ai.friday.assistant.cognition.workspace.CoreIdentity
 import ai.friday.assistant.cognition.workspace.FileChangeLog
+import ai.friday.assistant.cognition.workspace.FileIdentityEvidenceWorkspace
 import ai.friday.assistant.cognition.workspace.InMemoryWorkspace
 import ai.friday.assistant.cognition.workspace.RecordedTurns
 import ai.friday.assistant.cognition.workspace.ReplayCheck
@@ -209,7 +210,10 @@ class TurnPathAssembly private constructor(
             val capabilityMemoryIndex = CapabilityMemoryIndex(graphStore)
 
             // ── The shared claim store: one instance, handed to every organ ────
-            val workspace = InMemoryWorkspace()
+            val workspace = FileIdentityEvidenceWorkspace(
+                delegate = InMemoryWorkspace(),
+                file = ports.storageDir.resolve("identity/evidence_claims.jsonl")
+            )
 
             // ── Continuity gate is created before identity writers ────────────
             // Durable identity-adjacent mutations must receive the same gate
