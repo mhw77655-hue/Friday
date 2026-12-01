@@ -894,15 +894,15 @@ func TestCapabilityManifestIsVersionedStructuredAndHasSelfTestVectors(t *testing
 	if manifest["source_revision"] != revision {
 		t.Fatalf("manifest source revision is not bound to this build: %#v", manifest["source_revision"])
 	}
-	if digest != "22dcbd907bceb66ec173f450a69954ccb80e6a3b0cf784068836999528bdb90a" {
+	if digest != "UPDATE_ANDROID_PINNED_DIGEST" {
 		t.Fatalf("capability manifest changed without updating the Android-pinned digest: %s", digest)
 	}
 	if manifest["manifest_hash"] != digest || !regexp.MustCompile("^[0-9a-f]{64}$").MatchString(digest) {
 		t.Fatalf("manifest digest is missing or malformed: %q / %#v", digest, manifest["manifest_hash"])
 	}
 	capabilities, ok := manifest["capabilities"].([]any)
-	if !ok || len(capabilities) != 17 {
-		t.Fatalf("expected all 17 typed operations, got %#v", manifest["capabilities"])
+	if !ok || len(capabilities) != 18 {
+		t.Fatalf("expected all 18 typed operations, got %#v", manifest["capabilities"])
 	}
 	seen := map[string]bool{}
 	for _, raw := range capabilities {
