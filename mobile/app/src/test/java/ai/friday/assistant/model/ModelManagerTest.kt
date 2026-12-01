@@ -1,6 +1,13 @@
 package ai.friday.assistant.model
 
 import ai.friday.assistant.env.ModelProviderType
+import ai.friday.assistant.cloud.CloudModelRouter
+import ai.friday.assistant.cloud.CloudResult
+import ai.friday.assistant.cloud.CloudRouterModelProvider
+import ai.friday.assistant.cloud.CloudProvider
+import ai.friday.assistant.model.GenerateRequest
+import ai.friday.assistant.model.Message
+import ai.friday.assistant.model.MessageRole
 import ai.friday.assistant.model.adapters.HeuristicAdapter
 import ai.friday.assistant.model.config.ProviderConfig
 import kotlinx.coroutines.CoroutineScope
@@ -117,4 +124,33 @@ class ModelManagerTest {
         // The heuristic entry reports healthy.
         assertTrue(m.providerHealths.value.getValue(ModelProviderType.HEURISTIC).isHealthy)
     }
+
+    @Test
+    fun `configured cloud provider becomes a real selectable conversation route`() = runBlocking {
+        val provider = object : CloudProvider {
+            override val id: String = "cloud-test"
+            override fun generate(prompt: String): CloudResult =
+                CloudResult.Success("Friday answered through cloud", id, model = "test-model")
+        }
+        val cloud = CloudRouterModelProvider(CloudModelRouter(listOf(provider)))
+        val m = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            cloudAdapter = cloud
+        )
+
+        assertEquals(ModelProviderType.CLOUD, m.activeProvider.value.providerType)
+        assertTrue(m.availableProviders.value.any { it.providerType == ModelProviderType.CLOUD })
+        assertTrue(m.providerHealth.value.isHealthy)
+
+        val switched = m.setActiveProvider(ModelProviderType.CLOUD)
+        val reply = m.generate(
+            GenerateRequest(messages = listOf(Message(MessageRole.USER, "hello")))
+        )
+
+        assertTrue("a configured cloud adapter must activate", switched.isSuccess)
+        assertEquals("Friday answered through cloud", reply.content)
+        assertEquals("test-model", reply.model)
+    }
+
 }
