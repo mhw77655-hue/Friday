@@ -100,7 +100,7 @@ class CloudRouterModelProvider(
             isHealthy = configured,
             latencyMs = -1L,
             modelLoaded = configured,
-            currentModel = members.joinToString(",").ifBlank { null },
+            currentModel = members.joinToString(",").takeIf { it.isNotBlank() },
             error = if (configured) {
                 "Credentials/provider configuration present; live connectivity is verified on the first request."
             } else {
