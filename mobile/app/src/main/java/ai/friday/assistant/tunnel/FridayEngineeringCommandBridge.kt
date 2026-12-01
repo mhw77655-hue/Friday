@@ -176,6 +176,12 @@ internal object FridayEngineeringCommandBridge {
 
     private fun builderKick(context: Context, args: JSONObject): JSONObject {
         requireOnlyKeys(args, emptySet())
+        val before = builderStatus(context, JSONObject())
+        if (!before.optBoolean("execution_ready")) {
+            return before
+                .put("kick_requested", false)
+                .put("kick_blocked", "no_authorized_execution_model")
+        }
         ObjectiveExecutionWorker.enqueue(context)
         return builderStatus(context, JSONObject()).put("kick_requested", true)
     }
