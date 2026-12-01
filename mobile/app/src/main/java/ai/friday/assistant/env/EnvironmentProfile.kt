@@ -166,7 +166,7 @@ data class EnvironmentProfile(
                 safetyRestrictions = SafetyRestrictions.CLOUD_ONLY,
                 isBuiltIn = true
             ),
-            // 10. Friday Hybrid: cloud language/reasoning with local identity, memory and tool authority.
+            // 5. Friday Hybrid: cloud language/reasoning with local identity, memory and tool authority.
             // This is the human-facing default when an authenticated cloud provider is configured.
             EnvironmentProfile(
                 id = "friday-hybrid",
@@ -183,7 +183,7 @@ data class EnvironmentProfile(
                 safetyRestrictions = SafetyRestrictions.MODEL_REMOTE,
                 isBuiltIn = true
             ),
-            // 5. Offline persona: no model, heuristic fallback only
+            // 6. Offline persona: no model, heuristic fallback only
             EnvironmentProfile(
                 id = "offline-persona",
                 label = "Offline Persona",
@@ -199,7 +199,7 @@ data class EnvironmentProfile(
                 safetyRestrictions = SafetyRestrictions.MAX,
                 isBuiltIn = true
             ),
-            // 6. Research: thorough, debug UI, all tools
+            // 7. Research: thorough, debug UI, all tools
             EnvironmentProfile(
                 id = "research",
                 label = "Research",
@@ -215,7 +215,7 @@ data class EnvironmentProfile(
                 safetyRestrictions = SafetyRestrictions.NONE,
                 isBuiltIn = true
             ),
-            // 7. Builder: fast, full access, debug UI
+            // 8. Builder: fast, full access, debug UI
             EnvironmentProfile(
                 id = "builder",
                 label = "Builder",
@@ -231,7 +231,7 @@ data class EnvironmentProfile(
                 safetyRestrictions = SafetyRestrictions.NONE,
                 isBuiltIn = true
             ),
-            // 8. Monitor: read-only, minimal UI
+            // 9. Monitor: read-only, minimal UI
             EnvironmentProfile(
                 id = "monitor",
                 label = "Monitor",
@@ -247,7 +247,7 @@ data class EnvironmentProfile(
                 safetyRestrictions = SafetyRestrictions.READ_ONLY,
                 isBuiltIn = true
             ),
-            // 9. Safe: maximum restrictions, heuristic only
+            // 10. Safe: maximum restrictions, heuristic only
             EnvironmentProfile(
                 id = "safe",
                 label = "Safe Mode",
