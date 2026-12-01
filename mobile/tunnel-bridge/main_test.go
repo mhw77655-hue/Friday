@@ -712,3 +712,106 @@ func TestQueueEngineeringCommandAcceptsOnlyDeclaredTypedOperationFamilies(t *tes
 		}
 	}
 }
+
+func TestEngineeringCommandFromTaskProposalCompatibilityMode(t *testing.T) {
+	revision := "0123456789abcdef0123456789abcdef01234567"
+	input := taskProposalInput{
+		TaskID: "chatgpt-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		TaskKey: "engineering-command-v1",
+		Goal: "memory.query",
+		Instructions: `{"subject":"Friday"}`,
+		SourceRevision: revision,
+	}
+	command, isCommand, err := engineeringCommandFromTaskProposal(input, revision)
+	if err != nil {
+		t.Fatalf("valid compatibility command rejected: %v", err)
+	}
+	if !isCommand {
+		t.Fatal("engineering-command-v1 must use the typed command path")
+	}
+	if command.Operation != "memory.query" || command.IdempotencyKey != input.TaskID {
+		t.Fatalf("unexpected typed command identity: %#v", command)
+	}
+	if command.Arguments["subject"] != "Friday" {
+		t.Fatalf("typed arguments were not preserved: %#v", command.Arguments)
+	}
+}
+
+func TestEngineeringCommandFromTaskProposalLeavesOrdinaryTasksAsProposals(t *testing.T) {
+	input := taskProposalInput{
+		TaskID: "chatgpt-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+		TaskKey: "friday-source-audit",
+		Goal: "Audit Friday source",
+		Instructions: "Inspect the source and report findings.",
+		SourceRevision: "0123456789abcdef0123456789abcdef01234567",
+	}
+	_, isCommand, err := engineeringCommandFromTaskProposal(input, input.SourceRevision)
+	if err != nil {
+		t.Fatalf("ordinary proposal unexpectedly rejected: %v", err)
+	}
+	if isCommand {
+		t.Fatal("ordinary proposal must retain the review-only task inbox path")
+	}
+}
+
+func TestEngineeringCommandFromTaskProposalRejectsUnsafeEnvelopes(t *testing.T) {
+	revision := "0123456789abcdef0123456789abcdef01234567"
+	base := taskProposalInput{
+		TaskID: "chatgpt-cccccccccccccccccccccccccccccccc",
+		TaskKey: "engineering-command-v1",
+		Goal: "memory.query",
+		Instructions: `{"subject":"Friday"}`,
+		SourceRevision: revision,
+	}
+	cases := []struct {
+		name string
+		change func(*taskProposalInput)
+	}{
+		{name: "stale revision", change: func(v *taskProposalInput) { v.SourceRevision = "1123456789abcdef0123456789abcdef01234567" }},
+		{name: "approval criteria not empty", change: func(v *taskProposalInput) { v.AcceptanceCriteria = []string{"execute"} }},
+		{name: "malformed JSON", change: func(v *taskProposalInput) { v.Instructions = "{not-json" }},
+		{name: "invalid task id", change: func(v *taskProposalInput) { v.TaskID = "chatgpt-invalid" }},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			input := base
+			testCase.change(&input)
+			if _, isCommand, err := engineeringCommandFromTaskProposal(input, revision); err == nil || !isCommand {
+				t.Fatalf("unsafe compatibility envelope was not rejected: isCommand=%v err=%v", isCommand, err)
+			}
+		})
+	}
+}
+
+func TestEngineeringCommandPendingRecognizesOnlyBoundedPrivateRequest(t *testing.T) {
+	root := t.TempDir()
+	commandID := "cmd-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	pending := filepath.Join(root, "pending")
+	if err := os.MkdirAll(pending, 0700); err != nil {
+		t.Fatal(err)
+	}
+	request := engineeringCommandRequest{
+		Schema: "friday-engineering-command-v1",
+		CommandID: commandID,
+		Operation: "memory.query",
+		Arguments: map[string]any{"subject": "Friday"},
+		SourceRevision: "0123456789abcdef0123456789abcdef01234567",
+		IdempotencyKey: "chatgpt-dddddddddddddddddddddddddddddddd",
+		IdentitySHA256: strings.Repeat("a", 64),
+		CreatedAtEpochMs: 1_800_000_000_000,
+		ExpiresAtEpochMs: 1_800_000_120_000,
+	}
+	encoded, err := json.Marshal(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(pending, commandID+".json"), encoded, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if !engineeringCommandIsPending(root, commandID) {
+		t.Fatal("valid pending typed command was not recognized")
+	}
+	if engineeringCommandIsPending(root, "cmd-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb") {
+		t.Fatal("missing command was incorrectly recognized as pending")
+	}
+}
