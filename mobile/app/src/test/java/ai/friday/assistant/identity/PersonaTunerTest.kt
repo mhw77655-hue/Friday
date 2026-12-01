@@ -5,12 +5,21 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
+import ai.friday.assistant.cognition.workspace.ClaimKind
+import ai.friday.assistant.cognition.workspace.ContinuityLaw
+import ai.friday.assistant.cognition.workspace.FileChangeLog
+import ai.friday.assistant.cognition.workspace.InMemoryWorkspace
 
 class PersonaTunerTest {
 
     private fun graph(): FakeGraph = FakeGraph()
     private fun world(g: FakeGraph): WorldModelService = WorldModelService(g)
     private fun tuner(w: WorldModelService) = PersonaTuner(w)
+
+    @get:Rule
+    val temp = TemporaryFolder()
 
     // ── AC1: explicit feedback -> durable adjustment persists across sessions ──
 
@@ -106,4 +115,29 @@ class PersonaTunerTest {
         assertNotNull("the earlier adjustment must be superseded (validUntil set)", history[0].validUntil)
         assertNull(history[1].validUntil)
     }
+    @Test
+    fun `production continuity gate retains first proposal and only persists after independent evidence`() {
+        val g = graph()
+        val w = world(g)
+        val workspace = InMemoryWorkspace()
+        val log = FileChangeLog(temp.newFolder("continuity").resolve("change_log.jsonl"))
+        var now = 1_000L
+        val law = ContinuityLaw(workspace, log, now = { now })
+        val gated = PersonaTuner(w, continuityLaw = law, nowMs = { now })
+
+        assertNull("one explicit turn is evidence, not an accepted durable mutation",
+            gated.ingest("please be more direct"))
+        assertNull("rejected evidence must not leak into the durable persona graph",
+            gated.currentValue("directness"))
+        assertEquals(1, workspace.claims(ClaimKind.PERSONA_TRAIT).size)
+        assertEquals(0L, log.count())
+
+        now += 1_000L
+        val accepted = gated.ingest("please be more direct")
+        assertNotNull("a second independent turn supports the same trait value", accepted)
+        assertEquals("high", gated.currentValue("directness"))
+        assertEquals(1L, log.count())
+        assertEquals("high", law.valueOf("persona:directness"))
+    }
+
 }
