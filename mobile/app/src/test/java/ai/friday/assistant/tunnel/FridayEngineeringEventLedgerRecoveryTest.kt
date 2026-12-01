@@ -54,7 +54,7 @@ class FridayEngineeringEventLedgerRecoveryTest {
         assertEquals(2, page.getInt("head_sequence"))
         assertEquals(2, page.getJSONArray("events").length())
 
-        file.writeText(file.readText().replace("\\"ui.act\\"", "\\"ui.axx\\""))
+        file.writeText(file.readText().replace("ui.act", "ui.axx"))
         assertThrows(IllegalArgumentException::class.java) {
             ledger.observe(0L, 10)
         }
