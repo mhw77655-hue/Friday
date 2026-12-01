@@ -2,6 +2,7 @@ package ai.friday.assistant.tunnel
 
 import android.content.Context
 import ai.friday.assistant.voice.FridayAccessibilityService
+import ai.friday.assistant.voice.FridayEngineeringUiPolicy
 import ai.friday.assistant.voice.PhoneCommandInterpreter
 import ai.friday.assistant.voice.PhoneControlCommand
 import ai.friday.assistant.voice.PhoneControlResult
