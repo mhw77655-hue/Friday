@@ -24,9 +24,12 @@ import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
 /**
- * Schema v1: owner-authorized command surface for Friday memory, tasks, models, runtime and architecture.
- * It never exposes shell execution, arbitrary paths, credentials, unrelated
- * Android apps, or generic reflection.
+ * Schema v1: owner-authorized typed command surface for Friday memory, tasks,
+ * models, runtime, diagnostics, architecture and Builder readiness. Builder
+ * kick only schedules Friday's existing constrained worker; it is not a shell
+ * or arbitrary execution interface.
+ * It never exposes arbitrary paths, credentials, unrelated Android apps,
+ * or generic reflection.
  */
 internal object FridayEngineeringCommandBridge {
     private val commandIdPattern = Regex("^cmd-[0-9a-f]{32}$")
