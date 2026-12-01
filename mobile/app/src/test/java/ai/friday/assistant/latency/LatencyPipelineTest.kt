@@ -122,6 +122,19 @@ class LatencyPipelineTest {
     }
 
     @Test
+    fun `a successful cloud provider reply is marked as delivered`() {
+        val r = Recorder().apply { status = "ok (cloud)" }
+        val p = r.pipeline()
+
+        p.onUserInput("hello")
+        p.onReplyReady("hello from Friday")
+
+        val reply = p.turns.value.single { it.fromFriday }
+        assertEquals("hello from Friday", reply.text)
+        assertTrue("successful cloud generation is a delivered reply", reply.verified)
+    }
+
+    @Test
     fun `reply without a pending user exchange is discarded as stale`() {
         val r = Recorder()
         val p = r.pipeline()
