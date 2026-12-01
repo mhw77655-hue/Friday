@@ -991,3 +991,30 @@ func TestCommandIdentityDigestMatchesAndroidManifestBoundEnvelope(t *testing.T) 
 		t.Fatalf("Go command digest differs from Android's canonical contract: got %s want %s", request.IdentitySHA256, expected)
 	}
 }
+
+
+func TestFrozenConnectorHealthRouteDescribesManifestInvokeAndObserve(t *testing.T) {
+	fields, err := buildBridgeHealthFields("0123456789abcdef0123456789abcdef01234567")
+	if err != nil { t.Fatalf("build bridge health fields: %v", err) }
+	if fields["manifest_hash"] != currentCapabilityManifestHash() {
+		t.Fatalf("health route manifest hash differs from command dispatcher")
+	}
+	if fields["capability_count"] != "18" {
+		t.Fatalf("health route did not describe all typed capabilities: %s", fields["capability_count"])
+	}
+	if !strings.Contains(fields["invoke_transport"], "engineering-command-v1") ||
+		!strings.Contains(fields["observe_transport"], "friday_task_status") {
+		t.Fatalf("frozen connector routes are not documented: %#v", fields)
+	}
+	var manifest struct {
+		Capabilities []capabilityDescriptor `json:"capabilities"`
+	}
+	if err := json.Unmarshal([]byte(fields["manifest_json"]), &manifest); err != nil {
+		t.Fatalf("decode health manifest: %v", err)
+	}
+	foundObserver := false
+	for _, capability := range manifest.Capabilities {
+		if capability.ID == "events.observe" { foundObserver = true }
+	}
+	if !foundObserver { t.Fatal("health route omitted the cursor-based event observer") }
+}
