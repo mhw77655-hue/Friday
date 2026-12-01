@@ -1130,14 +1130,20 @@ func normalizeEngineeringCommandArguments(arguments map[string]any) (map[string]
 	return result, nil
 }
 func queueEngineeringCommand(root string, input engineeringCommandInput, sourceRevision string, now time.Time) (string, error) {
-	allowed := make(map[string]bool, len(capabilityDescriptors()))
-	for _, capability := range capabilityDescriptors() { allowed[capability.ID] = true }
-	if !allowed[input.Operation] { return "", errors.New("engineering operation is not allowlisted") }
+	capabilities := capabilityDescriptors()
+	var selected *capabilityDescriptor
+	for index := range capabilities {
+		if capabilities[index].ID == input.Operation { selected = &capabilities[index]; break }
+	}
+	if selected == nil { return "", errors.New("engineering operation is not allowlisted") }
 	if input.ManifestHash != currentCapabilityManifestHash() { return "", errors.New("engineering capability manifest hash is missing or stale") }
 	if input.Arguments == nil { input.Arguments = map[string]any{} }
 	var normalizeErr error
 	input.Arguments, normalizeErr = normalizeEngineeringCommandArguments(input.Arguments)
 	if normalizeErr != nil { return "", errors.New("engineering command arguments are invalid") }
+	if !validateCapabilityArguments(selected.ArgumentsSchema, input.Arguments) {
+		return "", errors.New("engineering command arguments do not match the installed capability schema")
+	}
 	if !regexp.MustCompile("^[A-Za-z0-9._:-]{8,128}$").MatchString(input.IdempotencyKey) {
 		return "", errors.New("engineering command idempotency key is invalid")
 	}
