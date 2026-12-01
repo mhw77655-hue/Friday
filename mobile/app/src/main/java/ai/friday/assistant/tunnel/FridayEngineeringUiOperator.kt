@@ -198,8 +198,4 @@ internal object FridayEngineeringUiOperator {
     private const val POLL_INTERVAL_MS = 150L
     private val HASH = Regex("^[0-9a-f]{64}$")
     private val ACTIONS = setOf("tap_text", "type_text", "scroll_forward", "scroll_backward")
-    private val PRIVATE_LABEL = Regex(
-        "(https?://|www\\.|[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}|\\b(password|passcode|one.?time code|otp|recovery phrase|private key)\\b)",
-        RegexOption.IGNORE_CASE
-    )
 }
