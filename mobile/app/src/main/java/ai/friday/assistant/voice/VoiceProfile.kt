@@ -37,6 +37,14 @@ data class VoiceProfile(
 /** Coarse resource trade-off preference for voice synthesis. */
 enum class ResourcePreference { BATTERY, BALANCED, QUALITY }
 
+/**
+ * Default provider preference for a requested language. The provider selector
+ * still verifies availability and falls back explicitly; this only prevents
+ * the English Piper preference from outranking Friday's Arabic-capable pack.
+ */
+fun defaultVoiceProviderForLanguage(language: String): String =
+    if (language.trim().lowercase().startsWith("ar")) "sherpa-arabic" else "piper"
+
 /** The built-in default voice profile — "Friday" — seeded when no profiles exist yet. */
 val DefaultFridayVoiceProfile = VoiceProfile(
     id = "friday",
