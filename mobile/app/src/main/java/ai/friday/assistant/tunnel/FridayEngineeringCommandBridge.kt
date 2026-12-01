@@ -77,7 +77,13 @@ internal object FridayEngineeringCommandBridge {
                     Triple("failed", "event_ledger_unavailable", null)
                 } else {
                     runCatching { execute(context, commandId, bytes) }.fold(
-                        onSuccess = { Triple("completed", null, it) },
+                        onSuccess = { result ->
+                            if (result.has("verified") && !result.optBoolean("verified")) {
+                                Triple("failed", "ui_postcondition_failed", result)
+                            } else {
+                                Triple("completed", null, result)
+                            }
+                        },
                         onFailure = { failure -> Triple("failed", classifyFailure(failure), null) }
                     )
                 }
@@ -143,6 +149,8 @@ internal object FridayEngineeringCommandBridge {
             "diagnostics.status" -> diagnosticsStatus(args, context)
             "diagnostics.failures" -> diagnosticsFailures(args)
             "events.observe" -> observeEngineeringEvents(context, args)
+            "ui.snapshot" -> FridayEngineeringUiOperator.snapshot(context)
+            "ui.act" -> FridayEngineeringUiOperator.act(context, args)
             "system.graph" -> systemGraph(args)
             "objectives.status" -> objectivesStatus(context, args)
             "builder.status" -> builderStatus(context, args)
