@@ -126,6 +126,6 @@ object FridayEngineeringInventoryStore {
         return destination
     }
 
-    const val SCHEMA = "friday-engineering-inventory-v1"
+    const val SCHEMA = "friday-engineering-inventory-v2"
     private const val MAX_INVENTORY_BYTES = 64 * 1024
 }
