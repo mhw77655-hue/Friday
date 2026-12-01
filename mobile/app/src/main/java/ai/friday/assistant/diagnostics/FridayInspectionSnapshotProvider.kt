@@ -13,14 +13,6 @@ import ai.friday.assistant.env.AndroidHostSnapshot
 object FridayInspectionSnapshotProvider {
     fun capture(context: Context): FridayInspectionSnapshot {
         val host = AndroidHostSnapshot.capture(context.applicationContext, BuildConfig.SOURCE_REVISION)
-        // Resident inference runs in the isolated :inference process. The
-        // active HTTP provider's health flow does not describe that backend.
-        val modelManager = FridayEngine.modelManager
-        val modelStatus = modelRuntimeStatus(
-            modelManagerAvailable = modelManager != null,
-            residentModelAvailable = modelManager?.isTierAvailable(ai.friday.assistant.model.ModelTier.RESIDENT) == true,
-            bootstrapState = modelBootstrapState
-        )
         val developmentDirectory = java.io.File(context.applicationContext.filesDir, "friday-development")
         val hostBootstrap = runCatching {
             org.json.JSONObject(java.io.File(developmentDirectory, "host-bootstrap.json").readText(Charsets.UTF_8))
@@ -41,6 +33,14 @@ object FridayInspectionSnapshotProvider {
         }?.optInt("installed_gguf_count")?.coerceAtLeast(0)
         val modelBootstrapState = FridayInspectionSnapshot.closedModelBootstrapState(
             modelBootstrap?.optString("state")
+        )
+        // Resident inference runs in the isolated :inference process. The
+        // active HTTP provider's health flow does not describe that backend.
+        val modelManager = FridayEngine.modelManager
+        val modelStatus = modelRuntimeStatus(
+            modelManagerAvailable = modelManager != null,
+            residentModelAvailable = modelManager?.isTierAvailable(ai.friday.assistant.model.ModelTier.RESIDENT) == true,
+            bootstrapState = modelBootstrapState
         )
         val batteryStatus = when {
             host.batteryPercent == null -> "unknown"
