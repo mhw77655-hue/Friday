@@ -20,7 +20,7 @@ class ObjectiveTaskDecomposer(
     )
 
     suspend fun decompose(parent: JSONObject): ResultPacket {
-        require(modelManager.isTierLoaded(ai.friday.assistant.model.ModelTier.RESIDENT)) {
+        require(modelManager.isTierAvailable(ai.friday.assistant.model.ModelTier.RESIDENT)) {
             "Friday's resident local model is not loaded."
         }
 
