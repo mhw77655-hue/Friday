@@ -41,6 +41,13 @@ internal class FridayEngineeringEventLedger(private val file: File) {
             "ledger_file_invalid"
         }
         val existing = verifyAll()
+        val commandEvents = existing.filter { it.optString("command_id") == commandId }
+        when (eventType) {
+            "COMMAND_STARTED" -> require(commandEvents.isEmpty()) { "ledger_command_already_started" }
+            "COMMAND_FINISHED" -> require(
+                commandEvents.size == 1 && commandEvents.single().optString("event_type") == "COMMAND_STARTED"
+            ) { "ledger_command_start_missing_or_already_finished" }
+        }
         val previousHash = existing.lastOrNull()?.optString("event_hash").orEmpty().ifEmpty { ZERO_HASH }
         val sequence = existing.size.toLong() + 1L
         val event = JSONObject()
@@ -66,6 +73,23 @@ internal class FridayEngineeringEventLedger(private val file: File) {
             output.fd.sync()
         }
         return event
+    }
+
+    /** Return the validated lifecycle pair for recovery without replaying uncertain side effects. */
+    @Synchronized
+    fun commandState(commandId: String): JSONObject? {
+        require(commandId.matches(COMMAND_ID)) { "ledger_command_id_invalid" }
+        val matches = verifyAll().filter { it.optString("command_id") == commandId }
+        if (matches.isEmpty()) return null
+        require(matches.size <= 2 && matches.first().optString("event_type") == "COMMAND_STARTED") {
+            "ledger_command_lifecycle_invalid"
+        }
+        require(matches.size == 1 || matches.last().optString("event_type") == "COMMAND_FINISHED") {
+            "ledger_command_lifecycle_invalid"
+        }
+        return JSONObject()
+            .put("started", JSONObject(matches.first().toString()))
+            .put("finished", matches.getOrNull(1)?.let { JSONObject(it.toString()) } ?: JSONObject.NULL)
     }
 
     @Synchronized
