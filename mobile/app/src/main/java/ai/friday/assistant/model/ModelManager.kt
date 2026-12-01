@@ -103,7 +103,6 @@ class ModelManager(
         ModelProviderType.HEURISTIC to heuristicAdapter,
         ModelProviderType.NONE to heuristicAdapter
     ) + (cloudAdapter?.let { mapOf(ModelProviderType.CLOUD to it) } ?: emptyMap())
-    )
 
     // All model loading/unloading in the app flows through this one backend.
     private val modelBackend: ModelBackend = backend ?: AdapterModelBackend(providersByType)
