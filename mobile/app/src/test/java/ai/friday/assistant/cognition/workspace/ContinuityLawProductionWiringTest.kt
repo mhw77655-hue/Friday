@@ -183,4 +183,33 @@ class ContinuityLawProductionWiringTest {
         assertEquals(1L, server.changeLog.count())
     }
 
+    @Test
+    fun `live production relationship trust changes use the shared continuity law`() {
+        val server = newServer()
+        server.personRelationshipModel.registerPerson("Alice")
+        val target = "relationship:Alice:trust"
+
+        assertTrue(
+            "one trust observation is retained but cannot replace the default stranger tier",
+            !server.personRelationshipModel.setTrust("Alice", ai.friday.assistant.social.TrustTier.TRUSTED)
+        )
+        assertEquals(
+            ai.friday.assistant.social.TrustTier.STRANGER,
+            server.personRelationshipModel.relationshipState("Alice").trustTier
+        )
+        assertEquals(1, server.workspace.claims(ClaimKind.TRUST_TIER).size)
+        assertEquals(0L, server.changeLog.count())
+
+        assertTrue(
+            "a second independent matching observation can establish the tier",
+            server.personRelationshipModel.setTrust("Alice", ai.friday.assistant.social.TrustTier.TRUSTED)
+        )
+        assertEquals(
+            ai.friday.assistant.social.TrustTier.TRUSTED,
+            server.personRelationshipModel.relationshipState("Alice").trustTier
+        )
+        assertEquals("TRUSTED", server.continuityLaw.valueOf(target))
+        assertEquals(1L, server.changeLog.count())
+    }
+
 }
