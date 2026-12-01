@@ -20,6 +20,23 @@ object FridayInspectionSnapshotProvider {
             modelManagerAvailable = modelManager != null,
             residentModelAvailable = modelManager?.isTierAvailable(ai.friday.assistant.model.ModelTier.RESIDENT) == true
         )
+        val developmentDirectory = java.io.File(context.applicationContext.filesDir, "friday-development")
+        val hostBootstrap = runCatching {
+            org.json.JSONObject(java.io.File(developmentDirectory, "host-bootstrap.json").readText(Charsets.UTF_8))
+        }.getOrNull()
+        val modelBootstrap = runCatching {
+            org.json.JSONObject(java.io.File(developmentDirectory, "model-bootstrap.json").readText(Charsets.UTF_8))
+        }.getOrNull()
+        val capacity = hostBootstrap?.optJSONObject("capacity")
+        val nativeInferenceLibraryPresent = capacity?.takeIf {
+            it.has("native_inference_library_present")
+        }?.optBoolean("native_inference_library_present")
+        val installedGgufCount = capacity?.takeIf {
+            it.has("installed_gguf_count")
+        }?.optInt("installed_gguf_count")?.coerceAtLeast(0)
+        val modelBootstrapState = FridayInspectionSnapshot.closedModelBootstrapState(
+            modelBootstrap?.optString("state")
+        )
         val batteryStatus = when {
             host.batteryPercent == null -> "unknown"
             host.batteryPercent >= 15 -> "ready"
@@ -78,6 +95,9 @@ object FridayInspectionSnapshotProvider {
             speechRecognition = "unknown",
             voiceRuntime = "unknown",
             modelRuntime = modelStatus,
+            nativeInferenceLibraryPresent = nativeInferenceLibraryPresent,
+            installedGgufCount = installedGgufCount,
+            modelBootstrapState = modelBootstrapState,
             availableMemoryBytes = host.availableRamBytes,
             availableStorageBytes = host.appStorageAvailableBytes,
             eventCount = counts.first,
