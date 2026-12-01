@@ -965,7 +965,7 @@ func TestCapabilityManifestIsVersionedStructuredAndHasSelfTestVectors(t *testing
 	if manifest["source_revision"] != revision {
 		t.Fatalf("manifest source revision is not bound to this build: %#v", manifest["source_revision"])
 	}
-	if digest != "27825bf1e7ef141f363ad51ab19e4851c19fd1a75bd1db9820df826fbba614b1" {
+	if digest != "c3932dd281c52cf1fd39d18dfb5f54fc486adada830c56f3a4d8ecbb310504f5" {
 		t.Fatalf("capability manifest changed without updating the Android-pinned digest: %s", digest)
 	}
 	if manifest["manifest_hash"] != digest || !regexp.MustCompile("^[0-9a-f]{64}$").MatchString(digest) {
@@ -1005,6 +1005,37 @@ func TestCapabilityManifestIsVersionedStructuredAndHasSelfTestVectors(t *testing
 	if !seen["builder.status"] || !seen["builder.kick"] || !seen["objectives.status"] {
 		t.Fatalf("manifest omits required Builder operations: %#v", seen)
 	}
+	readOnly := []string{
+		"tasks.list", "models.status", "runtime.status", "diagnostics.status",
+		"diagnostics.failures", "diagnostics.process_exits", "events.observe",
+		"system.graph", "objectives.status", "builder.status",
+	}
+	for _, id := range readOnly {
+		capability := capabilityByID(capabilities, id)
+		if capability == nil || capability["authorization"] != "TUNNEL_SESSION" {
+			t.Fatalf("read-only operation %q must require only the enabled tunnel session: %#v", id, capability)
+		}
+	}
+	protected := []string{
+		"memory.query", "memory.history", "memory.add_fact", "models.set_active_provider",
+		"models.load_model", "models.unload_model", "models.refresh_health",
+		"runtime.refresh_inventory", "ui.snapshot", "ui.act", "builder.kick",
+	}
+	for _, id := range protected {
+		capability := capabilityByID(capabilities, id)
+		if capability == nil || capability["authorization"] == "TUNNEL_SESSION" {
+			t.Fatalf("sensitive or state-changing operation %q must retain a stronger authorization scope: %#v", id, capability)
+		}
+	}
+}
+
+func capabilityByID(capabilities []any, id string) map[string]any {
+	for _, raw := range capabilities {
+		if capability, ok := raw.(map[string]any); ok && capability["id"] == id {
+			return capability
+		}
+	}
+	return nil
 }
 
 func TestCapabilityManifestRejectsMalformedSourceRevision(t *testing.T) {
@@ -1057,7 +1088,7 @@ func TestCommandIdentityDigestMatchesAndroidManifestBoundEnvelope(t *testing.T) 
 	if err != nil { t.Fatalf("read queued command: %v", err) }
 	var request engineeringCommandRequest
 	if err := json.Unmarshal(encoded, &request); err != nil { t.Fatalf("decode queued command: %v", err) }
-	const expected = "54dbfc6ecf99cd061592c93794aaef21633027da49a5f6794c2c0e3550830c97"
+	const expected = "cf136edae9e74b08fe68d83cd0590c6c1ae8d434ea9b877f21137d407eeb2778"
 	if request.IdentitySHA256 != expected {
 		t.Fatalf("Go command digest differs from Android's canonical contract: got %s want %s", request.IdentitySHA256, expected)
 	}
