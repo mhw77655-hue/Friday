@@ -793,7 +793,7 @@ internal object FridayEngineeringCommandBridge {
 
     private const val SCHEMA = "friday-engineering-command-v2"
     private const val RESPONSE_SCHEMA = "friday-engineering-command-result-v1"
-    private const val CAPABILITY_MANIFEST_HASH = "939babd3a00356fd7380dcebeca4aff858e2d8521331d56b9dea3f8a6076e2b0"
+    private const val CAPABILITY_MANIFEST_HASH = "27825bf1e7ef141f363ad51ab19e4851c19fd1a75bd1db9820df826fbba614b1"
     private const val POLL_INTERVAL_MS = 250L
     private const val MAX_COMMANDS_PER_CYCLE = 8
     private const val MAX_REQUEST_BYTES = 12 * 1024L
