@@ -49,7 +49,7 @@ A fresh phone bridge/snapshot was queried, then the existing backwards-compatibl
 - Diagnostics report 10 crash records, 11 phone-action trace events, 50 recent failures (truncated), turn tracing enabled and zero turn-trace records. The newest failure sample is dominated by model-load retries and voice-process bind retries.
 - The current direct command path works without adding MCP tools: the existing `friday_submit_task` transport accepts the typed command envelope when `task_key=engineering-command-v1`. A read-only `objectives.status` command completed. One attempted idempotency key collided with an existing command and was safely rejected; a fresh stable key succeeded.
 
-PR #257 adds `builder.status` and `builder.kick` to that existing typed command dispatcher. The new status reports only consent/connection/credential/model readiness booleans and WorkManager states. The kick schedules the existing constrained objective worker only when an authorized local or cloud execution model is available; it does not bypass consent, GitHub credentials, battery/storage constraints or worker policy.
+PR #258 adds `builder.status` and `builder.kick` to that existing typed command dispatcher. The new status reports only consent/connection/credential/model readiness booleans and WorkManager states. The kick schedules the existing constrained objective worker only when an authorized local or cloud execution model is available; it does not bypass consent, GitHub credentials, battery/storage constraints or worker policy.
 
 ## Fresh engineering inventory (same installed phone revision)
 
@@ -65,7 +65,9 @@ A second live read refreshed Friday's bounded engineering inventory. It reports 
 
 This resolves the immediate Builder stall: **the current installed phone has neither a loaded local resident model nor a configured ChatGPT cloud reasoning provider.** Engineering-control authorization is enabled, but that is not the same as the separate ChatGPT Plan sign-in/background-use consent. Do not silently enable that consent or invent a local model. The next Builder readiness command will make the separate gates visible; an actual execution model must be made available before the 16 queued packets can be assigned and run.
 
-The inventory's `permanent_production_signing_configured=false` is also recorded as a release risk. No signing credential or key was touched. Do not assume an APK is a stable production update merely because CI produced an APK artifact.
+The installed app's inventory reports `permanent_production_signing_configured=false`, but the subsequent main signed-release workflow independently passed its check for all permanent signing secrets and decoded the permanent release keystore. Treat the app-side flag as stale or scoped to on-device signing, not as evidence that CI signing is absent. The APK signature and release metadata steps are still pending. No signing credential or key was touched.
+
+Main signed-release workflow `46647840570` is building from the exact CI-verified main commit `1a23382cd5b3dc09cdf4e3fd81831e4663ee0342`. The permanent-secret check and keystore decode steps passed; APK signature verification and publication have not yet completed.
 
 ## Current engineering interpretation
 
