@@ -155,7 +155,7 @@ class AndroidPlatformPorts(
         if (credentials.readApiKey().isNullOrBlank()) return emptyList()
         val preferences = context.getSharedPreferences("friday_anthropic_secure", Context.MODE_PRIVATE)
         val modelProvider = {
-            preferences.getString("model_id", "claude-opus-5-5").orEmpty()
+            preferences.getString("model_id", "claude-sonnet-5").orEmpty()
         }
         if (modelProvider().isBlank()) return emptyList()
         return listOf(
