@@ -177,6 +177,22 @@ func capabilityDescriptors() []capabilityDescriptor {
 				"limit": map[string]any{"type": "integer", "minimum": 1, "maximum": 100},
 			}, []string{}, 0),
 			map[string]any{"after_sequence": 0, "limit": 50}, "READ_ONLY", "ENGINEERING_CONTROL", 5000),
+		cap("ui.snapshot", "Read a privacy-filtered semantic snapshot of Friday's own foreground Android UI.",
+			noArgs(), map[string]any{}, "READ_ONLY", "ENGINEERING_CONTROL_AND_FRIDAY_PACKAGE_SCOPE", 5000),
+		cap("ui.act", "Perform one bounded action inside Friday's own foreground UI and verify a caller-supplied postcondition.",
+			capabilityObjectSchema(map[string]any{
+				"action": map[string]any{"type": "string", "enum": []string{"tap_text", "type_text", "scroll_forward", "scroll_backward"}},
+				"target": capabilityStringSchema(180),
+				"text": capabilityStringSchema(1000),
+				"expected_package": capabilityStringSchema(160),
+				"expected_tree_sha256": capabilityStringSchema(64),
+				"expected_label": capabilityStringSchema(64),
+				"expected_resource_id": capabilityStringSchema(180),
+				"expected_input_length": map[string]any{"type": "integer", "minimum": 0, "maximum": 1000},
+				"timeout_ms": map[string]any{"type": "integer", "minimum": 500, "maximum": 5000},
+			}, []string{"action", "expected_package", "expected_tree_sha256"}, 0),
+			map[string]any{"action": "scroll_forward", "expected_package": "ai.friday.assistant", "expected_tree_sha256": strings.Repeat("a", 64), "timeout_ms": 3000},
+			"MEDIUM", "ENGINEERING_CONTROL_AND_FRIDAY_PACKAGE_SCOPE", 8000),
 		cap("system.graph", "Read bounded system graph structure.", noArgs(), map[string]any{}, "READ_ONLY", "ENGINEERING_CONTROL", 5000),
 		cap("runtime.refresh_inventory", "Refresh Friday's bounded engineering inventory.", noArgs(), map[string]any{}, "MUTATING_LOCAL", "ENGINEERING_CONTROL", 12000),
 		cap("objectives.status", "Read canonical objective and task ledger status.", noArgs(), map[string]any{}, "READ_ONLY", "ENGINEERING_CONTROL", 5000),
@@ -966,7 +982,7 @@ func runTunnel(
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "friday_engineering_command",
-		Description: "Run one typed operation against Friday-owned systems. Call friday_capabilities first and supply its exact manifest_hash. Supported operations: memory.query (subject/predicate filter), memory.history (exact subject and predicate), memory.add_fact (subject/predicate/object), tasks.list (no arguments), models.status (no arguments), models.set_active_provider (provider_type), models.load_model (provider_type/model_id), models.unload_model (provider_type), models.refresh_health (no arguments), runtime.status (no arguments), diagnostics.status (no arguments), diagnostics.failures (optional limit 1-50), system.graph (no arguments), runtime.refresh_inventory (no arguments), events.observe (after_sequence/limit; verified hash-chained event pages), objectives.status (no arguments; bounded objective/phase/task ledger summary only), builder.status (no arguments; consent and execution readiness booleans plus WorkManager states), builder.kick (no arguments; schedules the existing constrained objective worker without bypassing consent). Requires the owner to enable Allow ChatGPT engineering control inside Friday. Does not expose shell, arbitrary files, credentials, unrelated Android apps or generic device control. Mutating memory operations are audited by Friday.",
+		Description: "Run one typed operation against Friday-owned systems. Call friday_capabilities first and supply its exact manifest_hash. Supported operations: memory.query (subject/predicate filter), memory.history (exact subject and predicate), memory.add_fact (subject/predicate/object), tasks.list (no arguments), models.status (no arguments), models.set_active_provider (provider_type), models.load_model (provider_type/model_id), models.unload_model (provider_type), models.refresh_health (no arguments), runtime.status (no arguments), diagnostics.status (no arguments), diagnostics.failures (optional limit 1-50), system.graph (no arguments), runtime.refresh_inventory (no arguments), events.observe (after_sequence/limit; verified hash-chained event pages), ui.snapshot (privacy-filtered Friday foreground UI), ui.act (one scoped action with a precondition and verified postcondition), objectives.status (no arguments; bounded objective/phase/task ledger summary only), builder.status (no arguments; consent and execution readiness booleans plus WorkManager states), builder.kick (no arguments; schedules the existing constrained objective worker without bypassing consent). Requires the owner to enable Allow ChatGPT engineering control inside Friday. Does not expose shell, arbitrary files, credentials, unrelated Android apps or generic device control. Mutating memory operations are audited by Friday.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input engineeringCommandInput) (*mcp.CallToolResult, map[string]string, error) {
 		commandID, err := queueEngineeringCommand(engineeringCommandsRoot, input, sourceRevision, time.Now())
 		if err != nil { return nil, nil, err }
