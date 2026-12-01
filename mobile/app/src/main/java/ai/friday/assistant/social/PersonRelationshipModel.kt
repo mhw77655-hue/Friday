@@ -137,10 +137,12 @@ class PersonRelationshipModel(
     /** Re-read the durable relationship state from the real graph store. */
     fun relationshipState(person: String): RelationshipState {
         val facts = worldModel.getFactsAbout(WorldModelService.USER_NODE_NAME)
+        val trustTarget = "relationship:$person:trust"
+        val acceptedTrust = continuityLaw?.valueOf(trustTarget)
+            ?: facts.firstOrNull { it.predicate == trustTarget }?.`object`
         return RelationshipState(
             person = person,
-            trustTier = facts.firstOrNull { it.predicate == "relationship:$person:trust" }
-                ?.`object`?.let { TrustTier.fromName(it) } ?: TrustTier.STRANGER,
+            trustTier = acceptedTrust?.let { TrustTier.fromName(it) } ?: TrustTier.STRANGER,
             emotionalBaseline = facts.firstOrNull { it.predicate == "relationship:$person:emotionalBaseline" }?.`object`,
             trajectoryStage = facts.firstOrNull { it.predicate == "relationship:$person:trajectory" }
                 ?.`object`?.let { RelationshipStage.fromName(it) } ?: RelationshipStage.NEW
