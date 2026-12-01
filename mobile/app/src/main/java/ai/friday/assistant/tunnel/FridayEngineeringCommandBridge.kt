@@ -116,14 +116,15 @@ internal object FridayEngineeringCommandBridge {
             "system.graph" -> systemGraph(args)
             "runtime.refresh_inventory" -> {
                 val file = FridayEngineeringInventoryStore.refresh(context)
-                require(file.length() in 1..MAX_INVENTORY_RESPONSE_BYTES) {
+                val inventoryBytes = file.length()
+                require(inventoryBytes > 0L && inventoryBytes <= MAX_INVENTORY_RESPONSE_BYTES) {
                     "engineering_inventory_response_too_large"
                 }
                 val inventory = JSONObject(file.readText(Charsets.UTF_8))
                 JSONObject()
                     .put("refreshed", true)
                     .put("inventory_schema", FridayEngineeringInventoryStore.SCHEMA)
-                    .put("inventory_bytes", file.length())
+                    .put("inventory_bytes", inventoryBytes)
                     .put("inventory", inventory)
             }
             else -> throw IllegalArgumentException("operation_not_allowlisted")
