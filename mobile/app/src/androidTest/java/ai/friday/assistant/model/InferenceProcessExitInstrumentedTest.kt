@@ -44,6 +44,7 @@ class InferenceProcessExitInstrumentedTest {
                 connected.countDown()
             }
 
+            override fun onServiceDisconnected(name: ComponentName?) = Unit
         }
 
         assertTrue(
@@ -90,18 +91,6 @@ class InferenceProcessExitInstrumentedTest {
         val deadline = SystemClock.elapsedRealtime() + TIMEOUT_MS
         while (SystemClock.elapsedRealtime() < deadline) {
             val alive = manager.runningAppProcesses.orEmpty().any { it.pid == pid }
-            if (!alive) return true
-            SystemClock.sleep(POLL_MS)
-        }
-        return false
-    }
-
-    private fun awaitProcessAbsent(manager: ActivityManager, processName: String, pid: Int): Boolean {
-        val deadline = SystemClock.elapsedRealtime() + TIMEOUT_MS
-        while (SystemClock.elapsedRealtime() < deadline) {
-            val alive = manager.runningAppProcesses.orEmpty().any {
-                it.pid == pid && it.processName == processName
-            }
             if (!alive) return true
             SystemClock.sleep(POLL_MS)
         }
