@@ -999,6 +999,17 @@ func TestFrozenConnectorHealthRouteDescribesManifestInvokeAndObserve(t *testing.
 	if fields["manifest_hash"] != currentCapabilityManifestHash() {
 		t.Fatalf("health route manifest hash differs from command dispatcher")
 	}
+	var manifestEnvelope map[string]any
+	if err := json.Unmarshal([]byte(fields["manifest_json"]), &manifestEnvelope); err != nil {
+		t.Fatalf("decode capability manifest envelope: %v", err)
+	}
+	if manifestEnvelope["schema_self_test_status"] != "PASS" ||
+		manifestEnvelope["runtime_self_test_status"] != "NOT_RUN" {
+		t.Fatalf("manifest overstates runtime self-test coverage: %#v", manifestEnvelope)
+	}
+	if _, legacy := manifestEnvelope["self_test_status"]; legacy {
+		t.Fatal("ambiguous self_test_status must not imply runtime capability validation")
+	}
 	if fields["capability_count"] != "21" {
 		t.Fatalf("health route did not describe all typed capabilities: %s", fields["capability_count"])
 	}
