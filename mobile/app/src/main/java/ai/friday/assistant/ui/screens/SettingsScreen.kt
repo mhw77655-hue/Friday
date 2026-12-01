@@ -1749,12 +1749,17 @@ private fun JevCredentialSection(context: Context) {
         val configured = withContext(Dispatchers.IO) {
             ai.friday.assistant.voice.JevApiKeyStore(context).read() != null
         }
-        // An initial disk read must never overwrite a newer owner action.
-        if (revisionAtStart == jevStatusRevision) {
-            jevStatus = if (configured) {
-                "Jev credential stored securely; decision calls require internet."
-            } else {
-                "Jev not configured — Friday continues with local deterministic command handling."
+        // Return to Android's actual main dispatcher before touching Compose
+        // state. The composition/test frame dispatcher is not a substitute for
+        // the ViewRoot's UI thread after an IO suspension.
+        withContext(Dispatchers.Main.immediate) {
+            // An initial disk read must never overwrite a newer owner action.
+            if (revisionAtStart == jevStatusRevision) {
+                jevStatus = if (configured) {
+                    "Jev credential stored securely; decision calls require internet."
+                } else {
+                    "Jev not configured — Friday continues with local deterministic command handling."
+                }
             }
         }
     }
@@ -1788,13 +1793,15 @@ private fun JevCredentialSection(context: Context) {
                             val result = withContext(Dispatchers.IO) {
                                 runCatching { ai.friday.assistant.voice.JevApiKeyStore(context).save(key) }
                             }
-                            if (operationRevision == jevStatusRevision) {
-                                result.onSuccess {
-                                    jevApiKey = ""
-                                    jevStatus = "Jev credential stored securely; decision calls require internet."
-                                }.onFailure { failure ->
-                                    jevStatus = "Jev credential was not saved: " +
-                                        (failure.message?.take(180) ?: failure.javaClass.simpleName)
+                            withContext(Dispatchers.Main.immediate) {
+                                if (operationRevision == jevStatusRevision) {
+                                    result.onSuccess {
+                                        jevApiKey = ""
+                                        jevStatus = "Jev credential stored securely; decision calls require internet."
+                                    }.onFailure { failure ->
+                                        jevStatus = "Jev credential was not saved: " +
+                                            (failure.message?.take(180) ?: failure.javaClass.simpleName)
+                                    }
                                 }
                             }
                         }
