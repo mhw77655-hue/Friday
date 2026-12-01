@@ -134,7 +134,7 @@ internal object FridayEngineeringUiOperator {
             .put("focused_editable_text_length", after.optInt("focused_editable_text_length", -1))
     }
 
-    private fun postconditionMatches(
+    internal fun postconditionMatches(
         action: String,
         after: JSONObject,
         before: JSONObject,
@@ -142,22 +142,37 @@ internal object FridayEngineeringUiOperator {
         expectedResourceId: String,
         expectedInputLength: Int
     ): Boolean {
-        if (!after.optBoolean("available")) return false
+        if (!after.optBoolean("available") || !before.optBoolean("available")) return false
         return when (action) {
             "tap_text" -> {
-                val controls = after.optJSONArray("controls") ?: JSONArray()
-                (0 until controls.length()).any { index ->
-                    val control = controls.optJSONObject(index) ?: return@any false
-                    (expectedLabel.isNotBlank() &&
-                        control.optString("label").equals(expectedLabel, ignoreCase = true)) ||
-                        (expectedResourceId.isNotBlank() &&
-                            control.optString("resource_id").equals(expectedResourceId, ignoreCase = true))
-                }
+                // A control already visible before the tap cannot prove the tap worked.
+                // Require a newly visible expected postcondition in the resulting tree.
+                val existedBefore = containsExpectedControl(before, expectedLabel, expectedResourceId)
+                val existsAfter = containsExpectedControl(after, expectedLabel, expectedResourceId)
+                !existedBefore && existsAfter &&
+                    after.optString("tree_sha256") != before.optString("tree_sha256")
             }
-            "type_text" -> after.optInt("focused_editable_text_length", -1) == expectedInputLength
+            "type_text" ->
+                after.optInt("focused_editable_text_length", -1) == expectedInputLength &&
+                    before.optInt("focused_editable_text_length", -1) != expectedInputLength
             "scroll_forward", "scroll_backward" ->
                 after.optString("tree_sha256") != before.optString("tree_sha256")
             else -> false
+        }
+    }
+
+    private fun containsExpectedControl(
+        snapshot: JSONObject,
+        expectedLabel: String,
+        expectedResourceId: String
+    ): Boolean {
+        val controls = snapshot.optJSONArray("controls") ?: return false
+        return (0 until controls.length()).any { index ->
+            val control = controls.optJSONObject(index) ?: return@any false
+            (expectedLabel.isNotBlank() &&
+                control.optString("label").equals(expectedLabel, ignoreCase = true)) ||
+                (expectedResourceId.isNotBlank() &&
+                    control.optString("resource_id").equals(expectedResourceId, ignoreCase = true))
         }
     }
 
