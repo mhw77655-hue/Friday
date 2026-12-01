@@ -21,6 +21,7 @@ The owner's intended authority transition is also explicit: the owner supplies o
 - PR #253's original voice-diagnostics branch passed exact-head CI but was based on the older main. PR #254 was then closed because its diagnostics edit overlapped the corrected model-status projection in PR #256. The voice-readiness diagnostics will be reapplied on the latest main after #256 lands; the source and tests from #253 remain available as the implementation reference.
 - PR #255 adds an immediate Builder-queue wake after explicit ChatGPT background consent and successful reconnection when consent remains enabled. Its branch also carries this progress record; current head and exact-head CI are rechecked from GitHub on each run.
 - PR #256 adds live isolated-inference availability checks to the anchor, bootstrap, Builder and inspection paths. It prevents a cached main-process handle from being mistaken for a usable model after the inference service dies. Current head and exact-head CI are rechecked from GitHub on each run.
+- PR #257 adds Builder readiness and a safe queue trigger through the existing MCP dispatcher, without adding another top-level tool. Current head and exact-head CI are rechecked from GitHub on each run.
 - Main validation after PR #251: workflow `46645945681` was running at the time of this record.
 
 ## Fresh phone evidence
@@ -35,6 +36,20 @@ The Friday direct bridge and MCP server both reported ready; tunnel transport wa
 - The snapshot explicitly excluded conversations, transcripts/audio, credentials, personal files/memory and screen/notification content.
 
 This is a point-in-time snapshot, not proof of the phone's current model-install eligibility or voice quality. The phone is still on 1.0.892; no device installation or data-clearing action was performed.
+
+## Direct engineering-command evidence
+
+A fresh phone bridge/snapshot was queried, then the existing backwards-compatible typed command transport was used for read-only `objectives.status`, `tasks.list`, `models.status`, `runtime.status`, `diagnostics.status`, `system.graph` and `diagnostics.failures`. All commands completed against installed source revision `a987530245215e2122ff894cfe752ff955fca8b3`.
+
+- The canonical ledger contains 7 objectives, 9 phases and 16 queued work packets. Execution state is `ALL_OBJECTIVES_DECOMPOSED_AWAITING_EXECUTOR`.
+- All 16 packets report `executor=NOT_ASSIGNED`; dependencies remain `NOT_EXTRACTED_FROM_CANONICAL_PLAN`. Objective G has a prior `STALE_PLAN_CHANGED` assessment packet and a replacement queued packet.
+- The local Task Inbox contains two prior ChatGPT-originated proposals: one FAILED and one COMPLETED. These are separate from the canonical objective ledger.
+- The active provider is LLAMA_CPP and its provider health reports unhealthy/model-loaded=false. Available provider labels are LLAMA_CPP, OLLAMA, REMOTE_FRIDAY and HEURISTIC. This does not prove the process-isolated resident tier's state.
+- Runtime status reports the configured LOCAL connection disconnected and zero available runtimes.
+- Diagnostics report 10 crash records, 11 phone-action trace events, 50 recent failures (truncated), turn tracing enabled and zero turn-trace records. The newest failure sample is dominated by model-load retries and voice-process bind retries.
+- The current direct command path works without adding MCP tools: the existing `friday_submit_task` transport accepts the typed command envelope when `task_key=engineering-command-v1`. A read-only `objectives.status` command completed. One attempted idempotency key collided with an existing command and was safely rejected; a fresh stable key succeeded.
+
+PR #257 adds `builder.status` and `builder.kick` to that existing typed command dispatcher. The new status reports only consent/connection/credential/model readiness booleans and WorkManager states. The kick schedules the existing constrained objective worker only when an authorized local or cloud execution model is available; it does not bypass consent, GitHub credentials, battery/storage constraints or worker policy.
 
 ## Current engineering interpretation
 
