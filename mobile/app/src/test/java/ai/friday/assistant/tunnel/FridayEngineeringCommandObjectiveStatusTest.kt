@@ -112,4 +112,16 @@ class FridayEngineeringCommandObjectiveStatusTest {
         assertFalse(result.getBoolean("worker_active"))
     }
 
+    @Test
+    fun capabilityManifestInvocationRequiresExactInstalledDigest() {
+        assertTrue(
+            FridayEngineeringCommandBridge.isCurrentManifestHash(
+                "49e9376f265b5397890ae5d4629ace63e8f3359a576e07f61eb100b9866a06d9"
+            )
+        )
+        assertFalse(FridayEngineeringCommandBridge.isCurrentManifestHash("0".repeat(64)))
+        assertFalse(FridayEngineeringCommandBridge.isCurrentManifestHash("49E9376F265B5397890AE5D4629ACE63E8F3359A576E07F61EB100B9866A06D9"))
+        assertFalse(FridayEngineeringCommandBridge.isCurrentManifestHash("missing"))
+    }
+
 }

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -622,6 +623,7 @@ func TestQueueEngineeringCommandIsIdempotentAndRejectsChangedContent(t *testing.
 		Operation: "memory.query",
 		Arguments: map[string]any{"subject": "Friday"},
 		IdempotencyKey: "friday-memory-read-001",
+		ManifestHash: currentCapabilityManifestHash(),
 	}
 	first, err := queueEngineeringCommand(root, input, "0123456789abcdef0123456789abcdef01234567", now)
 	if err != nil { t.Fatalf("queue command: %v", err) }
@@ -640,8 +642,8 @@ func TestQueueEngineeringCommandRejectsUnapprovedOperationsAndMalformedKeys(t *t
 	now := time.UnixMilli(1_800_000_000_000)
 	revision := "0123456789abcdef0123456789abcdef01234567"
 	cases := []engineeringCommandInput{
-		{Operation: "shell.exec", Arguments: map[string]any{"command": "id"}, IdempotencyKey: "friday-command-001"},
-		{Operation: "memory.query", Arguments: map[string]any{}, IdempotencyKey: "short"},
+		{Operation: "shell.exec", Arguments: map[string]any{"command": "id"}, IdempotencyKey: "friday-command-001", ManifestHash: currentCapabilityManifestHash()},
+		{Operation: "memory.query", Arguments: map[string]any{}, IdempotencyKey: "short", ManifestHash: currentCapabilityManifestHash()},
 	}
 	for _, input := range cases {
 		if _, err := queueEngineeringCommand(root, input, revision, now); err == nil {
@@ -707,6 +709,7 @@ func TestQueueEngineeringCommandAcceptsOnlyDeclaredTypedOperationFamilies(t *tes
 			Operation: operation,
 			Arguments: map[string]any{},
 			IdempotencyKey: fmt.Sprintf("friday-operation-test-%02d", i),
+			ManifestHash: currentCapabilityManifestHash(),
 		}
 		if _, err := queueEngineeringCommand(root, input, revision, now); err != nil {
 			t.Fatalf("declared operation %q was rejected: %v", operation, err)
@@ -730,7 +733,7 @@ func TestEngineeringCommandFromTaskProposalCompatibilityMode(t *testing.T) {
 	if !isCommand {
 		t.Fatal("engineering-command-v1 must use the typed command path")
 	}
-	if command.Operation != "memory.query" || command.IdempotencyKey != "legacy-command:"+input.TaskID {
+	if command.Operation != "memory.query" || command.IdempotencyKey != "legacy-command:"+input.TaskID || command.ManifestHash != currentCapabilityManifestHash() {
 		t.Fatalf("unexpected typed command identity: %#v", command)
 	}
 	if command.Arguments["subject"] != "Friday" {
@@ -792,10 +795,11 @@ func TestEngineeringCommandPendingRecognizesOnlyBoundedPrivateRequest(t *testing
 		t.Fatal(err)
 	}
 	request := engineeringCommandRequest{
-		Schema: "friday-engineering-command-v1",
+		Schema: "friday-engineering-command-v2",
 		CommandID: commandID,
 		Operation: "memory.query",
 		Arguments: map[string]any{"subject": "Friday"},
+		ManifestHash: currentCapabilityManifestHash(),
 		SourceRevision: "0123456789abcdef0123456789abcdef01234567",
 		IdempotencyKey: "chatgpt-dddddddddddddddddddddddddddddddd",
 		IdentitySHA256: strings.Repeat("a", 64),
@@ -854,6 +858,7 @@ func TestQueueEngineeringCommandAllowsReadOnlyObjectiveStatus(t *testing.T) {
 		Operation: "objectives.status",
 		Arguments: map[string]any{},
 		IdempotencyKey: "chatgpt-objectives-status-0001",
+		ManifestHash: currentCapabilityManifestHash(),
 	}
 	commandID, err := queueEngineeringCommand(root, input, revision, time.Now())
 	if err != nil {
@@ -861,5 +866,98 @@ func TestQueueEngineeringCommandAllowsReadOnlyObjectiveStatus(t *testing.T) {
 	}
 	if !engineeringCommandIsPending(root, commandID) {
 		t.Fatal("objective status command was not persisted in the bounded queue")
+	}
+}
+
+
+func TestCapabilityManifestIsVersionedStructuredAndHasSelfTestVectors(t *testing.T) {
+	revision := "0123456789abcdef0123456789abcdef01234567"
+	manifest, digest, err := buildCapabilityManifest(revision)
+	if err != nil {
+		t.Fatalf("build capability manifest: %v", err)
+	}
+	if manifest["schema"] != "friday-capability-manifest-v1" {
+		t.Fatalf("unexpected manifest schema: %#v", manifest["schema"])
+	}
+	if manifest["manifest_version"] != float64(1) {
+		t.Fatalf("unexpected manifest version: %#v", manifest["manifest_version"])
+	}
+	if manifest["source_revision"] != revision {
+		t.Fatalf("manifest source revision is not bound to this build: %#v", manifest["source_revision"])
+	}
+	if digest != "49e9376f265b5397890ae5d4629ace63e8f3359a576e07f61eb100b9866a06d9" {
+		t.Fatalf("capability manifest changed without updating the Android-pinned digest: %s", digest)
+	}
+	if manifest["manifest_hash"] != digest || !regexp.MustCompile("^[0-9a-f]{64}$").MatchString(digest) {
+		t.Fatalf("manifest digest is missing or malformed: %q / %#v", digest, manifest["manifest_hash"])
+	}
+	capabilities, ok := manifest["capabilities"].([]any)
+	if !ok || len(capabilities) != 17 {
+		t.Fatalf("expected all 17 typed operations, got %#v", manifest["capabilities"])
+	}
+	seen := map[string]bool{}
+	for _, raw := range capabilities {
+		capability, ok := raw.(map[string]any)
+		if !ok {
+			t.Fatalf("capability descriptor has wrong type: %#v", raw)
+		}
+		id, _ := capability["id"].(string)
+		if id == "" || seen[id] {
+			t.Fatalf("capability ID is empty or duplicated: %q", id)
+		}
+		seen[id] = true
+		if capability["version"] != float64(1) {
+			t.Fatalf("capability %q has no version", id)
+		}
+		if _, ok := capability["arguments_schema"].(map[string]any); !ok {
+			t.Fatalf("capability %q has no machine-readable argument schema", id)
+		}
+		if _, ok := capability["risk"].(string); !ok {
+			t.Fatalf("capability %q has no risk classification", id)
+		}
+		if _, ok := capability["authorization"].(string); !ok {
+			t.Fatalf("capability %q has no authorization contract", id)
+		}
+		if _, ok := capability["self_test"].(map[string]any); !ok {
+			t.Fatalf("capability %q has no deterministic self-test vector", id)
+		}
+	}
+	if !seen["builder.status"] || !seen["builder.kick"] || !seen["objectives.status"] {
+		t.Fatalf("manifest omits required Builder operations: %#v", seen)
+	}
+}
+
+func TestCapabilityManifestRejectsMalformedSourceRevision(t *testing.T) {
+	if _, _, err := buildCapabilityManifest("main"); err == nil {
+		t.Fatal("manifest must not be issued without an exact 40-character source revision")
+	}
+}
+
+func TestQueueEngineeringCommandRequiresExactCapabilityManifestHash(t *testing.T) {
+	root := t.TempDir()
+	now := time.UnixMilli(1_800_000_000_000)
+	revision := "0123456789abcdef0123456789abcdef01234567"
+	manifestHash := currentCapabilityManifestHash()
+	if !regexp.MustCompile("^[0-9a-f]{64}$").MatchString(manifestHash) {
+		t.Fatalf("current capability manifest hash is malformed: %q", manifestHash)
+	}
+	base := engineeringCommandInput{
+		Operation: "builder.status",
+		Arguments: map[string]any{},
+		IdempotencyKey: "builder-status-manifest-001",
+		ManifestHash: manifestHash,
+	}
+	if _, err := queueEngineeringCommand(root, base, revision, now); err != nil {
+		t.Fatalf("exact manifest hash was rejected: %v", err)
+	}
+	missing := base
+	missing.ManifestHash = ""
+	if _, err := queueEngineeringCommand(t.TempDir(), missing, revision, now); err == nil {
+		t.Fatal("missing manifest hash must be rejected")
+	}
+	stale := base
+	stale.ManifestHash = strings.Repeat("0", 64)
+	if _, err := queueEngineeringCommand(t.TempDir(), stale, revision, now); err == nil {
+		t.Fatal("stale manifest hash must be rejected")
 	}
 }

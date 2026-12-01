@@ -94,15 +94,17 @@ internal object FridayEngineeringCommandBridge {
             expiresAt > now && expiresAt <= createdAt + MAX_COMMAND_TTL_MS
         ) { "command_expired_or_invalid" }
         val idempotencyKey = request.optString("idempotency_key")
+        val manifestHash = request.optString("manifest_hash")
         val args = request.optJSONObject("arguments") ?: JSONObject()
         require(idempotencyKey.matches(Regex("^[A-Za-z0-9._:-]{8,128}$"))) {
             "command_idempotency_invalid"
         }
+        require(isCurrentManifestHash(manifestHash)) { "command_capability_manifest_stale" }
         // Match Go encoding/json's deterministic object-key ordering and compact
         // representation explicitly. JSONObject.toString() does not promise a
         // cross-runtime canonical key order, which can otherwise make a valid
         // command fail its integrity check on Android.
-        val identityPayload = """{"operation":${JSONObject.quote(request.optString("operation"))},"arguments":${canonicalJson(args)},"source_revision":${JSONObject.quote(revision)},"idempotency_key":${JSONObject.quote(idempotencyKey)}}"""
+        val identityPayload = """{"operation":${JSONObject.quote(request.optString("operation"))},"arguments":${canonicalJson(args)},"manifest_hash":${JSONObject.quote(manifestHash)},"source_revision":${JSONObject.quote(revision)},"idempotency_key":${JSONObject.quote(idempotencyKey)}}"""
         require(sha256Hex(identityPayload.toByteArray(Charsets.UTF_8)) ==
             request.optString("identity_sha256")) { "command_identity_digest_invalid" }
         require(FridayTunnelCredentialStore(context).isEngineeringControlEnabled()) {
@@ -719,8 +721,9 @@ internal object FridayEngineeringCommandBridge {
         require(directory.canonicalFile == directory.absoluteFile)
     }
 
-    private const val SCHEMA = "friday-engineering-command-v1"
+    private const val SCHEMA = "friday-engineering-command-v2"
     private const val RESPONSE_SCHEMA = "friday-engineering-command-result-v1"
+    private const val CAPABILITY_MANIFEST_HASH = "49e9376f265b5397890ae5d4629ace63e8f3359a576e07f61eb100b9866a06d9"
     private const val POLL_INTERVAL_MS = 250L
     private const val MAX_COMMANDS_PER_CYCLE = 8
     private const val MAX_REQUEST_BYTES = 12 * 1024L
@@ -736,8 +739,15 @@ internal object FridayEngineeringCommandBridge {
     private const val MAX_SYSTEM_EDGES = 150
     private const val MAX_COMMAND_TTL_MS = 2 * 60 * 1000L
     private const val MAX_CLOCK_SKEW_MS = 30_000L
+    internal fun isCurrentManifestHash(value: String): Boolean =
+        value.matches(Regex("^[0-9a-f]{64}$")) &&
+            java.security.MessageDigest.isEqual(
+                value.toByteArray(Charsets.US_ASCII),
+                CAPABILITY_MANIFEST_HASH.toByteArray(Charsets.US_ASCII)
+            )
+
     private val EXPECTED_REQUEST_KEYS = setOf(
-        "schema", "command_id", "operation", "arguments", "source_revision",
+        "schema", "command_id", "operation", "arguments", "manifest_hash", "source_revision",
         "idempotency_key", "identity_sha256", "created_at_epoch_ms", "expires_at_epoch_ms"
     )
 }
