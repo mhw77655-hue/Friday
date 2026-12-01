@@ -293,7 +293,7 @@ class FridayUpdateClient(
                     error("APK download returned HTTP ${response.code} while resuming at byte $offset.")
                 }
 
-                if (!response.isSuccessful) error("APK download returned HTTP \${response.code}.")
+                if (!response.isSuccessful) error("APK download returned HTTP ${response.code}.")
                 val body = response.body ?: error("APK download had no response body.")
                 val responseLength = body.contentLength()
                 val totalLength = if (append) {
