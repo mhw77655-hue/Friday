@@ -940,3 +940,159 @@ This entry supersedes the earlier December 1 handoff proposed in PR #250. It dis
 5. Prove the first complete bounded Builder mission and a causal developmental-learning change across restart before promoting Objective 1.
 
 A connected tunnel is not proof of an execution model. A queued objective is not an assigned task. A candidate PR is not a verified repair. A merged source change is not installed behavior. Preserve these distinctions in every status report.
+
+
+## 21. Integrate agent-native mechanisms into the existing objectives — 2026-12-01
+
+This section translates six externally demonstrated mechanisms into Friday-native engineering requirements. It does not create six products, six permanent cognitive departments, or a competing roadmap. The canonical owners remain Objectives A, F and G, the cross-objective contracts in Section 7, the universal engineering loop in Section 4, and the existing detailed objectives/issues referenced below.
+
+### 21.1 Mechanism-to-objective placement
+
+| Mechanism | Correct home in this plan | Friday-native adaptation |
+|---|---|---|
+| YADE MCP: conversational control of a real simulator through a structured tool surface | Section 4.1; Objective F; ChatGPT/Friday contract #186 | Reuse the mechanism as a general experiment harness for Friday engineering: express a theory as a bounded experiment, discover available controls, run it against the actual app/device or isolated candidate, collect observations, compare against a predicted outcome, and preserve a replayable experiment record. The key is hypothesis → controlled intervention → measured result, not installing YADE or building a generic prompt compiler. |
+| OpenWorker: persistent local agent with connectors and resumable work | Objective F; #186; isolated builder/sandbox objective #175 | Keep the engineering operator alive across sessions and interruptions, retaining hypotheses, device state, task leases, partial work, logs and rollback points. This is the persistence layer that lets the other mechanisms operate continuously instead of restarting from a chat transcript. Reuse the lifecycle, connector isolation and approval model; do not import its desktop app or silently add providers. |
+| CLI-Anything: reverse-engineer software and manufacture missing MCP/CLI interfaces | Objective F; capability acquisition #77; Android capability surface #78; tunnel contract #186 | Use this specifically to break the MCP/tool-catalogue bottleneck. Inspect the actual Friday bridge, app APIs, Android services and authorized external software; derive a typed CLI/JSON contract; generate and test the adapter; expose it through one stable generic MCP command/discovery endpoint. Detect schema/allowlist drift automatically. The target is not a giant list of hand-registered tools: it is a discoverable, versioned capability surface that can repair missing adapters without arbitrary shell access. |
+| Mobile Agent Testers: independent agents operating the actual live Friday app | Objective A; Objective G; #175; Section 4 verification | Use agents as external experimental subjects to test OUR engineering theories against a running Friday build on real phones/emulators. Give each agent a persona/device configuration and a specific hypothesis or workflow; let it install/launch the candidate, navigate actual screens, exercise features, capture screenshots/video and action traces, and report whether the predicted behaviour occurred. This is not merely a conventional CI matrix. Every confirmed finding is tied to exact APK/source identity and becomes a deterministic replay regression. Begin with a few representative devices, then scale parallelism. |
+| Multi-cursor construction: simultaneous live surgery on Friday from the Android perspective | Objective F; Android capability surface #78; isolated execution #175 | Build a controlled Android operator that can inspect the live screen, understand the current UI state, perform bounded taps/typing/swipes/navigation, change app settings, exercise workflows and verify postconditions. Multiple agents/cursors may work on separate devices or isolated sessions, coordinated by one task owner; never race on one shared UI session. This is the mechanism for live app surgery and for validating fixes in situ, not a source-code multi-agent worktree strategy. It must use an explicit, auditable Android control channel (Accessibility/UIAutomator/Shizuku where technically supported) with user-authorized scope and safe action boundaries. |
+| Lauren Poteto-style evidence-first engineering: inspect, reproduce, change, run, verify and preserve lessons | Section 4.1/4.2; Objective G; #169 | Treat as an enforcement discipline, not another standalone skill product. A repair is complete only with a reproduced baseline or justified failure hypothesis, a regression that fails before and passes after, exact-candidate tests, independent review/oracle, real runtime postcondition where applicable, and a durable prevention record. A build, green CI subset, agent assertion or restart alone is not proof. |
+
+### 21.2 Immediate applicability to Friday's verified state
+
+The following are repository/connection facts, not assumptions about the installed phone:
+
+- Mainline includes PR #260 at `836bab5eb475e83a5675e4cf57b10332ab9095ec`. It adds typed `builder.status` and `builder.kick` operations to the existing engineering-command dispatcher. The kick schedules the existing constrained ObjectiveExecutionWorker; it does not itself prove a complete Fabricator, assigned objective execution, candidate repair, or autonomous release.
+- Mainline validation for that exact SHA completed successfully: six JVM shards, aggregate JVM evidence, disposable Android instrumentation, debug APK, source/vision audit and APK promotion; the formal-contract and Android tunnel feasibility workflows also passed. The signed-release workflow completed successfully and published `friday-v1.0.896` from the same SHA. Release publication is verified; handset installation is not.
+- The Android bridge reports ready and its tunnel reports connected. Its packaged source revision is `a987530245215e2122ff894cfe752ff955fca8b3`, which predates the merged #260 mainline.
+- The separate Live Inspection service reports `connected=false`, `enrolled=true`, `revoked=false`; however, a direct `friday_inspection_snapshot` call through the connected Android MCP bridge returned a fresh device snapshot (about 12 seconds old at capture). These are separate health signals: direct bridge inspection works while the separate Live Inspection service reports disconnected.
+- The actual Friday tools exposed to this ChatGPT session are still only `friday_bridge_health`, `friday_inspection_snapshot`, `friday_submit_task` and `friday_task_status`; the direct `friday_engineering_command` top-level tool is not exposed. However, the existing `friday_submit_task` tool has a backward-compatible `engineering-command-v1` mode, so a new top-level MCP tool is not required for each typed operation. I successfully invoked read-only `objectives.status` through this compatibility route and received the live ledger (7 objectives, 9 phases, 16 queued tasks, no assigned executors, no extracted dependencies). A read-only `builder.status` request through the same route was rejected with `engineering operation is not allowlisted`.
+- Source inspection isolated the mismatch: the Go `queueEngineeringCommand` allowlist in `mobile/tunnel-bridge/main.go` omitted `builder.status` and `builder.kick`, even though the Go schema/description and Android dispatcher advertised/implemented both. PR #264 adds both to the Go allowlist and extends the declared-operation test. Until that fix is merged and a new signed APK is installed, the Builder commands remain unavailable. This is a concrete transport allowlist regression, not simply a need to add more top-level tools. Retain capability discovery for future growth, but prioritize one stable typed command surface over a frozen catalogue of one tool per capability.
+- That fresh direct snapshot confirms installed Friday `1.0.892`, source revision `a987530245215e2122ff894cfe752ff955fca8b3`, model runtime unavailable, voice and speech recognition unknown, Shizuku/network ready, approximately 2.40 GB available memory and 99 classified failures (49 low-memory exits, 11 crashes, 1 native crash, 1 excessive-resource exit, 12 package-update exits and 12 user-requested exits). It does not contain a current Builder-readiness result, and it does not show #260 installed.
+- The latest available phone-ledger snapshot recorded 16 queued packets with no assigned executor and dependencies not extracted from the canonical plan. It also recorded no installed/loaded offline model and no configured cloud reasoning provider. Treat those ledger/provider facts as last-observed until the current objective/model status operations can be queried through the actual ChatGPT tool surface.
+- The earlier #175 objective identifies the isolated cloud sandbox and REA-backed repair path as incomplete: the candidate executor could draft bounded patches/PRs, but the complete live path must still prove exact-SHA isolated execution, REA evidence admission, independent verification and durable repair completion. Re-audit current code before assuming every historical gap remains unchanged.
+- The #186 contract already distinguishes the active ChatGPT agent from a separate API/model worker and requires shared task/evidence state. Preserve that identity boundary.
+
+### 21.3 Execution order and dependencies
+
+1. **Repair the existing MCP transport and unlock the typed command path.** Finish PR #264's allowlist correction and prove `builder.status`/`builder.kick` through the already-connected phone. Then replace brittle per-operation hand registration with a versioned capability-discovery/adapter surface so the next missing MCP operation can be generated and tested rather than waiting for a connector rebuild.
+2. **Establish the live Android operator.** Extend the current Shizuku/UI bridge beyond package launch and structural screen counts. Determine the least-privileged reliable path for semantic screen observation and bounded tap/type/swipe actions (Accessibility service, UIAutomator test harness, or another supported Android control channel). Test on the actual handset and report which actions work. This is the prerequisite for genuine Android-perspective surgery.
+3. **Make updates two-tiered.** First identify what Friday can safely change in-place today (server-driven configuration, declarative workflows, content/assets and other already-supported dynamic surfaces) and use those for no-APK iteration. Then add a signed, versioned hot-update channel for explicitly sandboxed, revocable declarative capabilities. Native Kotlin/Java/NDK code, manifest, permissions, package identity and other APK-bound changes still require a signed PackageManager update unless the app is deliberately redesigned around an existing supported dynamic runtime. Do not use reflection/dex injection or signature bypass as a shortcut.
+4. **Run hypothesis-driven live-agent experiments.** Use independent agents on the real Friday candidate to test concrete theories and workflows, capture screenshots/traces and return reproducible failures. Start with a small number of device personas, then scale. Every verified result is tied to exact build/source identity and becomes a replay test.
+5. **Connect the persistent worker to the live operator and adapter layer.** Through #186/#175, prove an objective can be selected, leased, assigned, checkpointed, resumed and executed through the same authorized controls available to the operator, with independent postcondition verification. No autonomous action should be claimed from a queued task alone.
+6. **Enable parallel live surgery safely.** Multiple agents may work concurrently on different devices or isolated sessions; one device/UI session has one exclusive controller lease. Coordinate actions, evidence and rollbacks through the persistent task ledger. Keep source-code parallelism separate and subordinate to live verification.
+7. **Preserve the evidence loop.** Every theory records expected behaviour, intervention, observed result, exact build identity, screenshots/traces and confidence. Failed hypotheses are rejected; confirmed defects become deterministic regression tests and verified repairs.
+
+### 21.4 Acceptance gates
+
+- One natural-language engineering objective becomes a typed, inspectable task with explicit outcome, constraints, dependencies, risk, authorization, acceptance tests and evidence requirements.
+- Friday discovers a missing capability, creates or adapts one safe typed interface, verifies it against the actual target, registers it with provenance and can revoke/roll it back.
+- A persistent worker survives process/network interruption without losing task identity, duplicating side effects or claiming an unverified result.
+- An Android operator can observe meaningful live UI state and perform a bounded, user-authorized tap/type/swipe workflow on the actual handset, with independent postcondition readback; unsupported actions are reported honestly.
+- At least five independent agents test explicit engineering hypotheses against a real Friday candidate on separate device/persona sessions; findings include screenshots and replayable action traces and confirmed defects become deterministic tests.
+- Friday can apply a supported declarative/configuration/capability change without reinstalling the APK, verify it live, roll it back, and prove version/provenance. Native-code changes correctly route through signed PackageManager updates.
+- Two independent work packets can proceed concurrently without shared-file corruption, duplicate task execution or bypassing the integration gate.
+- A failed candidate produces a reproducible diagnosis and regression-backed repair; an infrastructure/provider failure remains classified as infrastructure/unknown and cannot trigger speculative source edits.
+- Physical-device acceptance names the exact installed version/source revision and records real postconditions. If the device is offline, the result remains explicitly unverified.
+
+### 21.5 Non-goals and safeguards
+
+Do not install YADE, OpenWorker Desktop, all CLI-Anything harnesses or a second agent platform into Friday merely because they inspired these mechanisms. Reuse patterns only where they remove a measured blocker. Keep GitHub as source/CI/artifact infrastructure, not the live Android control plane. Keep Friday's objective/task/evidence ledger canonical. Android screen control must be explicit, scoped, auditable and serialized per device. Hot updates may change only declared dynamic surfaces; never bypass Android package signatures, inject arbitrary DEX/native code, or silently expand permissions. Every remote capability bundle must be signed, versioned, sandboxed where applicable, revocable and rollback-capable. Keep all model outputs untrusted until validated. Preserve owner control over paid model usage, new permissions, private-data disclosure, destructive device actions, signing, merge/release authority and irreversible changes.
+
+This section is an implementation map under the existing objectives, not evidence that any referenced external project has been integrated or that the acceptance gates have passed.
+
+
+## 22. Mandatory conversation-log context when reading this objectives plan
+
+Before any future agent/session interprets, prioritizes, edits or reports progress against this delivery plan, it must also read the companion Notion record **Friday — Complete Engineering Conversation Log and Oracle-First Architecture**:
+
+https://app.notion.com/p/429133f3c0b581a2b50cffbc6757b425?pvs=204
+
+Read both together whenever asked to read the objectives plan, continue objectives or resume Friday engineering. The delivery plan is the canonical implementation/backlog structure; the companion log is the canonical rationale, decision history and architectural context. Reconcile them rather than creating a competing roadmap. Preserve the distinction between proposed, implemented, merged, built, published, installed and physically verified. If they conflict, surface and resolve the conflict explicitly. Update both records or add a dated cross-reference when material decisions change. This is a required read protocol, not evidence that proposals in the log have been implemented.
+
+
+## 23. Oracle-first engineering, independent judgement and persistent experimentation — 2026-12-01
+
+This section incorporates the owner's subsequent architecture review into the existing Objectives A, D, F and G. It refines the delivery method; it does not create a second roadmap, a fixed cognitive architecture or a claim that these mechanisms already exist.
+
+### 23.1 Objective is a signed, falsifiable contract
+
+Represent each engineering objective as a versioned, signed contract containing at minimum:
+- immutable probe/test bundle digest;
+- target scope and exact source/artifact/device identity;
+- execution, time and resource budget;
+- maximum permitted risk and required authorization;
+- required capabilities and their manifest versions;
+- known-bad reference and known-good reference (or independently specified fixture for a genuinely new feature);
+- expected evidence schema, verifier identity and rollback/promotion policy.
+
+The natural-language outcome remains the owner's direction and explanatory context. The signed contract makes the acceptance claim executable and auditable; it must not narrow Friday's broader identity or development into a closed set of tests.
+
+### 23.2 Probe admission and immutability
+
+Before an engineering attempt, admit a probe only when:
+1. it runs RED against the known-bad/current defective reference;
+2. it runs GREEN against the known-good reference or independent fixture;
+3. repeated runs establish a recorded flake rate and stable preconditions;
+4. a negative-control/mutation check demonstrates that a meaningful regression is detected rather than allowing vacuous green;
+5. its scope, budgets, required capabilities and risk are explicit.
+
+Freeze the admitted probe and verifier for the duration of an attempt. Engineers may submit implementation patches and evidence, but cannot weaken, replace or edit the certification probe during that attempt. A probe that has never demonstrated failure is not evidence of defect detection.
+
+For historical defects, preserve the exact buggy build/source and the known fix commit. For new features without a historical known-good build, define the independent reference behavior before implementation.
+
+### 23.3 Independent judge and promotion
+
+The judge and its trusted probe bundle must be outside the proposing engineer's write scope. A separate code path in the same writable workspace is not sufficient independence.
+
+Use a separate protected execution identity/failure domain where practical: initially the Stable application slot or an independently controlled tablet/host can judge a Candidate slot. A/B package flavors provide operational separation, not complete security isolation; shared signing identity, shared permissions, shared storage brokers and OS-level authority must be accounted for. Keep judge keys, immutable probes and promotion authority inaccessible to Candidate and proposer workspaces.
+
+The judge verifies exact candidate identity, runs the frozen probe, validates the evidence chain and emits a signed verdict. Passing permits human review; it does not itself authorize merge, signing, release or installation. Promotion remains one explicit owner approval bound to the exact candidate digest and evidence pack.
+
+### 23.4 Capability gaps become work; workers remain necessary
+
+When an admitted probe returns a structured `CAPABILITY_MISSING{needed}` result, create a capability-acquisition objective linked to the originating objective and probe. Derive required capabilities from the probe contract and declared reads/writes; retain explicit ordering dependencies for effects that cannot be inferred from data access alone.
+
+Oracle-first removes trust in the executor's correctness claims, not the need for execution infrastructure. Keep durable scheduling, exclusive leases, heartbeats, checkpoints, idempotency, cancellation, resource arbitration and bounded retries. Engineers (ChatGPT, Claude, Gemini, local models, scheduled jobs or future workers) are interchangeable patch proposers. The judge owns the verdict; the worker owns only its attempted work.
+
+### 23.5 A/B slots, history benchmark and night shift
+
+- **A/B slots:** build Stable and Candidate flavors from a common source revision with distinct application IDs. Stable remains the independent controller while Candidate is installed and tested. Verify separate Shizuku/Accessibility authorization, package filtering, signer/dex/assets digests, versioned state transfer and handoff on the actual ROM. Never claim uninterrupted rollback or security isolation before probing it.
+- **Historical repair benchmark:** use retained release APKs and exact pre-fix source revisions as a private benchmark. Rebuild historical revisions under the Candidate flavor where package coexistence is needed. Hide the known fix from the proposer; score pass@k, defect class, regression rate, time and resource cost. Use results to route future work empirically, not to infer general competence from one planted bug.
+- **Night shift:** run small checkpointed units when charging, idle and thermally safe. Prioritize deterministic probes, historical replay, regression bisection and resource measurements. WorkManager is persistent scheduling, not an unlimited daemon; every unit must tolerate deferral, process death and quota limits. External intelligence is consulted asynchronously when available; the phone records results locally meanwhile.
+
+### 23.6 Canonical hash-chained evidence ledger
+
+Use one append-only, canonical event ledger as the state/evidence interface for MCP, GitHub mailbox and local transport. Events include observations, hypotheses, actions, task leases, checkpoints, probe versions, verdicts, approvals, candidate identities, activation and recovery. State is reconstructed by replay/fold.
+
+Each entry uses canonical serialization, sequence number, previous-entry hash, event hash and an authenticated device/host signature where supported. Anchor checkpoints outside the writer's failure domain. A hash chain is tamper-evident, not by itself tamper-proof; signing, access control, external anchoring and independent verification remain required. The same ledger powers the flight recorder and replayable CI fixtures.
+
+### 23.7 Total, bounded Procedures instead of arbitrary downloaded logic
+
+Hot-update data/configuration first. For executable workflows, define a finite declarative Procedure language:
+- no recursion or unbounded loops;
+- statically bounded step count, wall-clock budget, memory and input sizes;
+- no ambient filesystem, network or process access;
+- all I/O and side effects only through declared manifest capabilities;
+- each capability has its own timeout, cancellation, idempotency and risk contract;
+- static risk is the maximum/composition of reachable capability risks, with explicit handling of cumulative effects.
+
+This makes termination and pre-activation risk analysis tractable. Arbitrary DEX/general-purpose code loading remains out of scope for this path. Native code, manifest, permissions and unsupported runtime changes use the signed Android package update channel.
+
+### 23.8 Evidence pack and golden campaign
+
+A judge-signed evidence pack contains objective/probe digest, known-bad and known-good admission results, exact source and artifact digests, build provenance, proposer identity, action/observation trace, device/emulator identity, before/after results, flake measurements, judge identity/signature and rollback plan.
+
+A planted defect is only a smoke test. Validate the loop against a curated set of historical defects across multiple defect classes and repeat runs. The benchmark must detect attempts to weaken tests, alter the probe, spoof candidate identity or report a pass without executing the required target.
+
+### 23.9 Current verified handoff and next dependency
+
+- PR #264 is merged into `main` at `05de23aa2b7f869c560a870ad64606a1de2b551f`; it adds `builder.status` and `builder.kick` to the Go bridge's closed typed-operation allowlist.
+- Signed release `friday-v1.0.897` is published from that merge commit. Release publication is verified; installation on the handset is not.
+- A fresh direct phone snapshot still reports Friday `1.0.892`, version code `1892`, source `a987530245215e2122ff894cfe752ff955fca8b3`, Android API 34, Shizuku/network/battery/microphone permission ready, model unavailable, voice/speech unknown, 99 classified failures (49 LOW_MEMORY, 11 CRASH, 1 NATIVE_CRASH, 1 EXCESSIVE_RESOURCE, 12 PACKAGE_UPDATED, 12 USER_REQUESTED, 3 OTHER) and approximately 2.16 GiB available memory. This is a point-in-time snapshot, not a diagnosis of the low-memory exits.
+- The direct Friday bridge is ready and its tunnel connected; the separate Live Inspection status currently reports disconnected while the direct bridge snapshot succeeds. Treat these as separate service health signals.
+- The ChatGPT Friday connector still exposes four top-level functions. A read-only typed command attempt through the current installed phone returned `engineering operation is not allowlisted`; therefore do not claim that the merged #264 Builder operations are usable on the installed handset yet.
+- PR #263 carries Sections 21 and 22 on a branch based on the pre-#264 mainline. Its two plan copies are byte-identical on that branch. Its exact-head build was still in progress at the latest check; it is not merge- or CI-verified until that run completes and the latest mainline is reconciled.
+
+**Immediate next move:** reconcile PR #263 with current `main`, retain Sections 21–23 and the mandatory Notion conversation-log link, keep the two plan copies byte-identical, rerun exact-head CI, then use the approved update path to install release 1.0.897 and verify the physical phone's package/version/source/signer plus `builder.status`. Do not start A/B slots or claim the new operator is ready before this release and phone gate is passed.
+
+This status subsection supersedes older December 1 snapshots in Sections 20 and 21 where they conflict. Historical evidence remains preserved as history.
