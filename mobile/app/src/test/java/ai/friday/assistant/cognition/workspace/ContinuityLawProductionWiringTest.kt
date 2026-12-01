@@ -212,4 +212,50 @@ class ContinuityLawProductionWiringTest {
         assertEquals(1L, server.changeLog.count())
     }
 
+    @Test
+    fun `unaccepted persona and trust evidence survive a production process restart`() {
+        val first = newServer()
+        assertNull(first.personaTuner.ingest("please be more direct"))
+        first.personRelationshipModel.registerPerson("Alice")
+        assertTrue(
+            !first.personRelationshipModel.setTrust(
+                "Alice", ai.friday.assistant.social.TrustTier.TRUSTED
+            )
+        )
+        assertEquals(1, first.workspace.claims(ClaimKind.PERSONA_TRAIT).size)
+        assertEquals(1, first.workspace.claims(ClaimKind.TRUST_TIER).size)
+
+        first.stop()
+        servers.remove(first)
+
+        val restored = newServer()
+        assertEquals(
+            "the first persona observation is restored before the next turn",
+            1,
+            restored.workspace.claims(ClaimKind.PERSONA_TRAIT).size
+        )
+        assertEquals(
+            "the first trust observation is restored before the next turn",
+            1,
+            restored.workspace.claims(ClaimKind.TRUST_TIER).size
+        )
+        assertNotNull(
+            "the second independent persona observation can now be accepted",
+            restored.personaTuner.ingest("please be more direct")
+        )
+        assertEquals("high", restored.personaTuner.currentValue("directness"))
+
+        restored.personRelationshipModel.registerPerson("Alice")
+        assertTrue(
+            "the second independent trust observation can now be accepted",
+            restored.personRelationshipModel.setTrust(
+                "Alice", ai.friday.assistant.social.TrustTier.TRUSTED
+            )
+        )
+        assertEquals(
+            ai.friday.assistant.social.TrustTier.TRUSTED,
+            restored.personRelationshipModel.relationshipState("Alice").trustTier
+        )
+    }
+
 }
