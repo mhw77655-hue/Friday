@@ -136,4 +136,34 @@ class FridayInspectionSnapshotTest {
         assertEquals("unknown", FridayInspectionSnapshotProvider.modelRuntimeStatus(false, false))
     }
 
+    @Test
+    fun modelBootstrapEvidenceIsClosedAndPrivacySafe() {
+        assertEquals(
+            "WAITING_FOR_NATIVE_RUNTIME",
+            FridayInspectionSnapshot.closedModelBootstrapState("WAITING_FOR_NATIVE_RUNTIME")
+        )
+        assertEquals(
+            "UNKNOWN",
+            FridayInspectionSnapshot.closedModelBootstrapState("Bearer secret")
+        )
+
+        val json = FridayInspectionSnapshot(
+            capturedAtEpochMs = 1L, deviceCaptureAtEpochMs = 1L,
+            sourceRevision = "a".repeat(40), appVersionName = "1.0",
+            appVersionCode = 1L, androidApi = 34, network = "ready",
+            battery = "ready", shizuku = "ready", microphonePermission = "ready",
+            speechRecognition = "unknown", voiceRuntime = "unknown",
+            modelRuntime = "degraded", availableMemoryBytes = 1L,
+            availableStorageBytes = 1L, eventCount = 0, failureCount = 0,
+            nativeInferenceLibraryPresent = false,
+            installedGgufCount = -3,
+            modelBootstrapState = "private reason text"
+        ).toJson()
+
+        assertEquals(false, json.getBoolean("native_inference_library_present"))
+        assertEquals(0, json.getInt("installed_gguf_count"))
+        assertEquals("UNKNOWN", json.getString("model_bootstrap_state"))
+        assertFalse(json.toString().contains("private reason text"))
+    }
+
 }
