@@ -51,6 +51,22 @@ A fresh phone bridge/snapshot was queried, then the existing backwards-compatibl
 
 PR #257 adds `builder.status` and `builder.kick` to that existing typed command dispatcher. The new status reports only consent/connection/credential/model readiness booleans and WorkManager states. The kick schedules the existing constrained objective worker only when an authorized local or cloud execution model is available; it does not bypass consent, GitHub credentials, battery/storage constraints or worker policy.
 
+## Fresh engineering inventory (same installed phone revision)
+
+A second live read refreshed Friday's bounded engineering inventory. It reports `engine_readiness=ready`, tunnel `ready`, engineering control `enabled`, and `capability_stage=1`. The installed app reports:
+
+- In-app GGUF backend, process-isolated inference path and resource-aware model admission are present.
+- `offline_model_installed_and_loaded=false`.
+- `cloud_reasoning_provider_configured=false`.
+- `permanent_production_signing_configured=false`.
+- `arbitrary_android_source_rebuild=false` and `autonomous_native_apk_replacement=false`.
+- Developmental learning acceptance and Egyptian Arabic voice-quality device verification are both false.
+- The organ inventory contains `friday_individual`, memory, continuity, model, capability and research organs. The system graph still contains `planned.fabricator` with no implementation class.
+
+This resolves the immediate Builder stall: **the current installed phone has neither a loaded local resident model nor a configured ChatGPT cloud reasoning provider.** Engineering-control authorization is enabled, but that is not the same as the separate ChatGPT Plan sign-in/background-use consent. Do not silently enable that consent or invent a local model. The next Builder readiness command will make the separate gates visible; an actual execution model must be made available before the 16 queued packets can be assigned and run.
+
+The inventory's `permanent_production_signing_configured=false` is also recorded as a release risk. No signing credential or key was touched. Do not assume an APK is a stable production update merely because CI produced an APK artifact.
+
 ## Current engineering interpretation
 
 1. **Continuity:** identity-adjacent persona and relationship trust proposals now pass through the shared continuity law. SLOW identity evidence is persisted across process restart; ordinary per-turn claims remain ephemeral. This is an important developmental foundation, not proof yet that experience changes later cognition in replay-blocked, held-out situations.
