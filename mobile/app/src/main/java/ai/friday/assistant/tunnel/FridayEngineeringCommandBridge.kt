@@ -140,6 +140,31 @@ internal object FridayEngineeringCommandBridge {
             }
     }
 
+    /**
+     * Read-only operational observability is covered by the owner's enabled
+     * tunnel connection and the signed, expiring, manifest-bound command
+     * envelope. Mutating or execution-capable commands still require the
+     * separate standing engineering-control grant.
+     *
+     * Keep this allowlist deliberately narrow: no memory contents, UI actions,
+     * model changes, task creation, inventory refresh or Builder kick.
+     */
+    internal fun requiresStandingEngineeringAuthorization(operation: String): Boolean =
+        operation !in READ_ONLY_OPERATION_ALLOWLIST
+
+    private val READ_ONLY_OPERATION_ALLOWLIST = setOf(
+        "tasks.list",
+        "models.status",
+        "runtime.status",
+        "diagnostics.status",
+        "diagnostics.failures",
+        "diagnostics.process_exits",
+        "events.observe",
+        "objectives.status",
+        "builder.status",
+        "system.graph"
+    )
+
     private suspend fun execute(context: Context, commandId: String, bytes: ByteArray): JSONObject {
         require(bytes.isNotEmpty() && bytes.size <= MAX_REQUEST_BYTES) { "request_too_large" }
         val request = JSONObject(String(bytes, Charsets.UTF_8))
@@ -172,10 +197,13 @@ internal object FridayEngineeringCommandBridge {
         )
         require(sha256Hex(identityPayload.toByteArray(Charsets.UTF_8)) ==
             request.optString("identity_sha256")) { "command_identity_digest_invalid" }
-        require(FridayTunnelCredentialStore(context).isEngineeringControlEnabled()) {
-            "owner_engineering_authorization_disabled"
+        val operation = request.optString("operation")
+        if (requiresStandingEngineeringAuthorization(operation)) {
+            require(FridayTunnelCredentialStore(context).isEngineeringControlEnabled()) {
+                "owner_engineering_authorization_disabled"
+            }
         }
-        return when (request.optString("operation")) {
+        return when (operation) {
             "memory.query" -> queryMemory(args)
             "memory.history" -> memoryHistory(args)
             "memory.add_fact" -> addMemoryFact(args, commandId)
