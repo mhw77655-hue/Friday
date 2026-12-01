@@ -25,6 +25,16 @@ object FridayInspectionSnapshotProvider {
             host.batteryPercent >= 15 -> "ready"
             else -> "unavailable"
         }
+        val voiceHost = runCatching { FridayEngine.getVoiceOrganismHost() }.getOrNull()
+        val voiceSubstrate = voiceHost?.state?.value
+        val voiceState = voiceHost?.voiceState?.value
+        val voiceRuntimeStatus = voiceRuntimeStatus(
+            voiceSubstrate?.state?.name,
+            voiceState?.name
+        )
+        val speechRecognitionStatus = runCatching {
+            android.speech.SpeechRecognizer.isRecognitionAvailable(context.applicationContext)
+        }.getOrNull().let(::speechRecognitionStatus)
         // Only aggregate counts cross the inspection boundary. Read the bounded
         // lifecycle journal and filenames/metadata; never forward raw event or
         // crash contents, exception text, stack traces or conversation data.
@@ -75,8 +85,12 @@ object FridayInspectionSnapshotProvider {
             battery = batteryStatus,
             shizuku = if (host.shizukuBinderReachable) "ready" else "unavailable",
             microphonePermission = if (host.permissions["record_audio"] == true) "ready" else "permission_required",
-            speechRecognition = "unknown",
-            voiceRuntime = "unknown",
+            speechRecognition = speechRecognitionStatus,
+            voiceRuntime = voiceRuntimeStatus,
+            voiceHostState = voiceSubstrate?.state?.name ?: "UNKNOWN",
+            voiceState = voiceState?.name ?: "UNKNOWN",
+            voiceRestartCount = voiceSubstrate?.restartCount ?: 0,
+            voicePingLatencyMs = voiceSubstrate?.pingLatencyMs,
             modelRuntime = modelStatus,
             availableMemoryBytes = host.availableRamBytes,
             availableStorageBytes = host.appStorageAvailableBytes,
@@ -98,4 +112,22 @@ object FridayInspectionSnapshotProvider {
     ): Pair<Int, Int> =
         turnEvents.coerceAtLeast(0) to
             (crashRecords.coerceAtLeast(0) + processExitRecords.coerceAtLeast(0))
+    /** Maps actual voice supervisor state to a closed, privacy-safe status. */
+    internal fun voiceRuntimeStatus(hostState: String?, voiceState: String?): String = when {
+        hostState == "BOUND" && voiceState in setOf("READY", "BUSY") -> "ready"
+        voiceState == "DEGRADED" -> "degraded"
+        hostState == "BINDING" || hostState == "REBINDING" ||
+            voiceState == "STARTING" || voiceState == "RESTARTING" -> "starting"
+        hostState == "DISABLED" || voiceState == "FAILED" -> "unavailable"
+        hostState == "OFFLINE" || voiceState == "CREATED" || voiceState == "STOPPED" -> "idle"
+        else -> "unknown"
+    }
+
+    /** Null means the Android recognizer capability could not be queried. */
+    internal fun speechRecognitionStatus(available: Boolean?): String = when (available) {
+        true -> "ready"
+        false -> "unavailable"
+        null -> "unknown"
+    }
+
 }
