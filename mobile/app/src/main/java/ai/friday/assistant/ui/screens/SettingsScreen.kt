@@ -680,7 +680,7 @@ fun SettingsScreen() {
         }, chatGptExpanded, { chatGptExpanded = !chatGptExpanded }) {
         SectionLabel("AI TABLE — CHATGPT PLAN SEAT")
         Text(
-            text = "Connect your ChatGPT account for Friday’s AI Table and Builder. This does not yet switch normal Friday conversations to ChatGPT. Use Test ChatGPT response to verify real inference; background Builder sharing remains separately disabled until you enable it.",
+            text = "Connect your ChatGPT account as Friday’s preferred live language/reasoning provider as well as her AI Table resource. When plan usage is authorized, owner-initiated Friday conversations send the current turn and relevant context to OpenAI’s Responses API with store=false. ChatGPT supplies reasoning and language; Friday retains her identity, local continuity and action authority. Plan limits never trigger a silent paid-provider fallback. Background Builder sharing remains separately disabled until you enable it.",
             style = FridayType.Label,
             modifier = Modifier.padding(bottom = 8.dp)
         )
