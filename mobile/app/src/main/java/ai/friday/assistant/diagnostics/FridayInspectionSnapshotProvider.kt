@@ -32,7 +32,7 @@ object FridayInspectionSnapshotProvider {
             voiceSubstrate?.state?.name,
             voiceState?.name
         )
-        val speechRecognitionStatus = runCatching {
+        val speechStatus = runCatching {
             android.speech.SpeechRecognizer.isRecognitionAvailable(context.applicationContext)
         }.getOrNull().let(::speechRecognitionStatus)
         // Only aggregate counts cross the inspection boundary. Read the bounded
@@ -85,7 +85,7 @@ object FridayInspectionSnapshotProvider {
             battery = batteryStatus,
             shizuku = if (host.shizukuBinderReachable) "ready" else "unavailable",
             microphonePermission = if (host.permissions["record_audio"] == true) "ready" else "permission_required",
-            speechRecognition = speechRecognitionStatus,
+            speechRecognition = speechStatus,
             voiceRuntime = voiceRuntimeStatus,
             voiceHostState = voiceSubstrate?.state?.name ?: "UNKNOWN",
             voiceState = voiceState?.name ?: "UNKNOWN",
