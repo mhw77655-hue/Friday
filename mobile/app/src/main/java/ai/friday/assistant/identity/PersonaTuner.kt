@@ -75,18 +75,23 @@ class PersonaTuner(
     fun adjustments(): List<PersonaAdjustment> {
         val facts = worldModel.userNodeFacts().filter { it.predicate.startsWith("persona:") }
         return facts.map { n ->
+            val trait = n.predicate.removePrefix("persona:")
             PersonaAdjustment(
-                trait = n.predicate.removePrefix("persona:"),
-                value = n.`object`,
+                trait = trait,
+                // The continuity log is authoritative after the first gated
+                // acceptance; the graph fact remains the legacy baseline until
+                // that happens and is also the traceability projection.
+                value = continuityLaw?.valueOf("persona:$trait") ?: n.`object`,
                 triggeredBy = n.source.removePrefix("persona: ").ifBlank { "(unknown)" },
-                ts = n.validFrom
+                ts = continuityLaw?.historyOf("persona:$trait")?.lastOrNull()?.timestamp ?: n.validFrom
             )
         }
     }
 
     /** The current value of a single persona trait, or null. */
     fun currentValue(trait: String): String? =
-        worldModel.userNodeFacts().firstOrNull { it.predicate == "persona:$trait" }?.`object`
+        continuityLaw?.valueOf("persona:$trait")
+            ?: worldModel.userNodeFacts().firstOrNull { it.predicate == "persona:$trait" }?.`object`
 }
 
 /** A durable, traceable persona trait adjustment. */
