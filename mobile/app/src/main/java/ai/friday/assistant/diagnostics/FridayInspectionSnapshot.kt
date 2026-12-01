@@ -35,7 +35,11 @@ data class FridayInspectionSnapshot(
     val turnRouteCounts: Map<String, Int> = emptyMap(),
     val turnOutcomeCounts: Map<String, Int> = emptyMap(),
     val processExitReasonCounts: Map<String, Int> = emptyMap(),
-    val recentTurnEvents: List<TurnDiagnosticJournal.Event> = emptyList()
+    val recentTurnEvents: List<TurnDiagnosticJournal.Event> = emptyList(),
+    val voiceHostState: String = "UNKNOWN",
+    val voiceState: String = "UNKNOWN",
+    val voiceRestartCount: Int = 0,
+    val voicePingLatencyMs: Long? = null
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("schema", SCHEMA)
@@ -51,6 +55,10 @@ data class FridayInspectionSnapshot(
         .put("microphone_permission", microphonePermission)
         .put("speech_recognition", speechRecognition)
         .put("voice_runtime", voiceRuntime)
+        .put("voice_host_state", closedEnum(VOICE_HOST_STATES, voiceHostState))
+        .put("voice_state", closedEnum(VOICE_STATES, voiceState))
+        .put("voice_restart_count", voiceRestartCount.coerceAtLeast(0))
+        .put("voice_ping_latency_ms", voicePingLatencyMs?.coerceAtLeast(0L) ?: JSONObject.NULL)
         .put("model_runtime", modelRuntime)
         .put("available_memory_bytes", availableMemoryBytes)
         .put("available_storage_bytes", availableStorageBytes)
@@ -83,6 +91,8 @@ data class FridayInspectionSnapshot(
     companion object {
         const val SCHEMA = "friday-live-inspection-v1"
         const val MAX_REMOTE_TURN_EVENTS = 100
+        private val VOICE_HOST_STATES = setOf("UNKNOWN", "OFFLINE", "BINDING", "BOUND", "REBINDING", "DISABLED")
+        private val VOICE_STATES = setOf("UNKNOWN", "CREATED", "STARTING", "READY", "BUSY", "DEGRADED", "FAILED", "RESTARTING", "STOPPED")
         private val PROCESS_EXIT_REASONS = listOf(
             "ANR", "CRASH", "NATIVE_CRASH", "LOW_MEMORY", "EXCESSIVE_RESOURCE",
             "INITIALIZATION_FAILURE", "DEPENDENCY_DIED", "APP_FREEZER", "PERMISSION_CHANGE",
@@ -131,6 +141,10 @@ data class FridayInspectionSnapshot(
                 ),
                 speechRecognition = status(subsystems.optString("speech_recognition")),
                 voiceRuntime = status(subsystems.optString("voice_process")),
+                voiceHostState = "UNKNOWN",
+                voiceState = "UNKNOWN",
+                voiceRestartCount = 0,
+                voicePingLatencyMs = null,
                 modelRuntime = status(subsystems.optString("model_runtime")),
                 availableMemoryBytes = hostResources.optLong(
                     "available_ram_bytes", reportResources.optLong("available_memory_bytes", -1L)
@@ -142,6 +156,9 @@ data class FridayInspectionSnapshot(
                 failureCount = failures?.length()?.coerceAtLeast(0) ?: 0
             )
         }
+
+        private fun closedEnum(allowed: Set<String>, value: String): String =
+            value.takeIf { it in allowed } ?: "UNKNOWN"
 
         private fun closedCounts(allowed: List<String>, counts: Map<String, Int>): JSONObject =
             JSONObject().apply {
@@ -167,6 +184,7 @@ data class FridayInspectionSnapshot(
                     value.contains("unhealthy") || value.contains("offline") -> "unavailable"
                 value.contains("loading") || value.contains("initializ") ||
                     value.contains("checking") || value.contains("pending") -> "starting"
+                value.contains("degraded") -> "degraded"
                 value.contains("idle") -> "idle"
                 value.contains("ready") || value.contains("healthy") ||
                     value.contains("connected") || value.contains("granted") ||
