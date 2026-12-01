@@ -25,6 +25,48 @@ import org.json.JSONObject
  * candidate using real repository context; Friday validates it and publishes
  * only to an isolated PR branch. CI and independent review remain mandatory.
  */
+internal suspend fun consultOpenAiOnlyReview(
+    request: SeatRequest,
+    chatGptSeat: IntelligenceSeat?
+): SeatReply {
+    if (chatGptSeat == null) {
+        return SeatReply(
+            seatId = "chatgpt-plan",
+            provider = "OpenAI ChatGPT Plan",
+            model = "not-connected",
+            utterance = null,
+            passed = false,
+            presence = SeatPresence.DISABLED,
+            transport = "not-sent-no-consent",
+            receivedAtEpochMs = System.currentTimeMillis(),
+            error = "Independent review requires an explicitly consented, connected ChatGPT Plan Seat."
+        )
+    }
+    return try {
+        val reply = chatGptSeat.speak(request)
+        if (reply.presence == SeatPresence.HERE) reply
+        else reply.copy(
+            utterance = null,
+            passed = false,
+            error = reply.error ?: "ChatGPT Plan Seat is unavailable; no non-OpenAI fallback is used."
+        )
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        SeatReply(
+            seatId = "chatgpt-plan",
+            provider = "OpenAI ChatGPT Plan",
+            model = "unavailable",
+            utterance = null,
+            passed = false,
+            presence = SeatPresence.AWAY,
+            transport = "chatgpt-plan-failed",
+            receivedAtEpochMs = System.currentTimeMillis(),
+            error = "ChatGPT Plan review failed; no non-OpenAI fallback is used."
+        )
+    }
+}
+
 internal class ObjectiveBuilderCandidateExecutor(
     private val androidContext: Context,
     private val modelManager: ModelManager?,
