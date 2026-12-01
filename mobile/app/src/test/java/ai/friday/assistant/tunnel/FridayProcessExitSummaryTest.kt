@@ -25,7 +25,7 @@ class FridayProcessExitSummaryTest {
         val records = summary.getJSONArray("records")
         assertEquals(1, summary.getInt("record_count"))
         assertEquals("ai.friday.assistant:inference", records.getJSONObject(0).getString("process"))
-        assertEquals("LOW_MEMORY", summary.getJSONObject("reason_counts").getString("LOW_MEMORY").let { "LOW_MEMORY" })
+        assertEquals(1, summary.getJSONObject("reason_counts").getInt("LOW_MEMORY"))
         assertFalse(summary.toString().contains("description"))
         assertFalse(summary.toString().contains("secret"))
     }
