@@ -18,7 +18,8 @@ object FridayInspectionSnapshotProvider {
         val modelManager = FridayEngine.modelManager
         val modelStatus = modelRuntimeStatus(
             modelManagerAvailable = modelManager != null,
-            residentModelAvailable = modelManager?.isTierAvailable(ai.friday.assistant.model.ModelTier.RESIDENT) == true
+            residentModelAvailable = modelManager?.isTierAvailable(ai.friday.assistant.model.ModelTier.RESIDENT) == true,
+            bootstrapState = modelBootstrapState
         )
         val developmentDirectory = java.io.File(context.applicationContext.filesDir, "friday-development")
         val hostBootstrap = runCatching {
@@ -119,8 +120,17 @@ object FridayInspectionSnapshotProvider {
         turnEvents.coerceAtLeast(0) to
             (crashRecords.coerceAtLeast(0) + processExitRecords.coerceAtLeast(0))
     /** Uses the backend's live availability, not the unrelated active HTTP provider. */
-    internal fun modelRuntimeStatus(modelManagerAvailable: Boolean, residentModelAvailable: Boolean): String = when {
+    internal fun modelRuntimeStatus(
+        modelManagerAvailable: Boolean,
+        residentModelAvailable: Boolean,
+        bootstrapState: String = "UNKNOWN"
+    ): String = when {
         residentModelAvailable -> "ready"
+        bootstrapState in setOf("DOWNLOADING", "LOADING", "WAITING_FOR_ENGINE", "WAITING_FOR_HOST_REPORT") -> "starting"
+        bootstrapState in setOf(
+            "WAITING_FOR_NATIVE_RUNTIME", "WAITING_FOR_STORAGE", "WAITING_FOR_HOST_CAPACITY",
+            "WAITING_FOR_SAFE_DOWNLOAD_WINDOW", "RETRYABLE_IO_FAILURE"
+        ) -> "degraded"
         modelManagerAvailable -> "unavailable"
         else -> "unknown"
     }
