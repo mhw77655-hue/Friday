@@ -1,49 +1,72 @@
-# ChatGPT → Friday bounded task ingress
+# ChatGPT ↔ Friday engineering control and task ingress
 
-Status: implementation in PR #224; not yet merged or physically accepted.
+**Status:** proposal ingress merged in PR #224. The typed engineering-command bridge is implemented in main and has been exercised against the connected Android phone. Builder readiness and queue-trigger operations are being added in PR #260.
 
 ## Purpose
 
-Add an actual ChatGPT-to-Android task path to the existing Friday MCP integration. ChatGPT can submit a bounded engineering/research proposal; the authenticated Android process validates it against the installed source revision and persists it in Friday's canonical LocalTaskInbox. ChatGPT can then query the status of that same stable task ID.
+Give the connected external engineer a bounded, auditable way to inspect Friday-owned systems and invoke explicitly allowlisted operations, while keeping Friday as the local authority and the owner-facing individual.
 
-This is not a second owner-facing conversation, a model-provider replacement, or a remote-control interface. Friday remains the owner-facing companion and the local authority.
+This is not arbitrary remote control, shell access, or a replacement conversation. The external engineer can inspect, reason, and perform narrow typed operations; Friday's own policies, consent checks, local stores and execution workers remain authoritative.
 
-## MCP tools
+## MCP surface and Temporal Loom
 
-- `friday_capabilities`: read the current authenticated phone's packaged source declaration.
-- `friday_submit_task`: submit a public, bounded proposal with a stable task key, goal, instructions, acceptance criteria and expiry.
-- `friday_task_status`: read a closed allowlist of status and owner-review decision fields for a ChatGPT-originated proposal.
-- `friday_live_status` and `friday_inspection_snapshot`: existing read-only device evidence.
+The Android server registers a stable set of tools:
 
-## Device-side policy
+- `friday_bridge_health`
+- `friday_capabilities`
+- `friday_engineering_inventory`
+- `friday_engineering_command`
+- `friday_engineering_command_status`
+- `friday_inspection_snapshot`
+- `friday_submit_task`
+- `friday_task_status`
 
-1. The external inspection session is explicitly enabled by the owner and expires after 15 minutes.
-2. A separate **Allow ChatGPT task proposals** switch is default-OFF and must be enabled during each inspection session. Pairing or inspection consent does not imply task-intake consent.
-3. Android validates the exact envelope fields, identifier formats, task size, expiry, clock skew and exact installed `BuildConfig.SOURCE_REVISION`.
-4. A stable task key is bound to the device identity and hashed into a stable task ID. The durable inbox arguments contain only stable task content and source revision, not per-delivery timestamps, so retrying the same proposal is idempotent; reusing the key with different content is rejected by the canonical local inbox. The expiry limits delivery acceptance; once imported, the task remains in the inbox for owner review.
-5. Friday imports the task with source `chatgpt-cloud`, capability `review_external_agent_proposal`, and `requiresApproval=true`. It therefore enters `WAITING_APPROVAL`.
-6. The proposal is not claimed, executed, approved, or converted into a privileged phone action. Existing owner review records acceptance for consideration only; a separate locally authored task is required for execution.
-7. The status tool returns only task ID, source/capability, state, approval flag, timestamps, decision and the explicit `executed=false` marker. It never returns arbitrary task arguments or private result payloads.
+Do not add one MCP tool for every new Friday capability. The typed engineering command is the stable generic dispatcher; Friday owns the growing operation allowlist and argument validation. This avoids the static tool-catalogue problem where new internal capabilities do not automatically increase the number of tools exposed to ChatGPT.
 
-## Data and trust boundaries
+Some connected ChatGPT sessions may retain a frozen subset of the server's tool catalogue. For compatibility, `friday_submit_task` accepts a typed-command envelope when `task_key` is exactly `engineering-command-v1`, `goal` is the allowlisted operation, `instructions` is a JSON arguments object, and `acceptance_criteria` is empty. Ordinary task keys remain proposal-only. This compatibility path uses the same Android command queue, source binding, owner authorization, expiry, idempotency and audit checks as `friday_engineering_command`.
 
-- Only public project engineering/research content is permitted in task proposals.
-- The service rejects obvious bearer/API/GitHub tokens and PEM private-key material as defense in depth. This is not a complete PII detector; callers must not include personal or sensitive content.
-- The MCP HTTP endpoint authenticates the owner; the phone WebSocket uses the enrolled device's P-256 signature challenge. A request is correlated to the exact authenticated device session.
-- The server rejects pending requests on disconnect, session replacement or revocation and bounds concurrent pending task proposals.
-- Android persists before acknowledging. If persistence fails, ChatGPT receives a rejection rather than a false success.
-- The server is a transport adapter only. Task identity, policy, durable state and review remain on Friday.
+## Current typed operations
 
-## Important infrastructure truth
+The allowlist is deliberately narrow and versioned. It includes:
 
-The current ChatGPT cloud MCP integration still uses the already-deployed private HTTPS/WebSocket relay as its network rendezvous. This PR adds no new hosted service and does not use GitHub Issues as a runtime mailbox, but it does **not** remove that existing relay. ChatGPT's cloud connector cannot open a connection to a phone behind carrier NAT/private addressing without some reachable endpoint or network rendezvous. A truly relay-free deployment would require the phone to expose a publicly reachable authenticated HTTPS endpoint (for example, globally routable IPv6 plus a stable DNS name and suitable inbound firewall/network policy) and must be proven on the owner's carrier. Do not describe this PR as having eliminated all intermediaries.
+- Memory: `memory.query`, `memory.history`, `memory.add_fact`
+- Tasks and objectives: `tasks.list`, `objectives.status`
+- Models: `models.status`, `models.set_active_provider`, `models.load_model`, `models.unload_model`, `models.refresh_health`
+- Runtime and diagnostics: `runtime.status`, `runtime.refresh_inventory`, `diagnostics.status`, `diagnostics.failures`
+- Architecture: `system.graph`
+- Builder: `builder.status`, `builder.kick`
 
-## Acceptance still required
+`builder.status` exposes only explicit background-consent/connection/credential/model-readiness booleans, bounded WorkManager states and a bounded objective-ledger summary. `builder.kick` schedules the existing constrained objective worker only when a local or explicitly consented cloud execution model is available. It does not enable consent, create credentials, bypass WorkManager battery/storage constraints, or override worker policy.
 
-- Green CI for the exact PR head.
-- Verify MCP tool discovery and authenticated owner access.
-- With the phone connected and both owner switches enabled, submit one public test proposal and prove it appears in Friday's Task Inbox as `WAITING_APPROVAL`.
-- Query the same stable task ID through `friday_task_status`.
-- Prove duplicate submission is idempotent, changed-content key reuse is rejected, expired/wrong-revision proposals are rejected, and disconnect/revocation fail closed.
-- Confirm no proposal is executed without a separate local authorization path.
-- Physical-device acceptance is still required; emulator CI alone is insufficient.
+## Authorization and execution boundaries
+
+1. The owner must enable **Allow ChatGPT engineering control** in Friday. Every typed command re-checks that standing authorization on Android.
+2. Each command is bound to the exact installed `BuildConfig.SOURCE_REVISION`, has a short expiry, a stable idempotency key, a canonical cross-runtime identity digest and an append-only local audit result.
+3. The Android process validates the closed operation and per-operation argument allowlist. Unknown operations, extra fields, stale revisions, expired requests, reused idempotency keys with changed content and disabled owner authorization fail closed.
+4. The command transport is private to Friday's app storage. Responses are bounded and classified; raw credentials, tokens, arbitrary files, shell, reflection, unrelated Android apps and generic RPC are not exposed.
+5. Mutating memory operations are audited. Model selection/loading/unloading and Builder queue scheduling are typed operations, not arbitrary device control.
+6. The Builder worker separately checks ChatGPT background-use consent and GitHub repository credentials. Engineering-control authorization does not imply cloud-use consent, and neither implies permission to publish or merge code.
+
+## Ordinary task proposals are different
+
+A normal `friday_submit_task` proposal is untrusted input. It is imported into Friday's canonical LocalTaskInbox as `WAITING_APPROVAL` with `requiresApproval=true`. It is not claimed or executed merely because ChatGPT submitted it. `friday_task_status` returns only a bounded status projection. A task proposal does not grant the typed engineering-control scope.
+
+## Physical-phone evidence
+
+The connected Android bridge has returned fresh health and inspection snapshots. On installed source revision `a987530245215e2122ff894cfe752ff955fca8b3`, typed read commands for objective status, task listing, model status, runtime status, diagnostics, failure summaries and the system graph completed successfully. That proves the existing command path is callable on the phone; it does not prove the newer Builder operations in PR #257 until an APK containing them is installed and checked.
+
+The latest inspected phone is on app version `1.0.892`. Do not infer the status of newer source code from this older installed build.
+
+## Network architecture
+
+The current cloud MCP connection still uses the existing private HTTPS/WebSocket relay as its network rendezvous. This work adds no new hosted service and does not claim to remove that relay. A relay-free deployment would require a publicly reachable authenticated phone endpoint and carrier/firewall validation; it is a separate project and must not be assumed.
+
+## Acceptance gates
+
+- Exact-head JVM, Android build, source/vision audit and disposable-device instrumentation pass.
+- The installed phone reports the exact source revision and fresh bridge state.
+- Read-only typed commands return bounded, source-bound results.
+- Builder status distinguishes local inference, explicitly consented ChatGPT execution and GitHub publication as separate readiness gates.
+- Builder kick schedules only the existing constrained worker and cannot bypass consent or owner authorization.
+- Ordinary proposals remain approval-gated and cannot be mistaken for executable commands.
+- Physical-phone behavior is never inferred from emulator CI alone.

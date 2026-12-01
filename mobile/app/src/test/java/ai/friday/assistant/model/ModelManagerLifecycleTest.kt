@@ -52,6 +52,25 @@ class ModelManagerLifecycleTest {
     }
 
     @Test
+    fun `cached resident handle is not reported available after isolated backend loss`() = runBlocking {
+        val backend = FakeModelBackend()
+        val m = manager(backend)
+        val handle = m.request(OrganRole.RESIDENT, task = "resident-availability", modelId = "resident-model")
+
+        assertTrue(m.isTierLoaded(ModelTier.RESIDENT))
+        assertTrue(m.isTierAvailable(ModelTier.RESIDENT))
+
+        // The isolated service can die independently of the manager's cached handle.
+        backend.available = false
+        assertTrue("the cached lifecycle handle still exists", m.isTierLoaded(ModelTier.RESIDENT))
+        assertFalse("a disconnected backend must not be treated as usable", m.isTierAvailable(ModelTier.RESIDENT))
+
+        backend.available = true
+        assertTrue("a recovered backend can make the handle usable again", m.isTierAvailable(ModelTier.RESIDENT))
+        assertTrue(backend.isLoaded(handle))
+    }
+
+    @Test
     fun `resident tier stays warm through arbitrary idle time without memory pressure`() = runBlocking {
         val backend = FakeModelBackend()
         val m = manager(backend)

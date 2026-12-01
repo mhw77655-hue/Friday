@@ -698,6 +698,11 @@ fun SettingsScreen() {
                             chatGptConnected = withContext(Dispatchers.IO) { chatGptAuth.isConnected() }
                             chatGptSignedIn = withContext(Dispatchers.IO) { chatGptAuth.isSignedIn() }
                             chatGptAccountLabel = withContext(Dispatchers.IO) { chatGptAuth.accountLabel() }
+                            if (chatGptConnected && chatGptConsentStore.isEnabled()) {
+                                withContext(Dispatchers.IO) {
+                                    ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker.enqueue(context)
+                                }
+                            }
                         } catch (failure: Exception) {
                             chatGptStatus = failure.message?.take(240) ?: "ChatGPT sign-in did not complete."
                         } finally {
@@ -764,12 +769,25 @@ fun SettingsScreen() {
                         val result = withContext(Dispatchers.IO) {
                             runCatching { chatGptConsentStore.setEnabled(enabled) }
                         }
+                        val scheduleResult = if (enabled && result.isSuccess) {
+                            withContext(Dispatchers.IO) {
+                                runCatching {
+                                    // Consent is an event boundary, not a six-hour polling
+                                    // dependency: wake the durable Builder queue immediately.
+                                    ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker.enqueue(context)
+                                }
+                            }
+                        } else {
+                            runCatching { Unit }
+                        }
                         result.onSuccess {
                             chatGptBackgroundConsent = enabled
-                            chatGptStatus = if (enabled) {
-                                "Background ChatGPT use is enabled for eligible public Builder tasks and selected public source excerpts. Candidate PR publication also requires the separate GitHub repository credential; merges and releases remain blocked."
-                            } else {
+                            chatGptStatus = if (!enabled) {
                                 "Background ChatGPT plan use is disabled."
+                            } else if (scheduleResult.isSuccess) {
+                                "Background ChatGPT use is enabled. Friday's durable Builder queue has been scheduled now; candidate PR publication still requires the separate GitHub repository credential."
+                            } else {
+                                "Background ChatGPT use was saved, but Builder scheduling failed. Friday's periodic recovery remains available."
                             }
                         }.onFailure { failure ->
                             chatGptStatus = "Background-use consent could not be saved: ${failure.javaClass.simpleName}."
