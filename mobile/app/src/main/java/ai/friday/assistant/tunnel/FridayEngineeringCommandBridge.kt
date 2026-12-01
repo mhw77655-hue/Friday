@@ -191,7 +191,10 @@ internal object FridayEngineeringCommandBridge {
             "events.observe" -> observeEngineeringEvents(context, args)
             "diagnostics.process_exits" -> {
                 requireOnlyKeys(args, emptySet())
-                FridayProcessExitSummary.fromRecords(ProcessExitDiagnostics.readSummary(context))
+                FridayProcessExitSummary.fromRecords(
+                    ProcessExitDiagnostics.readSummary(context),
+                    ProcessExitDiagnostics.lowMemoryKillReportSupport()
+                )
             }
             "ui.snapshot" -> FridayEngineeringUiOperator.snapshot(context)
             "ui.act" -> FridayEngineeringUiOperator.act(context, args)
