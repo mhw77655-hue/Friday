@@ -792,7 +792,7 @@ class ModelManager(
                 }
             }
         } catch (e: Exception) {
-            if (attempt < MAX_RETRIES) {
+            if (attempt < maxRetries) {
                 delay(RETRY_DELAYS_MS.getOrElse(attempt) { RETRY_DELAYS_MS.last() })
                 attemptSend(message, attempt + 1, pinnedHandle)
             } else {
