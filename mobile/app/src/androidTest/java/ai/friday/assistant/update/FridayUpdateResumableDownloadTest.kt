@@ -225,4 +225,52 @@ class FridayUpdateResumableDownloadTest {
             metadata.delete()
         }
     }
+    @Test
+    fun resumedPartialIsRejectedWhenServerOmitsTheRepresentationValidator() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val server = MockWebServer()
+        val payload = ByteArray(12 * 1024) { (it % 173).toByte() }
+        val offset = 4 * 1024
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(206)
+                .setHeader("Content-Range", "bytes $offset-${payload.lastIndex}/${payload.size}")
+                .setHeader("Content-Length", payload.size - offset)
+                .setBody(Buffer().write(payload, offset, payload.size - offset))
+        )
+        server.start()
+
+        val staging = File(context.noBackupFilesDir, "friday-update-staging").apply { mkdirs() }
+        val destination = File(staging, "missing-validator-instrumented.apk")
+        val partial = File(staging, destination.name + ".part")
+        val metadata = File(staging, destination.name + ".part.json")
+        val url = server.url("/friday.apk").toString()
+        partial.writeBytes(payload.copyOfRange(0, offset))
+        metadata.writeText(
+            JSONObject()
+                .put("url", url)
+                .put("validator", "\"stable-v1\"")
+                .put("validator_header", "ETag")
+                .toString()
+        )
+
+        try {
+            val client = FridayUpdateClient(
+                context,
+                OkHttpClient.Builder().callTimeout(0, TimeUnit.MILLISECONDS).build()
+            )
+            val result = runCatching { client.download(url, destination) { _, _ -> } }
+
+            assertTrue("a 206 response without the matching validator is unsafe", result.isFailure)
+            assertFalse("unsafe partial bytes must be discarded", partial.exists())
+            assertFalse("the matching validator metadata must be discarded", metadata.exists())
+            assertFalse("an unverified APK must never be staged", destination.exists())
+        } finally {
+            server.shutdown()
+            destination.delete()
+            partial.delete()
+            metadata.delete()
+        }
+    }
+
 }
