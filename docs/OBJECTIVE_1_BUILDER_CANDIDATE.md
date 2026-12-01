@@ -13,7 +13,7 @@
 - Fail-closed task dependency gate: every declared prerequisite must be explicitly ACCEPTED; missing or merely CI-passed dependencies remain blocked.
 - Android-Keystore-backed repository credential storage.
 - Consent-gated automatic GitHub device-report worker: after one-time credential setup and separate explicit public-reporting consent, it uploads sanitized host-bootstrap and Builder milestone evidence with stable IDs and retry-safe issue creation. Disabled by default; no conversation/speech/screen/notification/token data is included.
-- Friday-owned local Table transcript, common Seat contract, fixed stance parsing, and an owner-visible AI Table screen with Roundtable and Vision views. One anonymous OVHcloud open-weight guest is wired into the Builder and receives only explicitly public/shareable context. The provider documents an anonymous limit of two requests per minute per IP and model; availability is best-effort, no paid fallback is attempted, and this is not ChatGPT, Claude or Gemini.
+- Friday-owned local Table transcript, common Seat contract, fixed stance parsing, and an owner-visible AI Table screen with Roundtable and Vision views. The historical candidate wired an anonymous OVHcloud guest into the Builder; that route is not accepted for the current OpenAI-first Builder. PR #260 removes the OVH guest from Builder execution and uses only the explicitly consented ChatGPT Plan Seat for external independent review, failing closed when unavailable.
 - Host-adaptive resident model selection and no Termux runtime dependency.
 
 ## Known gaps before acceptance
@@ -25,3 +25,10 @@
 - Permanent signing and same-key update continuity on the physical handset remain outstanding.
 
 The candidate has a green exact-head CI run, but it remains unmerged. The debug APK artifact is not a production release. Production signing follows integration into main; physical-host acceptance, same-key update continuity, fault-injection evidence and the first installed Builder cycle are still required. A candidate PR, generated patch, passing emulator, or CI run alone is not Objective 1 acceptance.
+
+
+## Current integration status — 2026-12-01
+
+The historical `objective1-builder-mainline` branch is 86 commits ahead and 948 behind current main. It is a divergent candidate, not a merge target. Its OVHcloud guest route is not part of the accepted OpenAI-first Builder path. Reimplement only reviewed, provider-neutral ideas on current main.
+
+PR #260 integrates live resident-model availability, source-revision-gated model bootstrap evidence, voice readiness, Builder readiness/status/kick, consent-triggered queue wake, and OpenAI-only external review. The installed phone still has no loaded resident model and no configured ChatGPT cloud reasoning provider; this integration does not claim the first Builder mission is complete.

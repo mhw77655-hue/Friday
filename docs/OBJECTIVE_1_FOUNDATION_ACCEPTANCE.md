@@ -235,6 +235,6 @@ PR #122's ChatGPT integration has been ported onto the current main line for con
 - Android Keystore AES-GCM token storage, serialized refresh, pending client-ID recovery after failed code exchange, and renewable-session revocation on sign-out while retaining encrypted account/client mapping.
 - Account-specific model discovery and streamed Responses API inference with `store=false`, `stream=true`, and completion-event validation.
 - Explicit background-use consent defaults OFF. Only PUBLIC and externally shareable Builder digests can reach the ChatGPT Seat; private data is rejected before token/network access.
-- ChatGPT joins the local Builder Table alongside the existing anonymous OVH Seat. All guest critiques are preserved and passed to the local Builder as untrusted advisory input; Friday remains the authority.
+- For the current OpenAI-first Builder path, ChatGPT Plan is the only external Seat. It is available only after explicit background-use consent and supported sign-in; only PUBLIC and externally shareable digests are sent. PR #260 removes the OVH anonymous fallback from Builder review. If ChatGPT is unavailable, independent review remains incomplete rather than silently switching providers. Future provider adapters require explicit owner authorization.
 
 Instrumentation tests cover encrypted storage, consent, privacy gating, mocked inference, rate-limit behavior, token revocation and RS256/JWKS identity verification. Actual account eligibility and a real owner-authorized inference turn remain runtime acceptance evidence, not CI claims.
