@@ -1314,7 +1314,7 @@ func buildEngineeringInventoryResponse(payload []byte, sourceRevision string, no
 	for field := range inventory {
 		if !allowed[field] { return nil, "", errors.New("Friday engineering inventory contains an unapproved field") }
 	}
-	if len(inventory) != len(allowed) || inventory["schema"] != "friday-engineering-inventory-v1" ||
+	if len(inventory) != len(allowed) || inventory["schema"] != "friday-engineering-inventory-v2" ||
 		inventory["source_revision"] != sourceRevision {
 		return nil, "", errors.New("Friday engineering inventory schema or source revision does not match this running build")
 	}
