@@ -72,6 +72,7 @@ class ChatGPTPlanSeat(
                 .put(JSONObject().put("role", "user").put("content", "Confirm the connection.")))
             .put("store", false)
             .put("stream", true)
+            .put("max_output_tokens", 2_048)
         val request = Request.Builder()
             .url("$apiBaseUrl/responses")
             .header("Authorization", "Bearer $token")
