@@ -84,6 +84,13 @@ func inspectionSnapshotFixture(revision string, capturedAt int64) []byte {
 		"speech_recognition": "unknown",
 		"voice_runtime": "unknown",
 		"model_runtime": "ready",
+		"native_inference_library_present": true,
+		"installed_gguf_count": float64(2),
+		"model_bootstrap_state": "MODEL_READY",
+		"voice_host_state": "BOUND",
+		"voice_state": "READY",
+		"voice_restart_count": float64(1),
+		"voice_ping_latency_ms": float64(12),
 		"available_memory_bytes": float64(1024),
 		"available_storage_bytes": float64(2048),
 		"event_count": float64(0),
@@ -176,6 +183,43 @@ func TestBuildInspectionSnapshotResponseRejectsPrivacyAndIdentityViolations(t *t
 		inspectionSnapshotFixture(revision, now.UnixMilli()+120_000), revision, now,
 	); err == nil {
 		t.Fatal("future-dated snapshot must be rejected")
+	}
+}
+
+func TestInspectionSnapshotAcceptsTypedRuntimeAndVoiceFields(t *testing.T) {
+	now := time.UnixMilli(1_800_000_000_000)
+	revision := "0123456789abcdef0123456789abcdef01234567"
+	if _, _, err := buildInspectionSnapshotResponse(inspectionSnapshotFixture(revision, now.UnixMilli()), revision, now); err != nil {
+		t.Fatalf("valid expanded runtime snapshot rejected: %v", err)
+	}
+}
+
+func TestInspectionSnapshotRejectsInvalidExpandedRuntimeFields(t *testing.T) {
+	now := time.UnixMilli(1_800_000_000_000)
+	revision := "0123456789abcdef0123456789abcdef01234567"
+	cases := []struct {
+		name string
+		mutate func(map[string]any)
+	}{
+		{"unknown_model_bootstrap_state", func(s map[string]any) { s["model_bootstrap_state"] = "private reason text" }},
+		{"unknown_voice_host_state", func(s map[string]any) { s["voice_host_state"] = "PRIVATE_HOST" }},
+		{"unknown_voice_state", func(s map[string]any) { s["voice_state"] = "PRIVATE_STATE" }},
+		{"negative_gguf_count", func(s map[string]any) { s["installed_gguf_count"] = float64(-1) }},
+		{"fractional_voice_restart_count", func(s map[string]any) { s["voice_restart_count"] = float64(1.5) }},
+		{"negative_voice_ping", func(s map[string]any) { s["voice_ping_latency_ms"] = float64(-1) }},
+		{"invalid_native_flag", func(s map[string]any) { s["native_inference_library_present"] = "true" }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var envelope map[string]any
+			if err := json.Unmarshal(inspectionSnapshotFixture(revision, now.UnixMilli()), &envelope); err != nil { t.Fatal(err) }
+			tc.mutate(envelope["inspection"].(map[string]any))
+			payload, err := json.Marshal(envelope)
+			if err != nil { t.Fatal(err) }
+			if _, _, err := buildInspectionSnapshotResponse(payload, revision, now); err == nil {
+				t.Fatal("invalid expanded runtime field must be rejected")
+			}
+		})
 	}
 }
 
