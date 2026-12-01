@@ -49,6 +49,9 @@ class FakeModelBackend(
     var unloadCount: Int = 0
         private set
 
+    /** Simulates an isolated inference service disappearing independently of its proxy. */
+    @Volatile var available: Boolean = true
+
     /** Total [generate] calls served against loaded handles. */
     @Volatile var generateCount: Int = 0
         private set
@@ -86,4 +89,5 @@ class FakeModelBackend(
     }
 
     override fun isLoaded(handle: ModelHandle): Boolean = handle in loadedHandles
+    override fun isAvailable(handle: ModelHandle): Boolean = available && isLoaded(handle)
 }
