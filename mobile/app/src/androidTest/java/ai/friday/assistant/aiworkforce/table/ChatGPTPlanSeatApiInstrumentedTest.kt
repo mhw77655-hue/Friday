@@ -75,6 +75,53 @@ class ChatGPTPlanSeatApiInstrumentedTest {
     }
 
     @Test
+    fun foregroundFridayConversationUsesPlanWithoutBackgroundConsent() = runBlocking {
+        val fixture = secureMockWebServer()
+        val server = fixture.server
+        try {
+            ChatGPTPlanBackgroundConsentStore(context).setEnabled(false)
+            server.enqueue(MockResponse().setBody(
+                """{"models":[{"slug":"gpt-test","display_name":"GPT Test","visibility":"list"}]}"""
+            ))
+            server.enqueue(MockResponse()
+                .setHeader("Content-Type", "text/event-stream")
+                .setBody(
+                    "data: {\"type\":\"response.output_text.delta\",\"delta\":\"Friday is here.\n\u00a0\"}\n\n" +
+                    "data: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_foreground\"}}\n\n"
+                ))
+            val seat = ChatGPTPlanSeat(
+                context = context,
+                tokenProvider = object : ChatGPTPlanTokenProvider {
+                    override suspend fun validAccessToken() = "oauth-access-token"
+                },
+                apiBaseUrl = server.url("/v1").toString().trimEnd('/'),
+                http = fixture.client
+            )
+
+            val response = seat.respondToFridayConversation(
+                systemPrompt = "Friday remains the individual; ChatGPT supplies language only.",
+                prompt = "The current user turn and relevant Friday context."
+            )
+
+            assertEquals("gpt-test", response.model)
+            assertEquals("Friday is here.", response.text)
+            assertEquals(2, server.requestCount)
+            val modelRequest = server.takeRequest()
+            assertEquals("/v1/models", modelRequest.path)
+            val inferenceRequest = server.takeRequest()
+            assertEquals("/v1/responses", inferenceRequest.path)
+            val body = inferenceRequest.body.readUtf8()
+            assertTrue(body.contains("\"store\":false"))
+            assertTrue(body.contains("\"stream\":true"))
+            assertTrue(body.contains("Friday remains the individual"))
+            assertTrue(body.contains("current user turn"))
+        } finally {
+            ChatGPTPlanBackgroundConsentStore(context).setEnabled(false)
+            server.shutdown()
+        }
+    }
+
+    @Test
     fun settingsConnectionTestPerformsRealCompletedResponsesInference() = runBlocking {
         val fixture = secureMockWebServer()
         val server = fixture.server
