@@ -49,7 +49,15 @@ class AnthropicMessagesProvider(
         .build()
 ) : CloudProvider {
 
-    override fun generate(prompt: String): CloudResult {
+    override val supportsStreaming: Boolean = true
+
+    override fun generate(prompt: String): CloudResult =
+        generateInternal(prompt, onDelta = {})
+
+    override fun generateStreaming(prompt: String, onDelta: (String) -> Unit): CloudResult =
+        generateInternal(prompt, onDelta)
+
+    private fun generateInternal(prompt: String, onDelta: (String) -> Unit): CloudResult {
         if (prompt.isBlank()) return CloudResult.Failure(id, "Task prompt is empty.", false)
         if (prompt.length > MAX_PROMPT_CHARS) return CloudResult.Failure(id, "Task prompt exceeds the configured limit.", false)
         val apiKey = apiKeySource.readApiKey()?.takeIf { it.isNotBlank() }
@@ -99,7 +107,7 @@ class AnthropicMessagesProvider(
                 }
                 val body = response.body?.source()
                     ?: return@use CloudResult.Failure(id, "Anthropic returned an empty stream.", false)
-                readStream(body, requestId, model)
+                readStream(body, requestId, model, onDelta)
             }
         } catch (failure: Exception) {
             CloudResult.Failure(id, "Anthropic request failed: ${failure.javaClass.simpleName}.", false)
@@ -109,7 +117,8 @@ class AnthropicMessagesProvider(
     private fun readStream(
         source: okio.BufferedSource,
         requestId: String?,
-        requestedModel: String
+        requestedModel: String,
+        onDelta: (String) -> Unit
     ): CloudResult {
         val text = StringBuilder()
         var messageId: String? = null
@@ -140,11 +149,13 @@ class AnthropicMessagesProvider(
                 "content_block_delta" -> {
                     val delta = event.optJSONObject("delta")
                     if (delta?.optString("type") == "text_delta") {
-                        text.append(delta.optString("text"))
+                        val textDelta = delta.optString("text")
+                        text.append(textDelta)
                         if (text.length > maxResponseChars) {
                             streamFailure = "Claude response exceeded the configured size limit."
                             break
                         }
+                        if (textDelta.isNotEmpty()) onDelta(textDelta)
                     }
                 }
                 "message_delta" -> {
