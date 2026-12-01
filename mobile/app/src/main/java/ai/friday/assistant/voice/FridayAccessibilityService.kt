@@ -14,6 +14,9 @@ import ai.friday.assistant.android.ControlAction
 import ai.friday.assistant.android.MediaSessionControlBackend
 import ai.friday.assistant.android.PlatformMediaSessionControlPort
 import java.util.concurrent.atomic.AtomicReference
+import java.security.MessageDigest
+import org.json.JSONArray
+import org.json.JSONObject
 import kotlin.math.roundToInt
 
 /**
@@ -59,6 +62,89 @@ class FridayAccessibilityService : AccessibilityService() {
         is PhoneControlCommand.TypeText -> typeText(command.text)
         is PhoneControlCommand.OpenApp -> openApp(command.label)
     }
+
+    private fun describeEngineeringWindow(): JSONObject {
+        val root = rootInActiveWindow
+            ?: return JSONObject().put("available", false).put("package", JSONObject.NULL)
+                .put("controls", JSONArray()).put("focused_editable_count", 0)
+                .put("focused_editable_text_length", -1).put("tree_sha256", "0".repeat(64))
+        try {
+            val packageName = root.packageName?.toString().orEmpty()
+            val controls = JSONArray()
+            val canonical = StringBuilder(packageName)
+            var visited = 0
+            var focusedEditableCount = 0
+            var focusedEditableTextLength = -1
+
+            fun visit(node: AccessibilityNodeInfo, depth: Int, path: String, clickableAncestor: Boolean) {
+                if (visited >= MAX_ENGINEERING_UI_NODES || depth > MAX_ENGINEERING_UI_DEPTH ||
+                    !node.isVisibleToUser
+                ) return
+                visited++
+                val resourceId = node.viewIdResourceName.orEmpty().take(180)
+                val className = node.className?.toString().orEmpty().take(120)
+                val editable = node.isEditable
+                val password = node.isPassword
+                val focused = node.isFocused
+                val clickable = node.isClickable || clickableAncestor
+                val scrollable = node.isScrollable
+                val rawText = if (editable || password) "" else node.text?.toString().orEmpty()
+                val rawDescription = if (password) "" else node.contentDescription?.toString().orEmpty()
+                val labelCandidate = rawDescription.ifBlank { rawText }
+                val label = if (clickable &&
+                    ai.friday.assistant.tunnel.FridayEngineeringUiOperator.isSafeControlLabel(labelCandidate, resourceId)
+                ) labelCandidate.trim().replace(Regex("\\s+"), " ").take(64) else null
+                if (editable && focused) {
+                    focusedEditableCount++
+                    if (focusedEditableTextLength < 0) focusedEditableTextLength = node.text?.length ?: 0
+                }
+                if (clickable || editable || scrollable || focused || resourceId.isNotBlank()) {
+                    val bounds = Rect()
+                    node.getBoundsInScreen(bounds)
+                    val record = JSONObject()
+                        .put("node_id", path)
+                        .put("resource_id", resourceId)
+                        .put("class_name", className)
+                        .put("label", label ?: JSONObject.NULL)
+                        .put("clickable", node.isClickable)
+                        .put("editable", editable)
+                        .put("focused", focused)
+                        .put("scrollable", scrollable)
+                        .put("focused_editable_text_length", if (editable && focused) node.text?.length ?: 0 else JSONObject.NULL)
+                        .put("bounds", bounds.flattenToString())
+                    controls.put(record)
+                    canonical.append(record.toString()).append('\\n')
+                }
+                val nextClickableAncestor = clickableAncestor || node.isClickable
+                for (index in 0 until node.childCount) {
+                    if (visited >= MAX_ENGINEERING_UI_NODES) break
+                    val child = node.getChild(index) ?: continue
+                    try {
+                        visit(child, depth + 1, "$path.$index", nextClickableAncestor)
+                    } finally {
+                        child.recycle()
+                    }
+                }
+            }
+
+            visit(root, 0, "0", false)
+            return JSONObject()
+                .put("available", true)
+                .put("package", packageName)
+                .put("visible_node_count", visited)
+                .put("control_count", controls.length())
+                .put("focused_editable_count", focusedEditableCount)
+                .put("focused_editable_text_length", focusedEditableTextLength)
+                .put("controls", controls)
+                .put("tree_sha256", sha256(canonical.toString()))
+        } finally {
+            root.recycle()
+        }
+    }
+
+    private fun sha256(value: String): String =
+        MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
 
     private fun describeActiveWindow(): String {
         val root = rootInActiveWindow ?: return "No accessible active window."
@@ -346,6 +432,8 @@ class FridayAccessibilityService : AccessibilityService() {
     }
 
     companion object {
+        private const val MAX_ENGINEERING_UI_NODES = 160
+        private const val MAX_ENGINEERING_UI_DEPTH = 16
         private val active = AtomicReference<FridayAccessibilityService?>()
 
         fun execute(command: PhoneControlCommand): PhoneControlResult {
@@ -372,6 +460,13 @@ class FridayAccessibilityService : AccessibilityService() {
             )
             return result
         }
+
+        /** A bounded, redacted semantic tree for Friday's own engineering UI operator. */
+        fun engineeringUiSnapshot(): JSONObject =
+            active.get()?.describeEngineeringWindow()
+                ?: JSONObject().put("available", false).put("package", JSONObject.NULL)
+                    .put("controls", JSONArray()).put("focused_editable_count", 0)
+                    .put("focused_editable_text_length", -1).put("tree_sha256", "0".repeat(64))
 
         fun isEnabled(): Boolean = active.get() != null
 
