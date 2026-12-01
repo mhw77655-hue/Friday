@@ -7,14 +7,15 @@ import "C"
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
-	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
-	"encoding/json"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -75,7 +76,7 @@ type engineeringCommandStatusRequest struct {
 }
 
 type engineeringCommandInput struct {
-	Operation string         `json:"operation" jsonschema:"One of memory.query, memory.history, memory.add_fact, runtime.refresh_inventory."`
+	Operation string         `json:"operation" jsonschema:"One of memory.query, memory.history, memory.add_fact, runtime.refresh_inventory, objectives.status."`
 	Arguments map[string]any `json:"arguments" jsonschema:"Typed operation arguments. Each operation has a closed argument allowlist enforced on Friday."`
 	IdempotencyKey string    `json:"idempotency_key" jsonschema:"Stable key for this operation; retries with the same key return the original result."`
 }
@@ -592,9 +593,9 @@ func runTunnel(
 			"app_identity": "friday-android",
 			"source_revision": sourceRevision,
 			"mcp_tools": "friday_bridge_health,friday_capabilities,friday_engineering_inventory,friday_engineering_command,friday_engineering_command_status,friday_inspection_snapshot,friday_submit_task,friday_task_status",
-			"read_capabilities": "bridge_health;privacy_filtered_device_snapshot;engineering_runtime_inventory;owner_authorized_memory_query_history_task_listing_model_status_runtime_status_privacy_filtered_failure_diagnostics_and_system_graph;bounded_task_status",
+			"read_capabilities": "bridge_health;privacy_filtered_device_snapshot;engineering_runtime_inventory;owner_authorized_memory_query_history_task_listing_model_status_runtime_status_privacy_filtered_failure_diagnostics_system_graph_and_objective_ledger_status;bounded_task_status",
 			"proposal_capability": "submit_bounded_engineering_or_research_proposal",
-			"engineering_command_capability": "owner_authorized_typed_memory_query_history_add_fact_task_listing_model_selection_loading_unloading_health_runtime_status_failure_diagnostics_and_system_graph",
+			"engineering_command_capability": "owner_authorized_typed_memory_query_history_add_fact_task_listing_model_selection_loading_unloading_health_runtime_status_failure_diagnostics_system_graph_and_read_only_objective_ledger_status",
 			"proposal_import_state": "WAITING_APPROVAL",
 			"owner_approval_required": "true",
 			"remote_execution_allowed": "typed_friday_operations_only_when_owner_engineering_control_is_enabled",
@@ -770,7 +771,7 @@ func runTunnel(
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "friday_engineering_command",
-		Description: "Run one typed operation against Friday-owned systems. Supported operations: memory.query (subject/predicate filter), memory.history (exact subject and predicate), memory.add_fact (subject/predicate/object), tasks.list (no arguments), models.status (no arguments), models.set_active_provider (provider_type), models.load_model (provider_type/model_id), models.unload_model (provider_type), models.refresh_health (no arguments), runtime.status (no arguments), diagnostics.status (no arguments), diagnostics.failures (optional limit 1-50), system.graph (no arguments), runtime.refresh_inventory (no arguments). Requires the owner to enable Allow ChatGPT engineering control inside Friday. Does not expose shell, arbitrary files, credentials, unrelated Android apps or generic device control. Mutating memory operations are audited by Friday.",
+		Description: "Run one typed operation against Friday-owned systems. Supported operations: memory.query (subject/predicate filter), memory.history (exact subject and predicate), memory.add_fact (subject/predicate/object), tasks.list (no arguments), models.status (no arguments), models.set_active_provider (provider_type), models.load_model (provider_type/model_id), models.unload_model (provider_type), models.refresh_health (no arguments), runtime.status (no arguments), diagnostics.status (no arguments), diagnostics.failures (optional limit 1-50), system.graph (no arguments), runtime.refresh_inventory (no arguments), objectives.status (no arguments; bounded objective/phase/task ledger summary only). Requires the owner to enable Allow ChatGPT engineering control inside Friday. Does not expose shell, arbitrary files, credentials, unrelated Android apps or generic device control. Mutating memory operations are audited by Friday.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input engineeringCommandInput) (*mcp.CallToolResult, map[string]string, error) {
 		commandID, err := queueEngineeringCommand(engineeringCommandsRoot, input, sourceRevision, time.Now())
 		if err != nil { return nil, nil, err }
@@ -912,10 +913,55 @@ func engineeringCommandIsPending(root, commandID string) bool {
 		regexp.MustCompile("^[0-9a-f]{64}$").MatchString(request.IdentitySHA256)
 }
 
+// normalizeEngineeringCommandValue constrains command arguments to a portable
+// JSON subset whose values serialize identically in Go and Android.
+func normalizeEngineeringCommandValue(value any) (any, error) {
+	switch v := value.(type) {
+	case nil, bool, string:
+		return v, nil
+	case int:
+		if int64(v) > 9007199254740991 || int64(v) < -9007199254740991 { return nil, errors.New("command number exceeds safe integer range") }
+		return int64(v), nil
+	case int32:
+		return int64(v), nil
+	case int64:
+		if v > 9007199254740991 || v < -9007199254740991 { return nil, errors.New("command number exceeds safe integer range") }
+		return v, nil
+	case float64:
+		if math.IsNaN(v) || math.IsInf(v, 0) || math.Trunc(v) != v || math.Abs(v) > 9007199254740991 { return nil, errors.New("command numbers must be safe integers") }
+		if v == 0 { return int64(0), nil }
+		return int64(v), nil
+	case json.Number:
+		i, err := strconv.ParseInt(string(v), 10, 64)
+		if err != nil || i > 9007199254740991 || i < -9007199254740991 { return nil, errors.New("command numbers must be safe integers") }
+		return i, nil
+	case []any:
+		out := make([]any, len(v))
+		for i, item := range v { normalized, err := normalizeEngineeringCommandValue(item); if err != nil { return nil, err }; out[i] = normalized }
+		return out, nil
+	case map[string]any:
+		out := make(map[string]any, len(v))
+		for key, item := range v { for _, r := range key { if r > 0x7f { return nil, errors.New("command object keys must be ASCII") } }; normalized, err := normalizeEngineeringCommandValue(item); if err != nil { return nil, err }; out[key] = normalized }
+		return out, nil
+	default:
+		return nil, errors.New("command argument type is not supported")
+	}
+}
+
+func normalizeEngineeringCommandArguments(arguments map[string]any) (map[string]any, error) {
+	normalized, err := normalizeEngineeringCommandValue(arguments)
+	if err != nil { return nil, err }
+	result, ok := normalized.(map[string]any)
+	if !ok { return nil, errors.New("command arguments must be an object") }
+	return result, nil
+}
 func queueEngineeringCommand(root string, input engineeringCommandInput, sourceRevision string, now time.Time) (string, error) {
-	allowed := map[string]bool{"memory.query": true, "memory.history": true, "memory.add_fact": true, "tasks.list": true, "models.status": true, "models.set_active_provider": true, "models.load_model": true, "models.unload_model": true, "models.refresh_health": true, "runtime.status": true, "diagnostics.status": true, "diagnostics.failures": true, "system.graph": true, "runtime.refresh_inventory": true}
+	allowed := map[string]bool{"memory.query": true, "memory.history": true, "memory.add_fact": true, "tasks.list": true, "models.status": true, "models.set_active_provider": true, "models.load_model": true, "models.unload_model": true, "models.refresh_health": true, "runtime.status": true, "diagnostics.status": true, "diagnostics.failures": true, "system.graph": true, "runtime.refresh_inventory": true, "objectives.status": true}
 	if !allowed[input.Operation] { return "", errors.New("engineering operation is not allowlisted") }
 	if input.Arguments == nil { input.Arguments = map[string]any{} }
+	var normalizeErr error
+	input.Arguments, normalizeErr = normalizeEngineeringCommandArguments(input.Arguments)
+	if normalizeErr != nil { return "", errors.New("engineering command arguments are invalid") }
 	if !regexp.MustCompile("^[A-Za-z0-9._:-]{8,128}$").MatchString(input.IdempotencyKey) {
 		return "", errors.New("engineering command idempotency key is invalid")
 	}

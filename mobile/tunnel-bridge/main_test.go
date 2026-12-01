@@ -815,3 +815,50 @@ func TestEngineeringCommandPendingRecognizesOnlyBoundedPrivateRequest(t *testing
 		t.Fatal("missing command was incorrectly recognized as pending")
 	}
 }
+
+
+func TestNormalizeEngineeringCommandArgumentsPortableSubset(t *testing.T) {
+	input := map[string]any{
+		"limit": float64(10),
+		"nested": map[string]any{"enabled": true, "nullable": nil, "items": []any{"a/b", "line\u2028separator"}},
+	}
+	got, err := normalizeEngineeringCommandArguments(input)
+	if err != nil { t.Fatalf("valid portable arguments rejected: %v", err) }
+	if got["limit"] != int64(10) { t.Fatalf("integer was not normalized: %#v", got["limit"]) }
+	encoded, err := json.Marshal(got)
+	if err != nil { t.Fatal(err) }
+	if !strings.Contains(string(encoded), "a/b") { t.Fatalf("slash should remain unescaped: %s", encoded) }
+}
+
+func TestNormalizeEngineeringCommandArgumentsRejectsAmbiguousValues(t *testing.T) {
+	cases := []struct { name string; value any }{
+		{name: "fraction", value: float64(1.25)},
+		{name: "unsafe integer", value: float64(9007199254740992)},
+		{name: "unicode object key", value: map[string]any{"😀": "value"}},
+		{name: "unsupported type", value: make(chan int)},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := normalizeEngineeringCommandArguments(map[string]any{"arg": tc.value})
+			if err == nil { t.Fatal("ambiguous or unsupported value should be rejected") }
+		})
+	}
+}
+
+
+func TestQueueEngineeringCommandAllowsReadOnlyObjectiveStatus(t *testing.T) {
+	root := t.TempDir()
+	revision := "0123456789abcdef0123456789abcdef01234567"
+	input := engineeringCommandInput{
+		Operation: "objectives.status",
+		Arguments: map[string]any{},
+		IdempotencyKey: "chatgpt-objectives-status-0001",
+	}
+	commandID, err := queueEngineeringCommand(root, input, revision, time.Now())
+	if err != nil {
+		t.Fatalf("read-only objective status should be allowlisted: %v", err)
+	}
+	if !engineeringCommandIsPending(root, commandID) {
+		t.Fatal("objective status command was not persisted in the bounded queue")
+	}
+}
