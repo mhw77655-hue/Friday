@@ -21,6 +21,8 @@ class CloudRouterModelProviderTest {
     ) : CloudProvider {
         var calls = 0
         var lastPrompt: String? = null
+        var streamed = false
+        override val supportsStreaming: Boolean get() = streamed
 
         override fun generate(prompt: String): CloudResult {
             calls++
@@ -87,6 +89,62 @@ class CloudRouterModelProviderTest {
         assertTrue(events[0] is StreamEvent.Token)
         assertTrue(events[1] is StreamEvent.Done)
         assertEquals("streamed as one complete chunk", (events[0] as StreamEvent.Token).content)
+    }
+
+    @Test
+    fun `real provider deltas arrive before stream completion`() = runBlocking {
+        val provider = object : CloudProvider {
+            override val id = "streaming-cloud"
+            override val supportsStreaming = true
+            override fun generate(prompt: String) =
+                CloudResult.Success("complete", id, model = "stream-model")
+            override fun generateStreaming(prompt: String, onDelta: (String) -> Unit): CloudResult {
+                onDelta("Friday ")
+                onDelta("is here.")
+                return CloudResult.Success("Friday is here.", id, model = "stream-model")
+            }
+        }
+        val adapter = CloudRouterModelProvider(CloudModelRouter(listOf(provider)))
+        val events = adapter.stream(
+            GenerateRequest(messages = listOf(Message(MessageRole.USER, "hello")))
+        ).toList()
+
+        assertEquals(3, events.size)
+        assertEquals("Friday ", (events[0] as StreamEvent.Token).content)
+        assertEquals("Friday ", (events[0] as StreamEvent.Token).accumulated)
+        assertEquals("is here.", (events[1] as StreamEvent.Token).content)
+        assertEquals("Friday is here.", (events[1] as StreamEvent.Token).accumulated)
+        assertTrue(events[2] is StreamEvent.Done)
+        assertTrue(adapter.modelInfo().supportsStreaming)
+    }
+
+    @Test
+    fun `partial provider failure does not splice a fallback answer`() = runBlocking {
+        var fallbackCalls = 0
+        val primary = object : CloudProvider {
+            override val id = "primary"
+            override val supportsStreaming = true
+            override fun generate(prompt: String) = CloudResult.Failure(id, "offline", false)
+            override fun generateStreaming(prompt: String, onDelta: (String) -> Unit): CloudResult {
+                onDelta("partial")
+                return CloudResult.Failure(id, "connection lost", false)
+            }
+        }
+        val fallback = object : CloudProvider {
+            override val id = "fallback"
+            override fun generate(prompt: String): CloudResult {
+                fallbackCalls++
+                return CloudResult.Success("different answer", id)
+            }
+        }
+        val router = CloudModelRouter(listOf(primary, fallback))
+        val deltas = mutableListOf<String>()
+        val result = router.submitStreaming(CloudReasoningRequest("hello"), deltas::add)
+
+        assertFalse(result.succeeded)
+        assertEquals(listOf("partial"), deltas)
+        assertEquals(0, fallbackCalls)
+        assertFalse(result.failures.last().fallbackAllowed)
     }
 
     @Test
