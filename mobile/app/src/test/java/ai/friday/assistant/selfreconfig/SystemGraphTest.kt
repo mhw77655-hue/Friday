@@ -497,7 +497,7 @@ class SystemGraphTest {
             "the law node carries its construction-site ground truth",
             node.description.contains("TurnPathAssembly.assemble") &&
                 node.description.contains("durable identity/change_log.jsonl") &&
-                node.description.contains("PersonaTuner receives that same instance")
+                node.description.contains("PersonaTuner and PersonRelationshipModel receive that same instance")
         )
     }
 
