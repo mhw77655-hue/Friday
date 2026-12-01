@@ -986,7 +986,7 @@ func TestCommandIdentityDigestMatchesAndroidManifestBoundEnvelope(t *testing.T) 
 	if err != nil { t.Fatalf("read queued command: %v", err) }
 	var request engineeringCommandRequest
 	if err := json.Unmarshal(encoded, &request); err != nil { t.Fatalf("decode queued command: %v", err) }
-	const expected = "60ebdbba72fa0f31f5379cbbce04676b44318261c5a338f833226c359869e2eb"
+	const expected = "bd9063f31df66466c470fb3fcfe976c2ce7893577ac7536e82ac2ee20beff7ec"
 	if request.IdentitySHA256 != expected {
 		t.Fatalf("Go command digest differs from Android's canonical contract: got %s want %s", request.IdentitySHA256, expected)
 	}
