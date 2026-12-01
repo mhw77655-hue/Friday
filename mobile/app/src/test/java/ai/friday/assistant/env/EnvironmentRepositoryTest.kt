@@ -93,6 +93,6 @@ class EnvironmentRepositoryTest {
         val r = repo(tempDir())
         r.saveProfiles(emptyList())
         val profiles = r.loadProfiles()
-        assertEquals(9, profiles.size)
+        assertEquals(10, profiles.size)
     }
 }
