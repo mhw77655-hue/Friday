@@ -208,7 +208,9 @@ class ModelManager(
             ModelProviderType.LLAMA_CPP -> llamaCppAdapter.configure(defaultModelSource(type), config)
             ModelProviderType.OLLAMA -> ollamaAdapter.configure(defaultModelSource(type), config)
             ModelProviderType.REMOTE_FRIDAY -> remoteFridayAdapter.configure(defaultModelSource(type), config)
-            ModelProviderType.CLOUD -> if (cloudAdapter == null) return Result.failure(IllegalArgumentException("No cloud provider is configured"))
+            ModelProviderType.CLOUD -> {
+                if (cloudAdapter == null) return Result.failure(IllegalArgumentException("No cloud provider is configured"))
+            }
             else -> return Result.failure(IllegalArgumentException("Provider $type is not configurable"))
         }
         Result.success(Unit)
