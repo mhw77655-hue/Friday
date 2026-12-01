@@ -439,7 +439,7 @@ internal object FridayEngineeringCommandBridge {
         }
     }
 
-    private fun canonicalJson(value: Any?): String = when (value) {
+    internal fun canonicalJson(value: Any?): String = when (value) {
         null, JSONObject.NULL -> "null"
         is JSONObject -> value.keys().asSequence().toList().sorted().joinToString(
             prefix = "{", postfix = "}", separator = ","
