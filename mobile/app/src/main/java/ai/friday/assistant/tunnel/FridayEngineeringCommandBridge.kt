@@ -70,6 +70,45 @@ internal object FridayEngineeringCommandBridge {
                     ?.takeIf { it.matches(Regex("^[a-z][a-z0-9_.]{1,63}$")) } ?: "unknown"
                 val manifestHash = envelope?.optString("manifest_hash")
                     ?.takeIf { it.matches(Regex("^[0-9a-f]{64}$")) } ?: CAPABILITY_MANIFEST_HASH
+                val identity = envelope?.optString("identity_sha256")
+                    ?.takeIf { it.matches(Regex("^[0-9a-f]{64}$")) } ?: sha256Hex(bytes)
+                // A process may die after a side effect but before its response is
+                // committed. Never replay an uncertain command: recover from the
+                // ledger and surface uncertainty instead of duplicating the action.
+                val priorState = runCatching { readEngineeringCommandState(context, commandId) }
+                    .getOrElse { return@forEach } // Corrupt/unavailable ledger: fail closed and retain the request.
+                if (priorState != null) {
+                    val startedEvent = priorState.getJSONObject("started")
+                    val finishedEvent = priorState.optJSONObject("finished")
+                    val recoveredOutcome = if (finishedEvent == null) {
+                        val finishRecorded = runCatching {
+                            appendEngineeringEvent(
+                                context, "COMMAND_FINISHED", commandId,
+                                startedEvent.optString("operation"), "failed",
+                                "command_outcome_unknown_after_interruption",
+                                startedEvent.optString("source_revision"),
+                                startedEvent.optString("manifest_hash")
+                            )
+                        }.isSuccess
+                        if (finishRecorded) Triple("failed", "command_outcome_unknown_after_interruption", null)
+                        else Triple("failed", "event_ledger_finish_unavailable", null)
+                    } else if (finishedEvent.optString("status") == "completed") {
+                        Triple("failed", "command_result_lost_after_restart", null)
+                    } else {
+                        Triple(
+                            "failed",
+                            finishedEvent.optString("failure_code").takeIf { it.matches(Regex("^[a-z][a-z0-9_]{1,63}$")) }
+                                ?: "previous_attempt_failed",
+                            null
+                        )
+                    }
+                    writeResponse(
+                        completed, commandId, identity,
+                        recoveredOutcome.first, recoveredOutcome.second, recoveredOutcome.third
+                    )
+                    requestFile.delete()
+                    return@forEach
+                }
                 val started = runCatching {
                     appendEngineeringEvent(context, "COMMAND_STARTED", commandId, operation,
                         "STARTED", null, BuildConfig.SOURCE_REVISION, manifestHash)
@@ -96,8 +135,6 @@ internal object FridayEngineeringCommandBridge {
                     if (finishRecorded) outcome else
                         Triple("failed", "event_ledger_finish_unavailable", outcome.third)
                 } else outcome
-                val identity = envelope?.optString("identity_sha256")
-                    ?.takeIf { it.matches(Regex("^[0-9a-f]{64}$")) } ?: sha256Hex(bytes)
                 writeResponse(completed, commandId, identity, finalOutcome.first, finalOutcome.second, finalOutcome.third)
                 requestFile.delete()
             }
@@ -669,6 +706,13 @@ internal object FridayEngineeringCommandBridge {
         val output = atomic.startWrite()
         try { output.write(bytes); atomic.finishWrite(output) }
         catch (failure: Throwable) { atomic.failWrite(output); throw failure }
+    }
+
+    private fun readEngineeringCommandState(context: Context, commandId: String): JSONObject? {
+        val root = File(context.filesDir, "friday-tunnel")
+        ensureDirectory(root)
+        return FridayEngineeringEventLedger(File(root, "engineering-ledger.jsonl"))
+            .commandState(commandId)
     }
 
     private fun appendEngineeringEvent(
