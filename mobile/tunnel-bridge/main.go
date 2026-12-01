@@ -186,6 +186,25 @@ func capabilityDescriptors() []capabilityDescriptor {
 	}
 }
 
+func buildBridgeHealthFields(sourceRevision string) (map[string]string, error) {
+	manifest, hash, err := buildCapabilityManifest(sourceRevision)
+	if err != nil { return nil, err }
+	encoded, err := json.Marshal(manifest)
+	if err != nil { return nil, errors.New("Friday capability manifest could not be encoded") }
+	return map[string]string{
+		"bridge_status": "ready",
+		"mcp_server_status": "ready",
+		"tunnel_transport_status": "connected",
+		"source_revision": sourceRevision,
+		"manifest_version": "1",
+		"manifest_hash": hash,
+		"capability_count": fmt.Sprintf("%d", len(capabilityDescriptors())),
+		"manifest_json": string(encoded),
+		"invoke_transport": "friday_submit_task with task_key=engineering-command-v1; goal=operation ID; instructions=JSON arguments; acceptance_criteria=[]",
+		"observe_transport": "friday_task_status with the same task_id; result_json contains the typed operation result",
+	}, nil
+}
+
 func currentCapabilityManifestHash() string {
 	core := capabilityManifestCore{Schema: "friday-capability-manifest-v1", ManifestVersion: 1, Capabilities: capabilityDescriptors()}
 	encoded, err := json.Marshal(core)
@@ -757,17 +776,15 @@ func runTunnel(
 	}, nil)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "friday_bridge_health",
-		Description: "Verify that Friday's Android-hosted MCP bridge is connected. Returns only bridge readiness and the packaged app source revision.",
+		Description: "Verify the Android-hosted bridge and describe its installed typed capability contract. Also documents the frozen connector compatibility routes: friday_submit_task invokes typed operations and friday_task_status observes their results.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, _ map[string]any) (*mcp.CallToolResult, map[string]string, error) {
-		text := fmt.Sprintf("Friday Android MCP bridge ready; source_revision=%s", sourceRevision)
+		fields, err := buildBridgeHealthFields(sourceRevision)
+		if err != nil { return nil, nil, err }
+		text := fmt.Sprintf("Friday Android MCP bridge ready; source_revision=%s; manifest_hash=%s; capabilities=%s",
+			sourceRevision, fields["manifest_hash"], fields["capability_count"])
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{&mcp.TextContent{Text: text}},
-		}, map[string]string{
-			"bridge_status": "ready",
-			"mcp_server_status": "ready",
-			"tunnel_transport_status": "connected",
-			"source_revision": sourceRevision,
-		}, nil
+		}, fields, nil
 	})
 
 	mcp.AddTool(server, &mcp.Tool{
