@@ -18,6 +18,8 @@ import java.util.concurrent.TimeUnit
  * public Responses API. It only receives explicitly shareable PUBLIC digests,
  * sends store=false/stream=true, and never falls back to a paid API key.
  */
+data class ChatGPTPlanConversationResult(val model: String, val text: String)
+
 class ChatGPTPlanSeat(
     context: Context,
     private val tokenProvider: ChatGPTPlanTokenProvider = ChatGPTPlanAuth(context),
@@ -107,6 +109,84 @@ class ChatGPTPlanSeat(
             if (failure != null) error(failure!!)
             if (!completed || output.isBlank()) error("ChatGPT did not complete a non-empty test response.")
             "ChatGPT plan inference verified · ${model.second} · ${output.toString().trim().take(120)}"
+        }
+    }
+
+    /**
+     * Foreground, owner-initiated Friday conversation using the already
+     * authorized ChatGPT plan. This is deliberately separate from [speak]:
+     * it does not use the background-consent path, and it never shares the
+     * conversation with background Builder automation. The request is
+     * non-persistent (store=false) and returns only after response.completed.
+     */
+    suspend fun respondToFridayConversation(
+        systemPrompt: String,
+        prompt: String
+    ): ChatGPTPlanConversationResult = withContext(Dispatchers.IO) {
+        require(systemPrompt.isNotBlank() && systemPrompt.length <= 8_000)
+        require(prompt.isNotBlank() && prompt.length <= MAX_CONVERSATION_PROMPT_CHARS)
+
+        val token = tokenProvider.validAccessToken()
+            ?: throw IOException("ChatGPT plan usage is not authorized; reconnect ChatGPT and enable plan use.")
+        val models = loadModels(token)
+        if (models.isEmpty()) throw IOException("The authorized ChatGPT account returned no available models.")
+        val selected = credentials.read()?.modelSlug
+        val model = models.firstOrNull { it.first == selected } ?: models.first()
+        if (model.first != selected) credentials.updateModel(model.first)
+
+        val payload = JSONObject()
+            .put("model", model.first)
+            .put("input", JSONArray()
+                .put(JSONObject().put("role", "developer").put("content", systemPrompt))
+                .put(JSONObject().put("role", "user").put("content", prompt)))
+            .put("store", false)
+            .put("stream", true)
+        val request = Request.Builder()
+            .url("$apiBaseUrl/responses")
+            .header("Authorization", "Bearer $token")
+            .header("Content-Type", "application/json")
+            .header("Accept", "text/event-stream")
+            .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
+            .build()
+
+        http.newCall(request).execute().use { response ->
+            if (response.code == 401) throw IOException("ChatGPT plan authorization was rejected; reconnect ChatGPT.")
+            if (response.code == 429) throw IOException("ChatGPT plan usage is rate-limited; no paid fallback is permitted.")
+            if (!response.isSuccessful) throw IOException("ChatGPT Responses API returned HTTP ${response.code}.")
+            val source = response.body?.source()
+                ?: throw IOException("ChatGPT returned an empty response stream.")
+            val output = StringBuilder()
+            var completed = false
+            var failure: String? = null
+            while (!source.exhausted()) {
+                val line = source.readUtf8Line() ?: break
+                if (!line.startsWith("data:")) continue
+                val data = line.removePrefix("data:").trim()
+                if (data.isBlank() || data == "[DONE]") continue
+                val event = runCatching { JSONObject(data) }.getOrNull() ?: continue
+                when (event.optString("type")) {
+                    "response.output_text.delta" -> output.append(event.optString("delta"))
+                    "response.failed" -> {
+                        failure = event.optJSONObject("response")?.optJSONObject("error")?.optString("message")
+                            ?: event.optJSONObject("error")?.optString("message")
+                            ?: "ChatGPT reported a failed response."
+                        break
+                    }
+                    "response.incomplete" -> {
+                        failure = "ChatGPT returned an incomplete response."
+                        break
+                    }
+                    "response.completed" -> {
+                        completed = true
+                        break
+                    }
+                }
+            }
+            if (failure != null) throw IOException("ChatGPT plan response failed: $failure")
+            if (!completed) throw IOException("ChatGPT stream ended without response.completed; partial output was discarded.")
+            val text = output.toString().trim()
+            if (text.isBlank()) throw IOException("ChatGPT completed without a non-empty response.")
+            ChatGPTPlanConversationResult(model = model.first, text = text)
         }
     }
 
@@ -319,6 +399,7 @@ class ChatGPTPlanSeat(
         private const val MAX_DELTA_CHARS = 3_000
         private const val MAX_REPLY_CHARS = 1_600
         private const val MODEL_CACHE_MS = 15 * 60 * 1000L
+        private const val MAX_CONVERSATION_PROMPT_CHARS = 24_000
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
     }
 }
