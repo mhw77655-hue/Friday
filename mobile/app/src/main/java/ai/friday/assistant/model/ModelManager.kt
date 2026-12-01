@@ -753,7 +753,11 @@ class ModelManager(
         attempt: Int,
         pinnedHandle: PinnedHandle? = null
     ) {
-        val providerLabel = if (_activeProvider.value.providerType == ModelProviderType.CLOUD) "cloud" else "local"
+        val providerLabel = if (pinnedHandle == null && _activeProvider.value.providerType == ModelProviderType.CLOUD) "cloud" else "local"
+        // The cloud router owns provider failover and consent-aware routing.
+        // Retrying here could repeat a subscription-limited request or silently
+        // incur another provider's cost. Local runtime retains bounded retries.
+        val maxRetries = if (providerLabel == "cloud") 0 else MAX_RETRIES
         _status.value =
             if (attempt == 0) "sending ($providerLabel)" else "retrying $providerLabel (attempt ${attempt + 1})"
         try {
@@ -777,7 +781,7 @@ class ModelManager(
                 _status.value = "ok ($providerLabel)"
                 _lastReply.value = content
             } else {
-                if (attempt < MAX_RETRIES) {
+                if (attempt < maxRetries) {
                     delay(RETRY_DELAYS_MS.getOrElse(attempt) { RETRY_DELAYS_MS.last() })
                     attemptSend(message, attempt + 1, pinnedHandle)
                 } else {
