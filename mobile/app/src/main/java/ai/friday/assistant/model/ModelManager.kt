@@ -482,6 +482,16 @@ class ModelManager(
         synchronized(lifecycleLock) { cachedByTier.containsKey(tier) }
 
     /**
+     * Whether the cached tier is still backed by a live, usable model in the
+     * backend. A process-isolated backend can lose its service and invalidate
+     * handles without the manager's cache being synchronously notified.
+     */
+    fun isTierAvailable(tier: ModelTier): Boolean {
+        val handle = synchronized(lifecycleLock) { cachedByTier[tier] } ?: return false
+        return modelBackend.isAvailable(handle)
+    }
+
+    /**
      * Release an organ: stamp [role]'s tier as last-used *now*, starting its
      * cooldown. The cooldown sweep automatically unloads the tier's model once
      * [cooldownMs] pass with no new [request]. The resident tier is never
