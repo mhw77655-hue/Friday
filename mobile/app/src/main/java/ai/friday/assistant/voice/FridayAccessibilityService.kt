@@ -92,7 +92,7 @@ class FridayAccessibilityService : AccessibilityService() {
                 val rawDescription = if (password) "" else node.contentDescription?.toString().orEmpty()
                 val labelCandidate = rawDescription.ifBlank { rawText }
                 val label = if (clickable &&
-                    ai.friday.assistant.tunnel.FridayEngineeringUiOperator.isSafeControlLabel(labelCandidate, resourceId)
+                    ai.friday.assistant.tunnel.FridayEngineeringUiPolicy.isSafeControlLabel(labelCandidate, resourceId)
                 ) labelCandidate.trim().replace(Regex("\\s+"), " ").take(64) else null
                 if (editable && focused) {
                     focusedEditableCount++
