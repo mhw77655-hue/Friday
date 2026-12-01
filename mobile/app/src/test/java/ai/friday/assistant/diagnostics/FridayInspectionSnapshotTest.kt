@@ -129,4 +129,82 @@ class FridayInspectionSnapshotTest {
         assertEquals(0, empty.second)
     }
 
+    @Test
+    fun mapsActualVoiceSupervisorStatesToClosedStatuses() {
+        assertEquals("ready", FridayInspectionSnapshotProvider.voiceRuntimeStatus("BOUND", "READY"))
+        assertEquals("ready", FridayInspectionSnapshotProvider.voiceRuntimeStatus("BOUND", "BUSY"))
+        assertEquals("starting", FridayInspectionSnapshotProvider.voiceRuntimeStatus("BINDING", "STARTING"))
+        assertEquals("starting", FridayInspectionSnapshotProvider.voiceRuntimeStatus("REBINDING", "RESTARTING"))
+        assertEquals("degraded", FridayInspectionSnapshotProvider.voiceRuntimeStatus("BOUND", "DEGRADED"))
+        assertEquals("unavailable", FridayInspectionSnapshotProvider.voiceRuntimeStatus("DISABLED", "FAILED"))
+        assertEquals("idle", FridayInspectionSnapshotProvider.voiceRuntimeStatus("OFFLINE", "CREATED"))
+        assertEquals("unknown", FridayInspectionSnapshotProvider.voiceRuntimeStatus(null, null))
+    }
+
+    @Test
+    fun mapsSpeechRecognizerAvailabilityWithoutExportingRawPlatformDetails() {
+        assertEquals("ready", FridayInspectionSnapshotProvider.speechRecognitionStatus(true))
+        assertEquals("unavailable", FridayInspectionSnapshotProvider.speechRecognitionStatus(false))
+        assertEquals("unknown", FridayInspectionSnapshotProvider.speechRecognitionStatus(null))
+    }
+
+    @Test
+    fun voiceLifecycleProjectionIsClosedAndClampsOperationalCounters() {
+        val json = FridayInspectionSnapshot(
+            capturedAtEpochMs = 1L,
+            deviceCaptureAtEpochMs = 1L,
+            sourceRevision = "a".repeat(40),
+            appVersionName = "1.0",
+            appVersionCode = 1L,
+            androidApi = 34,
+            network = "ready",
+            battery = "ready",
+            shizuku = "ready",
+            microphonePermission = "ready",
+            speechRecognition = "ready",
+            voiceRuntime = "ready",
+            modelRuntime = "unavailable",
+            availableMemoryBytes = 1L,
+            availableStorageBytes = 1L,
+            eventCount = 0,
+            failureCount = 0,
+            voiceHostState = "BOUND",
+            voiceState = "READY",
+            voiceRestartCount = -4,
+            voicePingLatencyMs = -20L
+        ).toJson()
+
+        assertEquals("BOUND", json.getString("voice_host_state"))
+        assertEquals("READY", json.getString("voice_state"))
+        assertEquals(0, json.getInt("voice_restart_count"))
+        assertEquals(0L, json.getLong("voice_ping_latency_ms"))
+
+        val untrusted = FridayInspectionSnapshot(
+            capturedAtEpochMs = 1L,
+            deviceCaptureAtEpochMs = 1L,
+            sourceRevision = "a".repeat(40),
+            appVersionName = "1.0",
+            appVersionCode = 1L,
+            androidApi = 34,
+            network = "ready",
+            battery = "ready",
+            shizuku = "ready",
+            microphonePermission = "ready",
+            speechRecognition = "unknown",
+            voiceRuntime = "unknown",
+            modelRuntime = "unknown",
+            availableMemoryBytes = 1L,
+            availableStorageBytes = 1L,
+            eventCount = 0,
+            failureCount = 0,
+            voiceHostState = "Bearer secret",
+            voiceState = "private transcript",
+            voiceRestartCount = 0
+        ).toJson()
+        assertEquals("UNKNOWN", untrusted.getString("voice_host_state"))
+        assertEquals("UNKNOWN", untrusted.getString("voice_state"))
+        assertFalse(untrusted.toString().contains("Bearer secret"))
+        assertFalse(untrusted.toString().contains("private transcript"))
+    }
+
 }
