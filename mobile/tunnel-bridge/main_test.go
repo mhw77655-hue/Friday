@@ -844,3 +844,21 @@ func TestNormalizeEngineeringCommandArgumentsRejectsAmbiguousValues(t *testing.T
 		})
 	}
 }
+
+
+func TestQueueEngineeringCommandAllowsReadOnlyObjectiveStatus(t *testing.T) {
+	root := t.TempDir()
+	revision := "0123456789abcdef0123456789abcdef01234567"
+	input := engineeringCommandInput{
+		Operation: "objectives.status",
+		Arguments: map[string]any{},
+		IdempotencyKey: "chatgpt-objectives-status-0001",
+	}
+	commandID, err := queueEngineeringCommand(root, input, revision, time.Now())
+	if err != nil {
+		t.Fatalf("read-only objective status should be allowlisted: %v", err)
+	}
+	if !engineeringCommandIsPending(root, commandID) {
+		t.Fatal("objective status command was not persisted in the bounded queue")
+	}
+}
