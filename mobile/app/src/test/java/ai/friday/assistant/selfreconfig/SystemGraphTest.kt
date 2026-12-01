@@ -398,7 +398,7 @@ class SystemGraphTest {
         // placeholder.
         val node = realOrgans.node("cognition.workspace")
         assertNotNull("cognition.workspace node must exist", node)
-        assertEquals("ai.friday.assistant.cognition.workspace.InMemoryWorkspace", node!!.qualifiedClassName)
+        assertEquals("ai.friday.assistant.cognition.workspace.FileIdentityEvidenceWorkspace", node!!.qualifiedClassName)
         assertEquals(SystemGraph.OrganType.COGNITIVE, node.organType)
         assertTrue(
             "the workspace must be a REAL organ, not PLANNED",
@@ -495,8 +495,9 @@ class SystemGraphTest {
         // a claim of "wired" can be checked against the real file.
         assertTrue(
             "the law node carries its construction-site ground truth",
-            node.description.contains("FridayEngine.kt:392") &&
-                node.description.contains("desktop tests exercise the same contract with test doubles")
+            node.description.contains("TurnPathAssembly.assemble") &&
+                node.description.contains("durable identity/change_log.jsonl") &&
+                node.description.contains("PersonaTuner and PersonRelationshipModel receive that same instance")
         )
     }
 

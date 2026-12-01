@@ -1,8 +1,12 @@
 package ai.friday.assistant.social
 
+import ai.friday.assistant.cognition.workspace.Claim
+import ai.friday.assistant.cognition.workspace.ClaimKind
+import ai.friday.assistant.cognition.workspace.ContinuityLaw
 import ai.friday.assistant.identity.EntityType
 import ai.friday.assistant.identity.WorldModelService
 import ai.friday.assistant.memory.MemoryGraphStore
+import java.util.UUID
 
 /**
  * PERSON-RELATIONSHIP-MODEL-AND-CONFIDENTIALITY-FIREWALL: the real per-person
@@ -28,7 +32,9 @@ import ai.friday.assistant.memory.MemoryGraphStore
  */
 class PersonRelationshipModel(
     private val graphStore: MemoryGraphStore,
-    private val worldModel: WorldModelService
+    private val worldModel: WorldModelService,
+    private val continuityLaw: ContinuityLaw? = null,
+    private val nowMs: () -> Long = System::currentTimeMillis
 ) {
 
     fun registerPerson(person: String, source: String = "social-relational") {
@@ -77,13 +83,37 @@ class PersonRelationshipModel(
         )
     }
 
-    fun setTrust(person: String, tier: TrustTier, source: String = "social-relational") {
+    /**
+     * Propose a durable per-person trust-tier change. In the production
+     * composition this must pass the shared continuity law; a rejected
+     * proposal remains evidence but never replaces the currently accepted tier.
+     *
+     * @return true only when the value was written (or the legacy ungated
+     *         constructor was deliberately used by an isolated test fixture).
+     */
+    fun setTrust(person: String, tier: TrustTier, source: String = "social-relational"): Boolean {
+        val target = "relationship:$person:trust"
+        continuityLaw?.let { law ->
+            val decision = law.propose(
+                Claim(
+                    id = "trust-${UUID.randomUUID()}",
+                    kind = ClaimKind.TRUST_TIER,
+                    payload = tier.name,
+                    confidence = 0.6,
+                    sourceOrgan = "social.personRelationshipModel",
+                    createdAt = nowMs(),
+                    target = target
+                )
+            )
+            if (!decision.accepted) return false
+        }
         graphStore.addFact(
             subject = WorldModelService.USER_NODE_NAME,
-            predicate = "relationship:$person:trust",
+            predicate = target,
             `object` = tier.name,
             source = source
         )
+        return true
     }
 
     fun setTrajectory(person: String, stage: RelationshipStage, source: String = "social-relational") {
@@ -107,10 +137,12 @@ class PersonRelationshipModel(
     /** Re-read the durable relationship state from the real graph store. */
     fun relationshipState(person: String): RelationshipState {
         val facts = worldModel.getFactsAbout(WorldModelService.USER_NODE_NAME)
+        val trustTarget = "relationship:$person:trust"
+        val acceptedTrust = continuityLaw?.valueOf(trustTarget)
+            ?: facts.firstOrNull { it.predicate == trustTarget }?.`object`
         return RelationshipState(
             person = person,
-            trustTier = facts.firstOrNull { it.predicate == "relationship:$person:trust" }
-                ?.`object`?.let { TrustTier.fromName(it) } ?: TrustTier.STRANGER,
+            trustTier = acceptedTrust?.let { TrustTier.fromName(it) } ?: TrustTier.STRANGER,
             emotionalBaseline = facts.firstOrNull { it.predicate == "relationship:$person:emotionalBaseline" }?.`object`,
             trajectoryStage = facts.firstOrNull { it.predicate == "relationship:$person:trajectory" }
                 ?.`object`?.let { RelationshipStage.fromName(it) } ?: RelationshipStage.NEW

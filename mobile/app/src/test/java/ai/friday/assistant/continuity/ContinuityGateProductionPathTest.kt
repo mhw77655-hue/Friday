@@ -152,47 +152,44 @@ class ContinuityGateProductionPathTest {
         }
 
     @Test
-    fun `trust tier differentiation is real for the same input through the gate`(): Unit =
-        runBlocking {
-            val server = JvmCompositionHarness(port = 0, backendOverride = FakeModelBackend())
-            val captured = mutableListOf<String>()
-            val pipeline = recordingPipeline(server, captured)
-            try {
-                server.personRelationshipModel.registerPerson("Alice")
-                server.personRelationshipModel.setTrust(
-                    "Alice",
-                    ai.friday.assistant.social.TrustTier.TRUSTED
-                )
-                server.personRelationshipModel.setTrajectory(
-                    "Alice",
-                    ai.friday.assistant.social.RelationshipStage.ESTABLISHED
-                )
+    fun `trust tier differentiation is real for the same input through the gate`(): Unit = runBlocking {
+        val trustedServer = JvmCompositionHarness(port = 0, backendOverride = FakeModelBackend())
+        val strangerServer = JvmCompositionHarness(port = 0, backendOverride = FakeModelBackend())
+        val trustedCaptured = mutableListOf<String>()
+        val strangerCaptured = mutableListOf<String>()
+        val trustedPipeline = recordingPipeline(trustedServer, trustedCaptured)
+        val strangerPipeline = recordingPipeline(strangerServer, strangerCaptured)
+        try {
+            trustedServer.personRelationshipModel.registerPerson("Alice")
+            strangerServer.personRelationshipModel.registerPerson("Alice")
+            assertFalse(
+                trustedServer.personRelationshipModel.setTrust("Alice", ai.friday.assistant.social.TrustTier.TRUSTED)
+            )
+            assertTrue(
+                trustedServer.personRelationshipModel.setTrust("Alice", ai.friday.assistant.social.TrustTier.TRUSTED)
+            )
+            trustedServer.personRelationshipModel.setTrajectory(
+                "Alice", ai.friday.assistant.social.RelationshipStage.ESTABLISHED
+            )
 
-                pipeline.onUserInput("who is \"Alice\"")
-                val trustedPayload = captured.last()
-                assertTrue(
-                    "a trusted relationship renders its trust tier in the outgoing payload",
-                    trustedPayload.contains("relationship: Alice trust=TRUSTED")
-                )
-                assertTrue(trustedPayload.contains("trajectory=ESTABLISHED"))
+            assertFalse(
+                strangerServer.personRelationshipModel.setTrust("Alice", ai.friday.assistant.social.TrustTier.STRANGER)
+            )
+            assertTrue(
+                strangerServer.personRelationshipModel.setTrust("Alice", ai.friday.assistant.social.TrustTier.STRANGER)
+            )
 
-                server.personRelationshipModel.setTrust(
-                    "Alice",
-                    ai.friday.assistant.social.TrustTier.STRANGER
-                )
-
-                pipeline.onUserInput("who is \"Alice\"")
-                val strangerPayload = captured.last()
-                assertTrue(
-                    "the same input now renders the stranger tier",
-                    strangerPayload.contains("relationship: Alice trust=STRANGER")
-                )
-                assertNotEquals(
-                    "same input, different real output for a different trust tier",
-                    trustedPayload, strangerPayload
-                )
-            } finally {
-                server.stop()
-            }
+            trustedPipeline.onUserInput("who is \"Alice\"")
+            strangerPipeline.onUserInput("who is \"Alice\"")
+            val trustedPayload = trustedCaptured.last()
+            val strangerPayload = strangerCaptured.last()
+            assertTrue(trustedPayload.contains("relationship: Alice trust=TRUSTED"))
+            assertTrue(trustedPayload.contains("trajectory=ESTABLISHED"))
+            assertTrue(strangerPayload.contains("relationship: Alice trust=STRANGER"))
+            assertNotEquals(trustedPayload, strangerPayload)
+        } finally {
+            trustedServer.stop()
+            strangerServer.stop()
         }
+    }
 }

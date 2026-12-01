@@ -8,6 +8,7 @@ import ai.friday.assistant.cloud.CloudModelRouter
 import ai.friday.assistant.cognition.workspace.ContinuityLaw
 import ai.friday.assistant.cognition.workspace.CoreIdentity
 import ai.friday.assistant.cognition.workspace.FileChangeLog
+import ai.friday.assistant.cognition.workspace.FileIdentityEvidenceWorkspace
 import ai.friday.assistant.cognition.workspace.InMemoryWorkspace
 import ai.friday.assistant.cognition.workspace.RecordedTurns
 import ai.friday.assistant.cognition.workspace.ReplayCheck
@@ -209,7 +210,20 @@ class TurnPathAssembly private constructor(
             val capabilityMemoryIndex = CapabilityMemoryIndex(graphStore)
 
             // ── The shared claim store: one instance, handed to every organ ────
-            val workspace = InMemoryWorkspace()
+            val workspace = FileIdentityEvidenceWorkspace(
+                delegate = InMemoryWorkspace(),
+                file = ports.storageDir.resolve("identity/evidence_claims.jsonl")
+            )
+
+            // ── Continuity gate is created before identity writers ────────────
+            // Durable identity-adjacent mutations must receive the same gate
+            // instance that owns the append-only change log and replay checks.
+            val changeLog = FileChangeLog(ports.storageDir.resolve("identity/change_log.jsonl"))
+            val continuityLaw = ContinuityLaw(
+                workspace = workspace,
+                changeLog = changeLog,
+                now = { ports.nowMs() }
+            )
 
             // ── Friday's model-independent seed ─────────────────────────────────
             // This local experience substrate belongs to the app, not to any
@@ -225,7 +239,7 @@ class TurnPathAssembly private constructor(
             // ── Identity: self, user, world, persona ──────────────────────────
             val worldModel = WorldModelService(graphStore, retriever, nowMs = { ports.nowMs() })
             val userProfile = UserProfile(worldModel)
-            val personaTuner = PersonaTuner(worldModel)
+            val personaTuner = PersonaTuner(worldModel, continuityLaw = continuityLaw, nowMs = { ports.nowMs() })
             val stageHistory = PrdStageHistorySource(
                 listOf(ports.storageDir.resolve("ralph/prd.json").absolutePath)
             )
@@ -287,7 +301,7 @@ class TurnPathAssembly private constructor(
             )
 
             // ── Social: per-person relationship, then the confidentiality firewall ──
-            val personRelationshipModel = PersonRelationshipModel(graphStore, worldModel)
+            val personRelationshipModel = PersonRelationshipModel(graphStore, worldModel, continuityLaw = continuityLaw, nowMs = { ports.nowMs() })
             val confidentialityFirewall = ConfidentialityFirewall(graphStore, worldModel)
             val identityContext = IdentityContext(
                 worldModel = worldModel,
@@ -350,18 +364,7 @@ class TurnPathAssembly private constructor(
             val cognitiveAdmissionPolicy = CognitiveAdmissionPolicy()
             val anchorEngine = AnchorEngine(modelManager, cognitiveAdmissionPolicy)
 
-            // ── Continuity: the change gate, and a replay check only if real ───
-            val changeLog = FileChangeLog(ports.storageDir.resolve("identity/change_log.jsonl"))
-            // The SLOW layer's rate limit is an ELAPSED-TIME rule, so it reads the
-            // host's clock. On both production hosts that clock IS
-            // System.currentTimeMillis, so this changes no byte of real behaviour —
-            // what it changes is that the rule can no longer be reasoned about
-            // against a clock the host does not control.
-            val continuityLaw = ContinuityLaw(
-                workspace = workspace,
-                changeLog = changeLog,
-                now = { ports.nowMs() }
-            )
+            // ── Continuity replay: compare only against real recorded turns ────
             // Null, not an empty fixture: a build that packaged no recorded turns
             // has nothing to replay, and a check that passes because it compared
             // nothing is worse than no check at all.

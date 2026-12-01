@@ -92,20 +92,22 @@ object FridayOrganGraph {
                 "claim from cognition.workspace and publishes the assembled union as a CONTEXT_WINDOW claim."
         ))
 
-        // COGNITION-WORKSPACE (Gate 3c): the shared cognitive workspace is a REAL
-        // COGNITIVE organ, not a PLANNED placeholder. InMemoryWorkspace is
-        // constructed at the single Android production composition point (FridayEngine.init)
-        // and handed to both migrated organs:
-        // the estimator publishes each turn's MENTAL_STATE claim into it, and the
-        // context-window assembler reads that claim and publishes the assembled
-        // CONTEXT_WINDOW claim back. In-memory and per-turn by construction — no
-        // storage target and no network hop; supersession/decay, never deletion.
+        // COGNITION-WORKSPACE (Gate 3c): the shared workspace is a REAL
+        // COGNITIVE organ, constructed once in TurnPathAssembly.assemble.
+        // Ordinary per-turn claims remain in-memory; SLOW PERSONA_TRAIT and
+        // TRUST_TIER evidence is appended to identity/evidence_claims.jsonl and
+        // restored on restart before the continuity law evaluates new evidence.
+        // The per-turn estimator/context-window exchange remains local and has
+        // no network hop; supersession/decay never deletes retained claims.
         g.registerNode(SystemGraph.SystemNode(
             id = "cognition.workspace",
-            name = "InMemoryWorkspace",
+            name = "FileIdentityEvidenceWorkspace",
             organType = SystemGraph.OrganType.COGNITIVE,
-            qualifiedClassName = "ai.friday.assistant.cognition.workspace.InMemoryWorkspace",
-            description = "COGNITION-WORKSPACE (Gate 3c): the ONE place per-turn organs publish what they " +
+            qualifiedClassName = "ai.friday.assistant.cognition.workspace.FileIdentityEvidenceWorkspace",
+            description = "COGNITION-WORKSPACE (Gate 3c): the shared workspace publishes typed claims. " +
+                "The FileIdentityEvidenceWorkspace persists only SLOW PERSONA_TRAIT and TRUST_TIER evidence " +
+                "to identity/evidence_claims.jsonl and restores it after restart; ordinary per-turn claims " +
+                "remain in the in-memory delegate. The ONE place per-turn organs publish what they " +
                 "know, addressed by ClaimKind instead of by naming the organ. Claim(id, kind, payload, " +
                 "confidence 0..1, sourceOrgan, personId?, decayRate, createdAt, supersedes?) plus a required " +
                 "baseline and a set-once wasCorrect outcome on every PREDICTION kind, so no prediction can " +
@@ -116,18 +118,18 @@ object FridayOrganGraph {
 
         // CONTINUITY-LAW (Gate 3c): the gate every change to identity-adjacent
         // state passes through, and the ONE place a ChangeLayer is enforced. REAL
-        // COGNITIVE organ: constructed at the Android production composition point
-        // (FridayEngine.init) over the shared
-        // workspace and a real durable FileChangeLog. FAST self-model state is
+        // COGNITIVE organ: constructed once in TurnPathAssembly.assemble over
+        // the shared durable-evidence workspace and a real FileChangeLog. FAST
+        // self-model state is
         // unrestricted (SelfModel derives it from a live source every call), SLOW
         // state (the persona:<trait> facts PersonaTuner persists, the
         // relationship:<person>:trust tier) is accepted only after enough real
         // accumulated evidence claims and enough real elapsed time, and CORE
         // identity (the real SelfIdentity name/version) is rejected outright and
-        // left to the frozen-invariant path. No live caller publishes an
-        // identity-adjacent claim yet, so the law does not gate a per-turn claim
-        // today; it is the acceptance path those claims must use, and
-        // ReplayCheck is what catches a change that bypasses it.
+        // left to the frozen-invariant path. Production PersonaTuner and
+        // PersonRelationshipModel.setTrust both submit their typed claims through
+        // this exact instance before writing durable persona/trust facts.
+        // ReplayCheck catches changes that bypass the gate.
         g.registerNode(SystemGraph.SystemNode(
             id = "cognition.continuityLaw",
             name = "ContinuityLaw",
@@ -140,8 +142,9 @@ object FridayOrganGraph {
                 "justifying claim ids, instant) to the durable FileChangeLog. ReplayCheck re-renders a " +
                 "committed set of recorded turns and judges them against a human-authored CORE-fact " +
                 "expectation, so a change that bypasses this gate shows up as drift. CONSTRUCTION-SITE " +
-                "GROUND TRUTH: built in FridayEngine.init (FridayEngine.kt:392, over a real durable log " +
-                "at FridayEngine.kt:389) ; desktop tests exercise the same contract with test doubles."
+                "GROUND TRUTH: built once in TurnPathAssembly.assemble over the shared workspace and " +
+                "durable identity/change_log.jsonl; production PersonaTuner and PersonRelationshipModel receive that same instance. " +
+                "Desktop tests exercise the same contract with test doubles."
         ))
 
         // Memory organs

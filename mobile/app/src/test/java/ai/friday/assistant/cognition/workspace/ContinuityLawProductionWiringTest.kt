@@ -162,4 +162,100 @@ class ContinuityLawProductionWiringTest {
         assertNull("a composition over a different directory shares no accepted state", other.continuityLaw!!.valueOf("persona:directness"))
         assertTrue("and its replay check is still clean", other.replayCheck!!.verify(other.replayCheck!!.replay()).consistent)
     }
+    @Test
+    fun `live production persona feedback is accepted only through the shared continuity law`() {
+        val server = newServer()
+
+        assertNull(
+            "one explicit turn is retained as evidence but cannot rewrite the durable persona",
+            server.personaTuner.ingest("please be more direct")
+        )
+        assertNull(server.personaTuner.currentValue("directness"))
+        assertEquals(1, server.workspace.claims(ClaimKind.PERSONA_TRAIT).size)
+        assertEquals(0L, server.changeLog.count())
+
+        assertNotNull(
+            "a second independent turn can establish the same preference",
+            server.personaTuner.ingest("please be more direct")
+        )
+        assertEquals("high", server.personaTuner.currentValue("directness"))
+        assertEquals("high", server.continuityLaw.valueOf("persona:directness"))
+        assertEquals(1L, server.changeLog.count())
+    }
+
+    @Test
+    fun `live production relationship trust changes use the shared continuity law`() {
+        val server = newServer()
+        server.personRelationshipModel.registerPerson("Alice")
+        val target = "relationship:Alice:trust"
+
+        assertTrue(
+            "one trust observation is retained but cannot replace the default stranger tier",
+            !server.personRelationshipModel.setTrust("Alice", ai.friday.assistant.social.TrustTier.TRUSTED)
+        )
+        assertEquals(
+            ai.friday.assistant.social.TrustTier.STRANGER,
+            server.personRelationshipModel.relationshipState("Alice").trustTier
+        )
+        assertEquals(1, server.workspace.claims(ClaimKind.TRUST_TIER).size)
+        assertEquals(0L, server.changeLog.count())
+
+        assertTrue(
+            "a second independent matching observation can establish the tier",
+            server.personRelationshipModel.setTrust("Alice", ai.friday.assistant.social.TrustTier.TRUSTED)
+        )
+        assertEquals(
+            ai.friday.assistant.social.TrustTier.TRUSTED,
+            server.personRelationshipModel.relationshipState("Alice").trustTier
+        )
+        assertEquals("TRUSTED", server.continuityLaw.valueOf(target))
+        assertEquals(1L, server.changeLog.count())
+    }
+
+    @Test
+    fun `unaccepted persona and trust evidence survive a production process restart`() {
+        val first = newServer()
+        assertNull(first.personaTuner.ingest("please be more direct"))
+        first.personRelationshipModel.registerPerson("Alice")
+        assertTrue(
+            !first.personRelationshipModel.setTrust(
+                "Alice", ai.friday.assistant.social.TrustTier.TRUSTED
+            )
+        )
+        assertEquals(1, first.workspace.claims(ClaimKind.PERSONA_TRAIT).size)
+        assertEquals(1, first.workspace.claims(ClaimKind.TRUST_TIER).size)
+
+        first.stop()
+        servers.remove(first)
+
+        val restored = newServer()
+        assertEquals(
+            "the first persona observation is restored before the next turn",
+            1,
+            restored.workspace.claims(ClaimKind.PERSONA_TRAIT).size
+        )
+        assertEquals(
+            "the first trust observation is restored before the next turn",
+            1,
+            restored.workspace.claims(ClaimKind.TRUST_TIER).size
+        )
+        assertNotNull(
+            "the second independent persona observation can now be accepted",
+            restored.personaTuner.ingest("please be more direct")
+        )
+        assertEquals("high", restored.personaTuner.currentValue("directness"))
+
+        restored.personRelationshipModel.registerPerson("Alice")
+        assertTrue(
+            "the second independent trust observation can now be accepted",
+            restored.personRelationshipModel.setTrust(
+                "Alice", ai.friday.assistant.social.TrustTier.TRUSTED
+            )
+        )
+        assertEquals(
+            ai.friday.assistant.social.TrustTier.TRUSTED,
+            restored.personRelationshipModel.relationshipState("Alice").trustTier
+        )
+    }
+
 }
