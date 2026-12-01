@@ -178,8 +178,8 @@ object BridgeStatusClassifier {
     fun classify(status: String?): BridgePhase {
         if (status == null || status.isBlank() || status == "idle") return BridgePhase.UNKNOWN
         return when {
-            status == "sending (local)" || status.startsWith("retrying") -> BridgePhase.SENDING
-            status == "ok (local)" -> BridgePhase.OK
+            status.startsWith("sending (") || status.startsWith("retrying") -> BridgePhase.SENDING
+            status.startsWith("ok (") -> BridgePhase.OK
             status.contains("failed") ||
                 status.contains("error") ||
                 status.contains("unreachable") ||
