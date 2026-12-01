@@ -15,7 +15,7 @@ class FridayEngineeringCommandCanonicalJsonTest {
             .put("line", "one\ntwo")
             .put("nested", JSONObject().put("z", 2).put("a", true))
         assertEquals(
-            """{"line":"one\\ntwo","nested":{"a":true,"z":2},"path":"a/b","separator":"\\u2028"}""",
+            """{"line":"one\ntwo","nested":{"a":true,"z":2},"path":"a/b","separator":"\u2028"}""",
             FridayEngineeringCommandBridge.canonicalJson(args)
         )
     }
