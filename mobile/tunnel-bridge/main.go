@@ -171,6 +171,12 @@ func capabilityDescriptors() []capabilityDescriptor {
 		cap("diagnostics.failures", "Read bounded classified failure summaries.",
 			capabilityObjectSchema(map[string]any{"limit": map[string]any{"type": "integer", "minimum": 1, "maximum": 50}}, []string{}, 0),
 			map[string]any{"limit": 20}, "READ_ONLY", "ENGINEERING_CONTROL", 5000),
+		cap("events.observe", "Read the verified hash-chained engineering event ledger after a sequence cursor.",
+			capabilityObjectSchema(map[string]any{
+				"after_sequence": map[string]any{"type": "integer", "minimum": 0},
+				"limit": map[string]any{"type": "integer", "minimum": 1, "maximum": 100},
+			}, []string{}, 0),
+			map[string]any{"after_sequence": 0, "limit": 50}, "READ_ONLY", "ENGINEERING_CONTROL", 5000),
 		cap("system.graph", "Read bounded system graph structure.", noArgs(), map[string]any{}, "READ_ONLY", "ENGINEERING_CONTROL", 5000),
 		cap("runtime.refresh_inventory", "Refresh Friday's bounded engineering inventory.", noArgs(), map[string]any{}, "MUTATING_LOCAL", "ENGINEERING_CONTROL", 12000),
 		cap("objectives.status", "Read canonical objective and task ledger status.", noArgs(), map[string]any{}, "READ_ONLY", "ENGINEERING_CONTROL", 5000),
