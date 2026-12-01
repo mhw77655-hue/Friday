@@ -4,10 +4,15 @@ import android.content.Context
 import android.util.AtomicFile
 import ai.friday.assistant.BuildConfig
 import ai.friday.assistant.bootstrap.plan.ObjectiveExecutionLedgerStore
+import ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker
+import ai.friday.assistant.aiworkforce.table.ChatGPTPlanAuth
+import ai.friday.assistant.aiworkforce.table.ChatGPTPlanBackgroundConsentStore
+import ai.friday.assistant.github.reporting.GitHubCredentialStore
 import ai.friday.assistant.FridayEngine
 import ai.friday.assistant.memory.MemoryNode
 import ai.friday.assistant.env.ModelProviderType
 import ai.friday.assistant.model.ModelTier
+import androidx.work.WorkManager
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -16,6 +21,7 @@ import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
 
 /**
  * Schema v1: owner-authorized command surface for Friday memory, tasks, models, runtime and architecture.
@@ -114,6 +120,8 @@ internal object FridayEngineeringCommandBridge {
             "diagnostics.failures" -> diagnosticsFailures(args)
             "system.graph" -> systemGraph(args)
             "objectives.status" -> objectivesStatus(context, args)
+            "builder.status" -> builderStatus(context, args)
+            "builder.kick" -> builderKick(context, args)
             "runtime.refresh_inventory" -> {
                 val file = FridayEngineeringInventoryStore.refresh(context)
                 val inventoryBytes = file.length()
@@ -134,6 +142,74 @@ internal object FridayEngineeringCommandBridge {
     private fun objectivesStatus(context: Context, args: JSONObject): JSONObject {
         requireOnlyKeys(args, emptySet())
         return summarizeObjectiveLedger(ObjectiveExecutionLedgerStore(context).snapshot())
+    }
+
+    private fun builderStatus(context: Context, args: JSONObject): JSONObject {
+        requireOnlyKeys(args, emptySet())
+        val initialStates = runCatching {
+            WorkManager.getInstance(context).getWorkInfosForUniqueWork(
+                ObjectiveExecutionWorker.UNIQUE_INITIAL_WORK
+            ).get(5, TimeUnit.SECONDS).map { it.state.name }
+        }.getOrNull()
+        val periodicStates = runCatching {
+            WorkManager.getInstance(context).getWorkInfosForUniqueWork(
+                ObjectiveExecutionWorker.UNIQUE_PERIODIC_WORK
+            ).get(5, TimeUnit.SECONDS).map { it.state.name }
+        }.getOrNull()
+        val consentEnabled = ChatGPTPlanBackgroundConsentStore(context).isEnabled()
+        val chatGptConnected = ChatGPTPlanAuth(context).isConnected()
+        val githubConfigured = GitHubCredentialStore(context).isConfigured()
+        val residentAvailable = FridayEngine.modelManager
+            ?.isTierAvailable(ModelTier.RESIDENT) == true
+        val readiness = summarizeBuilderReadiness(
+            chatGptConsentEnabled = consentEnabled,
+            chatGptConnected = chatGptConnected,
+            githubCredentialConfigured = githubConfigured,
+            residentModelAvailable = residentAvailable,
+            initialWorkStates = initialStates.orEmpty(),
+            periodicWorkStates = periodicStates.orEmpty()
+        )
+        readiness.put("work_status_available", initialStates != null && periodicStates != null)
+        readiness.put("objective_ledger", objectivesStatus(context, JSONObject()))
+        return readiness
+    }
+
+    private fun builderKick(context: Context, args: JSONObject): JSONObject {
+        requireOnlyKeys(args, emptySet())
+        ObjectiveExecutionWorker.enqueue(context)
+        return builderStatus(context, JSONObject()).put("kick_requested", true)
+    }
+
+    internal fun summarizeBuilderReadiness(
+        chatGptConsentEnabled: Boolean,
+        chatGptConnected: Boolean,
+        githubCredentialConfigured: Boolean,
+        residentModelAvailable: Boolean,
+        initialWorkStates: List<String>,
+        periodicWorkStates: List<String>
+    ): JSONObject {
+        val cloudExecutionReady = chatGptConsentEnabled && chatGptConnected
+        val executionReady = residentModelAvailable || cloudExecutionReady
+        val blockers = JSONArray()
+        if (!executionReady) blockers.put("no_authorized_execution_model")
+        if (!residentModelAvailable && !chatGptConsentEnabled) blockers.put("chatgpt_background_consent_disabled")
+        if (!residentModelAvailable && chatGptConsentEnabled && !chatGptConnected) blockers.put("chatgpt_plan_not_connected")
+        if (!githubCredentialConfigured) blockers.put("github_repository_credential_missing")
+        val allStates = initialWorkStates + periodicWorkStates
+        val activeStates = setOf("ENQUEUED", "RUNNING", "BLOCKED")
+        return JSONObject()
+            .put("chatgpt_background_consent_enabled", chatGptConsentEnabled)
+            .put("chatgpt_plan_connected", chatGptConnected)
+            .put("github_repository_credential_configured", githubCredentialConfigured)
+            .put("resident_model_available", residentModelAvailable)
+            .put("cloud_execution_authorized", cloudExecutionReady)
+            .put("local_execution_authorized", residentModelAvailable)
+            .put("execution_ready", executionReady)
+            .put("candidate_publication_ready", executionReady && githubCredentialConfigured)
+            .put("worker_active", allStates.any { it in activeStates })
+            .put("initial_work_states", JSONArray(initialWorkStates))
+            .put("periodic_work_states", JSONArray(periodicWorkStates))
+            .put("blockers", blockers)
     }
 
     internal fun summarizeObjectiveLedger(ledger: JSONObject?): JSONObject {
