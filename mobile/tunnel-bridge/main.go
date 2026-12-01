@@ -722,7 +722,7 @@ func runTunnel(
 		if !taskIDPattern.MatchString(taskID) {
 			return nil, nil, errors.New("task ID is invalid")
 		}
-		commandID := engineeringCommandIDForIdempotencyKey(taskID)
+		commandID := engineeringCommandIDForIdempotencyKey("legacy-command:" + taskID)
 		if commandResult, commandErr := readEngineeringCommandResult(engineeringCommandsRoot, commandID); commandErr == nil {
 			encoded, _ := json.Marshal(commandResult)
 			return &mcp.CallToolResult{
@@ -884,7 +884,7 @@ func engineeringCommandFromTaskProposal(input taskProposalInput, sourceRevision 
 	return engineeringCommandInput{
 		Operation: strings.TrimSpace(input.Goal),
 		Arguments: arguments,
-		IdempotencyKey: input.TaskID,
+		IdempotencyKey: "legacy-command:" + input.TaskID,
 	}, true, nil
 }
 
