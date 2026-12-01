@@ -116,9 +116,15 @@ internal object FridayEngineeringCommandBridge {
             "system.graph" -> systemGraph(args)
             "runtime.refresh_inventory" -> {
                 val file = FridayEngineeringInventoryStore.refresh(context)
-                JSONObject().put("refreshed", true)
+                require(file.length() in 1..MAX_INVENTORY_RESPONSE_BYTES) {
+                    "engineering_inventory_response_too_large"
+                }
+                val inventory = JSONObject(file.readText(Charsets.UTF_8))
+                JSONObject()
+                    .put("refreshed", true)
                     .put("inventory_schema", FridayEngineeringInventoryStore.SCHEMA)
                     .put("inventory_bytes", file.length())
+                    .put("inventory", inventory)
             }
             else -> throw IllegalArgumentException("operation_not_allowlisted")
         }
@@ -460,6 +466,7 @@ internal object FridayEngineeringCommandBridge {
     private const val MAX_TASK_RESULTS = 50
     private const val MAX_RUNTIME_RESULTS = 40
     private const val MAX_FAILURE_RESULTS = 50
+    private const val MAX_INVENTORY_RESPONSE_BYTES = 48L * 1024L
     private const val MAX_SYSTEM_NODES = 100
     private const val MAX_SYSTEM_EDGES = 300
     private const val MAX_COMMAND_TTL_MS = 2 * 60 * 1000L
