@@ -17,7 +17,7 @@ import ai.friday.assistant.model.UnloadResult
 import ai.friday.assistant.model.config.ProviderConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicReference
 
@@ -43,7 +43,44 @@ class CloudRouterModelProvider(
         get() = router.poolMembers().isNotEmpty()
 
     override suspend fun generate(request: GenerateRequest): GenerateResult {
-        val prompt = request.messages.joinToString("\n\n") { message ->
+        val prompt = buildPrompt(request)
+        if (prompt.isBlank()) return GenerateResult("", finishReason = FinishReason.ERROR)
+
+        val result = withContext(Dispatchers.IO) {
+            router.submit(CloudReasoningRequest(prompt = prompt))
+        }
+        return result.toGenerateResult()
+    }
+
+    override fun stream(request: GenerateRequest): Flow<StreamEvent> = channelFlow {
+        val prompt = buildPrompt(request)
+        if (prompt.isBlank()) {
+            send(StreamEvent.Error("Friday's cloud request was empty."))
+            return@channelFlow
+        }
+
+        val accumulated = StringBuilder()
+        val result = withContext(Dispatchers.IO) {
+            router.submitStreaming(CloudReasoningRequest(prompt = prompt)) { delta ->
+                if (delta.isNotEmpty()) {
+                    accumulated.append(delta)
+                    trySend(StreamEvent.Token(delta, accumulated.toString()))
+                }
+            }
+        }
+        if (result.succeeded) {
+            val usage = result.toTokenUsage()
+            if (usage != null) lastUsage.set(usage)
+            send(StreamEvent.Done(usage))
+        } else {
+            val reason = result.failures.lastOrNull()?.reason
+                ?: "No configured cloud provider returned a usable response."
+            send(StreamEvent.Error(reason))
+        }
+    }
+
+    private fun buildPrompt(request: GenerateRequest): String =
+        request.messages.joinToString("\n\n") { message ->
             val role = when (message.role) {
                 MessageRole.SYSTEM -> "Friday context"
                 MessageRole.USER -> "Current user input"
@@ -53,43 +90,30 @@ class CloudRouterModelProvider(
             "[$role]\n${message.content}"
         }.take(MAX_PROMPT_CHARS)
 
-        if (prompt.isBlank()) return GenerateResult("", finishReason = FinishReason.ERROR)
-
-        val result = withContext(Dispatchers.IO) {
-            router.submit(CloudReasoningRequest(prompt = prompt))
-        }
-        return when {
-            result.succeeded -> {
-                val usage = result.usage?.let {
-                    TokenUsage(
-                        promptTokens = it.inputTokens,
-                        completionTokens = it.outputTokens,
-                        totalTokens = it.inputTokens + it.outputTokens
-                    )
-                }
-                if (usage != null) lastUsage.set(usage)
-                GenerateResult(
-                    content = result.text.orEmpty(),
-                    usage = usage,
-                    finishReason = FinishReason.STOP,
-                    model = result.model ?: result.succeededProviderId
-                )
-            }
-            else -> GenerateResult(
-                content = "",
-                finishReason = FinishReason.ERROR,
-                model = result.failures.joinToString(",") { it.providerId }.ifBlank { "cloud-router" }
-            )
-        }
+    private fun CloudModelRouter.PoolResult.toTokenUsage(): TokenUsage? = usage?.let {
+        TokenUsage(
+            promptTokens = it.inputTokens,
+            completionTokens = it.outputTokens,
+            totalTokens = it.inputTokens + it.outputTokens
+        )
     }
 
-    override fun stream(request: GenerateRequest): Flow<StreamEvent> = flow {
-        val result = generate(request)
-        if (result.finishReason == FinishReason.ERROR || result.content.isBlank()) {
-            emit(StreamEvent.Error("No configured cloud provider returned a usable response."))
+    private fun CloudModelRouter.PoolResult.toGenerateResult(): GenerateResult {
+        val usage = toTokenUsage()
+        if (usage != null) lastUsage.set(usage)
+        return if (succeeded) {
+            GenerateResult(
+                content = text.orEmpty(),
+                usage = usage,
+                finishReason = FinishReason.STOP,
+                model = model ?: succeededProviderId
+            )
         } else {
-            emit(StreamEvent.Token(result.content, result.content))
-            emit(StreamEvent.Done(result.usage))
+            GenerateResult(
+                content = "",
+                finishReason = FinishReason.ERROR,
+                model = failures.joinToString(",") { it.providerId }.ifBlank { "cloud-router" }
+            )
         }
     }
 
@@ -124,7 +148,7 @@ class CloudRouterModelProvider(
             providerType = providerType,
             contextWindow = 0,
             maxOutputTokens = 4_096,
-            supportsStreaming = false,
+            supportsStreaming = router.supportsStreaming,
             supportsTools = false,
             supportsVision = false,
             parameters = mapOf(
