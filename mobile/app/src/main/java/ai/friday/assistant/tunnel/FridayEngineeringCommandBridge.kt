@@ -3,6 +3,7 @@ package ai.friday.assistant.tunnel
 import android.content.Context
 import android.util.AtomicFile
 import ai.friday.assistant.BuildConfig
+import ai.friday.assistant.diagnostics.ProcessExitDiagnostics
 import ai.friday.assistant.bootstrap.plan.ObjectiveExecutionLedgerStore
 import ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker
 import ai.friday.assistant.aiworkforce.table.ChatGPTPlanAuth
@@ -64,15 +65,77 @@ internal object FridayEngineeringCommandBridge {
                 }
                 val bytes = runCatching { requestFile.readBytes() }.getOrNull()
                     ?: return@forEach
-                val outcome = runCatching { execute(context, commandId, bytes) }.fold(
-                    onSuccess = { Triple("completed", null, it) },
-                    onFailure = { failure -> Triple("failed", classifyFailure(failure), null) }
-                )
-                val identity = runCatching {
-                    JSONObject(String(bytes, Charsets.UTF_8)).optString("identity_sha256")
-                }.getOrNull()?.takeIf { it.matches(Regex("^[0-9a-f]{64}$")) } ?: sha256Hex(bytes)
-                writeResponse(completed, commandId, identity, outcome.first, outcome.second, outcome.third)
-                appendAudit(context, commandId, outcome.first, outcome.second)
+                val envelope = runCatching { JSONObject(String(bytes, Charsets.UTF_8)) }.getOrNull()
+                val operation = envelope?.optString("operation")
+                    ?.takeIf { it.matches(Regex("^[a-z][a-z0-9_.]{1,63}$")) } ?: "unknown"
+                val manifestHash = envelope?.optString("manifest_hash")
+                    ?.takeIf { it.matches(Regex("^[0-9a-f]{64}$")) } ?: CAPABILITY_MANIFEST_HASH
+                val identity = envelope?.optString("identity_sha256")
+                    ?.takeIf { it.matches(Regex("^[0-9a-f]{64}$")) } ?: sha256Hex(bytes)
+                // A process may die after a side effect but before its response is
+                // committed. Never replay an uncertain command: recover from the
+                // ledger and surface uncertainty instead of duplicating the action.
+                val priorState = runCatching { readEngineeringCommandState(context, commandId) }
+                    .getOrElse { return@forEach } // Corrupt/unavailable ledger: fail closed and retain the request.
+                if (priorState != null) {
+                    val startedEvent = priorState.getJSONObject("started")
+                    val finishedEvent = priorState.optJSONObject("finished")
+                    val recoveredOutcome = if (finishedEvent == null) {
+                        val finishRecorded = runCatching {
+                            appendEngineeringEvent(
+                                context, "COMMAND_FINISHED", commandId,
+                                startedEvent.optString("operation"), "failed",
+                                "command_outcome_unknown_after_interruption",
+                                startedEvent.optString("source_revision"),
+                                startedEvent.optString("manifest_hash")
+                            )
+                        }.isSuccess
+                        if (finishRecorded) Triple("failed", "command_outcome_unknown_after_interruption", null)
+                        else Triple("failed", "event_ledger_finish_unavailable", null)
+                    } else if (finishedEvent.optString("status") == "completed") {
+                        Triple("failed", "command_result_lost_after_restart", null)
+                    } else {
+                        Triple(
+                            "failed",
+                            finishedEvent.optString("failure_code").takeIf { it.matches(Regex("^[a-z][a-z0-9_]{1,63}$")) }
+                                ?: "previous_attempt_failed",
+                            null
+                        )
+                    }
+                    writeResponse(
+                        completed, commandId, identity,
+                        recoveredOutcome.first, recoveredOutcome.second, recoveredOutcome.third
+                    )
+                    requestFile.delete()
+                    return@forEach
+                }
+                val started = runCatching {
+                    appendEngineeringEvent(context, "COMMAND_STARTED", commandId, operation,
+                        "STARTED", null, BuildConfig.SOURCE_REVISION, manifestHash)
+                }.isSuccess
+                val outcome = if (!started) {
+                    Triple("failed", "event_ledger_unavailable", null)
+                } else {
+                    runCatching { execute(context, commandId, bytes) }.fold(
+                        onSuccess = { result ->
+                            if (result.has("verified") && !result.optBoolean("verified")) {
+                                Triple("failed", "ui_postcondition_failed", result)
+                            } else {
+                                Triple("completed", null, result)
+                            }
+                        },
+                        onFailure = { failure -> Triple("failed", classifyFailure(failure), null) }
+                    )
+                }
+                val finalOutcome = if (started) {
+                    val finishRecorded = runCatching {
+                        appendEngineeringEvent(context, "COMMAND_FINISHED", commandId, operation,
+                            outcome.first, outcome.second, BuildConfig.SOURCE_REVISION, manifestHash)
+                    }.isSuccess
+                    if (finishRecorded) outcome else
+                        Triple("failed", "event_ledger_finish_unavailable", outcome.third)
+                } else outcome
+                writeResponse(completed, commandId, identity, finalOutcome.first, finalOutcome.second, finalOutcome.third)
                 requestFile.delete()
             }
     }
@@ -94,15 +157,19 @@ internal object FridayEngineeringCommandBridge {
             expiresAt > now && expiresAt <= createdAt + MAX_COMMAND_TTL_MS
         ) { "command_expired_or_invalid" }
         val idempotencyKey = request.optString("idempotency_key")
+        val manifestHash = request.optString("manifest_hash")
         val args = request.optJSONObject("arguments") ?: JSONObject()
         require(idempotencyKey.matches(Regex("^[A-Za-z0-9._:-]{8,128}$"))) {
             "command_idempotency_invalid"
         }
+        require(isCurrentManifestHash(manifestHash)) { "command_capability_manifest_stale" }
         // Match Go encoding/json's deterministic object-key ordering and compact
         // representation explicitly. JSONObject.toString() does not promise a
         // cross-runtime canonical key order, which can otherwise make a valid
         // command fail its integrity check on Android.
-        val identityPayload = """{"operation":${JSONObject.quote(request.optString("operation"))},"arguments":${canonicalJson(args)},"source_revision":${JSONObject.quote(revision)},"idempotency_key":${JSONObject.quote(idempotencyKey)}}"""
+        val identityPayload = commandIdentityPayload(
+            request.optString("operation"), args, manifestHash, revision, idempotencyKey
+        )
         require(sha256Hex(identityPayload.toByteArray(Charsets.UTF_8)) ==
             request.optString("identity_sha256")) { "command_identity_digest_invalid" }
         require(FridayTunnelCredentialStore(context).isEngineeringControlEnabled()) {
@@ -121,6 +188,16 @@ internal object FridayEngineeringCommandBridge {
             "runtime.status" -> runtimeStatus(args)
             "diagnostics.status" -> diagnosticsStatus(args, context)
             "diagnostics.failures" -> diagnosticsFailures(args)
+            "events.observe" -> observeEngineeringEvents(context, args)
+            "diagnostics.process_exits" -> {
+                requireOnlyKeys(args, emptySet())
+                FridayProcessExitSummary.fromRecords(
+                    ProcessExitDiagnostics.readSummary(context),
+                    ProcessExitDiagnostics.lowMemoryKillReportSupport()
+                )
+            }
+            "ui.snapshot" -> FridayEngineeringUiOperator.snapshot(context)
+            "ui.act" -> FridayEngineeringUiOperator.act(context, args)
             "system.graph" -> systemGraph(args)
             "objectives.status" -> objectivesStatus(context, args)
             "builder.status" -> builderStatus(context, args)
@@ -140,6 +217,16 @@ internal object FridayEngineeringCommandBridge {
             }
             else -> throw IllegalArgumentException("operation_not_allowlisted")
         }
+    }
+
+    private fun observeEngineeringEvents(context: Context, args: JSONObject): JSONObject {
+        requireOnlyKeys(args, setOf("after_sequence", "limit"))
+        val afterSequence = args.optLong("after_sequence", 0L)
+        val limit = args.optInt("limit", 50)
+        val root = File(context.filesDir, "friday-tunnel")
+        ensureDirectory(root)
+        return FridayEngineeringEventLedger(File(root, "engineering-ledger.jsonl"))
+            .observe(afterSequence, limit)
     }
 
     private fun objectivesStatus(context: Context, args: JSONObject): JSONObject {
@@ -624,20 +711,54 @@ internal object FridayEngineeringCommandBridge {
         catch (failure: Throwable) { atomic.failWrite(output); throw failure }
     }
 
-    private fun appendAudit(context: Context, commandId: String, status: String, failureCode: String?) {
-        runCatching {
-            val file = File(context.filesDir, "friday-tunnel/engineering-audit.jsonl")
-            if (file.length() > MAX_AUDIT_BYTES) {
-                val previous = File(file.parentFile, "engineering-audit.previous.jsonl")
-                previous.delete()
-                file.renameTo(previous)
-            }
-            val line = JSONObject().put("command_id", commandId)
-                .put("at_epoch_ms", System.currentTimeMillis()).put("status", status)
-                .put("failure_code", failureCode ?: JSONObject.NULL).toString() + "\n"
-            FileOutputStream(file, true).use { it.write(line.toByteArray(Charsets.UTF_8)) }
-        }
+    private fun readEngineeringCommandState(context: Context, commandId: String): JSONObject? {
+        val root = File(context.filesDir, "friday-tunnel")
+        ensureDirectory(root)
+        return FridayEngineeringEventLedger(File(root, "engineering-ledger.jsonl"))
+            .commandState(commandId)
     }
+
+    private fun appendEngineeringEvent(
+        context: Context,
+        eventType: String,
+        commandId: String,
+        operation: String,
+        status: String,
+        failureCode: String?,
+        sourceRevision: String,
+        manifestHash: String
+    ) {
+        val root = File(context.filesDir, "friday-tunnel")
+        ensureDirectory(root)
+        FridayEngineeringEventLedger(File(root, "engineering-ledger.jsonl")).append(
+            eventType = eventType,
+            commandId = commandId,
+            operation = operation,
+            status = status,
+            failureCode = failureCode,
+            sourceRevision = sourceRevision,
+            manifestHash = manifestHash
+        )
+    }
+
+    internal fun commandIdentityPayload(
+        operation: String,
+        arguments: JSONObject,
+        manifestHash: String,
+        sourceRevision: String,
+        idempotencyKey: String
+    ): String = """{"operation":${JSONObject.quote(operation)},"arguments":${canonicalJson(arguments)},"manifest_hash":${JSONObject.quote(manifestHash)},"source_revision":${JSONObject.quote(sourceRevision.lowercase())},"idempotency_key":${JSONObject.quote(idempotencyKey)}}"""
+
+    internal fun commandIdentitySha256(
+        operation: String,
+        arguments: JSONObject,
+        manifestHash: String,
+        sourceRevision: String,
+        idempotencyKey: String
+    ): String = sha256Hex(
+        commandIdentityPayload(operation, arguments, manifestHash, sourceRevision, idempotencyKey)
+            .toByteArray(Charsets.UTF_8)
+    )
 
     internal fun canonicalJson(value: Any?): String = when (value) {
         null, JSONObject.NULL -> "null"
@@ -719,13 +840,13 @@ internal object FridayEngineeringCommandBridge {
         require(directory.canonicalFile == directory.absoluteFile)
     }
 
-    private const val SCHEMA = "friday-engineering-command-v1"
+    private const val SCHEMA = "friday-engineering-command-v2"
     private const val RESPONSE_SCHEMA = "friday-engineering-command-result-v1"
+    private const val CAPABILITY_MANIFEST_HASH = "27825bf1e7ef141f363ad51ab19e4851c19fd1a75bd1db9820df826fbba614b1"
     private const val POLL_INTERVAL_MS = 250L
     private const val MAX_COMMANDS_PER_CYCLE = 8
     private const val MAX_REQUEST_BYTES = 12 * 1024L
     private const val MAX_RESPONSE_BYTES = 64 * 1024
-    private const val MAX_AUDIT_BYTES = 256 * 1024L
     private const val MAX_MEMORY_RESULTS = 20
     private const val MAX_MEMORY_OBJECT_CHARS = 1_200
     private const val MAX_TASK_RESULTS = 20
@@ -736,8 +857,15 @@ internal object FridayEngineeringCommandBridge {
     private const val MAX_SYSTEM_EDGES = 150
     private const val MAX_COMMAND_TTL_MS = 2 * 60 * 1000L
     private const val MAX_CLOCK_SKEW_MS = 30_000L
+    internal fun isCurrentManifestHash(value: String): Boolean =
+        value.matches(Regex("^[0-9a-f]{64}$")) &&
+            java.security.MessageDigest.isEqual(
+                value.toByteArray(Charsets.US_ASCII),
+                CAPABILITY_MANIFEST_HASH.toByteArray(Charsets.US_ASCII)
+            )
+
     private val EXPECTED_REQUEST_KEYS = setOf(
-        "schema", "command_id", "operation", "arguments", "source_revision",
+        "schema", "command_id", "operation", "arguments", "manifest_hash", "source_revision",
         "idempotency_key", "identity_sha256", "created_at_epoch_ms", "expires_at_epoch_ms"
     )
 }

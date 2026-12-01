@@ -112,4 +112,85 @@ class FridayEngineeringCommandObjectiveStatusTest {
         assertFalse(result.getBoolean("worker_active"))
     }
 
+    @Test
+    fun capabilityManifestInvocationRequiresExactInstalledDigest() {
+        assertTrue(
+            FridayEngineeringCommandBridge.isCurrentManifestHash(
+                "27825bf1e7ef141f363ad51ab19e4851c19fd1a75bd1db9820df826fbba614b1"
+            )
+        )
+        assertFalse(FridayEngineeringCommandBridge.isCurrentManifestHash("0".repeat(64)))
+        assertFalse(FridayEngineeringCommandBridge.isCurrentManifestHash("49E9376F265B5397890AE5D4629ACE63E8F3359A576E07F61EB100B9866A06D9"))
+        assertFalse(FridayEngineeringCommandBridge.isCurrentManifestHash("missing"))
+    }
+
+    @Test
+    fun commandIdentityDigestMatchesGoManifestBoundEnvelope() {
+        val args = JSONObject()
+        assertEquals(
+            """{"operation":"builder.status","arguments":{},"manifest_hash":"27825bf1e7ef141f363ad51ab19e4851c19fd1a75bd1db9820df826fbba614b1","source_revision":"0123456789abcdef0123456789abcdef01234567","idempotency_key":"builder-status-manifest-001"}""",
+            FridayEngineeringCommandBridge.commandIdentityPayload(
+                "builder.status",
+                args,
+                "27825bf1e7ef141f363ad51ab19e4851c19fd1a75bd1db9820df826fbba614b1",
+                "0123456789abcdef0123456789abcdef01234567",
+                "builder-status-manifest-001"
+            )
+        )
+        assertEquals(
+            "54dbfc6ecf99cd061592c93794aaef21633027da49a5f6794c2c0e3550830c97",
+            FridayEngineeringCommandBridge.commandIdentitySha256(
+                "builder.status",
+                args,
+                "27825bf1e7ef141f363ad51ab19e4851c19fd1a75bd1db9820df826fbba614b1",
+                "0123456789abcdef0123456789abcdef01234567",
+                "builder-status-manifest-001"
+            )
+        )
+    }
+
+
+    @Test
+    fun eventLedgerChainsCommandsAndPaginatesBySequenceCursor() {
+        val file = java.io.File.createTempFile("friday-ledger", ".jsonl")
+        file.delete()
+        val ledger = FridayEngineeringEventLedger(file)
+        val revision = "0123456789abcdef0123456789abcdef01234567"
+        val manifest = "a".repeat(64)
+        ledger.append("COMMAND_STARTED", "cmd-" + "1".repeat(32), "builder.status",
+            "STARTED", null, revision, manifest, 1_800_000_000_000L)
+        ledger.append("COMMAND_FINISHED", "cmd-" + "1".repeat(32), "builder.status",
+            "completed", null, revision, manifest, 1_800_000_000_001L)
+        ledger.append("COMMAND_STARTED", "cmd-" + "2".repeat(32), "events.observe",
+            "STARTED", null, revision, manifest, 1_800_000_000_002L)
+
+        val firstPage = ledger.observe(afterSequence = 0, limit = 2)
+        assertEquals("VERIFIED", firstPage.getString("integrity"))
+        assertEquals(3, firstPage.getInt("head_sequence"))
+        assertEquals(2, firstPage.getJSONArray("events").length())
+        assertEquals(2, firstPage.getLong("next_cursor"))
+        assertTrue(firstPage.getBoolean("has_more"))
+
+        val secondPage = ledger.observe(afterSequence = firstPage.getLong("next_cursor"), limit = 2)
+        assertEquals(1, secondPage.getJSONArray("events").length())
+        assertEquals(3, secondPage.getLong("next_cursor"))
+        assertFalse(secondPage.getBoolean("has_more"))
+        assertFalse(firstPage.toString().contains("arguments"))
+        file.delete()
+    }
+
+    @Test
+    fun eventLedgerRejectsTamperedRecordsInsteadOfReturningUnverifiedHistory() {
+        val file = java.io.File.createTempFile("friday-ledger-tamper", ".jsonl")
+        file.delete()
+        val ledger = FridayEngineeringEventLedger(file)
+        ledger.append("COMMAND_STARTED", "cmd-" + "3".repeat(32), "builder.status",
+            "STARTED", null, "0123456789abcdef0123456789abcdef01234567", "b".repeat(64), 1_800_000_000_000L)
+        file.writeText(file.readText().replace("builder.status", "builder.kick"))
+        val failure = runCatching { ledger.observe(afterSequence = 0, limit = 10) }.exceptionOrNull()
+        assertTrue(failure?.message.orEmpty().contains("ledger_event_hash_invalid"))
+        file.delete()
+    }
+
+
 }

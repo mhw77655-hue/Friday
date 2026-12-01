@@ -1096,3 +1096,41 @@ A planted defect is only a smoke test. Validate the loop against a curated set o
 **Immediate next move:** reconcile PR #263 with current `main`, retain Sections 21–23 and the mandatory Notion conversation-log link, keep the two plan copies byte-identical, rerun exact-head CI, then use the approved update path to install release 1.0.897 and verify the physical phone's package/version/source/signer plus `builder.status`. Do not start A/B slots or claim the new operator is ready before this release and phone gate is passed.
 
 This status subsection supersedes older December 1 snapshots in Sections 20 and 21 where they conflict. Historical evidence remains preserved as history.
+
+
+## 24. Typed engineering bridge and live Android operator — 2026-12-01 (PR #265, in progress)
+
+This is the implementation record for the first vertical slice of Sections 21–23. It is source work on a draft PR, not merged, released, installed or physically accepted.
+
+### Implemented in the PR branch
+
+- A versioned capability manifest currently describes 21 typed operations with argument schemas, risk/authorization labels, bounded timeouts and schema self-test vectors. The existing connector routes are retained: health describes the manifest, the submit-task compatibility mode invokes a manifest-bound operation, and task-status returns its result. No per-capability MCP reconnect or tool registration is required.
+- The manifest now explicitly reports schema validation separately from runtime capability tests: schema vectors pass; device-side runtime self-tests remain NOT RUN. Do not interpret schema validity as proof that a capability is available on a live handset.
+- Android pins the manifest digest and verifies the command's source revision, expiry, idempotency key, manifest hash and cross-language identity digest before dispatch.
+- A local append-only SHA-256 hash-chained ledger records privacy-minimised command lifecycle events. It verifies the full chain on observation and before appending.
+- Command recovery now checks the ledger before replay. An interrupted command with a start event but no terminal event is marked outcome-unknown and is not replayed; a terminal event whose response was lost is recovered without repeating side effects. Duplicate lifecycle entries are rejected. Failure to persist the terminal audit event fails closed.
+- The semantic Android operator exposes a bounded snapshot and one allowlisted action at a time, scoped to Friday's own foreground package. Actions require a fresh tree hash and explicit postcondition. Tap postconditions must be newly visible after a changed tree; typing is checked locally against the exact entered text without exporting it; password fields and ambiguous focused-input states are blocked.
+- A bounded `diagnostics.process_exits` operation exposes per-process exit reason, PID, timestamp, importance and memory metadata for Friday's own package. Free-form diagnostic descriptions are not exported.
+
+### Validation and live-state distinction
+
+- An earlier exact revision of PR #265 passed six JVM shards, Android debug build, disposable Android instrumentation, whole-repository source inventory and Kotlin vision audit.
+- Subsequent hardening changes are under a fresh exact-head CI run. Only that run can certify the current PR head.
+- On 2026-12-01, the direct Friday bridge could not be reached because its tunnel-client had not been seen for more than 300 seconds; the separate Live Inspection status also returned `connected=false`. Therefore no current handset UI action, process-exit query or installed-build identity has been verified through this session.
+- The owner has explicitly withheld installation until the remaining connection work is complete. Do not ask for an APK update while this PR and its acceptance work remain unfinished.
+
+### Still not implemented or not yet proven
+
+- Screenshot/image evidence transport for agent testers.
+- Runtime self-test and activation state for each capability.
+- Immutable probe admission (RED on known-bad, GREEN on known-good), protected independent judge and judge-signed verdicts.
+- Stable/Candidate A/B package slots and cross-slot authorization/state migration.
+- Night-shift objective execution, lease/checkpoint recovery and capability-gap generation from failed probes.
+- Historical defect benchmark, multi-persona live agent campaign and bounded total-language Procedures.
+
+### Next gate
+
+1. Complete exact-head CI on PR #265 and correct every failure.
+2. Review the full source diff and verify the fixed four-tool connector route against the actual connected bridge when it is available.
+3. Reconnect and inspect the handset before installation; record exact installed package/version/source/signer and test the new operations against the live app.
+4. Only after those checks, merge and publish a source-matched signed APK. The owner decides when to install; do not conflate a successful build or release with physical acceptance.

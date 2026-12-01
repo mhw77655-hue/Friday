@@ -76,8 +76,9 @@ type engineeringCommandStatusRequest struct {
 }
 
 type engineeringCommandInput struct {
-	Operation string         `json:"operation" jsonschema:"One of memory.query, memory.history, memory.add_fact, runtime.refresh_inventory, objectives.status, builder.status, builder.kick."`
-	Arguments map[string]any `json:"arguments" jsonschema:"Typed operation arguments. Each operation has a closed argument allowlist enforced on Friday."`
+	Operation string         `json:"operation" jsonschema:"Capability ID from friday_capabilities."`
+	Arguments map[string]any `json:"arguments" jsonschema:"Arguments validated against the installed capability manifest."`
+	ManifestHash string      `json:"manifest_hash" jsonschema:"Exact manifest_hash returned by friday_capabilities; stale manifests are rejected."`
 	IdempotencyKey string    `json:"idempotency_key" jsonschema:"Stable key for this operation; retries with the same key return the original result."`
 }
 
@@ -86,11 +87,233 @@ type engineeringCommandRequest struct {
 	CommandID string      `json:"command_id"`
 	Operation string      `json:"operation"`
 	Arguments map[string]any `json:"arguments"`
+	ManifestHash string   `json:"manifest_hash"`
 	SourceRevision string `json:"source_revision"`
 	IdempotencyKey string `json:"idempotency_key"`
 	IdentitySHA256 string `json:"identity_sha256"`
 	CreatedAtEpochMs int64 `json:"created_at_epoch_ms"`
 	ExpiresAtEpochMs int64 `json:"expires_at_epoch_ms"`
+}
+
+
+type capabilityDescriptor struct {
+	ID string `json:"id"`
+	Version int `json:"version"`
+	Description string `json:"description"`
+	ArgumentsSchema map[string]any `json:"arguments_schema"`
+	Risk string `json:"risk"`
+	Authorization string `json:"authorization"`
+	TimeoutMs int `json:"timeout_ms"`
+	SelfTest map[string]any `json:"self_test"`
+}
+
+type capabilityManifestCore struct {
+	Schema string `json:"schema"`
+	ManifestVersion int `json:"manifest_version"`
+	Capabilities []capabilityDescriptor `json:"capabilities"`
+}
+
+func capabilityObjectSchema(properties map[string]any, required []string, minProperties int) map[string]any {
+	schema := map[string]any{
+		"type": "object",
+		"properties": properties,
+		"required": required,
+		"additionalProperties": false,
+	}
+	if minProperties > 0 { schema["minProperties"] = minProperties }
+	return schema
+}
+
+func capabilityStringSchema(maxLength int) map[string]any {
+	return map[string]any{"type": "string", "minLength": 1, "maxLength": maxLength}
+}
+
+func capabilityDescriptors() []capabilityDescriptor {
+	noArgs := func() map[string]any { return capabilityObjectSchema(map[string]any{}, []string{}, 0) }
+	selfTest := func(valid map[string]any) map[string]any {
+		return map[string]any{
+			"valid_arguments": valid,
+			"invalid_arguments": map[string]any{"__unknown_capability_test_key": true},
+			"expected_valid": true,
+			"expected_invalid": false,
+		}
+	}
+	cap := func(id, description string, schema map[string]any, valid map[string]any, risk, authorization string, timeout int) capabilityDescriptor {
+		return capabilityDescriptor{ID: id, Version: 1, Description: description, ArgumentsSchema: schema,
+			Risk: risk, Authorization: authorization, TimeoutMs: timeout, SelfTest: selfTest(valid)}
+	}
+	providerEnum := []string{"LLAMA_CPP", "OLLAMA", "REMOTE_FRIDAY", "CLOUD", "HEURISTIC", "NONE"}
+	providerSchema := map[string]any{"type": "string", "enum": providerEnum}
+	return []capabilityDescriptor{
+		cap("memory.query", "Query Friday's memory graph by subject and/or predicate.",
+			capabilityObjectSchema(map[string]any{"predicate": capabilityStringSchema(160), "subject": capabilityStringSchema(240)}, []string{}, 1),
+			map[string]any{"subject": "Friday"}, "READ_ONLY", "ENGINEERING_CONTROL", 5000),
+		cap("memory.history", "Read history for one exact subject and predicate.",
+			capabilityObjectSchema(map[string]any{"predicate": capabilityStringSchema(160), "subject": capabilityStringSchema(240)}, []string{"predicate", "subject"}, 0),
+			map[string]any{"subject": "Friday", "predicate": "identity"}, "READ_ONLY", "ENGINEERING_CONTROL", 5000),
+		cap("memory.add_fact", "Append one bounded fact to Friday's memory graph.",
+			capabilityObjectSchema(map[string]any{"object": capabilityStringSchema(2000), "predicate": capabilityStringSchema(160), "subject": capabilityStringSchema(240)}, []string{"object", "predicate", "subject"}, 0),
+			map[string]any{"subject": "Friday", "predicate": "capability_self_test", "object": "schema-only vector"}, "MUTATING_LOCAL", "ENGINEERING_CONTROL", 5000),
+		cap("tasks.list", "List bounded task inbox metadata.", noArgs(), map[string]any{}, "READ_ONLY", "ENGINEERING_CONTROL", 5000),
+		cap("models.status", "Read active provider and model readiness.", noArgs(), map[string]any{}, "READ_ONLY", "ENGINEERING_CONTROL", 5000),
+		cap("models.set_active_provider", "Select an installed model provider.",
+			capabilityObjectSchema(map[string]any{"provider_type": providerSchema}, []string{"provider_type"}, 0),
+			map[string]any{"provider_type": "HEURISTIC"}, "RESOURCE_MUTATING", "ENGINEERING_CONTROL", 12000),
+		cap("models.load_model", "Load a model from an already configured provider.",
+			capabilityObjectSchema(map[string]any{"model_id": capabilityStringSchema(240), "provider_type": providerSchema}, []string{"model_id", "provider_type"}, 0),
+			map[string]any{"provider_type": "HEURISTIC", "model_id": "resident"}, "RESOURCE_MUTATING", "ENGINEERING_CONTROL", 12000),
+		cap("models.unload_model", "Unload a configured model provider.",
+			capabilityObjectSchema(map[string]any{"provider_type": providerSchema}, []string{"provider_type"}, 0),
+			map[string]any{"provider_type": "HEURISTIC"}, "RESOURCE_MUTATING", "ENGINEERING_CONTROL", 12000),
+		cap("models.refresh_health", "Refresh configured model provider health.", noArgs(), map[string]any{}, "RESOURCE_MUTATING", "ENGINEERING_CONTROL", 12000),
+		cap("runtime.status", "Read the active runtime connection and health.", noArgs(), map[string]any{}, "READ_ONLY", "ENGINEERING_CONTROL", 5000),
+		cap("diagnostics.status", "Read privacy-filtered aggregate diagnostics.", noArgs(), map[string]any{}, "READ_ONLY", "ENGINEERING_CONTROL", 5000),
+		cap("diagnostics.process_exits", "Read safe per-process Android exit history for Friday's own package; omit free-form descriptions.",
+			noArgs(), map[string]any{}, "READ_ONLY", "ENGINEERING_CONTROL", 5000),
+		cap("diagnostics.failures", "Read bounded classified failure summaries.",
+			capabilityObjectSchema(map[string]any{"limit": map[string]any{"type": "integer", "minimum": 1, "maximum": 50}}, []string{}, 0),
+			map[string]any{"limit": 20}, "READ_ONLY", "ENGINEERING_CONTROL", 5000),
+		cap("events.observe", "Read the verified hash-chained engineering event ledger after a sequence cursor.",
+			capabilityObjectSchema(map[string]any{
+				"after_sequence": map[string]any{"type": "integer", "minimum": 0},
+				"limit": map[string]any{"type": "integer", "minimum": 1, "maximum": 100},
+			}, []string{}, 0),
+			map[string]any{"after_sequence": 0, "limit": 50}, "READ_ONLY", "ENGINEERING_CONTROL", 5000),
+		cap("ui.snapshot", "Read a privacy-filtered semantic snapshot of Friday's own foreground Android UI.",
+			noArgs(), map[string]any{}, "READ_ONLY", "ENGINEERING_CONTROL_AND_FRIDAY_PACKAGE_SCOPE", 5000),
+		cap("ui.act", "Perform one bounded action inside Friday's own foreground UI and verify a caller-supplied postcondition.",
+			capabilityObjectSchema(map[string]any{
+				"action": map[string]any{"type": "string", "enum": []string{"tap_text", "type_text", "scroll_forward", "scroll_backward"}},
+				"target": capabilityStringSchema(180),
+				"text": capabilityStringSchema(1000),
+				"expected_package": capabilityStringSchema(160),
+				"expected_tree_sha256": capabilityStringSchema(64),
+				"expected_label": capabilityStringSchema(64),
+				"expected_resource_id": capabilityStringSchema(180),
+				"expected_input_length": map[string]any{"type": "integer", "minimum": 0, "maximum": 1000},
+				"timeout_ms": map[string]any{"type": "integer", "minimum": 500, "maximum": 5000},
+			}, []string{"action", "expected_package", "expected_tree_sha256"}, 0),
+			map[string]any{"action": "scroll_forward", "expected_package": "ai.friday.assistant", "expected_tree_sha256": strings.Repeat("a", 64), "timeout_ms": 3000},
+			"MEDIUM", "ENGINEERING_CONTROL_AND_FRIDAY_PACKAGE_SCOPE", 8000),
+		cap("system.graph", "Read bounded system graph structure.", noArgs(), map[string]any{}, "READ_ONLY", "ENGINEERING_CONTROL", 5000),
+		cap("runtime.refresh_inventory", "Refresh Friday's bounded engineering inventory.", noArgs(), map[string]any{}, "MUTATING_LOCAL", "ENGINEERING_CONTROL", 12000),
+		cap("objectives.status", "Read canonical objective and task ledger status.", noArgs(), map[string]any{}, "READ_ONLY", "ENGINEERING_CONTROL", 5000),
+		cap("builder.status", "Read Builder readiness, consent and scheduler state.", noArgs(), map[string]any{}, "READ_ONLY", "ENGINEERING_CONTROL", 5000),
+		cap("builder.kick", "Schedule the constrained Builder worker if an authorized execution model is ready.",
+			noArgs(), map[string]any{}, "SCHEDULING", "ENGINEERING_CONTROL_AND_BUILDER_READINESS", 12000),
+	}
+}
+
+func buildBridgeHealthFields(sourceRevision string) (map[string]string, error) {
+	manifest, hash, err := buildCapabilityManifest(sourceRevision)
+	if err != nil { return nil, err }
+	encoded, err := json.Marshal(manifest)
+	if err != nil { return nil, errors.New("Friday capability manifest could not be encoded") }
+	return map[string]string{
+		"bridge_status": "ready",
+		"mcp_server_status": "ready",
+		"tunnel_transport_status": "connected",
+		"source_revision": sourceRevision,
+		"manifest_version": "1",
+		"manifest_hash": hash,
+		"capability_count": fmt.Sprintf("%d", len(capabilityDescriptors())),
+		"manifest_json": string(encoded),
+		"invoke_transport": "friday_submit_task with task_key=engineering-command-v1; goal=operation ID; instructions=JSON arguments; acceptance_criteria=[]",
+		"observe_transport": "friday_task_status with the same task_id; result_json contains the typed operation result",
+	}, nil
+}
+
+func currentCapabilityManifestHash() string {
+	core := capabilityManifestCore{Schema: "friday-capability-manifest-v1", ManifestVersion: 1, Capabilities: capabilityDescriptors()}
+	encoded, err := json.Marshal(core)
+	if err != nil { return "" }
+	digest := sha256.Sum256(encoded)
+	return hex.EncodeToString(digest[:])
+}
+
+func validateCapabilityValue(schema map[string]any, value any) bool {
+	switch schema["type"] {
+	case "string":
+		text, ok := value.(string)
+		if !ok || len(text) == 0 { return false }
+		if maximum, ok := schema["maxLength"].(int); ok && len(text) > maximum { return false }
+		if minimum, ok := schema["minLength"].(int); ok && len(text) < minimum { return false }
+		if rawEnum, ok := schema["enum"].([]string); ok {
+			found := false
+			for _, candidate := range rawEnum { if text == candidate { found = true; break } }
+			if !found { return false }
+		}
+		return true
+	case "integer":
+		var number int64
+		switch n := value.(type) {
+		case int: number = int64(n)
+		case int32: number = int64(n)
+		case int64: number = n
+		case float64:
+			if math.Trunc(n) != n { return false }
+			number = int64(n)
+		default: return false
+		}
+		if minimum, ok := schema["minimum"].(int); ok && number < int64(minimum) { return false }
+		if maximum, ok := schema["maximum"].(int); ok && number > int64(maximum) { return false }
+		return true
+	default:
+		return false
+	}
+}
+
+func validateCapabilityArguments(schema map[string]any, arguments map[string]any) bool {
+	if schema["type"] != "object" || schema["additionalProperties"] != false { return false }
+	properties, ok := schema["properties"].(map[string]any)
+	if !ok { return false }
+	if minimum, ok := schema["minProperties"].(int); ok && len(arguments) < minimum { return false }
+	for key, value := range arguments {
+		property, exists := properties[key]
+		if !exists { return false }
+		propertySchema, ok := property.(map[string]any)
+		if !ok || !validateCapabilityValue(propertySchema, value) { return false }
+	}
+	required, ok := schema["required"].([]string)
+	if !ok { return false }
+	for _, key := range required { if _, exists := arguments[key]; !exists { return false } }
+	return true
+}
+
+func validateCapabilitySelfTests(capabilities []capabilityDescriptor) error {
+	for _, capability := range capabilities {
+		valid, validOK := capability.SelfTest["valid_arguments"].(map[string]any)
+		invalid, invalidOK := capability.SelfTest["invalid_arguments"].(map[string]any)
+		if !validOK || !invalidOK || !validateCapabilityArguments(capability.ArgumentsSchema, valid) ||
+			validateCapabilityArguments(capability.ArgumentsSchema, invalid) {
+			return fmt.Errorf("capability %s failed its schema self-test", capability.ID)
+		}
+	}
+	return nil
+}
+
+func buildCapabilityManifest(sourceRevision string) (map[string]any, string, error) {
+	if !revisionPattern.MatchString(sourceRevision) { return nil, "", errors.New("capability manifest source revision is invalid") }
+	core := capabilityManifestCore{Schema: "friday-capability-manifest-v1", ManifestVersion: 1, Capabilities: capabilityDescriptors()}
+	if err := validateCapabilitySelfTests(core.Capabilities); err != nil { return nil, "", err }
+	encodedCore, err := json.Marshal(core)
+	if err != nil { return nil, "", errors.New("capability manifest could not be encoded") }
+	digest := sha256.Sum256(encodedCore)
+	hash := hex.EncodeToString(digest[:])
+	payload := map[string]any{
+		"schema": core.Schema,
+		"manifest_version": core.ManifestVersion,
+		"source_revision": strings.ToLower(sourceRevision),
+		"manifest_hash": hash,
+		"schema_self_test_status": "PASS",
+		"runtime_self_test_status": "NOT_RUN",
+		"capabilities": core.Capabilities,
+	}
+	encoded, err := json.Marshal(payload)
+	if err != nil { return nil, "", errors.New("capability manifest response could not be encoded") }
+	var manifest map[string]any
+	if err := json.Unmarshal(encoded, &manifest); err != nil { return nil, "", errors.New("capability manifest response could not be decoded") }
+	return manifest, hash, nil
 }
 
 type taskStatusSnapshot struct {
@@ -572,42 +795,34 @@ func runTunnel(
 	}, nil)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "friday_bridge_health",
-		Description: "Verify that Friday's Android-hosted MCP bridge is connected. Returns only bridge readiness and the packaged app source revision.",
+		Description: "Verify the Android-hosted bridge and describe its installed typed capability contract. Also documents the frozen connector compatibility routes: friday_submit_task invokes typed operations and friday_task_status observes their results.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, _ map[string]any) (*mcp.CallToolResult, map[string]string, error) {
-		text := fmt.Sprintf("Friday Android MCP bridge ready; source_revision=%s", sourceRevision)
+		fields, err := buildBridgeHealthFields(sourceRevision)
+		if err != nil { return nil, nil, err }
+		text := fmt.Sprintf("Friday Android MCP bridge ready; source_revision=%s; manifest_hash=%s; capabilities=%s",
+			sourceRevision, fields["manifest_hash"], fields["capability_count"])
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{&mcp.TextContent{Text: text}},
-		}, map[string]string{
-			"bridge_status": "ready",
-			"mcp_server_status": "ready",
-			"tunnel_transport_status": "connected",
-			"source_revision": sourceRevision,
-		}, nil
+		}, fields, nil
 	})
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "friday_capabilities",
-		Description: "Describe Friday's installed Android MCP capabilities, current source revision, privacy boundary and owner-approval requirements. This manifest is descriptive and grants no additional permissions.",
+		Description: "Return the installed, versioned capability manifest: operation IDs, JSON argument schemas, risk and authorization requirements, bounded timeouts, self-test vectors and manifest hash. This describes typed capabilities; it grants no permissions and does not expose shell or arbitrary RPC.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, _ map[string]any) (*mcp.CallToolResult, map[string]string, error) {
-		manifest := map[string]string{
-			"app_identity": "friday-android",
-			"source_revision": sourceRevision,
-			"mcp_tools": "friday_bridge_health,friday_capabilities,friday_engineering_inventory,friday_engineering_command,friday_engineering_command_status,friday_inspection_snapshot,friday_submit_task,friday_task_status",
-			"read_capabilities": "bridge_health;privacy_filtered_device_snapshot;engineering_runtime_inventory;owner_authorized_memory_query_history_task_listing_model_status_runtime_status_privacy_filtered_failure_diagnostics_system_graph_objective_ledger_and_builder_status;bounded_task_status",
-			"proposal_capability": "submit_bounded_engineering_or_research_proposal",
-			"engineering_command_capability": "owner_authorized_typed_memory_query_history_add_fact_task_listing_model_selection_loading_unloading_health_runtime_status_failure_diagnostics_system_graph_objective_ledger_status_and_builder_readiness_queue_trigger",
-			"proposal_import_state": "WAITING_APPROVAL",
-			"owner_approval_required": "true",
-			"remote_execution_allowed": "typed_friday_operations_only_when_owner_engineering_control_is_enabled",
-			"private_content_access": "memory_graph_only_when_owner_engineering_control_is_enabled",
-			"prohibited_access": "conversation_content;transcripts;audio;screen_content;notifications;personal_files;credentials;tokens;arbitrary_filesystem;shell;generic_rpc;unrestricted_android_controls",
-			"authorization": "owner_granted_standing_scope_in_friday_settings;commands_are_build_bound_short_lived_bounded_idempotent_and_audited",
-		}
+		manifest, hash, err := buildCapabilityManifest(sourceRevision)
+		if err != nil { return nil, nil, err }
 		encoded, err := json.Marshal(manifest)
 		if err != nil { return nil, nil, errors.New("Friday capability manifest could not be encoded") }
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{&mcp.TextContent{Text: string(encoded)}},
-		}, manifest, nil
+		}, map[string]string{
+			"schema": "friday-capability-manifest-v1",
+			"source_revision": sourceRevision,
+			"manifest_hash": hash,
+			"schema_self_test_status": "PASS",
+			"runtime_self_test_status": "NOT_RUN",
+		}, nil
 	})
 
 	mcp.AddTool(server, &mcp.Tool{
@@ -668,7 +883,7 @@ func runTunnel(
 	engineeringCommandsRoot := filepath.Join(filepath.Dir(snapshotPath), "engineering-commands")
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "friday_submit_task",
-		Description: "Submit a bounded engineering proposal, or use the backwards-compatible typed command transport by setting task_key exactly to engineering-command-v1, goal to an allowlisted operation, instructions to a JSON arguments object, and acceptance_criteria to an empty list. Command mode requires the owner to enable Allow ChatGPT engineering control in Friday and uses the same source binding, allowlist, expiry, idempotency and audit checks as friday_engineering_command. All other task keys remain proposal-only and require owner approval. No shell or arbitrary file access.",
+		Description: "Submit a bounded engineering proposal, or use the backwards-compatible typed command transport by setting task_key exactly to engineering-command-v1, goal to an allowlisted operation, instructions to a JSON arguments object, and acceptance_criteria to an empty list. Command mode requires the owner to enable Allow ChatGPT engineering control in Friday and uses the same source binding, current capability-manifest digest, allowlist, expiry, idempotency and audit checks as friday_engineering_command. All other task keys remain proposal-only and require owner approval. No shell or arbitrary file access.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input taskProposalInput) (*mcp.CallToolResult, map[string]string, error) {
 		commandInput, isCommand, commandErr := engineeringCommandFromTaskProposal(input, sourceRevision)
 		if commandErr != nil { return nil, nil, commandErr }
@@ -771,7 +986,7 @@ func runTunnel(
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "friday_engineering_command",
-		Description: "Run one typed operation against Friday-owned systems. Supported operations: memory.query (subject/predicate filter), memory.history (exact subject and predicate), memory.add_fact (subject/predicate/object), tasks.list (no arguments), models.status (no arguments), models.set_active_provider (provider_type), models.load_model (provider_type/model_id), models.unload_model (provider_type), models.refresh_health (no arguments), runtime.status (no arguments), diagnostics.status (no arguments), diagnostics.failures (optional limit 1-50), system.graph (no arguments), runtime.refresh_inventory (no arguments), objectives.status (no arguments; bounded objective/phase/task ledger summary only), builder.status (no arguments; consent and execution readiness booleans plus WorkManager states), builder.kick (no arguments; schedules the existing constrained objective worker without bypassing consent). Requires the owner to enable Allow ChatGPT engineering control inside Friday. Does not expose shell, arbitrary files, credentials, unrelated Android apps or generic device control. Mutating memory operations are audited by Friday.",
+		Description: "Run one typed operation against Friday-owned systems. Call friday_capabilities first and supply its exact manifest_hash. Supported operations: memory.query (subject/predicate filter), memory.history (exact subject and predicate), memory.add_fact (subject/predicate/object), tasks.list (no arguments), models.status (no arguments), models.set_active_provider (provider_type), models.load_model (provider_type/model_id), models.unload_model (provider_type), models.refresh_health (no arguments), runtime.status (no arguments), diagnostics.status (no arguments), diagnostics.failures (optional limit 1-50), system.graph (no arguments), runtime.refresh_inventory (no arguments), events.observe (after_sequence/limit; verified hash-chained event pages), diagnostics.process_exits (safe per-process exit history), ui.snapshot (privacy-filtered Friday foreground UI), ui.act (one scoped action with a precondition and verified postcondition), objectives.status (no arguments; bounded objective/phase/task ledger summary only), builder.status (no arguments; consent and execution readiness booleans plus WorkManager states), builder.kick (no arguments; schedules the existing constrained objective worker without bypassing consent). Requires the owner to enable Allow ChatGPT engineering control inside Friday. Does not expose shell, arbitrary files, credentials, unrelated Android apps or generic device control. Mutating memory operations are audited by Friday.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input engineeringCommandInput) (*mcp.CallToolResult, map[string]string, error) {
 		commandID, err := queueEngineeringCommand(engineeringCommandsRoot, input, sourceRevision, time.Now())
 		if err != nil { return nil, nil, err }
@@ -885,6 +1100,7 @@ func engineeringCommandFromTaskProposal(input taskProposalInput, sourceRevision 
 	return engineeringCommandInput{
 		Operation: strings.TrimSpace(input.Goal),
 		Arguments: arguments,
+		ManifestHash: currentCapabilityManifestHash(),
 		IdempotencyKey: "legacy-command:" + input.TaskID,
 	}, true, nil
 }
@@ -908,8 +1124,9 @@ func engineeringCommandIsPending(root, commandID string) bool {
 	if err != nil { return false }
 	var request engineeringCommandRequest
 	if json.Unmarshal(encoded, &request) != nil { return false }
-	return request.Schema == "friday-engineering-command-v1" &&
+	return request.Schema == "friday-engineering-command-v2" &&
 		request.CommandID == commandID &&
+		request.ManifestHash == currentCapabilityManifestHash() &&
 		regexp.MustCompile("^[0-9a-f]{64}$").MatchString(request.IdentitySHA256)
 }
 
@@ -956,12 +1173,20 @@ func normalizeEngineeringCommandArguments(arguments map[string]any) (map[string]
 	return result, nil
 }
 func queueEngineeringCommand(root string, input engineeringCommandInput, sourceRevision string, now time.Time) (string, error) {
-	allowed := map[string]bool{"memory.query": true, "memory.history": true, "memory.add_fact": true, "tasks.list": true, "models.status": true, "models.set_active_provider": true, "models.load_model": true, "models.unload_model": true, "models.refresh_health": true, "runtime.status": true, "diagnostics.status": true, "diagnostics.failures": true, "system.graph": true, "runtime.refresh_inventory": true, "objectives.status": true, "builder.status": true, "builder.kick": true}
-	if !allowed[input.Operation] { return "", errors.New("engineering operation is not allowlisted") }
+	capabilities := capabilityDescriptors()
+	var selected *capabilityDescriptor
+	for index := range capabilities {
+		if capabilities[index].ID == input.Operation { selected = &capabilities[index]; break }
+	}
+	if selected == nil { return "", errors.New("engineering operation is not allowlisted") }
+	if input.ManifestHash != currentCapabilityManifestHash() { return "", errors.New("engineering capability manifest hash is missing or stale") }
 	if input.Arguments == nil { input.Arguments = map[string]any{} }
 	var normalizeErr error
 	input.Arguments, normalizeErr = normalizeEngineeringCommandArguments(input.Arguments)
 	if normalizeErr != nil { return "", errors.New("engineering command arguments are invalid") }
+	if !validateCapabilityArguments(selected.ArgumentsSchema, input.Arguments) {
+		return "", errors.New("engineering command arguments do not match the installed capability schema")
+	}
 	if !regexp.MustCompile("^[A-Za-z0-9._:-]{8,128}$").MatchString(input.IdempotencyKey) {
 		return "", errors.New("engineering command idempotency key is invalid")
 	}
@@ -971,9 +1196,10 @@ func queueEngineeringCommand(root string, input engineeringCommandInput, sourceR
 	identityValue := struct {
 		Operation string `json:"operation"`
 		Arguments map[string]any `json:"arguments"`
+		ManifestHash string `json:"manifest_hash"`
 		SourceRevision string `json:"source_revision"`
 		IdempotencyKey string `json:"idempotency_key"`
-	}{input.Operation, input.Arguments, strings.ToLower(sourceRevision), input.IdempotencyKey}
+	}{input.Operation, input.Arguments, input.ManifestHash, strings.ToLower(sourceRevision), input.IdempotencyKey}
 	var identityBuffer bytes.Buffer
 	identityEncoder := json.NewEncoder(&identityBuffer)
 	identityEncoder.SetEscapeHTML(false)
@@ -986,10 +1212,11 @@ func queueEngineeringCommand(root string, input engineeringCommandInput, sourceR
 	commandID := engineeringCommandIDForIdempotencyKey(input.IdempotencyKey)
 	nowMs := now.UnixMilli()
 	request := engineeringCommandRequest{
-		Schema: "friday-engineering-command-v1",
+		Schema: "friday-engineering-command-v2",
 		CommandID: commandID,
 		Operation: input.Operation,
 		Arguments: input.Arguments,
+		ManifestHash: input.ManifestHash,
 		SourceRevision: strings.ToLower(sourceRevision),
 		IdempotencyKey: input.IdempotencyKey,
 		IdentitySHA256: identitySHA256,
