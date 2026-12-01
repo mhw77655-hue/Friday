@@ -42,7 +42,27 @@ class CloudModelRouter(
     }
 
     @Synchronized
-    fun submit(request: CloudReasoningRequest): PoolResult {
+    fun submit(request: CloudReasoningRequest): PoolResult =
+        submitInternal(request, onDelta = null)
+
+    /**
+     * Stream the selected provider's text as it arrives. If a provider fails
+     * after emitting any text, fail closed rather than splice a second
+     * provider's answer into an already-visible response.
+     */
+    @Synchronized
+    fun submitStreaming(
+        request: CloudReasoningRequest,
+        onDelta: (String) -> Unit
+    ): PoolResult = submitInternal(request, onDelta)
+
+    val supportsStreaming: Boolean
+        get() = pool.any { it.supportsStreaming }
+
+    private fun submitInternal(
+        request: CloudReasoningRequest,
+        onDelta: ((String) -> Unit)?
+    ): PoolResult {
         val failures = mutableListOf<CloudResult.Failure>()
         if (pool.isEmpty()) {
             return PoolResult(
@@ -54,12 +74,8 @@ class CloudModelRouter(
 
         val preferred = preferredProviderId?.let { id -> pool.firstOrNull { it.id == id } }
         val order = if (preferred != null) {
-            // Keep the chosen provider primary on every turn. Other providers
-            // are fallback candidates only when the primary explicitly permits it.
             listOf(preferred) + pool.filterNot { it.id == preferred.id }
         } else {
-            // Advance once per request, including exhausted requests, so the
-            // next automatic route does not always start with the same member.
             val startCursor = rotationCursor
             rotationCursor = (rotationCursor + 1) % pool.size
             (0 until pool.size).map { rotationIndex ->
@@ -68,10 +84,30 @@ class CloudModelRouter(
         }
 
         for (provider in order) {
+            var emittedAny = false
             val result = try {
-                provider.generate(request.prompt)
+                if (onDelta == null) {
+                    provider.generate(request.prompt)
+                } else {
+                    val streamed = provider.generateStreaming(request.prompt) { delta ->
+                        if (delta.isNotEmpty()) {
+                            emittedAny = true
+                            onDelta(delta)
+                        }
+                    }
+                    if (streamed is CloudResult.Success && !emittedAny) {
+                        onDelta(streamed.text)
+                        emittedAny = true
+                    }
+                    streamed
+                }
             } catch (e: Exception) {
-                CloudResult.Failure(provider.id, e.message ?: "provider threw", rateLimited = false)
+                CloudResult.Failure(
+                    provider.id,
+                    e.message ?: "provider threw",
+                    rateLimited = false,
+                    fallbackAllowed = !emittedAny
+                )
             }
 
             when (result) {
@@ -81,16 +117,21 @@ class CloudModelRouter(
                             CloudResult.Failure(
                                 provider.id,
                                 if (result.providerId != provider.id) "provider identity mismatch" else "provider returned blank reasoning",
-                                rateLimited = false
+                                rateLimited = false,
+                                fallbackAllowed = !emittedAny
                             )
                         )
+                        if (emittedAny) return PoolResult(null, null, failures)
                         continue
                     }
                     return PoolResult(result.text, result.providerId, failures, result.usage, result.requestId, result.model)
                 }
                 is CloudResult.Failure -> {
-                    failures.add(result)
-                    if (!result.fallbackAllowed) return PoolResult(null, null, failures)
+                    val effective = if (emittedAny && result.fallbackAllowed) {
+                        result.copy(fallbackAllowed = false)
+                    } else result
+                    failures.add(effective)
+                    if (!effective.fallbackAllowed) return PoolResult(null, null, failures)
                 }
             }
         }
