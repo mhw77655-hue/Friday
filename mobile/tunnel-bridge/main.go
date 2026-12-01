@@ -1519,7 +1519,10 @@ func validateAllowlistedInspectionSnapshot(snapshot map[string]any, sourceRevisi
 		"source_revision": true, "app_version_name": true, "app_version_code": true,
 		"android_api": true, "network": true, "battery": true, "shizuku": true,
 		"microphone_permission": true, "speech_recognition": true, "voice_runtime": true,
-		"model_runtime": true, "available_memory_bytes": true, "available_storage_bytes": true,
+		"model_runtime": true, "native_inference_library_present": true, "installed_gguf_count": true,
+		"model_bootstrap_state": true, "voice_host_state": true, "voice_state": true,
+		"voice_restart_count": true, "voice_ping_latency_ms": true,
+		"available_memory_bytes": true, "available_storage_bytes": true,
 		"event_count": true, "failure_count": true, "turn_stage_counts": true,
 		"turn_route_counts": true, "turn_outcome_counts": true, "process_exit_reason_counts": true,
 		"recent_turn_events": true, "privacy": true,
@@ -1547,8 +1550,47 @@ func validateAllowlistedInspectionSnapshot(snapshot map[string]any, sourceRevisi
 	}
 	for _, field := range []string{"network", "battery", "shizuku", "microphone_permission", "speech_recognition", "voice_runtime", "model_runtime"} {
 		status, ok := snapshot[field].(string)
-		if !ok || !map[string]bool{"ready": true, "unavailable": true, "unknown": true, "permission_required": true, "starting": true, "idle": true}[status] {
+		if !ok || !map[string]bool{"ready": true, "unavailable": true, "unknown": true, "permission_required": true, "starting": true, "idle": true, "degraded": true}[status] {
 			return errors.New("Friday device snapshot contains an invalid subsystem status")
+		}
+	}
+	if value := snapshot["native_inference_library_present"]; value != nil {
+		if _, ok := value.(bool); !ok { return errors.New("Friday device snapshot contains an invalid native inference flag") }
+	}
+	if value := snapshot["installed_gguf_count"]; value != nil {
+		count, ok := value.(float64)
+		if !ok || count < 0 || count > 10_000 || count != float64(int64(count)) {
+			return errors.New("Friday device snapshot contains an invalid installed model count")
+		}
+	}
+	modelBootstrapStates := map[string]bool{
+		"UNKNOWN": true, "ENGINE_INITIALIZATION_FAILED": true, "WAITING_FOR_ENGINE": true,
+		"ENGINE_COMPOSITION_INCOMPLETE": true, "WAITING_FOR_HOST_REPORT": true,
+		"WAITING_FOR_NATIVE_RUNTIME": true, "WAITING_FOR_STORAGE": true,
+		"WAITING_FOR_HOST_CAPACITY": true, "WAITING_FOR_SAFE_DOWNLOAD_WINDOW": true,
+		"DOWNLOADING": true, "LOADING": true, "MODEL_READY": true,
+		"RETRYABLE_IO_FAILURE": true, "FAILED": true,
+	}
+	modelBootstrapState, ok := snapshot["model_bootstrap_state"].(string)
+	if !ok || !modelBootstrapStates[modelBootstrapState] {
+		return errors.New("Friday device snapshot contains an invalid model bootstrap state")
+	}
+	voiceHostStates := map[string]bool{"UNKNOWN": true, "OFFLINE": true, "BINDING": true, "BOUND": true, "REBINDING": true, "DISABLED": true}
+	voiceHostState, ok := snapshot["voice_host_state"].(string)
+	if !ok || !voiceHostStates[voiceHostState] {
+		return errors.New("Friday device snapshot contains an invalid voice host state")
+	}
+	voiceStates := map[string]bool{"UNKNOWN": true, "CREATED": true, "STARTING": true, "READY": true, "BUSY": true, "DEGRADED": true, "FAILED": true, "RESTARTING": true, "STOPPED": true}
+	voiceState, ok := snapshot["voice_state"].(string)
+	if !ok || !voiceStates[voiceState] {
+		return errors.New("Friday device snapshot contains an invalid voice state")
+	}
+	for _, field := range []string{"voice_restart_count", "voice_ping_latency_ms"} {
+		value := snapshot[field]
+		if value == nil && field == "voice_ping_latency_ms" { continue }
+		number, ok := value.(float64)
+		if !ok || number < 0 || number > 3_600_000 || number != float64(int64(number)) {
+			return errors.New("Friday device snapshot contains invalid voice lifecycle metrics")
 		}
 	}
 	versionName, ok := snapshot["app_version_name"].(string)
