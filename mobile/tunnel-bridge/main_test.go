@@ -970,3 +970,24 @@ func TestQueueEngineeringCommandRequiresExactCapabilityManifestHash(t *testing.T
 		t.Fatal("stale manifest hash must be rejected")
 	}
 }
+
+
+func TestCommandIdentityDigestMatchesAndroidManifestBoundEnvelope(t *testing.T) {
+	root := t.TempDir()
+	input := engineeringCommandInput{
+		Operation: "builder.status",
+		Arguments: map[string]any{},
+		ManifestHash: currentCapabilityManifestHash(),
+		IdempotencyKey: "builder-status-manifest-001",
+	}
+	commandID, err := queueEngineeringCommand(root, input, "0123456789abcdef0123456789abcdef01234567", time.UnixMilli(1_800_000_000_000))
+	if err != nil { t.Fatalf("queue canonical command: %v", err) }
+	encoded, err := os.ReadFile(filepath.Join(root, "pending", commandID+".json"))
+	if err != nil { t.Fatalf("read queued command: %v", err) }
+	var request engineeringCommandRequest
+	if err := json.Unmarshal(encoded, &request); err != nil { t.Fatalf("decode queued command: %v", err) }
+	const expected = "60ebdbba72fa0f31f5379cbbce04676b44318261c5a338f833226c359869e2eb"
+	if request.IdentitySHA256 != expected {
+		t.Fatalf("Go command digest differs from Android's canonical contract: got %s want %s", request.IdentitySHA256, expected)
+	}
+}
