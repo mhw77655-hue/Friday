@@ -129,4 +129,11 @@ class FridayInspectionSnapshotTest {
         assertEquals(0, empty.second)
     }
 
+    @Test
+    fun modelRuntimeStatusUsesResidentBackendAvailabilityNotActiveProviderHealth() {
+        assertEquals("ready", FridayInspectionSnapshotProvider.modelRuntimeStatus(true, true))
+        assertEquals("unavailable", FridayInspectionSnapshotProvider.modelRuntimeStatus(true, false))
+        assertEquals("unknown", FridayInspectionSnapshotProvider.modelRuntimeStatus(false, false))
+    }
+
 }
