@@ -7,6 +7,7 @@ import ai.friday.assistant.bootstrap.plan.ObjectiveExecutionLedgerStore
 import ai.friday.assistant.FridayEngine
 import ai.friday.assistant.memory.MemoryNode
 import ai.friday.assistant.env.ModelProviderType
+import ai.friday.assistant.model.ModelTier
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -210,6 +211,40 @@ internal object FridayEngineeringCommandBridge {
                     put(type.name, providerHealthJson(health))
                 }
             })
+            .put("in_app_tiers", summarizeInAppModelTiers(
+                residentLoaded = manager.isTierLoaded(ModelTier.RESIDENT),
+                reasoningLoaded = manager.isTierLoaded(ModelTier.ON_DEMAND_REASONING),
+                voiceLoaded = manager.isTierLoaded(ModelTier.VOICE),
+                visionLoaded = manager.isTierLoaded(ModelTier.VISION)
+            ))
+    }
+
+    internal fun summarizeInAppModelTiers(
+        residentLoaded: Boolean,
+        reasoningLoaded: Boolean,
+        voiceLoaded: Boolean,
+        visionLoaded: Boolean
+    ): JSONObject = JSONObject()
+        .put("resident_loaded", residentLoaded)
+        .put("reasoning_loaded", reasoningLoaded)
+        .put("voice_loaded", voiceLoaded)
+        .put("vision_loaded", visionLoaded)
+
+    internal fun modelLoadResult(
+        type: ModelProviderType,
+        modelId: String,
+        tier: ModelTier,
+        tierLoaded: Boolean
+    ): JSONObject {
+        val modelArtifactRequired = type != ModelProviderType.HEURISTIC && type != ModelProviderType.NONE
+        val loaded = !modelArtifactRequired || tierLoaded
+        return JSONObject()
+            .put("provider_type", type.name)
+            .put("model_id", modelId)
+            .put("tier", tier.name)
+            .put("model_artifact_required", modelArtifactRequired)
+            .put("loaded", loaded)
+            .put("error_code", if (loaded) JSONObject.NULL else "model_backend_unavailable")
     }
 
     private fun providerHealthJson(health: ai.friday.assistant.model.ProviderHealth): JSONObject =
@@ -235,7 +270,16 @@ internal object FridayEngineeringCommandBridge {
         val modelId = requiredBoundedString(args, "model_id", 240)
         val manager = checkNotNull(FridayEngine.modelManager) { "model_manager_unavailable" }
         manager.loadModel(type, modelId).getOrThrow()
-        return JSONObject().put("provider_type", type.name).put("model_id", modelId).put("loaded", true)
+        val tier = when (type) {
+            ModelProviderType.HEURISTIC, ModelProviderType.NONE -> ModelTier.RESIDENT
+            else -> ModelTier.ON_DEMAND_REASONING
+        }
+        return modelLoadResult(
+            type = type,
+            modelId = modelId,
+            tier = tier,
+            tierLoaded = manager.isTierLoaded(tier)
+        )
     }
 
     private suspend fun unloadModel(args: JSONObject): JSONObject {
