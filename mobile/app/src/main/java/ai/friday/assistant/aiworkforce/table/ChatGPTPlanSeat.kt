@@ -95,13 +95,7 @@ class ChatGPTPlanSeat(
                 if (data.isBlank() || data == "[DONE]") continue
                 val event = runCatching { JSONObject(data) }.getOrNull() ?: continue
                 when (event.optString("type")) {
-                    "response.output_text.delta" -> {
-                        val delta = event.optString("delta")
-                        if (delta.isNotEmpty()) {
-                            output.append(delta)
-                            onDelta(delta)
-                        }
-                    }
+                    "response.output_text.delta" -> output.append(event.optString("delta"))
                     "response.completed" -> { completed = true; break }
                     "response.failed" -> {
                         failure = event.optJSONObject("response")?.optJSONObject("error")?.optString("message")
@@ -172,7 +166,13 @@ class ChatGPTPlanSeat(
                 if (data.isBlank() || data == "[DONE]") continue
                 val event = runCatching { JSONObject(data) }.getOrNull() ?: continue
                 when (event.optString("type")) {
-                    "response.output_text.delta" -> output.append(event.optString("delta"))
+                    "response.output_text.delta" -> {
+                        val delta = event.optString("delta")
+                        if (delta.isNotEmpty()) {
+                            output.append(delta)
+                            onDelta(delta)
+                        }
+                    }
                     "response.failed" -> {
                         failure = event.optJSONObject("response")?.optJSONObject("error")?.optString("message")
                             ?: event.optJSONObject("error")?.optString("message")
