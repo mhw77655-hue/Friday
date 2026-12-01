@@ -729,7 +729,7 @@ func TestEngineeringCommandFromTaskProposalCompatibilityMode(t *testing.T) {
 	if !isCommand {
 		t.Fatal("engineering-command-v1 must use the typed command path")
 	}
-	if command.Operation != "memory.query" || command.IdempotencyKey != input.TaskID {
+	if command.Operation != "memory.query" || command.IdempotencyKey != "legacy-command:"+input.TaskID {
 		t.Fatalf("unexpected typed command identity: %#v", command)
 	}
 	if command.Arguments["subject"] != "Friday" {
