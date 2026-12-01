@@ -290,7 +290,7 @@ class FridayUpdateClient(
                         partial.delete()
                         resumeState.delete()
                     }
-                    error("APK download returned HTTP \${response.code} while resuming at byte $offset.")
+                    error("APK download returned HTTP ${response.code} while resuming at byte $offset.")
                 }
 
                 if (!response.isSuccessful) error("APK download returned HTTP \${response.code}.")
@@ -306,8 +306,10 @@ class FridayUpdateClient(
                     val rangeStart = range.groupValues[1].toLong()
                     val rangeEnd = range.groupValues[2].toLong()
                     val rangeTotal = range.groupValues[3].toLongOrNull()
+                    val rangeBytes = rangeEnd - rangeStart + 1L
                     if (rangeStart != offset || rangeEnd < rangeStart ||
-                        (rangeTotal != null && rangeEnd >= rangeTotal)
+                        (rangeTotal != null && rangeEnd >= rangeTotal) ||
+                        (responseLength > 0L && responseLength != rangeBytes)
                     ) {
                         partial.delete()
                         resumeState.delete()
@@ -321,7 +323,7 @@ class FridayUpdateClient(
                         resumeState.delete()
                         error("APK changed while resuming; partial download was reset.")
                     }
-                    rangeTotal ?: -1L
+                    rangeTotal ?: if (responseLength > 0L) offset + responseLength else -1L
                 } else {
                     responseLength
                 }
