@@ -297,7 +297,7 @@ class TurnPathAssembly private constructor(
             )
 
             // ── Social: per-person relationship, then the confidentiality firewall ──
-            val personRelationshipModel = PersonRelationshipModel(graphStore, worldModel)
+            val personRelationshipModel = PersonRelationshipModel(graphStore, worldModel, continuityLaw = continuityLaw, nowMs = { ports.nowMs() })
             val confidentialityFirewall = ConfidentialityFirewall(graphStore, worldModel)
             val identityContext = IdentityContext(
                 worldModel = worldModel,
