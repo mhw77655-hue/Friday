@@ -680,7 +680,7 @@ fun SettingsScreen() {
         }, chatGptExpanded, { chatGptExpanded = !chatGptExpanded }) {
         SectionLabel("AI TABLE — CHATGPT PLAN SEAT")
         Text(
-            text = "Connect your ChatGPT account as Friday’s preferred live language/reasoning provider as well as her AI Table resource. When plan usage is authorized, owner-initiated Friday conversations send the current turn and relevant context to OpenAI’s Responses API with store=false. ChatGPT supplies reasoning and language; Friday retains her identity, local continuity and action authority. Plan limits never trigger a silent paid-provider fallback. Background Builder sharing remains separately disabled until you enable it.",
+            text = "Connect your ChatGPT account as Friday’s preferred live language/reasoning provider as well as her AI Table resource. When plan usage is authorized, owner-initiated Friday conversations send the current turn and relevant context to OpenAI’s Responses API with store=false. ChatGPT supplies reasoning and language; Friday retains her identity, local continuity and action authority. Plan limits never trigger a silent paid-provider fallback. Restart Friday after connecting to activate ChatGPT in normal conversations. Background Builder sharing remains separately disabled until you enable it.",
             style = FridayType.Label,
             modifier = Modifier.padding(bottom = 8.dp)
         )
@@ -694,10 +694,13 @@ fun SettingsScreen() {
                     chatGptStatus = "Waiting for OpenAI authorization in the system browser…"
                     scope.launch {
                         try {
-                            chatGptStatus = chatGptAuth.signIn(activity)
+                            val signInResult = chatGptAuth.signIn(activity)
                             chatGptConnected = withContext(Dispatchers.IO) { chatGptAuth.isConnected() }
                             chatGptSignedIn = withContext(Dispatchers.IO) { chatGptAuth.isSignedIn() }
                             chatGptAccountLabel = withContext(Dispatchers.IO) { chatGptAuth.accountLabel() }
+                            chatGptStatus = if (chatGptConnected) {
+                                "$signInResult Restart Friday to activate ChatGPT as her live conversation provider."
+                            } else signInResult
                             if (chatGptConnected && chatGptConsentStore.isEnabled()) {
                                 withContext(Dispatchers.IO) {
                                     ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker.enqueue(context)
@@ -756,7 +759,7 @@ fun SettingsScreen() {
             Column(modifier = Modifier.weight(1f)) {
                 Text("Allow background Builder use", style = FridayType.Body)
                 Text(
-                    "Allow Friday to send bounded public objective/task context and selected public repository source excerpts to ChatGPT during background development. No private phone data, conversations, personal memories or files are sent.",
+                    "Background Builder sharing sends only bounded public objective/task context and selected public repository source excerpts; it does not send private phone data, conversations, personal memories or files. Foreground Friday conversations are a separate use of the ChatGPT plan.",
                     style = FridayType.Label
                 )
             }
