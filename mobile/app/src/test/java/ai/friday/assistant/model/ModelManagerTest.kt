@@ -5,9 +5,6 @@ import ai.friday.assistant.cloud.CloudModelRouter
 import ai.friday.assistant.cloud.CloudResult
 import ai.friday.assistant.cloud.CloudRouterModelProvider
 import ai.friday.assistant.cloud.CloudProvider
-import ai.friday.assistant.model.GenerateRequest
-import ai.friday.assistant.model.Message
-import ai.friday.assistant.model.MessageRole
 import ai.friday.assistant.model.adapters.HeuristicAdapter
 import ai.friday.assistant.model.config.ProviderConfig
 import kotlinx.coroutines.CoroutineScope
