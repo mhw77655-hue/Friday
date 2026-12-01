@@ -287,13 +287,17 @@ class FailureSurface(
             )
         }
         if (recoveryEvent != null) {
+            // Publish the derived active-failure view before the recovery event.
+            // Observers that see SUCCESS must also see the resolved aggregate;
+            // otherwise a StateFlow collector can resume between these updates
+            // and observe a contradictory "recovered but still active" state.
+            recomputePublished(aggregateKeyChanged = aggregateKey)
             synchronized(lock) {
                 recentRecovery.addFirst(recoveryEvent)
                 while (recentRecovery.size > maxRecent) recentRecovery.removeLast()
                 _recentRecoveryEvents.value = recentRecovery.toList()
             }
             _recoveryEvents.tryEmit(recoveryEvent)
-            recomputePublished(aggregateKeyChanged = aggregateKey)
         }
         return recoveryEvent
     }
