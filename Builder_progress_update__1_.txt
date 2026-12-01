@@ -1,0 +1,728 @@
+Builder progress update (1)
+===========================
+
+You:
+@Web search now make sure that the next time when i tell read the objectives plan you read this logged chat too
+
+You:
+Yes. I've made this a **formal reading requirement**, not just a conversational preference.
+I've established the following rule:
+Whenever you say:
+- Read the objectives plan.
+- Continue the objectives.
+- Resume Friday engineering.
+- Check what's left.
+I must read two sources together:
+1. **Friday's canonical delivery plan** — implementation status, priorities, dependencies and tasks.
+2. **The complete engineering conversation log** — your vision, architectural decisions, reasoning, corrections, mechanisms and unresolved questions.
+The plan tells me what to build. The conversation log tells me why, what we agreed, and what must not be forgotten.
+**The instruction is also recorded in the actual Friday delivery-plan PR #263**, in both copies of the plan:
+- `.ralph/FRIDAY_DELIVERY_PLAN.md`
+- `mobile/app/src/main/assets/friday/FRIDAY_DELIVERY_PLAN.md`
+Both copies verified identical
+[View PR #263](https://github.com/mhw77655-hue/Friday/pull/263?utm_source=chatgpt.com)
+**One honest qualification:** PR #263 remains open. The new instruction is committed to its branch but is not yet on `main`. I've also added the requirement to the Notion conversation log itself.
+This establishes the continuity rule in the documentation without pretending the pending PR has already merged.
+Good now go read everything in every plan and continue then come and tell me what's your next move
+
+ChatGPT:
+I've now read the engineering records together and resumed the work. I also made an actual update to the existing delivery-plan PR rather than creating another roadmap.
+There is one important discovery: the next move is not to start building A/B slots or the agent fleet yet. We first need to close the existing release and connection gap.
+1. What I read
+I reviewed:
+
+.ralph/FRIDAY_DELIVERY_PLAN.md — the canonical delivery plan.
+The APK-bundled delivery plan.
+.ralph/VISION.md — your complete architectural direction.
+.ralph/OWNER_WORDS.md — the original owner-authored requirements.
+The archived pre-reform delivery plan, as historical context.
+Your complete Notion engineering conversation log.
+The REA architecture, update-channel specification, execution governance and local/cloud development architecture.
+
+The important distinction is preserved:
+
+The delivery plan determines implementation and dependencies.
+Your conversation log preserves the reasoning and additional architectural decisions.
+The vision and original words prevent architectural drift.
+Supporting specifications explain implementation details.
+
+2. What I actually advanced
+Changes committed
+I updated the existing PR #263.
+Friday delivery-plan PR #263
+I added Section 23, incorporating the oracle-first architecture:
+
+Signed, falsifiable objectives.
+RED/GREEN probe admission.
+Immutable certification probes.
+Independent judge outside the engineer's write scope.
+Capability gaps automatically becoming objectives.
+A/B application slots.
+Historical repair benchmarking.
+Persistent overnight execution.
+Hash-chained evidence ledger.
+Total, bounded Procedures.
+Judge-signed evidence packs.
+
+I also updated the PR description with the latest verified release and phone information.
+
+  **Plan integrity**
+  
+    Canonical plan
+    Updated
+  
+  
+    APK-bundled plan
+    Updated
+  
+  
+    Byte-identical copies
+    Verified
+  
+  Both files have blob SHA 60f372e7055fa59b615f161120fcee484e0478f7 on the PR branch.
+3. What remains immediately blocked
+I checked the actual handset again.
+
+  **Physical Friday**
+  
+  Behind published source
+  | Component | Current observation |
+  |---|---|
+  | Bridge | Connected |
+  | Shizuku | Ready |
+  | Android API | 34 |
+  | Model | Unavailable |
+  | Voice | Unknown |
+  | Speech recognition | Unknown |
+  | Classified failures | 99 |
+  | Low-memory exits | 49 |
+  
+  **Published release: 1.0.897**  Contains the merged #264 Builder transport repair.
+  The handset has not yet been verified on this release.
+
+I also attempted a read-only Builder command through the existing connection. The installed phone returned:
+engineering operation is not allowlisted
+That confirms the installed version is still missing the relevant transport repair.
+I did not pretend the command worked.
+4. My next move
+This is the precise sequence I intend to execute.
+
+  
+    **Finish PR #263 integration**Its branch is currently 10 commits ahead and one commit behind main. I need to reconcile the merged #264 change, obtain exact-head CI evidence and merge the updated plan.
+
+  
+  
+    **Get 1.0.897 onto the actual phone**Verify the signed APK, package identity, version and source revision. Test the resumable update path rather than assuming it works.
+
+  
+  
+    **Unlock Builder through the installed connection**Test `builder.status` and determine whether `builder.kick` correctly respects authorization and model readiness.
+
+  
+  
+    **Start the independent judge and probe infrastructure**Build the foundation before attempting A/B candidate promotion.
+
+  
+  
+    **Connect live Android operations**Expose existing Accessibility functionality through the remote capability contract, then prove observe → act → verify on the real application.
+
+  
+  
+    **Establish persistent execution**Begin checkpointed objective execution independent of an attached ChatGPT session.
+
+  
+One important distinction
+I have advanced the documentation and engineering direction. I have not yet implemented the independent judge, installed the new APK or demonstrated autonomous repair.
+I won't blur those states.
+My immediate priority is to get the updated Friday under a working, verifiable engineering connection. Once that is achieved, we can start performing actual live surgery instead of repeatedly discussing the architecture.
+I won't ask you to repeat the vision or manually configure another collection of disconnected tools.
+
+You:
+Sounds good but about the app version I didn't update it because you didn't finish the remaining job that you need to add to. The apk so when you finish it then i will update Friday now continue the remaining job @Web search
+
+ChatGPT:
+You're right. 1.0.897 is not the handoff point. It's an intermediate release, and I shouldn't ask you to install it just to discover that I still haven't finished the work.
+I'll keep your current Friday untouched.
+The delivery condition is now:
+
+Finish the remaining connection and Builder integration.
+Add the missing functionality to the Android application.
+Build and publish the new production-signed APK.
+Verify the APK, update mechanism and connection against the actual phone.
+Only then ask you to update Friday.
+
+I'm using the existing objectives and engineering record as the specification, not starting another disconnected project.
+
+ChatGPT:
+What I found that still needs building
+There is an important distinction between the connection and the autonomy it is supposed to enable.
+The current architecture already has:
+
+An Android-hosted MCP tunnel.
+Eight stable MCP tools.
+A typed engineering-command dispatcher.
+OpenAI ChatGPT account authorization code.
+A separate background-use consent mechanism.
+A Builder worker and candidate-generation pipeline.
+GitHub candidate publication and CI inspection.
+
+But the connection still has a significant capability gap.
+The MCP capability manifest is currently descriptive, not a fully self-describing, dynamically invokable contract.
+The three missing mechanisms from our agreed architecture are:
+
+Machine-readable capability descriptions with schemas, versions and self-tests.
+Manifest-bound invocation with idempotency and authorization.
+A durable observation stream with cursors, so the remote engineer can follow what Friday actually did.
+
+The Android live operator is another missing layer: semantic observation and verified actions, rather than pretending that a generic command can operate the whole interface.
+These are the next engineering targets. They belong in the APK and bridge together, not in a disconnected external tool.
+
+ChatGPT:
+Current implementation
+I've opened a new implementation PR:
+PR #265 — Manifest-bound MCP capability contract
+The first implementation includes:
+
+17 machine-readable capability definitions.
+Argument schemas and risk classifications.
+SHA-256 manifest identity.
+Manifest-bound command envelopes.
+Android-side rejection of stale capability manifests.
+Backward compatibility for the existing task-submission route.
+
+The first CI run caught a Go formatting error in my change. I corrected it rather than ignoring the failure. The corrected exact-head validation is now running.
+
+ChatGPT:
+I also closed the documentation continuity gap.
+PR #263 has now merged into main. Its full validation passed, including all six JVM test shards and disposable Android instrumentation.
+The mandatory rule to read your Notion engineering log alongside both copies of the objectives plan is now on the main branch, not just an open PR.
+
+ChatGPT:
+The corrected Go implementation has now passed its complete test suite, including:
+
+All 17 capability schemas.
+Rejection of malformed and unauthorized operations.
+Rejection of stale manifest hashes.
+Idempotency enforcement.
+Cross-language command-integrity digest parity between Go and Android.
+
+That last test is particularly important: it proves the two sides agree on the exact command identity, rather than merely agreeing in theory.
+
+ChatGPT:
+You're right. 1.0.897 is not the handoff point. It's an intermediate release, and I shouldn't ask you to install it just to discover that I still haven't finished the work.
+I'll keep your current Friday untouched.
+The delivery condition is now:
+
+Finish the remaining connection and Builder integration.
+Add the missing functionality to the Android application.
+Build and publish the new production-signed APK.
+Verify the APK, update mechanism and connection against the actual phone.
+Only then ask you to update Friday.
+
+I'm using the existing objectives and engineering record as the specification, not starting another disconnected project.
+What I found that still needs building
+There is an important distinction between the connection and the autonomy it is supposed to enable.
+The current architecture already has:
+
+An Android-hosted MCP tunnel.
+Eight stable MCP tools.
+A typed engineering-command dispatcher.
+OpenAI ChatGPT account authorization code.
+A separate background-use consent mechanism.
+A Builder worker and candidate-generation pipeline.
+GitHub candidate publication and CI inspection.
+
+But the connection still has a significant capability gap.
+The MCP capability manifest is currently descriptive, not a fully self-describing, dynamically invokable contract.
+The three missing mechanisms from our agreed architecture are:
+
+Machine-readable capability descriptions with schemas, versions and self-tests.
+Manifest-bound invocation with idempotency and authorization.
+A durable observation stream with cursors, so the remote engineer can follow what Friday actually did.
+
+The Android live operator is another missing layer: semantic observation and verified actions, rather than pretending that a generic command can operate the whole interface.
+These are the next engineering targets. They belong in the APK and bridge together, not in a disconnected external tool.
+Current implementation
+I've opened a new implementation PR:
+PR #265 — Manifest-bound MCP capability contract
+The first implementation includes:
+
+17 machine-readable capability definitions.
+Argument schemas and risk classifications.
+SHA-256 manifest identity.
+Manifest-bound command envelopes.
+Android-side rejection of stale capability manifests.
+Backward compatibility for the existing task-submission route.
+
+The first CI run caught a Go formatting error in my change. I corrected it rather than ignoring the failure. The corrected exact-head validation is now running.
+I also closed the documentation continuity gap.
+PR #263 has now merged into main. Its full validation passed, including all six JVM test shards and disposable Android instrumentation.
+The mandatory rule to read your Notion engineering log alongside both copies of the objectives plan is now on the main branch, not just an open PR.
+The corrected Go implementation has now passed its complete test suite, including:
+
+All 17 capability schemas.
+Rejection of malformed and unauthorized operations.
+Rejection of stale manifest hashes.
+Idempotency enforcement.
+Cross-language command-integrity digest parity between Go and Android.
+
+That last test is particularly important: it proves the two sides agree on the exact command identity, rather than merely agreeing in theory.
+What remains before your update
+The first MCP-contract increment is not the whole connection job.
+The remaining delivery sequence is:
+
+Observe: persistent hash-chained event ledger and cursor-based observation.
+Live surgery: Android semantic UI snapshot, actions, screenshots and verified postconditions.
+Independent testing: probe admission, external judging and candidate verification.
+Builder autonomy: complete the durable execution and recovery path.
+Release: production-signed APK, verified download, checksum and update integrity.
+Handoff: verify the published release and only then ask you to install it.
+
+The existing 1.0.897 is not your requested update.
+I am keeping the phone on its current installation until the actual delivery is ready. No configuration or installation action is needed from you now.
+
+ChatGPT:
+What remains before your update
+The first MCP-contract increment is not the whole connection job.
+The remaining delivery sequence is:
+
+Observe: persistent hash-chained event ledger and cursor-based observation.
+Live surgery: Android semantic UI snapshot, actions, screenshots and verified postconditions.
+Independent testing: probe admission, external judging and candidate verification.
+Builder autonomy: complete the durable execution and recovery path.
+Release: production-signed APK, verified download, checksum and update integrity.
+Handoff: verify the published release and only then ask you to install it.
+
+The existing 1.0.897 is not your requested update.
+I am keeping the phone on its current installation until the actual delivery is ready. No configuration or installation action is needed from you now.
+
+You:
+@Web search continue
+
+ChatGPT:
+I've continued the actual implementation, not just the planning.
+New work completed in source
+The connection contract now has 18 typed capabilities, including a new events.observe operation.
+I've also added the first persistent evidence ledger:
+
+SHA-256 hash-chained events.
+Command start and completion records.
+Cursor-based event retrieval.
+Full-chain integrity verification.
+Fail-closed behavior when the ledger is corrupted.
+No conversation contents or command arguments stored in the ledger.
+
+The Go and Android sides now have matching manifest and command-identity digests, verified by cross-language tests.
+Current phone status
+I checked the actual phone again.
+
+
+
+Check
+Live result
+
+
+
+Friday
+1.0.892
+
+
+Bridge
+Connected
+
+
+Shizuku
+Ready
+
+
+Network
+Ready
+
+
+Available memory
+2.62 GiB
+
+
+Classified failures
+99
+
+
+The phone has not been updated. That's intentional.
+
+ChatGPT:
+I've continued the actual implementation, not just the planning.
+New work completed in source
+The connection contract now has 18 typed capabilities, including a new events.observe operation.
+I've also added the first persistent evidence ledger:
+
+SHA-256 hash-chained events.
+Command start and completion records.
+Cursor-based event retrieval.
+Full-chain integrity verification.
+Fail-closed behavior when the ledger is corrupted.
+No conversation contents or command arguments stored in the ledger.
+
+The Go and Android sides now have matching manifest and command-identity digests, verified by cross-language tests.
+Current phone status
+I checked the actual phone again.
+
+
+
+Check
+Live result
+
+
+
+Friday
+1.0.892
+
+
+Bridge
+Connected
+
+
+Shizuku
+Ready
+
+
+Network
+Ready
+
+
+Available memory
+2.62 GiB
+
+
+Classified failures
+99
+
+
+The phone has not been updated. That's intentional.
+Verification progress
+Passed Go tests, Android arm64/x86_64 cross-compilation and JNI emulator loading.
+Passed All six JVM test shards, aggregate test evidence and whole-repository source audit.
+The Kotlin compilation defect found during the first run was corrected. The latest exact-head build is now through those gates; Android lint and disposable-phone instrumentation are the remaining checks.
+This is still a development branch, not a published or production-signed APK.
+Exact-head CI passed
+The disposable Android phone emulator instrumentation also passed, and Android lint passed.
+The debug APK has been built successfully. CI is completing its artifact-promotion step.
+This proves the current implementation builds and runs in the disposable test environment. It does not yet prove the new connection works on your physical phone.
+Another blocker confirmed on the physical phone
+The fresh diagnostic snapshot reports:
+
+
+
+Failure category
+Count
+
+
+
+Low-memory exits
+49
+
+
+Crashes
+11
+
+
+Native crashes
+1
+
+
+Excessive-resource exits
+1
+
+
+Package updates
+12
+
+
+User-requested exits
+12
+
+
+Other
+3
+
+
+The model runtime is unavailable. Voice and speech recognition still report unknown.
+Important: this does not prove Android's phantom-process killer is responsible. We need the detailed process-exit records before choosing a fix.
+I am adding that diagnosis to the remaining engineering work rather than guessing at the cause.
+The Android operator is now implemented
+I've added two more capabilities:
+
+ui.snapshot — reads a privacy-filtered semantic tree of Friday's foreground interface.
+ui.act — performs a bounded tap, text entry or scroll, then verifies the expected result.
+
+The important safeguards are:
+
+Cannot operate another Android package.
+Cannot tap actions classified as consequential.
+Cannot enter sensitive text.
+Must match the screen's expected hash before acting.
+Must prove the postcondition afterward.
+
+All six JVM test shards and the whole-repository source audit now pass with these additions.
+I also traced where those exit counts come from in the source.
+They are collected from Android's historical exit records for Friday's own package. They are not evidence that Termux child processes were killed.
+The next diagnostic capability will expose the safe per-exit fields, especially the process name, reason, memory footprint and timestamp. That should distinguish failures of Friday's main process from failures of its isolated inference process.
+
+ChatGPT:
+Verification progress
+Passed Go tests, Android arm64/x86_64 cross-compilation and JNI emulator loading.
+Passed All six JVM test shards, aggregate test evidence and whole-repository source audit.
+The Kotlin compilation defect found during the first run was corrected. The latest exact-head build is now through those gates; Android lint and disposable-phone instrumentation are the remaining checks.
+This is still a development branch, not a published or production-signed APK.
+
+ChatGPT:
+Exact-head CI passed
+The disposable Android phone emulator instrumentation also passed, and Android lint passed.
+The debug APK has been built successfully. CI is completing its artifact-promotion step.
+This proves the current implementation builds and runs in the disposable test environment. It does not yet prove the new connection works on your physical phone.
+
+ChatGPT:
+Another blocker confirmed on the physical phone
+The fresh diagnostic snapshot reports:
+
+
+
+Failure category
+Count
+
+
+
+Low-memory exits
+49
+
+
+Crashes
+11
+
+
+Native crashes
+1
+
+
+Excessive-resource exits
+1
+
+
+Package updates
+12
+
+
+User-requested exits
+12
+
+
+Other
+3
+
+
+The model runtime is unavailable. Voice and speech recognition still report unknown.
+Important: this does not prove Android's phantom-process killer is responsible. We need the detailed process-exit records before choosing a fix.
+I am adding that diagnosis to the remaining engineering work rather than guessing at the cause.
+
+ChatGPT:
+The Android operator is now implemented
+I've added two more capabilities:
+
+ui.snapshot — reads a privacy-filtered semantic tree of Friday's foreground interface.
+ui.act — performs a bounded tap, text entry or scroll, then verifies the expected result.
+
+The important safeguards are:
+
+Cannot operate another Android package.
+Cannot tap actions classified as consequential.
+Cannot enter sensitive text.
+Must match the screen's expected hash before acting.
+Must prove the postcondition afterward.
+
+All six JVM test shards and the whole-repository source audit now pass with these additions.
+
+ChatGPT:
+I also traced where those exit counts come from in the source.
+They are collected from Android's historical exit records for Friday's own package. They are not evidence that Termux child processes were killed.
+The next diagnostic capability will expose the safe per-exit fields, especially the process name, reason, memory footprint and timestamp. That should distinguish failures of Friday's main process from failures of its isolated inference process.
+
+You:
+@Web search Carry on
+
+ChatGPT:
+I'm continuing from PR #265, not restarting the engineering work.
+I've also reread both mandatory continuity sources:
+
+The two copies of Friday's canonical delivery plan. They are identical.
+The complete Notion engineering conversation log, including your oracle-first corrections.
+
+The important constraint remains: you do not install another APK until the remaining connection work is finished.
+One milestone is already verified: the previous PR #265 revision passed all six JVM test shards, Android debug build, disposable-device instrumentation, and whole-repository source audit.
+I found additional weaknesses during my review, so I'm strengthening the implementation rather than accepting that first green result.
+
+ChatGPT:
+I'm continuing from PR #265, not restarting the engineering work.
+I've also reread both mandatory continuity sources:
+
+The two copies of Friday's canonical delivery plan. They are identical.
+The complete Notion engineering conversation log, including your oracle-first corrections.
+
+The important constraint remains: you do not install another APK until the remaining connection work is finished.
+One milestone is already verified: the previous PR #265 revision passed all six JVM test shards, Android debug build, disposable-device instrumentation, and whole-repository source audit.
+I found additional weaknesses during my review, so I'm strengthening the implementation rather than accepting that first green result.
+
+You:
+@Web search so tell what's left
+
+ChatGPT:
+I've checked the current GitHub state, the latest PR #265 validation, the delivery plan and Friday's live connection.
+We're considerably closer, but the connection is not finished.
+The important distinction is that the latest candidate now passes its automated validation, but we still haven't completed acceptance on your actual phone.
+1. What's completed
+
+  
+    **PR #263 — Objectives continuity**
+    Merged
+  
+  Merged into main. The requirement to read the delivery plan alongside the engineering conversation history is recorded.
+  
+  
+    **PR #264 — Builder operations**
+    Merged
+  
+  Added `builder.status` and `builder.kick` to the bridge's typed-operation allowlist.
+  
+  
+    **Release 1.0.897**
+    Published
+  
+  Published from the PR #264 merge.
+  
+  
+    **PR #265 — MCP capability contract**
+    CI passed
+  
+  Six JVM test shards, Android debug build, disposable-device instrumentation, source inventory, Kotlin audit and ARM64 tunnel cross-compilation passed on the latest revision.
+PR #265: Inspect implementation and changes.
+2. What's still blocking us
+There are four major remaining areas.
+A. Restore the actual phone connection
+Current blocker
+The latest connection checks returned:
+
+Enrolled: Yes.
+Revoked: No.
+Live Inspection connected: No.
+Direct bridge: Tunnel-client not seen for more than 300 seconds.
+
+This means I cannot currently inspect or operate the actual phone through the Friday connection.
+This is the immediate blocker.
+B. Finish PR #265
+Not merged
+Although automated validation passed, the PR is still open and marked draft.
+Remaining work:
+
+Complete independent source and security review.
+Verify the four-tool contract against the real connector.
+Verify capability invocation and observation on the physical phone.
+Verify ledger integrity and recovery behavior in the live environment.
+Confirm the UI operator's actual behavior.
+
+One important detail: the manifest currently distinguishes schema self-tests from runtime self-tests. Runtime capability activation is not yet proven.
+C. Produce the APK you can install
+Not published
+The latest PR has passed its debug APK build, but that is not a published, signed release.
+We still need:
+
+Merge the accepted changes.
+Build the release APK from the exact main revision.
+Verify package identity and signing certificate.
+Verify version code and source revision.
+Publish the APK.
+Verify its integrity before asking you to install it.
+
+You were right not to update prematurely.
+D. Complete the actual autonomous engineering connection
+These are the larger architectural pieces still outstanding:
+
+
+
+Mechanism
+Remaining work
+
+
+
+Capability activation
+Runtime self-tests and activation
+
+
+UI operator
+Live snapshot, action and screenshot evidence
+
+
+Oracle-first
+Immutable RED/GREEN probe admission
+
+
+Independent judge
+Separate protected verification
+
+
+A/B slots
+Stable/Candidate coexistence
+
+
+Night shift
+Persistent checkpointed execution
+
+
+Historical benchmark
+Repair tests against previous Friday defects
+
+
+Procedures
+Bounded, verifiable executable workflows
+
+
+Evidence ledger
+External anchoring and independent signatures
+
+
+Agent testing
+Multi-persona real-device regression campaigns
+
+
+These are not all required before the next APK, but they are required for the larger vision.
+3. My next move
+I would execute in this order:
+
+  
+    **Restore the tunnel**Find why the Android tunnel-client stopped connecting and restore reliable communication.
+
+  
+  
+    **Test the actual installed Friday**Establish its real version, source revision, signer and Builder readiness.
+
+  
+  
+    **Finish PR #265**Complete the security review and live acceptance. Fix anything that fails.
+
+  
+  
+    **Build and publish the complete APK**Produce one verified release containing the finished connection work.
+
+  
+  
+    **Move into the next architectural phase**Independent judging, A/B testing, autonomous execution and live app surgery.
+
+  
+My honest assessment
+The biggest remaining obstacle is no longer simply giving me more tools.
+It's establishing a reliable, independently verifiable connection through which I can inspect Friday, issue operations, observe their effects and prove that the changes worked.
+That's what I want to finish first.
+I don't need you to install anything yet. The next milestone is a functioning, tested connection and a complete release—not another premature APK update.
+
+If you want, I can:
+
+Plan steps to restore phone tunnel
+Describe testing for PR #265 acceptance
+Outline next architectural tasks
