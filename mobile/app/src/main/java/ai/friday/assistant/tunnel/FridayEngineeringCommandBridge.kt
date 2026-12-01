@@ -632,7 +632,7 @@ internal object FridayEngineeringCommandBridge {
                     put(JSONObject()
                         .put("id", task.id)
                         .put("source", task.source)
-                        .put("description", task.description.take(300))
+                        .put("description_available", task.description.isNotBlank())
                         .put("capability", task.capability.take(80))
                         .put("status", task.status.name)
                         .put("requires_approval", task.requiresApproval)
