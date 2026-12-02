@@ -96,6 +96,7 @@ class FridayExpertFabric:
         self.predictor = RoutePredictor()
         self.cache, self.maps, self.fds, self.inflight, self.predicted = {}, {}, {}, {}, {}
         self.prefetched = set()
+        self.prefetched_ready = set()
         self.lock = threading.RLock()
         self.pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="friday-expert-io")
         self.closed = False
@@ -167,9 +168,18 @@ class FridayExpertFabric:
         try:
             payload = self._read(key)
             self._cache_insert(key, payload)
+            with self.lock:
+                if key in self.prefetched and key in self.cache:
+                    self.prefetched_ready.add(key)
             return payload
+        except Exception:
+            with self.lock:
+                self.prefetched.discard(key)
+                self.prefetched_ready.discard(key)
+            raise
         finally:
-            with self.lock: self.inflight.pop(key, None)
+            with self.lock:
+                self.inflight.pop(key, None)
 
     def _schedule(self, key):
         with self.lock:
@@ -186,11 +196,13 @@ class FridayExpertFabric:
             return future
 
     def get_expert(self, key: ExpertKey) -> bytes:
+        payload = self._schedule(key).result()
         with self.lock:
-            if key in self.prefetched:
-                self.prefetched.remove(key)
+            if key in self.prefetched_ready:
+                self.prefetched_ready.remove(key)
+                self.prefetched.discard(key)
                 self.prefetch_useful += 1
-        return self._schedule(key).result()
+        return payload
 
     def prefetch(self, keys: Iterable[ExpertKey], probabilities: Mapping[ExpertKey, float] | None = None):
         probabilities = probabilities or {}
@@ -200,7 +212,9 @@ class FridayExpertFabric:
             with self.lock:
                 self.prefetch_requests += 1
                 self.predicted[key] = min(1.0, max(0.0, float(probabilities.get(key, 0.0))))
-                if key not in self.cache: self.prefetched.add(key)
+                # Do not credit an already-running demand load as a prefetch.
+                if key not in self.cache and key not in self.inflight:
+                    self.prefetched.add(key)
             futures[key] = self._schedule(key)
         return futures
 
