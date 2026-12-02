@@ -213,7 +213,7 @@ class ModelManager(
     /** Load a model on the given provider (Model Manager UI). */
     suspend fun loadModel(type: ModelProviderType, modelId: String): Result<Unit> {
         if (type == ModelProviderType.LLAMA_CPP || type == ModelProviderType.OLLAMA) {
-            return Result.failure(UnsupportedOperationException("On-device model runtimes are disabled. Configure Friday's Strata host in Settings."))
+            return Result.failure(UnsupportedOperationException("Friday's native offline language-generation capability is not available in this build; machine-side compute is configured separately."))
         }
         if (type == ModelProviderType.CLOUD || type == ModelProviderType.REMOTE_FRIDAY) {
             return Result.failure(UnsupportedOperationException(
