@@ -59,7 +59,7 @@ class ModelManagerTest {
     }
 
     @Test
-    fun `cloud provider is rejected from the human runtime` = runBlocking {
+    fun `cloud provider is rejected from the human runtime`() = runBlocking {
         val m = manager()
         val result = m.setActiveProvider(ModelProviderType.CLOUD)
         assertTrue("cloud provider must be rejected by the human runtime", result.isFailure)
