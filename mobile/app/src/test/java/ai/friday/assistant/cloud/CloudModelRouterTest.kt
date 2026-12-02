@@ -10,7 +10,8 @@ class CloudModelRouterTest {
 
     private class FakeCloudProvider(
         override val id: String,
-        private val behavior: (String) -> CloudResult
+        private val behavior: (String) -> CloudResult,
+        override val operationalProfile: ModelProfile? = null
     ) : CloudProvider {
         var calls: Int = 0
         override fun generate(prompt: String): CloudResult {
@@ -203,6 +204,30 @@ class CloudModelRouterTest {
         assertEquals(8, observations.single().outputTokens)
         assertEquals(setOf(ModelSkill.SUMMARIZATION), observations.single().exercisedSkills)
         assertEquals(EvidenceQuality.UNVERIFIED, observations.single().evidenceQuality)
+    }
+
+
+    @Test
+    fun `provider profile supplies model identity when completion omits it`() {
+        val observations = mutableListOf<ModelOperationObservation>()
+        val profile = ModelProfile(
+            modelId = "declared-model",
+            providerId = "provider-a",
+            skills = setOf(ModelSkill.SUMMARIZATION),
+            contextTokens = 4096
+        )
+        val provider = FakeCloudProvider(
+            "provider-a",
+            { CloudResult.Success("answer", "provider-a", model = null) },
+            operationalProfile = profile
+        )
+        val router = CloudModelRouter(
+            listOf(provider),
+            onOperationObserved = observations::add
+        )
+
+        assertTrue(router.submit(CloudReasoningRequest("summarize", taskDescription = "summarization")).succeeded)
+        assertEquals("declared-model", observations.single().modelId)
     }
 
     @Test
