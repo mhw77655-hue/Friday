@@ -18,7 +18,9 @@ The fabric is not itself Friday's identity or complete brain. It supplies execut
 
 ## 2. Repository baseline and gap
 
-The mainline transition replaces handset-hosted Llama.cpp/Ollama inference with a Strata cloud-host adapter. The Android runtime retains Friday's identity, continuity, memory, cognitive organs, policy and action authority; the remote host supplies replaceable model execution only. Strata configuration is stored locally with the access key encrypted by Android Keystore, and the provider verifies the remote service identity before sending prompts. If no verified host is configured or reachable, Friday reports an explicit unavailable capability rather than pretending that inference succeeded.
+The human Friday runtime is network-independent. Her identity, continuity, memory, emotional/cognitive state, ordinary interaction and local agency cannot depend on Strata, a cloud model, provider authentication or synchronization. The human turn's ModelManager is therefore offline-only and currently uses Friday's model-free cognitive substrate; its native language-model seam remains an explicit unavailable capability until Friday's own non-llama inference implementation is delivered.
+
+Strata is retained as a replaceable machine-side resource for research, engineering, building and other explicitly remote work. Its configuration is stored locally with the access key encrypted by Android Keystore, and the provider verifies the remote service identity before sending prompts. The machine-side CloudModelRouter is kept separate from the human turn path. If the network disappears, machine-side work requiring remote compute may pause or queue; Friday's human identity and continuity must remain available.
 
 This migration does **not** mean the complete Adaptive Model Execution Fabric is finished. The current Strata adapter is a single remote text-generation path, not yet a measured multi-host runtime portfolio or workload compiler. No live Strata host, model weights, GPU residency, NVMe paging, or end-to-end remote inference session is claimed as provisioned or verified until an actual configured endpoint passes the connection and generation checks.
 
@@ -77,7 +79,7 @@ Implement adapters behind the same operation contract. Select per operator/model
 
 | Runtime family | Intended use in FMEF | Decision |
 |---|---|---|
-| llama.cpp / GGUF | Existing portable text-generation baseline; CPU and supported GPU backends; broad GGUF ecosystem | Keep as baseline and compatibility fallback, not universal architecture |
+| llama.cpp / Ollama | Prohibited inference runtimes under the owner's direction | Do not ship, invoke, vendor as a fallback, or make them a hidden dependency; use compatible mathematical ideas only where independently implemented |
 | LiteRT / LiteRT-LM | Android-native CPU/GPU model execution; useful for perception, audio, embeddings and supported generative models | Prototype for non-LLM first; evaluate LiteRT-LM for eligible LLM assets |
 | ExecuTorch | PyTorch-exported specialist models and supported delegated subgraphs | Add only for models whose operators and exact target SoC are supported |
 | MLC-LLM / TVM | Ahead-of-time, target-compiled LLM execution; Vulkan/GPU candidates | Benchmark on Adreno 619; compilation and binary compatibility are per target |
@@ -207,7 +209,7 @@ Use the ALEM evaluation: Accuracy/quality, Latency, Energy and Memory. Add stora
 2. **Contracts and truth:** define typed operation/backend/asset contracts and capability states. Remove misleading provider claims; cloud stub must remain unavailable, not masquerade as a real cloud model.
 3. **Asset lifecycle:** signed manifest, resumable acquisition, integrity verification, private staging, smoke qualification, atomic promotion, rollback and cleanup.
 4. **CWC/AARO first version:** device fingerprint, workload graph, policy-aware planner, NAE integration, one resident path, demand-loaded specialists and safe lifecycle.
-5. **Runtime portfolio experiments:** compare llama.cpp, LiteRT/LiteRT-LM, MLC, ExecuTorch and ONNX on the exact models/operators and target hardware. Add GenieX/QNN only if the 695 compatibility probe passes.
+5. **Friday-owned offline inference:** after the owner-notification gate in the canonical plan, implement and benchmark Friday's own non-llama native inference path. Do not use llama.cpp or Ollama as a fallback. Evaluate other runtime families only if they satisfy the owner's exclusions, provenance requirements and the exact target hardware constraints.
 6. **Memory/I/O optimization:** paged KV, memory mapping, bounded concurrency, expert paging only for sparse architectures, predictive prefetch and resource-aware cancellation.
 7. **Cognitive integration:** connect model operations to Friday's canonical memory and identity state; support model/runtime replacement without identity reset.
 8. **Adversarial validation:** corrupt/truncated weights, wrong hashes/signatures, malicious metadata, incompatible tokenizer, missing projector, interrupted downloads, storage exhaustion, process death during promotion, thermal pressure, low memory, backend crash, model mismatch, permission revocation, network loss and concurrent requests.
