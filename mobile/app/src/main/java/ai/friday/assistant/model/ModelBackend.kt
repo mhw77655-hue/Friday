@@ -7,10 +7,9 @@ import ai.friday.assistant.env.ModelProviderType
  * backend must implement.
  *
  * This is THE single model-loading mechanism in the app. ModelManager owns
- * model lifecycle on top of it and never owns a parallel loader. A real
- * backend (finalized with a llama.cpp-backed implementation once a GGUF model
- * exists on-device) and the in-memory test double both satisfy the same
- * [ModelBackendContractTest] suite, unmodified.
+ * model lifecycle on top of it and never owns a parallel loader. The
+ * production backend delegates to the remote Strata host; the in-memory test
+ * double satisfies the same [ModelBackendContractTest] suite, unmodified.
  *
  * Contract axioms (all enforced by [ModelBackendContractTest]):
  *  - [loadModel] returns a fresh, distinct [ModelHandle] per successful call
