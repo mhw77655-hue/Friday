@@ -60,18 +60,21 @@ class FileFabricationArtifactStore(private val root: File) : FabricationArtifact
 
             val current = current(capability)
             if (current?.version != expectedCurrentVersion) return@synchronized false
+            val file = pointerFile(capability)
+            val previous = current
+            if (previous != null) {
+                writePropertiesAtomically(historyFile(capability), Properties().apply {
+                    setProperty("previousArtifactId", previous.artifactId)
+                    setProperty("previousVersion", previous.version)
+                    setProperty("previousQuality", previous.qualityScore.toString())
+                })
+            }
             val pointer = Properties().apply {
                 setProperty("artifactId", digest)
                 setProperty("version", artifact.version)
-                setProperty("quality", stage.artifact.let { it.version }.let {
-                    // Quality is supplied by the verifier; the stage does not
-                    // carry it, so promotion stores the version and leaves the
-                    // measured score to the explicit recordQuality call.
-                    "0.0"
-                })
+                setProperty("quality", stage.qualityScore.toString())
                 setProperty("target", artifact.target.name)
             }
-            val file = pointerFile(capability)
             writePropertiesAtomically(file, pointer)
             true
         }
