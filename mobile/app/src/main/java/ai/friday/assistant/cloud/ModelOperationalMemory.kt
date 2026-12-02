@@ -231,7 +231,7 @@ class ModelOperationalMemory(
             if (task.estimatedInputTokens + task.estimatedOutputTokens > profile.contextTokens) continue
             val stats = performance[taskKey(task.category, ExecutionStrategy.MODEL, profile.modelId)]?.freeze()
             val skillConfidence = if (task.requiredSkills.isEmpty()) 1.0 else {
-                task.requiredSkills.map { skillEvidence[skillKey(profile.modelId, skill)]?.freeze() }
+                task.requiredSkills.map { requiredSkill -> skillEvidence[skillKey(profile.modelId, requiredSkill)]?.freeze() }
                     .filterNotNull().minOfOrNull { it.evidenceConfidence } ?: 0.0
             }
             val confidence = min(stats?.evidenceConfidence ?: 0.0, skillConfidence)
