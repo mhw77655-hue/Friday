@@ -59,7 +59,8 @@ class IntegrationPass(
             affect = perception?.affect,
             deviation = perception?.deviation,
             vulnerabilityShared = vulnerabilityShared,
-            mentionsFriday = TextAnalysis.mentionsFriday(exchange.userText)
+            mentionsFriday = TextAnalysis.mentionsFriday(exchange.userText),
+            humanAssessment = perception?.humanAssessment
         )
 
         perception?.affect?.let { emotionalRegulation.observe(it) }
