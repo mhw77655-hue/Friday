@@ -17,7 +17,7 @@ import org.junit.runner.RunWith
 class Aarch64AsmWorkerLaunchInstrumentedTest {
 
     @Test
-    fun `packaged AArch64 worker executes inside the Friday app sandbox`() {
+    fun packagedAarch64WorkerExecutesInsideFridayAppSandbox() {
         assumeTrue(
             "The worker is packaged for arm64-v8a; x86 emulator coverage is not an ARM execution test.",
             Build.SUPPORTED_ABIS.contains("arm64-v8a")
