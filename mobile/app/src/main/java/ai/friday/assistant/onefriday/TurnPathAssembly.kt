@@ -14,6 +14,7 @@ import ai.friday.assistant.cognition.workspace.RecordedTurns
 import ai.friday.assistant.cognition.workspace.ReplayCheck
 import ai.friday.assistant.cognition.workspace.Workspace
 import ai.friday.assistant.cognitive.CognitiveEngine
+import ai.friday.assistant.process.UnifiedProcessAlgorithm
 import ai.friday.assistant.cognitive.seed.FridayIndividual
 import ai.friday.assistant.cognitive.capability.CapabilityFabric
 import ai.friday.assistant.cognitive.immune.ImmuneSystem
@@ -122,6 +123,8 @@ class TurnPathAssembly private constructor(
     val engine: CognitiveEngine,
     /** Persistent app-local individual identity and model-free seed. */
     val individual: FridayIndividual,
+    /** Adaptive event/organ coordinator for every production turn. */
+    val processAlgorithm: UnifiedProcessAlgorithm,
     /** Friday's turn entry point, wired from the shared cognitive engine and platform ports. */
     val pipeline: LatencyPipeline,
     /** The adapter this Friday was built from. */
@@ -165,6 +168,7 @@ class TurnPathAssembly private constructor(
         "anchorEngine" to anchorEngine.javaClass.name,
         "engine" to engine.javaClass.name,
         "individual" to individual.javaClass.name,
+        "processAlgorithm" to processAlgorithm.javaClass.name,
         "pipeline" to pipeline.javaClass.name,
     )
 
@@ -341,8 +345,8 @@ class TurnPathAssembly private constructor(
                 onOperationObserved = ports::recordModelOperation,
                 nowMs = { ports.nowMs() }
             )
-            val cloudModelProvider = ai.friday.assistant.cloud.CloudRouterModelProvider(cloudModelRouter)
-                .takeIf { it.isConfigured }
+            // CloudModelRouter remains available to machine-side engineering and research.
+            // It is deliberately not adapted into the human conversation ModelManager.
 
             // ── The single model loading authority ────────────────────────────
             // The admission decision reads the host's LIVE resource reading on
@@ -371,7 +375,7 @@ class TurnPathAssembly private constructor(
                 workloadOutcomeRecorder = { organ, succeeded, latencyMs, peakMemoryMb ->
                     ports.recordWorkloadOutcome(organ, succeeded, latencyMs, peakMemoryMb)
                 },
-                cloudAdapter = cloudModelProvider
+                // No cloud adapter is supplied: human turns cannot route to remote inference.
             )
             val cognitiveAdmissionPolicy = CognitiveAdmissionPolicy()
             val anchorEngine = AnchorEngine(modelManager, cognitiveAdmissionPolicy)
@@ -480,6 +484,29 @@ class TurnPathAssembly private constructor(
                 }
             }
 
+            // ── Unified Process Algorithm ──────────────────────────────────────
+            // One adaptive event/organ fabric coordinates experience, cognition,
+            // local expression and outcome learning for the same Friday individual.
+            val processAlgorithm = UnifiedProcessAlgorithm(
+                cognitiveProcess = { request ->
+                    engine.process(
+                        userText = request.text,
+                        sessionContext = request.sessionContext,
+                        sendBlock = request.sendBlock,
+                        interlocutor = request.interlocutor,
+                        allowModelWake = request.allowLocalModelWake
+                    )
+                },
+                experienceObserver = modelFreeMind::observe,
+                localExpression = modelFreeMind::respond,
+                outcomeObserver = modelFreeMind::observeOutcome,
+                nowNs = System::nanoTime,
+                resourceSnapshotProvider = ports::resourceSnapshot,
+                workloadOutcomeRecorder = { organ, succeeded, latencyMs ->
+                    ports.recordWorkloadOutcome("upa:$organ", succeeded, latencyMs, 0L)
+                }
+            )
+
             // ── The entry point ────────────────────────────────────────────────
             // Friday's single cognitive engine produces the reply. This layer
             // only schedules the turn, transports the input/output, and records
@@ -519,6 +546,7 @@ class TurnPathAssembly private constructor(
                 sessionContext = { ports.sessionContext() },
                 nowMs = { ports.nowMs() },
                 cognitiveEngine = engine,
+                processAlgorithm = processAlgorithm,
                 modelFreeReply = modelFreeMind::respond,
                 modelAvailable = { ports.hasLanguageModel(modelManager) },
                 experienceObserver = modelFreeMind::observe,
@@ -561,6 +589,7 @@ class TurnPathAssembly private constructor(
                 anchorEngine = anchorEngine,
                 engine = engine,
                 individual = individual,
+                processAlgorithm = processAlgorithm,
                 pipeline = pipeline,
                 ports = ports
             )
