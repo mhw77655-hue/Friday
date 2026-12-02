@@ -67,8 +67,13 @@ class InferenceProcessExitInstrumentedTest {
             assertNotNull("Android did not record the inference process exit", record)
             assertEquals(expectedProcess, record!!.getString("process"))
             assertEquals(pid, record.getInt("pid"))
-            assertEquals("OS_SIGNAL", record.getString("reason"))
-            assertEquals(9, record.getInt("status"))
+            // Android may retain the SIGKILL status while reporting the
+            // high-level reason as UNKNOWN on some emulator/device builds.
+            assertTrue(
+                "SIGKILL reason must be specific or explicitly unknown",
+                record.getString("reason") in setOf("OS_SIGNAL", "UNKNOWN")
+            )
+            assertEquals("SIGKILL exit status must remain exact", 9, record.getInt("status"))
         } finally {
             runCatching { context.unbindService(connection) }
         }
