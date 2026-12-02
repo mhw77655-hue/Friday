@@ -32,6 +32,7 @@ class NanoSymbioticController(
     private val device = AndroidResourceSnapshot(appContext)
     private val policy = NanoSymbioticPolicy()
     private val workloadPlanner = NanoWorkloadPlanner()
+    private val memoryPlanner = AdaptiveMemoryPlanner()
     private val evidenceFile = File(storageDir, "symbiosis/workload-evidence.properties")
     private val hostStudyFile = File(storageDir, "symbiosis/host-study.properties")
     private val fingerprint = readHostFingerprint()
@@ -136,6 +137,16 @@ class NanoSymbioticController(
         demand: WorkloadDemand,
         candidates: List<ExecutionResource>
     ): WorkloadPlacement = workloadPlanner.plan(demand, candidates)
+
+    /**
+     * Place model weights, experts, KV segments or data assets in the best
+     * measured storage tier. This is a planning decision only; callers perform
+     * the actual transfer and report its measured outcome.
+     */
+    fun planMemoryResidency(
+        profile: MemoryObjectProfile,
+        tiers: List<StorageTierResource>
+    ): MemoryPlacementDecision = memoryPlanner.plan(profile, tiers)
 
     /** Record aggregate workload outcome and persist it with the rest of NAE evidence. */
     fun recordWorkloadOutcome(
