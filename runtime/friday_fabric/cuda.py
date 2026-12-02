@@ -1,5 +1,5 @@
 """Optional CUDA kernel adapter; requires the CUDA library built by CMake and a GPU."""
-import ctypes
+import ctypes, math
 
 class CudaKernels:
     def __init__(self, library_path, device=0):
@@ -7,8 +7,6 @@ class CudaKernels:
         p = ctypes.c_void_p
         n = ctypes.c_size_t
         f = ctypes.POINTER(ctypes.c_float)
-        i8 = ctypes.POINTER(ctypes.c_int8)
-        u8 = ctypes.POINTER(ctypes.c_uint8)
         self.lib.friday_cuda_device_count.argtypes = [ctypes.POINTER(ctypes.c_int)]
         self.lib.friday_cuda_memory_info.argtypes = [ctypes.c_int, ctypes.POINTER(n), ctypes.POINTER(n)]
         self.lib.friday_cuda_stream_create.argtypes = [ctypes.POINTER(p)]
@@ -20,8 +18,8 @@ class CudaKernels:
         self.lib.friday_cuda_device_free.argtypes = [p]
         self.lib.friday_cuda_copy_h2d_async.argtypes = [p, p, n, p]
         self.lib.friday_cuda_copy_d2h_async.argtypes = [p, p, n, p]
-        self.lib.friday_cuda_gemv_q8_device.argtypes = [i8, f, f, f, n, n, p]
-        self.lib.friday_cuda_gemv_ternary2_device.argtypes = [u8, f, f, f, n, n, p]
+        self.lib.friday_cuda_gemv_q8_device.argtypes = [p, p, p, p, n, n, p]
+        self.lib.friday_cuda_gemv_ternary2_device.argtypes = [p, p, p, p, n, n, p]
         count = ctypes.c_int()
         self._check(self.lib.friday_cuda_device_count(ctypes.byref(count)), "enumerate CUDA devices")
         if device < 0 or device >= count.value: raise RuntimeError("requested CUDA device is unavailable")
@@ -79,7 +77,9 @@ class CudaKernels:
             self._check(code,"launch CUDA GEMV")
             self._check(self.lib.friday_cuda_copy_d2h_async(host_output,device_output,output_bytes,stream),"download GEMV output")
             self._check(self.lib.friday_cuda_stream_sync(stream),"synchronize CUDA stream")
-            return list(ctypes.cast(host_output,ctypes.POINTER(ctypes.c_float))[:rows])
+            result = list(ctypes.cast(host_output,ctypes.POINTER(ctypes.c_float))[:rows])
+            if any(not math.isfinite(value) for value in result): raise ValueError("CUDA kernel rejected invalid data or non-finite inputs")
+            return result
         finally:
             if stream.value:
                 self.lib.friday_cuda_stream_sync(stream)
