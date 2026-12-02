@@ -3,6 +3,7 @@
 #include <cstdint>
 extern "C" {
 int friday_cuda_device_count(int*) noexcept;
+int friday_cuda_set_device(int) noexcept;
 int friday_cuda_memory_info(int, std::size_t*, std::size_t*) noexcept;
 int friday_cuda_stream_create(void**) noexcept;
 int friday_cuda_stream_sync(void*) noexcept;
