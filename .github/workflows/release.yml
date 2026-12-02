@@ -216,7 +216,7 @@ jobs:
         if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true'
         run: |
           sudo apt-get update
-          sudo apt-get install -y binutils-aarch64-linux-gnu
+          sudo apt-get install -y binutils-aarch64-linux-gnu qemu-user
           bash scripts/build_friday_asm_worker.sh
 
       - name: Stage embedded tunnel libraries into the signed release
