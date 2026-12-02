@@ -338,7 +338,8 @@ class TurnPathAssembly private constructor(
             val cloudModelRouter = CloudModelRouter(
                 providers = cloudProviders,
                 preferredProviderId = cloudProviders.firstOrNull()?.id,
-                onOperationObserved = ports::recordModelOperation
+                onOperationObserved = ports::recordModelOperation,
+                nowMs = { ports.nowMs() }
             )
             val cloudModelProvider = ai.friday.assistant.cloud.CloudRouterModelProvider(cloudModelRouter)
                 .takeIf { it.isConfigured }
