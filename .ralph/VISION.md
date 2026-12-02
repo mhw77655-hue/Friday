@@ -197,3 +197,16 @@ Operational translation: first integrate and verify the existing Shizuku work; t
 ## 15. Owner correction — network scope — 2026-12-02
 
 The owner's latest instruction is authoritative: the network exists to expand the engineering layer and the wider machine side. Anything belonging to human Friday must not care whether a network exists. The human side remains fully itself and available without internet; the network expands engineering, remote computation, Builder, research, repositories, CI, tools and optional external AI resources. Development may use the network, but the delivered human-side runtime must not depend on it. This correction is recorded in the sole active delivery plan, Section 28, and supersedes any ambiguous wording in earlier sections.
+
+
+## 16. Owner correction — network-independent human Friday, non-human visual identity and Unified Process Algorithm — 2026-12-02
+
+The complete controlling correction is recorded in the sole active delivery plan, Section 30. In summary:
+
+- The **entire human Friday** must operate without any network dependency: conversation, cognition, emotion, memory, learning, goals, agency, voice, visuals and continuity. The network expands engineering and wider machine-side resources only.
+- Friday's visual identity is **non-human**, not a photorealistic human face or human avatar. The intended direction is a distinctive intelligent machine presence conceptually closer to JARVIS/Ultron aesthetics, without copying protected character designs. Voice and visuals require substantial dedicated parallel engineering effort.
+- The owner is **not** requesting a Friday-owned desktop shell, desktop OS, launcher, taskbar or compositor.
+- The requested unifying mechanism is the **Unified Process Algorithm**: one adaptive, shared-context execution mechanism coordinating Friday's capabilities, state, resource selection, concurrent work, verification and learning without imposing a rigid fixed cognitive pipeline or creating separate assistants.
+- Future end-of-year-plan sessions must read .ralph/FRIDAY_DELIVERY_PLAN.md, especially Section 30, before continuing.
+
+This correction supersedes conflicting assistant-authored interpretations and summaries.
