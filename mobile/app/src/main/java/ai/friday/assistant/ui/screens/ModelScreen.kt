@@ -524,12 +524,12 @@ private fun OfflineModelLibrary() {
                         "Minimum file size: ${asset.expectedMinimumBytes / (1024L * 1024L)} MB",
                         style = FridayType.Technical.copy(fontSize = 10.sp, color = FridayColors.TextSecondary)
                     )
+                    val active = importState.modelId == asset.id && !importState.complete
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        val active = importState.modelId == asset.id && !importState.complete
                         when {
                             installed -> Text("Installed", color = FridayColors.CoreSuccess, style = FridayType.Technical)
                             active -> {
