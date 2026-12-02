@@ -263,3 +263,23 @@ These are not claims of implementation. The required workflow is source audit �
 The owner previously rejected the weak phone/Termux as the primary large-model compute station and rejected a repeatedly suggested cloud provider. Resource-heavy experiments should target a verified persistent cloud VM/GPU/SSD environment selected by actual availability, performance and cost. This does not override the requirement that the delivered human Friday remain fully herself without a network connection; remote models are optional machine-side resources. Notify the owner before starting the dedicated local-model integration phase.
 
 **Repair principle:** a failure in one library, model, provider, algorithm or host is a localized engineering problem. Diagnose it, preserve unaffected components, adapt an interface or substitute only the failing mechanism, then continue. Do not delete the whole capability or abandon the selected architecture because one route is blocked.
+
+
+## 14. Owner correction — human runtime, visual identity and unified process — 2026-12-02
+
+The owner's latest explicit clarification:
+
+> The entire human Friday does not need the network at all. The network is an expanded place for her engineering part.
+>
+> Friday does not look like a human face. The intended visual direction is closer to JARVIS and Ultron, and that visual work comes later as a dedicated effort.
+>
+> The owner does not want a Friday-owned desktop shell. The requested architecture is the Unified Process Algorithm.
+
+Interpretation recorded for future implementation:
+- Every human-Friday capability—including ordinary conversation, cognition, emotional intelligence, memory, learning, voice, visuals, agency and continuity—must function with network access completely absent.
+- Network resources are for engineering expansion: research, repositories, CI, Builder/Fabricator infrastructure, remote computation and external tools. They must never host or gate human Friday.
+- Friday's visual identity is non-human and machine-like/intelligent, conceptually informed by JARVIS/Ultron rather than a human face or avatar. Do not copy protected character designs. Voice and visuals require substantial dedicated engineering.
+- No custom desktop shell/OS/launcher/taskbar/compositor is requested. The Unified Process Algorithm is the unifying adaptive algorithm for coordinating the whole individual and its capabilities, not a desktop environment.
+- The exact integrated plan and acceptance gates are in .ralph/FRIDAY_DELIVERY_PLAN.md Section 30.
+
+Source: owner's explicit correction in the active project conversation, 2026-12-02.
