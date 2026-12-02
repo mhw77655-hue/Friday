@@ -2,6 +2,8 @@ import shutil, subprocess, tempfile, unittest, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "runtime"))
 from friday_fabric.native import NativeKernels
+from friday_fabric.expert_fabric import ExpertKey, ExpertSpec, FridayExpertFabric
+from friday_fabric.moe import ExpertComputeSpec, FridayMoeLayer
 
 class FridayNativeKernelTest(unittest.TestCase):
     def test_native_kernels_and_python_bridge(self):
@@ -26,5 +28,15 @@ class FridayNativeKernelTest(unittest.TestCase):
             # Codes 00, 01, 10, 00 encode -1, 0, +1, -1; packed little 2-bit.
             self.assertEqual(kernels.gemv_ternary2(bytes([0b00100100]),[1.0],[2.0,3.0,4.0,5.0],1,4),[ -3.0 ])
             self.assertIsInstance(kernels.avx2_enabled,bool)
+            model_root = Path(temp) / "model"; model_root.mkdir()
+            expert_path = model_root / "expert-0.bin"; expert_path.write_bytes(q8)
+            key = ExpertKey(0,0)
+            fabric = FridayExpertFabric(model_root,[ExpertSpec(key,"expert-0.bin",4)],4)
+            try:
+                layer = FridayMoeLayer(fabric,kernels,{0:ExpertComputeSpec("q8",1,4,(0.5,))})
+                self.assertEqual(layer.execute(0,[(0,0.75)],[1.0,1.0,1.0,1.0]),[3.75])
+            finally:
+                fabric.close()
+
 
 if __name__ == "__main__": unittest.main()
