@@ -57,7 +57,8 @@ data class FabricationCurrent(
 
 data class FabricationStage(
     val stageId: String,
-    val artifact: FabricatedArtifact
+    val artifact: FabricatedArtifact,
+    val qualityScore: Double = 0.0
 )
 
 interface FabricationBackend {
@@ -152,7 +153,7 @@ class FabricatorEngine(
                 )
             }
 
-            stage = store.stage(request, candidate)
+            stage = store.stage(request, candidate).copy(qualityScore = verification.qualityScore)
             val promoted = store.promote(stage, incumbent?.version)
             if (!promoted) {
                 store.discard(stage)
