@@ -195,6 +195,32 @@ object FridayEngine {
     @Volatile var cloudModelRouter: ai.friday.assistant.cloud.CloudModelRouter? = null
         private set
 
+    /** Durable, local learning about model capabilities and model-free execution strategies. */
+    @Volatile var modelOperationalMemory: ai.friday.assistant.cloud.ModelOperationalMemory? = null
+        private set
+    @Volatile private var modelOperationalMemoryStore: ai.friday.assistant.cloud.JsonModelOperationalMemoryStore? = null
+
+    @Synchronized
+    fun registerModelOperationalProfile(profile: ai.friday.assistant.cloud.ModelProfile) {
+        val memory = checkNotNull(modelOperationalMemory) { "Model operational memory is not initialized" }
+        memory.register(profile)
+        modelOperationalMemoryStore?.save(memory.snapshot())
+    }
+
+    @Synchronized
+    fun recordModelOperation(observation: ai.friday.assistant.cloud.ModelOperationObservation) {
+        val memory = checkNotNull(modelOperationalMemory) { "Model operational memory is not initialized" }
+        memory.observe(observation)
+        modelOperationalMemoryStore?.save(memory.snapshot())
+    }
+
+    fun recommendModelOperation(
+        task: ai.friday.assistant.cloud.OperationalTask,
+        allowAutomaticControl: Boolean = false
+    ): ai.friday.assistant.cloud.ModelOperationRecommendation =
+        checkNotNull(modelOperationalMemory) { "Model operational memory is not initialized" }
+            .recommend(task, allowAutomaticControl)
+
     // Phase B subsystems — constructed in init() (see the handler.post block):
     // the demand-driven Universal Research Engine, the owner-binding chain, and
     // the android capability adapter stack. Each exposes a real hosted call path.
@@ -252,6 +278,18 @@ object FridayEngine {
         try {
         val appContext = context.applicationContext
         this.appContext = appContext
+        val modelOpsStore = ai.friday.assistant.cloud.JsonModelOperationalMemoryStore(
+            java.io.File(appContext.filesDir, "memory/model-operational-memory.json")
+        )
+        val modelOpsMemory = ai.friday.assistant.cloud.ModelOperationalMemory()
+        modelOpsStore.load()?.let { snapshot ->
+            runCatching { modelOpsMemory.restore(snapshot) }
+                .onFailure { failure ->
+                    Log.e("FridayEngine", "Model operational memory restore rejected; preserving safe cold-start routing", failure)
+                }
+        }
+        this.modelOperationalMemoryStore = modelOpsStore
+        this.modelOperationalMemory = modelOpsMemory
         this.fabricatorArtifactStore = ai.friday.assistant.builder.FileFabricationArtifactStore(
             java.io.File(appContext.filesDir, "fabricator/artifacts")
         )
