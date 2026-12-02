@@ -80,9 +80,9 @@ object FridayEngine {
     /** NAE's live host-adaptation organ. */
     @Volatile var nanoSymbiosis: ai.friday.assistant.symbiosis.NanoSymbioticController? = null
         private set
-    @Volatile var ollamaModelBackend: ai.friday.assistant.model.OllamaModelBackend? = null
+    @Volatile var strataModelBackend: ai.friday.assistant.model.StrataModelBackend? = null
         private set
-    @Volatile var offlineModelBackend: ai.friday.assistant.model.ProcessIsolatedModelBackend? = null
+    @Volatile var modelBackend: ai.friday.assistant.model.ModelBackend? = null
         private set
     @Volatile var runtimeBinder: RuntimeBinder? = null
         private set
@@ -238,19 +238,19 @@ object FridayEngine {
         // disk beyond mkdirs, no coroutine launches beyond each store's lazy
         // load). Readiness remains WAKING until every required organ is wired.
         val fileStorage = FileStorage(appContext.filesDir)
-        // LAUNCH-OLLAMA-DOWN: the failure surface exists BEFORE the scope, so
-        // the ONE engine scope can record an uncaught organ failure into it.
-        // The scope is built by the shared containment factory — never a bare
-        // CoroutineScope, which has no supervisor and no exception handler (the
-        // shape that killed main and :voice when the model server was down).
+        // The failure surface exists BEFORE the scope, so the ONE engine scope
+        // can record an uncaught organ failure into it. The scope is built by the
+        // shared containment factory and never blocks the UI thread on inference.
         val scope = ai.friday.assistant.failure.EngineContainment.scope(
             name = "friday-engine",
             failureSurface = failureSurface,
             dispatcher = Dispatchers.Main
         )
-        // The app process never loads llama.cpp JNI. It proxies model lifecycle
-        // to :inference, which owns the native runtime and its own NAE governor.
-        val offlineModelBackend = ai.friday.assistant.model.ProcessIsolatedModelBackend(appContext)
+        // Strata runs on the selected cloud/Linux host. The phone keeps only a
+        // remote model handle; weights, expert paging and GPU execution stay off-device.
+        val strataConnection = ai.friday.assistant.cloud.StrataConnectionStore(appContext)
+        val strataProvider = ai.friday.assistant.cloud.StrataCloudProvider(strataConnection)
+        val strataModelBackend = ai.friday.assistant.model.StrataModelBackend(strataProvider)
         // ADAPTER-MANIFEST: the real adapter manifest, constructed here — before
         // the ModelManager — so the ONE model-loading path carries the load gate
         // from its first load. JSON Lines under filesDir/memory/adapters.jsonl.
@@ -264,7 +264,8 @@ object FridayEngine {
         // composition root builds it (with the ONE ResourceGovernor reading this
         // phone's live resource state) once the stores it needs exist; building a
         // second one here is exactly the duplication this story removes.
-        FridayEngine.offlineModelBackend = offlineModelBackend
+        FridayEngine.strataModelBackend = strataModelBackend
+        FridayEngine.modelBackend = strataModelBackend
         FridayEngine.adapterManifest = adapterManifest
 
         val sessionManager = ai.friday.assistant.session.SessionManager(appContext, fileStorage, scope)
@@ -418,7 +419,7 @@ object FridayEngine {
                     scope = scope,
                     memoryStore = memoryStore,
                     failureSurface = failureSurface,
-                    modelBackend = offlineModelBackend,
+                    modelBackend = strataModelBackend,
                     clock = clock,
                     turnTraceStore = turnTraceStore,
                     threadTracker = threadTracker,
