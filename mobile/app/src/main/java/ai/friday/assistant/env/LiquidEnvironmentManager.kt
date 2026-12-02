@@ -53,19 +53,17 @@ class LiquidEnvironmentManager(
 
     /** Initialize: load profiles, restore last active, apply it */
     suspend fun initialize() {
-        val profiles = repository.loadProfiles()
+        val allProfiles = repository.loadProfiles()
+        val profiles = humanRuntimeProfiles(allProfiles)
         _availableEnvironments.value = profiles
 
         val storedActiveId = repository.loadActiveProfileId()
-        val cloudProviderConfigured = modelManager.availableProviders.value.any {
-            it.providerType == ModelProviderType.CLOUD
-        }
-        // "local-on-device" was the legacy first-run default, not a reliable
-        // declaration that the owner wants phone-only inference. When a real
-        // authenticated cloud provider is configured, migrate that legacy
-        // default to Friday Hybrid: cloud language/reasoning, while identity,
-        // durable memory, tools and action authority remain in Friday's app.
-        val activeId = resolveInitialEnvironmentId(storedActiveId, cloudProviderConfigured)
+        val storedProfile = allProfiles.firstOrNull { it.id == storedActiveId }
+        // Friday's human runtime never selects a network-backed model. If an
+        // older install persisted a cloud/remote conversation environment, move
+        // the human runtime back to its local profile; network services remain
+        // available only through the separate machine-side engineering layer.
+        val activeId = resolveInitialEnvironmentId(storedActiveId, storedProfile)
         val targetProfile = profiles.find { it.id == activeId }
             ?: profiles.first { it.id == "local-on-device" }
 
@@ -73,19 +71,38 @@ class LiquidEnvironmentManager(
     }
 
     /** Register a new custom profile */
-    suspend fun register(profile: EnvironmentProfile): Result<Unit> = try {
+    suspend fun register(profile: EnvironmentProfile): Result<Unit> {
+        if (!isHumanRuntimeProfile(profile)) {
+            return Result.failure(
+                UnsupportedOperationException(
+                    "Network-backed environments cannot be registered as part of Friday's human runtime."
+                )
+            )
+        }
+        return try {
         validate(profile)
         val current = _availableEnvironments.value
         val updated = current.filter { it.id != profile.id } + profile
         _availableEnvironments.value = updated
         repository.saveProfiles(updated)
         Result.success(Unit)
-    } catch (e: Exception) {
-        Result.failure(e)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
     }
 
     /** Activate an environment by profile */
     suspend fun activate(profile: EnvironmentProfile): Result<Unit> {
+        // Human Friday is network-independent. Cloud and remote-Friday models
+        // are not valid providers for this runtime; engineering uses its own
+        // explicitly networked research/build router.
+        if (!isHumanRuntimeProvider(profile.provider)) {
+            return Result.failure(
+                UnsupportedOperationException(
+                    "Network-backed models belong to Friday's machine-side engineering layer, not her human runtime."
+                )
+            )
+        }
         // Cancel any in-flight activation
         activationJob?.cancel()
 
@@ -242,17 +259,57 @@ sealed interface EnvironmentLifecycleEvent {
 }
 
 /**
- * Resolve first-run/legacy environment selection without overriding an
- * explicitly selected non-default environment. The old local-on-device value
- * was automatically persisted on first launch, so it is migrated when cloud
- * intelligence becomes available.
+ * Network-backed model providers are reserved for Friday's machine-side
+ * engineering layer. The human environment manager exposes only local organs.
+ */
+internal fun isHumanRuntimeProvider(provider: ModelProviderType): Boolean =
+    provider != ModelProviderType.CLOUD && provider != ModelProviderType.REMOTE_FRIDAY
+
+/**
+ * The human runtime accepts only local model sources. A provider label alone
+ * is insufficient: Ollama and llama-server can both be pointed at remote hosts.
+ */
+internal fun isHumanRuntimeModelSource(provider: ModelProviderType, source: ModelSource): Boolean =
+    when (provider) {
+        ModelProviderType.CLOUD, ModelProviderType.REMOTE_FRIDAY -> false
+        ModelProviderType.HEURISTIC, ModelProviderType.NONE -> source is ModelSource.None
+        ModelProviderType.LLAMA_CPP, ModelProviderType.OLLAMA ->
+            source is ModelSource.Local && isLoopbackOrFilePath(source.path)
+    }
+
+internal fun isHumanRuntimeProfile(profile: EnvironmentProfile): Boolean =
+    isHumanRuntimeProvider(profile.provider) &&
+        isHumanRuntimeModelSource(profile.provider, profile.modelSource)
+
+internal fun humanRuntimeProfiles(profiles: List<EnvironmentProfile>): List<EnvironmentProfile> =
+    profiles.filter(::isHumanRuntimeProfile)
+
+private fun isLoopbackOrFilePath(path: String): Boolean {
+    val value = path.trim()
+    if (value.isEmpty()) return false
+    if (value.startsWith("/") || value.startsWith("./") || value.startsWith("../") ||
+        value.startsWith("file:", ignoreCase = true)
+    ) return true
+
+    val uri = runCatching {
+        java.net.URI(if (value.contains("://")) value else "http://$value")
+    }.getOrNull() ?: return false
+    val host = uri.host?.removeSurrounding("[", "]") ?: return false
+    return host.equals("localhost", ignoreCase = true) ||
+        host == "127.0.0.1" ||
+        host == "::1"
+}
+
+/**
+ * Resolve the human runtime's persisted environment. Explicit local profiles
+ * survive restart; legacy cloud/remote selections are migrated to the local
+ * human runtime because external network intelligence is machine-side only.
  */
 internal fun resolveInitialEnvironmentId(
     storedActiveId: String?,
-    cloudProviderConfigured: Boolean
+    storedProfile: EnvironmentProfile?
 ): String = when {
-    cloudProviderConfigured && (storedActiveId == null || storedActiveId == "local-on-device") ->
-        "friday-hybrid"
+    storedProfile != null && !isHumanRuntimeProfile(storedProfile) -> "local-on-device"
     storedActiveId != null -> storedActiveId
     else -> "local-on-device"
 }

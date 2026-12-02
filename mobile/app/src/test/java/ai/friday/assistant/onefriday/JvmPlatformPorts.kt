@@ -1,6 +1,7 @@
 package ai.friday.assistant.onefriday
 
 import ai.friday.assistant.body.MemoryStorePort
+import ai.friday.assistant.cloud.CloudProvider
 import ai.friday.assistant.capability.CapabilityRegistry
 import ai.friday.assistant.failure.FailureReport
 import ai.friday.assistant.turn.TurnContext
@@ -49,7 +50,8 @@ class JvmPlatformPorts(
     private val failureSurface: ai.friday.assistant.failure.FailureSurface,
     private val forgetter: ai.friday.assistant.memory.provenance.MemoryForgetter? = null,
     private val languageModelAvailable: () -> Boolean = { true },
-    private val adaptiveLearning: Boolean = true
+    private val adaptiveLearning: Boolean = true,
+    private val configuredCloudProviders: List<CloudProvider> = emptyList()
 ) : PlatformPorts {
 
     override fun failureSurface(): ai.friday.assistant.failure.FailureSurface = failureSurface
@@ -78,6 +80,8 @@ class JvmPlatformPorts(
         languageModelAvailable()
 
     override fun adaptiveLearningEnabled(): Boolean = adaptiveLearning
+
+    override fun cloudProviders(): List<CloudProvider> = configuredCloudProviders
 
     override fun sessionContext(): TurnContext? = session()
 

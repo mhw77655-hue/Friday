@@ -25,6 +25,62 @@ class EnvironmentProfileTest {
     }
 
     @Test
+    fun `human runtime profile catalogue excludes all network-backed model environments`() {
+        val profiles = humanRuntimeProfiles(EnvironmentProfile.BUILT_IN_PROFILES)
+        assertTrue(profiles.none {
+            it.provider == ModelProviderType.CLOUD ||
+                it.provider == ModelProviderType.REMOTE_FRIDAY
+        })
+        assertFalse(profiles.any { it.id == "friday-hybrid" })
+        assertFalse(profiles.any { it.id == "cloud-assisted" })
+        assertFalse(profiles.any { it.id == "remote-model" })
+        assertFalse(profiles.any { it.id == "lan-workspace" })
+        assertTrue(profiles.any { it.id == "local-on-device" })
+        assertTrue(profiles.any { it.id == "builder" })
+    }
+
+    @Test
+    fun `remote model endpoints are excluded even when the provider is labelled local`() {
+        val base = EnvironmentProfile.BUILT_IN_PROFILES.first { it.id == "local-on-device" }
+        val remoteOllama = base.copy(
+            id = "remote-ollama",
+            provider = ModelProviderType.OLLAMA,
+            modelSource = ModelSource.Remote("gpu-vm.example:11434"),
+            isBuiltIn = false
+        )
+        val loopbackOllama = base.copy(
+            id = "loopback-ollama",
+            provider = ModelProviderType.OLLAMA,
+            modelSource = ModelSource.Local("127.0.0.1:11434"),
+            isBuiltIn = false
+        )
+        val fileBackedLlama = base.copy(
+            id = "file-backed-llama",
+            provider = ModelProviderType.LLAMA_CPP,
+            modelSource = ModelSource.Local("/data/local/tmp/model"),
+            isBuiltIn = false
+        )
+
+        val available = humanRuntimeProfiles(listOf(remoteOllama, loopbackOllama, fileBackedLlama))
+        assertFalse(available.any { it.id == "remote-ollama" })
+        assertTrue(available.any { it.id == "loopback-ollama" })
+        assertTrue(available.any { it.id == "file-backed-llama" })
+    }
+
+    @Test
+    fun `network-backed persisted profiles migrate to the local human runtime`() {
+        assertEquals("local-on-device",
+            resolveInitialEnvironmentId("friday-hybrid", EnvironmentProfile.BUILT_IN_PROFILES.first { it.id == "friday-hybrid" }))
+        assertEquals("local-on-device",
+            resolveInitialEnvironmentId("remote-model", EnvironmentProfile.BUILT_IN_PROFILES.first { it.id == "remote-model" }))
+        assertEquals("builder",
+            resolveInitialEnvironmentId("builder", EnvironmentProfile.BUILT_IN_PROFILES.first { it.id == "builder" }))
+        assertEquals("offline-persona",
+            resolveInitialEnvironmentId("offline-persona", EnvironmentProfile.BUILT_IN_PROFILES.first { it.id == "offline-persona" }))
+        assertEquals("local-on-device", resolveInitialEnvironmentId(null, null))
+    }
+
+    @Test
     fun `offline environment runs on heuristic with no model source`() {
         val offline = EnvironmentProfile.BUILT_IN_PROFILES.first { it.id == "offline-persona" }
         assertEquals(ModelProviderType.HEURISTIC, offline.provider)

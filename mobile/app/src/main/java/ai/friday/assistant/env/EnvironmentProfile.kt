@@ -150,7 +150,8 @@ data class EnvironmentProfile(
                 safetyRestrictions = SafetyRestrictions.NONE,
                 isBuiltIn = true
             ),
-            // 4. Cloud-assisted: cloud provider with restrictions
+            // 4. Legacy cloud-assisted profile. Retained for migration compatibility;
+            // the human runtime no longer exposes or activates network-backed models.
             EnvironmentProfile(
                 id = "cloud-assisted",
                 label = "Cloud Assisted",
@@ -166,8 +167,8 @@ data class EnvironmentProfile(
                 safetyRestrictions = SafetyRestrictions.CLOUD_ONLY,
                 isBuiltIn = true
             ),
-            // 5. Friday Hybrid: cloud language/reasoning with local identity, memory and tool authority.
-            // This is the human-facing default when an authenticated cloud provider is configured.
+            // 5. Legacy Friday Hybrid profile. Retained for migration compatibility;
+            // cloud reasoning is now machine-side only, never the human core's runtime.
             EnvironmentProfile(
                 id = "friday-hybrid",
                 label = "Friday Hybrid",
