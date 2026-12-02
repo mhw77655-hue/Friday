@@ -349,7 +349,7 @@ class TurnPathAssembly private constructor(
                 // one injected time source, never a second wall clock reached
                 // around the back of the composition root.
                 clock = { ports.nowMs() },
-                // LAUNCH-OLLAMA-DOWN: an absent model server is a typed gap that
+                // An unavailable model endpoint is a typed gap that
                 // is announced once per down-episode on the ONE failure surface,
                 // and the recovery is recorded when the server answers again.
                 failureSurface = failureSurface,
