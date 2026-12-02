@@ -471,3 +471,21 @@ A `FabricatorCapabilityBridge` now connects the existing live `CapabilityGapDete
 The new unit tests cover durable restore, compare-and-swap conflict, rollback, stale rollback rejection and capability-gap routing.
 
 This is now a durable artifact/promotion subsystem and a real gap-routing connection. It is not yet a production compiler backend, an Android runtime module loader, or unrestricted self-modification. Those require a separately isolated build worker and target-specific verification.
+
+
+## 18. Venom two-phase host migration
+
+A replaceable host-adapter contract and `VenomHostMigrationCoordinator` now define an explicit handoff protocol:
+
+1. Prepare the destination for the same persistent Friday entity and continuity revisions.
+2. Export each referenced checkpoint from the source and transfer it with a SHA-256 digest.
+3. Require destination import and identity/checkpoint verification.
+4. Quiesce the source only after destination verification succeeds.
+5. Activate the destination.
+6. Deactivate the source; if cleanup fails, report `COMMITTED_SOURCE_CLEANUP_PENDING` while keeping the source quiesced.
+
+If destination activation fails, the source is resumed and remains authoritative. Failed preparation, transfer, verification or quiescence never silently switches the active host.
+
+The coordinator is installed in FridayEngine and covered by tests for successful handoff, failed destination activation, failed checkpoint verification and source-cleanup failure.
+
+The protocol is implemented; concrete authenticated network transports and production host adapters are still required before cross-machine migration can be called operational.
