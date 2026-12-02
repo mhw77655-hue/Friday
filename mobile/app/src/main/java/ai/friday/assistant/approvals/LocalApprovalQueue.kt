@@ -65,7 +65,7 @@ class LocalApprovalQueue(
             capability = capability,
             riskLevel = riskLevel,
             description = description,
-            arguments = arguments,
+            arguments = java.util.Collections.unmodifiableMap(arguments.toMap()),
             requestedBy = requestedBy,
             status = ApprovalStatus.PENDING,
             requestedAt = System.currentTimeMillis(),
@@ -187,38 +187,42 @@ class LocalApprovalQueue(
         expectedCapability: String,
         expectedArguments: Map<String, String>,
         nowEpochMs: Long = System.currentTimeMillis()
-    ): Boolean = withContext(Dispatchers.IO) {
-        mutationMutex.withLock {
-            val approval = _approvals.value.firstOrNull { it.id == approvalId }
-                ?: return@withLock false
-            if (approval.status != ApprovalStatus.APPROVED ||
-                approval.decision != ApprovalDecision.APPROVE
-            ) return@withLock false
+    ): Boolean {
+        // Snapshot caller-owned input before switching dispatchers or taking the lock.
+        val expected = expectedArguments.toMap()
+        return withContext(Dispatchers.IO) {
+            mutationMutex.withLock {
+                val approval = _approvals.value.firstOrNull { it.id == approvalId }
+                    ?: return@withLock false
+                if (approval.status != ApprovalStatus.APPROVED ||
+                    approval.decision != ApprovalDecision.APPROVE
+                ) return@withLock false
 
-            if (approval.expiresAt <= nowEpochMs) {
-                updateApprovalLocked(approval.copy(
-                    status = ApprovalStatus.EXPIRED,
-                    decidedAt = nowEpochMs,
-                    decidedBy = "system",
-                    decision = ApprovalDecision.EXPIRE
-                ))
-                return@withLock false
-            }
-
-            val ownerDecision = approval.decidedBy?.isNotBlank() == true &&
-                !approval.decidedBy.equals("system", ignoreCase = true)
-            val exactArguments = approval.arguments.size == expectedArguments.size &&
-                expectedArguments.all { (key, value) ->
-                    approval.arguments[key] is String && approval.arguments[key] == value
+                if (approval.expiresAt <= nowEpochMs) {
+                    updateApprovalLocked(approval.copy(
+                        status = ApprovalStatus.EXPIRED,
+                        decidedAt = nowEpochMs,
+                        decidedBy = "system",
+                        decision = ApprovalDecision.EXPIRE
+                    ))
+                    return@withLock false
                 }
-            if (!ownerDecision ||
-                approval.taskId != expectedTaskId ||
-                approval.capability != expectedCapability ||
-                !exactArguments
-            ) return@withLock false
 
-            updateApprovalLocked(approval.copy(status = ApprovalStatus.CONSUMED))
-            true
+                val ownerDecision = approval.decidedBy?.isNotBlank() == true &&
+                    !approval.decidedBy.equals("system", ignoreCase = true)
+                val exactArguments = approval.arguments.size == expected.size &&
+                    expected.all { (key, value) ->
+                        approval.arguments[key] is String && approval.arguments[key] == value
+                    }
+                if (!ownerDecision ||
+                    approval.taskId != expectedTaskId ||
+                    approval.capability != expectedCapability ||
+                    !exactArguments
+                ) return@withLock false
+
+                updateApprovalLocked(approval.copy(status = ApprovalStatus.CONSUMED))
+                true
+            }
         }
     }
 
