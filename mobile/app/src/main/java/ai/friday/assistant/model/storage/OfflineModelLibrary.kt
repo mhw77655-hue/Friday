@@ -48,7 +48,7 @@ class OfflineModelLibrary(context: Context) {
             target.length() >= asset.expectedMinimumBytes &&
             hasGgufHeader(target) &&
             marker.isFile &&
-            marker.readText().trim().equals(digest, ignoreCase = true)
+            runCatching { marker.readText().trim().equals(digest, ignoreCase = true) }.getOrDefault(false)
     }
 
     /** Full digest verification runs on IO, never on a composable/UI thread. */
