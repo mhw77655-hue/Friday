@@ -54,14 +54,14 @@ interface ModelBackend {
  * what cannot happen yet and why.
  */
 const val MODEL_SERVER_UNREACHABLE_REPLY: String =
-    "My offline model server is unreachable or the resident model is not installed. I am still here; " +
-        "install the resident model in Friday's Model Manager and I can retry."
+    "My offline model runtime is unavailable or a supported resident model is not installed. I am still here; " +
+        "install a supported Qwen3/Qwen3.5 model in Friday's Model Manager and I can retry."
 
 /**
  * Configuration for a model load. [modelPath] is the on-device model file the
- * real backend will load; the adapter-backed backend consumes [providerType]
- * to route to the pre-existing provider adapters. A single-model backend can
- * leave [providerType] null.
+ * offline backend will load. [providerType] remains for compatibility with
+ * non-human/machine-side adapters; the Friday human runtime does not route
+ * conversation through remote providers.
  */
 data class ModelBackendConfig(
     val modelId: String,
