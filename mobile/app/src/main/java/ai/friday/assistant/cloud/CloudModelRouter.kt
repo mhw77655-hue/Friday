@@ -14,7 +14,7 @@ class CloudModelRouter(
     providers: List<CloudProvider>,
     /** Optional deterministic primary provider; remaining members are failover only. */
     private val preferredProviderId: String? = null,
-    /** Receives unverified telemetry; never allowed to affect the current route. */
+    /** Receives unverified telemetry; only separately verified policy-gated recommendations can affect routing. */
     private val onOperationObserved: ((ModelOperationObservation) -> Unit)? = null,
     /** Host clock seam keeps telemetry timestamps consistent with the turn runtime. */
     private val nowMs: () -> Long = { 0L },
