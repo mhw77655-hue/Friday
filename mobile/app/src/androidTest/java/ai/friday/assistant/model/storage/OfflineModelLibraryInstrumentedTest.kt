@@ -17,7 +17,7 @@ import org.junit.runner.RunWith
 class OfflineModelLibraryInstrumentedTest {
 
     @Test
-    fun `local GGUF import verifies digest and stores privately without a network URL`() = runBlocking {
+    fun localGgufImportVerifiesDigestAndStoresPrivatelyWithoutNetworkUrl() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<FridayApplication>()
         val source = File(context.cacheDir, "friday-local-import-test.gguf")
         val bytes = byteArrayOf('G'.code.toByte(), 'G'.code.toByte(), 'U'.code.toByte(), 'F'.code.toByte(), 1, 2, 3, 4)
