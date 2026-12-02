@@ -42,4 +42,15 @@ class TaskWritePathPolicyTest {
         }
         assertTrue("unsafe write path must be rejected", rejected)
     }
+
+    @Test
+    fun `symbolic link file is rejected even when its target stays inside private root`() {
+        val root = Files.createTempDirectory("friday-write-root")
+        val protected = root.resolve("identity.json")
+        Files.write(protected, "protected".toByteArray())
+        Files.createSymbolicLink(root.resolve("ordinary.txt"), protected)
+
+        assertRejected { TaskWritePathPolicy.resolve(root.toFile(), "ordinary.txt") }
+    }
+
 }
