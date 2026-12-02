@@ -16,7 +16,7 @@ data class OfflineModelAsset(
 
 object OfflineModelCatalog {
     // The selected AArch64 assembly engine supports Qwen3/Qwen3.5. Keep the
-    // resident tier on the smallest supported Qwen3.5 model so a constrained
+    // resident tier on the verified Qwen3-0.6B Phase 01 model so a constrained
     // phone has a genuine offline conversation path.
     val resident = OfflineModelAsset(
         id = "qwen3-0.6b",
