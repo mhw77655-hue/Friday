@@ -22,17 +22,12 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
- * First-run resident model acquisition.
+ * First-run resident model loading.
  *
- * Friday first measures the actual host, then loads only a pinned model that
- * the owner has imported into Friday's private vault. This worker never
- * downloads human model weights and is safe to run with all network interfaces
- * disabled. Nano remeasures RAM/CPU/thermal state before every load.
- */
-/**
- * Only the supported, digest-pinned resident model already imported locally
- * can enter the automatic load queue. Model acquisition is an explicit local
- * file import, never a background network transfer.
+ * Friday first measures the actual host, then loads only the pinned resident
+ * model already imported into its private vault. This worker never downloads
+ * human model weights and is safe to run with all network interfaces disabled.
+ * Nano remeasures RAM/CPU/thermal state before every load.
  */
 internal fun residentBootstrapCandidates(
     installedAssetIds: Set<String>
