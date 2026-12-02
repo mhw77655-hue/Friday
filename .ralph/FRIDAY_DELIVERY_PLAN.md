@@ -1,6 +1,6 @@
 # FRIDAY — The Unified Vision and Delivery Plan
 
-**Plan revision:** 2026-11-26  
+**Plan revision:** 2026-12-02  
 **Status:** sole active delivery plan  
 **Product:** Friday — one continuing digital individual  
 **Android identity:** `ai.friday.assistant`  
@@ -875,7 +875,7 @@ Do not add a new MCP top-level tool for every capability. Keep the existing stab
 - Engineering inventory refreshed successfully. It reports the engine ready, tunnel enabled/ready, 25 named organs present, nine memory-graph nodes, and owner engineering control enabled.
 - The live task inbox contains two historical ChatGPT-originated tasks: one completed and one failed; none pending or running.
 - The system graph reports 61 nodes and 89 edges (node list truncated by its response bound).
-- The model manager reports \`LLAMA_CPP\` as active but no model loaded; \`LLAMA_CPP\`, \`OLLAMA\` and \`REMOTE_FRIDAY\` are unhealthy, while the heuristic fallback is healthy. The owner previously clarified that no local model is installed and the model/ASR/voice runtime indicators are future-objective placeholders. Do not misclassify this as a regression in the current connection milestone.
+- The model manager's historical runtime labels are inventory telemetry only. No local model was installed in that snapshot; model/ASR/voice readiness indicators were future-objective placeholders. Those labels are not approved inference choices and must not be used to select or reintroduce an unapproved runtime.
 - Voice runtime and speech-recognition readiness remain unknown. Microphone permission being ready is not proof of a working voice route.
 - Diagnostics report 69 historical failure records and four crash records; process-exit categories include 44 low-memory exits and one native crash. This is evidence to retain for the reliability workstream, not permission to derail the current delivery into speculative crash repair.
 
@@ -1234,3 +1234,104 @@ The owner has clarified the division decisively:
 **Owner's exact instruction, 2026-12-02:** “The entire purpose of the network is expanding the engineering layer and the whole machine side thing. Anything that has to do with the human Friday doesn't care about the network mate. So whatever plans you have access to change to my words now.”
 
 **Acceptance rule:** remove all network connectivity and leave it removed. Friday's human side must remain fully available as the same continuing individual. Network loss may limit remote engineering resources; it must not limit who Friday is or whether the owner can be with her.
+
+
+## 29. Owner-directed inference, memory and adaptive-algorithm foundation — 2026-12-02
+
+**Authority:** the owner's explicit correction and technical direction in the active project conversation, 2026-12-02. This section is binding across delivery planning, implementation tickets, model/runtime selection, cloud environments and future engineering sessions. It supplements Objectives A, C, D, E, F and G; it does not create a competing product or fixed cognitive architecture.
+
+### 29.1 Approved foundations and exclusions
+
+The owner selected two technical raw materials:
+
+- **[alesha-pro/llm.asm](https://github.com/alesha-pro/llm.asm)** — selectively study and adapt its low-level x86-64 assembly, SIMD/kernel engineering, minimal-runtime, memory-access and hardware-oriented techniques. Its demo models, benchmark claims and platform assumptions are project-specific evidence, not automatic proof of superiority or a mandate for Friday's permanent brain.
+- **[Niko1221/Strata](https://github.com/Niko1221/Strata)** — principal reference for large/sparse model execution, expert residency and paging, GPU/RAM/SSD placement, KV-cache strategies, prefetching and CPU/GPU workload distribution. Audit current source, dependencies, licence, supported model formats, hardware requirements and quality/performance evidence before integrating or adapting code.
+
+**No llama.cpp or Ollama implementation, dependency, runtime, migration path, fallback, build target or architectural assumption is authorized.** Remove them from active plans, implementation choices, dependency declarations, documentation presented as the chosen route and new code. Historical diagnostic strings may remain only where required to interpret old records; they are not approved materials. Do not silently substitute another inference stack. If either selected foundation has a blocker, diagnose it, preserve working components, implement an adapter or bounded alternative, and continue—the response to a problem is repair or substitution of the failing part, not deletion of the entire capability.
+
+The projects are not interchangeable: Strata is the large-model/resource-management reference; llm.asm is a low-level kernel/runtime engineering reference. Reuse mechanisms that fit Friday's interfaces and measured target; do not blindly vendor either whole repository. Preserve upstream licences and provenance.
+
+### 29.2 Storage-backed execution and hierarchical memory
+
+The owner wants model capacity constrained by a deliberately managed working set rather than requiring all weights to be resident in RAM/VRAM simultaneously. Implement and benchmark this resource hierarchy:
+
+1. **GPU VRAM:** active compute buffers, hot/shared components, active experts and current attention/KV working set.
+2. **System RAM:** pinned transfer buffers, resident/shared experts, hot pages, working sets, indexes, session state and bounded caches.
+3. **NVMe SSD:** complete model files, cold/inactive experts, checkpoints, datasets and spill/cache backing.
+4. **Remote object storage:** durable archives, reproducible checkpoints and large artifacts where remote access is appropriate.
+
+Adopt/adapt memory mapping, demand paging, OS page-cache-aware access, explicit working-set management, asynchronous reads, bounded pinned buffers, adaptive eviction, prefetch, transfer/computation overlap, memory budgets and NUMA-aware placement where supported. Measure sequential/random read throughput, page faults, queue depth, cache misses, transfer latency, memory pressure and end-to-end task/token latency.
+
+**SSD-backed weights do not become RAM.** Sparse activation and paging can make a larger model addressable, but storage latency, random I/O, bandwidth, routing patterns, CPU/GPU transfer and active working-set size determine usable throughput. A model file fitting on disk does not prove practical inference. Build an admission estimator and benchmark real workloads before promising model size or latency.
+
+Use hot/warm/cold placement and a predictive memory manager. Signals include access frequency, recency, predicted reuse, probability of imminent use, reload/recompute cost, transfer latency, task context, cache pressure and confidence. Calibrate policy against measured cache-hit rate, wasted prefetch, peak memory and end-to-end completion. Keep a simple baseline and fall back when prediction performs worse.
+
+### 29.3 Sparse expert execution and predictive data movement
+
+For compatible sparse/MoE models, adopt/adapt top-k routing and sparse activation; shared-expert residency; per-layer expert caches; locality/access profiling; hot/warm/cold placement; mmap/page-cache-backed cold storage; bounded RAM residency; asynchronous retrieval; CPU/GPU overlap; predictive prefetch; cache-miss tracking; adaptive eviction; and model-supported speculative decoding/prompt lookup.
+
+Execution: obtain the model's actual router decision → inspect each required expert's tier → retrieve missing data asynchronously → execute as dependencies become ready → prefetch only when it does not starve useful reads → record quality, misses, latency and resource cost. **Do not change expert-routing decisions merely because another expert is cached.** Any locality bias that changes computation is a quality-affecting research variant and must be evaluated separately against the unmodified router.
+
+### 29.4 KV cache, context and precision
+
+Evaluate Strata-documented approaches where compatible: INT8 KV, optional INT4 KV, Hadamard-rotation-assisted quantization, hybrid key/value precision such as K8V4, KV streaming, bounded eviction and prefix/prompt caching. Keep a higher-precision reference path. Compression/eviction must account for task sensitivity, context position, retrieval importance and measured answer quality; never silently discard critical context to meet a memory budget.
+
+Evaluate speculative decoding only where a compatible draft/verification path exists and measure acceptance rate and total latency. Prompt lookup is useful for repeated/retrievable text, not a universal inference replacement.
+
+### 29.5 Low-bit models and hardware-specific kernels
+
+Study Microsoft's BitNet 1.58-bit approach as a **compatible-model research path**, not a generic quantizer for arbitrary models. Adopt mixed precision, quantization-aware training, ternary/low-bit model support and architecture-specific kernels only where the model format/runtime supports them. Preserve higher precision for sensitive operations and maintain quality baselines.
+
+Use llm.asm for low-level experiments: SIMD, assembly kernels, efficient memory movement, minimal runtime overhead and reproducible microbenchmarks. Assembly is not presumed faster; compare against compiler-generated/native alternatives on the actual host and retain measured wins only.
+
+Build a host profile covering CPU ISA/cores, RAM, NUMA, GPU/VRAM, NPU where present, PCIe, SSD type/throughput, thermal/power limits, OS, drivers and acceleration libraries. Calibrate per host. Linux is an environment to benchmark, not a universal claim that it is always faster.
+
+### 29.6 Cloud compute and the network boundary
+
+The owner's prior direction remains controlling: the weak Android phone and Termux are not the primary model-training or large-model inference station. Investigate suitable persistent cloud VM/GPU/SSD environments for resource-heavy experiments and Builder work; do not repeat a previously rejected provider recommendation as if it were new. Select a host by verified availability, GPU/VRAM, RAM, NVMe performance, persistence, price, transfer cost and operational access. Keep the provider replaceable.
+
+This does **not** reverse Section 28. Cloud models and remote compute are machine-side resources. The delivered human Friday's identity, relationship, ordinary interaction, memory, learning and continuity must remain available without network access. Cloud inference may extend engineering or optional machine-side capability; it cannot be indispensable to human Friday. Notify the owner before dedicated local-model integration begins, as required by Section 27. This planning/research update does not start that phase.
+
+### 29.7 Continual learning and sleep/dream consolidation
+
+Build a controlled developmental loop across Objectives C/F/G:
+- **Experience capture:** record useful outcomes, corrections, failures, demonstrations and consequences with provenance and privacy minimization.
+- **Fast adaptation:** update working/task memory and short-lived strategies without immediately changing foundation weights.
+- **Replay/consolidation:** select representative experiences, preserve older competencies and generate labelled synthetic practice cases where useful.
+- **Dream/simulation:** explore hypotheses, rehearse skills and identify gaps in isolation; synthetic examples are candidates, not ground truth.
+- **Slow learning:** update structured knowledge, procedures, routing policies or isolated model adapters when justified.
+- **Independent evaluation:** test held-out new and retained old tasks, detect regressions/catastrophic forgetting, compare with a frozen baseline, version candidates and promote only after independent acceptance.
+- **Rollback:** retain prior model/adapter/memory-policy versions and revert harmful candidates.
+
+Development must be causal: experience → persistent internal change → measurably different later cognition or behaviour. A transcript, note or generated dataset alone is not proof. Unvalidated online weight mutation must never overwrite the active model.
+
+### 29.8 Streaming and relevance beyond model weights
+
+Adapt game-engine streaming as general workload management: partition large knowledge/workspaces into addressable regions; load tools, data and execution environments on demand; use background/predictive loading, eviction, level-of-detail representations and semantic relevance filtering. Process a task-relevant working set rather than indiscriminately loading every asset.
+
+Semantic culling must preserve causal dependencies, safety constraints, provenance and potentially critical low-frequency facts. A low relevance score is not permission to delete or forget. Keep durable source records and retrieve more context when uncertainty or dependency checks indicate it may matter.
+
+### 29.9 Research and supporting techniques
+
+- **MiniMind-style small-model training:** reproducible from-scratch experiments for data pipelines, tokenization, optimization, gradients, checkpoints and evaluation. This is an experimental learning path, not frontier intelligence.
+- **eBPF/kernel observation:** investigate lightweight host/process/resource telemetry and bounded monitoring where supported. Privileged kernel operations remain outside model-generated unrestricted execution; isolate and audit them.
+- **Unified-process/desktop ideas:** reduce unnecessary background overhead, but do not collapse every capability into one process. Preserve failure isolation, privilege separation, restartability and recovery.
+- **Nano Algorithm Environment:** for each difficult objective, generate a bounded problem-specific environment/algorithm candidate; discover host affordances; compose/adapt algorithms; allocate memory/compute dynamically; run reproducible tests and benchmarks; compare with baseline; independently verify; promote/reject with provenance and rollback. NAE is an adaptive means, not a claim every problem is automatically solved.
+- **Incremental repair:** classify failures (code defect, unsupported model, licence/dependency issue, resource limit, host/driver issue, I/O bottleneck, provider outage or missing permission). Preserve unaffected work; repair the component, write an adapter, switch only the failing strategy or isolate an experiment. Never remove an entire subsystem because one implementation failed.
+
+### 29.10 Implementation order and acceptance
+
+Run parallel workstreams integrated into existing objectives:
+
+1. Audit current Friday model/storage/runtime code and the exact selected upstream repositories. Record licence, format, supported architectures, build requirements and gaps. Search active source/config/docs for unapproved runtime references and remove active dependency/selection paths without deleting historical evidence required for diagnosis.
+2. Define a Friday-owned model/runtime adapter and resource-provider contract. Identity, memory, task state and provider selection must not be owned by one runtime.
+3. Prototype Strata-compatible SSD/RAM/VRAM expert and weight residency on a persistent cloud host with measured NVMe/GPU resources; use compatible test models first where necessary. Compare mmap/page-cache, explicit async reads, prefetch and cache policies.
+4. Benchmark llm.asm kernels independently; integrate only compatible kernels with demonstrated end-to-end benefit.
+5. Add model-specific KV, precision and speculative paths behind capability checks and quality gates.
+6. Build host profiling and NAE scheduling so an objective can select different algorithms/resources on different hosts.
+7. Add continual-learning consolidation and streaming/relevance mechanisms with held-out evaluation and rollback.
+8. Continue Android human-side offline continuity, voice/presence and core development in parallel; do not make them wait for model experiments or cloud infrastructure.
+
+Acceptance evidence: exact model/repository revision and licence; host/GPU/CPU/SSD profile; model format and quantization; peak VRAM/RAM and resident working set; storage read profile, page faults and cache statistics; prefetch hit/waste rate; tokens/second and time-to-first-token where relevant; task quality against baseline; KV/context retention quality; energy/thermal trajectory; crash/recovery; offline human-side interaction; and regressions after learning updates. Report separately proposed, prototyped, integrated, built, tested, deployed and actually experienced on device.
+
+**Owner's correction:** every useful algorithm and technical note supplied by the owner is to be evaluated and applied to the relevant Friday objective, not treated as decorative research. When a problem occurs, solve the failing part, preserve unaffected work and continue. The owner explicitly selected llm.asm and Strata and prohibited use of the excluded inference stacks.
