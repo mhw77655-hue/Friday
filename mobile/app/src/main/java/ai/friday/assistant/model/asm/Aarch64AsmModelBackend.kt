@@ -75,7 +75,10 @@ class Aarch64AsmModelBackend(
                 topP = config.params["top_p"]?.toFloatOrNull() ?: 0.95f,
                 seed = config.params["seed"]?.toLongOrNull() ?: 42L,
                 think = config.params["think"].equals("true", ignoreCase = true),
-                useChatTemplate = config.params["use_chat_template"].equals("true", ignoreCase = true)
+                // CognitiveEngine supplies a plain contextual message; the worker
+                // must wrap it in the model's Qwen chat template, as the previous
+                // Android runtime did through its messages API.
+                useChatTemplate = !config.params["use_chat_template"].equals("false", ignoreCase = true)
             )
             require(settings.maxTokens in 1..8192) { "max_tokens must be in 1..8192." }
             require(settings.temperature.isFinite() && settings.temperature in 0.0f..100.0f) {
