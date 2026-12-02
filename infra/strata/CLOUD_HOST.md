@@ -6,7 +6,7 @@ Status: deployment design only. No paid GPU host has been provisioned and no liv
 
 Friday connects to the upstream Strata engine through its authenticated OpenAI-compatible API. The Android provider verifies `GET /v1/status` identifies `service: "strata"`, then sends requests to `POST /v1/chat/completions`. It uses `GET /v1/models` to identify the configured model. Configure Friday with the HTTPS base URL ending in `/v1`, the exact model ID, and the Strata API key.
 
-Use the upstream Strata engine, not a llama.cpp or Ollama fallback. The upstream Dockerfile describes its image as the Terminal plus a signed C++ engine package and explicitly does not bundle llama.cpp. The desktop host's optional supervised llama.cpp fallback is not part of this deployment.
+Use the upstream Strata engine directly as the machine-side inference resource. Keep the host profile pinned to the verified Strata engine package; do not add an unverified fallback runtime. The upstream Dockerfile describes its image as the Terminal plus a signed C++ engine package.
 
 ## Version and installation source
 
