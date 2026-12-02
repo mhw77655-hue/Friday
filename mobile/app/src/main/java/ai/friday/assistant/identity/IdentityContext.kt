@@ -48,7 +48,7 @@ class IdentityContext(
     /** Session id stamped on durable user-profile observations. */
     private val sessionId: String = "live",
     /** Pure per-turn HCEA assessment; reuses the gate's existing emotion signal. */
-    private val humanCognition: HumanCognitiveEmotionalArchitecture = HumanCognitiveEmotionalArchitecture()
+    val humanCognition: HumanCognitiveEmotionalArchitecture = HumanCognitiveEmotionalArchitecture()
 ) {
 
     /** The identity-relevant signal gathered for one live turn. */
@@ -77,11 +77,11 @@ class IdentityContext(
      * CONTINUITY-GATE-ENFORCED-SEAM (AC3/AC4): the generation-assembly method
      * takes ONLY a [ai.friday.assistant.continuity.ContinuityGate.Snapshot] — there
      * is no other parameter surface for an organ to write a contribution
-     * directly into the generation payload. Every per-turn signal this suffix
-     * consumes (dialect, mental state, person/relationship + trust-tier lines,
-     * the confidentiality firewall, the model-tier signal) was produced by the
-     * ContinuityGate at the composition point; nothing below invokes another
-     * organ's seam directly.
+     * directly into the generation payload. The gate supplies the canonical
+     * user text, mental-state/emotion signal, dialect, social and firewall
+     * context. HCEA is a pure deterministic assessment derived from that exact
+     * snapshot; it owns no store, performs no network call and cannot bypass
+     * the gate.
      *
      * @param snapshot the per-turn bundle produced by
      *   [ai.friday.assistant.continuity.ContinuityGate.snapshotForTurn] — the only
