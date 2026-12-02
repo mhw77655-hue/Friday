@@ -49,7 +49,8 @@ class AndroidPlatformPorts(
 
     private val modelOperationalStore by lazy {
         ai.friday.assistant.cloud.JsonModelOperationalMemoryStore(
-            java.io.File(storageDir, "memory/model-operational-memory.json")
+            java.io.File(storageDir, "memory/model-operational-memory.json"),
+            nowMs = clock
         )
     }
     private val modelOperationalPersistenceLock = Any()
