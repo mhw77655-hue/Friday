@@ -112,22 +112,25 @@ class StrataCloudProvider(
         }
     }
 
-    private fun validateEndpoint(value: String): String? = runCatching {
-        val uri = URI(value.trim().trimEnd('/'))
-        val host = uri.host?.lowercase() ?: return null
-        val localOrPrivate = host == "localhost" || host == "127.0.0.1" ||
-            host.startsWith("10.") || host.startsWith("192.168.") ||
-            host.endsWith(".local") ||
-            (host.startsWith("172.") && host.split(".").getOrNull(1)?.toIntOrNull() in 16..31)
-        if (uri.scheme != "https" && !(uri.scheme == "http" && localOrPrivate)) return null
-        if (uri.userInfo != null || uri.query != null || uri.fragment != null) return null
-        val base = uri.toString()
-        when {
-            base.endsWith("/v1") -> "$base/chat/completions"
-            base.endsWith("/v1/chat/completions") -> base
-            else -> "$base/v1/chat/completions"
-        }
-    }.getOrNull()
+    private fun validateEndpoint(value: String): String? {
+        return runCatching {
+            val uri = URI(value.trim().trimEnd('/'))
+            val host = uri.host?.lowercase() ?: return@runCatching null
+            val private172 = host.startsWith("172.") &&
+                host.split(".").getOrNull(1)?.toIntOrNull()?.let { it in 16..31 } == true
+            val localOrPrivate = host == "localhost" || host == "127.0.0.1" ||
+                host.startsWith("10.") || host.startsWith("192.168.") ||
+                host.endsWith(".local") || private172
+            if (uri.scheme != "https" && !(uri.scheme == "http" && localOrPrivate)) return@runCatching null
+            if (uri.userInfo != null || uri.query != null || uri.fragment != null) return@runCatching null
+            val base = uri.toString()
+            when {
+                base.endsWith("/v1") -> "$base/chat/completions"
+                base.endsWith("/v1/chat/completions") -> base
+                else -> "$base/v1/chat/completions"
+            }
+        }.getOrNull()
+    }
 
     companion object {
         const val MAX_PROMPT_CHARS = 24_000
