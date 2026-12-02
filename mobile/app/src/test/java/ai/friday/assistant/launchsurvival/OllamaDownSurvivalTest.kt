@@ -63,7 +63,7 @@ class OllamaDownSurvivalTest {
     }
 
     @Test
-    fun `typed turn while server down returns ordinary answer mentioning unreachable`() = runBlocking {
+    fun `typed turn while inference host is unavailable returns an ordinary explanatory answer`() = runBlocking {
         val port = freePort()
         val manager = managerFor(downBackend(port))
 
@@ -80,8 +80,8 @@ class OllamaDownSurvivalTest {
         assertTrue("the turn must answer, not stay silent", reply.isNotBlank())
         assertTrue(
             "the answer must say in plain words that the model server is unreachable: '$reply'",
-            reply.contains("unreachable", ignoreCase = true) ||
-                (reply.contains("model server", ignoreCase = true) && reply.contains("cannot", ignoreCase = true))
+            reply.contains("unavailable", ignoreCase = true) &&
+                reply.contains("Strata", ignoreCase = true)
         )
     }
 
