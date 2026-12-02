@@ -53,8 +53,8 @@ interface ModelBackend {
  * what cannot happen yet and why.
  */
 const val MODEL_SERVER_UNREACHABLE_REPLY: String =
-    "Friday's configured Strata inference host is unavailable or not configured. I am still here; " +
-        "conversation continuity and local capabilities remain available while the host is reconnected."
+    "Friday's offline human-side model runtime is not installed or available in this build. I am still here; " +
+        "identity, memory, continuity and local capabilities remain available."
 
 /**
  * Configuration for a model lifecycle request. The selected remote runtime may
