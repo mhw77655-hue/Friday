@@ -13,7 +13,7 @@ import kotlinx.coroutines.launch
 
 /**
  * RuntimeBinder - manages connection to local or remote Friday runtimes.
- * Handles: local llama-server/Ollama, remote Friday OS Portal, LAN discovery.
+ * Handles: Friday-local execution, remote Friday OS Portal, and LAN discovery.
  */
 class RuntimeBinder(
     private val modelManager: ai.friday.assistant.model.ModelManager,
@@ -41,7 +41,7 @@ class RuntimeBinder(
         }
     }
 
-    /** Attach to local runtime (llama.cpp or Ollama) */
+    /** Attach to a Friday-local execution runtime after a real health observation. */
     suspend fun attachLocal(modelSource: ModelSource): Result<Unit> = try {
         // For local, we just ensure ModelManager is configured
         // The actual connection is managed by ModelManager's adapters
@@ -120,7 +120,7 @@ class RuntimeBinder(
 
 /** Runtime connection types */
 enum class ConnectionType {
-    LOCAL,          // Local llama.cpp / Ollama
+    LOCAL,          // Friday-local execution capability
     REMOTE_FRIDAY,  // Another Friday host (OS Portal)
     LAN_DISCOVERED  // Discovered via mDNS
 }
