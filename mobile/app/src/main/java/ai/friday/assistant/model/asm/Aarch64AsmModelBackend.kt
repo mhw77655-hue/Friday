@@ -231,6 +231,15 @@ class Aarch64AsmModelBackend(
         }
     }
 
+    /** Kill every child worker when the isolated inference service is torn down. */
+    fun closeAll() {
+        sessions.values.forEach { session ->
+            runCatching { session.output.close() }
+            runCatching { session.process.destroyForcibly() }
+        }
+        sessions.clear()
+    }
+
     override fun isLoaded(handle: ModelHandle): Boolean =
         sessions[handle]?.process?.isAlive == true
 
