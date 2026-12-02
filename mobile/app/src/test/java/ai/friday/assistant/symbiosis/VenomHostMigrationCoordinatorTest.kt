@@ -13,7 +13,8 @@ class VenomHostMigrationCoordinatorTest {
         var allowVerify: Boolean = true,
         var allowQuiesce: Boolean = true,
         var allowActivate: Boolean = true,
-        var allowDeactivate: Boolean = true
+        var allowDeactivate: Boolean = true,
+        var throwOnDeactivate: Boolean = false
     ) : VenomMigrationHost {
         var prepared = false
         var quiesced = false
@@ -50,6 +51,7 @@ class VenomHostMigrationCoordinatorTest {
             quiesced = false
         }
         override suspend fun deactivate(entityId: String): Boolean {
+            if (throwOnDeactivate) error("simulated source retirement failure")
             if (!allowDeactivate) return false
             active = false
             return true
@@ -96,6 +98,21 @@ class VenomHostMigrationCoordinatorTest {
         assertTrue(source.active)
         assertFalse(source.quiesced)
         assertTrue(destination.aborted)
+    }
+
+
+    @Test fun thrownSourceCleanupNeverReactivatesOldHostAlongsideDestination() = runBlocking {
+        val source = Host(
+            "source",
+            mutableMapOf("checkpoint://task-1" to "state".toByteArray()),
+            throwOnDeactivate = true
+        )
+        val destination = Host("destination")
+        val result = VenomHostMigrationCoordinator().migrate("friday-id", capsule, source, destination)
+        assertEquals(VenomMigrationStatus.COMMITTED_SOURCE_CLEANUP_PENDING, result.status)
+        assertFalse(source.active)
+        assertTrue(destination.active)
+        assertFalse(source.resumed)
     }
 
     @Test fun sourceCleanupFailureIsReportedWithoutClaimingMigrationFailed() = runBlocking {
