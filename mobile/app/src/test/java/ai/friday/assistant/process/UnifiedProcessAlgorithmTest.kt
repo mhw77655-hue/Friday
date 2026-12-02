@@ -148,4 +148,20 @@ class UnifiedProcessAlgorithmTest {
         assertTrue(result.transitions.any { it.organId == "test.new-event-handler" })
     }
 
+    @Test
+    fun `transition budget rejects zero and unbounded configurations`() {
+        try {
+            UnifiedProcessAlgorithm(cognitiveProcess = {}, maxTransitions = 0)
+            throw AssertionError("Zero transition budget must be rejected.")
+        } catch (expected: IllegalArgumentException) {
+            assertTrue(expected.message.orEmpty().contains("transition budget"))
+        }
+        try {
+            UnifiedProcessAlgorithm(cognitiveProcess = {}, maxTransitions = 129)
+            throw AssertionError("Unbounded transition budget must be rejected.")
+        } catch (expected: IllegalArgumentException) {
+            assertTrue(expected.message.orEmpty().contains("transition budget"))
+        }
+    }
+
 }
