@@ -397,6 +397,12 @@ class LatencyPipeline(
                     runCatching { modelFreeReply?.invoke(text) }
                         .getOrNull()?.takeIf { it.isNotBlank() }
                 }
+                // The compatibility path has no UPA outcome organ, so feed its
+                // locally composed reply back into the same persistent learner.
+                // The UPA path already records this through its outcome organ.
+                if (processAlgorithm == null && localReply != null) {
+                    runCatching { outcomeObserver(text, localReply) }
+                }
                 val settledText = localReply
                     ?: "I'm here, but my local expression capability is not available right now."
                 if (localReply != null) {
