@@ -27,7 +27,6 @@ class JvmCompositionHarnessTest {
     @Before
     fun setUp() {
         server = JvmCompositionHarness(port = 18081, backendOverride = FakeModelBackend())
-        server.useRealProvider()
         server.start()
     }
 
