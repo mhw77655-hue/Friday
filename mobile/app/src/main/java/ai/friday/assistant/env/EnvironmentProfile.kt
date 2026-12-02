@@ -272,7 +272,7 @@ enum class ModelProviderType {
     /** Legacy serialized value. No handset inference adapter is registered. */
     LLAMA_CPP,
     /** Legacy serialized value. No handset inference adapter is registered. */
-    OLLAMA
+    OLLAMA,
     REMOTE_FRIDAY,  // Another Friday host (OS Portal)
     CLOUD,          // Cloud provider (stub for future)
     HEURISTIC,      // Local heuristic fallback (no model)
