@@ -209,6 +209,36 @@ class ModelManagerLifecycleTest {
     }
 
     @Test
+    fun `unavailable reasoning handle falls back to offline human provider`() = runBlocking {
+        val manager = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = UnavailableModelBackend(),
+            resourceGovernor = ResourceGovernor(),
+            autoSweep = false
+        )
+        val handle = manager.request(
+            OrganRole.REASONING,
+            task = "offline-fallback",
+            modelId = "unavailable-reasoner"
+        )
+
+        assertFalse(manager.isTierAvailable(ModelTier.ON_DEMAND_REASONING))
+        manager.noteTurnServe(handle)
+        manager.send("hello Friday")
+
+        var waited = 0
+        while (manager.lastReply.value.isBlank() && waited < 5_000) {
+            delay(10)
+            waited += 10
+        }
+        assertTrue(
+            "an unavailable model must not suppress Friday's offline provider",
+            manager.lastReply.value.contains("Hello. I'm FRIDAY", ignoreCase = true)
+        )
+    }
+
+    @Test
     fun `on-demand tier loads once reuses the same handle and auto-unloads after cooldown`() = runBlocking {
         val backend = FakeModelBackend()
         val m = manager(backend)
