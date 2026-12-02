@@ -44,3 +44,16 @@ The native MoE layer loader builds its compute metadata directly from those
 manifest fields, fetches exactly the routed experts from the fabric, executes
 Q8 or ternary2 GEMV kernels, and combines outputs using the model router's
 supplied gate weights.
+
+## Optional CUDA execution adapter
+
+When a CUDA compiler is present, CMake also builds friday_cuda_transfer. It
+provides device discovery, free/total VRAM measurements, pinned host buffers,
+device buffers, asynchronous transfer streams, and Q8/ternary2 GPU GEMV kernels.
+The Python CudaKernels adapter implements the same GEMV interface as
+NativeKernels and can be supplied to FridayMoeLayer.
+
+This path is optional and has not been validated on a real GPU in this change.
+The Python adapter currently uses a conservative upload/execute/download
+baseline for each expert call; persistent device-resident expert caching and
+overlapped multi-layer transfers remain required for production throughput.
