@@ -946,7 +946,7 @@ fun SettingsScreen() {
         SettingsGroup("Strata inference host", if (strataConfigured) "Connected configuration · ${strataModel}" else "Not configured · self-hosted cloud inference", strataExpanded, { strataExpanded = !strataExpanded }) {
         SectionLabel("STRATA — FRIDAY'S SELECTED INFERENCE ENGINE")
         Text(
-            text = "Run Strata on your persistent cloud/Linux GPU and NVMe host. Enter its HTTPS OpenAI-compatible API base URL (for example https://your-host.example/v1), the exact model ID from that Strata server, and its access key. Friday uses this as the primary reasoning engine when configured. The key is encrypted with Android Keystore. Friday's identity, continuity, durable memory and phone-action authority remain on the handset; Strata receives only the prompt/context Friday sends. A Strata failure does not silently switch to a separately billed provider.",
+            text = "Run Strata on your persistent cloud/Linux GPU and NVMe host. Enter its HTTPS OpenAI-compatible API base URL (for example https://your-host.example/v1), the exact model ID from that Strata server, and its access key. HTTP is accepted only for localhost testing. Friday uses this as the primary reasoning engine when configured. The key is encrypted with Android Keystore. Friday's identity, continuity, durable memory and phone-action authority remain on the handset; Strata receives only the prompt/context Friday sends. A Strata failure does not silently switch to a separately billed provider.",
             style = FridayType.Label,
             modifier = Modifier.padding(bottom = 8.dp)
         )
