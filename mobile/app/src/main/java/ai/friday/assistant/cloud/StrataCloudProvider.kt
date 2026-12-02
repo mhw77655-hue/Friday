@@ -51,6 +51,18 @@ class StrataCloudProvider(
 
     val isConfigured: Boolean get() = configSource.read() != null
 
+    /** Returns null only after the configured endpoint proves it is a Strata worker. */
+    fun verifyConnection(): String? {
+        val config = configSource.read()
+            ?: return "Strata endpoint, model and access key are not configured."
+        val endpoint = validateEndpoint(config.endpoint)
+            ?: return "Strata endpoint must be HTTPS (HTTP is allowed only for localhost testing)."
+        if (config.model.isBlank() || config.apiKey.isBlank()) {
+            return "Strata model ID or access key is missing."
+        }
+        return verifyStrataIdentity(endpoint, config.apiKey)
+    }
+
     override fun generate(prompt: String): CloudResult {
         if (prompt.isBlank() || prompt.length > MAX_PROMPT_CHARS) {
             return CloudResult.Failure(id, "Strata request is empty or exceeds Friday's prompt limit.", false, false)
@@ -62,7 +74,7 @@ class StrataCloudProvider(
         if (config.model.isBlank() || config.model.length > 160 || config.apiKey.isBlank()) {
             return CloudResult.Failure(id, "Strata model ID or access key is missing.", false, false)
         }
-        val hostFailure = verifyStrataIdentity(endpoint, config.apiKey)
+        val hostFailure = verifyConnection()
         if (hostFailure != null) return CloudResult.Failure(id, hostFailure, false, false)
 
         val payload = JSONObject()
