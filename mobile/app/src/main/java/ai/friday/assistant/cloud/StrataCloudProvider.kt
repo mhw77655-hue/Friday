@@ -141,6 +141,10 @@ class StrataCloudProvider(
 class StrataConnectionStore(context: Context) : StrataConnectionSource {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    fun endpoint(): String = prefs.getString(KEY_ENDPOINT, "").orEmpty()
+
+    fun modelId(): String = prefs.getString(KEY_MODEL, "").orEmpty()
+
     @Synchronized
     override fun read(): StrataConnectionConfig? {
         val endpoint = prefs.getString(KEY_ENDPOINT, null)?.trim().orEmpty()
