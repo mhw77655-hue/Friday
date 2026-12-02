@@ -62,7 +62,7 @@ internal class FakeStrataServer(
             "/v1/status" -> """{"service":"$serviceName","model":"$modelName","loaded":true}"""
             "/v1/chat/completions" -> {
                 chatRequests++
-                lastChatModel = Regex("\\\"model\\\"\\s*:\\s*\\\"([^\\\"]+)\\\"").find(requestText)?.groupValues?.getOrNull(1)
+                lastChatModel = runCatching { org.json.JSONObject(requestText).optString("model").takeIf { it.isNotBlank() } }.getOrNull()
                 """{"model":"$modelName","choices":[{"message":{"role":"assistant","content":"verified Strata response"}}]}"""
             }
             else -> """{"error":{"message":"not found"}}"""
