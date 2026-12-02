@@ -64,7 +64,7 @@ class HumanCognitiveEmotionalArchitecture {
             val pronoun = match.groupValues.getOrNull(1)?.lowercase().orEmpty()
             val proposition = match.groupValues.getOrNull(2)?.trim().orEmpty()
             if (proposition.isBlank()) null else PerspectiveHypothesis(
-                subject = if (pronoun in setOf("i", "we")) PerspectiveSubject.SPEAKER else PerspectiveSubject.OTHER_PERSON,
+                subject = if (pronoun in setOf("i", "we", "أنا", "انا", "احنا", "إحنا")) PerspectiveSubject.SPEAKER else PerspectiveSubject.OTHER_PERSON,
                 kind = kind,
                 proposition = proposition.take(160),
                 evidence = match.value.take(180),
@@ -74,18 +74,21 @@ class HumanCognitiveEmotionalArchitecture {
     }
 
     companion object {
-        private val LISTEN_REQUEST = Regex("\\b(just listen|don't give advice|do not give advice|i need someone to listen)\\b")
-        private val EXPLICIT_ADVICE = Regex("\\b(what should i do|what do you recommend|how should i|give me advice|help me decide)\\b")
-        private val UNCERTAINTY_CUES = Regex("\\b(not sure|i don't know|i am confused|i'm confused|maybe|uncertain)\\b")
+        private val LISTEN_REQUEST = Regex("(\\b(just listen|don't give advice|do not give advice|i need someone to listen)\\b|اسمعني|اسمعيني|بس اسمعني|بس اسمعيني|مش عايز(?:ة)? نصايح|مش عايز(?:ة)? نصيحة)")
+        private val EXPLICIT_ADVICE = Regex("(\\b(what should i do|what do you recommend|how should i|give me advice|help me decide)\\b|أعمل إيه|اعمل ايه|تنصحني بإيه|تنصحني بايه|أتصرف إزاي|اتصرف ازاي|محتاج نصيحة|محتاجة نصيحة)")
+        private val UNCERTAINTY_CUES = Regex("(\\b(not sure|i don't know|i am confused|i'm confused|maybe|uncertain)\\b|مش عارف|مش عارفة|مش متأكد|مش متأكدة|محتار|محتارة|مش فاهم|مش فاهمة|يمكن|مش واضح)")
         private val BELIEF_CUES = listOf(
             Regex("\\b(i|we|he|she|they)\\s+(?:think|believe|suspect|assume|know|feel like)\\s+([^.!?;]{1,160})"),
-            Regex("\\b(he|she|they)\\s+(?:thought|believed|suspected|assumed|knew)\\s+([^.!?;]{1,160})")
+            Regex("\\b(he|she|they)\\s+(?:thought|believed|suspected|assumed|knew)\\s+([^.!?;]{1,160})"),
+            Regex("(أنا|انا|احنا|إحنا|هو|هي|هما|هم)\\s+(?:فاكر(?:ة|ين)?|شايف(?:ة|ين)?|حاسس(?:ة|ين)?|معتقد(?:ة|ين)?|عارف(?:ة|ين)?)\\s+(?:إن|ان)\\s+([^،.!?؛]{1,160})")
         )
         private val DESIRE_CUES = listOf(
-            Regex("\\b(i|we|he|she|they)\\s+(?:want|need|wish|hope|prefer)\\s+([^.!?;]{1,160})")
+            Regex("\\b(i|we|he|she|they)\\s+(?:want|need|wish|hope|prefer)\\s+([^.!?;]{1,160})"),
+            Regex("(أنا|انا|احنا|إحنا|هو|هي|هما|هم)\\s+(?:عايز(?:ة|ين)?|عاوز(?:ة|ين)?|محتاج(?:ة|ين)?|حابب(?:ة|ين)?)\\s+([^،.!?؛]{1,160})")
         )
         private val INTENTION_CUES = listOf(
-            Regex("\\b(i|we|he|she|they)\\s+(?:will|plan to|intend to|decided to|am going to|are going to)\\s+([^.!?;]{1,160})")
+            Regex("\\b(i|we|he|she|they)\\s+(?:will|plan to|intend to|decided to|am going to|are going to)\\s+([^.!?;]{1,160})"),
+            Regex("(أنا|انا|احنا|إحنا|هو|هي|هما|هم)\\s+(?:ه(?:عمل|روح|بدأ|كلم|تكلم|حاول|سافر)|هن(?:عمل|روح|بدأ|كلم|تكلم)|ناوي(?:ة|ين)?|مخطط(?:ة|ين)?|قررت(?:وا)?)\\s+([^،.!?؛]{1,160})")
         )
     }
 }
