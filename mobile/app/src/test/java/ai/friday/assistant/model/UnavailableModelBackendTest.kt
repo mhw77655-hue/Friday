@@ -17,7 +17,7 @@ class UnavailableModelBackendTest {
             backend.generate(handle, "hello")
             throw AssertionError("A missing model must never return fabricated text.")
         } catch (expected: IllegalStateException) {
-            assertTrue(expected.message.orEmpty().contains("Strata"))
+            assertTrue(expected.message.orEmpty().contains("offline"))
         }
         backend.unloadModel(handle)
         assertFalse(backend.isLoaded(handle))
