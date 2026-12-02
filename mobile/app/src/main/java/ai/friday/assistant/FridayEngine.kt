@@ -130,6 +130,9 @@ object FridayEngine {
         private set
     @Volatile var cognitiveEngine: ai.friday.assistant.cognitive.CognitiveEngine? = null
         private set
+    /** The one live Unified Process Algorithm coordinating human turns. */
+    @Volatile var unifiedProcessAlgorithm: ai.friday.assistant.process.UnifiedProcessAlgorithm? = null
+        private set
     @Volatile var fridayIndividual: ai.friday.assistant.cognitive.seed.FridayIndividual? = null
         private set
     // CONTINUITY-LAW (Gate 3c): the change gate and the drift check built in
@@ -511,6 +514,7 @@ object FridayEngine {
                 )
             )
             this.fridayIndividual = assembly.individual
+            this.unifiedProcessAlgorithm = assembly.processAlgorithm
 
             // VENOM SYMBIOTIC BOND: the persistent Friday identity is the entity;
             // this Android installation is only its current execution host.
