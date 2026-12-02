@@ -1415,10 +1415,16 @@ Parallel work begins early: HCEA interfaces, memory schemas, identity contracts 
 
 ## Verified implementation progress — 2026-12-02
 
-- The Android production path now uses StrataModelBackend and StrataCloudProvider; the handset does not host model weights.
-- Retired llama.cpp/Ollama production adapters, model backends, local inference engine, JNI bridge and native C++ implementation have been removed from the tracked application source. CMake retains only the optional Silero VAD native component. Legacy enum values remain only as fail-closed serialization tombstones.
+- The human conversation path is offline-only and uses Friday's model-free cognitive substrate. StrataModelBackend and CloudModelRouter are isolated machine-side resources and cannot be injected into ModelManager. No offline neural language-generation runtime or live Strata host is claimed.
+- Retired handset model adapters, local inference engine, JNI bridge and native C++ implementation have been removed from tracked application source. CMake retains only the optional speech VAD native component. Legacy provider identifiers remain only as fail-closed serialization tombstones.
 - Host-down and failure-recovery tests now exercise Strata identity verification, same-manager recovery, failure deduplication, and refusal to send user context to a non-Strata OpenAI-compatible endpoint.
 - The adaptive memory planner now includes an explicit five-minute recency half-life in its hotness score, with a regression test for hot-versus-cold placement.
 - HCEA is wired into the ACTIVE Android turn path: FusionLayerTier1 -> UserMentalStateEstimator -> ContinuityGate snapshot -> IdentityContext.HumanCognitiveEmotionalArchitecture -> CognitiveEngine live DIRECT_REPLY context. It adds attributed belief/desire/intention hypotheses, confidence/uncertainty, PAD-derived appraisal and context-sensitive listen/support/clarify/advise/celebrate/acknowledge guidance. It reuses the existing emotion signal and creates no second emotion store or network dependency.
 - HCEA hypotheses are explicitly tentative and ephemeral; they do not claim mind-reading, diagnosis, or subjective feeling. The model is instructed to prioritize the user's actual words and explicit boundaries.
 - These changes are source-level implementation progress. Deployment of a real Strata host, live cloud inference, host telemetry/data movement, and the complete learning/multimodal/self-maintenance programme remain unverified or outstanding until separately tested.
+
+## Release target amendment — December 2, 2026
+
+- Requested Android `versionName`: `1.0.940`.
+- The signed-release workflow accepts an explicit version for an owner-triggered release; Android `versionCode` remains monotonically increasing and independent of the human-readable version.
+- This target does not bypass exact-head build, JVM, instrumentation, source-audit or signing requirements.
