@@ -83,6 +83,18 @@ interface PlatformPorts {
     /** Optional cloud reasoning providers explicitly configured by the owner. */
     fun cloudProviders(): List<CloudProvider> = emptyList()
 
+    /** Durable host-local model operation learning; test hosts may omit it. */
+    fun modelOperationalMemory(): ai.friday.assistant.cloud.ModelOperationalMemory? = null
+
+    /** Receives unverified provider telemetry without changing the active request. */
+    fun recordModelOperation(observation: ai.friday.assistant.cloud.ModelOperationObservation) {
+        modelOperationalMemory()?.observe(observation)
+    }
+
+    fun registerModelOperationalProfile(profile: ai.friday.assistant.cloud.ModelProfile) {
+        modelOperationalMemory()?.register(profile)
+    }
+
     /** Enables the adaptive experience substrate; false is reserved for controlled ablation tests. */
     fun adaptiveLearningEnabled(): Boolean = true
 
