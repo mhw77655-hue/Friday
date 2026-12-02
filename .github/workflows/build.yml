@@ -274,7 +274,7 @@ jobs:
       - name: Build the pinned ARMv8.0 AArch64 offline inference worker
         run: |
           sudo apt-get update
-          sudo apt-get install -y binutils-aarch64-linux-gnu
+          sudo apt-get install -y binutils-aarch64-linux-gnu qemu-user
           bash scripts/build_friday_asm_worker.sh
 
       - name: Build debug APK
@@ -621,7 +621,7 @@ jobs:
       - name: Build the pinned ARMv8.0 AArch64 offline inference worker
         run: |
           sudo apt-get update
-          sudo apt-get install -y binutils-aarch64-linux-gnu
+          sudo apt-get install -y binutils-aarch64-linux-gnu qemu-user
           bash scripts/build_friday_asm_worker.sh
 
       - name: Stage native tunnel libraries for emulator instrumentation
