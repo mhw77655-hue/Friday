@@ -350,8 +350,9 @@ data class ApprovalRequest(
             description = o.optString("description"),
             arguments = o.optJSONObject("arguments")?.let { fromJsonArguments(it) } ?: emptyMap(),
             requestedBy = o.optString("requestedBy"),
+            // Unknown/corrupt states must never become actionable pending approvals.
             status = runCatching { ApprovalStatus.valueOf(o.getString("status")) }
-                .getOrDefault(ApprovalStatus.PENDING),
+                .getOrDefault(ApprovalStatus.EXPIRED),
             requestedAt = o.optLong("requestedAt"),
             expiresAt = o.optLong("expiresAt"),
             decidedAt = if (o.has("decidedAt")) o.optLong("decidedAt") else null,
