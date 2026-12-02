@@ -26,7 +26,7 @@ class FridayExpertFabricTest(unittest.TestCase):
     def test_prefetch_completes_before_demand(self):
         with FridayExpertFabric(self.root, self.specs, 8) as f:
             key=ExpertKey(1,1); self.assertEqual(f.prefetch([key],{key:.9})[key].result(),b"DDDD")
-            self.assertEqual(f.get_expert(key),b"DDDD"); self.assertEqual(f.metrics().cache_hits,1)
+            self.assertEqual(f.get_expert(key),b"DDDD"); self.assertEqual(f.metrics().cache_hits,1); self.assertEqual(f.metrics().prefetch_useful,1)
     def test_exact_router_choices_are_preserved(self):
         with FridayExpertFabric(self.root, self.specs, 8) as f:
             loaded=f.load_routed_experts(0,[1]); self.assertEqual(set(loaded),{1}); self.assertEqual(loaded[1],b"BBBB")
