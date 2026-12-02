@@ -59,6 +59,7 @@ data class ModelOperationObservation(
     val taskCategory: String,
     val strategy: ExecutionStrategy,
     val modelId: String? = null,
+    val providerId: String? = null,
     val exercisedSkills: Set<ModelSkill> = emptySet(),
     val success: Boolean,
     val quality: Double,
@@ -75,7 +76,8 @@ data class ModelOperationObservation(
         require(quality in 0.0..1.0 && latencyMs >= 0)
         require(inputTokens >= 0 && outputTokens >= 0 && estimatedCost >= 0.0)
         require(modelId == null || modelId.isNotBlank())
-        require(strategy == ExecutionStrategy.MODEL || modelId == null) {
+        require(providerId == null || providerId.isNotBlank())
+        require(strategy == ExecutionStrategy.MODEL || (modelId == null && providerId == null)) {
             "Non-model strategies cannot claim a model invocation"
         }
     }
@@ -173,7 +175,7 @@ class ModelOperationalMemory(
         updatedAtMs = max(updatedAtMs, item.timestampMs)
         val verified = item.evidenceQuality != EvidenceQuality.UNVERIFIED
         val effective = if (item.userCorrection) item.copy(success = false, quality = min(item.quality, 0.25)) else item
-        val key = taskKey(item.taskCategory, item.strategy, item.modelId)
+        val key = taskKey(item.taskCategory, item.strategy, item.modelId ?: item.providerId)
         statsFor(performance, key).observe(effective, ewmaAlpha, verified)
         if (item.strategy == ExecutionStrategy.MODEL && item.modelId != null) {
             item.exercisedSkills.forEach { skill ->
