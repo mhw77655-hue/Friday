@@ -11,3 +11,18 @@ The current deliverable is a verified host-side paging/cache engine. A CUDA tran
 Manifest format: friday-expert-manifest-v1. Each expert entry declares layer, expert, relative path, byte size, optional file offset, optional SHA-256 and optional shared=true pinning. Absolute paths and parent traversal are rejected.
 
 Run tests: python3 -m unittest tools/friday-builder/test_friday_expert_fabric.py -v
+
+## Host data plane
+
+A small standard-library HTTP service exposes the fabric on loopback:
+
+- GET /v1/status identifies the service and explicitly reports that this component is not itself a chat inference server.
+- GET /v1/experts/{layer}/{expert} returns the selected expert bytes.
+- POST /v1/prefetch accepts a list of expert keys for asynchronous warming.
+- GET /v1/metrics returns cache and I/O counters.
+
+Run with PYTHONPATH=runtime and FRIDAY_MODEL_ROOT, FRIDAY_EXPERT_MANIFEST and
+FRIDAY_FABRIC_TOKEN set, then execute python3 -m friday_fabric.server.
+It binds to 127.0.0.1:8096 by default. Non-loopback binding requires the explicit
+FRIDAY_FABRIC_ALLOW_REMOTE=1 switch and a TLS reverse proxy. The status endpoint
+is intentionally non-sensitive; data and metrics endpoints require bearer auth.
