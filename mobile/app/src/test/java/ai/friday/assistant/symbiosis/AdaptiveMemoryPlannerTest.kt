@@ -58,4 +58,28 @@ class AdaptiveMemoryPlannerTest {
         )
         assertFalse(result.feasible)
     }
+    @Test
+    fun `recent access makes a latency-constrained tier unsuitable while a cold object can remain backed`() {
+        val slowNvme = nvme.copy(fixedReadLatencyMs = 100.0, randomReadLatencyMs = 100.0)
+        val recent = planner.plan(
+            MemoryObjectProfile(
+                "recent-hot-object", 256, accessFrequencyPerMinute = 20.0,
+                recencyMs = 100, predictedReuseProbability = 0.95,
+                probabilityNeededSoon = 0.9, latencyBudgetMs = 100
+            ),
+            listOf(slowNvme)
+        )
+        val cold = planner.plan(
+            MemoryObjectProfile(
+                "old-cold-object", 256, accessFrequencyPerMinute = 0.01,
+                recencyMs = 86_400_000, predictedReuseProbability = 0.05,
+                probabilityNeededSoon = 0.02, latencyBudgetMs = 100
+            ),
+            listOf(slowNvme)
+        )
+
+        assertFalse("a recently used hot object must not be assigned beyond its latency budget", recent.feasible)
+        assertTrue("a cold object can remain backed by the slower persistent tier", cold.feasible)
+    }
+
 }
