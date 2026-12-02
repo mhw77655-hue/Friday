@@ -35,8 +35,9 @@ private fun defaultModelResourceGovernor(context: Context?): ResourceGovernor {
 }
 
 /**
- * ModelManager — orchestrates model providers and delegates to the active adapter.
- * Provider-agnostic: HumanCore, LatencyLayer, and UI only talk to ModelManager.
+ * ModelManager — owns the offline human-runtime model lifecycle.
+ * Network inference is deliberately excluded; machine-side CloudModelRouter
+ * consumers live outside this manager.
  *
  * Since Stage 04 ModelManager is the SINGLE load/unload authority over the one
  * [ModelBackend], gated by the [ResourceGovernor]. [request] wakes an organ in
@@ -194,7 +195,7 @@ class ModelManager(
     suspend fun configureProvider(type: ModelProviderType, config: ProviderConfig): Result<Unit> = try {
         when (type) {
             ModelProviderType.LLAMA_CPP, ModelProviderType.OLLAMA -> return Result.failure(
-                UnsupportedOperationException("On-device model runtimes are disabled. Configure Friday's Strata host in Settings.")
+                UnsupportedOperationException("On-device model runtimes are disabled. Friday's native offline model runtime is not available yet.")
             )
             ModelProviderType.REMOTE_FRIDAY, ModelProviderType.CLOUD ->
                 return Result.failure(UnsupportedOperationException(
@@ -571,8 +572,8 @@ class ModelManager(
                 category = ai.friday.assistant.failure.FailureCategory.MODEL,
                 message = MODEL_GAP_MESSAGE,
                 source = "ModelManager",
-                cause = "model '${handle.modelId}' could not be verified on Friday's configured Strata inference host.",
-                dependency = "strata-cloud-host",
+                cause = "The Friday-owned offline model runtime is not installed or unavailable.",
+                dependency = "friday-native-offline-inference",
                 recoverability = ai.friday.assistant.failure.Recoverability.RETRYABLE,
                 recoveryAction = ai.friday.assistant.failure.RecoveryAction.RETRY,
                 userMessage = MODEL_SERVER_UNREACHABLE_REPLY
