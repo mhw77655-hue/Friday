@@ -98,6 +98,10 @@ class UnifiedProcessAlgorithm(
     private val organs = CopyOnWriteArrayList<Organ>()
     private val metrics = ConcurrentHashMap<String, OrganMetrics>()
 
+    @Volatile
+    var lastResult: Result? = null
+        private set
+
     init {
         register(object : Organ {
             override val id = "experience.capture"
@@ -243,7 +247,7 @@ class UnifiedProcessAlgorithm(
             replyText = context.replyText,
             failure = failure,
             unhandledEvents = unhandled.toList()
-        )
+        ).also { lastResult = it }
     }
 
     /** Feed a later, actually delivered neural reply into the same process fabric. */
