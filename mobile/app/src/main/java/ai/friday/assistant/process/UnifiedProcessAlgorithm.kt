@@ -102,7 +102,7 @@ class UnifiedProcessAlgorithm(
         register(object : Organ {
             override val id = "experience.capture"
             override val priority = 100.0
-            override fun accepts(event: ProcessEvent, context: ProcessContext) = event == ProcessEvent.USER_INPUT
+            override fun accepts(event: ProcessEvent, context: ProcessContext) = event.type == ProcessEvent.USER_INPUT
             override suspend fun execute(event: ProcessEvent, context: ProcessContext): OrganResult {
                 experienceObserver(context.request.text)
                 return OrganResult(
@@ -114,7 +114,7 @@ class UnifiedProcessAlgorithm(
         register(object : Organ {
             override val id = "cognition.integrator"
             override val priority = 100.0
-            override fun accepts(event: ProcessEvent, context: ProcessContext) = event == ProcessEvent.COGNITION_REQUIRED
+            override fun accepts(event: ProcessEvent, context: ProcessContext) = event.type == ProcessEvent.COGNITION_REQUIRED
             override suspend fun execute(event: ProcessEvent, context: ProcessContext): OrganResult {
                 cognitiveProcess(context.request)
                 val next = if (context.request.allowLocalModelWake) emptyList()
@@ -130,7 +130,7 @@ class UnifiedProcessAlgorithm(
             override val id = "expression.local"
             override val priority = 100.0
             override fun accepts(event: ProcessEvent, context: ProcessContext) =
-                event == ProcessEvent.LOCAL_EXPRESSION_REQUIRED
+                event.type == ProcessEvent.LOCAL_EXPRESSION_REQUIRED
             override suspend fun execute(event: ProcessEvent, context: ProcessContext): OrganResult {
                 context.replyText = localExpression(context.request.text)?.takeIf { it.isNotBlank() }
                 return OrganResult(
@@ -144,7 +144,7 @@ class UnifiedProcessAlgorithm(
             override val id = "learning.outcome"
             override val priority = 100.0
             override fun accepts(event: ProcessEvent, context: ProcessContext) =
-                event == ProcessEvent.OUTCOME_OBSERVED
+                event.type == ProcessEvent.OUTCOME_OBSERVED
             override suspend fun execute(event: ProcessEvent, context: ProcessContext): OrganResult {
                 val reply = context.replyText ?: return OrganResult()
                 outcomeObserver(context.request.text, reply)
@@ -180,7 +180,7 @@ class UnifiedProcessAlgorithm(
         val context = ProcessContext(request, processIds.incrementAndGet())
         val queue = ArrayDeque<ProcessEvent>().apply { add(ProcessEvent(ProcessEvent.USER_INPUT)) }
         val transitions = mutableListOf<Transition>()
-        val unhandled = mutableListOf<ProcessEvent>()
+        val unhandled = mutableListOf<String>()
         val visited = mutableSetOf<String>()
         var failure: String? = null
 
