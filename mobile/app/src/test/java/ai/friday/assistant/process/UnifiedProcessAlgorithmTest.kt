@@ -163,5 +163,40 @@ class UnifiedProcessAlgorithmTest {
             assertTrue(expected.message.orEmpty().contains("transition budget"))
         }
     }
+    @Test
+    fun `critical host pressure selects local cognitive route and reports outcome to Nano`() = runBlocking {
+        val snapshot = object : ai.friday.assistant.model.ResourceSnapshot {
+            override val availableMemoryMb = 128L
+            override val cpuLoadPercent = 90.0
+            override val thermalLevel = 2
+            override val batteryPercent = 35
+            override val isCharging = false
+            override val isLowMemory = true
+        }
+        val recorded = mutableListOf<Triple<String, Boolean, Long>>()
+        val algorithm = UnifiedProcessAlgorithm(
+            cognitiveProcess = { request ->
+                assertFalse("critical host pressure must not wake the neural backend", request.allowLocalModelWake)
+            },
+            localExpression = { "Resource-safe local reply." },
+            resourceSnapshotProvider = { snapshot },
+            workloadOutcomeRecorder = { organ, success, latency -> recorded += Triple(organ, success, latency) }
+        )
+
+        val result = algorithm.processTurn(
+            UnifiedProcessAlgorithm.TurnRequest(
+                text = "Keep talking while memory is low",
+                sessionContext = null,
+                interlocutor = null,
+                allowLocalModelWake = true,
+                sendBlock = { throw AssertionError("critical pressure route must not send to the model") }
+            )
+        )
+
+        assertTrue(result.success)
+        assertEquals("Resource-safe local reply.", result.replyText)
+        assertTrue(result.transitions.any { it.organId == "cognition.resource_conservative" })
+        assertTrue(recorded.any { it.first == "cognition.resource_conservative" && it.second })
+    }
 
 }
