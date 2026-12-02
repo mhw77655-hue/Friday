@@ -106,8 +106,8 @@ class StrataCloudProviderTest {
             while (true) {
                 val next = input.read()
                 if (next < 0) return if (value.isEmpty()) null else value.toString()
-                if (next == '\\n'.code) {
-                    if (value.isNotEmpty() && value.last() == '\\r') value.deleteCharAt(value.lastIndex)
+                if (next == '\n'.code) {
+                    if (value.isNotEmpty() && value.last() == '\r') value.deleteCharAt(value.lastIndex)
                     return value.toString()
                 }
                 value.append(next.toChar())
