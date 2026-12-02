@@ -25,5 +25,6 @@ data class IntegrationContext(
     val affect: AffectRead?,
     val deviation: DeviationResult?,
     val vulnerabilityShared: Boolean,
-    val mentionsFriday: Boolean
+    val mentionsFriday: Boolean,
+    val humanAssessment: ai.friday.assistant.humancore.mod.HumanCognitiveAssessment? = null
 )
