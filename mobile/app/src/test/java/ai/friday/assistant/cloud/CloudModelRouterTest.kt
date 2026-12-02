@@ -176,6 +176,30 @@ class CloudModelRouterTest {
         assertEquals("boom", result.failures.single().reason)
     }
 
+
+    @Test
+    fun `records unverified provider telemetry without changing route outcome`() {
+        val observations = mutableListOf<ModelOperationObservation>()
+        val provider = FakeCloudProvider("provider-a") {
+            CloudResult.Success("answer", "provider-a", usage = CloudTokenUsage(inputTokens = 12, outputTokens = 8), model = "model-x")
+        }
+        val router = CloudModelRouter(
+            listOf(provider),
+            onOperationObserved = observations::add
+        )
+
+        val result = router.submit(CloudReasoningRequest("hello", taskDescription = "summarization"))
+
+        assertTrue(result.succeeded)
+        assertEquals(1, observations.size)
+        assertEquals("summarization", observations.single().taskCategory)
+        assertEquals("model-x", observations.single().modelId)
+        assertEquals("provider-a", observations.single().providerId)
+        assertEquals(12, observations.single().inputTokens)
+        assertEquals(8, observations.single().outputTokens)
+        assertEquals(EvidenceQuality.UNVERIFIED, observations.single().evidenceQuality)
+    }
+
     @Test
     fun `rate limit marker heuristic matches ralph sh markers`() {
         val router = CloudModelRouter(listOf<CloudProvider>())
