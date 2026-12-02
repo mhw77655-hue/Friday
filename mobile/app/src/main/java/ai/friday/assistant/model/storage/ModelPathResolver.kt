@@ -29,7 +29,6 @@ class ModelPathResolver(
             "tinyfallback" to "Qwen3.5-0.8B-abliterated-Q4_K_M.gguf",
             "friday-resident:latest" to "Qwen3.5-0.8B-abliterated-Q4_K_M.gguf",
             "qwen3.5-2b-uncensored" to "Qwen3.5-2B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf",
-            "qwen3.5-2b-abliterated" to "Qwen3.5-2B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf",
             "qwen3.5-2b" to "Qwen3.5-2B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf",
             "reasoning" to "Qwen3.5-2B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf",
             "advanced" to "Qwen3.5-2B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf",
