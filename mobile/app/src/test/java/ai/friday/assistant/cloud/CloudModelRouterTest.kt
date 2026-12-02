@@ -185,7 +185,7 @@ class CloudModelRouterTest {
         }
         val router = CloudModelRouter(
             listOf(provider),
-            onOperationObserved = observations::add
+            onOperationObserved = { observations.add(it) }
         )
 
         val result = router.submit(CloudReasoningRequest("hello", taskDescription = "summarization"))
