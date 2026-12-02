@@ -195,6 +195,40 @@ object FridayEngine {
     @Volatile var cloudModelRouter: ai.friday.assistant.cloud.CloudModelRouter? = null
         private set
 
+    /** Durable, local learning about model capabilities and model-free execution strategies. */
+    @Volatile var modelOperationalMemory: ai.friday.assistant.cloud.ModelOperationalMemory? = null
+        private set
+    @Volatile private var modelOperationalMemoryPort: ai.friday.assistant.onefriday.PlatformPorts? = null
+
+    @Synchronized
+    fun registerModelOperationalProfile(profile: ai.friday.assistant.cloud.ModelProfile) {
+        checkNotNull(modelOperationalMemory) { "Model operational memory is not initialized" }
+        checkNotNull(modelOperationalMemoryPort) { "Model operational memory host is not initialized" }
+            .registerModelOperationalProfile(profile)
+    }
+
+    @Synchronized
+    fun recordModelOperation(observation: ai.friday.assistant.cloud.ModelOperationObservation) {
+        checkNotNull(modelOperationalMemory) { "Model operational memory is not initialized" }
+        checkNotNull(modelOperationalMemoryPort) { "Model operational memory host is not initialized" }
+            .recordModelOperation(observation)
+    }
+
+    fun recommendModelOperation(
+        task: ai.friday.assistant.cloud.OperationalTask,
+        allowAutomaticControl: Boolean = false
+    ): ai.friday.assistant.cloud.ModelOperationRecommendation =
+        checkNotNull(modelOperationalMemory) { "Model operational memory is not initialized" }
+            .recommend(task, allowAutomaticControl)
+
+    /**
+     * Shared learning entry point for verified model-free strategies too:
+     * cached procedures, deterministic tools and memory retrieval.
+     */
+    fun recordExecutionStrategyOutcome(observation: ai.friday.assistant.cloud.ModelOperationObservation) {
+        recordModelOperation(observation)
+    }
+
     // Phase B subsystems — constructed in init() (see the handler.post block):
     // the demand-driven Universal Research Engine, the owner-binding chain, and
     // the android capability adapter stack. Each exposes a real hosted call path.
@@ -504,6 +538,8 @@ object FridayEngine {
             val capabilityMemoryIndex = assembly.capabilityMemoryIndex
             val fuzzyCommandResolver = assembly.fuzzyCommandResolver
             val cloudModelRouter = assembly.cloudModelRouter
+            this.modelOperationalMemoryPort = assembly.ports
+            this.modelOperationalMemory = assembly.ports.modelOperationalMemory()
             val cognitiveEngine = assembly.engine
             val anchorEngine = assembly.anchorEngine
             val userProfile = assembly.userProfile
