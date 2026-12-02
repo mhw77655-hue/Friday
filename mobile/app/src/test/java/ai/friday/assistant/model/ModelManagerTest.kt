@@ -1,10 +1,6 @@
 package ai.friday.assistant.model
 
 import ai.friday.assistant.env.ModelProviderType
-import ai.friday.assistant.cloud.CloudModelRouter
-import ai.friday.assistant.cloud.CloudResult
-import ai.friday.assistant.cloud.CloudRouterModelProvider
-import ai.friday.assistant.cloud.CloudProvider
 import ai.friday.assistant.model.adapters.HeuristicAdapter
 import ai.friday.assistant.model.config.ProviderConfig
 import kotlinx.coroutines.CoroutineScope
@@ -36,7 +32,6 @@ class ModelManagerTest {
             listOf(
                 ModelProviderType.LLAMA_CPP,
                 ModelProviderType.OLLAMA,
-                ModelProviderType.REMOTE_FRIDAY,
                 ModelProviderType.HEURISTIC
             ),
             types
@@ -113,42 +108,37 @@ class ModelManagerTest {
         // The sweep is async on the manager scope; give it a moment to settle.
         // CLOUD is deliberately absent until a real CloudProviderAdapter exists.
         val deadline = System.currentTimeMillis() + 5000
-        while (m.providerHealths.value.size < 5 && System.currentTimeMillis() < deadline) {
+        while (m.providerHealths.value.size < 4 && System.currentTimeMillis() < deadline) {
             kotlinx.coroutines.delay(20)
         }
-        assertEquals(5, m.providerHealths.value.size)
-        assertTrue("cloud must not inherit heuristic health", !m.providerHealths.value.containsKey(ModelProviderType.CLOUD))
+        assertEquals(4, m.providerHealths.value.size)
+        assertTrue("network providers must not appear in the human runtime health map",
+            !m.providerHealths.value.containsKey(ModelProviderType.CLOUD) &&
+                !m.providerHealths.value.containsKey(ModelProviderType.REMOTE_FRIDAY))
         // The heuristic entry reports healthy.
         assertTrue(m.providerHealths.value.getValue(ModelProviderType.HEURISTIC).isHealthy)
     }
 
     @Test
-    fun `configured cloud provider becomes a real selectable conversation route`() = runBlocking {
-        val provider = object : CloudProvider {
-            override val id: String = "cloud-test"
-            override fun generate(prompt: String): CloudResult =
-                CloudResult.Success("Friday answered through cloud", id, model = "test-model")
-        }
-        val cloud = CloudRouterModelProvider(CloudModelRouter(listOf(provider)))
-        val m = ModelManager(
-            context = null,
-            scope = CoroutineScope(Dispatchers.Default),
-            cloudAdapter = cloud
-        )
-
-        assertEquals(ModelProviderType.CLOUD, m.activeProvider.value.providerType)
-        assertTrue(m.availableProviders.value.any { it.providerType == ModelProviderType.CLOUD })
-        assertTrue("configuration must not be reported as a successful connection", !m.providerHealth.value.isHealthy)
-
-        val switched = m.setActiveProvider(ModelProviderType.CLOUD)
-        val reply = m.generate(
-            GenerateRequest(messages = listOf(Message(MessageRole.USER, "hello")))
-        )
-
-        assertTrue("a configured cloud adapter must activate", switched.isSuccess)
-        assertEquals("Friday answered through cloud", reply.content)
-        assertEquals("test-model", reply.model)
-        assertTrue("successful cloud inference must update live health", m.providerHealth.value.isHealthy)
+    fun `network providers are unavailable to the human model manager`() = runBlocking {
+        val m = manager()
+        val availableTypes = m.availableProviders.value.map { it.providerType }
+        assertTrue(availableTypes.none {
+            it == ModelProviderType.CLOUD || it == ModelProviderType.REMOTE_FRIDAY
+        })
+        assertTrue(m.setActiveProvider(ModelProviderType.CLOUD).isFailure)
+        assertTrue(m.setActiveProvider(ModelProviderType.REMOTE_FRIDAY).isFailure)
+        assertTrue(m.switchProvider(
+            ModelProviderType.CLOUD,
+            ai.friday.assistant.env.ModelSource.Remote("cloud-provider")
+        ).isFailure)
+        assertTrue(m.switchProvider(
+            ModelProviderType.REMOTE_FRIDAY,
+            ai.friday.assistant.env.ModelSource.Remote("remote-friday")
+        ).isFailure)
+        assertTrue(m.configureProvider(ModelProviderType.REMOTE_FRIDAY, ProviderConfig.Default).isFailure)
+        assertTrue(m.loadModel(ModelProviderType.REMOTE_FRIDAY, "remote-model").isFailure)
+        assertTrue(m.unloadModel(ModelProviderType.REMOTE_FRIDAY).isFailure)
     }
 
 }
