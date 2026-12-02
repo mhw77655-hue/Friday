@@ -24,7 +24,7 @@ import java.util.concurrent.ConcurrentHashMap
  */
 class InferenceService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private lateinit var backend: InAppLlamaModelBackend
+    private lateinit var backend: ai.friday.assistant.model.asm.NanoAwareAarch64AsmBackend
     private lateinit var symbiosis: NanoSymbioticController
     private val handles = ConcurrentHashMap<Long, ModelHandle>()
 
@@ -92,7 +92,10 @@ class InferenceService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        backend = InAppLlamaModelBackend(applicationContext)
+        backend = ai.friday.assistant.model.asm.NanoAwareAarch64AsmBackend(
+            context = applicationContext,
+            workerExecutable = File(applicationInfo.nativeLibraryDir, "libfriday_asm_worker.so")
+        )
         symbiosis = NanoSymbioticController(
             context = applicationContext,
             storageDir = File(applicationContext.filesDir, "inference")
