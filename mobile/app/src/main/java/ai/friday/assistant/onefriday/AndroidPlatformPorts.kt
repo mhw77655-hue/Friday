@@ -16,6 +16,7 @@ import ai.friday.assistant.model.AndroidResourceSnapshot
 import ai.friday.assistant.model.ResourceSnapshot
 import ai.friday.assistant.symbiosis.NanoSymbioticController
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import java.util.Calendar
 
 /**
@@ -45,6 +46,47 @@ class AndroidPlatformPorts(
     private val deviceControlRouterProvider: () -> ai.friday.assistant.android.DeviceControlRouter? = { null },
     private val riskGateProvider: () -> ai.friday.assistant.android.RiskGate? = { null }
 ) : PlatformPorts {
+
+    private val modelOperationalStore by lazy {
+        ai.friday.assistant.cloud.JsonModelOperationalMemoryStore(
+            java.io.File(storageDir, "memory/model-operational-memory.json"),
+            nowMs = clock
+        )
+    }
+    private val modelOperationalPersistenceLock = Any()
+    private val durableModelOperationalMemory by lazy {
+        ai.friday.assistant.cloud.ModelOperationalMemory().also { memory ->
+            modelOperationalStore.load()?.let { snapshot ->
+                runCatching { memory.restore(snapshot) }
+            }
+        }
+    }
+
+    override fun modelOperationalMemory(): ai.friday.assistant.cloud.ModelOperationalMemory =
+        durableModelOperationalMemory
+
+    @Synchronized
+    override fun recordModelOperation(observation: ai.friday.assistant.cloud.ModelOperationObservation) {
+        durableModelOperationalMemory.observe(observation)
+        persistModelOperationalSnapshot()
+    }
+
+    @Synchronized
+    override fun registerModelOperationalProfile(profile: ai.friday.assistant.cloud.ModelProfile) {
+        durableModelOperationalMemory.register(profile)
+        persistModelOperationalSnapshot()
+    }
+
+    private fun persistModelOperationalSnapshot() {
+        // Do disk I/O off the request thread. Each queued write snapshots the
+        // latest state when it executes, so older queued work cannot overwrite
+        // a newer observation with a stale snapshot.
+        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            synchronized(modelOperationalPersistenceLock) {
+                modelOperationalStore.save(durableModelOperationalMemory.snapshot())
+            }
+        }
+    }
 
     override fun registerCapabilities(fabric: CapabilityFabric) {
         val deviceHealthResult = fabric.register(

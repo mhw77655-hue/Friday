@@ -332,9 +332,14 @@ class TurnPathAssembly private constructor(
             // different Friday: an empty provider list is an honest "none
             // configured today", not a separate route to a cognitive outcome.
             val cloudProviders = ports.cloudProviders()
+            // Only provider-declared metadata is trusted; unknown model skills stay unknown.
+            cloudProviders.mapNotNull { it.operationalProfile }
+                .forEach(ports::registerModelOperationalProfile)
             val cloudModelRouter = CloudModelRouter(
                 providers = cloudProviders,
-                preferredProviderId = cloudProviders.firstOrNull()?.id
+                preferredProviderId = cloudProviders.firstOrNull()?.id,
+                onOperationObserved = ports::recordModelOperation,
+                nowMs = { ports.nowMs() }
             )
             val cloudModelProvider = ai.friday.assistant.cloud.CloudRouterModelProvider(cloudModelRouter)
                 .takeIf { it.isConfigured }

@@ -10,6 +10,7 @@ class CloudModelRouterTest {
 
     private class FakeCloudProvider(
         override val id: String,
+        override val operationalProfile: ModelProfile? = null,
         private val behavior: (String) -> CloudResult
     ) : CloudProvider {
         var calls: Int = 0
@@ -174,6 +175,58 @@ class CloudModelRouterTest {
 
         assertEquals("pool-b", result.succeededProviderId)
         assertEquals("boom", result.failures.single().reason)
+    }
+
+
+    @Test
+    fun `records unverified provider telemetry without changing route outcome`() {
+        val observations = mutableListOf<ModelOperationObservation>()
+        val provider = FakeCloudProvider("provider-a") {
+            CloudResult.Success("answer", "provider-a", usage = CloudTokenUsage(inputTokens = 12, outputTokens = 8), model = "model-x")
+        }
+        val router = CloudModelRouter(
+            listOf(provider),
+            onOperationObserved = { observations.add(it) }
+        )
+
+        val result = router.submit(CloudReasoningRequest(
+            "hello",
+            taskDescription = "summarization",
+            requiredSkills = setOf(ModelSkill.SUMMARIZATION)
+        ))
+
+        assertTrue(result.succeeded)
+        assertEquals(1, observations.size)
+        assertEquals("summarization", observations.single().taskCategory)
+        assertEquals("model-x", observations.single().modelId)
+        assertEquals("provider-a", observations.single().providerId)
+        assertEquals(12, observations.single().inputTokens)
+        assertEquals(8, observations.single().outputTokens)
+        assertEquals(setOf(ModelSkill.SUMMARIZATION), observations.single().exercisedSkills)
+        assertEquals(EvidenceQuality.UNVERIFIED, observations.single().evidenceQuality)
+    }
+
+
+    @Test
+    fun `provider profile supplies model identity when completion omits it`() {
+        val observations = mutableListOf<ModelOperationObservation>()
+        val profile = ModelProfile(
+            modelId = "declared-model",
+            providerId = "provider-a",
+            skills = setOf(ModelSkill.SUMMARIZATION),
+            contextTokens = 4096
+        )
+        val provider = FakeCloudProvider(
+            "provider-a",
+            operationalProfile = profile
+        ) { CloudResult.Success("answer", "provider-a", model = null) }
+        val router = CloudModelRouter(
+            listOf(provider),
+            onOperationObserved = observations::add
+        )
+
+        assertTrue(router.submit(CloudReasoningRequest("summarize", taskDescription = "summarization")).succeeded)
+        assertEquals("declared-model", observations.single().modelId)
     }
 
     @Test
