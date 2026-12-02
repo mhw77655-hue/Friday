@@ -51,4 +51,25 @@ class HumanCognitiveEmotionalArchitectureTest {
         assertEquals(0.0, result.affectiveAppraisal.confidence, 0.0001)
         assertEquals(EmpathyStrategy.ACKNOWLEDGE, result.empathyStrategy)
     }
+    @Test
+    fun `third person beliefs remain attributed to the other person`() {
+        val result = architecture.assess(
+            "They believe the team will cancel the plan.",
+            affect(valence = 0.0, arousal = 0.0, confidence = 0.2, signals = emptyMap())
+        )
+        assertEquals(MentalSubject.OTHER_PERSON, result.mentalState.subject)
+        assertEquals(MentalSubject.OTHER_PERSON, result.mentalState.beliefs.first().subject)
+    }
+
+    @Test
+    fun `mixed perspectives are not collapsed into one person's mental state`() {
+        val result = architecture.assess(
+            "I think the deadline is close, and they want more time.",
+            affect()
+        )
+        assertEquals(MentalSubject.UNSPECIFIED, result.mentalState.subject)
+        assertTrue(result.mentalState.beliefs.any { it.subject == MentalSubject.SPEAKER })
+        assertTrue(result.mentalState.desires.any { it.subject == MentalSubject.OTHER_PERSON })
+    }
+
 }
