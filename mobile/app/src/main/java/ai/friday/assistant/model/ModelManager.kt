@@ -4,6 +4,7 @@ import android.content.Context
 import ai.friday.assistant.env.EnvironmentProfile
 import ai.friday.assistant.env.ModelProviderType
 import ai.friday.assistant.env.ModelSource
+import ai.friday.assistant.env.isHumanRuntimeModelSource
 import ai.friday.assistant.model.adapters.HeuristicAdapter
 import ai.friday.assistant.model.adapters.LlamaCppAdapter
 import ai.friday.assistant.model.adapters.OllamaAdapter
@@ -154,7 +155,15 @@ class ModelManager(
         type: ModelProviderType,
         modelSource: ModelSource,
         config: ProviderConfig = ProviderConfig.Default
-    ): Result<Unit> = try {
+    ): Result<Unit> {
+        if (!isHumanRuntimeModelSource(type, modelSource)) {
+            return Result.failure(
+                UnsupportedOperationException(
+                    "Friday's human runtime accepts only local loopback or file-backed model sources."
+                )
+            )
+        }
+        return try {
         val newProvider = when (type) {
             ModelProviderType.LLAMA_CPP -> {
                 llamaCppAdapter.configure(modelSource, config)
@@ -184,8 +193,9 @@ class ModelManager(
         _healthEvents.emit(health)
 
         Result.success(Unit)
-    } catch (e: Exception) {
-        Result.failure(e)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
     }
 
     /** Activate a provider by type (Model Manager UI) — keeps its last config. */
@@ -274,7 +284,9 @@ class ModelManager(
 
     private fun defaultModelSource(type: ModelProviderType): ModelSource = when (type) {
         ModelProviderType.OLLAMA -> ModelSource.Local("127.0.0.1:11434")
-        else -> ModelSource.Local("127.0.0.1:8080") // LLAMA_CPP / HEURISTIC / NONE
+        ModelProviderType.LLAMA_CPP -> ModelSource.Local("127.0.0.1:8080")
+        ModelProviderType.HEURISTIC, ModelProviderType.NONE -> ModelSource.None
+        ModelProviderType.REMOTE_FRIDAY, ModelProviderType.CLOUD -> ModelSource.None
     }
 
     /** Generate (non-streaming) - delegates to active provider */

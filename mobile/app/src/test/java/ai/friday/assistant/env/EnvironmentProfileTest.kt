@@ -40,15 +40,43 @@ class EnvironmentProfileTest {
     }
 
     @Test
+    fun `remote model endpoints are excluded even when the provider is labelled local`() {
+        val base = EnvironmentProfile.BUILT_IN_PROFILES.first { it.id == "local-on-device" }
+        val remoteOllama = base.copy(
+            id = "remote-ollama",
+            provider = ModelProviderType.OLLAMA,
+            modelSource = ModelSource.Remote("gpu-vm.example:11434"),
+            isBuiltIn = false
+        )
+        val loopbackOllama = base.copy(
+            id = "loopback-ollama",
+            provider = ModelProviderType.OLLAMA,
+            modelSource = ModelSource.Local("127.0.0.1:11434"),
+            isBuiltIn = false
+        )
+        val fileBackedLlama = base.copy(
+            id = "file-backed-llama",
+            provider = ModelProviderType.LLAMA_CPP,
+            modelSource = ModelSource.Local("/data/local/tmp/model"),
+            isBuiltIn = false
+        )
+
+        val available = humanRuntimeProfiles(listOf(remoteOllama, loopbackOllama, fileBackedLlama))
+        assertFalse(available.any { it.id == "remote-ollama" })
+        assertTrue(available.any { it.id == "loopback-ollama" })
+        assertTrue(available.any { it.id == "file-backed-llama" })
+    }
+
+    @Test
     fun `network-backed persisted profiles migrate to the local human runtime`() {
         assertEquals("local-on-device",
-            resolveInitialEnvironmentId("friday-hybrid", ModelProviderType.CLOUD))
+            resolveInitialEnvironmentId("friday-hybrid", EnvironmentProfile.BUILT_IN_PROFILES.first { it.id == "friday-hybrid" }))
         assertEquals("local-on-device",
-            resolveInitialEnvironmentId("remote-model", ModelProviderType.REMOTE_FRIDAY))
+            resolveInitialEnvironmentId("remote-model", EnvironmentProfile.BUILT_IN_PROFILES.first { it.id == "remote-model" }))
         assertEquals("builder",
-            resolveInitialEnvironmentId("builder", ModelProviderType.LLAMA_CPP))
+            resolveInitialEnvironmentId("builder", EnvironmentProfile.BUILT_IN_PROFILES.first { it.id == "builder" }))
         assertEquals("offline-persona",
-            resolveInitialEnvironmentId("offline-persona", ModelProviderType.HEURISTIC))
+            resolveInitialEnvironmentId("offline-persona", EnvironmentProfile.BUILT_IN_PROFILES.first { it.id == "offline-persona" }))
         assertEquals("local-on-device", resolveInitialEnvironmentId(null, null))
     }
 

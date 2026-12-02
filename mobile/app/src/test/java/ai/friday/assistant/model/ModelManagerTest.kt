@@ -120,6 +120,24 @@ class ModelManagerTest {
     }
 
     @Test
+    fun `local provider labels cannot be used with remote model sources`() = runBlocking {
+        val m = manager()
+        assertTrue(
+            m.switchProvider(
+                ModelProviderType.OLLAMA,
+                ai.friday.assistant.env.ModelSource.Remote("gpu-vm.example:11434")
+            ).isFailure
+        )
+        assertTrue(
+            m.switchProvider(
+                ModelProviderType.LLAMA_CPP,
+                ai.friday.assistant.env.ModelSource.Remote("gpu-vm.example:8080")
+            ).isFailure
+        )
+        assertEquals(ModelProviderType.HEURISTIC, m.activeProvider.value.providerType)
+    }
+
+    @Test
     fun `network providers are unavailable to the human model manager`() = runBlocking {
         val m = manager()
         val availableTypes = m.availableProviders.value.map { it.providerType }

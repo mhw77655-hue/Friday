@@ -63,7 +63,7 @@ class LiquidEnvironmentManager(
         // older install persisted a cloud/remote conversation environment, move
         // the human runtime back to its local profile; network services remain
         // available only through the separate machine-side engineering layer.
-        val activeId = resolveInitialEnvironmentId(storedActiveId, storedProfile?.provider)
+        val activeId = resolveInitialEnvironmentId(storedActiveId, storedProfile)
         val targetProfile = profiles.find { it.id == activeId }
             ?: profiles.first { it.id == "local-on-device" }
 
@@ -72,7 +72,7 @@ class LiquidEnvironmentManager(
 
     /** Register a new custom profile */
     suspend fun register(profile: EnvironmentProfile): Result<Unit> {
-        if (!isHumanRuntimeProvider(profile.provider)) {
+        if (!isHumanRuntimeProfile(profile)) {
             return Result.failure(
                 UnsupportedOperationException(
                     "Network-backed environments cannot be registered as part of Friday's human runtime."
@@ -265,8 +265,40 @@ sealed interface EnvironmentLifecycleEvent {
 internal fun isHumanRuntimeProvider(provider: ModelProviderType): Boolean =
     provider != ModelProviderType.CLOUD && provider != ModelProviderType.REMOTE_FRIDAY
 
+/**
+ * The human runtime accepts only local model sources. A provider label alone
+ * is insufficient: Ollama and llama-server can both be pointed at remote hosts.
+ */
+internal fun isHumanRuntimeModelSource(provider: ModelProviderType, source: ModelSource): Boolean =
+    when (provider) {
+        ModelProviderType.CLOUD, ModelProviderType.REMOTE_FRIDAY -> false
+        ModelProviderType.HEURISTIC, ModelProviderType.NONE -> source is ModelSource.None
+        ModelProviderType.LLAMA_CPP, ModelProviderType.OLLAMA ->
+            source is ModelSource.Local && isLoopbackOrFilePath(source.path)
+    }
+
+internal fun isHumanRuntimeProfile(profile: EnvironmentProfile): Boolean =
+    isHumanRuntimeProvider(profile.provider) &&
+        isHumanRuntimeModelSource(profile.provider, profile.modelSource)
+
 internal fun humanRuntimeProfiles(profiles: List<EnvironmentProfile>): List<EnvironmentProfile> =
-    profiles.filter { isHumanRuntimeProvider(it.provider) }
+    profiles.filter(::isHumanRuntimeProfile)
+
+private fun isLoopbackOrFilePath(path: String): Boolean {
+    val value = path.trim()
+    if (value.isEmpty()) return false
+    if (value.startsWith("/") || value.startsWith("./") || value.startsWith("../") ||
+        value.startsWith("file:", ignoreCase = true)
+    ) return true
+
+    val uri = runCatching {
+        java.net.URI(if (value.contains("://")) value else "http://$value")
+    }.getOrNull() ?: return false
+    val host = uri.host?.removeSurrounding("[", "]") ?: return false
+    return host.equals("localhost", ignoreCase = true) ||
+        host == "127.0.0.1" ||
+        host == "::1"
+}
 
 /**
  * Resolve the human runtime's persisted environment. Explicit local profiles
@@ -275,10 +307,9 @@ internal fun humanRuntimeProfiles(profiles: List<EnvironmentProfile>): List<Envi
  */
 internal fun resolveInitialEnvironmentId(
     storedActiveId: String?,
-    storedProvider: ModelProviderType?
+    storedProfile: EnvironmentProfile?
 ): String = when {
-    storedProvider == ModelProviderType.CLOUD ||
-        storedProvider == ModelProviderType.REMOTE_FRIDAY -> "local-on-device"
+    storedProfile != null && !isHumanRuntimeProfile(storedProfile) -> "local-on-device"
     storedActiveId != null -> storedActiveId
     else -> "local-on-device"
 }
