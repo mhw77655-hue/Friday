@@ -55,8 +55,8 @@ class NanoAwareAarch64AsmBackend(
 
         val reasoningAlias = config.modelId.equals("friday-reasoning:latest", ignoreCase = true) &&
             config.modelPath.isNullOrBlank()
-        val residentAlias = config.modelId.equals("friday-resident:latest", ignoreCase = true) &&
-            config.modelPath.isNullOrBlank()
+        val residentAlias = config.modelId.equals("friday-resident:latest", ignoreCase = true) ||
+            (config.modelId.equals("resident", ignoreCase = true) && config.modelPath.isNullOrBlank())
 
         val candidateIds = when {
             reasoningAlias -> listOf(OfflineModelCatalog.reasoning.id)
