@@ -68,7 +68,7 @@ class HumanCognitiveEmotionalArchitecture {
                 kind = kind,
                 proposition = proposition.take(160),
                 evidence = match.value.take(180),
-                confidence = if (pronoun == "i" || pronoun == "we") 0.62 else 0.48
+                confidence = if (pronoun in setOf("i", "we", "أنا", "انا", "احنا", "إحنا")) 0.62 else 0.48
             )
         }
     }
