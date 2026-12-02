@@ -1,6 +1,5 @@
 package ai.friday.assistant.body
 
-import ai.friday.assistant.model.adapters.LocalInferenceEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,7 +18,6 @@ import kotlinx.coroutines.flow.asStateFlow
 class AdaptiveContextBuilder(
     private val memoryStore: MemoryStore,
     private val vocabularyStore: VocabularyStore,
-    private val localInferenceEngine: LocalInferenceEngine,
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.IO)
 ) {
 
@@ -119,7 +117,7 @@ class AdaptiveContextBuilder(
         val prompt = buildPrompt(finalContext, currentTurn)
 
         // 9. Verify token count
-        val tokenCount = localInferenceEngine.countTokens(prompt)
+        val tokenCount = TokenBudgetEstimator.estimate(prompt)
         val withinBudget = tokenCount <= effectiveConfig.maxPromptTokens
 
         val buildTime = System.currentTimeMillis() - startTime
@@ -357,10 +355,8 @@ Current user input: $currentTurn
 Assistant:""".trimIndent()
     }
 
-    /** Estimate token count (uses local inference engine) */
-    private fun countTokens(text: String): Int {
-        return if (text.isBlank()) 0 else localInferenceEngine.countTokens(text)
-    }
+    /** Conservative model-agnostic token estimate; provider usage is authoritative after inference. */
+    private fun countTokens(text: String): Int = TokenBudgetEstimator.estimate(text)
 
     /** Calculate recency score (0-1) */
     private fun calculateRecencyScore(timestamp: Long): Float {

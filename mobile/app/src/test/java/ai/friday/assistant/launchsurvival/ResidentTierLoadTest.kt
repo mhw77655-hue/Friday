@@ -1,70 +1,42 @@
 package ai.friday.assistant.launchsurvival
 
-import ai.friday.assistant.env.ModelSource
+import ai.friday.assistant.cloud.FakeStrataServer
+import ai.friday.assistant.cloud.MutableStrataConnectionSource
+import ai.friday.assistant.cloud.StrataCloudProvider
+import ai.friday.assistant.cloud.StrataConnectionConfig
 import ai.friday.assistant.model.ModelManager
-import ai.friday.assistant.model.OllamaModelBackend
 import ai.friday.assistant.model.OrganRole
 import ai.friday.assistant.model.ResourceGovernor
-import ai.friday.assistant.model.adapters.OllamaAdapter
-import ai.friday.assistant.model.config.ProviderConfig
+import ai.friday.assistant.model.StrataModelBackend
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * LAUNCH-SURVIVAL AC1(b): reproduce CRASH B before touching production code.
- *
- * The phone's real situation, rebuilt on the production model-loading path:
- * the active provider carries no modelId (the phone's environment switch and
- * the manager's own heuristic default both leave ProviderConfig.Default), so
- * loading the RESIDENT tier falls through ModelManager.defaultModelId's
- * "resident" literal against an Ollama that registers
- * friday-reasoning:latest and friday-resident:latest.
- *
- * The production path under test is the same one the anchor launch takes:
- * ModelManager.request(RESIDENT) -> loadOnce -> the ONE ModelBackend
- * (OllamaModelBackend over real HTTP to the fake server's /api/tags).
- * Loading the resident tier must RESOLVE to friday-resident:latest.
- */
+/** Resident handles are lifecycle tokens; the configured Strata model ID is remote. */
 class ResidentTierLoadTest {
-
     @Test
-    fun `loading the resident tier resolves to friday-resident-latest against the real registry shape`(): Unit =
-        runBlocking {
-            FakeOllama().use { fake ->
-                val adapter = OllamaAdapter(null).apply {
-                    configure(ModelSource.Local(fake.host), ProviderConfig.Default)
-                }
-                val backend = OllamaModelBackend(adapter)
-                val modelManager = ModelManager(
-                    context = null,
-                    scope = CoroutineScope(Dispatchers.IO),
-                    backend = backend,
-                    resourceGovernor = ResourceGovernor(),
-                    autoSweep = false
-                )
-
-                // The exact call the anchor launch makes at boot.
-                val resident = modelManager.request(OrganRole.RESIDENT, task = "launch-survival.ac1b")
-
-                assertEquals(
-                    "the resident tier resolves to the registered resident model",
-                    "friday-resident:latest",
-                    resident.modelId
-                )
-                val resolution = backend.lastResolution
-                assertEquals(
-                    "the requested bare tier name 'resident' degraded to a registered model",
-                    true,
-                    resolution?.degraded
-                )
-                assertEquals(
-                    "the degraded resolution names a model the server actually registers",
-                    true,
-                    resolution?.resolvedId in (resolution?.registered ?: emptyList())
-                )
+    fun `resident tier becomes available only after Strata identity verification`() = runBlocking {
+        FakeStrataServer(modelName = "friday-model").use { fake ->
+            val source = MutableStrataConnectionSource().apply {
+                config = StrataConnectionConfig(fake.endpoint, "friday-model", "test-key-12345678")
             }
+            val backend = StrataModelBackend(StrataCloudProvider(source))
+            val manager = ModelManager(
+                context = null,
+                scope = CoroutineScope(Dispatchers.IO),
+                backend = backend,
+                resourceGovernor = ResourceGovernor(),
+                autoSweep = false
+            )
+
+            val resident = manager.request(OrganRole.RESIDENT, task = "strata-resident.bootstrap")
+
+            assertTrue("the lifecycle handle has a stable logical ID", resident.modelId.isNotBlank())
+            assertTrue("the resident handle is available only after remote identity verification", backend.isAvailable(resident))
+            assertEquals("loading a handle verifies status without generating a chat turn", 0, fake.chatRequests)
         }
+    }
 }

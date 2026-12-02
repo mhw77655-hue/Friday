@@ -19,7 +19,6 @@ import ai.friday.assistant.cognitive.capability.CapabilityFabric
 import ai.friday.assistant.cognitive.immune.ImmuneSystem
 import ai.friday.assistant.continuity.ContinuityGate
 import ai.friday.assistant.emotion.FusionLayerTier1
-import ai.friday.assistant.env.ModelSource
 import ai.friday.assistant.failure.FailureCategory
 import ai.friday.assistant.failure.FailureReport
 import ai.friday.assistant.failure.FailureSeverity
@@ -46,10 +45,7 @@ import ai.friday.assistant.prediction.JsonFileExpectationStore
 import ai.friday.assistant.model.CognitiveAdmissionPolicy
 import ai.friday.assistant.model.ModelBackend
 import ai.friday.assistant.model.ModelManager
-import ai.friday.assistant.model.OllamaModelBackend
 import ai.friday.assistant.model.ResourceGovernor
-import ai.friday.assistant.model.adapters.OllamaAdapter
-import ai.friday.assistant.model.config.ProviderConfig
 import ai.friday.assistant.resolution.CapabilityMemoryIndex
 import ai.friday.assistant.resolution.FuzzyCommandResolver
 import ai.friday.assistant.social.ConfidentialityFirewall
@@ -147,6 +143,7 @@ class TurnPathAssembly private constructor(
         "selfModel" to selfModel.javaClass.name,
         "personaTuner" to personaTuner.javaClass.name,
         "identityContext" to identityContext.javaClass.name,
+        "humanCognitiveEmotionalArchitecture" to identityContext.humanCognition.javaClass.name,
         "personRelationshipModel" to personRelationshipModel.javaClass.name,
         "confidentialityFirewall" to confidentialityFirewall.javaClass.name,
         "capabilityFabric" to capabilityFabric.javaClass.name,
@@ -180,12 +177,6 @@ class TurnPathAssembly private constructor(
     )
 
     companion object {
-
-        /** The local model endpoint configured by the Android app today. */
-        const val OLLAMA_HOST: String = "127.0.0.1:8080"
-
-        /** The resident model configured by the Android app today. */
-        const val RESIDENT_MODEL: String = "friday-resident:latest"
 
         /**
          * Build the whole turn path for [ports].
@@ -359,7 +350,7 @@ class TurnPathAssembly private constructor(
                 // one injected time source, never a second wall clock reached
                 // around the back of the composition root.
                 clock = { ports.nowMs() },
-                // LAUNCH-OLLAMA-DOWN: an absent model server is a typed gap that
+                // An unavailable model endpoint is a typed gap that
                 // is announced once per down-episode on the ONE failure surface,
                 // and the recovery is recorded when the server answers again.
                 failureSurface = failureSurface,
@@ -561,18 +552,5 @@ class TurnPathAssembly private constructor(
             )
         }
 
-        /**
-         * Legacy local-model adapter retained for explicit tests/tools. The
-         * Android production path uses ProcessIsolatedModelBackend instead.
-         */
-        fun localModelBackend(
-            host: String = OLLAMA_HOST,
-            model: String = RESIDENT_MODEL
-        ): ModelBackend {
-            val adapter = OllamaAdapter(null).apply {
-                configure(ModelSource.Local(host), ProviderConfig(modelId = model))
-            }
-            return OllamaModelBackend(adapter)
-        }
     }
 }

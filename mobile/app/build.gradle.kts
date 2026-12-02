@@ -1,6 +1,4 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
-import org.gradle.api.tasks.testing.Test
 import java.util.Properties
 import java.io.FileInputStream
 
@@ -125,23 +123,9 @@ plugins {
         }
     }
 
-    // RALPH-VERIFY-DECOUPLE-LIVE-OLLAMA (2026-09-09): the two on-device-only
-    // live-Ollama test classes (OllamaModelBackendTest + OllamaModelBackendLiveWiringTest)
-    // are EXCLUDED from every default AGP unit-test task so a `--tests`
-    // wildcard sweep can NEVER depend on the local Ollama server. The
-    // recurring auto-reject loop across 2026-09-05..09 was a >120s
-    // real-model-reply timeout (latency.*) and a socket timeout (model.*)
-    // whenever the cold/evicted model made a live call slow — it failed the
-    // ENTIRE batch regardless of which story was being verified. The tests are
-    // NOT deleted — run them on demand via `:mobile:app:verifyLiveOllama` when
-    // the server is warm (REPO_FACTS.md: serve pinned to 127.0.0.1:8080 with
-    // OLLAMA_KEEP_ALIVE=-1 + a preloaded model).
     testOptions {
         unitTests {
             all {
-                it.filter.excludeTestsMatching("ai.friday.assistant.latency.OllamaModelBackendLiveWiringTest")
-                it.filter.excludeTestsMatching("ai.friday.assistant.model.OllamaModelBackendTest")
-
                 // Six CI shards run independently; two test JVMs per runner
                 // use the available CPU without letting one fork serialize the
                 // entire repository suite. Log completion as well as starts so
@@ -228,28 +212,4 @@ dependencies {
     androidTestImplementation(platform("androidx.compose:compose-bom:2024.09.00"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
-}
-
-// ---------------------------------------------------------------------------
-// RALPH-VERIFY-DECOUPLE-LIVE-OLLAMA companion task: `testOptions.unitTests.all`
-// (inside the android{} block above) EXCLUDES the two live-Ollama classes from
-// every default sweep; this task runs those exact two classes on demand.
-val verifyLiveOllama = tasks.register<Test>("verifyLiveOllama") {
-    group = "verification"
-    description = "Runs ONLY the two on-device live-Ollama test classes (OllamaModelBackendTest + OllamaModelBackendLiveWiringTest) against the local server at 127.0.0.1:8080. The default unit-test tasks exclude them; run THIS task on demand (server must be warm)."
-    dependsOn("compileDebugKotlin", "compileDebugUnitTestKotlin")
-    val mainOut = tasks.named("compileDebugKotlin", KotlinCompile::class).get().destinationDirectory
-    val testOut = tasks.named("compileDebugUnitTestKotlin", KotlinCompile::class).get().destinationDirectory
-    val runtimeCp = configurations.named("debugUnitTestRuntimeClasspath").get()
-    // Classpath entries must be the output DIRECTORIES, not per-file expansions:
-    // a JVM classloader cannot resolve package structure from individual
-    // `.class` file entries (expanding with .asFileTree yields exactly that and
-    // produces ClassNotFoundException for every test class).
-    testClassesDirs = files(testOut)
-    classpath = files(mainOut, testOut, runtimeCp)
-    filter {
-        includeTestsMatching("ai.friday.assistant.latency.OllamaModelBackendLiveWiringTest")
-        includeTestsMatching("ai.friday.assistant.model.OllamaModelBackendTest")
-        isFailOnNoMatchingTests = true
-    }
 }

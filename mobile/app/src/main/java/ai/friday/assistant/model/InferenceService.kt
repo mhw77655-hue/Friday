@@ -18,13 +18,13 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Native inference habitat. The JNI runtime lives in :inference, so a native
- * crash or model OOM does not directly terminate Friday's UI/identity process.
- * The app process talks to this service only through Messenger/Bundle messages.
+ * Optional isolated model-lifecycle bridge. The selected Strata engine runs on
+ * the cloud host; this service returns a typed unavailable state and never
+ * attempts to load model weights or a native inference library on the handset.
  */
 class InferenceService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private lateinit var backend: InAppLlamaModelBackend
+    private lateinit var backend: ModelBackend
     private lateinit var symbiosis: NanoSymbioticController
     private val handles = ConcurrentHashMap<Long, ModelHandle>()
 
@@ -92,13 +92,12 @@ class InferenceService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        backend = InAppLlamaModelBackend(applicationContext)
+        backend = UnavailableModelBackend()
         symbiosis = NanoSymbioticController(
             context = applicationContext,
             storageDir = File(applicationContext.filesDir, "inference")
         )
         symbiosis.start(scope)
-        backend.attachNanoSymbiosis(symbiosis)
     }
 
     override fun onBind(intent: Intent?): IBinder = messenger.binder
