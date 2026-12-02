@@ -6,7 +6,7 @@ PIN="2c81c44dcd4ad2577bd79664e56a875bb5fe3c27"
 WORK="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/friday-llm-asm-${PIN}"
 DEST="$ROOT/mobile/app/src/main/jniLibs/arm64-v8a/libfriday_asm_worker.so"
 
-for tool in git make aarch64-linux-gnu-as aarch64-linux-gnu-ld readelf file; do
+for tool in git make aarch64-linux-gnu-as aarch64-linux-gnu-ld readelf file qemu-aarch64; do
   command -v "$tool" >/dev/null || {
     echo "Missing required AArch64 worker build tool: $tool" >&2
     exit 2
@@ -42,5 +42,23 @@ readelf -h "$BIN" | grep -q "Machine:.*AArch64" || {
 
 mkdir -p "$(dirname "$DEST")"
 install -m 0755 "$BIN" "$DEST"
-echo "Built and staged $DEST from jpr5/llm.asm@$PIN"
+
+# Exercise the real static AArch64 executable under an ARMv8.0 CPU model.
+# --help intentionally exits 1 after printing the usage banner.
+set +e
+qemu-aarch64 -cpu cortex-a72 "$DEST" --help > "$WORK/worker-help.txt" 2>&1
+HELP_STATUS=$?
+set -e
+[[ "$HELP_STATUS" -eq 1 ]] || {
+  cat "$WORK/worker-help.txt" >&2
+  echo "AArch64 worker QEMU smoke test returned $HELP_STATUS, expected 1." >&2
+  exit 1
+}
+grep -q "asm-llm" "$WORK/worker-help.txt" || {
+  cat "$WORK/worker-help.txt" >&2
+  echo "AArch64 worker did not print its usage banner." >&2
+  exit 1
+}
+
+echo "Built and smoke-tested $DEST from jpr5/llm.asm@$PIN"
 sha256sum "$DEST"
