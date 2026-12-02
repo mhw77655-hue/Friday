@@ -120,6 +120,8 @@ FNAE maintains a registry of interchangeable algorithms. Each entry declares:
 
 The registry can contain algorithms from Friday, adapted research techniques, external services and newly synthesized candidates. An external project is a reference or optional adapter, never a mandatory dependency unless the user explicitly chooses it.
 
+Use contextual bandits or Bayesian performance models for low-risk online selection, combined with Pareto filtering and conservative offline replay. The meta-controller itself is adaptive: it can compare different scoring models and planning algorithms, but new selectors begin in shadow mode and cannot relax hard constraints. Track per-workload profiles rather than one global "best" policy; coding, conversation, long-context research and multimodal work have different access patterns.
+
 ### 4.1 Selection objective
 
 Selection is constrained multi-objective optimization, not a fixed weighted score forever.
@@ -195,6 +197,8 @@ Predictive path:
 - throttle prefetch so it cannot starve demand reads.
 
 The model router must not be biased toward cached experts in exact mode. A cache-aware router is an explicitly approximate mode with a measured quality budget and a kill switch, never a silent optimization.
+
+Adapt the latest Strata techniques as candidate policies: run a later layer's router ahead on the current layer's hidden state when the architecture permits; request only predicted pages that are neither resident nor already in flight; use a configurable resident-RAM budget with operating-system headroom; adapt expert residency between decode windows; persist a distinct learned placement profile per workload; and optionally release VRAM in bounded segments so the CPU can continue more slowly when another process needs GPU memory. These are not fixed defaults: benchmark each mode on the actual host, and disable any policy that increases tail latency, causes memory pressure or changes exact output.
 
 ### 5.4 KV cache and context
 
@@ -274,15 +278,29 @@ Choose CPU/GPU kernels and thread placement from measurements. Keep portable sca
 
 ### 8.2 llm.asm
 
-Use `alesha-pro/llm.asm` as a low-level reference for x86-64 NASM kernels, AVX/FMA paths, attention/KV-cache implementation, tokenizer/inference mechanics and reproducible parity testing. It is not a drop-in Android runtime: its pure assembly projects target x86-64 Linux. Port algorithmic ideas to the host ISA; use NEON or other suitable kernels on ARM. Do not force x86 assembly onto ARM.
+Use `alesha-pro/llm.asm` as a low-level reference for x86-64 NASM kernels, AVX/FMA paths, attention/KV-cache implementation, tokenizer/inference mechanics, deterministic thread pools and reproducible parity testing. The repository has also expanded beyond the original inference example: its current project set includes a bare-metal AI OS, a Mini-GPT trainer, a Ring -1 hypervisor/kernel-surgeon experiment, an eBPF LSM classifier and a zero-app ephemeral OS concept. These demonstrate useful low-level systems techniques, but they are not all suitable for production adoption.
+
+It is not a drop-in Android runtime: the primary assembly inference implementation targets x86-64 Linux and a specific Qwen3 model. Port algorithmic ideas to the host ISA; use NEON or another suitable implementation on ARM. An AArch64 ecosystem port is a useful reference, but every port still needs parity tests on Friday's own supported models. Do not force x86 assembly onto ARM.
 
 ### 8.3 BitNet ideas without the forbidden runtime
 
 The source mentions BitNet/1.58-bit models. Adopt ternary weight representations, mixed precision, quantization-aware training and architecture-specific kernels for compatible checkpoints. Do **not** adopt bitnet.cpp as a dependency: its official repository states that it is based on llama.cpp, which the user has explicitly excluded. Friday's own native kernels and converters remain independent. Quantization is model-architecture-specific; it cannot be applied losslessly to arbitrary checkpoints.
 
-### 8.4 OS optimization and eBPF
+### 8.5 Small-scale training and MiniMind
 
-Benchmark Linux versus alternatives on the actual host. Use affinity, NUMA placement, huge pages, asynchronous I/O, direct I/O only when measured beneficial, pinned buffers and hardware-specific kernels. Use eBPF for low-overhead observation of scheduling, I/O, faults and resource pressure where supported. Keep privileged kernel programs and policy enforcement outside the model's authority; expose sanitized metrics and constrained controls.
+Use the MiniMind/llm.asm from-scratch trainer ideas as an experimental workbench: reproducible dataset preparation, small model training, analytical gradient checks, optimizer trajectory checks, deterministic seeds, checkpoints and regression comparisons. Train compact specialists or adapters for narrow tasks and policy models, not by pretending a tiny educational model is a frontier model. Every learned component must expose its data lineage and be evaluated against held-out tasks before deployment.
+
+### 8.6 OS optimization and eBPF
+
+Benchmark Linux versus alternatives on the actual host. Use affinity, NUMA placement, huge pages, asynchronous I/O, direct I/O only when measured beneficial, pinned buffers and hardware-specific kernels.
+
+The current llm.asm repository also contains a Linux eBPF LSM project with a compact INT8 recurrent classifier and atomic policy/model hot-swap. The useful Friday adaptation is a two-level guard:
+- eBPF/kernel hooks provide bounded, low-latency observation and deterministic enforcement at selected security boundaries;
+- a compact, versioned anomaly/risk model may add a score or flag, but it can never grant authority or override deterministic OS permissions;
+- model weights and policies are signed, versioned, validated offline, staged, canaried and atomically rolled back;
+- the larger Friday model receives sanitized events and can recommend policy changes, but cannot directly load arbitrary BPF, patch the kernel or execute Ring -1 code.
+
+Keep hypervisor, kernel-surgeon and bare-metal experiments in a disposable research environment, never in the production Android app or ordinary desktop process. Use eBPF only where the target kernel and privileges support it.
 
 ## 9. Learning: wake, memory, dream, consolidate, validate
 
@@ -316,6 +334,8 @@ Maintain a computational affective state such as Pleasure–Arousal–Dominance 
 They influence what Friday attends to, how quickly it responds, whether it asks a question, whether it pauses, and which communication strategy it selects. Regulation prevents transient affect from overriding stable values or long-term commitments.
 
 ### 10.3 Empathy and social inference
+
+Use the SELAgents research as one candidate integration pattern: a PAD affect state, Bayesian belief networks for uncertain mental-state inference, and game-theoretic social strategy selection. Its reported experiments are a research result in a bounded agent simulation, not proof of human-level social understanding; Friday must reproduce and extend the evaluations on varied, real-world-style conversations.
 
 - Cognitive empathy: model another person's possible beliefs, goals, feelings and constraints.
 - Compassionate empathy: select a response that takes their welfare seriously.
