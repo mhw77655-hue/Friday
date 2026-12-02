@@ -31,9 +31,9 @@ class FridayNativeKernelTest(unittest.TestCase):
             model_root = Path(temp) / "model"; model_root.mkdir()
             expert_path = model_root / "expert-0.bin"; expert_path.write_bytes(q8)
             key = ExpertKey(0,0)
-            fabric = FridayExpertFabric(model_root,[ExpertSpec(key,"expert-0.bin",4)],4)
+            fabric = FridayExpertFabric(model_root,[ExpertSpec(key,"expert-0.bin",4,encoding="q8",rows=1,columns=4,scales=(0.5,))],4)
             try:
-                layer = FridayMoeLayer(fabric,kernels,{0:ExpertComputeSpec("q8",1,4,(0.5,))})
+                layer = FridayMoeLayer.from_fabric(fabric,kernels)
                 self.assertEqual(layer.execute(0,[(0,0.75)],[1.0,1.0,1.0,1.0]),[3.75])
             finally:
                 fabric.close()
