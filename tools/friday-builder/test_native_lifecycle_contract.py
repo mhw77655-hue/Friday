@@ -43,7 +43,8 @@ class NativeLifecycleContractTests(unittest.TestCase):
         gradle = GRADLE.read_text(encoding="utf-8")
         self.assertNotIn("llama", cmake.lower())
         self.assertNotIn("llama", gradle.lower())
-        self.assertNotIn("externalNativeBuild", gradle)
+        self.assertIn("friday_silero_vad", cmake)
+        self.assertNotIn("local_inference_engine.cpp", cmake)
 
 
 if __name__ == "__main__":
