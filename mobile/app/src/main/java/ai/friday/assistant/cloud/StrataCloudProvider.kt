@@ -13,6 +13,7 @@ import org.json.JSONObject
 import java.net.URI
 import java.security.KeyStore
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.ConcurrentHashMap
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -46,6 +47,8 @@ class StrataCloudProvider(
         .build()
 ) : CloudProvider {
 
+    private val validatedHosts = ConcurrentHashMap<String, Long>()
+
     val isConfigured: Boolean get() = configSource.read() != null
 
     override fun generate(prompt: String): CloudResult {
@@ -59,6 +62,8 @@ class StrataCloudProvider(
         if (config.model.isBlank() || config.model.length > 160 || config.apiKey.isBlank()) {
             return CloudResult.Failure(id, "Strata model ID or access key is missing.", false, false)
         }
+        val hostFailure = verifyStrataIdentity(endpoint, config.apiKey)
+        if (hostFailure != null) return CloudResult.Failure(id, hostFailure, false, false)
 
         val payload = JSONObject()
             .put("model", config.model)
@@ -112,6 +117,43 @@ class StrataCloudProvider(
         }
     }
 
+    /**
+     * A generic OpenAI-compatible listener is not sufficient. Strata's own
+     * worker identifies itself at /v1/status; verify that before sending user
+     * context so a wrong endpoint cannot silently become Friday's brain.
+     */
+    private fun verifyStrataIdentity(completionEndpoint: String, apiKey: String): String? {
+        val now = System.currentTimeMillis()
+        val validatedAt = validatedHosts[completionEndpoint] ?: 0L
+        if (now - validatedAt < HOST_VALIDATION_TTL_MS) return null
+        val base = completionEndpoint.removeSuffix("/chat/completions")
+        val statusUrl = base.removeSuffix("/v1") + "/v1/status"
+        val request = Request.Builder()
+            .url(statusUrl)
+            .header("Authorization", "Bearer $apiKey")
+            .header("Accept", "application/json")
+            .get()
+            .build()
+        return try {
+            http.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    return@use "Strata identity check failed with HTTP ${response.code}."
+                }
+                val body = response.body?.string()
+                    ?: return@use "Strata identity check returned an empty response."
+                val status = runCatching { JSONObject(body) }.getOrNull()
+                    ?: return@use "Strata identity check returned invalid JSON."
+                if (status.optString("service") != "strata") {
+                    return@use "The configured endpoint did not identify itself as a Strata server."
+                }
+                validatedHosts[completionEndpoint] = now
+                null
+            }
+        } catch (failure: Exception) {
+            "Could not verify the Strata host: ${failure.javaClass.simpleName}."
+        }
+    }
+
     private fun validateEndpoint(value: String): String? {
         return runCatching {
             val uri = URI(value.trim().trimEnd('/'))
@@ -132,6 +174,7 @@ class StrataCloudProvider(
 
     companion object {
         const val MAX_PROMPT_CHARS = 24_000
+        private const val HOST_VALIDATION_TTL_MS = 300_000L
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
         const val SYSTEM_INSTRUCTIONS =
             "You are Friday's Strata inference engine. Provide reasoning text only. Friday owns identity, memory, permissions and all actions. Do not claim access to data not in the prompt. You cannot execute phone actions or mutate Friday's memory."
