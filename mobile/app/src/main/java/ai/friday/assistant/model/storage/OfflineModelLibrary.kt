@@ -41,21 +41,21 @@ class OfflineModelLibrary(context: Context) {
 
     /** True only when a complete GGUF passes the catalog's pinned SHA-256. */
     fun isInstalled(asset: OfflineModelAsset): Boolean {
+        val digest = asset.sha256?.takeIf { it.matches(Regex("[0-9a-fA-F]{64}")) } ?: return false
         val target = installedFile(asset)
         val marker = verifiedMarker(asset)
-        return !asset.sha256.isNullOrBlank() &&
-            asset.sha256.matches(Regex("[0-9a-fA-F]{64}")) &&
-            target.isFile &&
+        return target.isFile &&
             target.length() >= asset.expectedMinimumBytes &&
             hasGgufHeader(target) &&
             marker.isFile &&
-            marker.readText().trim().equals(asset.sha256, ignoreCase = true)
+            marker.readText().trim().equals(digest, ignoreCase = true)
     }
 
     /** Full digest verification runs on IO, never on a composable/UI thread. */
     suspend fun isVerifiedInstalled(asset: OfflineModelAsset): Boolean =
         withContext(Dispatchers.IO) {
-            isInstalled(asset) && matchesSha256(installedFile(asset), asset.sha256!!)
+            val digest = asset.sha256 ?: return@withContext false
+            isInstalled(asset) && matchesSha256(installedFile(asset), digest)
         }
 
     fun availableStorageBytes(): Long = StatFs(modelDir.absolutePath).availableBytes
