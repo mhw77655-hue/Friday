@@ -1,147 +1,101 @@
 package ai.friday.assistant.model
 
 import ai.friday.assistant.env.ModelProviderType
-import ai.friday.assistant.cloud.CloudModelRouter
-import ai.friday.assistant.cloud.CloudResult
-import ai.friday.assistant.cloud.CloudRouterModelProvider
-import ai.friday.assistant.cloud.CloudProvider
 import ai.friday.assistant.model.adapters.HeuristicAdapter
 import ai.friday.assistant.model.config.ProviderConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * ModelManager profile + lifecycle behavior.
- *
- * The HTTP adapters are constructed but never dialed here: the manager's
- * context is nullable and unused on the non-network paths under test, so null
- * is passed deliberately. Activating the heuristic provider is fully
- * deterministic and offline, which is what these tests exercise.
- */
+/** The human ModelManager is an offline-only provider boundary. */
 class ModelManagerTest {
 
-    private fun manager(): ModelManager =
-        ModelManager(context = null, scope = CoroutineScope(Dispatchers.Default))
+    private fun manager(backend: ModelBackend? = null): ModelManager =
+        ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = backend
+        )
 
     @Test
-    fun `availableProviders exposes one profile per adapter`() = runBlocking {
+    fun `only the local heuristic is exposed to the human runtime`() {
         val m = manager()
-        val types = m.availableProviders.value.map { it.providerType }
         assertEquals(
-            listOf(
-                ModelProviderType.REMOTE_FRIDAY,
-                ModelProviderType.HEURISTIC
-            ),
-            types
+            listOf(ModelProviderType.HEURISTIC),
+            m.availableProviders.value.map { it.providerType }
         )
-        // Fresh managers start on the heuristic fallback, never a network provider.
         assertEquals(ModelProviderType.HEURISTIC, m.activeProvider.value.providerType)
         assertTrue(m.activeProvider.value is HeuristicAdapter)
     }
 
     @Test
-    fun `activating heuristic succeeds and becomes active`() = runBlocking {
+    fun `heuristic activation succeeds without network access`() = runBlocking {
         val m = manager()
         val result = m.setActiveProvider(ModelProviderType.HEURISTIC)
-        assertTrue("heuristic activation must succeed offline", result.isSuccess)
+        assertTrue(result.isSuccess)
         assertEquals(ModelProviderType.HEURISTIC, m.activeProvider.value.providerType)
-        // Health is deterministic and reports healthy for the heuristic fallback.
         assertTrue(m.providerHealth.value.isHealthy)
     }
 
     @Test
-    fun `activating NONE routes to the heuristic fallback`() = runBlocking {
+    fun `NONE maps to the local heuristic fallback`() = runBlocking {
         val m = manager()
-        m.setActiveProvider(ModelProviderType.NONE)
+        assertTrue(m.setActiveProvider(ModelProviderType.NONE).isSuccess)
         assertEquals(ModelProviderType.HEURISTIC, m.activeProvider.value.providerType)
     }
 
     @Test
-    fun `cloud provider is rejected instead of silently activating heuristic fallback`() = runBlocking {
+    fun `cloud and remote Friday cannot enter the human conversation provider catalogue`() = runBlocking {
         val m = manager()
-        val result = m.setActiveProvider(ModelProviderType.CLOUD)
-        assertTrue("cloud provider must fail closed until a real adapter exists", result.isFailure)
+        for (type in listOf(ModelProviderType.CLOUD, ModelProviderType.REMOTE_FRIDAY)) {
+            assertTrue("switching $type must fail", m.setActiveProvider(type).isFailure)
+            assertTrue("loading $type must fail", m.loadModel(type, "network-model").isFailure)
+            assertTrue("unloading $type must fail", m.unloadModel(type).isFailure)
+            assertTrue(
+                "configuring $type must fail",
+                m.configureProvider(type, ProviderConfig.Default).isFailure
+            )
+        }
         assertEquals(ModelProviderType.HEURISTIC, m.activeProvider.value.providerType)
     }
 
     @Test
-    fun `cloud model load and unload do not report fake success`() = runBlocking {
-        val m = manager()
-        assertTrue(m.loadModel(ModelProviderType.CLOUD, "cloud-model").isFailure)
-        assertTrue(m.unloadModel(ModelProviderType.CLOUD).isFailure)
-    }
-
-    @Test
-    fun `legacy on-device inference provider cannot be configured`() = runBlocking {
+    fun `legacy llama and ollama providers remain prohibited`() = runBlocking {
         val m = manager()
         val cfg = ProviderConfig(modelId = "unsupported", authToken = "unused")
-        val result = m.configureProvider(ModelProviderType.LLAMA_CPP, cfg)
-        assertTrue("unselected handset inference must be rejected", result.isFailure)
+        for (type in listOf(ModelProviderType.LLAMA_CPP, ModelProviderType.OLLAMA)) {
+            assertTrue(m.configureProvider(type, cfg).isFailure)
+            assertTrue(m.setActiveProvider(type).isFailure)
+            assertTrue(m.availableProviders.value.none { it.providerType == type })
+        }
         assertEquals(ModelProviderType.HEURISTIC, m.activeProvider.value.providerType)
-        assertTrue(m.availableProviders.value.none { it.providerType == ModelProviderType.LLAMA_CPP })
-        assertTrue(m.availableProviders.value.none { it.providerType == ModelProviderType.OLLAMA })
     }
 
     @Test
-    fun `unloading heuristic is a safe no-op`() = runBlocking {
-        val m = manager()
-        assertTrue(m.unloadModel(ModelProviderType.HEURISTIC).isSuccess)
-        assertTrue(m.unloadModel(ModelProviderType.NONE).isSuccess)
-    }
-
-    @Test
-    fun `loading a model on heuristic is a safe no-op`() = runBlocking {
-        val m = manager()
-        assertTrue(m.loadModel(ModelProviderType.HEURISTIC, "whatever").isSuccess)
-    }
-
-    @Test
-    fun `health sweep populates the per-provider map`() = runBlocking {
+    fun `cloud and remote providers are absent from health checks`() = runBlocking {
         val m = manager()
         m.refreshHealth()
-        // The sweep is async on the manager scope; give it a moment to settle.
-        // CLOUD is deliberately absent until a real CloudProviderAdapter exists.
-        val deadline = System.currentTimeMillis() + 5000
-        while (m.providerHealths.value.size < 3 && System.currentTimeMillis() < deadline) {
+        val deadline = System.currentTimeMillis() + 5_000L
+        while (m.providerHealths.value.size < 2 && System.currentTimeMillis() < deadline) {
             kotlinx.coroutines.delay(20)
         }
-        assertEquals(3, m.providerHealths.value.size)
-        assertTrue("cloud must not inherit heuristic health", !m.providerHealths.value.containsKey(ModelProviderType.CLOUD))
-        // The heuristic entry reports healthy.
+        assertEquals(setOf(ModelProviderType.HEURISTIC, ModelProviderType.NONE), m.providerHealths.value.keys)
+        assertFalse(m.providerHealths.value.containsKey(ModelProviderType.CLOUD))
+        assertFalse(m.providerHealths.value.containsKey(ModelProviderType.REMOTE_FRIDAY))
         assertTrue(m.providerHealths.value.getValue(ModelProviderType.HEURISTIC).isHealthy)
     }
 
     @Test
-    fun `configured cloud provider becomes a real selectable conversation route`() = runBlocking {
-        val provider = object : CloudProvider {
-            override val id: String = "cloud-test"
-            override fun generate(prompt: String): CloudResult =
-                CloudResult.Success("Friday answered through cloud", id, model = "test-model")
-        }
-        val cloud = CloudRouterModelProvider(CloudModelRouter(listOf(provider)))
-        val m = ModelManager(
-            context = null,
-            scope = CoroutineScope(Dispatchers.Default),
-            cloudAdapter = cloud
-        )
-
-        assertEquals(ModelProviderType.CLOUD, m.activeProvider.value.providerType)
-        assertTrue(m.availableProviders.value.any { it.providerType == ModelProviderType.CLOUD })
-        assertTrue("configuration must not be reported as a successful connection", !m.providerHealth.value.isHealthy)
-
-        val switched = m.setActiveProvider(ModelProviderType.CLOUD)
-        val reply = m.generate(
-            GenerateRequest(messages = listOf(Message(MessageRole.USER, "hello")))
-        )
-
-        assertTrue("a configured cloud adapter must activate", switched.isSuccess)
-        assertEquals("Friday answered through cloud", reply.content)
-        assertEquals("test-model", reply.model)
-        assertTrue("successful cloud inference must update live health", m.providerHealth.value.isHealthy)
+    fun `offline unavailable backend preserves typed gap instead of claiming model availability`() = runBlocking {
+        val backend = UnavailableModelBackend()
+        val m = manager(backend)
+        val handle = backend.loadModel(ModelBackendConfig("friday-native-offline"))
+        assertTrue(backend.isLoaded(handle))
+        assertFalse(backend.isAvailable(handle))
+        assertTrue(m.unloadModel(ModelProviderType.HEURISTIC).isSuccess)
     }
-
 }
