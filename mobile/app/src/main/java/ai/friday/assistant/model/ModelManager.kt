@@ -135,7 +135,9 @@ class ModelManager(
         latencyMs = -1,
         modelLoaded = false,
         currentModel = null,
-        error = "Human runtime is offline-first; machine-side cloud providers are not conversation providers."
+        // No health probe has run yet. Keep this state UNKNOWN rather than
+        // presenting an architectural boundary as a failed provider check.
+        error = null
     ))
     val providerHealth = _providerHealth.asStateFlow()
 
