@@ -173,6 +173,7 @@ class CloudModelRouter(
                     strategy = ExecutionStrategy.MODEL,
                     modelId = modelId,
                     providerId = providerId,
+                    exercisedSkills = request.requiredSkills,
                     success = success,
                     // Provider completion is not proof of answer correctness.
                     quality = if (success) 0.5 else 0.0,
