@@ -58,6 +58,15 @@ class KVCache:
         self.keys: list[list[list[float]]] = []
         self.values: list[list[list[float]]] = []
 
+    def snapshot(self):
+        # Nested token tensors are immutable after insertion; shallow list copies
+        # are sufficient to restore a failed decode step, including evicted KV.
+        return self.positions.copy(), self.keys.copy(), self.values.copy()
+
+    def restore(self, snapshot) -> None:
+        positions, keys, values = snapshot
+        self.positions, self.keys, self.values = positions, keys, values
+
     def append(self, position: int, keys: Sequence[Sequence[float]],
                values: Sequence[Sequence[float]]) -> None:
         if position < 0 or (self.positions and position <= self.positions[-1]):
@@ -95,9 +104,10 @@ def grouped_query_attention(query_heads: Sequence[Sequence[float]],
     head_dim = len(query_heads[0])
     if head_dim <= 0 or any(len(q) != head_dim for q in query_heads):
         raise ValueError("query head dimensions do not agree")
-    if any(len(token) != num_kv_heads for token in key_cache + value_cache):
+    all_kv_tokens = list(key_cache) + list(value_cache)
+    if any(len(token) != num_kv_heads for token in all_kv_tokens):
         raise ValueError("KV cache head count mismatch")
-    if any(len(head) != head_dim for token in key_cache + value_cache for head in token):
+    if any(len(head) != head_dim for token in all_kv_tokens for head in token):
         raise ValueError("KV cache head dimension mismatch")
 
     group_size = query_heads_count // num_kv_heads
@@ -252,18 +262,23 @@ class FridayTransformerBlock:
         value_heads = self._split_heads(value, config.num_kv_heads, config.head_dim)
         query_heads = apply_rope(query_heads, position, config.rope_theta, config.rotary_dim)
         key_heads = apply_rope(key_heads, position, config.rope_theta, config.rotary_dim)
-        self.cache.append(position, key_heads, value_heads)
-        attended = grouped_query_attention(
-            query_heads, self.cache.keys, self.cache.values, config.num_kv_heads
-        )
-        flattened = [value for head in attended for value in head]
-        attention_output = self.o_projection.apply(self.kernels, flattened)
-        residual = [float(a) + float(b) for a, b in zip(hidden, attention_output)]
-        normalized_ffn = rms_norm(residual, self.ffn_norm, config.rms_norm_epsilon)
-        feed_forward_output = list(self.feed_forward(normalized_ffn))
-        if len(feed_forward_output) != config.hidden_size:
-            raise ValueError("feed-forward output dimension mismatch")
-        return [value + float(update) for value, update in zip(residual, feed_forward_output)]
+        cache_snapshot = self.cache.snapshot()
+        try:
+            self.cache.append(position, key_heads, value_heads)
+            attended = grouped_query_attention(
+                query_heads, self.cache.keys, self.cache.values, config.num_kv_heads
+            )
+            flattened = [value for head in attended for value in head]
+            attention_output = self.o_projection.apply(self.kernels, flattened)
+            residual = [float(a) + float(b) for a, b in zip(hidden, attention_output)]
+            normalized_ffn = rms_norm(residual, self.ffn_norm, config.rms_norm_epsilon)
+            feed_forward_output = list(self.feed_forward(normalized_ffn))
+            if len(feed_forward_output) != config.hidden_size:
+                raise ValueError("feed-forward output dimension mismatch")
+            return [value + float(update) for value, update in zip(residual, feed_forward_output)]
+        except Exception:
+            self.cache.restore(cache_snapshot)
+            raise
 
 
 class FridayTransformerDecoder:
@@ -281,6 +296,13 @@ class FridayTransformerDecoder:
         if len(embeddings) != self.hidden_size:
             raise ValueError("decoder input dimension mismatch")
         hidden = list(embeddings)
-        for block in self.blocks:
-            hidden = block.forward_token(hidden, position)
-        return hidden
+        snapshots = [block.cache.snapshot() for block in self.blocks]
+        try:
+            for block in self.blocks:
+                hidden = block.forward_token(hidden, position)
+            return hidden
+        except Exception:
+            # A token is committed across all layers or none of them.
+            for block, snapshot in zip(self.blocks, snapshots):
+                block.cache.restore(snapshot)
+            raise
