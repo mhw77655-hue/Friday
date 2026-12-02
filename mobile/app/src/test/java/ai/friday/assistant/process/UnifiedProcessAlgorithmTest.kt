@@ -199,4 +199,49 @@ class UnifiedProcessAlgorithmTest {
         assertTrue(recorded.any { it.first == "cognition.resource_conservative" && it.second })
     }
 
+
+    @Test
+    fun `repeated event types are allowed while the transition budget bounds loops`() = runBlocking {
+        var repetitions = 0
+        val algorithm = UnifiedProcessAlgorithm(cognitiveProcess = {})
+        algorithm.register(object : UnifiedProcessAlgorithm.Organ {
+            override val id = "test.repeat-entry"
+            override val priority = 200.0
+            override fun accepts(
+                event: UnifiedProcessAlgorithm.ProcessEvent,
+                context: UnifiedProcessAlgorithm.ProcessContext
+            ) = event.type == UnifiedProcessAlgorithm.ProcessEvent.COGNITION_REQUIRED
+            override suspend fun execute(
+                event: UnifiedProcessAlgorithm.ProcessEvent,
+                context: UnifiedProcessAlgorithm.ProcessContext
+            ) = UnifiedProcessAlgorithm.OrganResult(
+                next = listOf(UnifiedProcessAlgorithm.ProcessEvent("test.repeat"))
+            )
+        })
+        algorithm.register(object : UnifiedProcessAlgorithm.Organ {
+            override val id = "test.repeat-handler"
+            override val priority = 10.0
+            override fun accepts(
+                event: UnifiedProcessAlgorithm.ProcessEvent,
+                context: UnifiedProcessAlgorithm.ProcessContext
+            ) = event.type == "test.repeat"
+            override suspend fun execute(
+                event: UnifiedProcessAlgorithm.ProcessEvent,
+                context: UnifiedProcessAlgorithm.ProcessContext
+            ): UnifiedProcessAlgorithm.OrganResult {
+                repetitions++
+                return UnifiedProcessAlgorithm.OrganResult(
+                    next = if (repetitions < 3) listOf(event) else emptyList()
+                )
+            }
+        })
+
+        val result = algorithm.processTurn(
+            UnifiedProcessAlgorithm.TurnRequest("iterate", null, null, true, {})
+        )
+
+        assertTrue(result.success)
+        assertEquals(3, repetitions)
+        assertEquals(3, result.transitions.count { it.event == "test.repeat" })
+    }
 }
