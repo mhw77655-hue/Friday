@@ -55,6 +55,17 @@ class FridayExpertFabricTest(unittest.TestCase):
             response = conn.getresponse(); self.assertEqual(response.status, 200); self.assertEqual(response.read(), b"AAAA")
         finally:
             server.shutdown(); server.server_close(); thread.join(timeout=2); fabric.close()
+
+    def test_failed_prefetch_is_not_counted_as_useful(self):
+        key = ExpertKey(0, 0)
+        spec = ExpertSpec(key, "weights/0-0.bin", 4, sha256="0" * 64)
+        with FridayExpertFabric(self.root, [spec], 8) as f:
+            future = f.prefetch([key], {key: 0.9})[key]
+            with self.assertRaises(IOError):
+                future.result()
+            self.assertEqual(f.metrics().prefetch_useful, 0)
+            self.assertEqual(f.metrics().prefetch_precision, 0.0)
+
     def test_shared_experts_must_fit_cache(self):
         spec=ExpertSpec(ExpertKey(0,0),"weights/0-0.bin",4,shared=True)
         with self.assertRaises(ValueError): FridayExpertFabric(self.root,[spec],3)

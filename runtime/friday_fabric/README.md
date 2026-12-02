@@ -55,8 +55,7 @@ NativeKernels and can be supplied to FridayMoeLayer.
 
 This path is optional and has not been validated on a real GPU in this change.
 The Python adapter currently uses a conservative upload/execute/download
-baseline for each expert call; persistent device-resident expert caching and
-overlapped multi-layer transfers remain required for production throughput.
+baseline for each expert call; overlapped multi-layer transfers remain required for production throughput.
 
 ## Reference transformer decoder core
 
@@ -76,3 +75,27 @@ manifest loading into named transformer projections, tokenizer and embedding
 tables, output logits/sampling, batching, continuous decode scheduling and
 real-model end-to-end tests are still required. The Python attention path is a
 reference implementation, not the production performance target.
+
+### Persistent CUDA expert residency
+
+The CUDA adapter now retains frequently used expert weight and scale tensors in
+a bounded device-memory LRU cache. The default cache budget is 65% of the free
+VRAM observed at initialization (capped at 90% by validation); callers may set
+an explicit byte ceiling. Cache keys include encoding, tensor dimensions,
+weight bytes and scale bytes. Activations use pinned host staging and a reusable
+non-blocking CUDA stream. Temporary input/output allocations are released after
+each synchronized call; expert tensors remain resident until LRU eviction or
+explicit adapter shutdown.
+
+This reduces repeated expert uploads, but it is not yet a fully overlapped
+multi-layer pipeline: each GEMV currently synchronizes before returning, and
+the activation/output staging allocations are per call. GPU cache behavior is
+covered by fake-CUDA unit tests. Real-device correctness, bandwidth and latency
+still require testing on an actual supported NVIDIA GPU.
+
+### Prefetch metric semantics
+
+A prefetch is counted as useful only after its asynchronous read succeeds,
+the expert enters the bounded host cache, and a later demand consumes that
+prefetched entry. Failed reads/checksum validation, oversized payloads and
+demand-started in-flight reads do not inflate the useful-prefetch numerator.

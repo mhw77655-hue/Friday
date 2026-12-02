@@ -53,6 +53,9 @@ __global__ void ternary2_gemv_kernel(const std::uint8_t* packed, const float* sc
 }
 
 extern "C" {
+int friday_cuda_set_device(int device) noexcept {
+    return static_cast<int>(cudaSetDevice(device));
+}
 int friday_cuda_device_count(int* count) noexcept {
     if (!count) return static_cast<int>(cudaErrorInvalidValue);
     return static_cast<int>(cudaGetDeviceCount(count));
