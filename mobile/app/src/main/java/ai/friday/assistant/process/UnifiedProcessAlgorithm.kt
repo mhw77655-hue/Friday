@@ -1,0 +1,261 @@
+package ai.friday.assistant.process
+
+import ai.friday.assistant.turn.TurnContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.runBlocking
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicLong
+
+/**
+ * Friday's adaptive process coordinator.
+ *
+ * This is an event/organ fabric, not a hard-coded cognitive pipeline. Organs
+ * declare which events they can handle, score their suitability against the
+ * live process context, and emit the next events they need. The coordinator
+ * selects from the currently available organs using measured execution
+ * evidence. New organs can be registered or removed without changing Friday's
+ * identity or replacing the coordinator.
+ *
+ * The class has deliberately no network, cloud, provider, Android or UI
+ * dependency. The human process receives only local callbacks supplied by the
+ * production composition.
+ */
+class UnifiedProcessAlgorithm(
+    private val cognitiveProcess: suspend (TurnRequest) -> Unit,
+    private val experienceObserver: (String) -> Unit = {},
+    private val localExpression: (String) -> String? = { null },
+    private val outcomeObserver: (String, String) -> Unit = { _, _ -> },
+    private val maxTransitions: Int = 16,
+    private val nowNs: () -> Long = System::nanoTime
+) {
+    enum class Event {
+        USER_INPUT,
+        COGNITION_REQUIRED,
+        LOCAL_EXPRESSION_REQUIRED,
+        OUTCOME_OBSERVED
+    }
+
+    data class TurnRequest(
+        val text: String,
+        val sessionContext: TurnContext?,
+        val interlocutor: String?,
+        /** True only for a locally hosted/offline neural backend. */
+        val allowLocalModelWake: Boolean,
+        /** The supplied sender must itself be bound to the offline human runtime. */
+        val sendBlock: (String) -> Unit
+    )
+
+    data class ProcessContext internal constructor(
+        val request: TurnRequest,
+        val processId: Long,
+        internal var replyText: String? = null,
+        internal val evidence: MutableMap<String, String> = linkedMapOf()
+    )
+
+    data class ProcessEvent(val type: Event)
+
+    data class OrganResult(
+        val next: List<ProcessEvent> = emptyList(),
+        val evidence: Map<String, String> = emptyMap()
+    )
+
+    interface Organ {
+        val id: String
+        val priority: Double
+        fun accepts(event: Event, context: ProcessContext): Boolean
+        fun suitability(event: Event, context: ProcessContext): Double = 0.0
+        suspend fun execute(event: Event, context: ProcessContext): OrganResult
+    }
+
+    data class Transition(
+        val event: Event,
+        val organId: String,
+        val durationMs: Long,
+        val success: Boolean,
+        val evidence: Map<String, String> = emptyMap()
+    )
+
+    data class Result(
+        val processId: Long,
+        val success: Boolean,
+        val transitions: List<Transition>,
+        val replyText: String?,
+        val failure: String? = null,
+        val unhandledEvents: List<Event> = emptyList()
+    )
+
+    private data class OrganMetrics(
+        var successes: Long = 0,
+        var failures: Long = 0,
+        var totalDurationNs: Long = 0
+    )
+
+    private val processIds = AtomicLong(0)
+    private val organs = CopyOnWriteArrayList<Organ>()
+    private val metrics = ConcurrentHashMap<String, OrganMetrics>()
+
+    init {
+        register(object : Organ {
+            override val id = "experience.capture"
+            override val priority = 100.0
+            override fun accepts(event: Event, context: ProcessContext) = event == Event.USER_INPUT
+            override suspend fun execute(event: Event, context: ProcessContext): OrganResult {
+                experienceObserver(context.request.text)
+                return OrganResult(
+                    next = listOf(ProcessEvent(Event.COGNITION_REQUIRED)),
+                    evidence = mapOf("experience" to "captured")
+                )
+            }
+        })
+        register(object : Organ {
+            override val id = "cognition.integrator"
+            override val priority = 100.0
+            override fun accepts(event: Event, context: ProcessContext) = event == Event.COGNITION_REQUIRED
+            override suspend fun execute(event: Event, context: ProcessContext): OrganResult {
+                cognitiveProcess(context.request)
+                val next = if (context.request.allowLocalModelWake) emptyList()
+                    else listOf(ProcessEvent(Event.LOCAL_EXPRESSION_REQUIRED))
+                return OrganResult(
+                    next = next,
+                    evidence = mapOf("cognition" to "processed", "route" to
+                        if (context.request.allowLocalModelWake) "offline_neural" else "offline_cognitive")
+                )
+            }
+        })
+        register(object : Organ {
+            override val id = "expression.local"
+            override val priority = 100.0
+            override fun accepts(event: Event, context: ProcessContext) =
+                event == Event.LOCAL_EXPRESSION_REQUIRED
+            override suspend fun execute(event: Event, context: ProcessContext): OrganResult {
+                context.replyText = localExpression(context.request.text)?.takeIf { it.isNotBlank() }
+                return OrganResult(
+                    next = if (context.replyText == null) emptyList()
+                        else listOf(ProcessEvent(Event.OUTCOME_OBSERVED)),
+                    evidence = mapOf("expression" to if (context.replyText == null) "unavailable" else "produced")
+                )
+            }
+        })
+        register(object : Organ {
+            override val id = "learning.outcome"
+            override val priority = 100.0
+            override fun accepts(event: Event, context: ProcessContext) =
+                event == Event.OUTCOME_OBSERVED
+            override suspend fun execute(event: Event, context: ProcessContext): OrganResult {
+                val reply = context.replyText ?: return OrganResult()
+                outcomeObserver(context.request.text, reply)
+                return OrganResult(evidence = mapOf("outcome" to "observed"))
+            }
+        })
+    }
+
+    /** Register a replaceable organ. An existing organ with the same id is rejected. */
+    fun register(organ: Organ) {
+        require(organ.id.isNotBlank()) { "Organ id must not be blank." }
+        require(organs.none { it.id == organ.id }) { "Organ already registered: ${organ.id}" }
+        organs += organ
+        metrics.putIfAbsent(organ.id, OrganMetrics())
+    }
+
+    /** Remove an organ without changing the coordinator or other organs. */
+    fun unregister(organId: String): Boolean {
+        val removed = organs.removeIf { it.id == organId }
+        if (removed) metrics.remove(organId)
+        return removed
+    }
+
+    fun registeredOrgans(): List<String> = organs.map { it.id }.sorted()
+
+    /**
+     * Execute one event-driven process. Each event is routed to the currently
+     * best-scoring compatible organ; that organ determines the next event(s).
+     * The transition bound and event-cycle guard prevent runaway self-scheduling.
+     */
+    suspend fun processTurn(request: TurnRequest): Result {
+        require(request.text.isNotBlank()) { "A process turn requires non-blank input." }
+        val context = ProcessContext(request, processIds.incrementAndGet())
+        val queue = ArrayDeque<ProcessEvent>().apply { add(ProcessEvent(Event.USER_INPUT)) }
+        val transitions = mutableListOf<Transition>()
+        val unhandled = mutableListOf<Event>()
+        val visited = mutableSetOf<Event>()
+        var failure: String? = null
+
+        while (queue.isNotEmpty() && transitions.size < maxTransitions) {
+            val event = queue.removeFirst().type
+            if (!visited.add(event)) {
+                failure = "Process event cycle detected at $event."
+                break
+            }
+            val candidates = organs.filter { it.accepts(event, context) }
+            val selected = candidates.maxByOrNull { organ ->
+                val m = metrics[organ.id]
+                val reliability = if (m == null || m.successes + m.failures == 0L) 0.0
+                    else (m.successes.toDouble() / (m.successes + m.failures)) * 12.0 - m.failures * 0.25
+                val latencyPenalty = if (m == null || m.successes == 0L) 0.0
+                    else ((m.totalDurationNs / m.successes) / 100_000_000.0).coerceAtMost(8.0)
+                organ.priority + organ.suitability(event, context) + reliability - latencyPenalty
+            }
+            if (selected == null) {
+                unhandled += event
+                continue
+            }
+
+            val start = nowNs()
+            try {
+                val result = selected.execute(event, context)
+                val duration = (nowNs() - start).coerceAtLeast(0L)
+                metrics.compute(selected.id) { _, old ->
+                    (old ?: OrganMetrics()).also {
+                        it.successes++
+                        it.totalDurationNs += duration
+                    }
+                }
+                context.evidence.putAll(result.evidence)
+                transitions += Transition(event, selected.id, duration / 1_000_000L, true, result.evidence)
+                result.next.forEach(queue::addLast)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (problem: Exception) {
+                val duration = (nowNs() - start).coerceAtLeast(0L)
+                metrics.compute(selected.id) { _, old ->
+                    (old ?: OrganMetrics()).also {
+                        it.failures++
+                        it.totalDurationNs += duration
+                    }
+                }
+                transitions += Transition(event, selected.id, duration / 1_000_000L, false)
+                failure = "${selected.id} failed during $event: ${problem.message ?: problem.javaClass.simpleName}"
+                break
+            }
+        }
+
+        if (queue.isNotEmpty() && failure == null) {
+            failure = "Process transition budget exhausted ($maxTransitions)."
+        }
+        return Result(
+            processId = context.processId,
+            success = failure == null && unhandled.isEmpty(),
+            transitions = transitions.toList(),
+            replyText = context.replyText,
+            failure = failure,
+            unhandledEvents = unhandled.toList()
+        )
+    }
+
+    /** Feed a later, actually delivered neural reply into the same process fabric. */
+    fun recordDeliveredOutcome(input: String, output: String) {
+        if (input.isBlank() || output.isBlank()) return
+        runBlocking {
+            val context = ProcessContext(
+                request = TurnRequest(input, null, null, false, {}),
+                processId = processIds.incrementAndGet(),
+                replyText = output
+            )
+            val organ = organs.filter { it.accepts(Event.OUTCOME_OBSERVED, context) }
+                .maxByOrNull { it.priority + it.suitability(Event.OUTCOME_OBSERVED, context) }
+                ?: return@runBlocking
+            organ.execute(Event.OUTCOME_OBSERVED, context)
+        }
+    }
+}
