@@ -250,7 +250,12 @@ jobs:
           if [[ -n "${REQUESTED_VERSION_NAME:-}" ]]; then
             VERSION_NAME="$REQUESTED_VERSION_NAME"
           else
-            VERSION_NAME="1.0.$GITHUB_RUN_NUMBER"
+            COMMIT_VERSION_NAME="$(git show -s --format=%B "$TARGET_SHA" | sed -n 's/^FRIDAY_VERSION_NAME=//p' | head -n 1)"
+            if [[ -n "$COMMIT_VERSION_NAME" ]]; then
+              VERSION_NAME="$COMMIT_VERSION_NAME"
+            else
+              VERSION_NAME="1.0.$GITHUB_RUN_NUMBER"
+            fi
           fi
           if [[ ! "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::Invalid Friday versionName: $VERSION_NAME"
