@@ -22,6 +22,8 @@ internal class FakeStrataServer(
     private val running = AtomicBoolean(true)
     @Volatile var chatRequests: Int = 0
         private set
+    @Volatile var lastChatModel: String? = null
+        private set
     val endpoint: String = "http://127.0.0.1:${server.localPort}/v1"
 
     init {
@@ -47,12 +49,20 @@ internal class FakeStrataServer(
                 contentLength = line.substring(split + 1).trim().toIntOrNull() ?: 0
             }
         }
-        repeat(contentLength) { if (input.read() < 0) return }
+        val requestBody = ByteArray(contentLength)
+        var bodyRead = 0
+        while (bodyRead < contentLength) {
+            val count = input.read(requestBody, bodyRead, contentLength - bodyRead)
+            if (count < 0) return
+            bodyRead += count
+        }
+        val requestText = requestBody.toString(Charsets.UTF_8)
         val path = requestLine.split(' ').getOrNull(1).orEmpty()
         val body = when (path) {
             "/v1/status" -> """{"service":"$serviceName","model":"$modelName","loaded":true}"""
             "/v1/chat/completions" -> {
                 chatRequests++
+                lastChatModel = Regex("\\\"model\\\"\\s*:\\s*\\\"([^\\\"]+)\\\"").find(requestText)?.groupValues?.getOrNull(1)
                 """{"model":"$modelName","choices":[{"message":{"role":"assistant","content":"verified Strata response"}}]}"""
             }
             else -> """{"error":{"message":"not found"}}"""
