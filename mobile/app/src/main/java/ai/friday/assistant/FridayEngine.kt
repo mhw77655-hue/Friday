@@ -105,6 +105,13 @@ object FridayEngine {
     /** Durable host-independent identity/task/checkpoint revisions for Venom. */
     @Volatile var venomContinuityStore: ai.friday.assistant.symbiosis.VenomContinuityStore? = null
         private set
+    /** Two-phase identity-preserving migration coordinator; host adapters remain replaceable. */
+    val venomMigrationCoordinator: ai.friday.assistant.symbiosis.VenomHostMigrationCoordinator by lazy {
+        ai.friday.assistant.symbiosis.VenomHostMigrationCoordinator()
+    }
+    /** Durable immutable Fabricator artifacts; never executes candidate bytes. */
+    @Volatile var fabricatorArtifactStore: ai.friday.assistant.builder.FileFabricationArtifactStore? = null
+        private set
     @Volatile var ollamaModelBackend: ai.friday.assistant.model.OllamaModelBackend? = null
         private set
     @Volatile var offlineModelBackend: ai.friday.assistant.model.ProcessIsolatedModelBackend? = null
@@ -245,6 +252,9 @@ object FridayEngine {
         try {
         val appContext = context.applicationContext
         this.appContext = appContext
+        this.fabricatorArtifactStore = ai.friday.assistant.builder.FileFabricationArtifactStore(
+            java.io.File(appContext.filesDir, "fabricator/artifacts")
+        )
 
         // Create the failure surface before other fallible bootstrap work so
         // even storage/backend construction failures can be recorded.
