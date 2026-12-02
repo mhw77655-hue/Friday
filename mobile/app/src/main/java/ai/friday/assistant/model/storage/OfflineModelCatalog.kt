@@ -19,16 +19,16 @@ object OfflineModelCatalog {
     // resident tier on the smallest supported Qwen3.5 model so a constrained
     // phone has a genuine offline conversation path.
     val resident = OfflineModelAsset(
-        id = "qwen3.5-0.8b-abliterated",
-        displayName = "Qwen3.5 0.8B Resident · Q4_K_M",
-        repository = "OpceanAI/Qwen3.5-0.8B-abliterated-GGUF",
-        revision = "8146c57",
-        filename = "Qwen3.5-0.8B-abliterated-Q4_K_M.gguf",
+        id = "qwen3-0.6b",
+        displayName = "Qwen3 0.6B Resident · Q4_K_M",
+        repository = "Qwen/Qwen3-0.6B-GGUF",
+        revision = "8e42d41f70cb6c571f58c3f31bd9287b372d97cc",
+        filename = "Qwen3-0.6B-Q4_K_M.gguf",
         license = "Apache-2.0",
-        description = "Smallest supported Qwen3.5 resident model for constrained phones. Approximately 517 MB; runtime memory is higher and reasoning capability is limited.",
-        expectedMinimumBytes = 517L * 1024L * 1024L,
+        description = "Qwen3 0.6B is the verified Phase 01 model in the selected AArch64 lineage. Approximately 397 MB; runtime memory is higher and reasoning capability is limited.",
+        expectedMinimumBytes = 360L * 1024L * 1024L,
         resident = true,
-        sha256 = "35a35d9f6baf63ef70b272b30ea920010ac2d585c439d7176f0f830dea58c9b3"
+        sha256 = "b0638f08417a2d3c8652760462eb5407c6e30173cf9608ad0820757a281eea0e"
     )
 
     // Compatibility names retained for existing callers; they all resolve to
