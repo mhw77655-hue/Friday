@@ -1138,8 +1138,6 @@ object FridayEngine {
         )
     }
 
-    private const val OLLAMA_LOCAL_PATH_8080 = "127.0.0.1:8080"
-    private const val OLLAMA_RESIDENT_MODEL = "friday-resident:latest"
 }
 
 /**
