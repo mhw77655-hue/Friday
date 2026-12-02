@@ -1390,9 +1390,9 @@ Explore a coherent visual identity using appropriate combinations of:
 - fluid motion, transitions, spatial composition and visual feedback;
 - a consistent visual language across supported devices and surfaces.
 
-The exact design is a dedicated design/research workstream and must be explored rather than prematurely reduced to a generic chatbot face, waveform, stock orb or human avatar. Visual state must be driven by Friday's real internal/conversational state, not arbitrary decorative animation.
+The exact design is a dedicated later-stage design/research workstream and must be explored rather than prematurely reduced to a generic chatbot face, waveform, stock orb or human avatar. Visual state must be driven by Friday's real internal/conversational state, not arbitrary decorative animation. Do not divert the immediate core-delivery critical path into visual production; stabilize and integrate the individual first, then give this non-human embodiment substantial dedicated design, implementation, performance optimization and integration effort. It must not be rushed into the final release days.
 
-Voice and visuals are major engineering workstreams requiring substantial design, implementation, performance optimization and integration effort. They are not cosmetic finishing tasks and must not be squeezed into the final release days. Develop their foundations in parallel with core work, then integrate them with the same human Friday's cognition, emotional state, memory and interaction.
+Voice and visuals are major engineering workstreams requiring substantial design, implementation, performance optimization and integration effort. They are not cosmetic finishing tasks and must not be squeezed into the final release days. Natural language and the local interaction contract are core work; the dedicated high-quality voice and non-human visual embodiment phases follow the stable cognitive/continuity foundation, with enough schedule reserved to do them properly. Integrate both with the same human Friday's cognition, emotional state, memory and interaction.
 
 ### 30.3 No Friday-owned desktop shell is requested
 
@@ -1480,11 +1480,11 @@ The following is the controlling integrated work breakdown for the December 31 h
 - real-time streaming, listening/speaking coordination and interruption handling;
 - offline speech input/output with no hosted service dependency.
 
-**L. Non-human visual identity and embodiment**
+**L. Non-human visual identity and embodiment — later dedicated workstream**
 - JARVIS/Ultron-class conceptual direction, without copying character designs;
 - distinctive non-human machine presence, not a human face/avatar;
 - expressive visual state, motion, interaction feedback and consistent identity;
-- substantial dedicated design and engineering effort, integrated with actual internal state.
+- substantial dedicated design and engineering effort after the core individual is stable, integrated with actual internal state; never a rushed final-week skin.
 
 **M. Intrinsic protection and recovery**
 - isolation, permissions, security, update integrity, independent verification, checkpoints, recovery and rollback;
@@ -1504,7 +1504,7 @@ The following is the controlling integrated work breakdown for the December 31 h
 4. Continue the fully local human-side conversation and inference foundation. No network-backed runtime is an acceptable substitute.
 5. Build causal memory, continual learning, dreaming/consolidation and recovery into the same individual.
 6. Connect Venom, Fabricator and adaptive resource/Expert Fabric capabilities through the unified process.
-7. Develop natural language, voice and non-human visual identity as substantial parallel workstreams from the beginning; do not postpone them to the final days.
+7. Establish natural-language and local interaction foundations as part of the human core. Once the cognitive/continuity foundation is stable, execute dedicated voice and later non-human visual embodiment workstreams with substantial reserved engineering time; do not rush either into the final days.
 8. Integrate, benchmark and validate the complete human-side experience with networking physically/logically disabled.
 9. Validate engineering expansion separately; prove that remote engineering loss does not affect human-Friday operation.
 10. Complete end-to-end acceptance and release evidence by December 31, without claiming capabilities that have not passed their tests.
