@@ -15,6 +15,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Properties
+import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,6 +36,7 @@ class NanoSymbioticController(
     private val memoryPlanner = AdaptiveMemoryPlanner()
     private val evidenceFile = File(storageDir, "symbiosis/workload-evidence.properties")
     private val hostStudyFile = File(storageDir, "symbiosis/host-study.properties")
+    private val hostSessionIdFile = File(storageDir, "symbiosis/host-session-id")
     private val fingerprint = readHostFingerprint()
     private val hostStudy = HostStudy(fingerprint, loadHostStudy())
     private val liquidSymbiosis = LiquidSymbiosisEngine(
@@ -75,6 +77,48 @@ class NanoSymbioticController(
             sourceRevision = BuildConfig.SOURCE_REVISION,
             network = readNetwork()
         )
+    }
+
+    /**
+     * Host capability profile for the Venom bond. This is deliberately a
+     * conservative Android report: no GPU/NPU is claimed until a real backend
+     * capability probe proves it can execute Friday workloads.
+     */
+    fun venomHostProfile(): VenomHostProfile {
+        val raw = readHost()
+        val network = readNetwork()
+        return VenomHostProfile(
+            hostSessionId = hostSessionId(),
+            platform = VenomHostPlatform.ANDROID,
+            architecture = Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown",
+            logicalCpuCores = fingerprint.cpuCoreCount.coerceAtLeast(1),
+            availableRamMb = raw.availableMemoryMb.coerceAtLeast(0L),
+            availableStorageMb = raw.availableStorageMb.coerceAtLeast(0L),
+            accelerators = setOf(VenomAccelerator.CPU),
+            executionTargets = setOf("android"),
+            capabilities = setOf("android-platform", "app-private-storage"),
+            networkAvailable = network.internetCapability && network.validated,
+            observedAtEpochMs = System.currentTimeMillis()
+        )
+    }
+
+    /** Stable for this app installation, unrelated to hardware serials or user identity. */
+    @Synchronized
+    private fun hostSessionId(): String {
+        if (hostSessionIdFile.isFile) {
+            hostSessionIdFile.readText().trim().takeIf {
+                it.length in 16..64 && it.all { ch -> ch.isLetterOrDigit() || ch == '-' }
+            }?.let { return it }
+        }
+        val created = UUID.randomUUID().toString()
+        val temporary = File(hostSessionIdFile.parentFile, "${hostSessionIdFile.name}.tmp")
+        temporary.writeText(created)
+        if (!temporary.renameTo(hostSessionIdFile)) {
+            temporary.delete()
+            if (hostSessionIdFile.isFile) return hostSessionIdFile.readText().trim()
+            throw IllegalStateException("Could not persist Venom host session identity")
+        }
+        return created
     }
 
     /** Read-only view of what NAE has learned about this exact host profile. */
