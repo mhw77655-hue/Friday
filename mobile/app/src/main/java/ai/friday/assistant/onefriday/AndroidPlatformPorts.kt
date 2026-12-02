@@ -52,6 +52,7 @@ class AndroidPlatformPorts(
             java.io.File(storageDir, "memory/model-operational-memory.json")
         )
     }
+    private val modelOperationalPersistenceLock = Any()
     private val durableModelOperationalMemory by lazy {
         ai.friday.assistant.cloud.ModelOperationalMemory().also { memory ->
             modelOperationalStore.load()?.let { snapshot ->
@@ -80,7 +81,9 @@ class AndroidPlatformPorts(
         // latest state when it executes, so older queued work cannot overwrite
         // a newer observation with a stale snapshot.
         scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            modelOperationalStore.save(durableModelOperationalMemory.snapshot())
+            synchronized(modelOperationalPersistenceLock) {
+                modelOperationalStore.save(durableModelOperationalMemory.snapshot())
+            }
         }
     }
 
