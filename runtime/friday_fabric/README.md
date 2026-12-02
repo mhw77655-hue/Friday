@@ -57,3 +57,22 @@ This path is optional and has not been validated on a real GPU in this change.
 The Python adapter currently uses a conservative upload/execute/download
 baseline for each expert call; persistent device-resident expert caching and
 overlapped multi-layer transfers remain required for production throughput.
+
+## Reference transformer decoder core
+
+`transformer.py` adds a correctness-oriented, single-token decoder path with:
+
+- RMSNorm and configurable RoPE
+- grouped-query attention (GQA)
+- per-layer bounded sliding-window KV caches
+- quantized Q8/ternary2 projection dispatch through the native or CUDA GEMV interface
+- SwiGLU feed-forward projection composition
+- a model-router-preserving adapter for the existing sparse MoE layer
+- stacked decoder blocks with independent KV state per layer
+
+This is the execution-order and numerical reference used to validate optimized
+kernels. It is not yet a complete model-serving system: checkpoint/weight
+manifest loading into named transformer projections, tokenizer and embedding
+tables, output logits/sampling, batching, continuous decode scheduling and
+real-model end-to-end tests are still required. The Python attention path is a
+reference implementation, not the production performance target.
