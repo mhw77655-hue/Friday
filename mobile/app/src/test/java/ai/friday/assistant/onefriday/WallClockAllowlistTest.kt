@@ -208,11 +208,8 @@ class WallClockAllowlistTest {
         put("model/storage/ResidentModelBootstrapWorker.kt", 1)
         put("model/ModelManager.kt", 1)
         put("model/ShizukuMemoryTelemetry.kt", 2)
-        put("model/InAppLlamaModelBackend.kt", 5)
         put("model/ModelProvider.kt", 1)
         put("model/adapters/HeuristicAdapter.kt", 1)
-        put("model/adapters/LlamaCppAdapter.kt", 3)
-        put("model/adapters/OllamaAdapter.kt", 3)
         put("model/adapters/RemoteFridayAdapter.kt", 3)
 
         // ── the admission governor the root constructs ────────────────────────
@@ -309,11 +306,8 @@ class WallClockAllowlistTest {
         )
         put("model/ModelManager.kt", "the injected clock default; the ONE root passes the host clock, so the tier cooldown is host-time")
         put("model/ShizukuMemoryTelemetry.kt", "freshness validation for kernel-captured telemetry and its bounded snapshot age; the kernel timestamp and local wall clock must share epoch time")
-        put("model/InAppLlamaModelBackend.kt", "monotonic elapsed-time measurements around native model load and generation; these are performance durations, not turn timestamps")
         put("model/ModelProvider.kt", "provider health check timestamp")
         put("model/adapters/HeuristicAdapter.kt", "the canned 'today's date' answer of a non-model fallback adapter")
-        put("model/adapters/LlamaCppAdapter.kt", "request latency pair and the telemetry latency field")
-        put("model/adapters/OllamaAdapter.kt", "request latency pair and the telemetry latency field")
         put("model/adapters/RemoteFridayAdapter.kt", "request latency pair and the telemetry latency field")
 
         put("resource/ResourceGovernor.kt", "the admission record's last-activity stamp — written and never read for a decision")
