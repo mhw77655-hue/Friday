@@ -111,8 +111,6 @@ class HostBootstrapWorker(
                 .put("battery_percent", inspection.capacity.batteryPercent)
                 .put("charging", inspection.capacity.charging)
                 .put("power_save", inspection.capacity.powerSave)
-                .put("installed_gguf_count", inspection.capacity.installedGgufCount)
-                .put("native_inference_library_present", inspection.capacity.nativeInferenceLibraryPresent)
                 .put("local_model_runtime_enabled", false)
                 .put("inference_execution", "REMOTE_STRATA_ONLY"))
             .put("configuration", JSONObject()
@@ -194,11 +192,8 @@ class HostBootstrapWorker(
             runCatching { power.currentThermalStatus }.getOrDefault(-1)
         } else -1
         val availableStorageMb = storage.availableBytes / (1024L * 1024L)
-        val modelCount = countLocalModels(listOf(
-            File(context.filesDir, "models"),
-            File(context.filesDir, "model"),
-            File(context.noBackupFilesDir, "models")
-        ))
+        // Local model discovery is intentionally disabled with the retired handset runtime.
+        val modelCount = 0
         // Inventory native libraries for diagnostics only. Friday deliberately
         // ships no on-device language-model runtime; inference is remote Strata.
         val nativeDir = File(context.applicationInfo.nativeLibraryDir)
@@ -295,7 +290,10 @@ class HostBootstrapWorker(
                 it.contains("llama", true) || it.contains("ggml", true) ||
                     it.contains("onnx", true) || it.contains("sherpa", true)
             }))
-            .put("local_model_files", JSONObject().put("gguf_count", modelCount))
+            .put("local_model_runtime", JSONObject()
+                .put("enabled", false)
+                .put("execution", "REMOTE_STRATA_ONLY")
+                .put("artifact_scan", "DISABLED"))
             .put("accelerator_probe", acceleratorProbe)
         val checklist = HostSetupChecklist.build(
             microphoneGranted = microphoneGranted,
@@ -424,22 +422,6 @@ class HostBootstrapWorker(
         ).orEmpty()
         val expected = "${applicationContext.packageName}/ai.friday.assistant.FridayNotificationListener"
         return enabled.split(':').any { it.equals(expected, ignoreCase = true) }
-    }
-
-    private fun countLocalModels(roots: List<File>): Int {
-        var count = 0
-        val queue = ArrayDeque<Pair<File, Int>>()
-        roots.filter { it.isDirectory }.forEach { queue.add(it to 0) }
-        var visited = 0
-        while (queue.isNotEmpty() && visited < 2000) {
-            val (file, depth) = queue.removeFirst()
-            visited++
-            for (child in file.listFiles().orEmpty()) {
-                if (child.isFile && child.extension.equals("gguf", true)) count++
-                else if (child.isDirectory && depth < 3) queue.add(child to depth + 1)
-            }
-        }
-        return count
     }
 
     private fun writeAtomically(target: File, contents: String) {
