@@ -198,20 +198,20 @@ object FridayEngine {
     /** Durable, local learning about model capabilities and model-free execution strategies. */
     @Volatile var modelOperationalMemory: ai.friday.assistant.cloud.ModelOperationalMemory? = null
         private set
-    @Volatile private var modelOperationalMemoryStore: ai.friday.assistant.cloud.JsonModelOperationalMemoryStore? = null
+    @Volatile private var modelOperationalMemoryPort: ai.friday.assistant.onefriday.PlatformPorts? = null
 
     @Synchronized
     fun registerModelOperationalProfile(profile: ai.friday.assistant.cloud.ModelProfile) {
-        val memory = checkNotNull(modelOperationalMemory) { "Model operational memory is not initialized" }
-        memory.register(profile)
-        modelOperationalMemoryStore?.save(memory.snapshot())
+        checkNotNull(modelOperationalMemory) { "Model operational memory is not initialized" }
+        checkNotNull(modelOperationalMemoryPort) { "Model operational memory host is not initialized" }
+            .registerModelOperationalProfile(profile)
     }
 
     @Synchronized
     fun recordModelOperation(observation: ai.friday.assistant.cloud.ModelOperationObservation) {
-        val memory = checkNotNull(modelOperationalMemory) { "Model operational memory is not initialized" }
-        memory.observe(observation)
-        modelOperationalMemoryStore?.save(memory.snapshot())
+        checkNotNull(modelOperationalMemory) { "Model operational memory is not initialized" }
+        checkNotNull(modelOperationalMemoryPort) { "Model operational memory host is not initialized" }
+            .recordModelOperation(observation)
     }
 
     fun recommendModelOperation(
@@ -278,18 +278,6 @@ object FridayEngine {
         try {
         val appContext = context.applicationContext
         this.appContext = appContext
-        val modelOpsStore = ai.friday.assistant.cloud.JsonModelOperationalMemoryStore(
-            java.io.File(appContext.filesDir, "memory/model-operational-memory.json")
-        )
-        val modelOpsMemory = ai.friday.assistant.cloud.ModelOperationalMemory()
-        modelOpsStore.load()?.let { snapshot ->
-            runCatching { modelOpsMemory.restore(snapshot) }
-                .onFailure { failure ->
-                    Log.e("FridayEngine", "Model operational memory restore rejected; preserving safe cold-start routing", failure)
-                }
-        }
-        this.modelOperationalMemoryStore = modelOpsStore
-        this.modelOperationalMemory = modelOpsMemory
         this.fabricatorArtifactStore = ai.friday.assistant.builder.FileFabricationArtifactStore(
             java.io.File(appContext.filesDir, "fabricator/artifacts")
         )
@@ -542,6 +530,8 @@ object FridayEngine {
             val capabilityMemoryIndex = assembly.capabilityMemoryIndex
             val fuzzyCommandResolver = assembly.fuzzyCommandResolver
             val cloudModelRouter = assembly.cloudModelRouter
+            this.modelOperationalMemoryPort = assembly.ports
+            this.modelOperationalMemory = assembly.ports.modelOperationalMemory()
             val cognitiveEngine = assembly.engine
             val anchorEngine = assembly.anchorEngine
             val userProfile = assembly.userProfile
