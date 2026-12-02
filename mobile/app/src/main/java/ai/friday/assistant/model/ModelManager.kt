@@ -37,8 +37,9 @@ private fun defaultModelResourceGovernor(context: Context?): ResourceGovernor {
 }
 
 /**
- * ModelManager — orchestrates model providers and delegates to the active adapter.
- * Provider-agnostic: HumanCore, LatencyLayer, and UI only talk to ModelManager.
+ * ModelManager — orchestrates on-device model providers for Friday's human runtime.
+ * Friday's entity, LatencyLayer, and UI use this local-only authority. Network-backed
+ * providers belong to the separate machine-side CloudModelRouter, not this manager.
  *
  * Since Stage 04 ModelManager is the SINGLE load/unload authority over the one
  * [ModelBackend], gated by the [ResourceGovernor]. [request] wakes an organ in
