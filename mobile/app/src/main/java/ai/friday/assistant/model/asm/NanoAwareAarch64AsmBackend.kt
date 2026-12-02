@@ -134,20 +134,26 @@ class NanoAwareAarch64AsmBackend(
             return "I paused local inference to protect your phone. ${gate.reason}"
         }
 
-        if (gate.contextTokens < model.requestedContext) {
+        // The worker's thread pool and KV allocation are fixed at process load.
+        // Re-admit every turn and restart only when Nano's safe context/thread
+        // budget changes; otherwise the current worker would ignore a new mode.
+        val revisedConfig = withAdmission(model.effectiveConfig, gate)
+        val runtimeBudgetChanged =
+            revisedConfig.params["context_window"] != model.effectiveConfig.params["context_window"] ||
+                revisedConfig.params["threads"] != model.effectiveConfig.params["threads"]
+        if (runtimeBudgetChanged) {
             worker.unloadModel(model.innerHandle)
-            val reducedConfig = withAdmission(model.effectiveConfig, gate)
             val reloaded = try {
-                worker.loadModel(reducedConfig)
+                worker.loadModel(revisedConfig)
             } catch (error: Exception) {
                 active.remove(handle)
-                unavailable[handle] = error.message ?: "Could not reload at the reduced context safely."
-                return "I paused local inference after a safe context reduction failed."
+                unavailable[handle] = error.message ?: "Could not reload under the updated Nano budget."
+                return "I paused local inference after Nano changed the safe runtime budget."
             }
             model = model.copy(
                 innerHandle = reloaded,
                 requestedContext = gate.contextTokens,
-                effectiveConfig = reducedConfig
+                effectiveConfig = revisedConfig
             )
             active[handle] = model
         }
