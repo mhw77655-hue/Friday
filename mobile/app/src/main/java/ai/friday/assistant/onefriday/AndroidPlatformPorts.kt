@@ -194,7 +194,14 @@ class AndroidPlatformPorts(
 
     override fun cloudProviders(): List<CloudProvider> {
         val providers = mutableListOf<CloudProvider>()
-        // Prefer the owner's already-authorized ChatGPT plan for live conversation.
+        // Strata is Friday's preferred large-model host when configured.
+        // It is a replaceable execution resource, not Friday's identity substrate.
+        val strataConnection = ai.friday.assistant.cloud.StrataConnectionStore(context)
+        ai.friday.assistant.cloud.StrataCloudProvider(strataConnection)
+            .takeIf { it.isConfigured }
+            ?.let(providers::add)
+
+        // Prefer the owner's already-authorized ChatGPT plan when Strata is unavailable.
         // It is not silently replaced with a paid API provider on auth/quota failure.
         ai.friday.assistant.cloud.ChatGPTPlanCloudProvider(context)
             .takeIf { it.isConfigured }

@@ -53,13 +53,14 @@ class HostBootstrapPolicyTest {
         val config = HostBootstrapPolicy.configure(host())
         assertEquals(HostOperatingMode.HIGH_CAPACITY, config.mode)
         assertTrue(config.allowBackgroundIndexing)
-        assertTrue(config.allowLocalModelLoad)
+        assertFalse(config.allowLocalModelLoad)
+        assertEquals(0L, config.recommendedModelMaxBytes)
         assertEquals(2, config.maxConcurrentExpensiveTasks)
     }
 
-    @Test fun `local model load requires both a model and native inference runtime`() {
-        assertFalse(HostBootstrapPolicy.configure(host(models = 0)).allowLocalModelLoad)
-        assertFalse(HostBootstrapPolicy.configure(host(native = false)).allowLocalModelLoad)
+    @Test fun `local model artifacts never enable on-device inference`() {
+        assertFalse(HostBootstrapPolicy.configure(host(models = 0, native = false)).allowLocalModelLoad)
+        assertFalse(HostBootstrapPolicy.configure(host(models = 20, native = true)).allowLocalModelLoad)
     }
 
     @Test fun `unknown CPU load does not authorize high capacity`() {
@@ -72,9 +73,9 @@ class HostBootstrapPolicyTest {
         assertEquals(HostOperatingMode.PROTECTIVE, config.mode)
     }
 
-    @Test fun `model recommendation also respects available storage reserve`() {
+    @Test fun `phone never receives a local model weight recommendation`() {
         val config = HostBootstrapPolicy.configure(host(storage = 1000))
-        assertTrue(config.recommendedModelMaxBytes <= 488L * 1024L * 1024L)
+        assertEquals(0L, config.recommendedModelMaxBytes)
     }
 
     @Test fun `insufficient measured RAM blocks local model loading`() {

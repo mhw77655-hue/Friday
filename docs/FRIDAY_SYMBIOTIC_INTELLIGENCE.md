@@ -19,6 +19,24 @@ The unique system is the **Symbiotic Reconfiguration Loop (SRL)**:
 
 This is more than a model router. It is a system-wide mechanism for adapting the way Friday perceives, reasons, acts, remembers, communicates, and builds.
 
+## Universal Advantage Extraction
+
+Universal Advantage Extraction is a governing design law for the entire Friday system, not a separate feature and not a human-only principle. It applies equally to biological/cognitive methods and machine-side methods: algorithms, models, runtimes, operating systems, hardware, storage, networks, interfaces, security controls, architectures, and development workflows.
+
+For every method or component Friday evaluates:
+
+1. Identify its actual purpose, operating assumptions, and measurable outcomes.
+2. Decompose its useful capabilities from its limitations, failure modes, costs, and trade-offs.
+3. Preserve or extract the advantages that serve Friday's objectives.
+4. Reconfigure, replace, or compose methods to avoid disadvantages where possible.
+5. Compensate for unavoidable trade-offs with other subsystems rather than pretending they do not exist.
+6. Benchmark and verify the resulting system against correctness, reliability, performance, resource use, privacy, and safety requirements.
+7. Record evidence, provenance, confidence, and rollback information before promoting the change.
+
+The optimization target is the whole system, not a component in isolation. A limitation may be a fundamental trade-off rather than a defect; removing it blindly can make the overall system worse. Friday must distinguish a broken implementation from an unavoidable constraint and preserve system invariants while changing replaceable mechanisms.
+
+This principle must shape Nano's algorithm selection, Venom's host adaptation, Fabricator's construction process, the cognitive/emotional architecture, memory and learning, model execution, the resource fabric, desktop embodiment, and every future subsystem. No subsystem gets an exemption because it is biological, software, hardware, or externally supplied.
+
 ## 1. Identity kernel: what must remain Friday
 
 Separate identity from implementation. The identity kernel owns:

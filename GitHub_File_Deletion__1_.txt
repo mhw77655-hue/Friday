@@ -2327,3 +2327,18 @@ If you want, I can:
 Plan next steps for December 2–5
 Detail integration for human interaction core
 Define criteria for Friday's first major delivery
+
+---
+
+## Verified engineering status — 2026-12-02
+
+This is a dated status record only. It does not replace, weaken, or reorder the requirements above.
+
+- Mainline commit `f77ec722b15e15081940d8ea49a86d32152787bb` includes the persistent model-operational-learning and update-recovery work from PR #290. Its full GitHub Actions run `46929467520` passed the debug APK, Android instrumentation, all six JVM shards, source inventory/Kotlin vision audit, and verified APK promotion.
+- PR #292 carries the Strata migration onto that updated mainline. It removes the handset Llama.cpp/Ollama inference implementations, connects the app to encrypted Strata host settings, verifies Strata service identity before sending prompts, and retains Friday's local identity, continuity, memory, and action authority. It remains unmerged pending a fresh full validation on its current head.
+- The Strata client adapter is not a live inference host. The connected Railway project currently contains the Friday inspection service and OpenAI tunnel only; no Strata inference service is deployed there. No real Strata host connection, production model generation, or GPU execution has been verified. The pinned upstream v0.2.24 cloud-host deployment and acceptance procedure is documented in `infra/strata/CLOUD_HOST.md`; it is a runbook, not evidence of provisioning.
+- Friday's native Expert Fabric, Q8/ternary kernels, optional CUDA adapter, persistent expert cache, and reference transformer decoder are present as components. They are not yet a complete end-to-end language-model runtime: a production checkpoint/weight loader, tokenizer/embedding/output head, generation/sampling scheduler, real-model test, and overlapped SSD-to-GPU streaming remain outstanding.
+- The next engineering priority remains the specified P0 sequence: stabilize the migration, complete the adaptive resource fabric and Strata/MoE execution path, then continue the unified identity/executive, human cognition, controlled learning/dream cycle, voice/vision/agency, and integrated individual validation.
+- Universal Advantage Extraction is a cross-system governing law, not a standalone module: Friday must preserve the advantages of every human- and machine-side method while avoiding or compensating for its disadvantages, validating whole-system trade-offs and preserving identity, correctness, privacy and safety invariants. This is now specified in `docs/FRIDAY_SYMBIOTIC_INTELLIGENCE.md`.
+
+No feature is considered complete merely because a class, adapter, plan, or test fixture exists. Completion requires the real execution path and independent verification evidence.

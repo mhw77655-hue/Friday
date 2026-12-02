@@ -18,7 +18,9 @@ The fabric is not itself Friday's identity or complete brain. It supplies execut
 
 ## 2. Repository baseline and gap
 
-The current production path includes `InAppLlamaModelBackend`, `LocalInferenceEngine`, GGUF resolution through `ModelPathResolver`, and NAE admission before loading and inference. The backend uses fixed reasoning/resident candidate lists and unloads when resource admission fails. `ModelManager` has a provider abstraction and tier lifecycle, but its current cloud provider mapping is a heuristic stub. The research catalog documents candidate weights and correctly says they still need exact-device validation.
+The mainline transition replaces handset-hosted Llama.cpp/Ollama inference with a Strata cloud-host adapter. The Android runtime retains Friday's identity, continuity, memory, cognitive organs, policy and action authority; the remote host supplies replaceable model execution only. Strata configuration is stored locally with the access key encrypted by Android Keystore, and the provider verifies the remote service identity before sending prompts. If no verified host is configured or reachable, Friday reports an explicit unavailable capability rather than pretending that inference succeeded.
+
+This migration does **not** mean the complete Adaptive Model Execution Fabric is finished. The current Strata adapter is a single remote text-generation path, not yet a measured multi-host runtime portfolio or workload compiler. No live Strata host, model weights, GPU residency, NVMe paging, or end-to-end remote inference session is claimed as provisioned or verified until an actual configured endpoint passes the connection and generation checks.
 
 This is a useful baseline, not the desired final fabric. It currently does not establish:
 - Automatic, signed, policy-aware acquisition and qualification of all required model/algorithm assets.
@@ -29,7 +31,7 @@ This is a useful baseline, not the desired final fabric. It currently does not e
 - A workload compiler that composes neural and non-neural operations rather than selecting one model by tier.
 - A complete per-asset capability truth state and end-to-end model lifecycle evidence.
 
-Do not remove the current working path until alternatives pass the same contract and benchmark suite.
+The handset Llama.cpp/Ollama production path is removed by the migration branch. Do not promote any replacement runtime beyond its verified operation contracts and benchmark evidence.
 
 ## 3. Core architecture
 

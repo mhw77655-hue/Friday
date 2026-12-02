@@ -131,6 +131,15 @@ fun SettingsScreen() {
     var chatGptTestBusy by remember { mutableStateOf(false) }
     val anthropicKeyStore = remember(context) { AnthropicApiKeyStore(context) }
     val anthropicPrefs = remember(context) { context.getSharedPreferences("friday_anthropic_secure", Context.MODE_PRIVATE) }
+    val strataConnectionStore = remember(context) { ai.friday.assistant.cloud.StrataConnectionStore(context) }
+    var strataEndpoint by remember { mutableStateOf(strataConnectionStore.endpoint()) }
+    var strataModel by remember { mutableStateOf(strataConnectionStore.modelId()) }
+    var strataKey by remember { mutableStateOf("") }
+    var strataConfigured by remember { mutableStateOf(strataConnectionStore.read() != null) }
+    var strataStatus by remember { mutableStateOf("Strata cloud host is not connected.") }
+    var strataBusy by remember { mutableStateOf(false) }
+    var strataTesting by remember { mutableStateOf(false) }
+    var strataExpanded by remember { mutableStateOf(true) }
     var anthropicKey by remember { mutableStateOf("") }
     var anthropicConfigured by remember { mutableStateOf(anthropicKeyStore.readApiKey() != null) }
     var anthropicModel by remember { mutableStateOf(anthropicPrefs.getString("model_id", "claude-sonnet-5")?.takeUnless { it == "claude-opus-5-5" } ?: "claude-sonnet-5") }
@@ -933,6 +942,98 @@ fun SettingsScreen() {
             modifier = Modifier.padding(vertical = 8.dp)
         )
         Text(text = anthropicStatus, style = FridayType.Technical, modifier = Modifier.padding(bottom = 16.dp))
+        }
+        SettingsGroup("Strata inference host", if (strataConfigured) "Configured · ${strataModel}" else "Not configured · self-hosted cloud inference", strataExpanded, { strataExpanded = !strataExpanded }) {
+        SectionLabel("STRATA — FRIDAY'S SELECTED INFERENCE ENGINE")
+        Text(
+            text = "Run Strata on your persistent cloud/Linux GPU and NVMe host. Enter its HTTPS OpenAI-compatible API base URL (for example https://your-host.example/v1), the exact model ID from that Strata server, and its access key. HTTP is accepted only for localhost testing. Friday uses this as the primary reasoning engine when configured. The key is encrypted with Android Keystore. Friday's identity, continuity, durable memory and phone-action authority remain on the handset; Strata receives only the prompt/context Friday sends. A Strata failure does not silently switch to a separately billed provider.",
+            style = FridayType.Label,
+            modifier = Modifier.padding(bottom = 8.dp)
+        )
+        OutlinedTextField(
+            value = strataEndpoint,
+            onValueChange = { strataEndpoint = it.trim().take(512) },
+            label = { Text("Strata API base URL") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = strataModel,
+            onValueChange = { strataModel = it.trim().take(160) },
+            label = { Text("Strata model ID") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = strataKey,
+            onValueChange = { strataKey = it },
+            label = { Text("Strata access key") },
+            visualTransformation = PasswordVisualTransformation(),
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Button(
+            enabled = !strataBusy && strataEndpoint.isNotBlank() && strataModel.isNotBlank() && strataKey.isNotBlank(),
+            onClick = {
+                strataBusy = true
+                scope.launch {
+                    val saved = withContext(Dispatchers.IO) {
+                        runCatching { strataConnectionStore.save(strataEndpoint, strataModel, strataKey) }
+                    }
+                    saved.onSuccess {
+                        strataKey = ""
+                        strataConfigured = true
+                        strataStatus = "Strata connection saved securely. Restart Friday to register it as the primary inference engine."
+                    }.onFailure {
+                        strataStatus = it.message ?: "Could not save Strata connection."
+                    }
+                    strataBusy = false
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(if (strataBusy) "Saving securely…" else "Save Strata connection") }
+        Button(
+            enabled = strataConfigured && !strataTesting && !strataBusy,
+            onClick = {
+                strataTesting = true
+                strataStatus = "Testing the configured Strata host…"
+                scope.launch {
+                    val result = withContext(Dispatchers.IO) {
+                        ai.friday.assistant.cloud.StrataCloudProvider(strataConnectionStore)
+                            .generate("Return exactly this text and nothing else: FRIDAY_STRATA_CONNECTION_OK")
+                    }
+                    strataStatus = when (result) {
+                        is CloudResult.Success -> "Strata responded · ${result.model ?: strataModel}."
+                        is CloudResult.Failure -> result.reason
+                    }
+                    strataTesting = false
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(if (strataTesting) "Testing Strata…" else "Test Strata connection") }
+        if (strataConfigured) {
+            TextButton(
+                enabled = !strataBusy && !strataTesting,
+                onClick = {
+                    strataBusy = true
+                    scope.launch {
+                        val removed = withContext(Dispatchers.IO) {
+                            runCatching { strataConnectionStore.clear() }
+                        }
+                        strataConfigured = removed.isFailure
+                        if (removed.isSuccess) {
+                            strataEndpoint = ""
+                            strataModel = ""
+                            strataStatus = "Strata access key and endpoint settings removed from local storage."
+                        } else {
+                            strataStatus = "Strata connection could not be fully removed."
+                        }
+                        strataBusy = false
+                    }
+                }
+            ) { Text("Remove Strata connection") }
+        }
+        Text(text = strataStatus, style = FridayType.Technical, modifier = Modifier.padding(bottom = 16.dp))
         }
         SettingsGroup("Personalization and voice", "Personality, speech and device-decision credentials", personalExpanded, { personalExpanded = !personalExpanded }) {
         SectionLabel("PERSONALITY")
