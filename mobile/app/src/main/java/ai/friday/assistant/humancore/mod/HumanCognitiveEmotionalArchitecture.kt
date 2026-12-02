@@ -19,12 +19,15 @@ class HumanCognitiveEmotionalArchitecture {
         val beliefs = extract(BELIEF_CUES, lower)
         val desires = extract(DESIRE_CUES, lower)
         val intentions = extract(INTENTION_CUES, lower)
+        val allHypotheses = beliefs + desires + intentions
         val subject = when {
+            allHypotheses.isNotEmpty() && allHypotheses.all { it.subject == MentalSubject.SPEAKER } -> MentalSubject.SPEAKER
+            allHypotheses.isNotEmpty() && allHypotheses.all { it.subject == MentalSubject.OTHER_PERSON } -> MentalSubject.OTHER_PERSON
             FIRST_PERSON.containsMatchIn(lower) -> MentalSubject.SPEAKER
             THIRD_PERSON.containsMatchIn(lower) -> MentalSubject.OTHER_PERSON
             else -> MentalSubject.UNSPECIFIED
         }
-        val evidenceCount = beliefs.size + desires.size + intentions.size
+        val evidenceCount = allHypotheses.size
         val mentalConfidence = when {
             evidenceCount == 0 -> 0.10
             evidenceCount == 1 -> 0.48
@@ -81,20 +84,22 @@ class HumanCognitiveEmotionalArchitecture {
     }
 
     private fun extract(patterns: List<Regex>, text: String): List<MentalStateHypothesis> =
-        patterns.mapNotNull { pattern ->
-            pattern.find(text)?.let { match ->
-                val proposition = match.groupValues.getOrNull(1)?.trim().orEmpty()
+        patterns.flatMap { pattern ->
+            pattern.findAll(text).mapNotNull { match ->
+                val pronoun = match.groupValues.getOrNull(1)?.lowercase().orEmpty()
+                val proposition = match.groupValues.getOrNull(2)?.trim().orEmpty()
                 if (proposition.isBlank()) null else MentalStateHypothesis(
+                    subject = if (pronoun in setOf("i", "we")) MentalSubject.SPEAKER else MentalSubject.OTHER_PERSON,
                     proposition = proposition.take(160),
                     evidence = match.value.take(180),
                     confidence = when {
                         proposition.length < 3 -> 0.25
-                        match.value.startsWith("i ") -> 0.62
+                        pronoun == "i" -> 0.62
                         else -> 0.48
                     }
                 )
             }
-        }
+        }.distinctBy { "${it.subject}:${it.proposition}" }
 
     companion object {
         private val FIRST_PERSON = Regex("\\b(i|me|my|we|our)\\b")
@@ -105,14 +110,14 @@ class HumanCognitiveEmotionalArchitecture {
         private val LISTEN_REQUEST = Regex("\\b(just listen|don't give advice|do not give advice|i need someone to listen)\\b")
         private val UNCERTAINTY_CUES = Regex("\\b(not sure|i don't know|i am confused|i'm confused|maybe|uncertain)\\b")
         private val BELIEF_CUES = listOf(
-            Regex("\\b(?:i|we|he|she|they)\\s+(?:think|believe|suspect|assume|know|feel like)\\s+([^.!?;]{1,160})"),
-            Regex("\\b(?:he|she|they)\\s+(?:thought|believed|suspected|assumed|knew)\\s+([^.!?;]{1,160})")
+            Regex("\\b(i|we|he|she|they)\\s+(?:think|believe|suspect|assume|know|feel like)\\s+([^.!?;]{1,160})"),
+            Regex("\\b(he|she|they)\\s+(?:thought|believed|suspected|assumed|knew)\\s+([^.!?;]{1,160})")
         )
         private val DESIRE_CUES = listOf(
-            Regex("\\b(?:i|we|he|she|they)\\s+(?:want|need|wish|hope|prefer)\\s+([^.!?;]{1,160})")
+            Regex("\\b(i|we|he|she|they)\\s+(?:want|need|wish|hope|prefer)\\s+([^.!?;]{1,160})")
         )
         private val INTENTION_CUES = listOf(
-            Regex("\\b(?:i|we|he|she|they)\\s+(?:will|plan to|intend to|decided to|am going to|are going to)\\s+([^.!?;]{1,160})")
+            Regex("\\b(i|we|he|she|they)\\s+(?:will|plan to|intend to|decided to|am going to|are going to)\\s+([^.!?;]{1,160})")
         )
     }
 }
@@ -157,6 +162,7 @@ data class MentalStateEstimate(
 enum class MentalSubject { SPEAKER, OTHER_PERSON, UNSPECIFIED }
 
 data class MentalStateHypothesis(
+    val subject: MentalSubject,
     val proposition: String,
     val evidence: String,
     val confidence: Double
