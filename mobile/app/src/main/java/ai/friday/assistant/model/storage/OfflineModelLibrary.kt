@@ -71,9 +71,8 @@ class OfflineModelLibrary(context: Context) {
             require(uri.scheme == "content" || uri.scheme == "file") {
                 "Choose a local document from device storage; network URLs are not accepted."
             }
-            require(!asset.sha256.isNullOrBlank() && asset.sha256.matches(Regex("[0-9a-fA-F]{64}"))) {
-                "Friday refuses to install a model without a pinned SHA-256 digest."
-            }
+            val expectedSha256 = asset.sha256?.takeIf { it.matches(Regex("[0-9a-fA-F]{64}")) }
+                ?: throw IllegalArgumentException("Friday refuses to install a model without a pinned SHA-256 digest.")
             if (isVerifiedInstalled(asset)) {
                 val installed = installedFile(asset)
                 mutableState.value = OfflineModelInstallState(
@@ -122,14 +121,14 @@ class OfflineModelLibrary(context: Context) {
                 check(hasGgufHeader(partial)) {
                     "The selected file is not a valid GGUF model."
                 }
-                check(matchesSha256(partial, asset.sha256)) {
+                check(matchesSha256(partial, expectedSha256)) {
                     "The selected model SHA-256 does not match Friday's pinned asset."
                 }
 
                 val target = installedFile(asset)
                 AtomicModelFilePromoter.replace(partial, target)
                 val markerTemp = File(modelDir, asset.filename + ".verified.tmp")
-                markerTemp.writeText(asset.sha256)
+                markerTemp.writeText(expectedSha256)
                 AtomicModelFilePromoter.replace(markerTemp, verifiedMarker(asset))
                 mutableState.value = OfflineModelInstallState(
                     modelId = asset.id,
