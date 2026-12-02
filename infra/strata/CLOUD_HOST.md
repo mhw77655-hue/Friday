@@ -10,7 +10,7 @@ Use the upstream Strata engine, not a llama.cpp or Ollama fallback. The upstream
 
 ## Version and installation source
 
-The upstream repository published Strata v0.2.24 on 2026-12-02; its Linux x86_64 control and CUDA 13 engine packages are included in that release. The v0.2.24 `install.sh` asset has SHA-256:
+The [upstream repository](https://github.com/Niko1221/Strata) published [Strata v0.2.24](https://github.com/Niko1221/Strata/releases/tag/v0.2.24) on 2026-12-02; its Linux x86_64 control and CUDA 13 engine packages are included in that release. The API contract is implemented in [the upstream serving worker](https://github.com/Niko1221/Strata/blob/main/terminal/serve/server.py). The v0.2.24 `install.sh` asset has SHA-256:
 
 ```text
 d67f9fb21904dad2f19909452e67b79ba7f0fc93454b9447c3a02b91fc0002e4
