@@ -490,7 +490,11 @@ class TurnPathAssembly private constructor(
                 experienceObserver = modelFreeMind::observe,
                 localExpression = modelFreeMind::respond,
                 outcomeObserver = modelFreeMind::observeOutcome,
-                nowNs = System::nanoTime
+                nowNs = System::nanoTime,
+                resourceSnapshotProvider = ports::resourceSnapshot,
+                workloadOutcomeRecorder = { organ, succeeded, latencyMs ->
+                    ports.recordWorkloadOutcome("upa:$organ", succeeded, latencyMs, 0L)
+                }
             )
 
             // ── The entry point ────────────────────────────────────────────────
