@@ -6,27 +6,43 @@ import org.junit.Test
 class FridayHybridStartupSelectionTest {
 
     @Test
-    fun `first launch selects Friday Hybrid when authenticated cloud is configured`() {
-        assertEquals("friday-hybrid", resolveInitialEnvironmentId(null, cloudProviderConfigured = true))
+    fun `first launch selects the local human runtime`() {
+        assertEquals("local-on-device", resolveInitialEnvironmentId(null, null))
     }
 
     @Test
-    fun `legacy automatically persisted local default migrates to Friday Hybrid`() {
+    fun `legacy local default remains local`() {
         assertEquals(
-            "friday-hybrid",
-            resolveInitialEnvironmentId("local-on-device", cloudProviderConfigured = true)
+            "local-on-device",
+            resolveInitialEnvironmentId("local-on-device", ModelProviderType.LLAMA_CPP)
         )
     }
 
     @Test
-    fun `local default remains when no cloud provider is configured`() {
-        assertEquals("local-on-device", resolveInitialEnvironmentId("local-on-device", cloudProviderConfigured = false))
-        assertEquals("local-on-device", resolveInitialEnvironmentId(null, cloudProviderConfigured = false))
+    fun `persisted cloud and remote selections migrate to local human runtime`() {
+        assertEquals(
+            "local-on-device",
+            resolveInitialEnvironmentId("friday-hybrid", ModelProviderType.CLOUD)
+        )
+        assertEquals(
+            "local-on-device",
+            resolveInitialEnvironmentId("remote-model", ModelProviderType.REMOTE_FRIDAY)
+        )
+        assertEquals(
+            "local-on-device",
+            resolveInitialEnvironmentId("cloud-assisted", ModelProviderType.CLOUD)
+        )
     }
 
     @Test
-    fun `an explicitly selected non-default environment is preserved`() {
-        assertEquals("builder", resolveInitialEnvironmentId("builder", cloudProviderConfigured = true))
-        assertEquals("cloud-assisted", resolveInitialEnvironmentId("cloud-assisted", cloudProviderConfigured = true))
+    fun `explicit local environments are preserved`() {
+        assertEquals(
+            "builder",
+            resolveInitialEnvironmentId("builder", ModelProviderType.LLAMA_CPP)
+        )
+        assertEquals(
+            "offline-persona",
+            resolveInitialEnvironmentId("offline-persona", ModelProviderType.HEURISTIC)
+        )
     }
 }
