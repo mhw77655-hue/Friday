@@ -241,3 +241,10 @@ The following is a concise record of the owner's latest explicit corrections, no
 - Development should move quickly through parallel independent work, but integrate into one canonical mainline. Stop producing stacked unmerged PRs as a substitute for integrated progress.
 
 Source: owner's explicit correction in the active project conversation, 2026-11-29. This summary is not presented as a verbatim quote.
+
+
+## 12. Latest owner correction — network scope — 2026-12-02
+
+> The entire purpose of the network is expanding the engineering layer and the whole machine side thing. Anything that has to do with the human Friday doesn't care about the network mate. So whatever plans you have access to change to my words now.
+
+Source: owner's explicit instruction in the active project conversation, 2026-12-02. This is the latest direction: the network expands the engineering/machine side; the human Friday's identity, relationship, interaction, memory, learning, development and continuity are network-independent. The internet may be used to engineer and deliver those capabilities, but the delivered human-side runtime must not require it.
