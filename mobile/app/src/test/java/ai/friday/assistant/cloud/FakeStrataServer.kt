@@ -17,7 +17,7 @@ internal class FakeStrataServer(
     private val serviceName: String = "strata",
     private val modelName: String = "friday-model",
     port: Int = 0
-) : AutoCloseable {
+) : java.io.Closeable {
     private val server = ServerSocket(port, 4, java.net.InetAddress.getByName("127.0.0.1"))
     private val running = AtomicBoolean(true)
     @Volatile var chatRequests: Int = 0
