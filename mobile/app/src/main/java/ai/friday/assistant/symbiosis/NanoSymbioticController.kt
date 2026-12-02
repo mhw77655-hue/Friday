@@ -31,6 +31,7 @@ class NanoSymbioticController(
     private val appContext = context.applicationContext
     private val device = AndroidResourceSnapshot(appContext)
     private val policy = NanoSymbioticPolicy()
+    private val workloadPlanner = NanoWorkloadPlanner()
     private val evidenceFile = File(storageDir, "symbiosis/workload-evidence.properties")
     private val hostStudyFile = File(storageDir, "symbiosis/host-study.properties")
     private val fingerprint = readHostFingerprint()
