@@ -144,3 +144,13 @@ bool gemv_ternary2(const std::uint8_t* packed, const float* scales, const float*
     return gemv_ternary2_scalar(packed, scales, x, rows, cols, out);
 }
 }
+
+extern "C" int friday_has_avx2() noexcept { return friday::kernels::has_avx2() ? 1 : 0; }
+extern "C" int friday_gemv_q8(const std::int8_t* w, const float* s, const float* x,
+                               std::size_t r, std::size_t c, float* o) noexcept {
+    return friday::kernels::gemv_q8(w,s,x,r,c,o) ? 1 : 0;
+}
+extern "C" int friday_gemv_ternary2(const std::uint8_t* w, const float* s, const float* x,
+                                      std::size_t r, std::size_t c, float* o) noexcept {
+    return friday::kernels::gemv_ternary2(w,s,x,r,c,o) ? 1 : 0;
+}
