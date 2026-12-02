@@ -188,7 +188,11 @@ class CloudModelRouterTest {
             onOperationObserved = { observations.add(it) }
         )
 
-        val result = router.submit(CloudReasoningRequest("hello", taskDescription = "summarization"))
+        val result = router.submit(CloudReasoningRequest(
+            "hello",
+            taskDescription = "summarization",
+            requiredSkills = setOf(ModelSkill.SUMMARIZATION)
+        ))
 
         assertTrue(result.succeeded)
         assertEquals(1, observations.size)
@@ -197,6 +201,7 @@ class CloudModelRouterTest {
         assertEquals("provider-a", observations.single().providerId)
         assertEquals(12, observations.single().inputTokens)
         assertEquals(8, observations.single().outputTokens)
+        assertEquals(setOf(ModelSkill.SUMMARIZATION), observations.single().exercisedSkills)
         assertEquals(EvidenceQuality.UNVERIFIED, observations.single().evidenceQuality)
     }
 
