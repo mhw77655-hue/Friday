@@ -16,10 +16,9 @@ import java.net.URL
  *
  * The server is constructed with the same production composition root used
  * everywhere (real CognitiveEngine + LatencyPipeline + ModelManager), but the
- * backend is swapped for the in-memory FakeModelBackend so the test needs no
- * Ollama daemon or network. The DIRECT_REPLY generation still flows through the
- * real engine + pipeline; the active provider (heuristic, offline fallback)
- * yields a deterministic reply.
+ * backend is swapped for the in-memory FakeModelBackend so the test needs no external inference service or network. The DIRECT_REPLY
+ * generation still flows through the real engine + pipeline; the injected fake
+ * backend yields a deterministic reply.
  */
 class JvmCompositionHarnessTest {
 
