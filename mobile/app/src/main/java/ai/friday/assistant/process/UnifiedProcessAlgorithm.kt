@@ -1,6 +1,7 @@
 package ai.friday.assistant.process
 
 import ai.friday.assistant.turn.TurnContext
+import ai.friday.assistant.model.ResourceSnapshot
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import java.util.concurrent.ConcurrentHashMap
@@ -27,7 +28,11 @@ class UnifiedProcessAlgorithm(
     private val localExpression: (String) -> String? = { null },
     private val outcomeObserver: (String, String) -> Unit = { _, _ -> },
     private val maxTransitions: Int = 16,
-    private val nowNs: () -> Long = System::nanoTime
+    private val nowNs: () -> Long = System::nanoTime,
+    /** Live host evidence is local-only and supplied by the platform adapter. */
+    private val resourceSnapshotProvider: () -> ResourceSnapshot? = { null },
+    /** Outcome feedback is forwarded to Nano/NAE by the production composition. */
+    private val workloadOutcomeRecorder: (String, Boolean, Long) -> Unit = { _, _, _ -> }
 ) {
     /** Open event names let new organs extend the process without editing its core. */
     data class ProcessEvent(val type: String) {
@@ -54,6 +59,7 @@ class UnifiedProcessAlgorithm(
     data class ProcessContext internal constructor(
         val request: TurnRequest,
         val processId: Long,
+        val resources: ResourceSnapshot? = null,
         internal var replyText: String? = null,
         internal val evidence: MutableMap<String, String> = linkedMapOf()
     )
@@ -120,6 +126,10 @@ class UnifiedProcessAlgorithm(
             override val id = "cognition.integrator"
             override val priority = 100.0
             override fun accepts(event: ProcessEvent, context: ProcessContext) = event.type == ProcessEvent.COGNITION_REQUIRED
+            override fun suitability(event: ProcessEvent, context: ProcessContext): Double {
+                if (!context.request.allowLocalModelWake) return 0.0
+                return if (isResourceConstrained(context.resources)) -80.0 else 10.0
+            }
             override suspend fun execute(event: ProcessEvent, context: ProcessContext): OrganResult {
                 cognitiveProcess(context.request)
                 val next = if (context.request.allowLocalModelWake) emptyList()
@@ -128,6 +138,23 @@ class UnifiedProcessAlgorithm(
                     next = next,
                     evidence = mapOf("cognition" to "processed", "route" to
                         if (context.request.allowLocalModelWake) "offline_neural" else "offline_cognitive")
+                )
+            }
+        })
+        register(object : Organ {
+            override val id = "cognition.resource_conservative"
+            override val priority = 95.0
+            override fun accepts(event: ProcessEvent, context: ProcessContext) =
+                event.type == ProcessEvent.COGNITION_REQUIRED &&
+                    context.request.allowLocalModelWake && isResourceConstrained(context.resources)
+            override fun suitability(event: ProcessEvent, context: ProcessContext) = 120.0
+            override suspend fun execute(event: ProcessEvent, context: ProcessContext): OrganResult {
+                // Under critical host pressure, keep Friday's cognition alive
+                // without waking the local neural backend on this turn.
+                cognitiveProcess(context.request.copy(allowLocalModelWake = false, sendBlock = {}))
+                return OrganResult(
+                    next = listOf(ProcessEvent(ProcessEvent.LOCAL_EXPRESSION_REQUIRED)),
+                    evidence = mapOf("route" to "offline_cognitive_resource_fallback")
                 )
             }
         })
@@ -158,6 +185,14 @@ class UnifiedProcessAlgorithm(
         })
     }
 
+    private fun isResourceConstrained(resources: ResourceSnapshot?): Boolean =
+        resources?.let {
+            it.isLowMemory ||
+                it.thermalLevel >= 2 ||
+                it.shizukuMemoryPressureLevel == 2 ||
+                it.recentOomKills > 0
+        } == true
+
     /** Register a replaceable organ. An existing organ with the same id is rejected. */
     fun register(organ: Organ) {
         require(organ.id.isNotBlank()) { "Organ id must not be blank." }
@@ -182,7 +217,8 @@ class UnifiedProcessAlgorithm(
      */
     suspend fun processTurn(request: TurnRequest): Result {
         require(request.text.isNotBlank()) { "A process turn requires non-blank input." }
-        val context = ProcessContext(request, processIds.incrementAndGet())
+        val resources = runCatching(resourceSnapshotProvider).getOrNull()
+        val context = ProcessContext(request, processIds.incrementAndGet(), resources)
         val queue = ArrayDeque<ProcessEvent>().apply { add(ProcessEvent(ProcessEvent.USER_INPUT)) }
         val transitions = mutableListOf<Transition>()
         val unhandled = mutableListOf<String>()
@@ -220,7 +256,9 @@ class UnifiedProcessAlgorithm(
                     }
                 }
                 context.evidence.putAll(result.evidence)
-                transitions += Transition(event.type, selected.id, duration / 1_000_000L, true, result.evidence)
+                val durationMs = duration / 1_000_000L
+                transitions += Transition(event.type, selected.id, durationMs, true, result.evidence)
+                runCatching { workloadOutcomeRecorder(selected.id, true, durationMs) }
                 result.next.forEach(queue::addLast)
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -232,7 +270,9 @@ class UnifiedProcessAlgorithm(
                         it.totalDurationNs += duration
                     }
                 }
-                transitions += Transition(event.type, selected.id, duration / 1_000_000L, false)
+                val durationMs = duration / 1_000_000L
+                transitions += Transition(event.type, selected.id, durationMs, false)
+                runCatching { workloadOutcomeRecorder(selected.id, false, durationMs) }
                 failure = "${selected.id} failed during $event: ${problem.message ?: problem.javaClass.simpleName}"
                 break
             }
@@ -258,6 +298,7 @@ class UnifiedProcessAlgorithm(
             val context = ProcessContext(
                 request = TurnRequest(input, null, null, false, {}),
                 processId = processIds.incrementAndGet(),
+                resources = runCatching(resourceSnapshotProvider).getOrNull(),
                 replyText = output
             )
             val organ = organs.filter { it.accepts(ProcessEvent(ProcessEvent.OUTCOME_OBSERVED), context) }
