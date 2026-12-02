@@ -15,7 +15,9 @@ class CloudModelRouter(
     /** Optional deterministic primary provider; remaining members are failover only. */
     private val preferredProviderId: String? = null,
     /** Receives unverified telemetry; never allowed to affect the current route. */
-    private val onOperationObserved: ((ModelOperationObservation) -> Unit)? = null
+    private val onOperationObserved: ((ModelOperationObservation) -> Unit)? = null,
+    /** Host clock seam keeps telemetry timestamps consistent with the turn runtime. */
+    private val nowMs: () -> Long = { 0L }
 ) {
 
     private val pool: List<CloudProvider> = providers.toList()
@@ -180,7 +182,8 @@ class CloudModelRouter(
                     latencyMs = elapsedMs,
                     inputTokens = usage?.inputTokens ?: 0,
                     outputTokens = usage?.outputTokens ?: 0,
-                    evidenceQuality = EvidenceQuality.UNVERIFIED
+                    evidenceQuality = EvidenceQuality.UNVERIFIED,
+                    timestampMs = nowMs()
                 )
             )
         }
