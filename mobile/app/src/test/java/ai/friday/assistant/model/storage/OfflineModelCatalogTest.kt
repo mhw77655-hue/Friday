@@ -8,12 +8,12 @@ import org.junit.Test
 class OfflineModelCatalogTest {
     @Test fun residentIsThePinnedQwen35ModelSupportedByTheSelectedEngine() {
         val model = OfflineModelCatalog.resident
-        assertEquals("qwen3.5-0.8b-abliterated", model.id)
-        assertEquals("OpceanAI/Qwen3.5-0.8B-abliterated-GGUF", model.repository)
-        assertEquals("8146c57", model.revision)
-        assertEquals("Qwen3.5-0.8B-abliterated-Q4_K_M.gguf", model.filename)
-        assertEquals(517L * 1024L * 1024L, model.expectedMinimumBytes)
-        assertEquals("35a35d9f6baf63ef70b272b30ea920010ac2d585c439d7176f0f830dea58c9b3", model.sha256)
+        assertEquals("qwen3-0.6b", model.id)
+        assertEquals("Qwen/Qwen3-0.6B-GGUF", model.repository)
+        assertEquals("8e42d41f70cb6c571f58c3f31bd9287b372d97cc", model.revision)
+        assertEquals("Qwen3-0.6B-Q4_K_M.gguf", model.filename)
+        assertEquals(360L * 1024L * 1024L, model.expectedMinimumBytes)
+        assertEquals("b0638f08417a2d3c8652760462eb5407c6e30173cf9608ad0820757a281eea0e", model.sha256)
         assertEquals("Apache-2.0", model.license)
         assertTrue(model.resident)
     }
@@ -49,7 +49,7 @@ class OfflineModelCatalogTest {
     }
 
     @Test fun modelIdsMatchOnlySupportedPathResolverAliases() {
-        val residentFile = "Qwen3.5-0.8B-abliterated-Q4_K_M.gguf"
+        val residentFile = "Qwen3-0.6B-Q4_K_M.gguf"
         val reasoningFile = "Qwen3.5-2B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf"
         assertEquals(residentFile, ModelPathResolver.modelFileName(OfflineModelCatalog.resident.id))
         assertEquals(residentFile, ModelPathResolver.modelFileName("resident"))
