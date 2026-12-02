@@ -452,3 +452,22 @@ The Android host adapter now persists a versioned continuity capsule under app-p
 - FridayEngine restores the capsule before binding to the current Android host and exposes a persistence seam for later host adapters and memory/task checkpoint integration.
 
 This establishes durable local continuity across Android process restarts. It does **not** yet transfer checkpoint bytes between different machines; cross-host migration still requires authenticated transport, destination validation and a two-phase handoff protocol.
+
+
+## 17. Fabricator durable artifact and capability-gap integration
+
+The Android builder now has a durable `FileFabricationArtifactStore` implementation:
+
+- Candidate bytes are SHA-256 content-addressed and persisted immutably under app-private storage.
+- Staging verifies bytes against the declared digest.
+- Promotion uses compare-and-swap against the incumbent version, so a concurrent update cannot be overwritten.
+- The measured verifier quality score is carried into the promoted pointer.
+- The previous verified pointer is retained for rollback.
+- Rollback only applies when the requested failed artifact is still current.
+- Artifact bytes are never executed by the store; a separately sandboxed runtime loader must validate and activate them.
+
+A `FabricatorCapabilityBridge` now connects the existing live `CapabilityGapDetector` to Fabricator. It does not regenerate an already callable capability, and a known-good genome with a missing executable is classified as recovery work rather than a new synthesis request. Only a genuine gap is passed to the fabrication engine.
+
+The new unit tests cover durable restore, compare-and-swap conflict, rollback, stale rollback rejection and capability-gap routing.
+
+This is now a durable artifact/promotion subsystem and a real gap-routing connection. It is not yet a production compiler backend, an Android runtime module loader, or unrestricted self-modification. Those require a separately isolated build worker and target-specific verification.
