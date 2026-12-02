@@ -16,6 +16,7 @@ import ai.friday.assistant.model.AndroidResourceSnapshot
 import ai.friday.assistant.model.ResourceSnapshot
 import ai.friday.assistant.symbiosis.NanoSymbioticController
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import java.util.Calendar
 
 /**
