@@ -4,8 +4,6 @@ import ai.friday.assistant.body.MemoryItem
 import ai.friday.assistant.body.MemoryStorePort
 import ai.friday.assistant.capability.CapabilityRegistry
 import ai.friday.assistant.cognitive.CognitiveEngine
-import ai.friday.assistant.env.ModelSource
-import ai.friday.assistant.env.ModelProviderType
 import ai.friday.assistant.failure.FailureSurface
 import ai.friday.assistant.latency.LatencyPipeline
 import ai.friday.assistant.memory.EmbeddingProvider
@@ -14,12 +12,14 @@ import ai.friday.assistant.memory.MemoryNode
 import ai.friday.assistant.memory.SignalProfile
 import ai.friday.assistant.memory.withSignals
 import ai.friday.assistant.model.ModelBackend
+import ai.friday.assistant.model.StrataModelBackend
+import ai.friday.assistant.cloud.FakeStrataServer
+import ai.friday.assistant.cloud.MutableStrataConnectionSource
+import ai.friday.assistant.cloud.StrataCloudProvider
+import ai.friday.assistant.cloud.StrataConnectionConfig
 import ai.friday.assistant.model.ModelHandle
-import ai.friday.assistant.model.OllamaModelBackend
 import ai.friday.assistant.model.OrganRole
 import ai.friday.assistant.model.ResourceSnapshot
-import ai.friday.assistant.model.adapters.OllamaAdapter
-import ai.friday.assistant.model.config.ProviderConfig
 import ai.friday.assistant.onefriday.JvmPlatformPorts
 import ai.friday.assistant.onefriday.JvmPlatformStores
 import ai.friday.assistant.onefriday.TurnPathAssembly
@@ -61,14 +61,14 @@ import java.util.concurrent.Executors
  * The HTTP layer uses [ServerSocket]/[Socket] only to drive tests. Friday's
  * Android app does not launch or depend on this server.
  *
- * The model backend is real [OllamaModelBackend] unless [backendOverride] is
- * supplied (tests inject the in-memory FakeModelBackend).
+ * The model backend is Strata-backed unless [backendOverride] is supplied
+ * (tests inject the in-memory FakeModelBackend). The default uses a loopback
+ * server implementing Strata's identity and chat-completions protocol.
  *
  */
 class JvmCompositionHarness(
     private val port: Int = 8081,
-    private val ollamaHost: String = "127.0.0.1:8080",
-    private val modelId: String = "friday-resident:latest",
+    private val modelId: String = "friday-model",
     private val backendOverride: ModelBackend? = null,
     // Each harness gets an isolated root so parallel test JVMs cannot overwrite
     // one another. Continuity/restart tests pass the same dataDir explicitly.
@@ -235,13 +235,16 @@ class JvmCompositionHarness(
     private val embeddingProvider: EmbeddingProvider = DeterministicEmbedding(dimension = 256)
     val graphStore: MemoryGraphStore = graphStoreOverride ?: InMemoryGraph()
     val registry: CapabilityRegistry = CapabilityRegistry()
-    private val ollamaAdapter = OllamaAdapter(null).apply {
-        configure(
-            ModelSource.Local(ollamaHost),
-            ProviderConfig(modelId = modelId)
-        )
+    private val fakeStrataServer: FakeStrataServer? =
+        if (backendOverride == null) FakeStrataServer(modelName = modelId) else null
+    private val strataSource = MutableStrataConnectionSource().apply {
+        fakeStrataServer?.let {
+            config = StrataConnectionConfig(it.endpoint, modelId, "jvm-test-api-key")
+        }
     }
-    val resolvedBackend: ModelBackend = backendOverride ?: OllamaModelBackend(ollamaAdapter)
+    val resolvedBackend: ModelBackend = backendOverride ?: StrataModelBackend(
+        StrataCloudProvider(strataSource)
+    )
     /** The one turn path. */
     private val assembly: TurnPathAssembly = TurnPathAssembly.assemble(
         JvmPlatformPorts(
@@ -316,12 +319,8 @@ class JvmCompositionHarness(
 
     fun useRealProvider() {
         if (backendOverride != null) return
-        runBlocking {
-            modelManager.switchProvider(
-                ModelProviderType.OLLAMA,
-                ModelSource.Local(ollamaHost),
-                ProviderConfig(modelId = modelId)
-            )
+        check(strataSource.read() != null) {
+            "The Strata loopback host must be configured before the harness starts."
         }
     }
 
@@ -381,6 +380,7 @@ class JvmCompositionHarness(
         acceptThread = null
         workers = null
         serverSocket = null
+        fakeStrataServer?.close()
     }
 
     fun isRunning(): Boolean = serverSocket?.isClosed?.not() == true
@@ -564,15 +564,13 @@ status.textContent='Connected to FRIDAY JVM test harness'}
         fun main(args: Array<String>) {
             val port = args.firstOrNull { it.startsWith("--port=") }
                 ?.substringAfter("=")?.toIntOrNull() ?: 8081
-            val host = args.firstOrNull { it.startsWith("--ollama=") }
-                ?.substringAfter("=") ?: "127.0.0.1:8080"
             val model = args.firstOrNull { it.startsWith("--model=") }
-                ?.substringAfter("=") ?: "friday-resident:latest"
+                ?.substringAfter("=") ?: "friday-model"
 
             println("FRIDAY JVM test harness Server starting on port $port...")
-            println("Ollama backend: $host (model: $model)")
+            println("Inference backend: Strata protocol loopback host (model: $model)")
 
-            val server = JvmCompositionHarness(port = port, ollamaHost = host, modelId = model)
+            val server = JvmCompositionHarness(port = port, modelId = model)
             server.useRealProvider()
             val handle = server.bootstrap()
             println("Resident organ loaded: ${handle.modelId}")
