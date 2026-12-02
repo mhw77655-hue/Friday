@@ -330,7 +330,8 @@ class TurnPathAssembly private constructor(
                 providers = cloudProviders,
                 preferredProviderId = cloudProviders.firstOrNull()?.id,
                 onOperationObserved = ports::recordModelOperation,
-                nowMs = { ports.nowMs() }
+                nowMs = { ports.nowMs() },
+                operationalMemory = ports.modelOperationalMemory()
             )
             // The router remains available to machine-side research/build consumers.
             // It is intentionally NOT adapted into the human conversation ModelManager.
