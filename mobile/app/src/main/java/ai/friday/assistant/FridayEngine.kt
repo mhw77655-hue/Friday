@@ -116,9 +116,6 @@ object FridayEngine {
     /** Durable immutable Fabricator artifacts; never executes candidate bytes. */
     @Volatile var fabricatorArtifactStore: ai.friday.assistant.builder.FileFabricationArtifactStore? = null
         private set
-    @Volatile var ollamaModelBackend: ai.friday.assistant.model.OllamaModelBackend? = null
-        private set
-        private set
     @Volatile var runtimeBinder: RuntimeBinder? = null
         private set
     @Volatile var sessionManager: ai.friday.assistant.session.SessionManager? = null
