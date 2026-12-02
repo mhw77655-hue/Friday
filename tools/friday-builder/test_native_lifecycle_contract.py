@@ -12,7 +12,7 @@ GRADLE = ROOT / "mobile/app/build.gradle.kts"
 
 
 class NativeLifecycleContractTests(unittest.TestCase):
-    """Friday's production inference is remote-hosted; handset llama runtimes are forbidden."""
+    """Human runtime is offline-only; Strata is a separate machine-side resource."""
 
     def test_legacy_native_inference_sources_are_absent(self):
         for name in ("local_inference_engine.cpp", "llama_jni.cpp", "llama_jni.h"):
