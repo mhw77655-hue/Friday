@@ -116,11 +116,9 @@ class StrataCloudProvider(
         return runCatching {
             val uri = URI(value.trim().trimEnd('/'))
             val host = uri.host?.lowercase() ?: return@runCatching null
-            val private172 = host.startsWith("172.") &&
-                host.split(".").getOrNull(1)?.toIntOrNull()?.let { it in 16..31 } == true
-            val localOrPrivate = host == "localhost" || host == "127.0.0.1" ||
-                host.startsWith("10.") || host.startsWith("192.168.") ||
-                host.endsWith(".local") || private172
+            // Android's network security config permits cleartext only for loopback.
+            // Public/cloud and LAN hosts must use TLS rather than widening cleartext access.
+            val localOrPrivate = host == "localhost" || host == "127.0.0.1"
             if (uri.scheme != "https" && !(uri.scheme == "http" && localOrPrivate)) return@runCatching null
             if (uri.userInfo != null || uri.query != null || uri.fragment != null) return@runCatching null
             val base = uri.toString()
