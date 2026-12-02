@@ -448,7 +448,7 @@ class LatencyPipeline(
             val engine = cognitiveEngine
             val algorithm = processAlgorithm
             if (algorithm != null) {
-                kotlinx.coroutines.runBlocking {
+                val processResult = kotlinx.coroutines.runBlocking {
                     algorithm.processTurn(
                         ai.friday.assistant.process.UnifiedProcessAlgorithm.TurnRequest(
                             text = text,
@@ -458,6 +458,39 @@ class LatencyPipeline(
                             sendBlock = bridgeSend
                         )
                     )
+                }
+                // Nano may select the local cognitive organ under critical
+                // memory/thermal pressure. In that case UPA returns a local
+                // expression instead of waking the neural model. Settle that
+                // reply now; never leave a phantom pending model request.
+                val localReply = processResult.replyText?.takeIf { it.isNotBlank() }
+                if (localReply != null) {
+                    synchronized(pendingLock) {
+                        pending.remove(id)
+                        pendingInputs.remove(id)
+                    }
+                    ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
+                        id, ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.LOCAL_FALLBACK_SELECTED,
+                        ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Route.MODEL_FREE
+                    )
+                    appendTurn(Turn(fromFriday = true, text = localReply, verified = false))
+                    logTurn(true, localReply)
+                    reactorFirstSegment()
+                    _phase.value = LatencyLayer.Phase.REPLYING
+                    ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
+                        id, ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.SPEECH_HANDOFF,
+                        ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Route.MODEL_FREE,
+                        ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.STARTED
+                    )
+                    fullSpeak(localReply)
+                    ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
+                        id, ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.TURN_SETTLED,
+                        ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Route.MODEL_FREE,
+                        ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.SUCCEEDED
+                    )
+                    _phase.value = LatencyLayer.Phase.IDLE
+                    reactorUtteranceDone()
+                    return@dispatch
                 }
             } else if (engine != null) {
                 kotlinx.coroutines.runBlocking {
