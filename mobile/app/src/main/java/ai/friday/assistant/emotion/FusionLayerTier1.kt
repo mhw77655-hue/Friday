@@ -46,6 +46,18 @@ class FusionLayerTier1 {
         Signal("thank", "pleasant", 1.0, "positive-affect"),
         Signal("nice", "pleasant", 0.8, "positive-affect"),
         Signal("perfect", "pleasant", 1.2, "positive-affect"),
+        // Egyptian Arabic and Modern Standard Arabic affect cues.
+        Signal("مبسوط", "pleasant", 1.4, "positive-affect"),
+        Signal("مبسوطة", "pleasant", 1.4, "positive-affect"),
+        Signal("فرحان", "pleasant", 1.4, "positive-affect"),
+        Signal("فرحانة", "pleasant", 1.4, "positive-affect"),
+        Signal("سعيد", "pleasant", 1.2, "positive-affect"),
+        Signal("سعيدة", "pleasant", 1.2, "positive-affect"),
+        Signal("بحب", "pleasant", 1.2, "positive-affect"),
+        Signal("شكرا", "pleasant", 0.9, "gratitude"),
+        Signal("متشكر", "pleasant", 1.0, "gratitude"),
+        Signal("ممتن", "pleasant", 1.0, "gratitude"),
+        Signal("ممتنة", "pleasant", 1.0, "gratitude"),
         // Frustration / irritation words
         Signal("frustrat", "frustrated", 1.6, "frustration"),
         Signal("annoy", "frustrated", 1.4, "frustration"),
@@ -58,6 +70,19 @@ class FusionLayerTier1 {
         Signal("failing", "frustrated", 1.3, "frustration"),
         Signal("not working", "frustrated", 1.6, "frustration"),
         Signal("stupid", "frustrated", 1.5, "frustration"),
+        Signal("متضايق", "frustrated", 1.5, "frustration"),
+        Signal("متضايقة", "frustrated", 1.5, "frustration"),
+        Signal("مخنوق", "frustrated", 1.5, "frustration"),
+        Signal("مخنوقة", "frustrated", 1.5, "frustration"),
+        Signal("زهقت", "frustrated", 1.5, "frustration"),
+        Signal("زهقان", "frustrated", 1.4, "frustration"),
+        Signal("زهقانة", "frustrated", 1.4, "frustration"),
+        Signal("مستفز", "frustrated", 1.4, "frustration"),
+        Signal("مستفزة", "frustrated", 1.4, "frustration"),
+        Signal("غضبان", "frustrated", 1.5, "frustration"),
+        Signal("غضبانة", "frustrated", 1.5, "frustration"),
+        Signal("مش شغال", "frustrated", 1.6, "frustration"),
+        Signal("مش شغالة", "frustrated", 1.6, "frustration"),
         // Anxiety / worry words
         Signal("worried", "anxious", 1.5, "anxiety"),
         Signal("scared", "anxious", 1.5, "anxiety"),
@@ -67,6 +92,16 @@ class FusionLayerTier1 {
         Signal("panic", "anxious", 1.6, "anxiety"),
         Signal("afraid", "anxious", 1.4, "anxiety"),
         Signal("terrified", "anxious", 1.6, "anxiety"),
+        Signal("قلقان", "anxious", 1.5, "anxiety"),
+        Signal("قلقانة", "anxious", 1.5, "anxiety"),
+        Signal("خايف", "anxious", 1.5, "anxiety"),
+        Signal("خايفة", "anxious", 1.5, "anxiety"),
+        Signal("متوتر", "anxious", 1.4, "anxiety"),
+        Signal("متوترة", "anxious", 1.4, "anxiety"),
+        Signal("مضغوط", "anxious", 1.4, "anxiety"),
+        Signal("مضغوطة", "anxious", 1.4, "anxiety"),
+        Signal("مرعوب", "anxious", 1.6, "anxiety"),
+        Signal("مرعوبة", "anxious", 1.6, "anxiety"),
         // Curiosity / information-seeking words
         Signal("how does", "curious", 1.1, "curiosity"),
         Signal("how do", "curious", 1.1, "curiosity"),
@@ -77,6 +112,11 @@ class FusionLayerTier1 {
         Signal("explain", "curious", 1.1, "curiosity"),
         Signal("curious", "curious", 1.2, "curiosity"),
         Signal("wondering", "curious", 1.1, "curiosity"),
+        Signal("ازاي", "curious", 1.0, "curiosity"),
+        Signal("إزاي", "curious", 1.0, "curiosity"),
+        Signal("ليه", "curious", 1.0, "curiosity"),
+        Signal("اشرح", "curious", 1.1, "curiosity"),
+        Signal("وضح", "curious", 1.0, "curiosity"),
         // Urgency / demand words
         Signal("now", "urgent", 1.2, "urgency"),
         Signal("immediately", "urgent", 1.5, "urgency"),
@@ -84,6 +124,12 @@ class FusionLayerTier1 {
         Signal("urgent", "urgent", 1.5, "urgency"),
         Signal("quickly", "urgent", 1.1, "urgency"),
         Signal("hurry", "urgent", 1.3, "urgency"),
+        Signal("دلوقتي", "urgent", 1.2, "urgency"),
+        Signal("حالاً", "urgent", 1.5, "urgency"),
+        Signal("فورا", "urgent", 1.5, "urgency"),
+        Signal("بسرعة", "urgent", 1.2, "urgency"),
+        Signal("مستعجل", "urgent", 1.2, "urgency"),
+        Signal("مستعجلة", "urgent", 1.2, "urgency"),
         Signal("right now", "urgent", 1.5, "urgency"),
         // Politeness markers
         Signal("please", "polite", 1.1, "politeness"),
@@ -91,24 +137,36 @@ class FusionLayerTier1 {
         Signal("can you", "polite", 0.9, "politeness"),
         Signal("would you", "polite", 1.0, "politeness"),
         Signal("may i ask", "polite", 1.1, "politeness"),
+        Signal("لو سمحت", "polite", 1.1, "politeness"),
+        Signal("بعد اذنك", "polite", 1.0, "politeness"),
+        Signal("من فضلك", "polite", 1.1, "politeness"),
+        Signal("ممكن", "polite", 0.7, "politeness"),
         // Certainty / confidence markers (agency)
         Signal("definitely", "confident", 1.3, "certainty"),
         Signal("must", "confident", 1.1, "certainty"),
         Signal("absolutely", "confident", 1.3, "certainty"),
         Signal("i know", "confident", 1.1, "certainty"),
+        Signal("أكيد", "confident", 1.2, "certainty"),
+        Signal("بالتأكيد", "confident", 1.2, "certainty"),
+        Signal("طبعاً", "confident", 1.0, "certainty"),
         // Uncertainty markers (discount confidence)
         Signal("maybe", "neutral", 0.0, "uncertainty"),
         Signal("perhaps", "neutral", 0.0, "uncertainty"),
         Signal("not sure", "neutral", 0.0, "uncertainty"),
         Signal("unsure", "neutral", 0.0, "uncertainty"),
-        Signal("might", "neutral", 0.0, "uncertainty")
+        Signal("might", "neutral", 0.0, "uncertainty"),
+        Signal("يمكن", "neutral", 0.0, "uncertainty"),
+        Signal("مش متأكد", "neutral", 0.0, "uncertainty"),
+        Signal("مش متأكدة", "neutral", 0.0, "uncertainty"),
+        Signal("مش عارف", "neutral", 0.0, "uncertainty"),
+        Signal("مش عارفة", "neutral", 0.0, "uncertainty")
     )
 
     /** Assertive words that also push valence/directness (subset of [signals]). */
-    private val assuranceTokens = listOf("definitely", "absolutely")
+    private val assuranceTokens = listOf("definitely", "absolutely", "أكيد", "بالتأكيد", "طبعاً")
 
     /** Emphasis cues handled outside the lexicon: exclamations + intensifiers. */
-    private val intensifierTokens = listOf("really", "very", "truly", "lowkey", "so ").map { " $it" }
+    private val intensifierTokens = listOf("really", "very", "truly", "lowkey", "so ", "جدا", "جداً", "أوي", "قوي").map { " $it" }
 
     /**
      * Read one turn's text into a confidence-weighted [EmotionHypothesis].
@@ -226,7 +284,7 @@ class FusionLayerTier1 {
     }
 
     private fun isNegated(lower: String, token: String): Boolean {
-        val negationPrefixes = listOf("not ", "no ", "never ", "don't ", "doesn't ", "didn't ")
+        val negationPrefixes = listOf("not ", "no ", "never ", "don't ", "doesn't ", "didn't ", "مش ", "ما ", "مفيش ", "ولا ")
         return negationPrefixes.any { lower.contains("$it$token") } || lower.contains("n't $token")
     }
 
@@ -243,8 +301,8 @@ class FusionLayerTier1 {
 
     private fun trendOf(lower: String, confidence: Double): String {
         if (confidence <= 0.0) return "steady"
-        val escalating = listOf("keeps", " still ", "again", "every time", "more and more", "always")
-        val resolving = listOf("finally", "at last", "resolved", "fixed", "better now", "got it working", "done")
+        val escalating = listOf("keeps", " still ", "again", "every time", "more and more", "always", "لسه", "تاني", "كل مرة", "دايماً")
+        val resolving = listOf("finally", "at last", "resolved", "fixed", "better now", "got it working", "done", "اتحلت", "اتصلحت", "أخيراً", "بقت أحسن")
         if (escalating.any { lower.contains(it) }) return "escalating"
         if (resolving.any { lower.contains(it) }) return "resolving"
         return "steady"
