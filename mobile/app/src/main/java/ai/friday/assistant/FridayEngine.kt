@@ -112,9 +112,9 @@ object FridayEngine {
     /** Durable immutable Fabricator artifacts; never executes candidate bytes. */
     @Volatile var fabricatorArtifactStore: ai.friday.assistant.builder.FileFabricationArtifactStore? = null
         private set
-    @Volatile var ollamaModelBackend: ai.friday.assistant.model.OllamaModelBackend? = null
+    @Volatile var strataModelBackend: ai.friday.assistant.model.StrataModelBackend? = null
         private set
-    @Volatile var offlineModelBackend: ai.friday.assistant.model.ProcessIsolatedModelBackend? = null
+    @Volatile var modelBackend: ai.friday.assistant.model.ModelBackend? = null
         private set
     @Volatile var runtimeBinder: RuntimeBinder? = null
         private set
@@ -317,9 +317,11 @@ object FridayEngine {
             failureSurface = failureSurface,
             dispatcher = Dispatchers.Main
         )
-        // The app process never loads llama.cpp JNI. It proxies model lifecycle
-        // to :inference, which owns the native runtime and its own NAE governor.
-        val offlineModelBackend = ai.friday.assistant.model.ProcessIsolatedModelBackend(appContext)
+        // Strata executes large-model inference on the selected cloud/Linux host.
+        // Friday's identity, memory and cognitive core remain anchored here.
+        val strataConnection = ai.friday.assistant.cloud.StrataConnectionStore(appContext)
+        val strataProvider = ai.friday.assistant.cloud.StrataCloudProvider(strataConnection)
+        val strataModelBackend = ai.friday.assistant.model.StrataModelBackend(strataProvider)
         // ADAPTER-MANIFEST: the real adapter manifest, constructed here — before
         // the ModelManager — so the ONE model-loading path carries the load gate
         // from its first load. JSON Lines under filesDir/memory/adapters.jsonl.
@@ -333,7 +335,8 @@ object FridayEngine {
         // composition root builds it (with the ONE ResourceGovernor reading this
         // phone's live resource state) once the stores it needs exist; building a
         // second one here is exactly the duplication this story removes.
-        FridayEngine.offlineModelBackend = offlineModelBackend
+        FridayEngine.strataModelBackend = strataModelBackend
+        FridayEngine.modelBackend = strataModelBackend
         FridayEngine.adapterManifest = adapterManifest
 
         val sessionManager = ai.friday.assistant.session.SessionManager(appContext, fileStorage, scope)
@@ -487,7 +490,7 @@ object FridayEngine {
                     scope = scope,
                     memoryStore = memoryStore,
                     failureSurface = failureSurface,
-                    modelBackend = offlineModelBackend,
+                    modelBackend = strataModelBackend,
                     clock = clock,
                     turnTraceStore = turnTraceStore,
                     threadTracker = threadTracker,
@@ -1232,8 +1235,6 @@ object FridayEngine {
         )
     }
 
-    private const val OLLAMA_LOCAL_PATH_8080 = "127.0.0.1:8080"
-    private const val OLLAMA_RESIDENT_MODEL = "friday-resident:latest"
 }
 
 /**

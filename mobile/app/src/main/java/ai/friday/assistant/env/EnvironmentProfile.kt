@@ -5,7 +5,8 @@ import org.json.JSONObject
 /**
  * Complete definition of an execution environment for Friday.
  * An environment controls: which model backend, what memory/tools/sync/offline policies apply.
- * The shared Friday identity (HumanCore) persists across environment switches.
+ * Friday's persistent identity and memory remain independent of environment switches; the
+ * retired HumanCore facade is not part of the production turn path.
  *
  * Note: JSON serialization is manual (kotlinx-serialization is not in the build).
  */
@@ -102,12 +103,12 @@ data class EnvironmentProfile(
 
         /** The 9 built-in environment profiles */
         val BUILT_IN_PROFILES: List<EnvironmentProfile> = listOf(
-            // 1. Local on-device: full local llama.cpp, full access
+            // 1. Strata cloud inference with full Friday identity and tool authority
             EnvironmentProfile(
                 id = "local-on-device",
-                label = "Local On-Device",
-                provider = ModelProviderType.LLAMA_CPP,
-                modelSource = ModelSource.Local(path = "127.0.0.1:8080"),
+                label = "Strata Cloud",
+                provider = ModelProviderType.CLOUD,
+                modelSource = ModelSource.Remote(host = "strata-settings"),
                 memoryPolicy = MemoryPolicy.FULL,
                 permissionPolicy = PermissionPolicy.FULL,
                 toolsAvailable = ToolCapability.ALL,
@@ -203,8 +204,8 @@ data class EnvironmentProfile(
             EnvironmentProfile(
                 id = "research",
                 label = "Research",
-                provider = ModelProviderType.LLAMA_CPP,
-                modelSource = ModelSource.Local(path = "127.0.0.1:8080"),
+                provider = ModelProviderType.CLOUD,
+                modelSource = ModelSource.Remote(host = "strata-settings"),
                 memoryPolicy = MemoryPolicy.FULL,
                 permissionPolicy = PermissionPolicy.FULL,
                 toolsAvailable = ToolCapability.ALL,
@@ -219,8 +220,8 @@ data class EnvironmentProfile(
             EnvironmentProfile(
                 id = "builder",
                 label = "Builder",
-                provider = ModelProviderType.LLAMA_CPP,
-                modelSource = ModelSource.Local(path = "127.0.0.1:8080"),
+                provider = ModelProviderType.CLOUD,
+                modelSource = ModelSource.Remote(host = "strata-settings"),
                 memoryPolicy = MemoryPolicy.FULL,
                 permissionPolicy = PermissionPolicy.FULL,
                 toolsAvailable = ToolCapability.ALL,
@@ -269,8 +270,10 @@ data class EnvironmentProfile(
 
 /** Which model provider backs this environment */
 enum class ModelProviderType {
-    LLAMA_CPP,      // llama.cpp / llama-server
-    OLLAMA,         // Ollama
+    /** Legacy serialized value. No handset inference adapter is registered. */
+    LLAMA_CPP,
+    /** Legacy serialized value. No handset inference adapter is registered. */
+    OLLAMA,
     REMOTE_FRIDAY,  // Another Friday host (OS Portal)
     CLOUD,          // Cloud provider (stub for future)
     HEURISTIC,      // Local heuristic fallback (no model)
@@ -279,7 +282,7 @@ enum class ModelProviderType {
 
 /** Where the model lives */
 sealed interface ModelSource {
-    data class Local(val path: String) : ModelSource  // e.g. "llama-server:8080" or file path
+    data class Local(val path: String) : ModelSource  // retained for legacy serialized profiles; not an active model route
     data class Remote(val host: String) : ModelSource // hostname:port or "auto-discover"
     object None : ModelSource
 }

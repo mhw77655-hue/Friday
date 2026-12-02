@@ -11,7 +11,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -34,8 +33,6 @@ class ModelManagerTest {
         val types = m.availableProviders.value.map { it.providerType }
         assertEquals(
             listOf(
-                ModelProviderType.LLAMA_CPP,
-                ModelProviderType.OLLAMA,
                 ModelProviderType.REMOTE_FRIDAY,
                 ModelProviderType.HEURISTIC
             ),
@@ -79,18 +76,14 @@ class ModelManagerTest {
     }
 
     @Test
-    fun `configuring llama-cpp stores the config without switching`() = runBlocking {
+    fun `legacy on-device inference provider cannot be configured`() = runBlocking {
         val m = manager()
-        val cfg = ProviderConfig(modelId = "llama3.1-8b", authToken = "tok")
+        val cfg = ProviderConfig(modelId = "unsupported", authToken = "unused")
         val result = m.configureProvider(ModelProviderType.LLAMA_CPP, cfg)
-        assertTrue("configure should succeed", result.isSuccess)
-        // Active provider is untouched by a plain configure.
+        assertTrue("unselected handset inference must be rejected", result.isFailure)
         assertEquals(ModelProviderType.HEURISTIC, m.activeProvider.value.providerType)
-        // The configured adapter now reports its model config back.
-        val llama = m.availableProviders.value.first { it.providerType == ModelProviderType.LLAMA_CPP }
-        assertNotNull(llama.config)
-        assertEquals("llama3.1-8b", llama.config?.modelId)
-        assertEquals("tok", llama.config?.authToken)
+        assertTrue(m.availableProviders.value.none { it.providerType == ModelProviderType.LLAMA_CPP })
+        assertTrue(m.availableProviders.value.none { it.providerType == ModelProviderType.OLLAMA })
     }
 
     @Test
@@ -113,10 +106,10 @@ class ModelManagerTest {
         // The sweep is async on the manager scope; give it a moment to settle.
         // CLOUD is deliberately absent until a real CloudProviderAdapter exists.
         val deadline = System.currentTimeMillis() + 5000
-        while (m.providerHealths.value.size < 5 && System.currentTimeMillis() < deadline) {
+        while (m.providerHealths.value.size < 3 && System.currentTimeMillis() < deadline) {
             kotlinx.coroutines.delay(20)
         }
-        assertEquals(5, m.providerHealths.value.size)
+        assertEquals(3, m.providerHealths.value.size)
         assertTrue("cloud must not inherit heuristic health", !m.providerHealths.value.containsKey(ModelProviderType.CLOUD))
         // The heuristic entry reports healthy.
         assertTrue(m.providerHealths.value.getValue(ModelProviderType.HEURISTIC).isHealthy)
