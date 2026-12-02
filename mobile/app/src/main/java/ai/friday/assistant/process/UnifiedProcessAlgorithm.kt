@@ -213,7 +213,8 @@ class UnifiedProcessAlgorithm(
     /**
      * Execute one event-driven process. Each event is routed to the currently
      * best-scoring compatible organ; that organ determines the next event(s).
-     * The transition bound and event-cycle guard prevent runaway self-scheduling.
+     * Repeated event types are valid (e.g. iterative reasoning); the hard transition
+     * budget is the cycle/runaway-work guard.
      */
     suspend fun processTurn(request: TurnRequest): Result {
         require(request.text.isNotBlank()) { "A process turn requires non-blank input." }
@@ -222,15 +223,10 @@ class UnifiedProcessAlgorithm(
         val queue = ArrayDeque<ProcessEvent>().apply { add(ProcessEvent(ProcessEvent.USER_INPUT)) }
         val transitions = mutableListOf<Transition>()
         val unhandled = mutableListOf<String>()
-        val visited = mutableSetOf<String>()
         var failure: String? = null
 
         while (queue.isNotEmpty() && transitions.size < maxTransitions) {
             val event = queue.removeFirst()
-            if (!visited.add(event.type)) {
-                failure = "Process event cycle detected at ${event.type}."
-                break
-            }
             val candidates = organs.filter { it.accepts(event, context) }
             val selected = candidates.maxWithOrNull(
                 compareBy<Organ> { organ ->
