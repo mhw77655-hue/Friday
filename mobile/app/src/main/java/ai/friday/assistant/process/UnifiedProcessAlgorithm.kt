@@ -204,7 +204,7 @@ class UnifiedProcessAlgorithm(
                 organ.priority + organ.suitability(event, context) + reliability - latencyPenalty
             }
             if (selected == null) {
-                unhandled += event
+                unhandled += event.type
                 continue
             }
 
