@@ -94,7 +94,7 @@ data class LearnedPerformance(
 ) {
     /** Beta(1,1) prior prevents one lucky sample from creating false certainty. */
     val successProbability: Double
-        get() = (successes + 1.0) / (attempts + 2.0)
+        get() = (successes + 1.0) / (verifiedAttempts + 2.0)
 
     val evidenceConfidence: Double
         get() = min(1.0, verifiedAttempts / 12.0)
@@ -147,11 +147,15 @@ class ModelOperationalMemory(
     ) {
         fun observe(item: ModelOperationObservation, alpha: Double, verified: Boolean) {
             attempts++
-            if (item.success) successes++
-            quality = if (attempts == 1L) item.quality else alpha * item.quality + (1 - alpha) * quality
+            // Latency and cost are observable even when answer quality is not.
+            // Quality and success probability must use verified outcomes only.
             latency = if (attempts == 1L) item.latencyMs.toDouble() else alpha * item.latencyMs + (1 - alpha) * latency
             cost = if (attempts == 1L) item.estimatedCost else alpha * item.estimatedCost + (1 - alpha) * cost
-            if (verified) this.verified++
+            if (verified) {
+                if (item.success) successes++
+                quality = if (this.verified == 0L) item.quality else alpha * item.quality + (1 - alpha) * quality
+                this.verified++
+            }
             lastObserved = max(lastObserved, item.timestampMs)
         }
         fun freeze() = LearnedPerformance(attempts, successes, quality, latency, cost, verified, lastObserved)
