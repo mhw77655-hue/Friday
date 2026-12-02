@@ -12,6 +12,11 @@ on:
         required: false
         type: boolean
         default: false
+      version_name:
+        description: Android versionName for an owner-triggered release
+        required: false
+        type: string
+        default: "1.0.940"
 
 permissions: {}
 
@@ -238,10 +243,19 @@ jobs:
           FRIDAY_RELEASE_KEY_ALIAS: ${{ secrets.FRIDAY_RELEASE_KEY_ALIAS }}
           FRIDAY_RELEASE_KEY_PASSWORD: ${{ secrets.FRIDAY_RELEASE_KEY_PASSWORD }}
           FRIDAY_SOURCE_REVISION: ${{ env.TARGET_SHA }}
+          REQUESTED_VERSION_NAME: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.version_name || '' }}
         run: |
           set -euo pipefail
           VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))
-          VERSION_NAME="1.0.$GITHUB_RUN_NUMBER"
+          if [[ -n "${REQUESTED_VERSION_NAME:-}" ]]; then
+            VERSION_NAME="$REQUESTED_VERSION_NAME"
+          else
+            VERSION_NAME="1.0.$GITHUB_RUN_NUMBER"
+          fi
+          if [[ ! "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Invalid Friday versionName: $VERSION_NAME"
+            exit 1
+          fi
           echo "FRIDAY_VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
           echo "FRIDAY_VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
           ./gradlew :mobile:app:assembleRelease \
