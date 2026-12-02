@@ -54,14 +54,13 @@ interface ModelBackend {
  * what cannot happen yet and why.
  */
 const val MODEL_SERVER_UNREACHABLE_REPLY: String =
-    "My offline model server is unreachable or the resident model is not installed. I am still here; " +
-        "install the resident model in Friday's Model Manager and I can retry."
+    "Friday's configured Strata inference host is unavailable or not configured. I am still here; " +
+        "conversation continuity and local capabilities remain available while the host is reconnected."
 
 /**
- * Configuration for a model load. [modelPath] is the on-device model file the
- * real backend will load; the adapter-backed backend consumes [providerType]
- * to route to the pre-existing provider adapters. A single-model backend can
- * leave [providerType] null.
+ * Configuration for a model lifecycle request. The selected remote runtime may
+ * resolve the model ID from its secured host configuration; the Android handle
+ * itself does not imply that any model weights were loaded on-device.
  */
 data class ModelBackendConfig(
     val modelId: String,
