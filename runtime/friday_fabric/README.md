@@ -79,13 +79,17 @@ reference implementation, not the production performance target.
 ### Persistent CUDA expert residency
 
 The CUDA adapter now retains frequently used expert weight and scale tensors in
-a bounded device-memory LRU cache. The default cache budget is 65% of the free
-VRAM observed at initialization (capped at 90% by validation); callers may set
-an explicit byte ceiling. Cache keys include encoding, tensor dimensions,
-weight bytes and scale bytes. Activations use pinned host staging and a reusable
-non-blocking CUDA stream. Temporary input/output allocations are released after
-each synchronized call; expert tensors remain resident until LRU eviction or
-explicit adapter shutdown.
+a bounded device-memory LRU cache. The default cache budget is 65% of currently
+available VRAM, refreshed before each expert admission (capped at 90% by
+validation); callers may set an explicit byte ceiling. Refreshing adds Friday's
+own resident expert bytes back to the driver's free-memory reading before
+computing the budget, so the cache does not shrink itself recursively. External
+GPU pressure reduces the budget and evicts least-recently-used experts; when
+pressure clears, the budget can grow again. Cache keys include encoding, tensor
+dimensions, weight bytes and scale bytes. Activations use pinned host staging
+and a reusable non-blocking CUDA stream. Temporary input/output allocations are
+released after each synchronized call; expert tensors remain resident until
+LRU eviction or explicit adapter shutdown.
 
 This reduces repeated expert uploads, but it is not yet a fully overlapped
 multi-layer pipeline: each GEMV currently synchronizes before returning, and

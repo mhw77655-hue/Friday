@@ -21,12 +21,20 @@ class FakeCudaLibrary:
     def __init__(self):
         self.buffers = []
         self.freed_devices = 0
+        self.free_bytes = 1024
+        self.total_bytes = 2048
+        self.friday_cuda_memory_info = FakeFunction(self._memory_info)
         self.friday_cuda_stream_sync = FakeFunction(lambda stream: 0)
         self.friday_cuda_pinned_alloc = FakeFunction(self._alloc)
         self.friday_cuda_device_alloc = FakeFunction(self._alloc)
         self.friday_cuda_pinned_free = FakeFunction(lambda pointer: 0)
         self.friday_cuda_device_free = FakeFunction(self._free_device)
         self.friday_cuda_copy_h2d_async = FakeFunction(self._copy)
+
+    def _memory_info(self, device, free_output, total_output):
+        free_output._obj.value = self.free_bytes
+        total_output._obj.value = self.total_bytes
+        return 0
 
     def _alloc(self, size, output):
         buffer = ctypes.create_string_buffer(size)
@@ -48,6 +56,10 @@ def adapter_with_fake_cuda(capacity):
     adapter.lib = FakeCudaLibrary()
     adapter.device = 0
     adapter.cache_capacity_bytes = capacity
+    adapter.cache_fraction = 1.0
+    adapter.max_cache_bytes = capacity
+    adapter.free_bytes = ctypes.c_size_t(1024)
+    adapter.total_bytes = ctypes.c_size_t(2048)
     adapter._cache = OrderedDict()
     adapter._cache_bytes = 0
     adapter._lock = threading.RLock()
@@ -76,6 +88,32 @@ class FridayCudaExpertCacheTest(unittest.TestCase):
         self.assertEqual(adapter.resident_expert_count, 1)
         self.assertLessEqual(adapter.resident_expert_bytes, 24)
         self.assertEqual(adapter.lib.freed_devices, 2)
+
+    def test_live_vram_pressure_shrinks_cache_and_recovers_when_memory_returns(self):
+        adapter = adapter_with_fake_cuda(128)
+        adapter.cache_fraction = 0.5
+        adapter.max_cache_bytes = 128
+
+        first = adapter._expert_device_buffers(b"expert-a", bytes(8), 2, 4, False)
+        self.assertFalse(first[2])
+        self.assertEqual(adapter.resident_expert_count, 1)
+        self.assertEqual(adapter.resident_expert_bytes, 16)
+
+        # Another process consumes nearly all free VRAM. The next admission
+        # must evict Friday's stale residency instead of trusting startup budget.
+        adapter.lib.free_bytes = 0
+        pressured = adapter._expert_device_buffers(b"expert-b", bytes(8), 2, 4, False)
+        self.assertTrue(pressured[2])
+        self.assertEqual(adapter.cache_capacity_bytes, 8)
+        self.assertEqual(adapter.resident_expert_count, 0)
+        self.assertEqual(adapter.lib.freed_devices, 2)
+
+        # When external pressure clears, the bounded cache can grow again.
+        adapter.lib.free_bytes = 1024
+        recovered = adapter._expert_device_buffers(b"expert-c", bytes(8), 2, 4, False)
+        self.assertFalse(recovered[2])
+        self.assertEqual(adapter.cache_capacity_bytes, 128)
+        self.assertEqual(adapter.resident_expert_count, 1)
 
     def test_oversized_expert_is_temporary_not_cached(self):
         adapter = adapter_with_fake_cuda(4)
