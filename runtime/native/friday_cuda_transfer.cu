@@ -1,4 +1,5 @@
 #include <cuda_runtime.h>
+#include <math_constants.h>
 #include <cstddef>
 #include <cstdint>
 
@@ -28,19 +29,26 @@ __global__ void ternary2_gemv_kernel(const std::uint8_t* packed, const float* sc
     if (row >= rows) return;
     const std::size_t row_bytes = (columns + 3U) / 4U;
     __shared__ float partial[256];
+    __shared__ int invalid_flags[256];
     float sum = 0.0F;
+    int invalid = 0;
     for (std::size_t col = threadIdx.x; col < columns; col += blockDim.x) {
         const std::uint8_t code = (packed[row * row_bytes + col / 4U] >> ((col % 4U) * 2U)) & 3U;
+        if (code == 3U) { invalid = 1; continue; }
         const float value = static_cast<float>(static_cast<int>(code) - 1);
         sum += value * input[col];
     }
     partial[threadIdx.x] = sum;
+    invalid_flags[threadIdx.x] = invalid;
     __syncthreads();
     for (unsigned stride = blockDim.x / 2; stride > 0; stride >>= 1) {
-        if (threadIdx.x < stride) partial[threadIdx.x] += partial[threadIdx.x + stride];
+        if (threadIdx.x < stride) {
+            partial[threadIdx.x] += partial[threadIdx.x + stride];
+            invalid_flags[threadIdx.x] |= invalid_flags[threadIdx.x + stride];
+        }
         __syncthreads();
     }
-    if (threadIdx.x == 0) output[row] = partial[0] * scales[row];
+    if (threadIdx.x == 0) output[row] = invalid_flags[0] ? CUDART_NAN_F : partial[0] * scales[row];
 }
 }
 
