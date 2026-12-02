@@ -177,6 +177,13 @@ class NanoAwareAarch64AsmBackend(
 
     fun unavailableReason(handle: ModelHandle): String? = unavailable[handle]
 
+    /** Release every isolated worker if Android tears down the inference service. */
+    fun closeAll() {
+        active.clear()
+        unavailable.clear()
+        worker.closeAll()
+    }
+
     private fun withAdmission(
         config: ModelBackendConfig,
         admission: ModelAdmission
