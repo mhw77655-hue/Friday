@@ -25,10 +25,10 @@ class EnvironmentRepositoryTest {
     private fun repo(dir: File): EnvironmentRepository = EnvironmentRepository(FileStorage(dir))
 
     @Test
-    fun `fresh install loads the nine built-in profiles`() = runBlocking {
+    fun `fresh install loads all ten built-in profiles`() = runBlocking {
         val r = repo(tempDir())
         val profiles = r.loadProfiles()
-        assertEquals(9, profiles.size)
+        assertEquals(10, profiles.size)
         assertTrue(profiles.all { it.isBuiltIn })
     }
 
@@ -66,7 +66,7 @@ class EnvironmentRepositoryTest {
         assertFalse(back.isBuiltIn)
         assertEquals(MemoryPolicy.SESSION_ONLY, back.memoryPolicy)
         // Built-ins are always merged back in.
-        assertEquals(10, restored.size)
+        assertEquals(11, restored.size)
     }
 
     @Test
@@ -84,7 +84,7 @@ class EnvironmentRepositoryTest {
         FileStorage(dir).write(FileStorage(dir).baseDir.resolve("envs/environments.json"), "not json at all")
         val profiles = repo(dir).loadProfiles()
         // Corrupted custom list is dropped; built-ins remain usable.
-        assertEquals(9, profiles.size)
+        assertEquals(10, profiles.size)
         assertTrue(profiles.all { it.isBuiltIn })
     }
 
@@ -93,6 +93,6 @@ class EnvironmentRepositoryTest {
         val r = repo(tempDir())
         r.saveProfiles(emptyList())
         val profiles = r.loadProfiles()
-        assertEquals(9, profiles.size)
+        assertEquals(10, profiles.size)
     }
 }

@@ -331,7 +331,13 @@ class TurnPathAssembly private constructor(
             // Network and cloud are resources AROUND this Friday, never a
             // different Friday: an empty provider list is an honest "none
             // configured today", not a separate route to a cognitive outcome.
-            val cloudModelRouter = CloudModelRouter(ports.cloudProviders())
+            val cloudProviders = ports.cloudProviders()
+            val cloudModelRouter = CloudModelRouter(
+                providers = cloudProviders,
+                preferredProviderId = cloudProviders.firstOrNull()?.id
+            )
+            val cloudModelProvider = ai.friday.assistant.cloud.CloudRouterModelProvider(cloudModelRouter)
+                .takeIf { it.isConfigured }
 
             // ── The single model loading authority ────────────────────────────
             // The admission decision reads the host's LIVE resource reading on
@@ -359,7 +365,8 @@ class TurnPathAssembly private constructor(
                 failureSurface = failureSurface,
                 workloadOutcomeRecorder = { organ, succeeded, latencyMs, peakMemoryMb ->
                     ports.recordWorkloadOutcome(organ, succeeded, latencyMs, peakMemoryMb)
-                }
+                },
+                cloudAdapter = cloudModelProvider
             )
             val cognitiveAdmissionPolicy = CognitiveAdmissionPolicy()
             val anchorEngine = AnchorEngine(modelManager, cognitiveAdmissionPolicy)

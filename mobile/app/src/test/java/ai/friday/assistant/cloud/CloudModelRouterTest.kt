@@ -52,6 +52,41 @@ class CloudModelRouterTest {
     }
 
     @Test
+    fun `preferred provider remains primary on every request`() {
+        val p1 = succeeding("pool-a", "poolA")
+        val p2 = succeeding("pool-b", "poolB")
+        val router = CloudModelRouter(listOf(p1, p2), preferredProviderId = "pool-b")
+
+        assertEquals("pool-b", router.submit(CloudReasoningRequest("first")).succeededProviderId)
+        assertEquals("pool-b", router.submit(CloudReasoningRequest("second")).succeededProviderId)
+        assertEquals(0, p1.calls)
+        assertEquals(2, p2.calls)
+    }
+
+    @Test
+    fun `provider can forbid failover to prevent an unapproved paid fallback`() {
+        val primary = FakeCloudProvider("chatgpt-plan") {
+            CloudResult.Failure(
+                providerId = "chatgpt-plan",
+                reason = "ChatGPT plan usage is rate-limited.",
+                rateLimited = true,
+                fallbackAllowed = false
+            )
+        }
+        val paidFallback = succeeding("anthropic-claude", "claude")
+        val router = CloudModelRouter(
+            listOf(primary, paidFallback),
+            preferredProviderId = "chatgpt-plan"
+        )
+
+        val result = router.submit(CloudReasoningRequest("hello"))
+
+        assertFalse(result.succeeded)
+        assertEquals(listOf("chatgpt-plan"), result.failures.map { it.providerId })
+        assertEquals(0, paidFallback.calls)
+    }
+
+    @Test
     fun `returns aggregate failure when entire pool fails`() {
         val p1 = failing("pool-a")
         val p2 = failing("pool-b")

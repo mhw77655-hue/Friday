@@ -133,7 +133,7 @@ fun SettingsScreen() {
     val anthropicPrefs = remember(context) { context.getSharedPreferences("friday_anthropic_secure", Context.MODE_PRIVATE) }
     var anthropicKey by remember { mutableStateOf("") }
     var anthropicConfigured by remember { mutableStateOf(anthropicKeyStore.readApiKey() != null) }
-    var anthropicModel by remember { mutableStateOf(anthropicPrefs.getString("model_id", "claude-opus-5-5") ?: "claude-opus-5-5") }
+    var anthropicModel by remember { mutableStateOf(anthropicPrefs.getString("model_id", "claude-sonnet-5")?.takeUnless { it == "claude-opus-5-5" } ?: "claude-sonnet-5") }
     var anthropicStatus by remember { mutableStateOf("Claude API is not connected.") }
     var anthropicBusy by remember { mutableStateOf(false) }
     var anthropicTesting by remember { mutableStateOf(false) }
@@ -680,7 +680,7 @@ fun SettingsScreen() {
         }, chatGptExpanded, { chatGptExpanded = !chatGptExpanded }) {
         SectionLabel("AI TABLE — CHATGPT PLAN SEAT")
         Text(
-            text = "Connect your ChatGPT account for Friday’s AI Table and Builder. This does not yet switch normal Friday conversations to ChatGPT. Use Test ChatGPT response to verify real inference; background Builder sharing remains separately disabled until you enable it.",
+            text = "Connect your ChatGPT account as Friday’s preferred live language/reasoning provider as well as her AI Table resource. When plan usage is authorized, owner-initiated Friday conversations send the current turn and relevant context to OpenAI’s Responses API with store=false. ChatGPT supplies reasoning and language; Friday retains her identity, local continuity and action authority. Plan limits never trigger a silent paid-provider fallback. Restart Friday after connecting to activate ChatGPT in normal conversations. Background Builder sharing remains separately disabled until you enable it.",
             style = FridayType.Label,
             modifier = Modifier.padding(bottom = 8.dp)
         )
@@ -694,10 +694,13 @@ fun SettingsScreen() {
                     chatGptStatus = "Waiting for OpenAI authorization in the system browser…"
                     scope.launch {
                         try {
-                            chatGptStatus = chatGptAuth.signIn(activity)
+                            val signInResult = chatGptAuth.signIn(activity)
                             chatGptConnected = withContext(Dispatchers.IO) { chatGptAuth.isConnected() }
                             chatGptSignedIn = withContext(Dispatchers.IO) { chatGptAuth.isSignedIn() }
                             chatGptAccountLabel = withContext(Dispatchers.IO) { chatGptAuth.accountLabel() }
+                            chatGptStatus = if (chatGptConnected) {
+                                "$signInResult Restart Friday to activate ChatGPT as her live conversation provider."
+                            } else signInResult
                             if (chatGptConnected && chatGptConsentStore.isEnabled()) {
                                 withContext(Dispatchers.IO) {
                                     ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker.enqueue(context)
@@ -756,7 +759,7 @@ fun SettingsScreen() {
             Column(modifier = Modifier.weight(1f)) {
                 Text("Allow background Builder use", style = FridayType.Body)
                 Text(
-                    "Allow Friday to send bounded public objective/task context and selected public repository source excerpts to ChatGPT during background development. No private phone data, conversations, personal memories or files are sent.",
+                    "Background Builder sharing sends only bounded public objective/task context and selected public repository source excerpts; it does not send private phone data, conversations, personal memories or files. Foreground Friday conversations are a separate use of the ChatGPT plan.",
                     style = FridayType.Label
                 )
             }
@@ -833,10 +836,10 @@ fun SettingsScreen() {
         Text(text = chatGptStatus, style = FridayType.Technical, modifier = Modifier.padding(bottom = 16.dp))
 
         }
-        SettingsGroup("Claude connection", if (anthropicConfigured) "Anthropic API key encrypted · ${anthropicModel}" else "Not connected · owner-controlled task delegation", anthropicExpanded, { anthropicExpanded = !anthropicExpanded }) {
-        SectionLabel("ANTHROPIC CLAUDE — TASK REASONING")
+        SettingsGroup("Claude connection", if (anthropicConfigured) "Anthropic API key encrypted · ${anthropicModel}" else "Not connected · optional cloud conversation provider", anthropicExpanded, { anthropicExpanded = !anthropicExpanded }) {
+        SectionLabel("ANTHROPIC CLAUDE — CLOUD CONVERSATION & REASONING")
         Text(
-            text = "Friday can use Claude as an external reasoning worker. Her identity and memory stay local. Only a task capsule selected by Friday is eligible to leave the phone; every task requires its own approval. Claude receives no phone-control tools.",
+            text = "Claude can provide language and reasoning for Friday’s live conversations and separately approved engineering tasks. When cloud conversation is active, the current turn and relevant context Friday includes in its request are sent to Anthropic. Friday remains the individual; her local identity store, durable memory authority and phone-action permissions stay under Friday’s control. Claude receives no phone-control tools.",
             style = FridayType.Label,
             modifier = Modifier.padding(bottom = 8.dp)
         )
@@ -871,7 +874,7 @@ fun SettingsScreen() {
                     saved.onSuccess {
                         anthropicKey = ""
                         anthropicConfigured = true
-                        anthropicStatus = "Claude credentials encrypted locally. Restart Friday to register Claude in the cloud reasoning pool."
+                        anthropicStatus = "Claude credentials encrypted locally. Restart Friday to register Claude as a live conversation provider and task-reasoning resource."
                     }.onFailure {
                         anthropicStatus = it.message ?: "Could not save Claude credentials."
                     }
@@ -1746,12 +1749,17 @@ private fun JevCredentialSection(context: Context) {
         val configured = withContext(Dispatchers.IO) {
             ai.friday.assistant.voice.JevApiKeyStore(context).read() != null
         }
-        // An initial disk read must never overwrite a newer owner action.
-        if (revisionAtStart == jevStatusRevision) {
-            jevStatus = if (configured) {
-                "Jev credential stored securely; decision calls require internet."
-            } else {
-                "Jev not configured — Friday continues with local deterministic command handling."
+        // Return to Android's actual main dispatcher before touching Compose
+        // state. The composition/test frame dispatcher is not a substitute for
+        // the ViewRoot's UI thread after an IO suspension.
+        withContext(Dispatchers.Main.immediate) {
+            // An initial disk read must never overwrite a newer owner action.
+            if (revisionAtStart == jevStatusRevision) {
+                jevStatus = if (configured) {
+                    "Jev credential stored securely; decision calls require internet."
+                } else {
+                    "Jev not configured — Friday continues with local deterministic command handling."
+                }
             }
         }
     }
@@ -1785,13 +1793,15 @@ private fun JevCredentialSection(context: Context) {
                             val result = withContext(Dispatchers.IO) {
                                 runCatching { ai.friday.assistant.voice.JevApiKeyStore(context).save(key) }
                             }
-                            if (operationRevision == jevStatusRevision) {
-                                result.onSuccess {
-                                    jevApiKey = ""
-                                    jevStatus = "Jev credential stored securely; decision calls require internet."
-                                }.onFailure { failure ->
-                                    jevStatus = "Jev credential was not saved: " +
-                                        (failure.message?.take(180) ?: failure.javaClass.simpleName)
+                            withContext(Dispatchers.Main.immediate) {
+                                if (operationRevision == jevStatusRevision) {
+                                    result.onSuccess {
+                                        jevApiKey = ""
+                                        jevStatus = "Jev credential stored securely; decision calls require internet."
+                                    }.onFailure { failure ->
+                                        jevStatus = "Jev credential was not saved: " +
+                                            (failure.message?.take(180) ?: failure.javaClass.simpleName)
+                                    }
                                 }
                             }
                         }

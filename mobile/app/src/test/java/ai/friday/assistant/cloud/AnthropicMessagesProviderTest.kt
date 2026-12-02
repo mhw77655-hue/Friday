@@ -43,8 +43,11 @@ class AnthropicMessagesProviderTest {
                 modelProvider = { "claude-opus-5-5" },
                 apiBaseUrl = server.url("/v1").toString().trimEnd('/')
             )
-            val result = provider.generate("A bounded task capsule")
+            val deltas = mutableListOf<String>()
+            val result = provider.generateStreaming("A bounded task capsule", deltas::add)
 
+            assertTrue(provider.supportsStreaming)
+            assertEquals(listOf("Friday ", "continues."), deltas)
             assertTrue(result is CloudResult.Success)
             result as CloudResult.Success
             assertEquals("Friday continues.", result.text)

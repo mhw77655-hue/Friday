@@ -151,23 +151,46 @@ class AndroidPlatformPorts(
     }
 
     override fun cloudProviders(): List<CloudProvider> {
+        val providers = mutableListOf<CloudProvider>()
+        // Prefer the owner's already-authorized ChatGPT plan for live conversation.
+        // It is not silently replaced with a paid API provider on auth/quota failure.
+        ai.friday.assistant.cloud.ChatGPTPlanCloudProvider(context)
+            .takeIf { it.isConfigured }
+            ?.let(providers::add)
+
         val credentials = AnthropicApiKeyStore(context)
-        if (credentials.readApiKey().isNullOrBlank()) return emptyList()
+        if (credentials.readApiKey().isNullOrBlank()) return providers
         val preferences = context.getSharedPreferences("friday_anthropic_secure", Context.MODE_PRIVATE)
+        val storedModelId = preferences.getString("model_id", null)
+        val selectedModelId = if (storedModelId.isNullOrBlank() || storedModelId == "claude-opus-5-5" || storedModelId == "claude-sonnet-5") {
+            "claude-sonnet-5-5"
+        } else {
+            storedModelId
+        }
+        if (selectedModelId != storedModelId) {
+            check(preferences.edit().putString("model_id", selectedModelId).commit()) {
+                "Could not migrate the stored Claude model selection."
+            }
+        }
         val modelProvider = {
-            preferences.getString("model_id", "claude-opus-5-5").orEmpty()
+            preferences.getString("model_id", selectedModelId).orEmpty()
         }
         if (modelProvider().isBlank()) return emptyList()
-        return listOf(
-            AnthropicMessagesProvider(
-                apiKeySource = credentials,
-                modelProvider = modelProvider
-            )
+        providers += AnthropicMessagesProvider(
+            apiKeySource = credentials,
+            modelProvider = modelProvider,
+            systemPrompt = AnthropicMessagesProvider.FRIDAY_CONVERSATION_SYSTEM_INSTRUCTIONS
         )
+        return providers
     }
 
     override fun hasLanguageModel(modelManager: ai.friday.assistant.model.ModelManager): Boolean {
         val provider = modelManager.activeProvider.value
+        if (provider.providerType == ai.friday.assistant.env.ModelProviderType.CLOUD) {
+            // Configuration is enough to attempt a foreground request; connectivity
+            // is established by that request and reported separately as health.
+            return (provider as? ai.friday.assistant.cloud.CloudRouterModelProvider)?.isConfigured == true
+        }
         val health = modelManager.providerHealth.value
         return provider.providerType != ai.friday.assistant.env.ModelProviderType.HEURISTIC &&
             health.isHealthy && health.modelLoaded

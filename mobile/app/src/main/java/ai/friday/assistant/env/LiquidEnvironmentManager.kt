@@ -56,9 +56,16 @@ class LiquidEnvironmentManager(
         val profiles = repository.loadProfiles()
         _availableEnvironments.value = profiles
 
-        val activeId = repository.loadActiveProfileId()
-            ?: profiles.first { it.id == "local-on-device" }.id
-
+        val storedActiveId = repository.loadActiveProfileId()
+        val cloudProviderConfigured = modelManager.availableProviders.value.any {
+            it.providerType == ModelProviderType.CLOUD
+        }
+        // "local-on-device" was the legacy first-run default, not a reliable
+        // declaration that the owner wants phone-only inference. When a real
+        // authenticated cloud provider is configured, migrate that legacy
+        // default to Friday Hybrid: cloud language/reasoning, while identity,
+        // durable memory, tools and action authority remain in Friday's app.
+        val activeId = resolveInitialEnvironmentId(storedActiveId, cloudProviderConfigured)
         val targetProfile = profiles.find { it.id == activeId }
             ?: profiles.first { it.id == "local-on-device" }
 
@@ -232,4 +239,20 @@ sealed interface EnvironmentLifecycleEvent {
     data class Deactivating(val profileId: String) : EnvironmentLifecycleEvent
     object Deactivated : EnvironmentLifecycleEvent
     data class Failed(val profileId: String, val error: Throwable) : EnvironmentLifecycleEvent
+}
+
+/**
+ * Resolve first-run/legacy environment selection without overriding an
+ * explicitly selected non-default environment. The old local-on-device value
+ * was automatically persisted on first launch, so it is migrated when cloud
+ * intelligence becomes available.
+ */
+internal fun resolveInitialEnvironmentId(
+    storedActiveId: String?,
+    cloudProviderConfigured: Boolean
+): String = when {
+    cloudProviderConfigured && (storedActiveId == null || storedActiveId == "local-on-device") ->
+        "friday-hybrid"
+    storedActiveId != null -> storedActiveId
+    else -> "local-on-device"
 }

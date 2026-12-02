@@ -1,14 +1,25 @@
 package ai.friday.assistant.cloud
 
 /**
- * A single member of the cloud model pool. Mirrors one free zero-signup model
- * entry in ralph.sh's MODEL_POOL array.
+ * A single authenticated external intelligence provider. Providers may use
+ * subscription-authorized access or owner-configured API credentials.
  */
 interface CloudProvider {
     val id: String
 
     /** Generate a reasoning response for [prompt]. Returns a [CloudResult]. */
     fun generate(prompt: String): CloudResult
+
+    /** True only when this adapter forwards provider deltas before completion. */
+    val supportsStreaming: Boolean get() = false
+
+    /**
+     * Generate while forwarding text deltas. Non-streaming providers retain
+     * compatibility through [generate]; the router emits their completed text
+     * as one chunk rather than claiming token-level streaming.
+     */
+    fun generateStreaming(prompt: String, onDelta: (String) -> Unit): CloudResult =
+        generate(prompt)
 }
 
 data class CloudTokenUsage(
@@ -30,7 +41,9 @@ sealed class CloudResult {
     data class Failure(
         val providerId: String,
         val reason: String,
-        val rateLimited: Boolean
+        val rateLimited: Boolean,
+        /** False when switching providers would violate the caller's cost/consent policy. */
+        val fallbackAllowed: Boolean = true
     ) : CloudResult()
 }
 

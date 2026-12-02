@@ -140,4 +140,65 @@ class PersonaTunerTest {
         assertEquals("high", law.valueOf("persona:directness"))
     }
 
+    @Test
+    fun `Egyptian Arabic dialect preference persists across sessions`() {
+        val g = graph()
+        val adjustment = tuner(world(g)).ingest("اتكلم بالمصري")
+        assertNotNull(adjustment)
+        assertEquals("dialect", adjustment!!.trait)
+        assertEquals("egyptian_arabic", adjustment.value)
+
+        val nextSession = tuner(WorldModelService(g))
+        assertEquals("egyptian_arabic", nextSession.currentValue("dialect"))
+        assertEquals("egyptian_arabic", nextSession.adjustments().single { it.trait == "dialect" }.value)
+    }
+
+    @Test
+    fun `Egyptian Arabic directness and brevity feedback changes durable persona traits`() {
+        val g = graph()
+        val t = tuner(world(g))
+
+        val direct = t.ingest("خليك مباشر")
+        val brief = t.ingest("اختصر الكلام")
+
+        assertNotNull(direct)
+        assertEquals("directness", direct!!.trait)
+        assertEquals("high", direct.value)
+        assertNotNull(brief)
+        assertEquals("verbosity", brief!!.trait)
+        assertEquals("low", brief.value)
+        assertEquals("high", t.currentValue("directness"))
+        assertEquals("low", t.currentValue("verbosity"))
+    }
+
+    @Test
+    fun `Egyptian Arabic dialect preference passes the production continuity gate with repeated evidence`() {
+        val g = graph()
+        val w = world(g)
+        val workspace = InMemoryWorkspace()
+        val log = FileChangeLog(temp.newFolder("arabic-continuity").resolve("change_log.jsonl"))
+        var now = 5_000L
+        val law = ContinuityLaw(workspace, log, now = { now })
+        val gated = PersonaTuner(w, continuityLaw = law, nowMs = { now })
+
+        assertNull(gated.ingest("اتكلم بالمصري"))
+        assertNull(gated.currentValue("dialect"))
+        now += 1_000L
+        val accepted = gated.ingest("اتكلم بالمصري")
+
+        assertNotNull(accepted)
+        assertEquals("egyptian_arabic", gated.currentValue("dialect"))
+        assertEquals("egyptian_arabic", law.valueOf("persona:dialect"))
+        assertEquals(1L, log.count())
+    }
+
+    @Test
+    fun `ambient Egyptian Arabic warmth does not silently mutate persona`() {
+        val g = graph()
+        val t = tuner(world(g))
+
+        assertNull(t.ingest("شكراً يا فريدة، إنتي رائعة"))
+        assertTrue(t.adjustments().isEmpty())
+    }
+
 }

@@ -561,7 +561,7 @@ class LatencyPipeline(
                 ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.STARTED
             )
             val outbound = replyDelivery(reply)
-            val verified = bridgeStatus() == "ok (local)"
+            val verified = bridgeStatus().startsWith("ok (")
 
             appendTurn(Turn(fromFriday = true, text = outbound, verified = verified))
             logTurn(true, outbound)

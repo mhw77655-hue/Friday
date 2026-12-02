@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Environment profile modeling: the 9 built-in environments exist with the
+ * Environment profile modeling: the 10 built-in environments exist with the
  * documented provider/policy wiring, JSON round-trips losslessly, and a
  * corrupted profile degrades to safe defaults instead of crashing.
  */
@@ -14,7 +14,7 @@ class EnvironmentProfileTest {
 
     @Test
     fun `there are nine built-in environments covering the documented modes`() {
-        assertEquals(9, EnvironmentProfile.BUILT_IN_PROFILES.size)
+        assertEquals(10, EnvironmentProfile.BUILT_IN_PROFILES.size)
         val ids = EnvironmentProfile.BUILT_IN_PROFILES.map { it.id }
         // The modes the milestone names explicitly must be present.
         assertTrue("offline environment missing", ids.contains("offline-persona"))
