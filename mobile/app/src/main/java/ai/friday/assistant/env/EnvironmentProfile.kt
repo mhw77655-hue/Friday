@@ -5,7 +5,8 @@ import org.json.JSONObject
 /**
  * Complete definition of an execution environment for Friday.
  * An environment controls: which model backend, what memory/tools/sync/offline policies apply.
- * The shared Friday identity (HumanCore) persists across environment switches.
+ * Friday's persistent identity and memory remain independent of environment switches; the
+ * retired HumanCore facade is not part of the production turn path.
  *
  * Note: JSON serialization is manual (kotlinx-serialization is not in the build).
  */
