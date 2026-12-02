@@ -97,10 +97,15 @@ class AdaptiveMemoryPlanner {
                 profile.sizeMb.toDouble() / resource.sequentialReadMbPerSecond * 1_000.0
             val readLatency = resource.fixedReadLatencyMs + resource.randomReadLatencyMs + transferMs
             val latencyRatio = (readLatency / profile.latencyBudgetMs).coerceIn(0.0, 10.0)
+            // Recency is an explicit hotness signal, with a five-minute half-life.
+            // A recently used object is more likely to remain in the active working set;
+            // old objects cool down unless frequency or prediction says otherwise.
+            val recencySignal = kotlin.math.exp(-profile.recencyMs.toDouble() / 300_000.0)
             val hotness = (
-                profile.accessFrequencyPerMinute / (profile.accessFrequencyPerMinute + 1.0) * 0.35 +
-                    profile.predictedReuseProbability * 0.35 +
-                    profile.probabilityNeededSoon * 0.30
+                profile.accessFrequencyPerMinute / (profile.accessFrequencyPerMinute + 1.0) * 0.30 +
+                    profile.predictedReuseProbability * 0.25 +
+                    profile.probabilityNeededSoon * 0.25 +
+                    recencySignal * 0.20
                 ).coerceIn(0.0, 1.0)
             val proximityPenalty = when (resource.tier) {
                 StorageTier.GPU_VRAM -> 0.00
