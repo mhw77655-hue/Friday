@@ -22,7 +22,8 @@ class StrataModelBackend(
 
     override suspend fun loadModel(config: ModelBackendConfig): ModelHandle {
         val handle = ModelHandle(nextId.getAndIncrement(), config.modelId)
-        handles[handle] = provider.isConfigured
+        val verified = withContext(Dispatchers.IO) { provider.verifyConnection() == null }
+        handles[handle] = verified
         return handle
     }
 
