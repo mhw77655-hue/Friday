@@ -61,6 +61,25 @@ object FridayEngine {
     fun nowMs(): Long = checkNotNull(rootClock) {
         "FridayEngine.init() must install the host clock before timestamped work runs"
     }.invoke()
+    
+    /**
+     * Persist a new continuity revision before exposing it to the live bond.
+     * The identity and memory revisions are monotonic across process restarts.
+     */
+    @Synchronized
+    fun persistVenomContinuity(next: ai.friday.assistant.symbiosis.VenomContinuityCapsule) {
+        val bond = checkNotNull(venomBond) { "Venom bond is not initialized" }
+        val store = checkNotNull(venomContinuityStore) { "Venom continuity store is not initialized" }
+        val current = bond.snapshot().continuity
+        require(next.identityRevision >= current.identityRevision) {
+            "Identity revision cannot move backwards"
+        }
+        require(next.memoryRevision >= current.memoryRevision) {
+            "Memory revision cannot move backwards"
+        }
+        store.save(bond.snapshot().entityId, next)
+        bond.updateContinuity(next)
+    }
     @Volatile var capabilities: CapabilityManifest? = null
         private set
 
@@ -82,6 +101,9 @@ object FridayEngine {
         private set
     /** Friday's host-independent Venom bond, anchored to the persistent individual ID. */
     @Volatile var venomBond: ai.friday.assistant.symbiosis.VenomSymbioticBond? = null
+        private set
+    /** Durable host-independent identity/task/checkpoint revisions for Venom. */
+    @Volatile var venomContinuityStore: ai.friday.assistant.symbiosis.VenomContinuityStore? = null
         private set
     @Volatile var ollamaModelBackend: ai.friday.assistant.model.OllamaModelBackend? = null
         private set
@@ -438,13 +460,23 @@ object FridayEngine {
             // this Android installation is only its current execution host.
             // Host capabilities are measured conservatively and may be replaced
             // by a cloud/desktop adapter without creating a new Friday identity.
+            val fridayEntityId = assembly.individual.identity.id
+            val venomContinuityStore = ai.friday.assistant.symbiosis.VenomContinuityStore(
+                java.io.File(appContext.filesDir, "venom/continuity.properties")
+            )
+            val restoredVenomContinuity = venomContinuityStore.load(fridayEntityId)
             val venomBond = ai.friday.assistant.symbiosis.VenomSymbioticBond(
-                entityId = assembly.individual.identity.id
+                entityId = fridayEntityId,
+                initialContinuity = restoredVenomContinuity
             )
             val initialVenomBinding = venomBond.bind(nanoSymbiosis.venomHostProfile())
             check(initialVenomBinding.accepted) {
                 "Friday could not bind to its initial Android host: ${initialVenomBinding.reason}"
             }
+            // Save even the first empty capsule so the identity binding is
+            // explicit and a later restore cannot silently attach another ID.
+            venomContinuityStore.save(fridayEntityId, venomBond.snapshot().continuity)
+            this.venomContinuityStore = venomContinuityStore
             this.venomBond = venomBond
 
             // ONE ModelManager, ONE ResourceGovernor, ONE LatencyPipeline per
