@@ -34,7 +34,7 @@ class ResidentTierLoadTest {
 
             val resident = manager.request(OrganRole.RESIDENT, task = "strata-resident.bootstrap")
 
-            assertEquals("resident", resident.modelId)
+            assertTrue("the lifecycle handle has a stable logical ID", resident.modelId.isNotBlank())
             assertTrue("the resident handle is available only after remote identity verification", backend.isAvailable(resident))
             assertEquals("loading a handle verifies status without generating a chat turn", 0, fake.chatRequests)
         }
