@@ -95,7 +95,7 @@ class InternalDialogueEngine(
     }
 
     private fun cueText(trigger: String, snapshot: ai.friday.assistant.humancore.protocol.StateSnapshot, ctx: IntegrationContext): String {
-        val base = when (trigger) {
+        return when (trigger) {
             TRIGGER_USER_DISTRESS -> "the user is in distress"
             TRIGGER_VULNERABILITY -> "the user shared something vulnerable"
             TRIGGER_LOW_TRUST -> "trust is low with the user"
@@ -103,19 +103,6 @@ class InternalDialogueEngine(
             TRIGGER_AFTER_CONFLICT -> "an exchange went poorly and it was attributed to FRIDAY"
             TRIGGER_NEW_SESSION -> "a new session is beginning"
             else -> "a reflective moment"
-        }
-        val assessment = ctx.humanAssessment ?: return base
-        val mental = assessment.mentalState
-        val hypotheses = buildList {
-            mental.beliefs.firstOrNull()?.let { add("tentative belief: ${it.proposition}") }
-            mental.desires.firstOrNull()?.let { add("possible desire: ${it.proposition}") }
-            mental.intentions.firstOrNull()?.let { add("possible intention: ${it.proposition}") }
-        }
-        return buildString {
-            append(base)
-            append("; response mode: ${assessment.empathyStrategy.name.lowercase()}")
-            if (hypotheses.isNotEmpty()) append("; uncertain mental-state evidence: ${hypotheses.joinToString("; ")}")
-            append("; mental-state confidence: ${"%.2f".format(java.util.Locale.ROOT, mental.confidence)}")
         }
     }
 
