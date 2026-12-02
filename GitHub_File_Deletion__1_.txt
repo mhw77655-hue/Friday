@@ -2342,3 +2342,20 @@ This is a dated status record only. It does not replace, weaken, or reorder the 
 - Universal Advantage Extraction is a cross-system governing law, not a standalone module: Friday must preserve the advantages of every human- and machine-side method while avoiding or compensating for its disadvantages, validating whole-system trade-offs and preserving identity, correctness, privacy and safety invariants. This is now specified in `docs/FRIDAY_SYMBIOTIC_INTELLIGENCE.md`.
 
 No feature is considered complete merely because a class, adapter, plan, or test fixture exists. Completion requires the real execution path and independent verification evidence.
+
+### 29.13 Corrected human-runtime / machine-runtime boundary — 2026-12-02
+
+A review of the Strata migration found a contradiction with the owner's binding network boundary: the migration had removed handset Llama.cpp/Ollama registrations but still adapted the cloud router into the human-turn ModelManager, and FridayEngine supplied StrataModelBackend as the ModelManager's backend. That would make ordinary human-side generation dependent on network access even though identity and memory remained local.
+
+Correction committed on `work/offline-human-core-nano-integration-2026-12-02`:
+
+- ModelManager now exposes only the local heuristic/model-free provider. Cloud and Remote-Friday providers are rejected for human conversation, configuration, loading and unloading.
+- TurnPathAssembly keeps CloudModelRouter as a separate machine-side resource and no longer adapts it into the human conversation ModelManager.
+- FridayEngine retains StrataModelBackend for machine-side use but injects UnavailableModelBackend into the human turn. ModelManager also rejects StrataModelBackend injection as an invariant.
+- The unavailable backend's response now describes the missing Friday-owned offline inference capability; it no longer directs human conversation to the cloud.
+- Regression tests assert that cloud and remote providers cannot enter the human provider catalogue and that the machine-side router remains separately composed.
+- The Adaptive Model Execution Fabric specification now explicitly records this separation and the prohibition on llama.cpp/Ollama.
+
+Important limitation: this correction restores the required network-independent boundary; it does not complete a high-quality offline neural language-generation runtime. Friday's model-free identity, memory, continuity, emotion, deterministic capabilities and local cognitive substrate remain available, but the dedicated Friday-owned native offline inference implementation is still outstanding. The canonical owner-notification gate for that dedicated phase remains in force. No human-side cloud fallback is permitted.
+
+Validation status at the time of this entry: source changes committed; fresh exact-head CI/build/instrumentation validation is pending. Do not call this correction release-ready until those checks pass.
