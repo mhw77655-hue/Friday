@@ -29,11 +29,16 @@ class UnifiedProcessAlgorithm(
     private val maxTransitions: Int = 16,
     private val nowNs: () -> Long = System::nanoTime
 ) {
-    enum class Event {
-        USER_INPUT,
-        COGNITION_REQUIRED,
-        LOCAL_EXPRESSION_REQUIRED,
-        OUTCOME_OBSERVED
+    /** Open event names let new organs extend the process without editing its core. */
+    data class ProcessEvent(val type: String) {
+        init { require(type.isNotBlank()) { "Process event type must not be blank." } }
+
+        companion object {
+            const val USER_INPUT = "human.user_input"
+            const val COGNITION_REQUIRED = "human.cognition_required"
+            const val LOCAL_EXPRESSION_REQUIRED = "human.local_expression_required"
+            const val OUTCOME_OBSERVED = "human.outcome_observed"
+        }
     }
 
     data class TurnRequest(
@@ -63,13 +68,13 @@ class UnifiedProcessAlgorithm(
     interface Organ {
         val id: String
         val priority: Double
-        fun accepts(event: Event, context: ProcessContext): Boolean
-        fun suitability(event: Event, context: ProcessContext): Double = 0.0
-        suspend fun execute(event: Event, context: ProcessContext): OrganResult
+        fun accepts(event: ProcessEvent, context: ProcessContext): Boolean
+        fun suitability(event: ProcessEvent, context: ProcessContext): Double = 0.0
+        suspend fun execute(event: ProcessEvent, context: ProcessContext): OrganResult
     }
 
     data class Transition(
-        val event: Event,
+        val event: String,
         val organId: String,
         val durationMs: Long,
         val success: Boolean,
@@ -82,7 +87,7 @@ class UnifiedProcessAlgorithm(
         val transitions: List<Transition>,
         val replyText: String?,
         val failure: String? = null,
-        val unhandledEvents: List<Event> = emptyList()
+        val unhandledEvents: List<String> = emptyList()
     )
 
     private data class OrganMetrics(
@@ -99,11 +104,11 @@ class UnifiedProcessAlgorithm(
         register(object : Organ {
             override val id = "experience.capture"
             override val priority = 100.0
-            override fun accepts(event: Event, context: ProcessContext) = event == Event.USER_INPUT
+            override fun accepts(event: Event, context: ProcessContext) = event == ProcessEvent.USER_INPUT
             override suspend fun execute(event: Event, context: ProcessContext): OrganResult {
                 experienceObserver(context.request.text)
                 return OrganResult(
-                    next = listOf(ProcessEvent(Event.COGNITION_REQUIRED)),
+                    next = listOf(ProcessEvent(ProcessEvent.COGNITION_REQUIRED)),
                     evidence = mapOf("experience" to "captured")
                 )
             }
@@ -115,7 +120,7 @@ class UnifiedProcessAlgorithm(
             override suspend fun execute(event: Event, context: ProcessContext): OrganResult {
                 cognitiveProcess(context.request)
                 val next = if (context.request.allowLocalModelWake) emptyList()
-                    else listOf(ProcessEvent(Event.LOCAL_EXPRESSION_REQUIRED))
+                    else listOf(ProcessEvent(ProcessEvent.LOCAL_EXPRESSION_REQUIRED))
                 return OrganResult(
                     next = next,
                     evidence = mapOf("cognition" to "processed", "route" to
@@ -132,7 +137,7 @@ class UnifiedProcessAlgorithm(
                 context.replyText = localExpression(context.request.text)?.takeIf { it.isNotBlank() }
                 return OrganResult(
                     next = if (context.replyText == null) emptyList()
-                        else listOf(ProcessEvent(Event.OUTCOME_OBSERVED)),
+                        else listOf(ProcessEvent(ProcessEvent.OUTCOME_OBSERVED)),
                     evidence = mapOf("expression" to if (context.replyText == null) "unavailable" else "produced")
                 )
             }
@@ -178,13 +183,13 @@ class UnifiedProcessAlgorithm(
         val queue = ArrayDeque<ProcessEvent>().apply { add(ProcessEvent(Event.USER_INPUT)) }
         val transitions = mutableListOf<Transition>()
         val unhandled = mutableListOf<Event>()
-        val visited = mutableSetOf<Event>()
+        val visited = mutableSetOf<String>()
         var failure: String? = null
 
         while (queue.isNotEmpty() && transitions.size < maxTransitions) {
-            val event = queue.removeFirst().type
-            if (!visited.add(event)) {
-                failure = "Process event cycle detected at $event."
+            val event = queue.removeFirst()
+            if (!visited.add(event.type)) {
+                failure = "Process event cycle detected at ${event.type}."
                 break
             }
             val candidates = organs.filter { it.accepts(event, context) }
@@ -212,7 +217,7 @@ class UnifiedProcessAlgorithm(
                     }
                 }
                 context.evidence.putAll(result.evidence)
-                transitions += Transition(event, selected.id, duration / 1_000_000L, true, result.evidence)
+                transitions += Transition(event.type, selected.id, duration / 1_000_000L, true, result.evidence)
                 result.next.forEach(queue::addLast)
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -224,7 +229,7 @@ class UnifiedProcessAlgorithm(
                         it.totalDurationNs += duration
                     }
                 }
-                transitions += Transition(event, selected.id, duration / 1_000_000L, false)
+                transitions += Transition(event.type, selected.id, duration / 1_000_000L, false)
                 failure = "${selected.id} failed during $event: ${problem.message ?: problem.javaClass.simpleName}"
                 break
             }
@@ -252,10 +257,10 @@ class UnifiedProcessAlgorithm(
                 processId = processIds.incrementAndGet(),
                 replyText = output
             )
-            val organ = organs.filter { it.accepts(Event.OUTCOME_OBSERVED, context) }
+            val organ = organs.filter { it.accepts(ProcessEvent(ProcessEvent.OUTCOME_OBSERVED), context) }
                 .maxByOrNull { it.priority + it.suitability(Event.OUTCOME_OBSERVED, context) }
                 ?: return@runBlocking
-            organ.execute(Event.OUTCOME_OBSERVED, context)
+            organ.execute(ProcessEvent(ProcessEvent.OUTCOME_OBSERVED), context)
         }
     }
 }
