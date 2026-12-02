@@ -1,6 +1,6 @@
 # Friday Adaptive Model Execution Fabric
 
-Status: architecture proposal for implementation; not yet implemented or device-validated.
+Status: partially implemented in the model-operational-learning workstream; full FMEF and device validation remain outstanding.
 Owner outcome: Friday must operate as one persistent digital individual. Models are replaceable computational assets, not her identity. Model acquisition and operation should require no manual model administration after the initial app permissions and storage/network choices.
 
 ## 1. Decision
@@ -557,3 +557,71 @@ Useful platform references:
 - LiteRT model/runtime overview: https://developers.google.com/edge/litert/overview
 - Survey of MoE inference optimization and expert offloading: https://doi.org/10.1145/3794845
 
+
+## 9. Model operational intelligence and model-free self-improvement
+
+Friday must learn how to operate her models, not merely send prompts to them. A model is a replaceable instrument with a measured competence profile; Friday owns the knowledge of when, why and how to use it.
+
+### 9.1 Model operational memory
+
+Maintain a durable, model-independent operational memory on the phone. For each model/runtime/operation, retain:
+- exact model and provider identity, revision and runtime;
+- supported skills and modalities, with provenance for every claim;
+- context limits, structured-output/streaming/tool-interface support and known failure modes;
+- measured quality by task class, latency distribution, token use, estimated cost and resource/thermal footprint;
+- compatibility constraints, cold/warm behavior, cache behavior and recovery characteristics;
+- confidence, sample count, verification source, last-tested time and model/runtime version.
+
+A model's self-description is not proof. Capability claims enter as declared metadata, then remain provisional until benchmarked. Friday must distinguish declared, observed, independently verified, degraded and unknown capabilities. Unknown is not false, but it is never silently treated as true.
+
+### 9.2 Learn to use a model without invoking it
+
+The operational learner must be deterministic and cheap enough to run locally without calling any model. It improves model use from:
+- execution traces and measured outcomes from previous tasks;
+- user corrections and explicit preferences;
+- deterministic postcondition checks and regression suites;
+- cached successful procedures, tool results and retrieval;
+- counterfactual replay of recorded tasks against alternative plans;
+- model-free simulations and synthetic test environments;
+- capability benchmark results collected when a model is deliberately invoked.
+
+The learner separates two questions: "Which model can do this?" and "Does this task need a model at all?" Candidate paths include a cached procedure, deterministic algorithm/tool, memory retrieval, specialist model, general model, model ensemble or defer/escalate. A model is not invoked merely to decide whether a model should be invoked.
+
+### 9.3 Experience and credit assignment
+
+Every execution creates an auditable record: task class, available state, candidate strategies, selected strategy, model/runtime version, inputs/outputs metadata, elapsed time, resource use, verification result, user correction, recovery path and final outcome. Do not persist private prompt/content by default when aggregate telemetry is sufficient.
+
+Raw provider success means only that a response arrived. It does not mean the answer was correct. Quality evidence must come from independent verifiers, task postconditions, regression tests or user confirmation. Attribute credit to the relevant decision at task level, not only to the last model call. Failed and corrected attempts are valuable negative evidence.
+
+### 9.4 Self-improving orchestration loop
+
+1. Observe execution and resource telemetry.
+2. Verify outcome independently; keep unknown outcomes explicitly unknown.
+3. Consolidate repeated observations into per-skill and per-task performance estimates.
+4. Generate candidate improvements: different model, no-model procedure, decomposition, cache/prefetch policy, context strategy or specialist composition.
+5. Replay candidates against a held-out regression set and adversarial cases.
+6. Run new policies in shadow mode beside the current policy; compare predicted and actual outcomes.
+7. Promote only when confidence and quality thresholds are met and cost/latency/resource constraints improve.
+8. Retain rollback state and the evidence explaining every promotion.
+
+Cold-start behavior is conservative. A small number of lucky successes must not create confidence. Use Bayesian priors or calibrated uncertainty, recency-aware statistics, version-scoped evidence and minimum verified sample thresholds. A model or runtime version change invalidates or discounts stale capability evidence.
+
+### 9.5 Sleep/dream consolidation on the phone
+
+When Friday is idle, and only when Android's battery, thermal, storage and background-execution policies allow it, she can consolidate existing experience without invoking a language model:
+- deduplicate and compress traces;
+- update capability and cost/latency estimates;
+- discover recurring task patterns and candidate cached procedures;
+- generate counterfactual plans from stored traces;
+- run deterministic regression checks and update retrieval indexes;
+- identify capability gaps for a future deliberate benchmark.
+
+This is bounded background computation, not a claim that Android allows an app to run continuously. It must yield immediately to foreground use, thermal pressure, low battery, memory pressure or owner policy. It must never fabricate new experience or treat simulation as real-world verification.
+
+### 9.6 Authority and safety boundaries
+
+The operational learner may recommend model/strategy choices, but it cannot grant permissions, execute device actions, bypass the capability fabric, lower task quality floors, or mark its own results verified. Initially it operates in shadow mode. Automatic routing is enabled only for task classes with sufficient independently verified evidence, with an explicit owner-controlled policy switch and immediate rollback.
+
+### 9.7 Current implementation state
+
+The Android execution path now has an initial deterministic learner, task/provider telemetry hook, capability-profile contract and atomic app-private snapshot persistence. It records provider completion as **unverified** telemetry; this cannot authorize automatic routing. Model-free outcomes and independent verification must be fed into the same learner before it can safely prefer a cached procedure or bypass a model. Provider capability profiles remain unknown unless a provider publishes grounded metadata or a benchmark qualifies them. The full sleep/dream worker, counterfactual replay, version-aware calibration and verified automatic promotion remain planned work.
