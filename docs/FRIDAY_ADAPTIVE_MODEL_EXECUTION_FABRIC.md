@@ -5,7 +5,7 @@ Owner outcome: Friday must operate as one persistent digital individual. Models 
 
 ## 1. Decision
 
-Build a Friday-owned **Adaptive Model Execution Fabric (FMEF)** above multiple replaceable inference runtimes. Do not make Friday synonymous with llama.cpp, Ollama, one GGUF file, one vendor, one model family, or a fixed model-size ladder.
+Build a Friday-owned **Adaptive Model Execution Fabric (FMEF)** above multiple replaceable inference runtimes. Do not make Friday synonymous with one model format, vendor, model family, runtime, or fixed model-size ladder.
 
 FMEF has two cooperating parts:
 
@@ -18,7 +18,7 @@ The fabric is not itself Friday's identity or complete brain. It supplies execut
 
 ## 2. Repository baseline and gap
 
-The human Friday runtime is network-independent. Her identity, continuity, memory, emotional/cognitive state, ordinary interaction and local agency cannot depend on Strata, a cloud model, provider authentication or synchronization. The human turn's ModelManager is therefore offline-only and currently uses Friday's model-free cognitive substrate; its native language-model seam remains an explicit unavailable capability until Friday's own non-llama inference implementation is delivered.
+The human Friday runtime is network-independent. Her identity, continuity, memory, emotional/cognitive state, ordinary interaction and local agency cannot depend on Strata, a cloud model, provider authentication or synchronization. The human turn's ModelManager is therefore offline-only and currently uses Friday's model-free cognitive substrate; its native language-generation seam remains an explicit unavailable capability until Friday's own offline inference implementation is delivered.
 
 Strata is retained as a replaceable machine-side resource for research, engineering, building and other explicitly remote work. Its configuration is stored locally with the access key encrypted by Android Keystore, and the provider verifies the remote service identity before sending prompts. The machine-side CloudModelRouter is kept separate from the human turn path. If the network disappears, machine-side work requiring remote compute may pause or queue; Friday's human identity and continuity must remain available.
 
@@ -33,7 +33,7 @@ This is a useful baseline, not the desired final fabric. It currently does not e
 - A workload compiler that composes neural and non-neural operations rather than selecting one model by tier.
 - A complete per-asset capability truth state and end-to-end model lifecycle evidence.
 
-The handset Llama.cpp/Ollama production path is removed by the migration branch. Do not promote any replacement runtime beyond its verified operation contracts and benchmark evidence.
+The retired handset inference path is removed by the migration branch. Do not promote any replacement runtime beyond its verified operation contracts and benchmark evidence.
 
 ## 3. Core architecture
 
@@ -79,7 +79,6 @@ Implement adapters behind the same operation contract. Select per operator/model
 
 | Runtime family | Intended use in FMEF | Decision |
 |---|---|---|
-| llama.cpp / Ollama | Prohibited inference runtimes under the owner's direction | Do not ship, invoke, vendor as a fallback, or make them a hidden dependency; use compatible mathematical ideas only where independently implemented |
 | LiteRT / LiteRT-LM | Android-native CPU/GPU model execution; useful for perception, audio, embeddings and supported generative models | Prototype for non-LLM first; evaluate LiteRT-LM for eligible LLM assets |
 | ExecuTorch | PyTorch-exported specialist models and supported delegated subgraphs | Add only for models whose operators and exact target SoC are supported |
 | MLC-LLM / TVM | Ahead-of-time, target-compiled LLM execution; Vulkan/GPU candidates | Benchmark on Adreno 619; compilation and binary compatibility are per target |
@@ -209,7 +208,7 @@ Use the ALEM evaluation: Accuracy/quality, Latency, Energy and Memory. Add stora
 2. **Contracts and truth:** define typed operation/backend/asset contracts and capability states. Remove misleading provider claims; cloud stub must remain unavailable, not masquerade as a real cloud model.
 3. **Asset lifecycle:** signed manifest, resumable acquisition, integrity verification, private staging, smoke qualification, atomic promotion, rollback and cleanup.
 4. **CWC/AARO first version:** device fingerprint, workload graph, policy-aware planner, NAE integration, one resident path, demand-loaded specialists and safe lifecycle.
-5. **Friday-owned offline inference:** after the owner-notification gate in the canonical plan, implement and benchmark Friday's own non-llama native inference path. Do not use llama.cpp or Ollama as a fallback. Evaluate other runtime families only if they satisfy the owner's exclusions, provenance requirements and the exact target hardware constraints.
+5. **Friday-owned offline inference:** after the owner-notification gate in the canonical plan, implement and benchmark Friday's own native offline inference substrate. Select its mechanisms through independent correctness, provenance and target-hardware evidence; do not make an external runtime a hidden fallback.
 6. **Memory/I/O optimization:** paged KV, memory mapping, bounded concurrency, expert paging only for sparse architectures, predictive prefetch and resource-aware cancellation.
 7. **Cognitive integration:** connect model operations to Friday's canonical memory and identity state; support model/runtime replacement without identity reset.
 8. **Adversarial validation:** corrupt/truncated weights, wrong hashes/signatures, malicious metadata, incompatible tokenizer, missing projector, interrupted downloads, storage exhaustion, process death during promotion, thermal pressure, low memory, backend crash, model mismatch, permission revocation, network loss and concurrent requests.
