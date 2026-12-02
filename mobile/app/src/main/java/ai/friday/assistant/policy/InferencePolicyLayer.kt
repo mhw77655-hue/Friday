@@ -2,7 +2,6 @@ package ai.friday.assistant.policy
 
 import ai.friday.assistant.body.LanguageRouter
 import ai.friday.assistant.capability.CapabilityRegistry
-import ai.friday.assistant.model.adapters.LocalInferenceEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,7 +19,6 @@ import kotlinx.coroutines.flow.update
  * - SYSTEM: Architecture, capabilities, diagnostics, self-improvement
  */
 class InferencePolicyLayer(
-    private val localInferenceEngine: LocalInferenceEngine,
     private val capabilityRegistry: CapabilityRegistry,
     private val languageRouter: LanguageRouter,
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.IO)
