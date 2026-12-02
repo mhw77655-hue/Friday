@@ -41,6 +41,8 @@ class NativeLifecycleContractTests(unittest.TestCase):
         self.assertIn("val offlineHumanModelBackend =", engine)
         self.assertIn("modelBackend = offlineHumanModelBackend", engine)
         self.assertNotIn("modelBackend = strataModelBackend", engine)
+        self.assertNotIn("ModelProviderType.LLAMA_CPP", engine)
+        self.assertNotIn("ModelProviderType.OLLAMA", engine)
         self.assertNotIn("cloudAdapter =", turn_path)
         self.assertNotIn("CloudRouterModelProvider", turn_path)
         self.assertIn("val cloudModelRouter = CloudModelRouter", turn_path)
