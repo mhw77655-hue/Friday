@@ -68,7 +68,9 @@ class NanoAwareAarch64AsmBackend(
             residentAlias -> listOf(OfflineModelCatalog.resident.id)
             else -> listOf(config.modelId)
         }
-        val requestedContext = if (residentAlias) 2048 else 4096
+        val residentTier = residentAlias ||
+            config.modelId.equals(OfflineModelCatalog.resident.id, ignoreCase = true)
+        val requestedContext = if (residentTier) 2048 else 4096
         var selectedFile: File? = null
         var selectedId = config.modelId
         var admission: ModelAdmission? = null
