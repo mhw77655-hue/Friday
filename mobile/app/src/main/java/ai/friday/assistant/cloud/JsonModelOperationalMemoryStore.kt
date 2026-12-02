@@ -9,7 +9,10 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
 /** Durable, atomic on-device store for model-operation experience. */
-class JsonModelOperationalMemoryStore(private val file: File) {
+class JsonModelOperationalMemoryStore(
+    private val file: File,
+    private val nowMs: () -> Long = { 0L }
+) {
     private val lock = Any()
 
     fun load(): ModelOperationalSnapshot? = synchronized(lock) {
@@ -17,7 +20,7 @@ class JsonModelOperationalMemoryStore(private val file: File) {
         runCatching { decode(JSONObject(file.readText(Charsets.UTF_8))) }
             .getOrElse {
                 // Never destroy evidence silently: preserve corrupt state for diagnosis.
-                val backup = File(file.parentFile, file.name + ".corrupt-" + System.currentTimeMillis())
+                val backup = File(file.parentFile, file.name + ".corrupt-" + nowMs())
                 runCatching { file.copyTo(backup, overwrite = false) }
                 null
             }
