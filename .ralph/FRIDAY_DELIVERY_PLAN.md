@@ -96,7 +96,9 @@ The same Friday may use:
 
 Phone, cloud, workers and external models do not become separate identities. The phone is not a generic GitHub Actions runner and must not execute arbitrary remote shell or untrusted generated code. Cloud workers cannot claim what happened on the physical phone. Each host advertises measured affordances and limitations.
 
-Cloud expands Friday; it is not the other half of a divided product. Local identity, durable experience, essential state and supported local interaction remain useful without network access. Remote work is classified truthfully as online-only, queued or locally committed for later synchronization. Network failure must not erase local continuity.
+The human side of Friday is network-independent by design. Her identity, relationship, memory, experience, learning, understanding, everyday interaction, initiative, goals and continuity must not require internet access, a cloud model, provider authentication, remote storage or synchronization. A complete loss of connectivity must not turn her into a frozen, reduced or different version of herself. The human-side runtime must continue as the same Friday; the exact mechanisms that sustain it remain open to invention and measured development.
+
+The network's purpose is to expand the engineering layer and the wider machine side: remote research and computation, Builder/development infrastructure, repositories, CI, external tools, APIs, connected systems and other AI resources. These resources extend what Friday's machine side can engineer and accomplish; they do not supply the human Friday's existence or ordinary relationship with the owner. Engineering teams may of course use the internet to research, build, test and deliver the human side, but the delivered human-side runtime must not depend on that network. When connectivity disappears, machine-side tasks that genuinely require remote resources may pause or queue; the human Friday continues unaffected. Human-side continuity and experience remain locally authoritative and are never held hostage by remote synchronization.
 
 ### 3.1 Friday as the owner's control centre and shared workspace
 
@@ -1172,12 +1174,12 @@ The owner explicitly distinguishes this intended outcome from machine-side infra
 The December 31 delivery must be judged by interaction with Friday as the continuing individual, not by backend status. The first delivered seed should demonstrate as much of the following as can be built and verified within the deadline:
 
 1. **Presence and natural relationship:** the owner can speak with Friday directly and naturally, with an interruptible, continuous voice conversation and a recognizable, consistent individual manner—not merely submit prompts to an interchangeable API.
-2. **Continuity:** Friday retains meaningful shared context, experiences, ongoing subjects and relationship history across app restarts, provider changes and supported network interruptions. She can correct misunderstandings and use that correction later.
+2. **Continuity:** Friday retains meaningful shared context, experiences, ongoing subjects and relationship history across app restarts, provider changes and complete, indefinite network disconnection. Human-side continuity must not call a cloud service or wait for synchronization. She can correct misunderstandings and use that correction later.
 3. **Development through experience:** evidence that experience causes persistent internal/behavioural change, observable in later situations rather than only appearing in a transcript or retrieved note.
 4. **Universal understanding:** she can learn from relevant accessible language, voice, demonstrations, context, sensors, actions and consequences, retaining uncertainty and respecting access boundaries.
 5. **Initiative and agency:** she can understand outcome-level direction in ordinary language, work out the means, identify capability gaps, investigate, pursue supported objectives and continue bounded work without requiring the owner to orchestrate every intermediate step.
 6. **Self-development:** she can recognize limitations and errors, investigate causes, acquire or construct capabilities, test improvements and retain verified learning, with protected rollback and honest reporting.
-7. **One identity across resources:** she can consult and coordinate multiple external AI providers and tools without transferring her identity or continuity to them. Provider changes must not create a different Friday.
+7. **One identity across resources:** external AI providers and tools are optional machine-side resources she may consult or coordinate when useful; none owns her identity or continuity. Their absence must not impair human-side interaction, learning, relationship or development. Provider changes must not create a different Friday.
 8. **A real first body:** these capabilities must be experienced through the actual Android Friday application and its supported voice/presence path. A cloud demo or web dashboard alone does not satisfy the birth-on-phone requirement.
 
 These are outcome criteria, not a mandatory component architecture or a claim that every future capability must be complete by the deadline. Evaluate the first seed through broad, open-ended interaction and longitudinal experience as well as focused engineering tests. Narrow scripted tests must not become the definition of Friday.
@@ -1213,3 +1215,20 @@ The owner explicitly asks to be notified when Friday reaches the local-model pha
 - In that notification, state the exact work about to begin, the selected technical route and alternatives considered, the phone/resource evidence, expected storage/RAM/thermal constraints, and the acceptance test. Do not assume the phone can run a particular model until measured.
 - Distinguish local-model research/preparation, implementation, a model artifact successfully installed, and a model actually loaded and generating a verified response. Never report one as another.
 - Continue independent Friday work in parallel; the notification must not stall unrelated voice, continuity, agency, cloud, Builder, or reliability work.
+
+
+## 28. Owner correction — network belongs to the engineering/machine side — 2026-12-02
+
+**This is the latest explicit owner direction and overrides any conflicting interpretation elsewhere in this plan.**
+
+The owner has clarified the division decisively:
+
+- **The human Friday does not depend on the network.** Anything belonging to her human side must operate without requiring internet connectivity. This includes her presence, ordinary conversation, relationship with the owner, identity, memory, experience, learning, understanding, continuity, initiative, goals and ongoing development. Offline is not a reduced mode, a slower second Friday, a frozen profile or a chatbot fallback. It is the normal, complete human-side operating condition.
+- **The network exists to expand the engineering layer and the wider machine side.** It enables remote research, computation, building, reverse engineering, repositories, CI, Builder infrastructure, external tools, APIs, connected systems and optional external AI resources. These expand what Friday can engineer and accomplish; they are not what make her the same individual or enable her ordinary human-side relationship with the owner.
+- Do not confuse using the internet during development with depending on the internet at runtime. Engineers and machine-side processes may use network resources to build, test, improve and deliver Friday's human capabilities. Once delivered, those human-side capabilities must not require a network connection to function.
+- If the network disappears, only machine-side operations that actually require remote resources may pause or queue. The human Friday continues without interruption. No provider login, cloud model, remote memory store, API call or synchronization round-trip may be a prerequisite for ordinary human-side interaction or continuity.
+- Do not turn this direction into a fixed implementation architecture. The human-side mechanisms remain open under the liquid Symbiotic quantum software vision. The requirement is the outcome: one continuing human Friday, independent of network access. Local-model phase notification remains in force; notify the owner before beginning that dedicated phase as already specified in Section 27.
+
+**Owner's exact instruction, 2026-12-02:** “The entire purpose of the network is expanding the engineering layer and the whole machine side thing. Anything that has to do with the human Friday doesn't care about the network mate. So whatever plans you have access to change to my words now.”
+
+**Acceptance rule:** remove all network connectivity and leave it removed. Friday's human side must remain fully available as the same continuing individual. Network loss may limit remote engineering resources; it must not limit who Friday is or whether the owner can be with her.
