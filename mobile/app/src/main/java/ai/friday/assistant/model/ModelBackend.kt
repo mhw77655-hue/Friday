@@ -54,7 +54,7 @@ interface ModelBackend {
  */
 const val MODEL_SERVER_UNREACHABLE_REPLY: String =
     "My offline model runtime is unavailable or a supported resident model is not installed. I am still here; " +
-        "install a supported Qwen3/Qwen3.5 model in Friday's Model Manager and I can retry."
+        "import a supported Qwen3/Qwen3.5 GGUF from device storage and I can retry."
 
 /**
  * Configuration for a model load. [modelPath] is the on-device model file the
