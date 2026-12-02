@@ -41,10 +41,12 @@ class CudaKernels:
         self.free_bytes, self.total_bytes = n(), n()
         self._check(self.lib.friday_cuda_memory_info(device, ctypes.byref(self.free_bytes),
                                                       ctypes.byref(self.total_bytes)), "read CUDA memory")
-        budget = int(self.free_bytes.value * cache_fraction)
-        self.cache_capacity_bytes = min(budget, max_cache_bytes) if max_cache_bytes is not None else budget
-        if self.cache_capacity_bytes < 0:
+        if max_cache_bytes is not None and max_cache_bytes < 0:
             raise ValueError("max_cache_bytes cannot be negative")
+        self.cache_fraction = float(cache_fraction)
+        self.max_cache_bytes = max_cache_bytes
+        budget = int(self.free_bytes.value * self.cache_fraction)
+        self.cache_capacity_bytes = min(budget, max_cache_bytes) if max_cache_bytes is not None else budget
         self._cache = OrderedDict()
         self._cache_bytes = 0
         self._lock = threading.RLock()
@@ -94,7 +96,37 @@ class CudaKernels:
             self._free_pinned(host)
             raise
 
+    def _refresh_cache_budget(self):
+        """Recompute the cache ceiling from live VRAM, excluding Friday's own residency.
+
+        CUDA free-memory readings already subtract Friday's cached tensors. Add
+        those bytes back before applying cache_fraction so the cache does not
+        shrink itself recursively. Other processes' allocations remain deducted.
+        """
+        free_bytes, total_bytes = ctypes.c_size_t(), ctypes.c_size_t()
+        self._check(
+            self.lib.friday_cuda_memory_info(
+                self.device, ctypes.byref(free_bytes), ctypes.byref(total_bytes)
+            ),
+            "refresh CUDA memory budget",
+        )
+        self.free_bytes, self.total_bytes = free_bytes, total_bytes
+        available_before_friday_cache = free_bytes.value + self._cache_bytes
+        budget = int(available_before_friday_cache * self.cache_fraction)
+        if self.max_cache_bytes is not None:
+            budget = min(budget, self.max_cache_bytes)
+        self.cache_capacity_bytes = max(0, budget)
+
+        # External workloads may have consumed VRAM since the last token. Shrink
+        # immediately using LRU eviction before attempting another device upload.
+        while self._cache and self._cache_bytes > self.cache_capacity_bytes:
+            _, (old_weights, old_scales, old_size) = self._cache.popitem(last=False)
+            self._free_device(old_weights)
+            self._free_device(old_scales)
+            self._cache_bytes -= old_size
+
     def _expert_device_buffers(self, weights, scale_bytes, rows, columns, ternary):
+        self._refresh_cache_budget()
         digest = hashlib.sha256()
         digest.update(b"ternary2" if ternary else b"q8")
         digest.update(rows.to_bytes(8, "little"))
