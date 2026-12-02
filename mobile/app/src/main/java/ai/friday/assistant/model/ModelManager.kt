@@ -67,7 +67,7 @@ class ModelManager(
     private val adapterLoadGate: ai.friday.assistant.memory.provenance.AdapterLoadGate? = null,
     // Injected clock — deterministic cooldown tests advance it by hand.
     private val clock: () -> Long = { System.currentTimeMillis() },
-    // LAUNCH-OLLAMA-DOWN: the nervous system's one surface. When a load returns
+    // Model endpoint availability is reported through the nervous system's one surface. When a load returns
     // a typed gap (a dependency that is absent), the gap is reported HERE
     // exactly once per down-episode — not once per anchor retry — and the
     // recovery is recorded when a later load reaches the dependency. Null keeps
