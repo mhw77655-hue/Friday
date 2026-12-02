@@ -62,14 +62,25 @@ class AndroidPlatformPorts(
     override fun modelOperationalMemory(): ai.friday.assistant.cloud.ModelOperationalMemory =
         durableModelOperationalMemory
 
+    @Synchronized
     override fun recordModelOperation(observation: ai.friday.assistant.cloud.ModelOperationObservation) {
         durableModelOperationalMemory.observe(observation)
-        modelOperationalStore.save(durableModelOperationalMemory.snapshot())
+        persistModelOperationalSnapshot()
     }
 
+    @Synchronized
     override fun registerModelOperationalProfile(profile: ai.friday.assistant.cloud.ModelProfile) {
         durableModelOperationalMemory.register(profile)
-        modelOperationalStore.save(durableModelOperationalMemory.snapshot())
+        persistModelOperationalSnapshot()
+    }
+
+    private fun persistModelOperationalSnapshot() {
+        // Do disk I/O off the request thread. Each queued write snapshots the
+        // latest state when it executes, so older queued work cannot overwrite
+        // a newer observation with a stale snapshot.
+        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            modelOperationalStore.save(durableModelOperationalMemory.snapshot())
+        }
     }
 
     override fun registerCapabilities(fabric: CapabilityFabric) {
