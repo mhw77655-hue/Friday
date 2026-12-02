@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 import math
 from typing import Mapping, Sequence
-from .expert_fabric import FridayExpertFabric
+from .expert_fabric import ExpertKey, FridayExpertFabric
 
 @dataclass(frozen=True)
 class ExpertComputeSpec:
@@ -25,10 +25,18 @@ class FridayMoeLayer:
     The router remains owned by the model. This component receives its exact
     selected IDs and gate weights; it never redirects a token to a cached expert.
     """
-    def __init__(self, fabric: FridayExpertFabric, kernels, expert_specs: Mapping[int, ExpertComputeSpec]):
+    def __init__(self, fabric: FridayExpertFabric, kernels, expert_specs: Mapping[ExpertKey, ExpertComputeSpec]):
         self.fabric = fabric
         self.kernels = kernels
         self.expert_specs = dict(expert_specs)
+
+    @classmethod
+    def from_fabric(cls, fabric: FridayExpertFabric, kernels):
+        specs = {}
+        for key, item in fabric.specs.items():
+            if item.encoding is not None:
+                specs[key] = ExpertComputeSpec(item.encoding, item.rows, item.columns, item.scales)
+        return cls(fabric, kernels, specs)
 
     def execute(self, layer: int, routed: Sequence[tuple[int, float]], inputs: Sequence[float]) -> list[float]:
         if not routed: raise ValueError("router selected no experts")
@@ -37,9 +45,10 @@ class FridayMoeLayer:
         if len(set(ids)) != len(ids): raise ValueError("duplicate expert in router output")
         if any(not math.isfinite(w) or w < 0 for w in weights) or sum(weights) <= 0:
             raise ValueError("invalid router gate weights")
-        if any(expert_id not in self.expert_specs for expert_id in ids):
+        keys = [ExpertKey(layer, expert_id) for expert_id in ids]
+        if any(key not in self.expert_specs for key in keys):
             raise KeyError("router selected an expert without compute metadata")
-        metadata = [self.expert_specs[expert_id] for expert_id in ids]
+        metadata = [self.expert_specs[key] for key in keys]
         rows = metadata[0].rows
         columns = metadata[0].columns
         if len(inputs) != columns or any(m.rows != rows or m.columns != columns for m in metadata):
