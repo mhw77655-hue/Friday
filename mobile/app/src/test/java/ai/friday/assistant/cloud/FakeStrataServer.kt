@@ -78,7 +78,7 @@ internal class FakeStrataServer(
     }
 
     private fun extractJsonString(json: String, key: String): String? {
-        val keyStart = json.indexOf("\\\"$key\\\"")
+        val keyStart = json.indexOf(34.toChar() + key + 34.toChar())
         if (keyStart < 0) return null
         val colon = json.indexOf(':', keyStart)
         if (colon < 0) return null
