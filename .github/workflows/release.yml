@@ -301,7 +301,7 @@ jobs:
             echo "Withholding signed release: target commit is no longer an ancestor of main."
             exit 0
           fi
-          PRODUCT_CHANGES="$(git diff --name-only "$TARGET_SHA" "$CURRENT_MAIN_SHA" -- mobile/ gradle/ build.gradle.kts settings.gradle.kts gradle.properties jniLibs/ local-repo/)"
+          PRODUCT_CHANGES="$(git diff --name-only "$TARGET_SHA" "$CURRENT_MAIN_SHA" -- mobile/ gradle/ build.gradle.kts settings.gradle.kts gradle.properties jniLibs/ local-repo/ scripts/build_friday_asm_worker.sh third_party/licenses/llm.asm-LICENSE.txt)"
           if [[ -n "$PRODUCT_CHANGES" ]]; then
             echo "current=false" >> "$GITHUB_OUTPUT"
             echo "Withholding signed release: Android product/build inputs changed while the APK was being built:"
