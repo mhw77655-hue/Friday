@@ -238,4 +238,38 @@ class LocalApprovalQueueTest {
     }
 
 
+
+    @Test
+    fun `approval target is snapshotted and cannot be changed through caller map aliasing`() = runBlocking {
+        val q = queue(tempDir())
+        val callerArguments = mutableMapOf<String, Any>(
+            "operation" to "uninstall_for_user",
+            "package_name" to "com.example.app",
+            "user_id" to "0",
+            "preserve_data" to "true"
+        )
+        val approvedTarget = mapOf(
+            "operation" to "uninstall_for_user",
+            "package_name" to "com.example.app",
+            "user_id" to "0",
+            "preserve_data" to "true"
+        )
+        val req = q.requestApproval(
+            taskId = "package-action-alias",
+            capability = "android.package_management",
+            riskLevel = RiskLevel.CRITICAL,
+            description = "Immutable target binding",
+            arguments = callerArguments,
+            requestedBy = "Friday"
+        )
+        // A caller retaining the original MutableMap must not be able to rewrite
+        // what the owner approved after the approval record has been created.
+        callerArguments["package_name"] = "com.attacker.replacement"
+        assertTrue(q.approve(req.id, "owner").isSuccess)
+        assertTrue(q.consumeApproved(
+            req.id, "package-action-alias", "android.package_management", approvedTarget
+        ))
+    }
+
+
 }
