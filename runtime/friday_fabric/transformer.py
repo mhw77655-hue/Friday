@@ -214,7 +214,8 @@ class TransformerConfig:
         rotary = self.head_dim if self.rotary_dim is None else self.rotary_dim
         if rotary <= 0 or rotary > self.head_dim or rotary % 2:
             raise ValueError("invalid rotary dimension")
-        if self.rope_theta <= 0 or self.rms_norm_epsilon <= 0:
+        if (not math.isfinite(self.rope_theta) or not math.isfinite(self.rms_norm_epsilon)
+                or self.rope_theta <= 0 or self.rms_norm_epsilon <= 0):
             raise ValueError("invalid transformer numerical parameters")
 
 
