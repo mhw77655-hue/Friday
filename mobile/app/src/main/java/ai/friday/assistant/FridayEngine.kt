@@ -221,6 +221,14 @@ object FridayEngine {
         checkNotNull(modelOperationalMemory) { "Model operational memory is not initialized" }
             .recommend(task, allowAutomaticControl)
 
+    /**
+     * Shared learning entry point for verified model-free strategies too:
+     * cached procedures, deterministic tools and memory retrieval.
+     */
+    fun recordExecutionStrategyOutcome(observation: ai.friday.assistant.cloud.ModelOperationObservation) {
+        recordModelOperation(observation)
+    }
+
     // Phase B subsystems — constructed in init() (see the handler.post block):
     // the demand-driven Universal Research Engine, the owner-binding chain, and
     // the android capability adapter stack. Each exposes a real hosted call path.
