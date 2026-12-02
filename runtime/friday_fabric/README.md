@@ -1,0 +1,13 @@
+# Friday Native Expert Fabric
+
+Friday's own demand-paged storage and expert-cache subsystem. It is not a wrapper around Strata, Ollama or llama.cpp.
+
+The engine keeps the full expert pool on NVMe, uses file-backed mmap so the OS faults in pages on demand, copies selected expert payloads into a bounded host cache, pins shared experts, evicts by recency/frequency/predicted reuse/reload cost, and asynchronously prefetches predicted next-layer experts.
+
+A RoutePredictor learns adjacent-layer co-occurrence from observed router outputs. Its predictions are prefetch hints only. The model's trained router remains authoritative; load_routed_experts loads exactly the IDs supplied by the model.
+
+The current deliverable is a verified host-side paging/cache engine. A CUDA transfer adapter, model-specific tensor decoder, optimized llm.asm kernels and complete transformer execution loop are separate integration stages. Do not describe this component alone as a complete inference runtime.
+
+Manifest format: friday-expert-manifest-v1. Each expert entry declares layer, expert, relative path, byte size, optional file offset, optional SHA-256 and optional shared=true pinning. Absolute paths and parent traversal are rejected.
+
+Run tests: python3 -m unittest tools/friday-builder/test_friday_expert_fabric.py -v
