@@ -46,6 +46,32 @@ class AndroidPlatformPorts(
     private val riskGateProvider: () -> ai.friday.assistant.android.RiskGate? = { null }
 ) : PlatformPorts {
 
+    private val modelOperationalStore by lazy {
+        ai.friday.assistant.cloud.JsonModelOperationalMemoryStore(
+            java.io.File(storageDir, "memory/model-operational-memory.json")
+        )
+    }
+    private val durableModelOperationalMemory by lazy {
+        ai.friday.assistant.cloud.ModelOperationalMemory().also { memory ->
+            modelOperationalStore.load()?.let { snapshot ->
+                runCatching { memory.restore(snapshot) }
+            }
+        }
+    }
+
+    override fun modelOperationalMemory(): ai.friday.assistant.cloud.ModelOperationalMemory =
+        durableModelOperationalMemory
+
+    override fun recordModelOperation(observation: ai.friday.assistant.cloud.ModelOperationObservation) {
+        durableModelOperationalMemory.observe(observation)
+        modelOperationalStore.save(durableModelOperationalMemory.snapshot())
+    }
+
+    override fun registerModelOperationalProfile(profile: ai.friday.assistant.cloud.ModelProfile) {
+        durableModelOperationalMemory.register(profile)
+        modelOperationalStore.save(durableModelOperationalMemory.snapshot())
+    }
+
     override fun registerCapabilities(fabric: CapabilityFabric) {
         val deviceHealthResult = fabric.register(
             ai.friday.assistant.android.AndroidDeviceHealthSnapshotCapability {
