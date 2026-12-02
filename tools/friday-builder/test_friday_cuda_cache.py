@@ -68,11 +68,11 @@ class FridayCudaExpertCacheTest(unittest.TestCase):
         self.assertEqual(adapter.resident_expert_count, 1)
 
     def test_lru_evicts_old_device_experts_to_respect_budget(self):
-        adapter = adapter_with_fake_cuda(32)
+        adapter = adapter_with_fake_cuda(24)
         adapter._expert_device_buffers(b"expert-a", bytes(8), 2, 4, False)
         adapter._expert_device_buffers(b"expert-b", bytes(8), 2, 4, False)
         self.assertEqual(adapter.resident_expert_count, 1)
-        self.assertLessEqual(adapter.resident_expert_bytes, 32)
+        self.assertLessEqual(adapter.resident_expert_bytes, 24)
         self.assertEqual(adapter.lib.freed_devices, 2)
 
     def test_oversized_expert_is_temporary_not_cached(self):
