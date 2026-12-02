@@ -26,3 +26,15 @@ FRIDAY_FABRIC_TOKEN set, then execute python3 -m friday_fabric.server.
 It binds to 127.0.0.1:8096 by default. Non-loopback binding requires the explicit
 FRIDAY_FABRIC_ALLOW_REMOTE=1 switch and a TLS reverse proxy. The status endpoint
 is intentionally non-sensitive; data and metrics endpoints require bearer auth.
+
+## Native quantized compute kernels
+
+The companion runtime/native module adds row-major Q8 signed-weight GEMV and
+2-bit ternary GEMV primitives. The ternary encoding maps 00 to -1, 01 to 0,
+10 to +1 and rejects 11. Both have scalar reference implementations and
+runtime-dispatched AVX2/FMA implementations when the host CPU supports them.
+These are low-level execution primitives, not a complete transformer or a
+claim that a specific model format is already supported.
+
+Build and run the native tests with CMake from runtime/native, or let the
+Friday builder Python harness compile and execute the same C++ tests.
