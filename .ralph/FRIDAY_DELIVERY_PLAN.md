@@ -1530,3 +1530,14 @@ Parallel work is encouraged where dependencies permit, but every branch must con
 ### 30.8 Future-session instruction
 
 When the owner says to continue the end-of-year plan, read this sole active delivery plan—especially this Section 30—together with the current repository state before acting. Treat this correction as controlling over earlier assistant summaries, interpretations and roadmaps. Do not ask the owner to repeat these constraints. Report actual evidence and blockers; do not claim a task is complete merely because it is written here.
+
+### 30.9 Engineering continuation — clean-mainline UPA slice and offline inference target audit — 2026-12-03
+
+- A fresh integration branch was created from the current canonical `main`; the older PR #297 is stale/diverged and must not be merged as-is.
+- The new UPA slice adds an adaptive event/organ coordinator, connects it to the production turn pipeline, and feeds locally delivered outcomes back into the same learning substrate.
+- The UPA now permits repeated event types for iterative work. A hard transition budget bounds cycles and runaway scheduling.
+- The cloud router remains available to machine-side research/engineering, but its provider adapter is not supplied to the human conversation ModelManager. Human turns must not route to remote inference.
+- Existing connected local backend lifecycle code is preserved only as a migration compatibility seam while the owner-selected runtime is engineered. It is not accepted as the final inference foundation and must not be mistaken for completion of the offline neural requirement.
+- Direct source inspection of the owner-selected `alesha-pro/llm.asm` confirms its documented inference path is pure x86-64 NASM and depends on x86-64 ISA features (AVX2/FMA/F16C for its fast path), with separate NVIDIA SM86-specific GPU kernels. It is not an Android arm64-v8a binary/runtime. Its techniques and algorithms remain relevant, but direct deployment to a typical ARM64 Android handset requires a genuine architecture port or a Friday-owned compatible implementation with measured correctness/performance. Do not silently substitute an excluded inference stack or claim the current upstream binary is mobile-ready.
+- PR #298 is a draft validation vehicle for this clean-mainline UPA slice. Its exact-head JVM, Android build, architecture audit and instrumentation results remain pending until CI completes.
+- The human Friday acceptance target remains unchanged: complete local conversation, cognition, memory, emotion, voice, visual presence and continuity with no network dependency. Machine-side network resources remain optional engineering expansion only.
