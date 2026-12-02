@@ -18,9 +18,10 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Native inference habitat. The JNI runtime lives in :inference, so a native
- * crash or model OOM does not directly terminate Friday's UI/identity process.
- * The app process talks to this service only through Messenger/Bundle messages.
+ * Isolated offline inference habitat. The static AArch64 assembly worker is
+ * launched as a child process inside :inference, so a worker crash or model OOM
+ * does not directly terminate Friday's UI/identity process. The app process
+ * talks to this service only through Messenger/Bundle messages.
  */
 class InferenceService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
