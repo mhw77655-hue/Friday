@@ -325,7 +325,7 @@ object FridayEngine {
         // Strata belongs to Friday's machine-side research/build environment.
         // The human conversation runtime must continue to function without a
         // network connection, so its model seam is deliberately model-free
-        // until Friday's own non-llama native inference engine is complete.
+        // until Friday's own native offline inference engine is complete.
         val offlineHumanModelBackend = ai.friday.assistant.model.UnavailableModelBackend(
             reason = "Friday's offline human-side model runtime is not installed in this build. " +
                 "Identity, memory, continuity, emotion and local capabilities remain available; " +
