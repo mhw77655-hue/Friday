@@ -15,7 +15,6 @@ import android.provider.Settings
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import ai.friday.assistant.BuildConfig
-import ai.friday.assistant.model.adapters.LocalInferenceEngine
 import ai.friday.assistant.ShizukuBridge
 import rikka.shizuku.Shizuku
 import org.json.JSONArray
