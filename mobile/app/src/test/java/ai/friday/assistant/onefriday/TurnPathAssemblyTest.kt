@@ -104,6 +104,8 @@ class TurnPathAssemblyTest {
 
         assertNotNull("the real cognitive engine", assembly.engine)
         assertNotNull("the entry pipeline", assembly.pipeline)
+        assertNotNull("the Unified Process Algorithm is part of the production turn path", assembly.processAlgorithm)
+        assertTrue(assembly.componentFingerprint["processAlgorithm"]?.contains("UnifiedProcessAlgorithm") == true)
         assertEquals("Friday", assembly.selfModel.identity().name)
         assertEquals(assembly.individual.identity.id, assembly.selfModel.identity().persistentId)
         assertEquals("she/her", assembly.selfModel.identity().pronouns)
