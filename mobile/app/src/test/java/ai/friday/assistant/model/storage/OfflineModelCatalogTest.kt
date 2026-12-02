@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OfflineModelCatalogTest {
-    @Test fun residentIsThePinnedQwen35ModelSupportedByTheSelectedEngine() {
+    @Test fun residentIsThePinnedQwen3ModelSupportedByTheSelectedEngine() {
         val model = OfflineModelCatalog.resident
         assertEquals("qwen3-0.6b", model.id)
         assertEquals("Qwen/Qwen3-0.6B-GGUF", model.repository)
