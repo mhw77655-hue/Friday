@@ -342,7 +342,14 @@ class AdapterManifestTest {
         // gate is a provenance check, not a blanket block on adapters.
         assertTrue(
             "an active adapter loads through the real seam",
-            managerFor(f.manifest, backend).loadModel(ModelProviderType.LLAMA_CPP, ADAPTER_B).isSuccess
+            runCatching {
+                managerFor(f.manifest, backend).request(
+                    OrganRole.RESIDENT,
+                    task = "adapter-manifest.active-before-forget",
+                    modelId = ADAPTER_B,
+                    providerType = ModelProviderType.LLAMA_CPP
+                )
+            }.isSuccess
         )
         assertTrue(
             "the active adapter's bytes were really read",
@@ -353,7 +360,14 @@ class AdapterManifestTest {
         backend.loadedBytes.clear()
 
         val refusedManager = managerFor(f.manifest, backend)
-        val refused = refusedManager.loadModel(ModelProviderType.LLAMA_CPP, ADAPTER_A)
+        val refused = runCatching {
+            refusedManager.request(
+                OrganRole.RESIDENT,
+                task = "adapter-manifest.refuse-tainted",
+                modelId = ADAPTER_A,
+                providerType = ModelProviderType.LLAMA_CPP
+            )
+        }
         assertTrue("the load seam refuses a tainted adapter", refused.isFailure)
         assertTrue(
             "the refusal names the taint",
@@ -365,11 +379,25 @@ class AdapterManifestTest {
         )
         assertTrue(
             "a refused load leaves nothing cached to serve later",
-            refusedManager.loadModel(ModelProviderType.LLAMA_CPP, ADAPTER_A).isFailure
+            runCatching {
+                refusedManager.request(
+                    OrganRole.RESIDENT,
+                    task = "adapter-manifest.refuse-tainted-repeat",
+                    modelId = ADAPTER_A,
+                    providerType = ModelProviderType.LLAMA_CPP
+                )
+            }.isFailure
         )
         assertTrue(
             "the adapter trained without the forgotten memory still loads",
-            managerFor(f.manifest, backend).loadModel(ModelProviderType.LLAMA_CPP, ADAPTER_B).isSuccess
+            runCatching {
+                managerFor(f.manifest, backend).request(
+                    OrganRole.RESIDENT,
+                    task = "adapter-manifest.active-after-forget",
+                    modelId = ADAPTER_B,
+                    providerType = ModelProviderType.LLAMA_CPP
+                )
+            }.isSuccess
         )
 
         // A retrain that re-registers only the surviving sources is the one path
@@ -378,7 +406,14 @@ class AdapterManifestTest {
         assertEquals(AdapterState.ACTIVE, f.manifest.state(ADAPTER_A))
         assertTrue(
             "a re-registered adapter loads once its plan excludes the forgotten memory",
-            managerFor(f.manifest, backend).loadModel(ModelProviderType.LLAMA_CPP, ADAPTER_A).isSuccess
+            runCatching {
+                managerFor(f.manifest, backend).request(
+                    OrganRole.RESIDENT,
+                    task = "adapter-manifest.retrained-after-forget",
+                    modelId = ADAPTER_A,
+                    providerType = ModelProviderType.LLAMA_CPP
+                )
+            }.isSuccess
         )
         assertTrue(
             "the re-registered adapter's bytes were read",
