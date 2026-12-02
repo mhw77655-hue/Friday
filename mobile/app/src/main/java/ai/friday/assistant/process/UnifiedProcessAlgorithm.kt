@@ -260,7 +260,7 @@ class UnifiedProcessAlgorithm(
                 replyText = output
             )
             val organ = organs.filter { it.accepts(ProcessEvent(ProcessEvent.OUTCOME_OBSERVED), context) }
-                .maxByOrNull { it.priority + it.suitability(ProcessEvent.OUTCOME_OBSERVED, context) }
+                .maxByOrNull { it.priority + it.suitability(ProcessEvent(ProcessEvent.OUTCOME_OBSERVED), context) }
                 ?: return@runBlocking
             organ.execute(ProcessEvent(ProcessEvent.OUTCOME_OBSERVED), context)
         }
