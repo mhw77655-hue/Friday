@@ -288,7 +288,7 @@ class LatencyPipeline(
     /** Records an experience in Friday's app-local seed, independent of models. */
     private val experienceObserver: (String) -> Unit = {},
     /** Links a received reply to the user experience that preceded it. */
-    private val outcomeObserver: (String, String) -> Unit = { _, _ -> }
+    private val outcomeObserver: (String, String) -> Unit = { _, _ -> },
     /** The shared adaptive process coordinator installed by TurnPathAssembly. */
     private val processAlgorithm: ai.friday.assistant.process.UnifiedProcessAlgorithm? = null
 ) {
