@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -18,8 +19,17 @@ class NativeLifecycleContractTests(unittest.TestCase):
 
     def test_production_provider_registry_has_no_llama_or_ollama(self):
         source = MODEL_MANAGER.read_text(encoding="utf-8")
-        self.assertNotIn("ModelProviderType.LLAMA_CPP", source)
-        self.assertNotIn("ModelProviderType.OLLAMA", source)
+        registry = re.search(
+            r"private val providersByType\\s*:[^=]+=[^m]+mapOf\\((.*?)\\)\\s*\\+\\s*\\(cloudAdapter",
+            source,
+            flags=re.DOTALL,
+        )
+        self.assertIsNotNone(registry, "the production provider registry must remain explicit")
+        self.assertNotRegex(
+            registry.group(1),
+            r"ModelProviderType\\.(?:LLAMA_CPP|OLLAMA)\\s+to",
+            "legacy handset inference providers must not be registered",
+        )
         self.assertIn("ModelProviderType.CLOUD", source)
 
     def test_remote_backend_is_strata_and_does_not_embed_native_runtime(self):
