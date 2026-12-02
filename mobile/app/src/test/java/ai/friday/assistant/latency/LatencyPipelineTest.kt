@@ -1,7 +1,10 @@
 package ai.friday.assistant.latency
 
 import ai.friday.assistant.ui.viewmodel.Turn
+import ai.friday.assistant.process.UnifiedProcessAlgorithm
+import ai.friday.assistant.model.ResourceSnapshot
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -349,4 +352,47 @@ class LatencyPipelineTest {
         r.scheduled.first { it.first == LatencyPipeline.ACK_ONLY_IDLE_MS }.second()
         assertEquals(LatencyLayer.Phase.IDLE, p.phase.value)
     }
+    @Test
+    fun `Nano-selected local cognition settles immediately without a phantom model timeout`() {
+        val spoken = mutableListOf<String>()
+        val sent = mutableListOf<String>()
+        val scheduled = mutableListOf<Pair<Long, () -> Unit>>()
+        val snapshot = object : ResourceSnapshot {
+            override val availableMemoryMb = 128L
+            override val cpuLoadPercent = 95.0
+            override val thermalLevel = 2
+            override val batteryPercent = 40
+            override val isCharging = false
+            override val isLowMemory = true
+        }
+        val algorithm = UnifiedProcessAlgorithm(
+            cognitiveProcess = { request ->
+                assertFalse(request.allowLocalModelWake)
+            },
+            localExpression = { "Local resource-safe reply." },
+            resourceSnapshotProvider = { snapshot }
+        )
+        val pipeline = LatencyPipeline(
+            dispatch = { it() },
+            scheduleDelayed = { ms, block -> scheduled += ms to block },
+            fullSpeak = { spoken += it },
+            bridgeSend = { sent += it },
+            modelAvailable = { true },
+            processAlgorithm = algorithm
+        )
+
+        pipeline.onUserInput("keep responding under memory pressure")
+
+        assertEquals(listOf("Local resource-safe reply."), spoken)
+        assertTrue(sent.isEmpty())
+        assertEquals(LatencyLayer.Phase.IDLE, pipeline.phase.value)
+
+        // A delayed timeout must not emit a second fallback after UPA already
+        // settled the turn locally.
+        scheduled.forEach { (_, block) -> block() }
+        pipeline.onReplyReady("late model response")
+        assertEquals(listOf("Local resource-safe reply."), spoken)
+        assertEquals(LatencyLayer.Phase.IDLE, pipeline.phase.value)
+    }
+
 }
