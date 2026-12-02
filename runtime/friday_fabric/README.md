@@ -74,3 +74,10 @@ multi-layer pipeline: each GEMV currently synchronizes before returning, and
 the activation/output staging allocations are per call. GPU cache behavior is
 covered by fake-CUDA unit tests. Real-device correctness, bandwidth and latency
 still require testing on an actual supported NVIDIA GPU.
+
+### Prefetch metric semantics
+
+A prefetch is counted as useful only after its asynchronous read succeeds,
+the expert enters the bounded host cache, and a later demand consumes that
+prefetched entry. Failed reads/checksum validation, oversized payloads and
+demand-started in-flight reads do not inflate the useful-prefetch numerator.
