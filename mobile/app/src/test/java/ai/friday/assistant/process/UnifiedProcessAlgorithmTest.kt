@@ -88,11 +88,11 @@ class UnifiedProcessAlgorithmTest {
             override val id = "test.replaceable"
             override val priority = 1.0
             override fun accepts(
-                event: UnifiedProcessAlgorithm.Event,
+                event: UnifiedProcessAlgorithm.ProcessEvent,
                 context: UnifiedProcessAlgorithm.ProcessContext
             ) = false
             override suspend fun execute(
-                event: UnifiedProcessAlgorithm.Event,
+                event: UnifiedProcessAlgorithm.ProcessEvent,
                 context: UnifiedProcessAlgorithm.ProcessContext
             ) = UnifiedProcessAlgorithm.OrganResult()
         }
