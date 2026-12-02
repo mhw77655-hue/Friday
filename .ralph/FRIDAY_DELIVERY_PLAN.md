@@ -1372,3 +1372,42 @@ Implemented on the working branch:
 **Not yet proven:** no Strata host URL/model/access key has been configured, so no live Strata request has been demonstrated. No cloud VM has been provisioned by this code change. The planner is integrated as an API but actual weight/expert transfer and cache execution still need a host-side Strata deployment and measured adapter. llm.asm kernels have not been integrated. These are explicit remaining tasks, not implied successes.
 
 Next implementation sequence: compile and run focused JVM tests; resolve failures without deleting unaffected components; complete Android APK build; validate Strata endpoint against a real host; capture host GPU/RAM/NVMe and model details; run quality/latency/throughput tests; then wire actual host resource advertisements and memory placement to measured expert/KV residency.
+
+
+## Human Cognitive & Emotional Architecture — integrated delivery requirement (2026-12-02)
+
+Friday's target is one persistent digital individual with human-like functional cognitive, emotional and social capabilities. This is not a claim of subjective consciousness or felt human emotions.
+
+The existing Human Core already contains Emotional Intelligence (user affect perception), MoodSystem, EmotionalRegulation, SocialIntelligence, PersonalityEngine, RelationshipModeling, TrustModeling, InternalDialogueEngine and persistent identity/relationship stores. The new HCEA layer extends and connects these rather than creating a parallel personality or competing memory store.
+
+HCEA requirements:
+- Multi-hypothesis appraisal of user affect; distinguish the user's observed/inferred affect from Friday's own internal mood.
+- Bounded PAD-style affective appraisal (valence, arousal, perceived agency/dominance) with explicit confidence and uncertainty.
+- Cognitive empathy and compassionate response selection: listen, support, clarify, advise, celebrate or acknowledge according to context and explicit user preference.
+- Theory-of-mind hypotheses for beliefs, desires, intentions and perspective, grounded in evidence and never treated as certain mind-reading.
+- Social pragmatics, indirect meaning, humour, conflict repair, cultural context and trust calibration.
+- Stable core personality plus bounded, evidence-based development of preferences and habits.
+- Relationship and autobiographical memory with provenance, corrections, commitments and boundaries.
+- Longitudinal tests for empathy appropriateness, uncertainty calibration, personality consistency, memory accuracy and non-manipulative behaviour.
+
+Initial implementation on this branch:
+- Added HumanCognitiveEmotionalArchitecture as an integrated assessment layer over the existing Emotional Intelligence output.
+- PerceptionPass now creates affective appraisal, mental-state hypotheses and a context-sensitive empathy strategy.
+- The assessment is carried through IntegrationContext into the asynchronous InternalDialogueEngine; uncertain beliefs/desires/intentions and the preferred response mode inform private reflection.
+- Added focused tests for uncertainty, mental-state hypotheses, listening preference, advice requests and agency appraisal.
+- Added recency as an explicit five-minute-half-life signal in AdaptiveMemoryPlanner hotness scoring, with a regression test proving recent hot objects are treated differently from cold objects.
+
+Priority order remains:
+0. Prove current source/build/test baseline and preserve rollback.
+1. Deploy and verify the real cloud Strata host and secure app-to-core connection.
+2. Establish the unified executive, persistent identity and subsystem contracts.
+3. Deliver durable episodic, semantic, procedural, autobiographical and relationship memory.
+4. Deliver reasoning, metacognition, uncertainty calibration and Nano Algorithm Environment.
+5. Deliver HCEA emotional/social cognition and stable personality.
+6. Deliver reliable autonomous agency and verified tool execution.
+7. Deliver learning, replay, consolidation and controlled sleep/dream cycle.
+8. Complete voice, vision and environmental perception.
+9. Harden self-maintenance, security, recovery and rollback.
+10. Run integrated longitudinal acceptance tests and operational release.
+
+Parallel work begins early: HCEA interfaces, memory schemas, identity contracts and evaluation suites are designed while cloud infrastructure is stabilized. The December 31, 2026 target is an integrated operational prototype, not guaranteed human-level general intelligence, subjective consciousness or unrestricted self-improvement.
