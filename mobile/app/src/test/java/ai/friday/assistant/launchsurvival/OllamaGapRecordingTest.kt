@@ -1,84 +1,52 @@
 package ai.friday.assistant.launchsurvival
 
-import ai.friday.assistant.env.ModelSource
+import ai.friday.assistant.cloud.FakeStrataServer
+import ai.friday.assistant.cloud.MutableStrataConnectionSource
+import ai.friday.assistant.cloud.StrataCloudProvider
+import ai.friday.assistant.cloud.StrataConnectionConfig
 import ai.friday.assistant.failure.FailureSurface
+import ai.friday.assistant.failure.RecoveryResult
 import ai.friday.assistant.model.ModelManager
-import ai.friday.assistant.model.OllamaModelBackend
 import ai.friday.assistant.model.OrganRole
 import ai.friday.assistant.model.ResourceGovernor
-import ai.friday.assistant.model.adapters.OllamaAdapter
-import ai.friday.assistant.model.config.ProviderConfig
+import ai.friday.assistant.model.StrataModelBackend
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.net.ServerSocket
 
-/**
- * LAUNCH-OLLAMA-DOWN AC5 (second half): a down server is announced ONCE, and
- * the recovery is recorded when it comes back.
- *
- * The objects under test are the production ones: the real OllamaModelBackend
- * over a real OllamaAdapter, the real ModelManager, and the real FailureSurface.
- * Only the network endpoint is a free port with nothing listening.
- */
-class OllamaGapRecordingTest {
-
-    private fun freePort(): Int = ServerSocket(0).use { it.localPort }
-
+class StrataGapRecordingTest {
     @Test
-    fun `repeated attempts while down record one gap and a recovery when the server appears`() = runBlocking {
-        val port = freePort()
+    fun `retries while Strata is down record one gap and recovery closes it`() = runBlocking {
+        val source = MutableStrataConnectionSource()
         val surface = FailureSurface()
-
-        fun manager(): ModelManager {
-            val adapter = OllamaAdapter(null).apply {
-                configure(ModelSource.Local("127.0.0.1:$port"), ProviderConfig.Default)
-            }
-            return ModelManager(
-                context = null,
-                scope = CoroutineScope(Dispatchers.IO),
-                backend = OllamaModelBackend(adapter),
-                resourceGovernor = ResourceGovernor(),
-                failureSurface = surface,
-                autoSweep = false
-            )
-        }
-
-        val manager = manager()
-
-        // Three attempts while nothing listens: three typed gaps, ONE entry.
-        repeat(3) {
-            manager.request(OrganRole.RESIDENT, task = "ollama-gap-recording")
-        }
-        assertEquals(
-            "a down server is one condition, not one per retry",
-            1,
-            surface.currentFailures.value.size
+        val manager = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.IO),
+            backend = StrataModelBackend(StrataCloudProvider(source)),
+            resourceGovernor = ResourceGovernor(),
+            failureSurface = surface,
+            autoSweep = false
         )
-        assertEquals("no duplicate occurrences were reported", 1L, surface.totalFailureCount)
+
+        repeat(3) { manager.request(OrganRole.RESIDENT, task = "strata-gap-recording") }
+        assertEquals("one unavailable host is one failure episode", 1, surface.currentFailures.value.size)
+        assertEquals(1L, surface.totalFailureCount)
         val gap = surface.currentFailures.value.single()
         assertEquals("MODEL", gap.subsystem)
 
-        // The server appears on the SAME port; the next load is real.
-        FakeOllama(port = port).use {
-            val handle = manager.request(OrganRole.RESIDENT, task = "ollama-gap-recording.recover")
-            assertEquals("friday-resident:latest", handle.modelId)
+        FakeStrataServer().use { server ->
+            source.config = StrataConnectionConfig(server.endpoint, "friday-model", "test-key-12345678")
+            assertNotNull(manager.request(OrganRole.RESIDENT, task = "strata-gap-recording.recover"))
             val recovery = surface.recentRecoveryEvents.value.lastOrNull()
-            assertTrue("the recovery is recorded on the same surface", recovery != null)
-            assertEquals("the recovery closes the gap aggregate", gap.key, recovery!!.aggregateKey)
-            assertEquals(
-                "the recovery result is an explicit success",
-                ai.friday.assistant.failure.RecoveryResult.SUCCESS,
-                recovery.result
-            )
-            assertFalse(
-                "a recovered gap is no longer an active failure",
-                surface.currentFailures.value.any { it.key == gap.key }
-            )
+            assertNotNull("a successful host verification should be recorded as recovery", recovery)
+            assertEquals(gap.key, recovery!!.aggregateKey)
+            assertEquals(RecoveryResult.SUCCESS, recovery.result)
+            assertFalse(surface.currentFailures.value.any { it.key == gap.key })
         }
     }
 }
