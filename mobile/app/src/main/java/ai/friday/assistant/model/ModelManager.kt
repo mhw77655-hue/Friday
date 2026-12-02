@@ -5,8 +5,6 @@ import ai.friday.assistant.env.EnvironmentProfile
 import ai.friday.assistant.env.ModelProviderType
 import ai.friday.assistant.env.ModelSource
 import ai.friday.assistant.model.adapters.HeuristicAdapter
-import ai.friday.assistant.model.adapters.LlamaCppAdapter
-import ai.friday.assistant.model.adapters.OllamaAdapter
 import ai.friday.assistant.model.adapters.RemoteFridayAdapter
 import ai.friday.assistant.model.config.ProviderConfig
 import kotlinx.coroutines.CompletableDeferred
@@ -89,16 +87,13 @@ class ModelManager(
     // true by construction rather than a property of the surface's dedupe.
     private val gapLock = Any()
     private var gapReported = false
-    // Provider adapters
-    private val llamaCppAdapter = LlamaCppAdapter(context)
-    private val ollamaAdapter = OllamaAdapter(context)
+    // Friday-owned provider paths. Large-model inference is served by the
+    // configured Strata host through cloudAdapter; no handset model runtime is
+    // registered as a selectable provider.
     private val remoteFridayAdapter = RemoteFridayAdapter(context)
     private val heuristicAdapter = HeuristicAdapter()
 
-    // All provider profiles known to the manager (one per adapter).
     private val providersByType: Map<ModelProviderType, ModelProvider> = mapOf(
-        ModelProviderType.LLAMA_CPP to llamaCppAdapter,
-        ModelProviderType.OLLAMA to ollamaAdapter,
         ModelProviderType.REMOTE_FRIDAY to remoteFridayAdapter,
         ModelProviderType.HEURISTIC to heuristicAdapter,
         ModelProviderType.NONE to heuristicAdapter
@@ -123,7 +118,7 @@ class ModelManager(
 
     // Available provider profiles for the Model Manager UI
     private val _availableProviders = MutableStateFlow<List<ModelProvider>>(
-        listOfNotNull(llamaCppAdapter, ollamaAdapter, remoteFridayAdapter, cloudAdapter, heuristicAdapter)
+        listOfNotNull(remoteFridayAdapter, cloudAdapter, heuristicAdapter)
     )
     val availableProviders = _availableProviders.asStateFlow()
 
@@ -160,14 +155,8 @@ class ModelManager(
         config: ProviderConfig = ProviderConfig.Default
     ): Result<Unit> = try {
         val newProvider = when (type) {
-            ModelProviderType.LLAMA_CPP -> {
-                llamaCppAdapter.configure(modelSource, config)
-                llamaCppAdapter
-            }
-            ModelProviderType.OLLAMA -> {
-                ollamaAdapter.configure(modelSource, config)
-                ollamaAdapter
-            }
+            ModelProviderType.LLAMA_CPP, ModelProviderType.OLLAMA ->
+                throw UnsupportedOperationException("On-device model runtimes are disabled. Configure Friday's Strata host in Settings.")
             ModelProviderType.REMOTE_FRIDAY -> {
                 remoteFridayAdapter.configure(modelSource, config)
                 remoteFridayAdapter
@@ -205,8 +194,9 @@ class ModelManager(
     /** Reconfigure a provider without switching to it (Model Manager UI). */
     suspend fun configureProvider(type: ModelProviderType, config: ProviderConfig): Result<Unit> = try {
         when (type) {
-            ModelProviderType.LLAMA_CPP -> llamaCppAdapter.configure(defaultModelSource(type), config)
-            ModelProviderType.OLLAMA -> ollamaAdapter.configure(defaultModelSource(type), config)
+            ModelProviderType.LLAMA_CPP, ModelProviderType.OLLAMA -> return Result.failure(
+                UnsupportedOperationException("On-device model runtimes are disabled. Configure Friday's Strata host in Settings.")
+            )
             ModelProviderType.REMOTE_FRIDAY -> remoteFridayAdapter.configure(defaultModelSource(type), config)
             ModelProviderType.CLOUD -> return Result.failure(
                 UnsupportedOperationException("Cloud credentials and model selection are managed in Friday Settings.")
@@ -220,6 +210,9 @@ class ModelManager(
 
     /** Load a model on the given provider (Model Manager UI). */
     suspend fun loadModel(type: ModelProviderType, modelId: String): Result<Unit> {
+        if (type == ModelProviderType.LLAMA_CPP || type == ModelProviderType.OLLAMA) {
+            return Result.failure(UnsupportedOperationException("On-device model runtimes are disabled. Configure Friday's Strata host in Settings."))
+        }
         if (type == ModelProviderType.CLOUD) {
             val provider = cloudAdapter ?: return Result.failure(UnsupportedOperationException("No cloud provider is configured."))
             val loaded = provider.load(LoadRequest(modelId))
@@ -238,6 +231,9 @@ class ModelManager(
 
     /** Unload a model from the given provider (Model Manager UI). */
     suspend fun unloadModel(type: ModelProviderType): Result<Unit> {
+        if (type == ModelProviderType.LLAMA_CPP || type == ModelProviderType.OLLAMA) {
+            return Result.failure(UnsupportedOperationException("On-device model runtimes are disabled."))
+        }
         if (type == ModelProviderType.CLOUD) {
             return if (cloudAdapter != null) Result.success(Unit)
             else Result.failure(UnsupportedOperationException("No cloud provider is configured."))
@@ -273,10 +269,8 @@ class ModelManager(
     }
 
     private fun defaultModelSource(type: ModelProviderType): ModelSource = when (type) {
-        ModelProviderType.OLLAMA -> ModelSource.Local("127.0.0.1:11434")
-        ModelProviderType.REMOTE_FRIDAY -> ModelSource.Remote("auto-discover")
-        ModelProviderType.CLOUD -> ModelSource.Remote("auto-discover")
-        else -> ModelSource.Local("127.0.0.1:8080") // LLAMA_CPP / HEURISTIC / NONE
+        ModelProviderType.REMOTE_FRIDAY, ModelProviderType.CLOUD -> ModelSource.Remote("auto-discover")
+        else -> ModelSource.None
     }
 
     /** Generate (non-streaming) - delegates to active provider */
@@ -333,7 +327,7 @@ class ModelManager(
 
     /**
      * Pin a booked cached handle, or preserve a loaded typed-gap handle.
-     * Unavailable Ollama handles intentionally are not cached as warm tiers,
+     * Unavailable remote handles intentionally are not cached as warm tiers,
      * but must still reach the backend so the user receives the truthful
      * offline reply instead of silently falling through to the heuristic adapter.
      */
@@ -400,10 +394,9 @@ class ModelManager(
      * REASONING-TIER-MODEL-GROUND-TRUTH-AND-WIRE: the ON_DEMAND_REASONING tier
      * always wakes the DISTINCT [TIER_MODEL_ID_REASONING] model — never the
      * active provider's resident modelId. The active-provider override applies
-     * only to the resident tier (FridayEngine.init configures OllamaAdapter with
-     * OLLAMA_RESIDENT_MODEL = "friday-resident:latest"). Loaded handles carry
-     * this modelId, and tier-served generation (send through the booked
-     * reasoning handle) routes /api/chat to it via GenerateRequest.modelId.
+     * only to the resident tier. Strata's configured model identity is held
+     * by the authenticated cloud connection; Friday's local model handle is
+     * only a lifecycle token and never implies handset weight residency.
      */
     private fun defaultModelId(tier: ModelTier): String = when (tier) {
         ModelTier.ON_DEMAND_REASONING -> TIER_MODEL_ID_REASONING
