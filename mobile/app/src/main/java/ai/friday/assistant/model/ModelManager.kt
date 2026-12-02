@@ -720,7 +720,12 @@ class ModelManager(
 
     /** Book [handle] as the serving model for the current turn's send(). */
     fun noteTurnServe(handle: ModelHandle) {
-        turnServeHandle.set(handle)
+        // A typed gap handle is loaded as a lifecycle token but is not a
+        // usable inference model. Never pin it to a turn; send() will then
+        // use the explicit offline heuristic provider instead.
+        if (modelBackend.isLoaded(handle) && modelBackend.isAvailable(handle)) {
+            turnServeHandle.set(handle)
+        }
     }
 
     /** Release the per-turn booking — send() already consumes it at call time. */
