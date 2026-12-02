@@ -229,6 +229,107 @@ class CloudModelRouterTest {
         assertEquals("declared-model", observations.single().modelId)
     }
 
+    private fun learnedSummarizationMemory(): ModelOperationalMemory {
+        val memory = ModelOperationalMemory(minimumVerifiedSamples = 3)
+        memory.register(
+            ModelProfile(
+                modelId = "model-a",
+                providerId = "provider-a",
+                skills = setOf(ModelSkill.SUMMARIZATION),
+                contextTokens = 4096
+            )
+        )
+        memory.register(
+            ModelProfile(
+                modelId = "model-b",
+                providerId = "provider-b",
+                skills = setOf(ModelSkill.SUMMARIZATION),
+                contextTokens = 4096
+            )
+        )
+        repeat(4) { index ->
+            memory.observe(
+                ModelOperationObservation(
+                    taskCategory = "summarization",
+                    strategy = ExecutionStrategy.MODEL,
+                    modelId = "model-b",
+                    providerId = "provider-b",
+                    exercisedSkills = setOf(ModelSkill.SUMMARIZATION),
+                    success = true,
+                    quality = 0.95,
+                    latencyMs = 80,
+                    evidenceQuality = EvidenceQuality.SYSTEM_VERIFIED,
+                    timestampMs = index.toLong() + 1L
+                )
+            )
+        }
+        return memory
+    }
+
+    @Test
+    fun `operational recommendation is visible in shadow without changing the configured route`() {
+        val memory = learnedSummarizationMemory()
+        val providerA = succeeding("provider-a", "configured-primary")
+        val providerB = succeeding("provider-b", "learned-better-model")
+        val profileA = ModelProfile("model-a", "provider-a", setOf(ModelSkill.SUMMARIZATION), 4096)
+        val profileB = ModelProfile("model-b", "provider-b", setOf(ModelSkill.SUMMARIZATION), 4096)
+        val a = FakeCloudProvider(providerA.id, profileA) { providerA.generate(it) }
+        val b = FakeCloudProvider(providerB.id, profileB) { providerB.generate(it) }
+        val router = CloudModelRouter(
+            listOf(a, b),
+            preferredProviderId = "provider-a",
+            operationalMemory = memory,
+            automaticModelSelectionEnabled = false
+        )
+
+        val result = router.submit(
+            CloudReasoningRequest(
+                "summarize this",
+                taskDescription = "summarization",
+                requiredSkills = setOf(ModelSkill.SUMMARIZATION)
+            )
+        )
+
+        assertEquals("provider-a", result.succeededProviderId)
+        assertEquals("model-b", result.recommendation?.modelId)
+        assertFalse(result.recommendation?.eligibleForAutomaticUse == true)
+        assertEquals(1, a.calls)
+        assertEquals(0, b.calls)
+    }
+
+    @Test
+    fun `verified operational evidence can select a better model when automatic policy is explicitly enabled`() {
+        val memory = learnedSummarizationMemory()
+        val profileA = ModelProfile("model-a", "provider-a", setOf(ModelSkill.SUMMARIZATION), 4096)
+        val profileB = ModelProfile("model-b", "provider-b", setOf(ModelSkill.SUMMARIZATION), 4096)
+        val a = FakeCloudProvider("provider-a", profileA) {
+            CloudResult.Success("answer from configured primary", "provider-a", model = "model-a")
+        }
+        val b = FakeCloudProvider("provider-b", profileB) {
+            CloudResult.Success("answer from evidence-selected model", "provider-b", model = "model-b")
+        }
+        val router = CloudModelRouter(
+            listOf(a, b),
+            preferredProviderId = "provider-a",
+            operationalMemory = memory,
+            automaticModelSelectionEnabled = true
+        )
+
+        val result = router.submit(
+            CloudReasoningRequest(
+                "summarize this",
+                taskDescription = "summarization",
+                requiredSkills = setOf(ModelSkill.SUMMARIZATION)
+            )
+        )
+
+        assertTrue(result.recommendation?.eligibleForAutomaticUse == true)
+        assertEquals("model-b", result.recommendation?.modelId)
+        assertEquals("provider-b", result.succeededProviderId)
+        assertEquals(0, a.calls)
+        assertEquals(1, b.calls)
+    }
+
     @Test
     fun `rate limit marker heuristic matches ralph sh markers`() {
         val router = CloudModelRouter(listOf<CloudProvider>())
