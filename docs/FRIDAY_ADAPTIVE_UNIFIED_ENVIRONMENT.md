@@ -438,3 +438,17 @@ These are sources for algorithm ideas and comparison, not immutable dependencies
 Friday's architecture must remain open to new algorithms, new model families, new accelerators, new storage tiers, new cognitive theories and better desktop designs. It must measure them, compare them, combine them and replace old strategies when evidence supports doing so.
 
 The fixed part is Friday's identity, the user's governing objective, truthful evidence, correctness boundaries and safety invariants. The way Friday achieves its objectives must remain adaptive.
+
+
+## 16. First durable Venom continuity implementation
+
+The Android host adapter now persists a versioned continuity capsule under app-private storage at `venom/continuity.properties`.
+
+- The capsule is keyed to Friday's persistent entity ID, not the host session ID.
+- It stores identity/memory revision counters, active task identifiers and checkpoint references; it does not store credentials, prompts, transcripts or raw task payloads.
+- Writes are staged in the same directory, flushed to disk and promoted by rename.
+- Unknown schemas, malformed revisions and identity mismatches fail closed instead of silently creating a new empty identity.
+- Revision counters are monotonic; a stale writer cannot roll identity or memory history backwards.
+- FridayEngine restores the capsule before binding to the current Android host and exposes a persistence seam for later host adapters and memory/task checkpoint integration.
+
+This establishes durable local continuity across Android process restarts. It does **not** yet transfer checkpoint bytes between different machines; cross-host migration still requires authenticated transport, destination validation and a two-phase handoff protocol.
