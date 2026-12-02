@@ -104,6 +104,8 @@ class TurnPathAssemblyTest {
 
         assertNotNull("the real cognitive engine", assembly.engine)
         assertNotNull("the entry pipeline", assembly.pipeline)
+        assertNotNull("the Unified Process Algorithm is part of the production turn path", assembly.processAlgorithm)
+        assertTrue(assembly.componentFingerprint["processAlgorithm"]?.contains("UnifiedProcessAlgorithm") == true)
         assertEquals("Friday", assembly.selfModel.identity().name)
         assertEquals(assembly.individual.identity.id, assembly.selfModel.identity().persistentId)
         assertEquals("she/her", assembly.selfModel.identity().pronouns)
@@ -111,6 +113,7 @@ class TurnPathAssemblyTest {
         assertNotNull("the real memory graph store", assembly.graphStore)
         assertNotNull("the real blended retriever", assembly.retriever)
         assertNotNull("the real identity context", assembly.identityContext)
+        assertTrue("HCEA must be part of the production identity path", assembly.componentFingerprint["humanCognitiveEmotionalArchitecture"]?.contains("HumanCognitiveEmotionalArchitecture") == true)
         assertNotNull("the real emotion fusion tier", assembly.emotionFusion)
         assertNotNull("the real mental-state estimator", assembly.mentalStateEstimator)
         assertNotNull("the real social stack", assembly.personRelationshipModel)
@@ -186,6 +189,25 @@ class TurnPathAssemblyTest {
             "the identity context receives Friday's own self-model instance",
             assembly.selfModel,
             assembly.identityContext.selfModel
+        )
+    }
+
+    @Test
+    fun `human runtime remains offline while machine cloud router stays separate`() {
+        val assembly = TurnPathAssembly.assemble(
+            Fixture().ports({ ResourceSnapshot.alwaysHealthy() }, { 1_000L })
+        )
+
+        assertNotNull("machine-side cloud reasoning remains available as a separate resource", assembly.cloudModelRouter)
+        assertEquals(
+            ai.friday.assistant.env.ModelProviderType.HEURISTIC,
+            assembly.modelManager.activeProvider.value.providerType
+        )
+        assertTrue(
+            assembly.modelManager.availableProviders.value.none {
+                it.providerType == ai.friday.assistant.env.ModelProviderType.CLOUD ||
+                    it.providerType == ai.friday.assistant.env.ModelProviderType.REMOTE_FRIDAY
+            }
         )
     }
 
