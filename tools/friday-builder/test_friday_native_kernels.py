@@ -24,7 +24,7 @@ class FridayNativeKernelTest(unittest.TestCase):
             q8 = bytes([1,2,3,4])
             self.assertEqual(kernels.gemv_q8(q8,[0.5],[1.0,1.0,1.0,1.0],1,4),[5.0])
             # Codes 00, 01, 10, 00 encode -1, 0, +1, -1; packed little 2-bit.
-            self.assertEqual(kernels.gemv_ternary2(bytes([0b00001000]),[1.0],[2.0,3.0,4.0,5.0],1,4),[ -3.0 ])
+            self.assertEqual(kernels.gemv_ternary2(bytes([0b00100100]),[1.0],[2.0,3.0,4.0,5.0],1,4),[ -3.0 ])
             self.assertIsInstance(kernels.avx2_enabled,bool)
 
 if __name__ == "__main__": unittest.main()
