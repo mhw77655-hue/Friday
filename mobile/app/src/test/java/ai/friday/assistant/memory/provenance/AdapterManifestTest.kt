@@ -15,6 +15,7 @@ import ai.friday.assistant.model.ModelBackendConfig
 import ai.friday.assistant.model.ModelHandle
 import ai.friday.assistant.model.ModelManager
 import ai.friday.assistant.model.OrganWakeRequest
+import ai.friday.assistant.model.OrganRole
 import ai.friday.assistant.model.ResourceGovernor
 import ai.friday.assistant.jvmtest.JvmCompositionHarness
 import kotlinx.coroutines.CoroutineScope
