@@ -232,14 +232,17 @@ class UnifiedProcessAlgorithm(
                 break
             }
             val candidates = organs.filter { it.accepts(event, context) }
-            val selected = candidates.maxByOrNull { organ ->
-                val m = metrics[organ.id]
-                val reliability = if (m == null || m.successes + m.failures == 0L) 0.0
-                    else (m.successes.toDouble() / (m.successes + m.failures)) * 12.0 - m.failures * 0.25
-                val latencyPenalty = if (m == null || m.successes == 0L) 0.0
-                    else ((m.totalDurationNs / m.successes) / 100_000_000.0).coerceAtMost(8.0)
-                organ.priority + organ.suitability(event, context) + reliability - latencyPenalty
-            }
+            val selected = candidates.maxWithOrNull(
+                compareBy<Organ> { organ ->
+                    val m = metrics[organ.id]
+                    val reliability = if (m == null || m.successes + m.failures == 0L) 0.0
+                        else (m.successes.toDouble() / (m.successes + m.failures)) * 12.0 - m.failures * 0.25
+                    val latencyPenalty = if (m == null || m.successes == 0L) 0.0
+                        else ((m.totalDurationNs / m.successes) / 100_000_000.0).coerceAtMost(8.0)
+                    organ.priority + organ.suitability(event, context) + reliability - latencyPenalty
+                }.thenBy { it.priority }
+                    .thenBy { it.id }
+            )
             if (selected == null) {
                 unhandled += event.type
                 continue
