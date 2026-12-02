@@ -2377,3 +2377,11 @@ This work advances the operational-learning objective without changing Friday's 
 ### 29.15 Remove the final dead legacy handset-model branch — 2026-12-02
 
 The bounded self-study path still contained an unreachable LLAMA_CPP-only optional reflection branch after the human ModelManager had been made offline-only. Removed that dead branch. Friday's self-study now relies on its model-independent reflection path and local evidence; it does not depend on or attempt to select a prohibited handset inference runtime. The repository source audit now guards FridayEngine against reintroducing either LLAMA_CPP or OLLAMA provider selection.
+
+### 29.16 Exact-head validation truth — 2026-12-02
+
+Current branch head: `8295d1c9f5928186d1b85469790154379c0caaf8`.
+
+The earlier workflow run `46945912445` was created against the older commit `1ed8005b10c4eb4797aa54ae18c07e4ff819f202`, not the current head. It was cancelled after the old test failure; the observed failure was an assertion that still expected the unavailable backend error to mention Strata. That assertion was corrected to expect the offline human-runtime gap.
+
+A subsequent browser workflow-dispatch attempt returned the same stale run URL rather than creating a run for the current head. GitHub currently reports no check runs and no workflow runs for the exact current head. Therefore the current branch is **not validated and not release-ready**. Do not infer a passing build from the earlier partial build progress. A genuine exact-head workflow run is still required before merge.
