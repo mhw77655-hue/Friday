@@ -1411,3 +1411,14 @@ Priority order remains:
 10. Run integrated longitudinal acceptance tests and operational release.
 
 Parallel work begins early: HCEA interfaces, memory schemas, identity contracts and evaluation suites are designed while cloud infrastructure is stabilized. The December 31, 2026 target is an integrated operational prototype, not guaranteed human-level general intelligence, subjective consciousness or unrestricted self-improvement.
+
+
+## Verified implementation progress — 2026-12-02
+
+- The Android production path now uses StrataModelBackend and StrataCloudProvider; the handset does not host model weights.
+- Retired llama.cpp/Ollama production adapters, model backends, local inference engine, JNI bridge and native C++ implementation have been removed from the tracked application source. CMake retains only the optional Silero VAD native component. Legacy enum values remain only as fail-closed serialization tombstones.
+- Host-down and failure-recovery tests now exercise Strata identity verification, same-manager recovery, failure deduplication, and refusal to send user context to a non-Strata OpenAI-compatible endpoint.
+- The adaptive memory planner now includes an explicit five-minute recency half-life in its hotness score, with a regression test for hot-versus-cold placement.
+- HCEA is wired into the ACTIVE Android turn path: FusionLayerTier1 -> UserMentalStateEstimator -> ContinuityGate snapshot -> IdentityContext.HumanCognitiveEmotionalArchitecture -> CognitiveEngine live DIRECT_REPLY context. It adds attributed belief/desire/intention hypotheses, confidence/uncertainty, PAD-derived appraisal and context-sensitive listen/support/clarify/advise/celebrate/acknowledge guidance. It reuses the existing emotion signal and creates no second emotion store or network dependency.
+- HCEA hypotheses are explicitly tentative and ephemeral; they do not claim mind-reading, diagnosis, or subjective feeling. The model is instructed to prioritize the user's actual words and explicit boundaries.
+- These changes are source-level implementation progress. Deployment of a real Strata host, live cloud inference, host telemetry/data movement, and the complete learning/multimodal/self-maintenance programme remain unverified or outstanding until separately tested.
