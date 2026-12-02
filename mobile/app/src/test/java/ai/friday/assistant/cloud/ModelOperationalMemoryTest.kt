@@ -97,6 +97,30 @@ class ModelOperationalMemoryTest {
         assertTrue(restored.recommend(task(), allowAutomaticControl = true).eligibleForAutomaticUse)
     }
 
+
+    @Test fun unverifiedSuccessDoesNotInflateLearnedQualityOrSuccessProbability() {
+        val memory = ModelOperationalMemory()
+        memory.register(ModelProfile("model-a", "provider", setOf(ModelSkill.SUMMARIZATION), 4096))
+        repeat(10) {
+            memory.observe(ModelOperationObservation(
+                taskCategory = "summarization",
+                strategy = ExecutionStrategy.MODEL,
+                modelId = "model-a",
+                exercisedSkills = setOf(ModelSkill.SUMMARIZATION),
+                success = true,
+                quality = 1.0,
+                latencyMs = 100,
+                evidenceQuality = EvidenceQuality.UNVERIFIED
+            ))
+        }
+        val stats = memory.snapshot().performance.values.single()
+        assertEquals(10L, stats.attempts)
+        assertEquals(0L, stats.successes)
+        assertEquals(0L, stats.verifiedAttempts)
+        assertEquals(0.5, stats.successProbability, 0.0001)
+        assertEquals(0.5, stats.qualityEwma, 0.0001)
+    }
+
     @Test fun incompatibleModelsAreNeverSelected() {
         val memory = ModelOperationalMemory()
         memory.register(ModelProfile("vision-only", "provider", setOf(ModelSkill.VISION), 8192))
