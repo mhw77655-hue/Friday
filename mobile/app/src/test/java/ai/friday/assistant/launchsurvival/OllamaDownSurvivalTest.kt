@@ -63,11 +63,13 @@ class OllamaDownSurvivalTest {
     }
 
     @Test
-    fun `typed turn while server down returns ordinary answer mentioning unreachable`() = runBlocking {
+    fun `typed turn while the model runtime is unavailable uses the local offline fallback`() = runBlocking {
         val port = freePort()
         val manager = managerFor(downBackend(port))
 
-        // AC2 (b): the exact typed-turn path TypedTurnGenerationTest uses.
+        // AC2 (b): the exact typed-turn path TypedTurnGenerationTest uses. Friday's
+        // human runtime must answer from its local heuristic fallback when no
+        // offline model is installed; it must not depend on Ollama/network access.
         val resident = manager.request(OrganRole.RESIDENT, task = "launch-ollama-down.ac2b")
         manager.noteTurnServe(resident)
         manager.send("hello friday")
@@ -79,9 +81,9 @@ class OllamaDownSurvivalTest {
         val reply = manager.lastReply.value
         assertTrue("the turn must answer, not stay silent", reply.isNotBlank())
         assertTrue(
-            "the answer must say in plain words that the model server is unreachable: '$reply'",
-            reply.contains("unreachable", ignoreCase = true) ||
-                (reply.contains("model server", ignoreCase = true) && reply.contains("cannot", ignoreCase = true))
+            "the answer must truthfully identify the local offline fallback: '$reply'",
+            reply.contains("offline fallback", ignoreCase = true) ||
+                reply.contains("heuristic mode", ignoreCase = true)
         )
     }
 
