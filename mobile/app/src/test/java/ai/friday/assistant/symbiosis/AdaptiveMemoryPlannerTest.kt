@@ -7,8 +7,8 @@ import org.junit.Test
 
 class AdaptiveMemoryPlannerTest {
     private val planner = AdaptiveMemoryPlanner()
-    private val vram = StorageTierResource("gpu", StorageTier.GPU_VRAM, 2_000, 0.2, 0.1, 8_000.0)
-    private val ram = StorageTierResource("ram", StorageTier.SYSTEM_RAM, 8_000, 0.5, 0.2, 12_000.0)
+    private val vram = StorageTierResource("gpu", StorageTier.GPU_VRAM, 2_000, 0.2, 0.1, 12_000.0)
+    private val ram = StorageTierResource("ram", StorageTier.SYSTEM_RAM, 8_000, 0.5, 0.2, 6_000.0)
     private val nvme = StorageTierResource("nvme", StorageTier.LOCAL_NVME, 500_000, 0.2, 0.5, 3_000.0)
     private val remote = StorageTierResource("object-store", StorageTier.REMOTE_OBJECT, 5_000_000, 35.0, 8.0, 1_000.0, networkAvailable = true)
 
