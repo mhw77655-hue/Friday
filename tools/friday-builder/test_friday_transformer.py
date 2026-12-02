@@ -124,6 +124,26 @@ class FridayTransformerCoreTest(unittest.TestCase):
         self.assertEqual(feed_forward([0.2, 0.8]), [1.0, 2.0])
         self.assertEqual(calls, [(3, [(7, 0.75), (2, 0.25)], [0.2, 0.8])])
 
+
+    def test_failed_decoder_step_rolls_back_all_layer_kv_caches(self):
+        kernels = ReferenceKernels()
+        config = TransformerConfig(4, 2, 1, 2, 2)
+        identity4 = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]
+        first_two = [[1, 0, 0, 0], [0, 1, 0, 0]]
+        def make_block(feed_forward):
+            return FridayTransformerBlock(
+                config, kernels, q8_projection(identity4, 4, 4),
+                q8_projection(first_two, 2, 4), q8_projection(first_two, 2, 4),
+                q8_projection(identity4, 4, 4), [1]*4, [1]*4, feed_forward
+            )
+        first = make_block(lambda values: [0.0] * 4)
+        second = make_block(lambda values: (_ for _ in ()).throw(RuntimeError("simulated FFN failure")))
+        decoder = FridayTransformerDecoder([first, second])
+        with self.assertRaises(RuntimeError):
+            decoder.forward_token([1, 2, 3, 4], 0)
+        self.assertEqual(first.cache.positions, [])
+        self.assertEqual(second.cache.positions, [])
+
     def test_config_rejects_incompatible_grouped_query_heads(self):
         with self.assertRaises(ValueError):
             TransformerConfig(8, 4, 3, 2, 16)
