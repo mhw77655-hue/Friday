@@ -18,6 +18,8 @@ class StrataModelBackend(
     private val nextId = AtomicLong(1L)
     private val handles = ConcurrentHashMap<ModelHandle, Boolean>()
 
+    val isConfigured: Boolean get() = provider.isConfigured
+
     override suspend fun loadModel(config: ModelBackendConfig): ModelHandle {
         val handle = ModelHandle(nextId.getAndIncrement(), config.modelId)
         handles[handle] = provider.isConfigured
