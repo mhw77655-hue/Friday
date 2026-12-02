@@ -10,8 +10,8 @@ class CloudModelRouterTest {
 
     private class FakeCloudProvider(
         override val id: String,
-        private val behavior: (String) -> CloudResult,
-        override val operationalProfile: ModelProfile? = null
+        override val operationalProfile: ModelProfile? = null,
+        private val behavior: (String) -> CloudResult
     ) : CloudProvider {
         var calls: Int = 0
         override fun generate(prompt: String): CloudResult {
@@ -218,9 +218,8 @@ class CloudModelRouterTest {
         )
         val provider = FakeCloudProvider(
             "provider-a",
-            { CloudResult.Success("answer", "provider-a", model = null) },
             operationalProfile = profile
-        )
+        ) { CloudResult.Success("answer", "provider-a", model = null) }
         val router = CloudModelRouter(
             listOf(provider),
             onOperationObserved = observations::add
