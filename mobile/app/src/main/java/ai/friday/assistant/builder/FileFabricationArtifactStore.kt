@@ -16,17 +16,21 @@ import java.util.Properties
 class FileFabricationArtifactStore(private val root: File) : FabricationArtifactStore {
     private val lock = Any()
 
-    override suspend fun current(capability: String): FabricationCurrent? = synchronized(lock) {
+    override suspend fun current(capability: String): FabricationCurrent? =
+        synchronized(lock) { currentLocked(capability) }
+
+    /** Non-suspending disk read used only while holding the store monitor. */
+    private fun currentLocked(capability: String): FabricationCurrent? {
         validateCapability(capability)
         val pointer = pointerFile(capability)
-        if (!pointer.isFile) return@synchronized null
+        if (!pointer.isFile) return null
         val p = Properties().apply { pointer.inputStream().use { load(it) } }
         val artifactId = required(p, "artifactId")
         val version = required(p, "version")
         val quality = required(p, "quality").toDoubleOrNull()
             ?.takeIf { it.isFinite() } ?: error("Corrupt Fabricator quality score")
         check(artifactFile(capability, artifactId).isFile) { "Current Fabricator artifact is missing" }
-        FabricationCurrent(artifactId, version, quality)
+        return FabricationCurrent(artifactId, version, quality)
     }
 
     override suspend fun stage(
@@ -58,7 +62,7 @@ class FileFabricationArtifactStore(private val root: File) : FabricationArtifact
             val stored = artifactFile(capability, digest)
             if (!stored.isFile || FabricatorEngine.sha256(stored.readBytes()) != digest) return@synchronized false
 
-            val current = current(capability)
+            val current = currentLocked(capability)
             if (current?.version != expectedCurrentVersion) return@synchronized false
             val file = pointerFile(capability)
             val previous = current
@@ -88,7 +92,7 @@ class FileFabricationArtifactStore(private val root: File) : FabricationArtifact
     override suspend fun rollback(capability: String, failedArtifactId: String): Boolean =
         synchronized(lock) {
             validateCapability(capability)
-            val current = current(capability) ?: return@synchronized false
+            val current = currentLocked(capability) ?: return@synchronized false
             if (current.artifactId != failedArtifactId) return@synchronized false
             val history = historyFile(capability)
             if (!history.isFile) return@synchronized false
