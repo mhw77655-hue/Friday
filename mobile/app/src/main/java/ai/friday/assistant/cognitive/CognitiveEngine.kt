@@ -446,8 +446,12 @@ class CognitiveEngine(
             admissionOutcome?.decision == ai.friday.assistant.model.CognitiveAdmissionDecision.REASONING &&
             admissionOutcome.servedTier == ai.friday.assistant.model.ModelTier.ON_DEMAND_REASONING &&
             admissionOutcome.servedHandle != null &&
-            !admissionOutcome.degraded
+            !admissionOutcome.degraded &&
+            modelManager.isTierAvailable(admissionOutcome.servedTier)
         ) {
+            // An unavailable typed handle is not a serving model. Do not pin it
+            // to this turn: ModelManager.send() must retain the offline
+            // heuristic fallback rather than repeatedly failing generation.
             modelManager.noteTurnServe(admissionOutcome.servedHandle)
         }
 
