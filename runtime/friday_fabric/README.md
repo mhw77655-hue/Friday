@@ -57,3 +57,10 @@ This path is optional and has not been validated on a real GPU in this change.
 The Python adapter currently uses a conservative upload/execute/download
 baseline for each expert call; persistent device-resident expert caching and
 overlapped multi-layer transfers remain required for production throughput.
+
+## Prefetch metric semantics
+
+A prefetch is counted as useful only after its asynchronous load has completed,
+the payload entered the bounded cache, and a later demand actually consumed that
+prefetched cache entry. Failed I/O, checksum failures, oversized payloads and
+zero-capacity configurations do not inflate the useful-prefetch numerator.
