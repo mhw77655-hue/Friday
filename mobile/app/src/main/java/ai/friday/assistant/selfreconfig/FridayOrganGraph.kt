@@ -745,6 +745,17 @@ object FridayOrganGraph {
             qualifiedClassName = "ai.friday.assistant.symbiosis.NanoSymbioticController",
             description = "Studies this Android host and gates organ resource use using observed memory, CPU, thermal and battery outcomes."
         ))
+        // VENOM: the stable Friday individual is bound to a replaceable host.
+        // The bond is a real composition organ; the Android controller supplies
+        // measured host capabilities, while identity and durable continuity stay
+        // owned by FridayIndividual.
+        g.registerNode(SystemGraph.SystemNode(
+            id = "symbiosis.venomBond",
+            name = "VenomSymbioticBond",
+            organType = SystemGraph.OrganType.INFRA,
+            qualifiedClassName = "ai.friday.assistant.symbiosis.VenomSymbioticBond",
+            description = "Host-independent bond anchored to FridayIndividual.identity.id. Rebinding changes the execution host and rebuilds host-specific runtime caches without replacing Friday's identity or durable continuity."
+        ))
         // APPLICATION SELF-STUDY: periodic WorkManager slices inspect this same
         // graph, the capability manifest and the host/organ evidence.
         g.registerNode(SystemGraph.SystemNode(
@@ -764,6 +775,8 @@ object FridayOrganGraph {
         g.addEdge("entry.compositionRoot", "capability.phoneDecisionTool", SystemGraph.DependencyEdge.EdgeKind.DEPENDS_ON)
         g.addEdge("core.bodyCoordinator", "capability.phoneDecisionTool", SystemGraph.DependencyEdge.EdgeKind.DEPENDS_ON)
         g.addEdge("entry.compositionRoot", "symbiosis.nanoSymbioticController", SystemGraph.DependencyEdge.EdgeKind.DEPENDS_ON)
+        g.addEdge("entry.compositionRoot", "symbiosis.venomBond", SystemGraph.DependencyEdge.EdgeKind.DEPENDS_ON)
+        g.addEdge("symbiosis.venomBond", "symbiosis.nanoSymbioticController", SystemGraph.DependencyEdge.EdgeKind.READS_FROM)
         g.addEdge("entry.compositionRoot", "selfstudy.applicationSelfStudy", SystemGraph.DependencyEdge.EdgeKind.DEPENDS_ON)
         g.addEdge("selfstudy.applicationSelfStudy", "symbiosis.nanoSymbioticController", SystemGraph.DependencyEdge.EdgeKind.READS_FROM)
         g.addEdge("selfstudy.applicationSelfStudy", "entry.compositionRoot", SystemGraph.DependencyEdge.EdgeKind.READS_FROM)

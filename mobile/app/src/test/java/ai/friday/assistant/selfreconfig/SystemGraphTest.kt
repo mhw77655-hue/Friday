@@ -169,6 +169,7 @@ class SystemGraphTest {
             "android.screenBridgeBackend",
             "capability.phoneDecisionTool",
             "symbiosis.nanoSymbioticController",
+            "symbiosis.venomBond",
             "selfstudy.applicationSelfStudy",
             "selfstudy.workManager"
         )
@@ -178,6 +179,26 @@ class SystemGraphTest {
         }
         assertTrue("At least 15 organs represented", realOrgans.nodeCount() >= 15)
         assertTrue("At least 10 edges", realOrgans.edgeCount() >= 10)
+    }
+
+    @Test
+    fun `Venom bond is a real reachable organ connected to the Android host adapter`() {
+        val realOrgans = FridayOrganGraph.build()
+        val node = realOrgans.node("symbiosis.venomBond")
+        assertNotNull(node)
+        assertEquals(
+            "ai.friday.assistant.symbiosis.VenomSymbioticBond",
+            node!!.qualifiedClassName
+        )
+        assertEquals(SystemGraph.OrganType.INFRA, node.organType)
+        val reachable = realOrgans.computeReachability("entry.compositionRoot").reachableIds
+        assertTrue(reachable.contains("symbiosis.venomBond"))
+        assertTrue(
+            realOrgans.edgesFrom("symbiosis.venomBond").any {
+                it.toId == "symbiosis.nanoSymbioticController" &&
+                    it.kind == SystemGraph.DependencyEdge.EdgeKind.READS_FROM
+            }
+        )
     }
 
     @Test
