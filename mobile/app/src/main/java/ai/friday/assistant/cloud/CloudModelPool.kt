@@ -7,6 +7,9 @@ package ai.friday.assistant.cloud
 interface CloudProvider {
     val id: String
 
+    /** Grounded capability/context metadata; null means Friday must not guess. */
+    val operationalProfile: ModelProfile? get() = null
+
     /** Generate a reasoning response for [prompt]. Returns a [CloudResult]. */
     fun generate(prompt: String): CloudResult
 
