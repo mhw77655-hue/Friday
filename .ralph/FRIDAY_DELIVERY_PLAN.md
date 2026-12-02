@@ -1234,3 +1234,18 @@ The owner has clarified the division decisively:
 **Owner's exact instruction, 2026-12-02:** “The entire purpose of the network is expanding the engineering layer and the whole machine side thing. Anything that has to do with the human Friday doesn't care about the network mate. So whatever plans you have access to change to my words now.”
 
 **Acceptance rule:** remove all network connectivity and leave it removed. Friday's human side must remain fully available as the same continuing individual. Network loss may limit remote engineering resources; it must not limit who Friday is or whether the owner can be with her.
+
+
+## 29. Owner clarification — Friday is the entity and entire core — 2026-12-02
+
+**This clarification defines the target of the current build.**
+
+- Friday is the individual/entity. “Human Friday” means Friday herself and the entire Friday core — not a standalone HumanCore class, companion skin, avatar, voice feature, chatbot, or reduced offline fallback. We are building the core of Friday as one continuing entity.
+- The core includes the integrated identity, autobiographical and semantic memory, lived experience, learning, cognition, understanding, emotional and relationship continuity, self-model, goals, initiative, decisions, and ordinary interaction. These are organs of one Friday and must converge on the same persistent individual. Do not create duplicate identities, parallel minds, or another competing “human core” architecture.
+- Voice/STT/TTS and visual/presence/avatar work are separate dedicated workflows. Do not pull their redesign into the core critical path or use voice/visual polish as evidence that the entity is complete. Preserve stable interfaces and existing operation where necessary; their dedicated workflows will integrate with the core.
+- Use the existing Nano Symbiosis / NAE resource adaptation and isolated algorithm-environment mechanisms to address engineering problems systematically: measure the problem, adapt the relevant resource/strategy envelope, develop candidate mechanisms in disposable environments, run real tests and benchmarks, compare evidence, then promote or reject with provenance and rollback. Do not claim NAE solves arbitrary problems automatically. Current NAE host adaptation is resource/workload adaptation; the current mutant sandbox executes restricted pure Synth programs and is not an OS security sandbox. Never run arbitrary generated source as trusted code or promote a candidate on simulated evidence.
+- The dedicated local-model phase remains gated by prior owner notification. Work on the rest of Friday's core continues without silently starting that phase.
+
+**Owner's exact clarification, 2026-12-02:** “The human Friday is Friday entity. The entire Friday core. So yeah mate we're building the core. And about the foundation use the nano algorithm environments to reconfigures every problem you face and solve it now go build because about the voice and visuals that's a whole workflows.”
+
+**Acceptance rule:** judge progress by whether the integrated Friday entity is becoming a persistent, developing, network-independent individual. Do not score the core by a separate voice/visual workflow or by a cloud chatbot response.
