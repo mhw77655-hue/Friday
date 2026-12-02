@@ -1351,84 +1351,7 @@ A further upstream compatibility audit adds a mandatory Strata-specific constrai
 Strata's documentation also discloses that its source checkout contains a vendored MIT ggml subset copied from an upstream project for oracle tests/optional CPU fallback, and that some separate vision/packaging utilities still use an external checkout. This is not the Strata production engine path described above, but it is a provenance boundary that must be reviewed. If the owner's prohibition extends to any such vendored code lineage—not merely using that inference runtime/server—Strata cannot be accepted unchanged; stop before integration and replace/remove that dependency or select a different implementation. Do not hide this distinction or silently reinterpret the owner's prohibition.
 
 
-### 29.12 App transformation — Strata cloud inference and adaptive storage fabric — 2026-12-02
-
-The Android product is being shaped around the owner's actual deployment boundary:
-
-- **Phone = human Friday:** identity, continuity, durable memory, session history, voice/presence, UI, capability permissions, local action execution and offline interaction.
-- **Cloud/Linux host = model compute:** Strata runs on the selected persistent host and owns model loading, sparse expert execution, model weights, GPU/RAM/SSD working sets and inference. The phone sends authenticated reasoning requests; it does not need to hold the model weights.
-- **llm.asm = low-level engineering reference:** use it for compatible host-side assembly/SIMD/kernel experiments after the Strata host is established. It is not the Android ARM runtime and must not be misrepresented as one.
-
-Implemented on the working branch:
-1. Added a Strata OpenAI-compatible /v1/chat/completions provider with endpoint/model configuration, HTTPS enforcement (HTTP only for private/local hosts), response validation, bounded timeouts and no silent paid-provider fallback.
-2. Added Android Keystore AES-GCM encryption for the Strata access key and Settings controls to save, test and remove the connection.
-3. Registered a configured Strata host as the first/primary cloud inference provider.
-4. Added a Strata-backed model lifecycle adapter; Android handles are tokens, not claims that weights are resident on the handset.
-5. Replaced the Android native model-engine build target with the optional speech VAD-only native target. The isolated model service now returns an honest typed unavailable state rather than trying to load a handset inference library.
-6. Removed local inference adapters from the active ModelManager provider registry and made legacy serialized provider types fail closed instead of selecting an unapproved local runtime.
-7. Added AdaptiveMemoryPlanner for GPU VRAM / system RAM / local NVMe / remote object tiers. It scores capacity, measured latency, bandwidth, hotness/reuse, durability, network availability and task latency budget. Wired it into NanoSymbioticController.planMemoryResidency.
-8. Added unit tests for storage placement, remote/offline behaviour, critical-data protection and model-backend lifecycle.
-
-**Not yet proven:** no Strata host URL/model/access key has been configured, so no live Strata request has been demonstrated. No cloud VM has been provisioned by this code change. The planner is integrated as an API but actual weight/expert transfer and cache execution still need a host-side Strata deployment and measured adapter. llm.asm kernels have not been integrated. These are explicit remaining tasks, not implied successes.
-
-Next implementation sequence: compile and run focused JVM tests; resolve failures without deleting unaffected components; complete Android APK build; validate Strata endpoint against a real host; capture host GPU/RAM/NVMe and model details; run quality/latency/throughput tests; then wire actual host resource advertisements and memory placement to measured expert/KV residency.
-
-
-## Human Cognitive & Emotional Architecture — integrated delivery requirement (2026-12-02)
-
-Friday's target is one persistent digital individual with human-like functional cognitive, emotional and social capabilities. This is not a claim of subjective consciousness or felt human emotions.
-
-The existing Human Core already contains Emotional Intelligence (user affect perception), MoodSystem, EmotionalRegulation, SocialIntelligence, PersonalityEngine, RelationshipModeling, TrustModeling, InternalDialogueEngine and persistent identity/relationship stores. The new HCEA layer extends and connects these rather than creating a parallel personality or competing memory store.
-
-HCEA requirements:
-- Multi-hypothesis appraisal of user affect; distinguish the user's observed/inferred affect from Friday's own internal mood.
-- Bounded PAD-style affective appraisal (valence, arousal, perceived agency/dominance) with explicit confidence and uncertainty.
-- Cognitive empathy and compassionate response selection: listen, support, clarify, advise, celebrate or acknowledge according to context and explicit user preference.
-- Theory-of-mind hypotheses for beliefs, desires, intentions and perspective, grounded in evidence and never treated as certain mind-reading.
-- Social pragmatics, indirect meaning, humour, conflict repair, cultural context and trust calibration.
-- Stable core personality plus bounded, evidence-based development of preferences and habits.
-- Relationship and autobiographical memory with provenance, corrections, commitments and boundaries.
-- Longitudinal tests for empathy appropriateness, uncertainty calibration, personality consistency, memory accuracy and non-manipulative behaviour.
-
-Initial implementation on this branch:
-- Added HumanCognitiveEmotionalArchitecture as an integrated assessment layer over the existing Emotional Intelligence output.
-- PerceptionPass now creates affective appraisal, mental-state hypotheses and a context-sensitive empathy strategy.
-- The assessment is carried through IntegrationContext into the asynchronous InternalDialogueEngine; uncertain beliefs/desires/intentions and the preferred response mode inform private reflection.
-- Added focused tests for uncertainty, mental-state hypotheses, listening preference, advice requests and agency appraisal.
-- Added recency as an explicit five-minute-half-life signal in AdaptiveMemoryPlanner hotness scoring, with a regression test proving recent hot objects are treated differently from cold objects.
-
-Priority order remains:
-0. Prove current source/build/test baseline and preserve rollback.
-1. Deploy and verify the real cloud Strata host and secure app-to-core connection.
-2. Establish the unified executive, persistent identity and subsystem contracts.
-3. Deliver durable episodic, semantic, procedural, autobiographical and relationship memory.
-4. Deliver reasoning, metacognition, uncertainty calibration and Nano Algorithm Environment.
-5. Deliver HCEA emotional/social cognition and stable personality.
-6. Deliver reliable autonomous agency and verified tool execution.
-7. Deliver learning, replay, consolidation and controlled sleep/dream cycle.
-8. Complete voice, vision and environmental perception.
-9. Harden self-maintenance, security, recovery and rollback.
-10. Run integrated longitudinal acceptance tests and operational release.
-
-Parallel work begins early: HCEA interfaces, memory schemas, identity contracts and evaluation suites are designed while cloud infrastructure is stabilized. The December 31, 2026 target is an integrated operational prototype, not guaranteed human-level general intelligence, subjective consciousness or unrestricted self-improvement.
-
-
-## Verified implementation progress — 2026-12-02
-
-- The human conversation path is offline-only and uses Friday's model-free cognitive substrate. StrataModelBackend and CloudModelRouter are isolated machine-side resources and cannot be injected into ModelManager. No offline neural language-generation runtime or live Strata host is claimed.
-- Retired handset model adapters, local inference engine, JNI bridge and native C++ implementation have been removed from tracked application source. CMake retains only the optional speech VAD native component. Legacy provider identifiers remain only as fail-closed serialization tombstones.
-- Host-down and failure-recovery tests now exercise Strata identity verification, same-manager recovery, failure deduplication, and refusal to send user context to a non-Strata OpenAI-compatible endpoint.
-- The adaptive memory planner now includes an explicit five-minute recency half-life in its hotness score, with a regression test for hot-versus-cold placement.
-- HCEA is wired into the ACTIVE Android turn path: FusionLayerTier1 -> UserMentalStateEstimator -> ContinuityGate snapshot -> IdentityContext.HumanCognitiveEmotionalArchitecture -> CognitiveEngine live DIRECT_REPLY context. It adds attributed belief/desire/intention hypotheses, confidence/uncertainty, PAD-derived appraisal and context-sensitive listen/support/clarify/advise/celebrate/acknowledge guidance. It reuses the existing emotion signal and creates no second emotion store or network dependency.
-- HCEA hypotheses are explicitly tentative and ephemeral; they do not claim mind-reading, diagnosis, or subjective feeling. The model is instructed to prioritize the user's actual words and explicit boundaries.
-- These changes are source-level implementation progress. Deployment of a real Strata host, live cloud inference, host telemetry/data movement, and the complete learning/multimodal/self-maintenance programme remain unverified or outstanding until separately tested.
-
-## Release target amendment — December 2, 2026
-
-- Requested Android `versionName`: `1.0.940`.
-- The signed-release workflow accepts an explicit version for an owner-triggered release; Android `versionCode` remains monotonically increasing and independent of the human-readable version.
-- This target does not bypass exact-head build, JVM, instrumentation, source-audit or signing requirements.
-
+---
 
 ## 30. Owner correction — fully network-independent human Friday, non-human visual embodiment, and the Unified Process Algorithm — 2026-12-02
 
@@ -1607,3 +1530,38 @@ Parallel work is encouraged where dependencies permit, but every branch must con
 ### 30.8 Future-session instruction
 
 When the owner says to continue the end-of-year plan, read this sole active delivery plan—especially this Section 30—together with the current repository state before acting. Treat this correction as controlling over earlier assistant summaries, interpretations and roadmaps. Do not ask the owner to repeat these constraints. Report actual evidence and blockers; do not claim a task is complete merely because it is written here.
+
+---
+
+## 31. Implementation update — machine-side Strata boundary and Unified Process Algorithm — 2026-12-02
+
+This update is subordinate to Section 30. It records implementation direction and evidence without changing the owner's requirements.
+
+### 31.1 Strata is engineering expansion only
+
+The Strata integration described in PR #294 is retained only as a machine-side engineering resource: repository research, builds, CI, Fabricator/Builder work, remote development tools and other explicitly machine-side tasks. It is not the human conversation model, not a host for Friday's human cognition, and not a prerequisite for any human-Friday capability.
+
+The human turn path must not send its prompts, memory, emotional/social context or identity state to Strata or any other remote model. CloudModelRouter may remain available to separately authorized machine-side consumers, but it must not be adapted into the human conversation ModelManager. When the network is disabled, human Friday continues; machine-side tasks requiring remote resources may queue or pause.
+
+Any earlier plan wording that described a cloud/Linux model host as the phone's human conversation compute path is superseded by Section 30 and this correction.
+
+### 31.2 Unified Process Algorithm implementation slice
+
+The first production UPA slice is implemented in `ai.friday.assistant.process.UnifiedProcessAlgorithm` and integrated into the canonical Android `TurnPathAssembly` and `LatencyPipeline`.
+
+It currently provides:
+- open-ended event identifiers and a replaceable organ registry;
+- context-sensitive organ suitability and selection using priority plus measured success/latency evidence;
+- bounded event processing and explicit failure/unhandled-event results;
+- production organs for local experience capture, the existing CognitiveEngine, local expression and outcome learning;
+- both offline-cognitive and offline-neural human turn routes entering through the same UPA;
+- delivered neural replies feeding back through the UPA's outcome-learning organ;
+- access to the live UPA and its latest process trace through FridayEngine.
+
+This is the first connected slice, not the completed algorithm. Parallel independent-organ scheduling, durable checkpoints and trace persistence, full objective/agency path integration, broader Nano/Venom/Fabricator organ registration, and measured adaptive resource scheduling remain outstanding. See `docs/FRIDAY_UNIFIED_PROCESS_ALGORITHM.md`.
+
+The UPA does not solve the missing fluent offline neural language-generation capability. The current local model-free expression path remains a limited fallback and must not be described as equivalent to fluent neural conversation.
+
+### 31.3 Release baseline
+
+The owner's installed Friday version `1.0.940` is the baseline to preserve and build forward from. Source changes, build numbers and CI evidence do not establish what is installed on the physical handset. Release validation must preserve the owner's current update state and use monotonic Android version codes.
