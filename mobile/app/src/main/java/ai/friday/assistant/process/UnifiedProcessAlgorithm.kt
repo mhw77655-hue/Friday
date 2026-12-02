@@ -103,6 +103,7 @@ class UnifiedProcessAlgorithm(
         private set
 
     init {
+        require(maxTransitions in 1..128) { "Process transition budget must be between 1 and 128." }
         register(object : Organ {
             override val id = "experience.capture"
             override val priority = 100.0
