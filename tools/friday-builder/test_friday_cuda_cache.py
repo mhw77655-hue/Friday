@@ -1,5 +1,6 @@
 import ctypes
 import sys
+import threading
 import unittest
 from collections import OrderedDict
 from pathlib import Path
@@ -49,6 +50,7 @@ def adapter_with_fake_cuda(capacity):
     adapter.cache_capacity_bytes = capacity
     adapter._cache = OrderedDict()
     adapter._cache_bytes = 0
+    adapter._lock = threading.RLock()
     adapter._stream = ctypes.c_void_p(1)
     adapter._closed = False
     return adapter
