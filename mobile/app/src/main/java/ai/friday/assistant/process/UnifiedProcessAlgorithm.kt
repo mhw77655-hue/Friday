@@ -58,8 +58,6 @@ class UnifiedProcessAlgorithm(
         internal val evidence: MutableMap<String, String> = linkedMapOf()
     )
 
-    data class ProcessEvent(val type: Event)
-
     data class OrganResult(
         val next: List<ProcessEvent> = emptyList(),
         val evidence: Map<String, String> = emptyMap()
@@ -104,8 +102,8 @@ class UnifiedProcessAlgorithm(
         register(object : Organ {
             override val id = "experience.capture"
             override val priority = 100.0
-            override fun accepts(event: Event, context: ProcessContext) = event == ProcessEvent.USER_INPUT
-            override suspend fun execute(event: Event, context: ProcessContext): OrganResult {
+            override fun accepts(event: ProcessEvent, context: ProcessContext) = event == ProcessEvent.USER_INPUT
+            override suspend fun execute(event: ProcessEvent, context: ProcessContext): OrganResult {
                 experienceObserver(context.request.text)
                 return OrganResult(
                     next = listOf(ProcessEvent(ProcessEvent.COGNITION_REQUIRED)),
@@ -116,8 +114,8 @@ class UnifiedProcessAlgorithm(
         register(object : Organ {
             override val id = "cognition.integrator"
             override val priority = 100.0
-            override fun accepts(event: Event, context: ProcessContext) = event == Event.COGNITION_REQUIRED
-            override suspend fun execute(event: Event, context: ProcessContext): OrganResult {
+            override fun accepts(event: ProcessEvent, context: ProcessContext) = event == ProcessEvent.COGNITION_REQUIRED
+            override suspend fun execute(event: ProcessEvent, context: ProcessContext): OrganResult {
                 cognitiveProcess(context.request)
                 val next = if (context.request.allowLocalModelWake) emptyList()
                     else listOf(ProcessEvent(ProcessEvent.LOCAL_EXPRESSION_REQUIRED))
@@ -131,9 +129,9 @@ class UnifiedProcessAlgorithm(
         register(object : Organ {
             override val id = "expression.local"
             override val priority = 100.0
-            override fun accepts(event: Event, context: ProcessContext) =
-                event == Event.LOCAL_EXPRESSION_REQUIRED
-            override suspend fun execute(event: Event, context: ProcessContext): OrganResult {
+            override fun accepts(event: ProcessEvent, context: ProcessContext) =
+                event == ProcessEvent.LOCAL_EXPRESSION_REQUIRED
+            override suspend fun execute(event: ProcessEvent, context: ProcessContext): OrganResult {
                 context.replyText = localExpression(context.request.text)?.takeIf { it.isNotBlank() }
                 return OrganResult(
                     next = if (context.replyText == null) emptyList()
@@ -145,9 +143,9 @@ class UnifiedProcessAlgorithm(
         register(object : Organ {
             override val id = "learning.outcome"
             override val priority = 100.0
-            override fun accepts(event: Event, context: ProcessContext) =
-                event == Event.OUTCOME_OBSERVED
-            override suspend fun execute(event: Event, context: ProcessContext): OrganResult {
+            override fun accepts(event: ProcessEvent, context: ProcessContext) =
+                event == ProcessEvent.OUTCOME_OBSERVED
+            override suspend fun execute(event: ProcessEvent, context: ProcessContext): OrganResult {
                 val reply = context.replyText ?: return OrganResult()
                 outcomeObserver(context.request.text, reply)
                 return OrganResult(evidence = mapOf("outcome" to "observed"))
@@ -180,9 +178,9 @@ class UnifiedProcessAlgorithm(
     suspend fun processTurn(request: TurnRequest): Result {
         require(request.text.isNotBlank()) { "A process turn requires non-blank input." }
         val context = ProcessContext(request, processIds.incrementAndGet())
-        val queue = ArrayDeque<ProcessEvent>().apply { add(ProcessEvent(Event.USER_INPUT)) }
+        val queue = ArrayDeque<ProcessEvent>().apply { add(ProcessEvent(ProcessEvent.USER_INPUT)) }
         val transitions = mutableListOf<Transition>()
-        val unhandled = mutableListOf<Event>()
+        val unhandled = mutableListOf<ProcessEvent>()
         val visited = mutableSetOf<String>()
         var failure: String? = null
 
@@ -258,7 +256,7 @@ class UnifiedProcessAlgorithm(
                 replyText = output
             )
             val organ = organs.filter { it.accepts(ProcessEvent(ProcessEvent.OUTCOME_OBSERVED), context) }
-                .maxByOrNull { it.priority + it.suitability(Event.OUTCOME_OBSERVED, context) }
+                .maxByOrNull { it.priority + it.suitability(ProcessEvent.OUTCOME_OBSERVED, context) }
                 ?: return@runBlocking
             organ.execute(ProcessEvent(ProcessEvent.OUTCOME_OBSERVED), context)
         }
