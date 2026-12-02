@@ -1,6 +1,8 @@
 package ai.friday.assistant.onefriday
 
 import ai.friday.assistant.body.MemoryItem
+import ai.friday.assistant.cloud.CloudProvider
+import ai.friday.assistant.cloud.CloudResult
 import ai.friday.assistant.body.MemoryStorePort
 import ai.friday.assistant.cognition.workspace.MentalStateClaims
 import ai.friday.assistant.cognitive.Goal
@@ -60,7 +62,8 @@ class TurnPathAssemblyTest {
             clock: () -> Long,
             directory: File? = null,
             languageModelAvailable: Boolean = true,
-            adaptiveLearningEnabled: Boolean = true
+            adaptiveLearningEnabled: Boolean = true,
+            cloudProviders: List<CloudProvider> = emptyList()
         ): JvmPlatformPorts {
             storageDir = directory ?: compositionDir("assembly")
             backend = FakeModelBackend()
@@ -89,7 +92,8 @@ class TurnPathAssemblyTest {
                 failureSink = { },
                 failureSurface = FailureSurface(),
                 languageModelAvailable = { languageModelAvailable },
-                adaptiveLearning = adaptiveLearningEnabled
+                adaptiveLearning = adaptiveLearningEnabled,
+                configuredCloudProviders = cloudProviders
             )
         }
     }
@@ -125,6 +129,34 @@ class TurnPathAssemblyTest {
         assertNotNull("the real anchor engine", assembly.anchorEngine)
         assertNotNull("the real capability registry", assembly.capabilityRegistry)
         assertNotNull("the real cloud router around this Friday", assembly.cloudModelRouter)
+    }
+
+    @Test
+    fun `configured external AI stays machine-side and cannot become Friday's conversation provider`() {
+        val externalProvider = object : CloudProvider {
+            override val id: String = "engineering-cloud"
+            override fun generate(prompt: String): CloudResult =
+                CloudResult.Success("machine-side result", id)
+        }
+        val assembly = TurnPathAssembly.assemble(
+            Fixture().ports(
+                snapshot = { ResourceSnapshot.alwaysHealthy() },
+                clock = { 1_000L },
+                cloudProviders = listOf(externalProvider)
+            )
+        )
+
+        assertEquals(listOf("engineering-cloud"), assembly.cloudModelRouter.poolMembers())
+        assertTrue("external provider remains available to machine-side research/build",
+            assembly.cloudModelRouter.poolMembers().contains("engineering-cloud"))
+        assertTrue("external providers are excluded from human conversation",
+            assembly.modelManager.availableProviders.value.none {
+                it.providerType == ai.friday.assistant.env.ModelProviderType.CLOUD
+            })
+        assertNotEquals(
+            ai.friday.assistant.env.ModelProviderType.CLOUD,
+            assembly.modelManager.activeProvider.value.providerType
+        )
     }
 
     @Test
