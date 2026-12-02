@@ -102,4 +102,50 @@ class UnifiedProcessAlgorithmTest {
         assertTrue(algorithm.unregister(organ.id))
         assertFalse(algorithm.registeredOrgans().contains(organ.id))
     }
+    @Test
+    fun `organs can introduce and route a new event without changing the coordinator`() = runBlocking {
+        val events = mutableListOf<String>()
+        val algorithm = UnifiedProcessAlgorithm(
+            cognitiveProcess = {},
+            experienceObserver = { events += "experience" }
+        )
+        algorithm.register(object : UnifiedProcessAlgorithm.Organ {
+            override val id = "test.custom-cognition"
+            override val priority = 110.0
+            override fun accepts(
+                event: UnifiedProcessAlgorithm.ProcessEvent,
+                context: UnifiedProcessAlgorithm.ProcessContext
+            ) = event.type == UnifiedProcessAlgorithm.ProcessEvent.COGNITION_REQUIRED
+            override suspend fun execute(
+                event: UnifiedProcessAlgorithm.ProcessEvent,
+                context: UnifiedProcessAlgorithm.ProcessContext
+            ) = UnifiedProcessAlgorithm.OrganResult(
+                next = listOf(UnifiedProcessAlgorithm.ProcessEvent("test.new_event"))
+            )
+        })
+        algorithm.register(object : UnifiedProcessAlgorithm.Organ {
+            override val id = "test.new-event-handler"
+            override val priority = 10.0
+            override fun accepts(
+                event: UnifiedProcessAlgorithm.ProcessEvent,
+                context: UnifiedProcessAlgorithm.ProcessContext
+            ) = event.type == "test.new_event"
+            override suspend fun execute(
+                event: UnifiedProcessAlgorithm.ProcessEvent,
+                context: UnifiedProcessAlgorithm.ProcessContext
+            ): UnifiedProcessAlgorithm.OrganResult {
+                events += event.type
+                return UnifiedProcessAlgorithm.OrganResult()
+            }
+        })
+
+        val result = algorithm.processTurn(
+            UnifiedProcessAlgorithm.TurnRequest("extend me", null, null, true, {})
+        )
+
+        assertTrue(result.success)
+        assertEquals(listOf("experience", "test.new_event"), events)
+        assertTrue(result.transitions.any { it.organId == "test.new-event-handler" })
+    }
+
 }
