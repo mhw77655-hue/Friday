@@ -42,13 +42,21 @@ class OfflineModelLibrary(context: Context) {
     /** True only when a complete GGUF passes the catalog's pinned SHA-256. */
     fun isInstalled(asset: OfflineModelAsset): Boolean {
         val target = installedFile(asset)
+        val marker = verifiedMarker(asset)
         return !asset.sha256.isNullOrBlank() &&
             asset.sha256.matches(Regex("[0-9a-fA-F]{64}")) &&
             target.isFile &&
             target.length() >= asset.expectedMinimumBytes &&
             hasGgufHeader(target) &&
-            matchesSha256(target, asset.sha256)
+            marker.isFile &&
+            marker.readText().trim().equals(asset.sha256, ignoreCase = true)
     }
+
+    /** Full digest verification runs on IO, never on a composable/UI thread. */
+    suspend fun isVerifiedInstalled(asset: OfflineModelAsset): Boolean =
+        withContext(Dispatchers.IO) {
+            isInstalled(asset) && matchesSha256(installedFile(asset), asset.sha256!!)
+        }
 
     fun availableStorageBytes(): Long = StatFs(modelDir.absolutePath).availableBytes
 
@@ -66,7 +74,7 @@ class OfflineModelLibrary(context: Context) {
             require(!asset.sha256.isNullOrBlank() && asset.sha256.matches(Regex("[0-9a-fA-F]{64}"))) {
                 "Friday refuses to install a model without a pinned SHA-256 digest."
             }
-            if (isInstalled(asset)) {
+            if (isVerifiedInstalled(asset)) {
                 val installed = installedFile(asset)
                 mutableState.value = OfflineModelInstallState(
                     modelId = asset.id,
@@ -120,6 +128,9 @@ class OfflineModelLibrary(context: Context) {
 
                 val target = installedFile(asset)
                 AtomicModelFilePromoter.replace(partial, target)
+                val markerTemp = File(modelDir, asset.filename + ".verified.tmp")
+                markerTemp.writeText(asset.sha256)
+                AtomicModelFilePromoter.replace(markerTemp, verifiedMarker(asset))
                 mutableState.value = OfflineModelInstallState(
                     modelId = asset.id,
                     importedBytes = target.length(),
@@ -141,11 +152,16 @@ class OfflineModelLibrary(context: Context) {
     fun remove(asset: OfflineModelAsset): Boolean {
         val target = installedFile(asset)
         val partial = File(modelDir, asset.filename + ".importing")
+        val marker = verifiedMarker(asset)
         val targetRemoved = !target.exists() || target.delete()
         val partialRemoved = !partial.exists() || partial.delete()
+        val markerRemoved = !marker.exists() || marker.delete()
         if (mutableState.value.modelId == asset.id) mutableState.value = OfflineModelInstallState()
-        return targetRemoved && partialRemoved
+        return targetRemoved && partialRemoved && markerRemoved
     }
+
+    private fun verifiedMarker(asset: OfflineModelAsset): File =
+        File(modelDir, asset.filename + ".verified")
 
     private fun matchesSha256(file: File, expected: String): Boolean {
         val digest = MessageDigest.getInstance("SHA-256")
