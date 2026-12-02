@@ -1,7 +1,8 @@
-import hashlib, json, sys, tempfile, unittest
+import hashlib, json, sys, tempfile, unittest, threading, http.client
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "runtime"))
 from friday_fabric.expert_fabric import ExpertKey, ExpertSpec, FridayExpertFabric, RoutePredictor
+from friday_fabric.server import create_server
 
 class FridayExpertFabricTest(unittest.TestCase):
     def setUp(self):
@@ -38,6 +39,22 @@ class FridayExpertFabricTest(unittest.TestCase):
         manifest.write_text(json.dumps({"format":"friday-expert-manifest-v1","experts":[
             {"layer":0,"expert":0,"path":"../escape","size_bytes":4}]}))
         with self.assertRaises(ValueError): FridayExpertFabric.from_manifest(self.root,manifest,8)
+    def test_authenticated_http_data_plane(self):
+        fabric = FridayExpertFabric(self.root, self.specs, 8)
+        server = create_server(fabric, "127.0.0.1", 0, "test-secret")
+        thread = threading.Thread(target=server.serve_forever, daemon=True); thread.start()
+        try:
+            port = server.server_address[1]
+            conn = http.client.HTTPConnection("127.0.0.1", port)
+            conn.request("GET", "/v1/status"); response = conn.getresponse()
+            self.assertEqual(response.status, 200); self.assertEqual(json.loads(response.read())["service"], "friday-fabric")
+            conn.request("GET", "/v1/experts/0/0"); response = conn.getresponse()
+            self.assertEqual(response.status, 401); response.read()
+            conn = http.client.HTTPConnection("127.0.0.1", port)
+            conn.request("GET", "/v1/experts/0/0", headers={"Authorization":"Bearer test-secret"})
+            response = conn.getresponse(); self.assertEqual(response.status, 200); self.assertEqual(response.read(), b"AAAA")
+        finally:
+            server.shutdown(); server.server_close(); thread.join(timeout=2); fabric.close()
     def test_shared_experts_must_fit_cache(self):
         spec=ExpertSpec(ExpertKey(0,0),"weights/0-0.bin",4,shared=True)
         with self.assertRaises(ValueError): FridayExpertFabric(self.root,[spec],3)
