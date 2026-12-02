@@ -98,7 +98,6 @@ class InferenceService : Service() {
             storageDir = File(applicationContext.filesDir, "inference")
         )
         symbiosis.start(scope)
-        backend.attachNanoSymbiosis(symbiosis)
     }
 
     override fun onBind(intent: Intent?): IBinder = messenger.binder
