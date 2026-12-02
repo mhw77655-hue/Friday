@@ -64,7 +64,7 @@ class ModelManagerTest {
     }
 
     @Test
-    fun `legacy llama and ollama providers remain prohibited`() = runBlocking {
+    fun `retired provider identifiers remain unavailable`() = runBlocking {
         val m = manager()
         val cfg = ProviderConfig(modelId = "unsupported", authToken = "unused")
         for (type in listOf(ModelProviderType.LLAMA_CPP, ModelProviderType.OLLAMA)) {
