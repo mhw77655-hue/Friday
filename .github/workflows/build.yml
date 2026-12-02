@@ -21,6 +21,8 @@ on:
       - .ralph/OWNER_WORDS.md
       - governance/**
       - scripts/verify_repository_truth.py
+      - scripts/build_friday_asm_worker.sh
+      - third_party/licenses/llm.asm-LICENSE.txt
       - tools/friday-builder/test_repository_truth.py
       - docs/FRIDAY_SELF_GOVERNANCE_AND_REPOSITORY_TRUTH.md
       - docs/OBJECTIVE_1_FOUNDATION_ACCEPTANCE.md
@@ -268,6 +270,12 @@ jobs:
 
       - name: Make gradlew executable
         run: chmod +x gradlew
+
+      - name: Build the pinned ARMv8.0 AArch64 offline inference worker
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y binutils-aarch64-linux-gnu
+          bash scripts/build_friday_asm_worker.sh
 
       - name: Build debug APK
         id: assemble-apk
@@ -609,6 +617,12 @@ jobs:
         env:
           ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.3.13750724
         run: bash build-android.sh
+
+      - name: Build the pinned ARMv8.0 AArch64 offline inference worker
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y binutils-aarch64-linux-gnu
+          bash scripts/build_friday_asm_worker.sh
 
       - name: Stage native tunnel libraries for emulator instrumentation
         run: |
