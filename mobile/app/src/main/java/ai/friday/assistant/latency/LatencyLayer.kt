@@ -446,9 +446,10 @@ class LatencyPipeline(
                 ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Route.MODEL
             )
             val engine = cognitiveEngine
-            if (processAlgorithm != null) {
+            val algorithm = processAlgorithm
+            if (algorithm != null) {
                 kotlinx.coroutines.runBlocking {
-                    processAlgorithm.processTurn(
+                    algorithm.processTurn(
                         ai.friday.assistant.process.UnifiedProcessAlgorithm.TurnRequest(
                             text = text,
                             sessionContext = ctx,
