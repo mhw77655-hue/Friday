@@ -111,10 +111,10 @@ class ResidentModelBootstrapWorker(
             val modelLibrary = OfflineModelLibrary(applicationContext)
             // Human model weights are provisioned locally. Friday never fetches
             // them from the internet; network expansion is machine-side only.
-            val installedAssetIds = listOf(OfflineModelCatalog.resident)
-                .filter { modelLibrary.isInstalled(it) }
-                .map { it.id }
-                .toSet()
+            val installedAssetIds = mutableSetOf<String>()
+            for (asset in listOf(OfflineModelCatalog.resident)) {
+                if (modelLibrary.isVerifiedInstalled(asset)) installedAssetIds += asset.id
+            }
             val candidates = residentBootstrapCandidates(installedAssetIds)
             if (candidates.isEmpty()) {
                 val reason = "No verified local Qwen3.5 resident model is installed. Import the pinned GGUF from device storage; Friday does not download human model weights."
