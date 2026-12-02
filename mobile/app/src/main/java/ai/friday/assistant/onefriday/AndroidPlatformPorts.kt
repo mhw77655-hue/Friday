@@ -152,7 +152,15 @@ class AndroidPlatformPorts(
 
     override fun cloudProviders(): List<CloudProvider> {
         val providers = mutableListOf<CloudProvider>()
-        // Prefer the owner's already-authorized ChatGPT plan for live conversation.
+        // The owner's Strata host is the preferred inference engine when configured.
+        // It runs on the selected cloud/Linux host; the handset only sends authenticated
+        // reasoning requests and keeps identity, memory and action authority local.
+        val strataConnection = ai.friday.assistant.cloud.StrataConnectionStore(context)
+        ai.friday.assistant.cloud.StrataCloudProvider(strataConnection)
+            .takeIf { it.isConfigured }
+            ?.let(providers::add)
+
+        // Prefer the owner's already-authorized ChatGPT plan when no Strata host is configured.
         // It is not silently replaced with a paid API provider on auth/quota failure.
         ai.friday.assistant.cloud.ChatGPTPlanCloudProvider(context)
             .takeIf { it.isConfigured }
