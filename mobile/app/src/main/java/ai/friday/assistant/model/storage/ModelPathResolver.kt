@@ -24,8 +24,8 @@ class ModelPathResolver(
     companion object {
         private val MODEL_FILENAMES = mapOf(
             "minicpm5-2b-heretic" to "MiniCPM5-2B-heretic-Q4_K_M.gguf",
-            "resident" to "MiniCPM5-2B-heretic-Q4_K_M.gguf",
-            "friday-resident:latest" to "MiniCPM5-2B-heretic-Q4_K_M.gguf",
+            "resident" to "Qwen3.5-0.8B-abliterated-Q4_K_M.gguf",
+            "friday-resident:latest" to "Qwen3.5-0.8B-abliterated-Q4_K_M.gguf",
             "lfm2.5-1.2b-abliterated" to "Huihui-LFM2.5-1.2B-Instruct-abliterated.Q4_K_S.gguf",
             "qwen3.5-0.8b-abliterated" to "Qwen3.5-0.8B-abliterated-Q4_K_M.gguf",
             "lfm2.5-1.2b-instruct-abliterated" to "Huihui-LFM2.5-1.2B-Instruct-abliterated.Q4_K_S.gguf",
