@@ -33,6 +33,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * ONE-2-COMPOSITION: what the ONE composition root guarantees, proven against
@@ -298,14 +299,23 @@ class TurnPathAssemblyTest {
     }
 
     @Test
-    fun `model-free live turns preserve Friday identity and explicitly learned facts across restart`() {
+    fun `model-free live turns preserve Friday identity and facts while configured cloud providers remain unused`() {
         val directory = compositionDir("model-free-live-continuity")
+        val cloudCalls = AtomicInteger(0)
+        val machineSideProvider = object : CloudProvider {
+            override val id: String = "machine-side-only"
+            override fun generate(prompt: String): CloudResult {
+                cloudCalls.incrementAndGet()
+                return CloudResult.Success("must not enter human conversation", id)
+            }
+        }
         val first = TurnPathAssembly.assemble(
             Fixture().ports(
                 { ResourceSnapshot.alwaysHealthy() },
                 { 1_000L },
                 directory,
-                languageModelAvailable = false
+                languageModelAvailable = false,
+                cloudProviders = listOf(machineSideProvider)
             )
         )
         val identityId = first.individual.identity.id
@@ -320,13 +330,15 @@ class TurnPathAssemblyTest {
                 { ResourceSnapshot.alwaysHealthy() },
                 { 2_000L },
                 directory,
-                languageModelAvailable = false
+                languageModelAvailable = false,
+                cloudProviders = listOf(machineSideProvider)
             )
         )
         assertEquals("the same individual must survive a new production composition", identityId, restarted.individual.identity.id)
         restarted.pipeline.onUserInput("What's my name?")
         val recalledReply = restarted.pipeline.turns.value.lastOrNull { it.fromFriday }?.text
         assertTrue("the later real turn must recall the explicitly stored fact after restart", recalledReply?.contains("Veno") == true)
+        assertEquals("network providers must never be called by the human-side turn path", 0, cloudCalls.get())
         directory.deleteRecursively()
     }
 
