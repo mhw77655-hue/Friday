@@ -57,15 +57,12 @@ class LiquidEnvironmentManager(
         _availableEnvironments.value = profiles
 
         val storedActiveId = repository.loadActiveProfileId()
-        val cloudProviderConfigured = modelManager.availableProviders.value.any {
-            it.providerType == ModelProviderType.CLOUD
-        }
-        // "local-on-device" was the legacy first-run default, not a reliable
-        // declaration that the owner wants phone-only inference. When a real
-        // authenticated cloud provider is configured, migrate that legacy
-        // default to Friday Hybrid: cloud language/reasoning, while identity,
-        // durable memory, tools and action authority remain in Friday's app.
-        val activeId = resolveInitialEnvironmentId(storedActiveId, cloudProviderConfigured)
+        val storedProfile = profiles.firstOrNull { it.id == storedActiveId }
+        // Friday's human runtime never selects a network-backed model. If an
+        // older install persisted a cloud/remote conversation environment, move
+        // the human runtime back to its local profile; network services remain
+        // available only through the separate machine-side engineering layer.
+        val activeId = resolveInitialEnvironmentId(storedActiveId, storedProfile?.provider)
         val targetProfile = profiles.find { it.id == activeId }
             ?: profiles.first { it.id == "local-on-device" }
 
@@ -86,6 +83,18 @@ class LiquidEnvironmentManager(
 
     /** Activate an environment by profile */
     suspend fun activate(profile: EnvironmentProfile): Result<Unit> {
+        // Human Friday is network-independent. Cloud and remote-Friday models
+        // are not valid providers for this runtime; engineering uses its own
+        // explicitly networked research/build router.
+        if (profile.provider == ModelProviderType.CLOUD ||
+            profile.provider == ModelProviderType.REMOTE_FRIDAY
+        ) {
+            return Result.failure(
+                UnsupportedOperationException(
+                    "Network-backed models belong to Friday's machine-side engineering layer, not her human runtime."
+                )
+            )
+        }
         // Cancel any in-flight activation
         activationJob?.cancel()
 
@@ -242,17 +251,16 @@ sealed interface EnvironmentLifecycleEvent {
 }
 
 /**
- * Resolve first-run/legacy environment selection without overriding an
- * explicitly selected non-default environment. The old local-on-device value
- * was automatically persisted on first launch, so it is migrated when cloud
- * intelligence becomes available.
+ * Resolve the human runtime's persisted environment. Explicit local profiles
+ * survive restart; legacy cloud/remote selections are migrated to the local
+ * human runtime because external network intelligence is machine-side only.
  */
 internal fun resolveInitialEnvironmentId(
     storedActiveId: String?,
-    cloudProviderConfigured: Boolean
+    storedProvider: ModelProviderType?
 ): String = when {
-    cloudProviderConfigured && (storedActiveId == null || storedActiveId == "local-on-device") ->
-        "friday-hybrid"
+    storedProvider == ModelProviderType.CLOUD ||
+        storedProvider == ModelProviderType.REMOTE_FRIDAY -> "local-on-device"
     storedActiveId != null -> storedActiveId
     else -> "local-on-device"
 }
