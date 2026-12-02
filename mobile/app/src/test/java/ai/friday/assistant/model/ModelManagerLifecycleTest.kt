@@ -201,7 +201,7 @@ class ModelManagerLifecycleTest {
         assertTrue("the booked handle must survive pressure before coroutine dispatch", backend.isLoaded(handle))
 
         dispatcher.runAll()
-        assertEquals("ok (local)", m.status.value)
+        assertEquals("ok (offline)", m.status.value)
 
         now += ModelManager.PRESSURE_RECLAIM_GRACE_MS
         m.runCooldownSweep()
