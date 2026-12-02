@@ -1,6 +1,6 @@
 # Friday Adaptive Model Execution Fabric
 
-Status: architecture proposal for implementation; not yet implemented or device-validated.
+Status: partially implemented in the model-operational-learning workstream; full FMEF and device validation remain outstanding.
 Owner outcome: Friday must operate as one persistent digital individual. Models are replaceable computational assets, not her identity. Model acquisition and operation should require no manual model administration after the initial app permissions and storage/network choices.
 
 ## 1. Decision
