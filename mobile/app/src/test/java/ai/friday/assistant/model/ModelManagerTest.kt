@@ -59,10 +59,10 @@ class ModelManagerTest {
     }
 
     @Test
-    fun `cloud provider is rejected instead of silently activating heuristic fallback`() = runBlocking {
+    fun `cloud provider is rejected from the human runtime` = runBlocking {
         val m = manager()
         val result = m.setActiveProvider(ModelProviderType.CLOUD)
-        assertTrue("cloud provider must fail closed until a real adapter exists", result.isFailure)
+        assertTrue("cloud provider must be rejected by the human runtime", result.isFailure)
         assertEquals(ModelProviderType.HEURISTIC, m.activeProvider.value.providerType)
     }
 
@@ -106,7 +106,7 @@ class ModelManagerTest {
         val m = manager()
         m.refreshHealth()
         // The sweep is async on the manager scope; give it a moment to settle.
-        // CLOUD is deliberately absent until a real CloudProviderAdapter exists.
+        // Cloud and Remote-Friday are deliberately absent from the human runtime.
         val deadline = System.currentTimeMillis() + 5000
         while (m.providerHealths.value.size < 4 && System.currentTimeMillis() < deadline) {
             kotlinx.coroutines.delay(20)
