@@ -172,8 +172,14 @@ class FridayExpertFabric:
                 if key in self.prefetched and key in self.cache:
                     self.prefetched_ready.add(key)
             return payload
+        except Exception:
+            with self.lock:
+                self.prefetched.discard(key)
+                self.prefetched_ready.discard(key)
+            raise
         finally:
-            with self.lock: self.inflight.pop(key, None)
+            with self.lock:
+                self.inflight.pop(key, None)
 
     def _schedule(self, key):
         with self.lock:
@@ -206,7 +212,9 @@ class FridayExpertFabric:
             with self.lock:
                 self.prefetch_requests += 1
                 self.predicted[key] = min(1.0, max(0.0, float(probabilities.get(key, 0.0))))
-                if key not in self.cache: self.prefetched.add(key)
+                # Do not credit an already-running demand load as a prefetch.
+                if key not in self.cache and key not in self.inflight:
+                    self.prefetched.add(key)
             futures[key] = self._schedule(key)
         return futures
 
