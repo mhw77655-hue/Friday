@@ -322,6 +322,15 @@ object FridayEngine {
         val strataConnection = ai.friday.assistant.cloud.StrataConnectionStore(appContext)
         val strataProvider = ai.friday.assistant.cloud.StrataCloudProvider(strataConnection)
         val strataModelBackend = ai.friday.assistant.model.StrataModelBackend(strataProvider)
+        // Strata belongs to Friday's machine-side research/build environment.
+        // The human conversation runtime must continue to function without a
+        // network connection, so its model seam is deliberately model-free
+        // until Friday's own non-llama native inference engine is complete.
+        val offlineHumanModelBackend = ai.friday.assistant.model.UnavailableModelBackend(
+            reason = "Friday's offline human-side model runtime is not installed in this build. " +
+                "Identity, memory, continuity, emotion and local capabilities remain available; " +
+                "machine-side Strata inference is a separate resource."
+        )
         // ADAPTER-MANIFEST: the real adapter manifest, constructed here — before
         // the ModelManager — so the ONE model-loading path carries the load gate
         // from its first load. JSON Lines under filesDir/memory/adapters.jsonl.
@@ -336,7 +345,7 @@ object FridayEngine {
         // phone's live resource state) once the stores it needs exist; building a
         // second one here is exactly the duplication this story removes.
         FridayEngine.strataModelBackend = strataModelBackend
-        FridayEngine.modelBackend = strataModelBackend
+        FridayEngine.modelBackend = offlineHumanModelBackend
         FridayEngine.adapterManifest = adapterManifest
 
         val sessionManager = ai.friday.assistant.session.SessionManager(appContext, fileStorage, scope)
@@ -490,7 +499,7 @@ object FridayEngine {
                     scope = scope,
                     memoryStore = memoryStore,
                     failureSurface = failureSurface,
-                    modelBackend = strataModelBackend,
+                    modelBackend = offlineHumanModelBackend,
                     clock = clock,
                     turnTraceStore = turnTraceStore,
                     threadTracker = threadTracker,
