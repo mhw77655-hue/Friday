@@ -72,7 +72,9 @@ data class WorkloadPlacement(
     val reason: String
 )
 
-private data class ResourceOutcomeEvidence(
+data class WorkloadEvidenceKey(val workloadId: String, val resourceId: String)
+
+data class WorkloadPlacementEvidence(
     val samples: Long = 0L,
     val successes: Long = 0L,
     val failureStreak: Int = 0,
@@ -88,7 +90,7 @@ private data class ResourceOutcomeEvidence(
  * Evidence is aggregate-only and keyed by workload/resource identifiers.
  */
 class NanoWorkloadPlanner {
-    private val outcomes = ConcurrentHashMap<String, ResourceOutcomeEvidence>()
+    private val outcomes = ConcurrentHashMap<WorkloadEvidenceKey, WorkloadPlacementEvidence>()
 
     fun plan(
         demand: WorkloadDemand,
@@ -96,7 +98,7 @@ class NanoWorkloadPlanner {
     ): WorkloadPlacement {
         val feasible = candidates.mapNotNull { resource ->
             val evidence = outcomes[evidenceKey(demand.workloadId, resource.id)]
-                ?: ResourceOutcomeEvidence()
+                ?: WorkloadPlacementEvidence()
             val predictedLatency = if (evidence.samples == 0L) {
                 resource.estimatedLatencyMs.toDouble()
             } else {
@@ -187,9 +189,9 @@ class NanoWorkloadPlanner {
         require(workloadId.isNotBlank() && resourceId.isNotBlank())
         val key = evidenceKey(workloadId, resourceId)
         outcomes.compute(key) { _, old ->
-            val prior = old ?: ResourceOutcomeEvidence()
+            val prior = old ?: WorkloadPlacementEvidence()
             val latency = latencyMs.coerceAtLeast(0L).toDouble()
-            ResourceOutcomeEvidence(
+            WorkloadPlacementEvidence(
                 samples = prior.samples + 1L,
                 successes = prior.successes + if (succeeded) 1L else 0L,
                 failureStreak = if (succeeded) 0 else prior.failureStreak + 1,
@@ -199,8 +201,22 @@ class NanoWorkloadPlanner {
         }
     }
 
-    private fun evidenceKey(workloadId: String, resourceId: String): String =
-        "${workloadId.trim().lowercase()}::${resourceId.trim().lowercase()}"
+    fun allEvidence(): Map<WorkloadEvidenceKey, WorkloadPlacementEvidence> = outcomes.toMap()
+
+    fun restoreEvidence(records: Map<WorkloadEvidenceKey, WorkloadPlacementEvidence>) {
+        outcomes.clear()
+        records.forEach { (key, value) ->
+            if (key.workloadId.isNotBlank() && key.resourceId.isNotBlank() &&
+                value.samples >= 0L && value.successes in 0L..value.samples &&
+                value.failureStreak >= 0 && value.latencyEmaMs.isFinite() && value.latencyEmaMs >= 0.0
+            ) {
+                outcomes[evidenceKey(key.workloadId, key.resourceId)] = value
+            }
+        }
+    }
+
+    private fun evidenceKey(workloadId: String, resourceId: String): WorkloadEvidenceKey =
+        WorkloadEvidenceKey(workloadId.trim().lowercase(), resourceId.trim().lowercase())
 
     private data class ScoredResource(
         val resource: ExecutionResource,

@@ -131,26 +131,22 @@ class NanoSymbioticController(
         }
     }
 
-    /**
-     * Selects an execution host for an arbitrary workload using live advertised
-     * resources plus Friday's measured outcome history. Callers supply current
-     * candidates; the planner never assumes that a cloud host exists or is online.
-     *
-     * Human-side work must set localOnly=true. Network-dependent engineering work
-     * may include remote candidates, but only when their network path is available.
-     */
+    /** Select an execution host for arbitrary work using current resources and learned evidence. */
     fun planWorkload(
         demand: WorkloadDemand,
         candidates: List<ExecutionResource>
     ): WorkloadPlacement = workloadPlanner.plan(demand, candidates)
 
-    /** Feed measured outcomes back into the planner; no prompt or user content is stored. */
+    /** Record aggregate workload outcome and persist it with the rest of NAE evidence. */
     fun recordWorkloadOutcome(
         workloadId: String,
         resourceId: String,
         succeeded: Boolean,
         latencyMs: Long
-    ) = workloadPlanner.recordOutcome(workloadId, resourceId, succeeded, latencyMs)
+    ) {
+        workloadPlanner.recordOutcome(workloadId, resourceId, succeeded, latencyMs)
+        workerScope?.launch(Dispatchers.IO) { persistEvidence() }
+    }
 
     /**
      * Feedback from a real organ load. Only aggregate timing/success/memory
@@ -300,6 +296,25 @@ class NanoSymbioticController(
                 key to value
             }.forEach { (key, value) -> records[key] = value }
             policy.restore(records)
+
+            val placementCount = (properties.getProperty("placement.count")?.toIntOrNull() ?: 0)
+                .coerceIn(0, 10_000)
+            val placementRecords = buildMap {
+                repeat(placementCount) { index ->
+                    val prefix = "placement.$index."
+                    val workloadId = properties.getProperty(prefix + "workload") ?: return@repeat
+                    val resourceId = properties.getProperty(prefix + "resource") ?: return@repeat
+                    val samples = properties.getProperty(prefix + "samples")?.toLongOrNull() ?: return@repeat
+                    val successes = properties.getProperty(prefix + "successes")?.toLongOrNull() ?: return@repeat
+                    val failureStreak = properties.getProperty(prefix + "failureStreak")?.toIntOrNull() ?: return@repeat
+                    val latency = properties.getProperty(prefix + "latencyEmaMs")?.toDoubleOrNull() ?: return@repeat
+                    put(
+                        WorkloadEvidenceKey(workloadId, resourceId),
+                        WorkloadPlacementEvidence(samples, successes, failureStreak, latency)
+                    )
+                }
+            }
+            workloadPlanner.restoreEvidence(placementRecords)
         }
     }
 
@@ -387,6 +402,17 @@ class NanoSymbioticController(
                         value.peakMemoryMb
                     ).joinToString(",")
                 )
+            }
+            val placementEvidence = workloadPlanner.allEvidence().entries.toList()
+            properties.setProperty("placement.count", placementEvidence.size.toString())
+            placementEvidence.forEachIndexed { index, (key, value) ->
+                val prefix = "placement.$index."
+                properties.setProperty(prefix + "workload", key.workloadId)
+                properties.setProperty(prefix + "resource", key.resourceId)
+                properties.setProperty(prefix + "samples", value.samples.toString())
+                properties.setProperty(prefix + "successes", value.successes.toString())
+                properties.setProperty(prefix + "failureStreak", value.failureStreak.toString())
+                properties.setProperty(prefix + "latencyEmaMs", value.latencyEmaMs.toString())
             }
             val temp = File(evidenceFile.parentFile, evidenceFile.name + ".tmp")
             temp.outputStream().use { properties.store(it, "NAE aggregate workload evidence; no user content") }

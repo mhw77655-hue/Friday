@@ -116,6 +116,22 @@ class NanoWorkloadPlannerTest {
     }
 
     @Test
+    fun `placement evidence survives snapshot and restore`() {
+        planner.recordOutcome("voice-turn", "phone", true, 700)
+        planner.recordOutcome("voice-turn", "phone", false, 900)
+        val snapshot = planner.allEvidence()
+
+        val restored = NanoWorkloadPlanner()
+        restored.restoreEvidence(snapshot)
+
+        val evidence = restored.allEvidence().values.single()
+        assertEquals(2L, evidence.samples)
+        assertEquals(1L, evidence.successes)
+        assertEquals(1, evidence.failureStreak)
+        assertEquals(740.0, evidence.latencyEmaMs, 0.001)
+    }
+
+    @Test
     fun `resource ids and workload names are open ended and case normalized`() {
         val demand = WorkloadDemand(workloadId = "Novel-Workload")
         val result = planner.plan(demand, listOf(phone))
