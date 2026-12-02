@@ -15,6 +15,7 @@ import ai.friday.assistant.cognition.workspace.ReplayCheck
 import ai.friday.assistant.cognition.workspace.Workspace
 import ai.friday.assistant.cognitive.CognitiveEngine
 import ai.friday.assistant.cognitive.seed.FridayIndividual
+import ai.friday.assistant.process.UnifiedProcessAlgorithm
 import ai.friday.assistant.cognitive.capability.CapabilityFabric
 import ai.friday.assistant.cognitive.immune.ImmuneSystem
 import ai.friday.assistant.continuity.ContinuityGate
@@ -118,6 +119,8 @@ class TurnPathAssembly private constructor(
     val engine: CognitiveEngine,
     /** Persistent app-local individual identity and model-free seed. */
     val individual: FridayIndividual,
+    /** One adaptive event/organ coordinator for the complete human turn. */
+    val processAlgorithm: UnifiedProcessAlgorithm,
     /** Friday's turn entry point, wired from the shared cognitive engine and platform ports. */
     val pipeline: LatencyPipeline,
     /** The adapter this Friday was built from. */
@@ -162,6 +165,7 @@ class TurnPathAssembly private constructor(
         "anchorEngine" to anchorEngine.javaClass.name,
         "engine" to engine.javaClass.name,
         "individual" to individual.javaClass.name,
+        "processAlgorithm" to processAlgorithm.javaClass.name,
         "pipeline" to pipeline.javaClass.name,
     )
 
@@ -469,10 +473,29 @@ class TurnPathAssembly private constructor(
                 }
             }
 
+            // ── Unified Process Algorithm ──────────────────────────────────────
+            // One adaptive event/organ fabric coordinates experience capture,
+            // the existing cognitive engine, local expression and outcome
+            // learning. It is deliberately independent of network providers.
+            val processAlgorithm = UnifiedProcessAlgorithm(
+                cognitiveProcess = { request ->
+                    engine.process(
+                        userText = request.text,
+                        sessionContext = request.sessionContext,
+                        sendBlock = request.sendBlock,
+                        interlocutor = request.interlocutor,
+                        allowModelWake = request.allowLocalModelWake
+                    )
+                },
+                experienceObserver = modelFreeMind::observe,
+                localExpression = modelFreeMind::respond,
+                outcomeObserver = modelFreeMind::observeOutcome,
+                nowNs = System::nanoTime
+            )
+
             // ── The entry point ────────────────────────────────────────────────
-            // Friday's single cognitive engine produces the reply. This layer
-            // only schedules the turn, transports the input/output, and records
-            // its trace; no legacy fixed-pass authority surrounds her reasoning.
+            // Scheduling and presentation stay at the edge. All human-turn
+            // cognition and local fallback processing enter through the UPA.
             val pipeline = LatencyPipeline(
                 dispatch = { block -> ports.runTurnWork(block) },
                 scheduleDelayed = { ms, block -> ports.runLater(ms, block) },
@@ -508,6 +531,7 @@ class TurnPathAssembly private constructor(
                 sessionContext = { ports.sessionContext() },
                 nowMs = { ports.nowMs() },
                 cognitiveEngine = engine,
+                processAlgorithm = processAlgorithm,
                 modelFreeReply = modelFreeMind::respond,
                 modelAvailable = { ports.hasLanguageModel(modelManager) },
                 experienceObserver = modelFreeMind::observe,
@@ -550,6 +574,7 @@ class TurnPathAssembly private constructor(
                 anchorEngine = anchorEngine,
                 engine = engine,
                 individual = individual,
+                processAlgorithm = processAlgorithm,
                 pipeline = pipeline,
                 ports = ports
             )
