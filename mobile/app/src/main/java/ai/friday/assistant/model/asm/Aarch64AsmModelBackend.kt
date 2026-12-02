@@ -21,9 +21,10 @@ import kotlinx.coroutines.withContext
 
 /**
  * Offline Android process adapter for the AArch64 worker built from the
- * owner-selected llm.asm lineage. The worker is a static Linux/AArch64 ELF;
- * Android launch/SELinux/package compatibility must be verified on-device
- * before this backend is selected by production composition.
+ * owner-selected llm.asm lineage. The static Linux/AArch64 ELF is selected by
+ * the isolated production inference service. An ARM64 Android instrumentation
+ * probe checks launch from nativeLibraryDir; final acceptance still requires
+ * the enrolled physical phone and a real model load/chat/offline/restart test.
  *
  * No socket, HTTP endpoint, cloud provider or internet access is used.
  */
