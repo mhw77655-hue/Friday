@@ -121,7 +121,7 @@ class FridayUpdateStateStore(context: Context) {
         if (hasFailedRecoveryEvidence() && highestFailedVersion <= 0L) return false
         if (hasPendingHealthCheck()) return false
         if (highestFailedVersion > 0L && release.versionCode <= highestFailedVersion) return false
-        return prefs.edit()
+        val committed = prefs.edit()
             .putBoolean(KEY_RETRYABLE_STAGED, false)
             .putLong(KEY_PENDING_VERSION_CODE, release.versionCode)
             .putString(KEY_PENDING_VERSION_NAME, release.versionName)
@@ -130,6 +130,12 @@ class FridayUpdateStateStore(context: Context) {
             .putString(KEY_PENDING_APK_SHA, release.apkSha256.uppercase())
             .putString(KEY_STATUS, "Friday update installation is pending; waiting for PackageManager outcome and first-launch verification.")
             .commit()
+        if (committed) {
+            // The candidate remains staged while PackageManager processes it.
+            // Persist progress only after the one-shot install marker commits.
+            recordProgress("staged")
+        }
+        return committed
     }
 
     /** Reuse a matching pre-commit marker, or create one if Android delivered the callback after process restart. */
