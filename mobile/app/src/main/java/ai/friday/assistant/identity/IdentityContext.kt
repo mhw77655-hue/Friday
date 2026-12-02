@@ -46,7 +46,9 @@ class IdentityContext(
      */
     val confidentialityFirewall: ai.friday.assistant.social.ConfidentialityFirewall? = null,
     /** Session id stamped on durable user-profile observations. */
-    private val sessionId: String = "live"
+    private val sessionId: String = "live",
+    /** Pure per-turn HCEA assessment; reuses the gate's existing emotion signal. */
+    private val humanCognition: HumanCognitiveEmotionalArchitecture = HumanCognitiveEmotionalArchitecture()
 ) {
 
     /** The identity-relevant signal gathered for one live turn. */
@@ -58,12 +60,14 @@ class IdentityContext(
         val mentalState: MentalStateHypothesis?,
         val dialectSignal: DialectSignal?,
         /** Pre-formatted per-person profile/relationship lines for this turn. */
-        val socialLines: List<String> = emptyList()
+        val socialLines: List<String> = emptyList(),
+        /** Calibrated emotional/social assessment for this turn, never durable memory. */
+        val humanAssessment: HumanCognitiveAssessment? = null
     ) {
         fun isEmpty(): Boolean =
             durablePreferences.isEmpty() && worldFacts.isEmpty() &&
                 selfSummary == null && personaAdjustments.isEmpty() && mentalState == null &&
-                dialectSignal == null && socialLines.isEmpty()
+                dialectSignal == null && socialLines.isEmpty() && humanAssessment == null
     }
 
     /**
@@ -139,6 +143,9 @@ class IdentityContext(
         // The ephemeral per-turn hypothesis rides the gate's snapshot — it is
         // computed once per turn by the gate and NEVER persisted.
         val mental = snapshot.mentalState
+        val humanAssessment = mental
+            ?.let { humanCognition.assess(userText, it.emotion) }
+            ?.takeIf { it.isMeaningful() }
 
         return Context(
             durablePreferences = durable,
@@ -147,7 +154,8 @@ class IdentityContext(
             personaAdjustments = persona,
             mentalState = mental,
             dialectSignal = snapshot.dialectSignal,
-            socialLines = socialLines
+            socialLines = socialLines,
+            humanAssessment = humanAssessment
         )
     }
 
@@ -177,6 +185,9 @@ class IdentityContext(
         if (ctx.mentalState != null) {
             sb.appendLine(formatMentalStateHypothesis(ctx.mentalState))
         }
+        ctx.humanAssessment?.let { assessment ->
+            sb.appendLine(formatHumanCognitiveAssessment(assessment))
+        }
         if (ctx.dialectSignal != null && ctx.dialectSignal != DialectSignal.neutral()) {
             sb.appendLine("- user dialect: ${ctx.dialectSignal.detectedLanguageMix} (register=${ctx.dialectSignal.register}, confidence=${ctx.dialectSignal.dialectConfidence})")
         }
@@ -189,6 +200,29 @@ class IdentityContext(
          * reasoning model. The lexical reader is a hint, never a diagnosis:
          * the model must interpret the original message and wider context.
          */
+        /** Format HCEA for the live model prompt, preserving attribution and uncertainty. */
+        internal fun formatHumanCognitiveAssessment(assessment: HumanCognitiveAssessment): String =
+            buildString {
+                val affect = assessment.appraisal
+                appendLine(
+                    "- human-cognitive/emotional assessment (tentative): response_mode=${assessment.empathyStrategy.name.lowercase()}; " +
+                        "valence=${"%.2f".format(java.util.Locale.ROOT, affect.valence)}; " +
+                        "arousal=${"%.2f".format(java.util.Locale.ROOT, affect.arousal)}; " +
+                        "perceived_agency=${"%.2f".format(java.util.Locale.ROOT, affect.perceivedAgency)}; " +
+                        "tension=${"%.2f".format(java.util.Locale.ROOT, affect.tension)}; " +
+                        "confidence=${"%.2f".format(java.util.Locale.ROOT, affect.confidence)}"
+                )
+                for (hypothesis in assessment.mentalState.hypotheses) {
+                    appendLine(
+                        "- possible ${hypothesis.kind.name.lowercase()} of ${hypothesis.subject.name.lowercase()}: " +
+                            "${hypothesis.proposition} (confidence=${"%.2f".format(java.util.Locale.ROOT, hypothesis.confidence)})"
+                    )
+                }
+                append(
+                    "- Use this only as a fallible social hypothesis. Respect explicit requests and boundaries; do not diagnose, assume hidden feelings, or let inferred emotion override the user's actual words."
+                )
+            }
+
         internal fun formatMentalStateHypothesis(mental: MentalStateHypothesis): String {
             val affect = mental.emotion
             return buildString {
