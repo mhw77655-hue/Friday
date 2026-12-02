@@ -4,12 +4,15 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
 /**
- * Honest typed gap for an on-device model. Friday's selected large-model
- * execution is hosted by Strata; this backend keeps the lifecycle contract
- * intact without pretending the handset has a resident inference engine.
+ * Honest typed gap for Friday's human-side inference seam.
+ *
+ * This backend is intentionally model-free and offline. The machine-side
+ * Strata backend is a separate resource and must never be injected into the
+ * human conversation runtime. Replace this seam only with Friday's own
+ * independently implemented native inference engine after it passes tests.
  */
 class UnavailableModelBackend(
-    private val reason: String = "No on-device model runtime is configured. Use Friday's authenticated Strata host for model inference."
+    private val reason: String = "Friday's offline human-side model runtime is not installed in this build. Local identity, memory, continuity and capabilities remain available."
 ) : ModelBackend {
     private val nextId = AtomicLong(1L)
     private val handles = ConcurrentHashMap<ModelHandle, Boolean>()
