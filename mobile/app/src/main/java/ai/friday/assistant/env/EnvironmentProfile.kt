@@ -219,8 +219,8 @@ data class EnvironmentProfile(
             EnvironmentProfile(
                 id = "builder",
                 label = "Builder",
-                provider = ModelProviderType.LLAMA_CPP,
-                modelSource = ModelSource.Local(path = "127.0.0.1:8080"),
+                provider = ModelProviderType.CLOUD,
+                modelSource = ModelSource.Remote(host = "strata-settings"),
                 memoryPolicy = MemoryPolicy.FULL,
                 permissionPolicy = PermissionPolicy.FULL,
                 toolsAvailable = ToolCapability.ALL,
