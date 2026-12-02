@@ -15,7 +15,6 @@ import android.provider.Settings
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import ai.friday.assistant.BuildConfig
-import ai.friday.assistant.model.adapters.LocalInferenceEngine
 import ai.friday.assistant.ShizukuBridge
 import rikka.shizuku.Shizuku
 import org.json.JSONArray
@@ -78,9 +77,8 @@ class HostBootstrapWorker(
             config.maxConcurrentExpensiveTasks in 1..8 &&
             config.recommendedModelMaxBytes >= 0L &&
             config.recommendedModelMaxBytes <= inspection.capacity.availableMemoryMb * 1024L * 1024L
-        val localInferenceAdmissionHonest = !config.allowLocalModelLoad ||
-            (inspection.capacity.installedGgufCount > 0 &&
-                inspection.capacity.nativeInferenceLibraryPresent)
+        val localInferenceAdmissionHonest =
+            !config.allowLocalModelLoad && config.recommendedModelMaxBytes == 0L
         val signerFingerprint = installedSignerSha256()
         val acceptanceEvidence = HostAcceptanceEvidence.evaluate(
             HostAcceptanceEvidence.Checks(
@@ -114,7 +112,9 @@ class HostBootstrapWorker(
                 .put("charging", inspection.capacity.charging)
                 .put("power_save", inspection.capacity.powerSave)
                 .put("installed_gguf_count", inspection.capacity.installedGgufCount)
-                .put("native_inference_library_present", inspection.capacity.nativeInferenceLibraryPresent))
+                .put("native_inference_library_present", inspection.capacity.nativeInferenceLibraryPresent)
+                .put("local_model_runtime_enabled", false)
+                .put("inference_execution", "REMOTE_STRATA_ONLY"))
             .put("configuration", JSONObject()
                 .put("mode", config.mode.name)
                 .put("context_token_budget", config.contextTokenBudget)
@@ -199,15 +199,11 @@ class HostBootstrapWorker(
             File(context.filesDir, "model"),
             File(context.noBackupFilesDir, "models")
         ))
-        // Keep the extracted-library inventory for diagnostics, but do not
-        // use it as the runtime gate: extractNativeLibs=false can leave this
-        // directory empty while the APK-backed JNI library is loadable.
+        // Inventory native libraries for diagnostics only. Friday deliberately
+        // ships no on-device language-model runtime; inference is remote Strata.
         val nativeDir = File(context.applicationInfo.nativeLibraryDir)
         val nativeLibraries = nativeDir.listFiles()?.map { it.name }.orEmpty()
-        val hasInferenceLibrary = runCatching {
-            LocalInferenceEngine.loadNative()
-            LocalInferenceEngine.nativeVersion().isNotBlank()
-        }.getOrDefault(false)
+        val hasInferenceLibrary = false
         val abi = Build.SUPPORTED_ABIS.firstOrNull().orEmpty()
         val capacity = HostCapacity(
             apiLevel = Build.VERSION.SDK_INT,
