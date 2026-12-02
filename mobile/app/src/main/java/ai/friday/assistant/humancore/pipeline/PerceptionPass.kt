@@ -31,11 +31,14 @@ class PerceptionPass(
     private val relationship: RelationshipStore,
     private val ism: InternalStateManager,
     private val bus: StateBus,
-    private val clock: () -> Long
+    private val clock: () -> Long,
+    private val humanCognition: ai.friday.assistant.humancore.mod.HumanCognitiveEmotionalArchitecture =
+        ai.friday.assistant.humancore.mod.HumanCognitiveEmotionalArchitecture()
 ) {
 
     fun run(message: String, context: SessionContext? = null): PerceptionResult {
         val affect = ei.read(message, context)
+        val humanAssessment = humanCognition.assess(message, affect)
         ism.recordAffect(affect)
         bus.publish(
             HcEvent.EmotionalRead(
@@ -58,12 +61,14 @@ class PerceptionPass(
                 )
             )
         }
-        return PerceptionResult(affect, deviation)
+        return PerceptionResult(affect, deviation, humanAssessment)
     }
 }
 
 /** The perception outcome the rest of the pipeline consumes (§7/§8). */
 data class PerceptionResult(
     val affect: AffectRead,
-    val deviation: DeviationResult
+    val deviation: DeviationResult,
+    val humanAssessment: ai.friday.assistant.humancore.mod.HumanCognitiveAssessment =
+        ai.friday.assistant.humancore.mod.HumanCognitiveAssessment.UNKNOWN
 )
