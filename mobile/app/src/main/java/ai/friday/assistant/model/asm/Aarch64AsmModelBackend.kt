@@ -189,7 +189,8 @@ class Aarch64AsmModelBackend(
 
                 val generated = ByteArrayOutputStream()
                 var tokenFrames = 0
-                while (true) {
+                var finished = false
+                while (!finished) {
                     val frame = AsmWorkerProtocol.readFrame(session.input)
                         ?: throw EOFException("AArch64 worker closed stdout before DONE.")
                     when (frame.type) {
@@ -206,7 +207,7 @@ class Aarch64AsmModelBackend(
                             require(done.generatedTokens == tokenFrames.toLong()) {
                                 "Worker DONE token count ${done.generatedTokens} did not match $tokenFrames TOKEN frames."
                             }
-                            return@withLock generated.toByteArray().toString(Charsets.UTF_8)
+                            finished = true
                         }
                         AsmWorkerProtocol.Type.ERROR -> {
                             val error = AsmWorkerProtocol.parseError(frame.payload)
@@ -215,6 +216,7 @@ class Aarch64AsmModelBackend(
                         else -> throw IllegalStateException("Unexpected AArch64 worker frame type ${frame.type} during generation.")
                     }
                 }
+                generated.toByteArray().toString(Charsets.UTF_8)
             }
         }
 
