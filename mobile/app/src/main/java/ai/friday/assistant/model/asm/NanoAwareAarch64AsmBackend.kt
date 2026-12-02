@@ -4,7 +4,7 @@ import android.content.Context
 import ai.friday.assistant.model.ModelBackend
 import ai.friday.assistant.model.ModelBackendConfig
 import ai.friday.assistant.model.ModelHandle
-import ai.friday.assistant.model.storage.ModelPathResolver
+import ai.friday.assistant.model.storage.OfflineModelLibrary
 import ai.friday.assistant.model.storage.OfflineModelCatalog
 import ai.friday.assistant.symbiosis.ModelAdmission
 import ai.friday.assistant.symbiosis.NanoSymbioticController
@@ -33,7 +33,7 @@ class NanoAwareAarch64AsmBackend(
     )
 
     private val appContext = context.applicationContext
-    private val paths = ModelPathResolver(appContext)
+    private val modelLibrary = OfflineModelLibrary(appContext)
     private val worker = Aarch64AsmModelBackend(workerExecutable)
     private val nextHandle = AtomicLong(0)
     private val active = ConcurrentHashMap<ModelHandle, ActiveModel>()
@@ -53,8 +53,11 @@ class NanoAwareAarch64AsmBackend(
             return handle
         }
 
-        val reasoningAlias = config.modelId.equals("friday-reasoning:latest", ignoreCase = true) &&
-            config.modelPath.isNullOrBlank()
+        val reasoningAlias = config.modelPath.isNullOrBlank() && (
+            config.modelId.equals("friday-reasoning:latest", ignoreCase = true) ||
+                config.modelId.equals("reasoning", ignoreCase = true) ||
+                config.modelId.equals("advanced", ignoreCase = true)
+            )
         val residentAlias = config.modelPath.isNullOrBlank() && (
             config.modelId.equals("friday-resident:latest", ignoreCase = true) ||
                 config.modelId.equals("resident", ignoreCase = true)
@@ -62,25 +65,29 @@ class NanoAwareAarch64AsmBackend(
 
         val candidateIds = when {
             reasoningAlias -> listOf(OfflineModelCatalog.reasoning.id)
-            residentAlias -> listOf(OfflineModelCatalog.tinyFallback.id)
+            residentAlias -> listOf(OfflineModelCatalog.resident.id)
             else -> listOf(config.modelId)
         }
         val requestedContext = if (residentAlias) 2048 else 4096
         var selectedFile: File? = null
         var selectedId = config.modelId
         var admission: ModelAdmission? = null
-        var lastReason = "No compatible Qwen3/Qwen3.5 model is installed."
+        var lastReason = "No compatible, digest-verified Qwen3/Qwen3.5 model is imported."
 
         for (candidateId in candidateIds) {
-            val configuredPath = if (candidateId == config.modelId) config.modelPath else null
-            val file = paths.resolve(configuredPath, candidateId) ?: continue
+            val asset = OfflineModelCatalog.all.firstOrNull { it.id == candidateId } ?: continue
+            val canonicalFile = modelLibrary.installedFile(asset)
+            val configuredFile = config.modelPath?.let(::File)
+            val file = configuredFile ?: canonicalFile
+            if (file.canonicalFile != canonicalFile.canonicalFile) continue
+            if (!modelLibrary.isVerifiedInstalled(asset)) continue
             val gate = controller.admitModel(file.length(), requestedContext)
             if (!gate.allowed) {
                 lastReason = gate.reason
                 continue
             }
             selectedFile = file
-            selectedId = candidateId
+            selectedId = asset.id
             admission = gate
             break
         }
