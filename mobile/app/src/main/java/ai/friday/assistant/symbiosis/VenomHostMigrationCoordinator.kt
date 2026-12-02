@@ -67,6 +67,7 @@ class VenomHostMigrationCoordinator {
 
         var sourceQuiesced = false
         var destinationPrepared = false
+        var destinationActivated = false
         var transferred = 0
         try {
             if (!destination.prepare(entityId, continuity)) {
@@ -116,6 +117,7 @@ class VenomHostMigrationCoordinator {
                 )
             }
 
+            destinationActivated = true
             if (!source.deactivate(entityId)) {
                 // Source is already quiesced, so it cannot accept concurrent
                 // work. Destination is authoritative; report cleanup explicitly.
@@ -131,10 +133,18 @@ class VenomHostMigrationCoordinator {
                 "Identity-preserving host migration committed"
             )
         } catch (cancelled: CancellationException) {
-            if (sourceQuiesced) runCatching { source.resume(entityId) }
-            if (destinationPrepared) runCatching { destination.abort(entityId) }
+            if (sourceQuiesced && !destinationActivated) runCatching { source.resume(entityId) }
+            if (destinationPrepared && !destinationActivated) runCatching { destination.abort(entityId) }
             throw cancelled
         } catch (failure: Exception) {
+            if (destinationActivated) {
+                // Destination is already authoritative. Never resume a second
+                // active host merely because source retirement threw.
+                return result(
+                    VenomMigrationStatus.COMMITTED_SOURCE_CLEANUP_PENDING, transferred,
+                    "Destination is active; source remains quiesced after cleanup error"
+                )
+            }
             if (sourceQuiesced) runCatching { source.resume(entityId) }
             if (destinationPrepared) runCatching { destination.abort(entityId) }
             return result(
