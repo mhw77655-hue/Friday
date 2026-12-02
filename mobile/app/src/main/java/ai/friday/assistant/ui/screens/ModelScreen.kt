@@ -471,7 +471,7 @@ private fun OfflineModelLibrary() {
         ) {
             Text("FRIDAY'S OFFLINE MODELS", style = FridayType.Label)
             Text(
-                "Friday does not fetch human model weights from the network. Import a pinned Qwen3.5 GGUF already stored on this device; it is copied into Friday's private vault and SHA-256 verified.",
+                "Friday does not fetch human model weights from the network. Import a pinned Qwen3 or Qwen3.5 GGUF already stored on this device; it is copied into Friday's private vault and SHA-256 verified.",
                 style = FridayType.Technical.copy(fontSize = 11.sp, color = FridayColors.TextSecondary)
             )
 
