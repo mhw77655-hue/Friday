@@ -17,7 +17,11 @@ class CloudModelRouter(
     /** Receives unverified telemetry; never allowed to affect the current route. */
     private val onOperationObserved: ((ModelOperationObservation) -> Unit)? = null,
     /** Host clock seam keeps telemetry timestamps consistent with the turn runtime. */
-    private val nowMs: () -> Long = { 0L }
+    private val nowMs: () -> Long = { 0L },
+    /** Persistent deterministic learner; recommendations are shadow-only by default. */
+    private val operationalMemory: ModelOperationalMemory? = null,
+    /** Explicit policy gate; only verified model-to-model choices may affect routing. */
+    private val automaticModelSelectionEnabled: Boolean = false
 ) {
 
     private val pool: List<CloudProvider> = providers.toList()
@@ -40,7 +44,8 @@ class CloudModelRouter(
         val failures: List<CloudResult.Failure>,
         val usage: CloudTokenUsage? = null,
         val requestId: String? = null,
-        val model: String? = null
+        val model: String? = null,
+        val recommendation: ModelOperationRecommendation? = null
     ) {
         val succeeded: Boolean get() = text != null
     }
@@ -68,15 +73,39 @@ class CloudModelRouter(
         onDelta: ((String) -> Unit)?
     ): PoolResult {
         val failures = mutableListOf<CloudResult.Failure>()
+        val taskCategory = request.taskDescription.trim().take(120).ifBlank { "cloud_reasoning" }
+        val recommendation = operationalMemory?.recommend(
+            OperationalTask(
+                category = taskCategory,
+                requiredSkills = request.requiredSkills,
+                estimatedInputTokens = (request.prompt.length / 4).coerceAtLeast(1)
+            ),
+            allowAutomaticControl = automaticModelSelectionEnabled
+        )
         if (pool.isEmpty()) {
             return PoolResult(
                 text = null,
                 succeededProviderId = null,
-                failures = listOf(CloudResult.Failure("cloud-pool", "No cloud providers are configured.", false))
+                failures = listOf(CloudResult.Failure("cloud-pool", "No cloud providers are configured.", false)),
+                recommendation = recommendation
             )
         }
 
-        val preferred = preferredProviderId?.let { id -> pool.firstOrNull { it.id == id } }
+        val learnedPreferred = recommendation
+            ?.takeIf {
+                automaticModelSelectionEnabled &&
+                    it.eligibleForAutomaticUse &&
+                    it.strategy == ExecutionStrategy.MODEL &&
+                    !it.modelId.isNullOrBlank()
+            }
+            ?.let { learned ->
+                pool.firstOrNull { provider ->
+                    provider.operationalProfile?.let { profile ->
+                        profile.modelId == learned.modelId && profile.providerId == provider.id
+                    } == true
+                }
+            }
+        val preferred = learnedPreferred ?: preferredProviderId?.let { id -> pool.firstOrNull { it.id == id } }
         val order = if (preferred != null) {
             listOf(preferred) + pool.filterNot { it.id == preferred.id }
         } else {
@@ -130,14 +159,17 @@ class CloudModelRouter(
                                 fallbackAllowed = !emittedAny
                             )
                         )
-                        if (emittedAny) return PoolResult(null, null, failures)
+                        if (emittedAny) return PoolResult(null, null, failures, recommendation = recommendation)
                         continue
                     }
                     recordOperation(
                         request, provider.id, result.model, success = true,
                         usage = result.usage, startedNs = attemptStartedNs
                     )
-                    return PoolResult(result.text, result.providerId, failures, result.usage, result.requestId, result.model)
+                    return PoolResult(
+                        result.text, result.providerId, failures, result.usage, result.requestId,
+                        result.model, recommendation
+                    )
                 }
                 is CloudResult.Failure -> {
                     val effective = if (emittedAny && result.fallbackAllowed) {
@@ -148,12 +180,12 @@ class CloudModelRouter(
                         usage = null, startedNs = attemptStartedNs
                     )
                     failures.add(effective)
-                    if (!effective.fallbackAllowed) return PoolResult(null, null, failures)
+                    if (!effective.fallbackAllowed) return PoolResult(null, null, failures, recommendation = recommendation)
                 }
             }
         }
 
-        return PoolResult(null, null, failures)
+        return PoolResult(null, null, failures, recommendation = recommendation)
     }
 
 
