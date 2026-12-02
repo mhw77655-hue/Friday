@@ -342,7 +342,7 @@ class AdapterManifestTest {
         // gate is a provenance check, not a blanket block on adapters.
         assertTrue(
             "an active adapter loads through the real seam",
-            managerFor(f.manifest, backend).loadModel(ModelProviderType.LLAMA_CPP, ADAPTER_B).isSuccess
+            managerFor(f.manifest, backend).loadModel(ModelProviderType.REMOTE_FRIDAY, ADAPTER_B).isSuccess
         )
         assertTrue(
             "the active adapter's bytes were really read",
@@ -378,7 +378,7 @@ class AdapterManifestTest {
         assertEquals(AdapterState.ACTIVE, f.manifest.state(ADAPTER_A))
         assertTrue(
             "a re-registered adapter loads once its plan excludes the forgotten memory",
-            managerFor(f.manifest, backend).loadModel(ModelProviderType.LLAMA_CPP, ADAPTER_A).isSuccess
+            managerFor(f.manifest, backend).loadModel(ModelProviderType.REMOTE_FRIDAY, ADAPTER_A).isSuccess
         )
         assertTrue(
             "the re-registered adapter's bytes were read",
