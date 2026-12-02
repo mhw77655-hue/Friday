@@ -24,16 +24,15 @@ import java.util.concurrent.TimeUnit
 /**
  * First-run resident model acquisition.
  *
- * Friday first measures the actual host, then downloads only the pinned
- * resident asset when live NAE admission allows it. The one-time host report
- * proves the native runtime exists; it is never reused as a live RAM/thermal
- * budget. Blocked candidates retry with bounded WorkManager backoff until the
- * phone cools or enough resources become available.
+ * Friday first measures the actual host, then loads only a pinned model that
+ * the owner has imported into Friday's private vault. This worker never
+ * downloads human model weights and is safe to run with all network interfaces
+ * disabled. Nano remeasures RAM/CPU/thermal state before every load.
  */
 /**
- * Resident candidates ordered from highest capability to smallest safe fallback.
- * Only assets with a pinned digest and enough current private storage can enter
- * the download queue; installed assets remain eligible when free storage is low.
+ * Only the supported, digest-pinned resident model already imported locally
+ * can enter the automatic load queue. Model acquisition is an explicit local
+ * file import, never a background network transfer.
  */
 internal fun residentBootstrapCandidates(
     installedAssetIds: Set<String>
@@ -109,7 +108,7 @@ class ResidentModelBootstrapWorker(
                 return Result.success(workDataOf("state" to "WAITING_FOR_NATIVE_RUNTIME", "reason" to reason))
             }
 
-            val modelLibrary = OfflineModelDownloader(applicationContext)
+            val modelLibrary = OfflineModelLibrary(applicationContext)
             // Human model weights are provisioned locally. Friday never fetches
             // them from the internet; network expansion is machine-side only.
             val installedAssetIds = listOf(OfflineModelCatalog.resident)
@@ -146,7 +145,7 @@ class ResidentModelBootstrapWorker(
                 modelId = "friday-resident:latest"
             )
             check(manager.isTierAvailable(ModelTier.RESIDENT)) {
-                "The local inference backend did not load the resident model."
+                "The local AArch64 inference worker did not load the resident model."
             }
 
             recordState(
