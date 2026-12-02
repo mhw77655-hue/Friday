@@ -353,7 +353,7 @@ class AdapterManifestTest {
         backend.loadedBytes.clear()
 
         val refusedManager = managerFor(f.manifest, backend)
-        val refused = refusedManager.loadModel(ModelProviderType.LLAMA_CPP, ADAPTER_A)
+        val refused = refusedManager.loadModel(ModelProviderType.REMOTE_FRIDAY, ADAPTER_A)
         assertTrue("the load seam refuses a tainted adapter", refused.isFailure)
         assertTrue(
             "the refusal names the taint",
@@ -365,11 +365,11 @@ class AdapterManifestTest {
         )
         assertTrue(
             "a refused load leaves nothing cached to serve later",
-            refusedManager.loadModel(ModelProviderType.LLAMA_CPP, ADAPTER_A).isFailure
+            refusedManager.loadModel(ModelProviderType.REMOTE_FRIDAY, ADAPTER_A).isFailure
         )
         assertTrue(
             "the adapter trained without the forgotten memory still loads",
-            managerFor(f.manifest, backend).loadModel(ModelProviderType.LLAMA_CPP, ADAPTER_B).isSuccess
+            managerFor(f.manifest, backend).loadModel(ModelProviderType.REMOTE_FRIDAY, ADAPTER_B).isSuccess
         )
 
         // A retrain that re-registers only the surviving sources is the one path
