@@ -341,10 +341,9 @@ class TurnPathAssembly private constructor(
             // default, because there is no default — the host answers.
             val backend = stores.modelBackend()
             val resourceGovernor = ResourceGovernor(snapshotProvider = { ports.resourceSnapshot() })
-            // ModelManager's own `context` is unused by every adapter it builds
-            // (they derive their base URL from the configured model source at
-            // configure time) and it is nullable for exactly this reason; every
-            // real call funnels through the single [backend] above.
+            // The human ModelManager receives only the offline backend supplied
+            // by the host. Cloud providers remain reachable through the separate
+            // machine-side CloudModelRouter above, never through human turns.
             val modelManager = ModelManager(
                 context = null,
                 scope = ports.modelScope(),
@@ -355,9 +354,8 @@ class TurnPathAssembly private constructor(
                 // one injected time source, never a second wall clock reached
                 // around the back of the composition root.
                 clock = { ports.nowMs() },
-                // An unavailable model endpoint is a typed gap that
-                // is announced once per down-episode on the ONE failure surface,
-                // and the recovery is recorded when the server answers again.
+                // An unavailable offline inference capability is a typed gap
+                // announced once per down-episode on the ONE failure surface.
                 failureSurface = failureSurface,
                 workloadOutcomeRecorder = { organ, succeeded, latencyMs, peakMemoryMb ->
                     ports.recordWorkloadOutcome(organ, succeeded, latencyMs, peakMemoryMb)
