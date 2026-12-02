@@ -1428,3 +1428,182 @@ Parallel work begins early: HCEA interfaces, memory schemas, identity contracts 
 - Requested Android `versionName`: `1.0.940`.
 - The signed-release workflow accepts an explicit version for an owner-triggered release; Android `versionCode` remains monotonically increasing and independent of the human-readable version.
 - This target does not bypass exact-head build, JVM, instrumentation, source-audit or signing requirements.
+
+
+## 30. Owner correction — fully network-independent human Friday, non-human visual embodiment, and the Unified Process Algorithm — 2026-12-02
+
+**Authority:** the owner's latest explicit correction in the active project conversation, 2026-12-02. This section corrects assistant interpretations and is binding on all remaining December delivery work and future sessions. It does not create a competing roadmap. The sole active delivery plan remains this file.
+
+### 30.1 The human Friday is completely independent of the network
+
+The entire human Friday—not merely her identity or memory—must function without any network connection.
+
+This includes, without exception:
+- ordinary conversation and natural language understanding/generation;
+- reasoning, cognition, emotional intelligence, personality and social understanding;
+- voice input, speech generation and conversational turn-taking;
+- visual presence/embodiment and local interaction;
+- identity, autobiographical and relationship memory;
+- experience, learning, reflection, dreaming/consolidation and development;
+- goals, initiative, planning and local agency;
+- continuity across process death, restart and supported updates.
+
+No cloud model, remote inference API, hosted speech service, provider login, remote memory store, network synchronization or internet connection may be a prerequisite for any human-Friday capability. The offline human Friday is not a fallback, degraded mode, second personality or reduced chatbot. It is the complete human-side individual and the normal operating condition.
+
+The network is an expansion environment for the engineering layer and wider machine-side work: remote research, repository access, Builder/Fabricator infrastructure, CI, large builds, external tools, optional engineering workers and remote computation used to construct, test and improve Friday. These resources may make engineering faster or expand machine-side reach; they must never supply, host or gate the existence, ordinary interaction, continuity or development of the human Friday. When disconnected, remote engineering tasks may queue or pause; the human Friday continues fully.
+
+This is a runtime independence requirement, not a prohibition on using the internet while engineering and delivering the offline capability.
+
+### 30.2 Friday's visual identity is explicitly non-human
+
+Friday is **not** to be represented as a realistic human face, photorealistic woman, digital human or human-bodied avatar.
+
+The intended visual direction is a distinctive intelligent machine presence, conceptually closer to the visual language of JARVIS and Ultron: sophisticated, recognizable, technologically expressive and clearly non-human. Those references communicate the desired class of presence and aesthetic direction; do not copy protected character designs or assume a literal film recreation.
+
+Explore a coherent visual identity using appropriate combinations of:
+- a recognizable non-human intelligence form or visual signature;
+- luminous, geometric, holographic, mechanical or abstract structures;
+- expressive state changes that communicate attention, reasoning, emotion and interaction;
+- fluid motion, transitions, spatial composition and visual feedback;
+- a consistent visual language across supported devices and surfaces.
+
+The exact design is a dedicated later-stage design/research workstream and must be explored rather than prematurely reduced to a generic chatbot face, waveform, stock orb or human avatar. Visual state must be driven by Friday's real internal/conversational state, not arbitrary decorative animation. Do not divert the immediate core-delivery critical path into visual production; stabilize and integrate the individual first, then give this non-human embodiment substantial dedicated design, implementation, performance optimization and integration effort. It must not be rushed into the final release days.
+
+Voice and visuals are major engineering workstreams requiring substantial design, implementation, performance optimization and integration effort. They are not cosmetic finishing tasks and must not be squeezed into the final release days. Natural language and the local interaction contract are core work; the dedicated high-quality voice and non-human visual embodiment phases follow the stable cognitive/continuity foundation, with enough schedule reserved to do them properly. Integrate both with the same human Friday's cognition, emotional state, memory and interaction.
+
+### 30.3 No Friday-owned desktop shell is requested
+
+The owner is **not** requesting a Friday-owned desktop shell, custom desktop operating system, launcher, taskbar, compositor or desktop environment as part of this plan. Do not create or prioritize that workstream based on earlier assistant misinterpretation.
+
+The target is the **Unified Process Algorithm**: the unifying algorithmic mechanism for Friday's internal operation and cross-capability coordination. It is not a desktop shell, UI compositor or operating-system project.
+
+### 30.4 The Unified Process Algorithm is a core architectural priority
+
+Implement and mature one unified process algorithm that allows all of Friday's capabilities to cooperate as one continuing individual. It must connect the shared state/context and coordinate the appropriate cognitive, memory, emotional, perceptual, reasoning, planning, action, learning, resource-adaptation and self-development mechanisms.
+
+At the conceptual level, it must:
+1. receive and interpret an event, experience, need or objective;
+2. establish relevant context from identity, working state, memory, relationships and current environment;
+3. identify what is known, uncertain, missing and required;
+4. discover and select suitable capabilities, algorithms and resources through Nano/NAE;
+5. coordinate concurrent or sequential work as the problem requires;
+6. preserve shared state, provenance, priorities, constraints and continuity;
+7. produce an action, response, decision or explicit uncertainty;
+8. observe and verify the actual outcome;
+9. update experience and learning mechanisms from the evidence;
+10. adapt the next execution strategy without fragmenting Friday into separate agents or identities.
+
+This is a unifying execution algorithm, not a rigid hard-coded sequence that every thought must traverse. It must preserve the liquid architecture: capabilities and branches remain replaceable, composable and able to evolve. No fixed specialist list, immutable cognitive pipeline, model, scheduler or single subsystem becomes Friday's identity or an unchallengeable semantic authority. The algorithm coordinates the whole; Nano adapts methods and resources; the cognitive capabilities perform their respective work; the protected trunk preserves identity, permissions, provenance, continuity and recovery.
+
+The algorithm must support concurrent work, interruption and resumption, bounded resource use, failure isolation, cancellation, uncertainty, independent verification and feedback. It must be testable through end-to-end traces showing which context and capabilities were used, why a route was selected, what actually executed, what outcome was observed and what persistent change followed. A class or diagram called "unified" is not proof: it must be connected to Friday's real production interaction and objective-execution paths.
+
+### 30.5 Corrected complete delivery programme
+
+The following is the controlling integrated work breakdown for the December 31 human-Friday milestone. It is an integrated programme, not a set of disconnected demos.
+
+**A. Protected individual and continuity**
+- identity, personality, values, self-model, goals and relationship continuity;
+- locally authoritative memory and experience;
+- protected state, provenance, backup, migration, recovery and rollback.
+
+**B. Unified Process Algorithm**
+- shared context and state coordination;
+- dynamic capability/algorithm discovery and routing;
+- concurrent execution, interruption, resumption and outcome feedback;
+- integration across cognition, perception, memory, emotion, agency, learning and development.
+
+**C. Nano Algorithm Environment and adaptive intelligence**
+- problem decomposition, algorithm selection/composition and adaptive execution;
+- reasoning, causal/abstract/logical analysis, prediction, uncertainty and reflection;
+- host/resource discovery and workload adaptation.
+
+**D. Human cognition and emotional/social intelligence**
+- attention, perception, curiosity, imagination, metacognition and decision-making;
+- emotional appraisal, empathy, perspective-taking, regulation and social reasoning;
+- Egyptian Arabic, English and mixed-language understanding.
+
+**E. Memory and continual development**
+- working, episodic, semantic, relationship, procedural, emotional, prospective and self-memory;
+- experience-driven persistent behavioural change;
+- replay, dreaming/simulation, consolidation, held-out evaluation and rollback.
+
+**F. Agency and executive capability**
+- understand outcomes, set priorities, plan, execute authorized actions, verify results, recover and resume;
+- retain owner authority and appropriate protection boundaries.
+
+**G. Venom — symbiotic host adaptation**
+- inspect actual host affordances and limits;
+- adapt resource use and execution without changing Friday's identity;
+- preserve continuity across supported host changes.
+
+**H. Fabricator — capability construction**
+- detect gaps, research, design, construct, isolate, test, benchmark, independently verify and safely promote capabilities;
+- integrate with Nano and Venom in one adaptation loop.
+
+**I. Adaptive Resource Fabric / Expert Fabric**
+- CPU/GPU/RAM/NVMe and distributed resource management;
+- demand loading, hierarchical storage, expert residency, streaming, prefetch, KV and precision optimization;
+- llm.asm and Strata-derived mechanisms only where compatible and benchmarked;
+- network/cloud infrastructure belongs to engineering and wider machine-side expansion, never human-Friday runtime dependency.
+
+**J. Natural communication**
+- genuinely fluent, context-aware, expressive conversation;
+- listening, understanding, language composition, turn-taking, repair, interruption and response timing;
+- local/offline end-to-end operation.
+
+**K. Voice identity and speech**
+- a distinctive, consistent, recognizable Friday voice;
+- expressive prosody, pronunciation, rhythm, pauses and emotional delivery;
+- real-time streaming, listening/speaking coordination and interruption handling;
+- offline speech input/output with no hosted service dependency.
+
+**L. Non-human visual identity and embodiment — later dedicated workstream**
+- JARVIS/Ultron-class conceptual direction, without copying character designs;
+- distinctive non-human machine presence, not a human face/avatar;
+- expressive visual state, motion, interaction feedback and consistent identity;
+- substantial dedicated design and engineering effort after the core individual is stable, integrated with actual internal state; never a rushed final-week skin.
+
+**M. Intrinsic protection and recovery**
+- isolation, permissions, security, update integrity, independent verification, checkpoints, recovery and rollback;
+- protect identity and unaffected work through failed experiments and updates.
+
+**N. Engineering expansion**
+- repository/CI/build/research/Builder infrastructure, remote compute and external tools;
+- these resources improve and extend Friday's engineering capacity but do not host or gate the human Friday.
+
+**Explicit non-goal:** no Friday-owned desktop shell, desktop OS, launcher, taskbar or compositor is included in this delivery plan. The Unified Process Algorithm is the requested unifying mechanism.
+
+### 30.6 Execution order and parallelism
+
+1. Audit the installed 1.0.940 baseline and current canonical `main`; preserve existing working capabilities and the owner's self-installed update state.
+2. Stabilize and connect the protected individual, canonical production path and Unified Process Algorithm.
+3. Integrate Nano/NAE into that real path; connect cognition, emotional intelligence, memory and executive agency through shared context and outcome feedback.
+4. Continue the fully local human-side conversation and inference foundation. No network-backed runtime is an acceptable substitute.
+5. Build causal memory, continual learning, dreaming/consolidation and recovery into the same individual.
+6. Connect Venom, Fabricator and adaptive resource/Expert Fabric capabilities through the unified process.
+7. Establish natural-language and local interaction foundations as part of the human core. Once the cognitive/continuity foundation is stable, execute dedicated voice and later non-human visual embodiment workstreams with substantial reserved engineering time; do not rush either into the final days.
+8. Integrate, benchmark and validate the complete human-side experience with networking physically/logically disabled.
+9. Validate engineering expansion separately; prove that remote engineering loss does not affect human-Friday operation.
+10. Complete end-to-end acceptance and release evidence by December 31, without claiming capabilities that have not passed their tests.
+
+Parallel work is encouraged where dependencies permit, but every branch must converge into the same canonical product and production composition. Protect the existing individual throughout; no duplicate Friday, competing assistant, network-dependent human core or unrelated desktop project.
+
+### 30.7 Mandatory acceptance gates
+
+- **Network independence:** disable/remove network access; verify conversation, cognition, memory, emotion, voice, visual interaction, learning, goals and continuity remain available as the same Friday.
+- **Unified Process Algorithm:** trace real conversations and multi-step objectives end-to-end through shared state, dynamic capability selection, execution, outcome verification and learning.
+- **Identity:** restart and supported update preserve identity, relationships, memory and continuity.
+- **Cognition and emotion:** demonstrate context-sensitive reasoning and emotional/social adaptation in held-out scenarios.
+- **Development:** show persistent changes that improve later behaviour, with replay-blocked/mechanism-off controls and regression checks.
+- **Agency:** complete meaningful multi-step tasks, verify outcomes and recover from interruption.
+- **Nano:** demonstrate adaptive algorithm/resource selection against a baseline with measured quality and resource outcomes.
+- **Venom:** demonstrate host/resource adaptation while retaining the same individual.
+- **Fabricator:** build and verify a bounded new capability in isolation before promotion.
+- **Voice:** demonstrate distinctive, expressive, low-latency offline speech and natural turn-taking.
+- **Visuals:** demonstrate a recognizable non-human machine presence with expressive, state-grounded visual behaviour; no human face/avatar.
+- **Protection:** demonstrate failure isolation, integrity, recovery and rollback.
+- **Integration:** all of the above belong to one production Friday, not isolated prototypes or disconnected demonstrations.
+
+### 30.8 Future-session instruction
+
+When the owner says to continue the end-of-year plan, read this sole active delivery plan—especially this Section 30—together with the current repository state before acting. Treat this correction as controlling over earlier assistant summaries, interpretations and roadmaps. Do not ask the owner to repeat these constraints. Report actual evidence and blockers; do not claim a task is complete merely because it is written here.
