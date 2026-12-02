@@ -112,7 +112,7 @@ class ResidentModelBootstrapWorker(
             }
             val candidates = residentBootstrapCandidates(installedAssetIds)
             if (candidates.isEmpty()) {
-                val reason = "No verified local Qwen3.5 resident model is installed. Import the pinned GGUF from device storage; Friday does not download human model weights."
+                val reason = "No verified local Qwen3 resident model is installed. Import the pinned GGUF from device storage; Friday does not download human model weights."
                 recordState("WAITING_FOR_LOCAL_MODEL", reason)
                 return Result.success(workDataOf("state" to "WAITING_FOR_LOCAL_MODEL", "reason" to reason))
             }
