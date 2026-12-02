@@ -13,7 +13,9 @@ package ai.friday.assistant.cloud
 class CloudModelRouter(
     providers: List<CloudProvider>,
     /** Optional deterministic primary provider; remaining members are failover only. */
-    private val preferredProviderId: String? = null
+    private val preferredProviderId: String? = null,
+    /** Receives unverified telemetry; never allowed to affect the current route. */
+    private val onOperationObserved: ((ModelOperationObservation) -> Unit)? = null
 ) {
 
     private val pool: List<CloudProvider> = providers.toList()
@@ -85,6 +87,7 @@ class CloudModelRouter(
 
         for (provider in order) {
             var emittedAny = false
+            val attemptStartedNs = System.nanoTime()
             val result = try {
                 if (onDelta == null) {
                     provider.generate(request.prompt)
@@ -113,6 +116,10 @@ class CloudModelRouter(
             when (result) {
                 is CloudResult.Success -> {
                     if (result.providerId != provider.id || result.text.isBlank()) {
+                        recordOperation(
+                            request, provider.id, result.model, success = false,
+                            usage = result.usage, startedNs = attemptStartedNs
+                        )
                         failures.add(
                             CloudResult.Failure(
                                 provider.id,
@@ -124,12 +131,20 @@ class CloudModelRouter(
                         if (emittedAny) return PoolResult(null, null, failures)
                         continue
                     }
+                    recordOperation(
+                        request, provider.id, result.model, success = true,
+                        usage = result.usage, startedNs = attemptStartedNs
+                    )
                     return PoolResult(result.text, result.providerId, failures, result.usage, result.requestId, result.model)
                 }
                 is CloudResult.Failure -> {
                     val effective = if (emittedAny && result.fallbackAllowed) {
                         result.copy(fallbackAllowed = false)
                     } else result
+                    recordOperation(
+                        request, provider.id, modelId = null, success = false,
+                        usage = null, startedNs = attemptStartedNs
+                    )
                     failures.add(effective)
                     if (!effective.fallbackAllowed) return PoolResult(null, null, failures)
                 }
@@ -137,6 +152,38 @@ class CloudModelRouter(
         }
 
         return PoolResult(null, null, failures)
+    }
+
+
+    private fun recordOperation(
+        request: CloudReasoningRequest,
+        providerId: String,
+        modelId: String?,
+        success: Boolean,
+        usage: CloudTokenUsage?,
+        startedNs: Long
+    ) {
+        val observer = onOperationObserved ?: return
+        val elapsedMs = ((System.nanoTime() - startedNs).coerceAtLeast(0L)) / 1_000_000L
+        val category = request.taskDescription.trim().take(120).ifBlank { "cloud_reasoning" }
+        runCatching {
+            observer(
+                ModelOperationObservation(
+                    taskCategory = category,
+                    strategy = ExecutionStrategy.MODEL,
+                    modelId = modelId,
+                    providerId = providerId,
+                    exercisedSkills = request.requiredSkills,
+                    success = success,
+                    // Provider completion is not proof of answer correctness.
+                    quality = if (success) 0.5 else 0.0,
+                    latencyMs = elapsedMs,
+                    inputTokens = usage?.inputTokens ?: 0,
+                    outputTokens = usage?.outputTokens ?: 0,
+                    evidenceQuality = EvidenceQuality.UNVERIFIED
+                )
+            )
+        }
     }
 
     fun poolMembers(): List<String> = pool.map { it.id }
