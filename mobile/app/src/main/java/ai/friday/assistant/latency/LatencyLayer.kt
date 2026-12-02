@@ -289,6 +289,8 @@ class LatencyPipeline(
     private val experienceObserver: (String) -> Unit = {},
     /** Links a received reply to the user experience that preceded it. */
     private val outcomeObserver: (String, String) -> Unit = { _, _ -> }
+    /** The shared adaptive process coordinator installed by TurnPathAssembly. */
+    private val processAlgorithm: ai.friday.assistant.process.UnifiedProcessAlgorithm? = null
 ) {
 
     private val _turns = MutableStateFlow<List<Turn>>(emptyList())
@@ -341,7 +343,7 @@ class LatencyPipeline(
 
         // Slow path — Friday-owned turn context, app-private journal write and cognitive send.
         dispatch {
-            runCatching { experienceObserver(text) }
+            if (processAlgorithm == null) runCatching { experienceObserver(text) }
             logTurn(false, text)
             if (_phase.value == LatencyLayer.Phase.ACKNOWLEDGING) {
                 _phase.value = LatencyLayer.Phase.THINKING
@@ -360,29 +362,39 @@ class LatencyPipeline(
                     id, ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.LOCAL_FALLBACK_SELECTED,
                     ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Route.MODEL_FREE
                 )
-                // Keep Friday's native cognitive organs active even when no
-                // language model is resident. The empty send sink preserves
-                // local perception, memory, intent, continuity and thread work
-                // while allowModelWake prevents hidden model admission.
-                cognitiveEngine?.let { engine ->
+                // The UPA owns experience -> cognition -> local expression ->
+                // outcome for the offline human path. The legacy path remains
+                // only for isolated compatibility fixtures that do not install it.
+                val localReply = if (processAlgorithm != null) {
                     runCatching {
                         kotlinx.coroutines.runBlocking {
-                            engine.process(
-                                userText = text,
-                                sessionContext = sessionContext(),
-                                sendBlock = {},
-                                interlocutor = interlocutor,
-                                allowModelWake = false
-                            )
+                            processAlgorithm.processTurn(
+                                ai.friday.assistant.process.UnifiedProcessAlgorithm.TurnRequest(
+                                    text = text,
+                                    sessionContext = sessionContext(),
+                                    interlocutor = interlocutor,
+                                    allowLocalModelWake = false,
+                                    sendBlock = {}
+                                )
+                            ).replyText
+                        }
+                    }.getOrNull()?.takeIf { it.isNotBlank() }
+                } else {
+                    cognitiveEngine?.let { engine ->
+                        runCatching {
+                            kotlinx.coroutines.runBlocking {
+                                engine.process(
+                                    userText = text,
+                                    sessionContext = sessionContext(),
+                                    sendBlock = {},
+                                    interlocutor = interlocutor,
+                                    allowModelWake = false
+                                )
+                            }
                         }
                     }
-                }
-                val localReply = runCatching { modelFreeReply?.invoke(text) }
-                    .getOrNull()?.takeIf { it.isNotBlank() }
-                if (localReply != null) {
-                    // Local replies are real observed outcomes too. Feed them
-                    // back into the same experience substrate as model replies.
-                    runCatching { outcomeObserver(text, localReply) }
+                    runCatching { modelFreeReply?.invoke(text) }
+                        .getOrNull()?.takeIf { it.isNotBlank() }
                 }
                 val settledText = localReply
                     ?: "I'm here, but my local expression capability is not available right now."
@@ -433,7 +445,19 @@ class LatencyPipeline(
                 ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Route.MODEL
             )
             val engine = cognitiveEngine
-            if (engine != null) {
+            if (processAlgorithm != null) {
+                kotlinx.coroutines.runBlocking {
+                    processAlgorithm.processTurn(
+                        ai.friday.assistant.process.UnifiedProcessAlgorithm.TurnRequest(
+                            text = text,
+                            sessionContext = ctx,
+                            interlocutor = interlocutor,
+                            allowLocalModelWake = true,
+                            sendBlock = bridgeSend
+                        )
+                    )
+                }
+            } else if (engine != null) {
                 kotlinx.coroutines.runBlocking {
                     engine.process(text, ctx, sendBlock = bridgeSend, interlocutor = interlocutor)
                 }
@@ -476,7 +500,10 @@ class LatencyPipeline(
                 )
                 val localReply = runCatching { modelFreeReply?.invoke(expiredInput) }.getOrNull()?.takeIf { it.isNotBlank() }
                 if (localReply != null) {
-                    runCatching { outcomeObserver(expiredInput, localReply) }
+                    runCatching {
+                        if (processAlgorithm != null) processAlgorithm.recordDeliveredOutcome(expiredInput, localReply)
+                        else outcomeObserver(expiredInput, localReply)
+                    }
                 }
                 val settledText = localReply ?: (
                     "I couldn't get a response from a reasoning model. " +
@@ -550,7 +577,10 @@ class LatencyPipeline(
                 ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Route.MODEL,
                 ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.SUCCEEDED
             )
-            runCatching { outcomeObserver(matched.second.orEmpty(), reply) }
+            runCatching {
+                if (processAlgorithm != null) processAlgorithm.recordDeliveredOutcome(matched.second.orEmpty(), reply)
+                else outcomeObserver(matched.second.orEmpty(), reply)
+            }
 
             _phase.value = LatencyLayer.Phase.REPLYING
             reactorFirstSegment()
