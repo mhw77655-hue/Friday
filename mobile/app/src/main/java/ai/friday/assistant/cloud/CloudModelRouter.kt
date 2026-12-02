@@ -167,13 +167,14 @@ class CloudModelRouter(
     ) {
         val observer = onOperationObserved ?: return
         val elapsedMs = ((System.nanoTime() - startedNs).coerceAtLeast(0L)) / 1_000_000L
+        val effectiveModelId = modelId ?: pool.firstOrNull { it.id == providerId }?.operationalProfile?.modelId
         val category = request.taskDescription.trim().take(120).ifBlank { "cloud_reasoning" }
         runCatching {
             observer(
                 ModelOperationObservation(
                     taskCategory = category,
                     strategy = ExecutionStrategy.MODEL,
-                    modelId = modelId,
+                    modelId = effectiveModelId,
                     providerId = providerId,
                     exercisedSkills = request.requiredSkills,
                     success = success,
