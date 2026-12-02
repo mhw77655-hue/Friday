@@ -7,10 +7,9 @@ import ai.friday.assistant.env.ModelProviderType
  * backend must implement.
  *
  * This is THE single model-loading mechanism in the app. ModelManager owns
- * model lifecycle on top of it and never owns a parallel loader. A real
- * backend (finalized with a llama.cpp-backed implementation once a GGUF model
- * exists on-device) and the in-memory test double both satisfy the same
- * [ModelBackendContractTest] suite, unmodified.
+ * model lifecycle on top of it and never owns a parallel loader. The selected
+ * offline AArch64 assembly worker and the in-memory test double satisfy the
+ * same [ModelBackendContractTest] suite, unmodified.
  *
  * Contract axioms (all enforced by [ModelBackendContractTest]):
  *  - [loadModel] returns a fresh, distinct [ModelHandle] per successful call
@@ -47,7 +46,7 @@ interface ModelBackend {
 }
 
 /**
- * The ordinary answer a turn gets when the model server is absent.
+ * The ordinary answer a turn gets when the local model runtime is unavailable.
  *
  * This is deliberately a sentence, not an exception or silence: a dependency
  * that is down is data, and the person on the phone is owed plain words about
