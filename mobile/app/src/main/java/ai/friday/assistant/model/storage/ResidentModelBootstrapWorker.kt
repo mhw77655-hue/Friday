@@ -113,7 +113,7 @@ class ResidentModelBootstrapWorker(
             // them from the internet; network expansion is machine-side only.
             val installedAssetIds = mutableSetOf<String>()
             for (asset in listOf(OfflineModelCatalog.resident)) {
-                if (modelLibrary.isVerifiedInstalled(asset)) installedAssetIds += asset.id
+                if (modelLibrary.isInstalled(asset)) installedAssetIds += asset.id
             }
             val candidates = residentBootstrapCandidates(installedAssetIds)
             if (candidates.isEmpty()) {
@@ -135,7 +135,7 @@ class ResidentModelBootstrapWorker(
             recordState("LOADING", "Verified local resident weights are installed; Friday is attempting the live model load.")
             val modelFile = modelLibrary.installedFile(asset)
             check(modelFile.isFile && modelLibrary.isInstalled(asset)) {
-                "The locally imported resident model did not pass Friday's pinned SHA-256 and GGUF integrity checks."
+                "The locally imported resident model is missing its verified GGUF marker."
             }
 
             // The inference backend independently admits and verifies the load.
