@@ -108,6 +108,7 @@ class InferenceService : Service() {
     override fun onBind(intent: Intent?): IBinder = messenger.binder
 
     override fun onDestroy() {
+        if (::backend.isInitialized) backend.closeAll()
         scope.cancel()
         super.onDestroy()
     }
