@@ -365,10 +365,11 @@ class LatencyPipeline(
                 // The UPA owns experience -> cognition -> local expression ->
                 // outcome for the offline human path. The legacy path remains
                 // only for isolated compatibility fixtures that do not install it.
-                val localReply = if (processAlgorithm != null) {
+                val algorithm = processAlgorithm
+                val localReply = if (algorithm != null) {
                     runCatching {
                         kotlinx.coroutines.runBlocking {
-                            processAlgorithm.processTurn(
+                            algorithm.processTurn(
                                 ai.friday.assistant.process.UnifiedProcessAlgorithm.TurnRequest(
                                     text = text,
                                     sessionContext = sessionContext(),
