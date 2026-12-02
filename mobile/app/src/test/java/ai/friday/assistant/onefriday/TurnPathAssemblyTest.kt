@@ -191,6 +191,25 @@ class TurnPathAssemblyTest {
     }
 
     @Test
+    fun `human runtime remains offline while machine cloud router stays separate`() {
+        val assembly = TurnPathAssembly.assemble(
+            Fixture().ports({ ResourceSnapshot.alwaysHealthy() }, { 1_000L })
+        )
+
+        assertNotNull("machine-side cloud reasoning remains available as a separate resource", assembly.cloudModelRouter)
+        assertEquals(
+            ai.friday.assistant.env.ModelProviderType.HEURISTIC,
+            assembly.modelManager.activeProvider.value.providerType
+        )
+        assertTrue(
+            assembly.modelManager.availableProviders.value.none {
+                it.providerType == ai.friday.assistant.env.ModelProviderType.CLOUD ||
+                    it.providerType == ai.friday.assistant.env.ModelProviderType.REMOTE_FRIDAY
+            }
+        )
+    }
+
+    @Test
     fun `the emotion tier is wired on the JVM host too, not just the phone`() {
         val assembly = TurnPathAssembly.assemble(
             Fixture().ports({ ResourceSnapshot.alwaysHealthy() }, { 1_000L })
