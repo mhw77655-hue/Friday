@@ -223,10 +223,9 @@ class JvmCompositionHarness(
     // emotion tier from the per-turn mental-state reading. Evidence gathered here
     // did not speak for the app.
     //
-    // Now this host supplies only what it actually has, and
-    // [TurnPathAssembly] builds the turn path — the SAME construction, over real
-    // Human Core calls and this host's own resource reading, for the phone and
-    // for this JVM alike.
+    // This host supplies only its real platform capabilities, and
+    // [TurnPathAssembly] builds the same active identity/cognition/memory turn
+    // path used by the Android composition, over JVM-safe test stores.
 
     private val failureSurface = FailureSurface()
 
