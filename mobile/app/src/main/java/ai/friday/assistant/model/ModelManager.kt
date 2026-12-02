@@ -7,7 +7,6 @@ import ai.friday.assistant.env.ModelSource
 import ai.friday.assistant.model.adapters.HeuristicAdapter
 import ai.friday.assistant.model.adapters.LlamaCppAdapter
 import ai.friday.assistant.model.adapters.OllamaAdapter
-import ai.friday.assistant.model.adapters.RemoteFridayAdapter
 import ai.friday.assistant.model.config.ProviderConfig
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -82,8 +81,6 @@ class ModelManager(
     // NAE learns from real model-load outcomes; this callback stores aggregate
     // evidence only and cannot influence the current load's result.
     private val workloadOutcomeRecorder: ((String, Boolean, Long, Long) -> Unit)? = null,
-    /** Optional authenticated cloud conversation provider; absent means CLOUD is unavailable. */
-    private val cloudAdapter: ModelProvider? = null
 ) {
     // One down-episode, one entry: the flag is what makes "not one per retry"
     // true by construction rather than a property of the surface's dedupe.
@@ -92,17 +89,15 @@ class ModelManager(
     // Provider adapters
     private val llamaCppAdapter = LlamaCppAdapter(context)
     private val ollamaAdapter = OllamaAdapter(context)
-    private val remoteFridayAdapter = RemoteFridayAdapter(context)
     private val heuristicAdapter = HeuristicAdapter()
 
     // All provider profiles known to the manager (one per adapter).
     private val providersByType: Map<ModelProviderType, ModelProvider> = mapOf(
         ModelProviderType.LLAMA_CPP to llamaCppAdapter,
         ModelProviderType.OLLAMA to ollamaAdapter,
-        ModelProviderType.REMOTE_FRIDAY to remoteFridayAdapter,
         ModelProviderType.HEURISTIC to heuristicAdapter,
         ModelProviderType.NONE to heuristicAdapter
-    ) + (cloudAdapter?.let { mapOf(ModelProviderType.CLOUD to it) } ?: emptyMap())
+    )
 
     // All model loading/unloading in the app flows through this one backend.
     private val modelBackend: ModelBackend = backend ?: AdapterModelBackend(providersByType)
@@ -123,12 +118,12 @@ class ModelManager(
 
     // Available provider profiles for the Model Manager UI
     private val _availableProviders = MutableStateFlow<List<ModelProvider>>(
-        listOfNotNull(llamaCppAdapter, ollamaAdapter, remoteFridayAdapter, cloudAdapter, heuristicAdapter)
+        listOf(llamaCppAdapter, ollamaAdapter, heuristicAdapter)
     )
     val availableProviders = _availableProviders.asStateFlow()
 
     // Active provider state
-    private val _activeProvider = MutableStateFlow<ModelProvider>(cloudAdapter ?: heuristicAdapter)
+    private val _activeProvider = MutableStateFlow<ModelProvider>(heuristicAdapter)
     val activeProvider = _activeProvider.asStateFlow()
 
     // Health aggregation
@@ -136,8 +131,8 @@ class ModelManager(
         isHealthy = false,
         latencyMs = -1,
         modelLoaded = false,
-        currentModel = if (cloudAdapter != null) "cloud-router (configured; unverified)" else null,
-        error = if (cloudAdapter != null) "Cloud provider is configured; live connectivity has not yet been verified." else null
+        currentModel = null,
+        error = null
     ))
     val providerHealth = _providerHealth.asStateFlow()
 
@@ -168,14 +163,12 @@ class ModelManager(
                 ollamaAdapter.configure(modelSource, config)
                 ollamaAdapter
             }
-            ModelProviderType.REMOTE_FRIDAY -> {
-                remoteFridayAdapter.configure(modelSource, config)
-                remoteFridayAdapter
-            }
             ModelProviderType.HEURISTIC -> heuristicAdapter
             ModelProviderType.NONE -> heuristicAdapter
-            ModelProviderType.CLOUD -> cloudAdapter ?: return Result.failure(
-                UnsupportedOperationException("No authenticated cloud conversation provider is configured.")
+            ModelProviderType.REMOTE_FRIDAY, ModelProviderType.CLOUD -> return Result.failure(
+                UnsupportedOperationException(
+                    "Network-backed providers are reserved for Friday's machine-side engineering layer."
+                )
             )
         }
 
@@ -207,9 +200,10 @@ class ModelManager(
         when (type) {
             ModelProviderType.LLAMA_CPP -> llamaCppAdapter.configure(defaultModelSource(type), config)
             ModelProviderType.OLLAMA -> ollamaAdapter.configure(defaultModelSource(type), config)
-            ModelProviderType.REMOTE_FRIDAY -> remoteFridayAdapter.configure(defaultModelSource(type), config)
-            ModelProviderType.CLOUD -> return Result.failure(
-                UnsupportedOperationException("Cloud credentials and model selection are managed in Friday Settings.")
+            ModelProviderType.REMOTE_FRIDAY, ModelProviderType.CLOUD -> return Result.failure(
+                UnsupportedOperationException(
+                    "Network-backed providers cannot be configured in Friday's human runtime."
+                )
             )
             else -> return Result.failure(IllegalArgumentException("Provider $type is not configurable"))
         }
@@ -220,10 +214,12 @@ class ModelManager(
 
     /** Load a model on the given provider (Model Manager UI). */
     suspend fun loadModel(type: ModelProviderType, modelId: String): Result<Unit> {
-        if (type == ModelProviderType.CLOUD) {
-            val provider = cloudAdapter ?: return Result.failure(UnsupportedOperationException("No cloud provider is configured."))
-            val loaded = provider.load(LoadRequest(modelId))
-            return if (loaded.success) Result.success(Unit) else Result.failure(IllegalStateException(loaded.error ?: "Cloud provider is unavailable."))
+        if (type == ModelProviderType.CLOUD || type == ModelProviderType.REMOTE_FRIDAY) {
+            return Result.failure(
+                UnsupportedOperationException(
+                    "Network-backed models are not loadable by Friday's human runtime."
+                )
+            )
         }
         if (type == ModelProviderType.HEURISTIC || type == ModelProviderType.NONE) {
             return Result.success(Unit) // the explicit local heuristic fallback has no model artifact
@@ -238,9 +234,12 @@ class ModelManager(
 
     /** Unload a model from the given provider (Model Manager UI). */
     suspend fun unloadModel(type: ModelProviderType): Result<Unit> {
-        if (type == ModelProviderType.CLOUD) {
-            return if (cloudAdapter != null) Result.success(Unit)
-            else Result.failure(UnsupportedOperationException("No cloud provider is configured."))
+        if (type == ModelProviderType.CLOUD || type == ModelProviderType.REMOTE_FRIDAY) {
+            return Result.failure(
+                UnsupportedOperationException(
+                    "Network-backed models are not managed by Friday's human runtime."
+                )
+            )
         }
         // The manager now owns idle-unload: release starts the per-tier
         // cooldown and the sweep unloads from memory. Nothing to unload for
@@ -274,8 +273,6 @@ class ModelManager(
 
     private fun defaultModelSource(type: ModelProviderType): ModelSource = when (type) {
         ModelProviderType.OLLAMA -> ModelSource.Local("127.0.0.1:11434")
-        ModelProviderType.REMOTE_FRIDAY -> ModelSource.Remote("auto-discover")
-        ModelProviderType.CLOUD -> ModelSource.Remote("auto-discover")
         else -> ModelSource.Local("127.0.0.1:8080") // LLAMA_CPP / HEURISTIC / NONE
     }
 
@@ -283,13 +280,6 @@ class ModelManager(
     suspend fun generate(request: GenerateRequest): GenerateResult {
         val provider = _activeProvider.value
         val result = provider.generate(request)
-        if (provider.providerType == ModelProviderType.CLOUD) {
-            // A real turn, not credential presence, is the cloud health probe.
-            val health = provider.health()
-            _providerHealth.value = health
-            _providerHealths.update { it + (ModelProviderType.CLOUD to health) }
-            _healthEvents.emit(health)
-        }
         return result
     }
 
@@ -392,7 +382,7 @@ class ModelManager(
     // ---------------------------------------------------------------------
 
     private fun roleForProvider(type: ModelProviderType): OrganRole = when (type) {
-        ModelProviderType.HEURISTIC, ModelProviderType.NONE, ModelProviderType.CLOUD -> OrganRole.RESIDENT
+        ModelProviderType.HEURISTIC, ModelProviderType.NONE -> OrganRole.RESIDENT
         else -> OrganRole.REASONING
     }
 
@@ -762,11 +752,10 @@ class ModelManager(
         attempt: Int,
         pinnedHandle: PinnedHandle? = null
     ) {
-        val providerLabel = if (pinnedHandle == null && _activeProvider.value.providerType == ModelProviderType.CLOUD) "cloud" else "local"
-        // The cloud router owns provider failover and consent-aware routing.
-        // Retrying here could repeat a subscription-limited request or silently
-        // incur another provider's cost. Local runtime retains bounded retries.
-        val maxRetries = if (providerLabel == "cloud") 0 else MAX_RETRIES
+        // This manager serves the human runtime only. External providers belong
+        // to the separate machine-side CloudModelRouter, never this send path.
+        val providerLabel = "local"
+        val maxRetries = MAX_RETRIES
         _status.value =
             if (attempt == 0) "sending ($providerLabel)" else "retrying $providerLabel (attempt ${attempt + 1})"
         try {
@@ -795,9 +784,7 @@ class ModelManager(
                     attemptSend(message, attempt + 1, pinnedHandle)
                 } else {
                     _status.value = "$providerLabel brain unreachable after ${attempt + 1} attempts"
-                    _lastReply.value = if (providerLabel == "cloud") {
-                        "My configured cloud intelligence providers are unavailable. I couldn't generate an answer; your conversation remains here, and you can retry when a provider is reachable."
-                    } else MODEL_SERVER_UNREACHABLE_REPLY
+                    _lastReply.value = MODEL_SERVER_UNREACHABLE_REPLY
                 }
             }
         } catch (e: Exception) {
@@ -807,9 +794,7 @@ class ModelManager(
             } else {
                 _status.value =
                     "$providerLabel brain unreachable after ${attempt + 1} attempts (${e.message})"
-                _lastReply.value = if (providerLabel == "cloud") {
-                    "My configured cloud intelligence providers are unavailable. I couldn't generate an answer; your conversation remains here, and you can retry when a provider is reachable."
-                } else MODEL_SERVER_UNREACHABLE_REPLY
+                _lastReply.value = MODEL_SERVER_UNREACHABLE_REPLY
             }
         }
     }
