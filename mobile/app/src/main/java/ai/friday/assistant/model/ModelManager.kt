@@ -98,6 +98,12 @@ class ModelManager(
     // All model loading/unloading in the app flows through this one backend.
     private val modelBackend: ModelBackend = backend ?: AdapterModelBackend(providersByType)
 
+    init {
+        require(modelBackend !is StrataModelBackend) {
+            "Strata is machine-side infrastructure and cannot be injected into Friday's offline human runtime."
+        }
+    }
+
     // ---------------------------------------------------------------------
     // Tiered lifecycle state (Stage 04): one loaded handle per cached tier,
     // a last-used stamp per tier for the cooldown sweep, and a single-flight
@@ -152,7 +158,7 @@ class ModelManager(
     ): Result<Unit> = try {
         val newProvider = when (type) {
             ModelProviderType.LLAMA_CPP, ModelProviderType.OLLAMA ->
-                throw UnsupportedOperationException("On-device model runtimes are disabled. Configure Friday's Strata host in Settings.")
+                throw UnsupportedOperationException("On-device model runtimes are disabled. Friday's native offline model runtime is not available yet.")
             ModelProviderType.REMOTE_FRIDAY, ModelProviderType.CLOUD ->
                 throw UnsupportedOperationException(
                     "Network inference is outside Friday's human runtime. Use the separate machine-side CloudModelRouter."
