@@ -24,7 +24,7 @@ data class StrataConnectionConfig(
     val apiKey: String
 )
 
-interface StrataConnectionSource {
+fun interface StrataConnectionSource {
     fun read(): StrataConnectionConfig?
 }
 
