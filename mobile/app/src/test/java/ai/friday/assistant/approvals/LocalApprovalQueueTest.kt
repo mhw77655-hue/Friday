@@ -272,4 +272,23 @@ class LocalApprovalQueueTest {
     }
 
 
+
+    @Test
+    fun `unknown persisted approval state fails closed instead of becoming pending`() = runBlocking {
+        val q = queue(tempDir())
+        val req = q.requestApproval(
+            "task-unknown", "android.package_management", RiskLevel.CRITICAL,
+            "unknown state", mapOf("package_name" to "com.example.app"), "Friday"
+        )
+        val unknownState = org.json.JSONObject(req.toJson().toString())
+            .put("status", "FUTURE_OR_CONSUMED_STATE")
+        val restored = ApprovalRequest.fromJson(unknownState)
+
+        assertEquals(ApprovalStatus.EXPIRED, restored.status)
+        assertTrue(!q.consumeApproved(
+            req.id, req.taskId, req.capability, mapOf("package_name" to "com.example.app")
+        ))
+    }
+
+
 }
