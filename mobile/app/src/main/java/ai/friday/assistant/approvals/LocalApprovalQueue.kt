@@ -367,7 +367,7 @@ data class ApprovalRequest(
                 val v = jo.opt(key)
                 if (v != null && v != org.json.JSONObject.NULL) out[key] = v
             }
-            return out
+            return java.util.Collections.unmodifiableMap(out)
         }
     }
 }
