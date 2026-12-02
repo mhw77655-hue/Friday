@@ -27,7 +27,7 @@ ACTUAL="$(git -C "$WORK" rev-parse HEAD)"
 # The selected downstream AArch64 port is pure A64 Linux assembly. Build the
 # ARMv8.0 portable fast engine so the APK does not require dotprod/LSE CPU
 # features. Q8 variant 15 is the portable kernel; its fast build supports Q4_K.
-make -C "$WORK" inference-a64 A64_PREFIX=aarch64-linux-gnu- A64_PORTABLE=1 Q8_VARIANT=15
+make -C "$WORK" inference-a64 A64_PREFIX=aarch64-linux-gnu- A64_PORTABLE=1 A64_EXACT=0 Q8_VARIANT=15
 BIN="$WORK/build/a64/asm-llm"
 [[ -s "$BIN" ]] || { echo "AArch64 worker build produced no binary." >&2; exit 1; }
 file "$BIN" | grep -q "ARM aarch64" || {
