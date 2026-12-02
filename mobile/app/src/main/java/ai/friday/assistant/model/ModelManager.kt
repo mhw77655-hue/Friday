@@ -581,8 +581,8 @@ class ModelManager(
                 category = ai.friday.assistant.failure.FailureCategory.MODEL,
                 message = MODEL_GAP_MESSAGE,
                 source = "ModelManager",
-                cause = "model '${handle.modelId}' could not be loaded by Friday's in-app runtime; its weights may be missing or the native engine may have failed",
-                dependency = "offline-model-runtime",
+                cause = "model '${handle.modelId}' could not be verified on Friday's configured Strata inference host.",
+                dependency = "strata-cloud-host",
                 recoverability = ai.friday.assistant.failure.Recoverability.RETRYABLE,
                 recoveryAction = ai.friday.assistant.failure.RecoveryAction.RETRY,
                 userMessage = MODEL_SERVER_UNREACHABLE_REPLY
@@ -755,11 +755,14 @@ class ModelManager(
         attempt: Int,
         pinnedHandle: PinnedHandle? = null
     ) {
-        val providerLabel = if (pinnedHandle == null && _activeProvider.value.providerType == ModelProviderType.CLOUD) "cloud" else "local"
-        // The cloud router owns provider failover and consent-aware routing.
-        // Retrying here could repeat a subscription-limited request or silently
-        // incur another provider's cost. Local runtime retains bounded retries.
-        val maxRetries = if (providerLabel == "cloud") 0 else MAX_RETRIES
+        val providerLabel = when {
+            pinnedHandle != null && modelBackend is StrataModelBackend -> "strata"
+            pinnedHandle == null && _activeProvider.value.providerType == ModelProviderType.CLOUD -> "cloud"
+            else -> "local"
+        }
+        // Remote inference retries are owned by the provider/transport policy.
+        // ModelManager must not repeat a paid or long-running cloud request.
+        val maxRetries = if (providerLabel == "cloud" || providerLabel == "strata") 0 else MAX_RETRIES
         _status.value =
             if (attempt == 0) "sending ($providerLabel)" else "retrying $providerLabel (attempt ${attempt + 1})"
         try {
@@ -845,13 +848,10 @@ class ModelManager(
         const val PRESSURE_RECLAIM_GRACE_MS = 20_000L
         /**
          * REASONING-TIER-MODEL-GROUND-TRUTH-AND-WIRE: the ON_DEMAND_REASONING
-         * tier always wakes the DISTINCT friday-reasoning model — never the
-         * active provider's resident modelId. The active-provider override
-         * applies only to the resident tier (FridayEngine.init configures
-         * OllamaAdapter with OLLAMA_RESIDENT_MODEL = "friday-resident:latest").
-         * Loaded handles carry this modelId, and tier-served generation (send
-         * through the booked reasoning handle) routes /api/chat to it via
-         * GenerateRequest.modelId.
+         * tier always wakes the distinct logical reasoning handle rather than
+         * reusing the resident handle. Strata's actual model identity is owned
+         * by the encrypted cloud connection settings; this handle ID is only
+         * Friday's lifecycle key and never selects a handset model.
          */
         internal const val TIER_MODEL_ID_REASONING = "friday-reasoning:latest"
 
@@ -861,7 +861,7 @@ class ModelManager(
         internal const val MODEL_SUBSYSTEM = "MODEL"
         internal const val MODEL_LOAD_OPERATION = "load"
         internal const val MODEL_GAP_MESSAGE =
-            "Friday's offline model is missing or the in-app inference runtime is unavailable."
+            "Friday's configured Strata inference host is unavailable or not configured."
         internal const val MODEL_GAP_KEY = "$MODEL_SUBSYSTEM|$MODEL_LOAD_OPERATION|$MODEL_GAP_MESSAGE"
 
         const val MAX_RETRIES = 2
