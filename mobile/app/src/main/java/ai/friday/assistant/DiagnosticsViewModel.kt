@@ -898,21 +898,17 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
                 if (voiceLevel != DiagnosticLevel.PASS) "Inspect the :voice process binding, provider readiness and recorded voice failure." else null
             )
 
-            val modelResolution = FridayEngine.ollamaModelBackend?.lastResolution
-            val modelDetail = when {
-                modelResolution == null -> "No local model resolution has been attempted. This is an optional compute resource, not a Friday identity or core-presence dependency."
-                modelResolution.unreachable -> "Local model server is unreachable: ${modelResolution.basis}. Friday's local identity/presence checks remain independent."
-                modelResolution.emptyRegistry -> "The model server answered but registered no model: ${modelResolution.basis}."
-                modelResolution.degraded -> "Model request was resolved by fallback: ${modelResolution.basis}; selected=${modelResolution.resolvedId}."
-                else -> "Local model resolved: ${modelResolution.resolvedId}."
+            val strataConfigured = FridayEngine.strataModelBackend?.isConfigured == true
+            val modelDetail = if (strataConfigured) {
+                "Strata host configuration is present. Live host identity and inference are verified on the first request; model weights stay on the cloud host."
+            } else {
+                "Strata host is not configured yet. This is an optional compute resource, not a Friday identity or core-presence dependency."
             }
             add(
-                "optional-model", "Optional model resource",
-                if (modelResolution == null) DiagnosticLevel.PASS
-                else if (modelResolution.unreachable || modelResolution.emptyRegistry || modelResolution.degraded) DiagnosticLevel.WARNING
-                else DiagnosticLevel.PASS,
+                "optional-model", "Optional Strata model resource",
+                if (strataConfigured) DiagnosticLevel.WARNING else DiagnosticLevel.PASS,
                 modelDetail,
-                if (modelResolution?.unreachable == true || modelResolution?.emptyRegistry == true) "If expanded model reasoning is wanted, configure a reachable resource. Do not treat this as Friday being offline." else null
+                if (!strataConfigured) "Configure the Strata HTTPS endpoint, model ID and access key in Settings when cloud reasoning is ready." else "Run the Strata connection test to verify the host and model."
             )
 
             val context = getApplication<Application>()
