@@ -23,11 +23,11 @@ class ModelPathResolver(
 
     companion object {
         private val MODEL_FILENAMES = mapOf(
-            "qwen3.5-0.8b-abliterated" to "Qwen3.5-0.8B-abliterated-Q4_K_M.gguf",
-            "resident" to "Qwen3.5-0.8B-abliterated-Q4_K_M.gguf",
-            "fallback" to "Qwen3.5-0.8B-abliterated-Q4_K_M.gguf",
-            "tinyfallback" to "Qwen3.5-0.8B-abliterated-Q4_K_M.gguf",
-            "friday-resident:latest" to "Qwen3.5-0.8B-abliterated-Q4_K_M.gguf",
+            "qwen3-0.6b" to "Qwen3-0.6B-Q4_K_M.gguf",
+            "resident" to "Qwen3-0.6B-Q4_K_M.gguf",
+            "fallback" to "Qwen3-0.6B-Q4_K_M.gguf",
+            "tinyfallback" to "Qwen3-0.6B-Q4_K_M.gguf",
+            "friday-resident:latest" to "Qwen3-0.6B-Q4_K_M.gguf",
             "qwen3.5-2b-uncensored" to "Qwen3.5-2B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf",
             "qwen3.5-2b" to "Qwen3.5-2B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf",
             "reasoning" to "Qwen3.5-2B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf",
