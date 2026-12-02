@@ -62,7 +62,7 @@ internal class FakeStrataServer(
             "/v1/status" -> """{"service":"$serviceName","model":"$modelName","loaded":true}"""
             "/v1/chat/completions" -> {
                 chatRequests++
-                lastChatModel = runCatching { org.json.JSONObject(requestText).optString("model").takeIf { it.isNotBlank() } }.getOrNull()
+                lastChatModel = extractJsonString(requestText, "model")
                 """{"model":"$modelName","choices":[{"message":{"role":"assistant","content":"verified Strata response"}}]}"""
             }
             else -> """{"error":{"message":"not found"}}"""
@@ -75,6 +75,18 @@ internal class FakeStrataServer(
         )
         output.write(bytes)
         output.flush()
+    }
+
+    private fun extractJsonString(json: String, key: String): String? {
+        val keyStart = json.indexOf("\\\"$key\\\"")
+        if (keyStart < 0) return null
+        val colon = json.indexOf(':', keyStart)
+        if (colon < 0) return null
+        val valueStart = json.indexOf('"', colon + 1)
+        if (valueStart < 0) return null
+        val valueEnd = json.indexOf('"', valueStart + 1)
+        if (valueEnd < 0) return null
+        return json.substring(valueStart + 1, valueEnd)
     }
 
     private fun readLine(input: BufferedInputStream): String? {
