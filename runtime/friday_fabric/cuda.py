@@ -113,6 +113,10 @@ class CudaKernels:
         try:
             scale_device, scale_host = self._upload_device(scale_bytes)
             self._check(self.lib.friday_cuda_stream_sync(self._stream), "finish expert upload")
+        except Exception:
+            self._free_device(weight_device)
+            self._free_device(scale_device)
+            raise
         finally:
             self._free_pinned(weight_host)
             self._free_pinned(scale_host)
