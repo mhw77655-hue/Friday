@@ -53,11 +53,12 @@ class LiquidEnvironmentManager(
 
     /** Initialize: load profiles, restore last active, apply it */
     suspend fun initialize() {
-        val profiles = repository.loadProfiles()
+        val allProfiles = repository.loadProfiles()
+        val profiles = humanRuntimeProfiles(allProfiles)
         _availableEnvironments.value = profiles
 
         val storedActiveId = repository.loadActiveProfileId()
-        val storedProfile = profiles.firstOrNull { it.id == storedActiveId }
+        val storedProfile = allProfiles.firstOrNull { it.id == storedActiveId }
         // Friday's human runtime never selects a network-backed model. If an
         // older install persisted a cloud/remote conversation environment, move
         // the human runtime back to its local profile; network services remain
@@ -70,15 +71,24 @@ class LiquidEnvironmentManager(
     }
 
     /** Register a new custom profile */
-    suspend fun register(profile: EnvironmentProfile): Result<Unit> = try {
+    suspend fun register(profile: EnvironmentProfile): Result<Unit> {
+        if (!isHumanRuntimeProvider(profile.provider)) {
+            return Result.failure(
+                UnsupportedOperationException(
+                    "Network-backed environments cannot be registered as part of Friday's human runtime."
+                )
+            )
+        }
+        return try {
         validate(profile)
         val current = _availableEnvironments.value
         val updated = current.filter { it.id != profile.id } + profile
         _availableEnvironments.value = updated
         repository.saveProfiles(updated)
         Result.success(Unit)
-    } catch (e: Exception) {
-        Result.failure(e)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
     }
 
     /** Activate an environment by profile */
@@ -86,9 +96,7 @@ class LiquidEnvironmentManager(
         // Human Friday is network-independent. Cloud and remote-Friday models
         // are not valid providers for this runtime; engineering uses its own
         // explicitly networked research/build router.
-        if (profile.provider == ModelProviderType.CLOUD ||
-            profile.provider == ModelProviderType.REMOTE_FRIDAY
-        ) {
+        if (!isHumanRuntimeProvider(profile.provider)) {
             return Result.failure(
                 UnsupportedOperationException(
                     "Network-backed models belong to Friday's machine-side engineering layer, not her human runtime."
@@ -249,6 +257,16 @@ sealed interface EnvironmentLifecycleEvent {
     object Deactivated : EnvironmentLifecycleEvent
     data class Failed(val profileId: String, val error: Throwable) : EnvironmentLifecycleEvent
 }
+
+/**
+ * Network-backed model providers are reserved for Friday's machine-side
+ * engineering layer. The human environment manager exposes only local organs.
+ */
+internal fun isHumanRuntimeProvider(provider: ModelProviderType): Boolean =
+    provider != ModelProviderType.CLOUD && provider != ModelProviderType.REMOTE_FRIDAY
+
+internal fun humanRuntimeProfiles(profiles: List<EnvironmentProfile>): List<EnvironmentProfile> =
+    profiles.filter { isHumanRuntimeProvider(it.provider) }
 
 /**
  * Resolve the human runtime's persisted environment. Explicit local profiles
