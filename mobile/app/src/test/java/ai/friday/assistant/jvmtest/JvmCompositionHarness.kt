@@ -12,11 +12,6 @@ import ai.friday.assistant.memory.MemoryNode
 import ai.friday.assistant.memory.SignalProfile
 import ai.friday.assistant.memory.withSignals
 import ai.friday.assistant.model.ModelBackend
-import ai.friday.assistant.model.StrataModelBackend
-import ai.friday.assistant.cloud.FakeStrataServer
-import ai.friday.assistant.cloud.MutableStrataConnectionSource
-import ai.friday.assistant.cloud.StrataCloudProvider
-import ai.friday.assistant.cloud.StrataConnectionConfig
 import ai.friday.assistant.model.ModelHandle
 import ai.friday.assistant.model.OrganRole
 import ai.friday.assistant.model.ResourceSnapshot
@@ -61,9 +56,9 @@ import java.util.concurrent.Executors
  * The HTTP layer uses [ServerSocket]/[Socket] only to drive tests. Friday's
  * Android app does not launch or depend on this server.
  *
- * The model backend is Strata-backed unless [backendOverride] is supplied
- * (tests inject the in-memory FakeModelBackend). The default uses a loopback
- * server implementing Strata's identity and chat-completions protocol.
+ * The model backend defaults to the in-memory FakeModelBackend. Machine-side
+ * Strata routing is tested through CloudModelRouter, never through the human
+ * conversation ModelManager.
  *
  */
 class JvmCompositionHarness(
@@ -234,16 +229,7 @@ class JvmCompositionHarness(
     private val embeddingProvider: EmbeddingProvider = DeterministicEmbedding(dimension = 256)
     val graphStore: MemoryGraphStore = graphStoreOverride ?: InMemoryGraph()
     val registry: CapabilityRegistry = CapabilityRegistry()
-    private val fakeStrataServer: FakeStrataServer? =
-        if (backendOverride == null) FakeStrataServer(modelName = modelId) else null
-    private val strataSource = MutableStrataConnectionSource().apply {
-        fakeStrataServer?.let {
-            config = StrataConnectionConfig(it.endpoint, modelId, "jvm-test-api-key")
-        }
-    }
-    val resolvedBackend: ModelBackend = backendOverride ?: StrataModelBackend(
-        StrataCloudProvider(strataSource)
-    )
+    val resolvedBackend: ModelBackend = backendOverride ?: ai.friday.assistant.model.FakeModelBackend()
     /** The one turn path. */
     private val assembly: TurnPathAssembly = TurnPathAssembly.assemble(
         JvmPlatformPorts(
@@ -316,13 +302,6 @@ class JvmCompositionHarness(
         modelManager.request(OrganRole.RESIDENT, task = "jvm-test-bootstrap")
     }
 
-    fun useRealProvider() {
-        if (backendOverride != null) return
-        check(strataSource.read() != null) {
-            "The Strata loopback host must be configured before the harness starts."
-        }
-    }
-
     // ── Minimal HTTP/1.1 server (ServerSocket only — Android + JVM safe) ──
 
     fun start() {
@@ -379,7 +358,6 @@ class JvmCompositionHarness(
         acceptThread = null
         workers = null
         serverSocket = null
-        fakeStrataServer?.close()
     }
 
     fun isRunning(): Boolean = serverSocket?.isClosed?.not() == true
@@ -567,10 +545,9 @@ status.textContent='Connected to FRIDAY JVM test harness'}
                 ?.substringAfter("=") ?: "friday-model"
 
             println("FRIDAY JVM test harness Server starting on port $port...")
-            println("Inference backend: Strata protocol loopback host (model: $model)")
+            println("Inference backend: deterministic in-memory test double (model: $model)")
 
             val server = JvmCompositionHarness(port = port, modelId = model)
-            server.useRealProvider()
             val handle = server.bootstrap()
             println("Resident organ loaded: ${handle.modelId}")
             server.start()
