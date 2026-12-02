@@ -745,13 +745,10 @@ class ModelManager(
         attempt: Int,
         pinnedHandle: PinnedHandle? = null
     ) {
-        val providerLabel = when {
-            pinnedHandle != null && modelBackend is StrataModelBackend -> "strata"
-            else -> "local"
-        }
-        // Remote inference retries are owned by the provider/transport policy.
-        // ModelManager must not repeat a paid or long-running cloud request.
-        val maxRetries = if (providerLabel == "cloud" || providerLabel == "strata") 0 else MAX_RETRIES
+        val providerLabel = "offline"
+        // This manager serves only the offline human runtime. Machine-side
+        // cloud retries belong to CloudModelRouter and never pass through here.
+        val maxRetries = MAX_RETRIES
         _status.value =
             if (attempt == 0) "sending ($providerLabel)" else "retrying $providerLabel (attempt ${attempt + 1})"
         try {
@@ -780,9 +777,7 @@ class ModelManager(
                     attemptSend(message, attempt + 1, pinnedHandle)
                 } else {
                     _status.value = "$providerLabel brain unreachable after ${attempt + 1} attempts"
-                    _lastReply.value = if (providerLabel == "cloud") {
-                        "My configured cloud intelligence providers are unavailable. I couldn't generate an answer; your conversation remains here, and you can retry when a provider is reachable."
-                    } else MODEL_SERVER_UNREACHABLE_REPLY
+                    _lastReply.value = MODEL_SERVER_UNREACHABLE_REPLY
                 }
             }
         } catch (e: Exception) {
@@ -792,9 +787,7 @@ class ModelManager(
             } else {
                 _status.value =
                     "$providerLabel brain unreachable after ${attempt + 1} attempts (${e.message})"
-                _lastReply.value = if (providerLabel == "cloud") {
-                    "My configured cloud intelligence providers are unavailable. I couldn't generate an answer; your conversation remains here, and you can retry when a provider is reachable."
-                } else MODEL_SERVER_UNREACHABLE_REPLY
+                _lastReply.value = MODEL_SERVER_UNREACHABLE_REPLY
             }
         }
     }
