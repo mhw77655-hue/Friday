@@ -20,7 +20,7 @@ class FileFabricationArtifactStore(private val root: File) : FabricationArtifact
         validateCapability(capability)
         val pointer = pointerFile(capability)
         if (!pointer.isFile) return@synchronized null
-        val p = Properties().apply { pointer.inputStream().use(::load) }
+        val p = Properties().apply { pointer.inputStream().use { load(it) } }
         val artifactId = required(p, "artifactId")
         val version = required(p, "version")
         val quality = required(p, "quality").toDoubleOrNull()
@@ -54,7 +54,7 @@ class FileFabricationArtifactStore(private val root: File) : FabricationArtifact
             validateCapability(capability)
             val artifact = stage.artifact
             val digest = FabricatorEngine.sha256(artifact.bytes)
-            if (digest != stage.stageId || digest != artifact.sha256) return@synchronized false
+            if (digest != stage.stageId || !digest.equals(artifact.sha256, ignoreCase = true)) return@synchronized false
             val stored = artifactFile(capability, digest)
             if (!stored.isFile || FabricatorEngine.sha256(stored.readBytes()) != digest) return@synchronized false
 
@@ -92,7 +92,7 @@ class FileFabricationArtifactStore(private val root: File) : FabricationArtifact
             if (current.artifactId != failedArtifactId) return@synchronized false
             val history = historyFile(capability)
             if (!history.isFile) return@synchronized false
-            val p = Properties().apply { history.inputStream().use(::load) }
+            val p = Properties().apply { history.inputStream().use { load(it) } }
             val previousId = p.getProperty("previousArtifactId") ?: return@synchronized false
             val previousVersion = p.getProperty("previousVersion") ?: return@synchronized false
             val previousQuality = p.getProperty("previousQuality") ?: "0.0"
