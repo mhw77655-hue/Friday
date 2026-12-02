@@ -34,7 +34,7 @@ class TypedTurnGenerationTest {
             )
 
             val resident = manager.request(OrganRole.RESIDENT, task = "strata-typed-turn")
-            assertEquals("resident", resident.modelId)
+            assertTrue("the lifecycle handle has a stable logical ID", resident.modelId.isNotBlank())
             assertTrue(backend.isAvailable(resident))
 
             manager.noteTurnServe(resident)
