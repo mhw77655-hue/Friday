@@ -29,7 +29,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
 import ai.friday.assistant.model.storage.OfflineModelCatalog
-import ai.friday.assistant.model.storage.OfflineModelLibrary
+import ai.friday.assistant.model.storage.OfflineModelLibrary as OfflineModelVault
 import ai.friday.assistant.model.storage.ResidentModelBootstrapWorker
 import kotlinx.coroutines.Job
 import androidx.compose.material3.Text
@@ -430,7 +430,7 @@ fun getModelManager(): ModelManager? {
 @Composable
 private fun OfflineModelLibrary() {
     val context = LocalContext.current
-    val library = remember(context) { OfflineModelLibrary(context) }
+    val library = remember(context) { OfflineModelVault(context) }
     val importState by library.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var importError by remember { mutableStateOf<String?>(null) }
@@ -547,7 +547,7 @@ private fun OfflineModelLibrary() {
                                         pendingAsset = asset
                                         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                                             addCategory(Intent.CATEGORY_OPENABLE)
-                                            type = "application/octet-stream"
+                                            type = "*/*"
                                             putExtra(Intent.EXTRA_LOCAL_ONLY, true)
                                         }
                                         importLauncher.launch(intent)
