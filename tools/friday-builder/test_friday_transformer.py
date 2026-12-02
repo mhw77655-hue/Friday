@@ -47,7 +47,7 @@ class FridayTransformerCoreTest(unittest.TestCase):
     def test_rope_position_zero_is_identity_and_rotation_preserves_norm(self):
         source = [[3.0, 4.0, 2.0, 1.0]]
         self.assertEqual(apply_rope(source, 0), source)
-        rotated = apply_rope(source, 7)[0]
+        rotated = apply_rope(source, 7, rotary_dim=2)[0]
         self.assertAlmostEqual(sum(x*x for x in rotated[:2]), 25.0, places=6)
         self.assertEqual(rotated[2:], source[0][2:])
 
