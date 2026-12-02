@@ -2359,3 +2359,17 @@ Correction committed on `work/offline-human-core-nano-integration-2026-12-02`:
 Important limitation: this correction restores the required network-independent boundary; it does not complete a high-quality offline neural language-generation runtime. Friday's model-free identity, memory, continuity, emotion, deterministic capabilities and local cognitive substrate remain available, but the dedicated Friday-owned native offline inference implementation is still outstanding. The canonical owner-notification gate for that dedicated phase remains in force. No human-side cloud fallback is permitted.
 
 Validation status at the time of this entry: source changes committed; fresh exact-head CI/build/instrumentation validation is pending. Do not call this correction release-ready until those checks pass.
+
+### 29.14 Operational learning attached to actual machine-side routing — 2026-12-02
+
+The persistent ModelOperationalMemory was previously initialized and received telemetry, but its recommendations were not consulted by the live CloudModelRouter. The router now receives the same persistent learner used by FridayEngine, creates a task-specific recommendation for each machine-side reasoning request, and returns that recommendation with the result for diagnostics and shadow comparison.
+
+- Default behavior remains shadow-only.
+- Automatic model-to-model selection is a separate explicit policy flag, disabled by default.
+- Automatic selection requires a matching provider-declared model profile and enough independently verified task/skill evidence.
+- Unverified provider completion telemetry never authorizes automatic selection.
+- Model-free recommendations are surfaced by the learner but are not yet executed by a general model-free strategy dispatcher; do not claim that part is complete.
+
+Regression tests cover both shadow behavior (recommendation does not change the configured route) and evidence-gated selection when the explicit automatic policy is enabled.
+
+This work advances the operational-learning objective without changing Friday's human runtime: the CloudModelRouter is machine-side only, and no cloud route is injected into the human conversation path.
