@@ -5,7 +5,6 @@ import ai.friday.assistant.env.EnvironmentProfile
 import ai.friday.assistant.env.ModelProviderType
 import ai.friday.assistant.env.ModelSource
 import ai.friday.assistant.model.adapters.HeuristicAdapter
-import ai.friday.assistant.model.adapters.RemoteFridayAdapter
 import ai.friday.assistant.model.config.ProviderConfig
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -80,24 +79,21 @@ class ModelManager(
     // NAE learns from real model-load outcomes; this callback stores aggregate
     // evidence only and cannot influence the current load's result.
     private val workloadOutcomeRecorder: ((String, Boolean, Long, Long) -> Unit)? = null,
-    /** Optional authenticated cloud conversation provider; absent means CLOUD is unavailable. */
-    private val cloudAdapter: ModelProvider? = null
 ) {
     // One down-episode, one entry: the flag is what makes "not one per retry"
     // true by construction rather than a property of the surface's dedupe.
     private val gapLock = Any()
     private var gapReported = false
-    // Friday-owned provider paths. Large-model inference is served by the
-    // configured Strata host through cloudAdapter; no handset model runtime is
-    // registered as a selectable provider.
-    private val remoteFridayAdapter = RemoteFridayAdapter(context)
+    // Human-runtime provider boundary: this manager is deliberately offline.
+    // CloudModelRouter remains a separate machine-side resource and is never
+    // injected here. Friday's model-independent cognitive core remains usable
+    // while the future Friday-owned native inference engine is being completed.
     private val heuristicAdapter = HeuristicAdapter()
 
     private val providersByType: Map<ModelProviderType, ModelProvider> = mapOf(
-        ModelProviderType.REMOTE_FRIDAY to remoteFridayAdapter,
         ModelProviderType.HEURISTIC to heuristicAdapter,
         ModelProviderType.NONE to heuristicAdapter
-    ) + (cloudAdapter?.let { mapOf(ModelProviderType.CLOUD to it) } ?: emptyMap())
+    )
 
     // All model loading/unloading in the app flows through this one backend.
     private val modelBackend: ModelBackend = backend ?: AdapterModelBackend(providersByType)
@@ -118,12 +114,12 @@ class ModelManager(
 
     // Available provider profiles for the Model Manager UI
     private val _availableProviders = MutableStateFlow<List<ModelProvider>>(
-        listOfNotNull(remoteFridayAdapter, cloudAdapter, heuristicAdapter)
+        listOf(heuristicAdapter)
     )
     val availableProviders = _availableProviders.asStateFlow()
 
     // Active provider state
-    private val _activeProvider = MutableStateFlow<ModelProvider>(cloudAdapter ?: heuristicAdapter)
+    private val _activeProvider = MutableStateFlow<ModelProvider>(heuristicAdapter)
     val activeProvider = _activeProvider.asStateFlow()
 
     // Health aggregation
@@ -131,8 +127,8 @@ class ModelManager(
         isHealthy = false,
         latencyMs = -1,
         modelLoaded = false,
-        currentModel = if (cloudAdapter != null) "cloud-router (configured; unverified)" else null,
-        error = if (cloudAdapter != null) "Cloud provider is configured; live connectivity has not yet been verified." else null
+        currentModel = null,
+        error = "Human runtime is offline-first; machine-side cloud providers are not conversation providers."
     ))
     val providerHealth = _providerHealth.asStateFlow()
 
@@ -157,15 +153,12 @@ class ModelManager(
         val newProvider = when (type) {
             ModelProviderType.LLAMA_CPP, ModelProviderType.OLLAMA ->
                 throw UnsupportedOperationException("On-device model runtimes are disabled. Configure Friday's Strata host in Settings.")
-            ModelProviderType.REMOTE_FRIDAY -> {
-                remoteFridayAdapter.configure(modelSource, config)
-                remoteFridayAdapter
-            }
+            ModelProviderType.REMOTE_FRIDAY, ModelProviderType.CLOUD ->
+                throw UnsupportedOperationException(
+                    "Network inference is outside Friday's human runtime. Use the separate machine-side CloudModelRouter."
+                )
             ModelProviderType.HEURISTIC -> heuristicAdapter
             ModelProviderType.NONE -> heuristicAdapter
-            ModelProviderType.CLOUD -> cloudAdapter ?: return Result.failure(
-                UnsupportedOperationException("No authenticated cloud conversation provider is configured.")
-            )
         }
 
         // Health check new provider before switching
@@ -197,10 +190,10 @@ class ModelManager(
             ModelProviderType.LLAMA_CPP, ModelProviderType.OLLAMA -> return Result.failure(
                 UnsupportedOperationException("On-device model runtimes are disabled. Configure Friday's Strata host in Settings.")
             )
-            ModelProviderType.REMOTE_FRIDAY -> remoteFridayAdapter.configure(defaultModelSource(type), config)
-            ModelProviderType.CLOUD -> return Result.failure(
-                UnsupportedOperationException("Cloud credentials and model selection are managed in Friday Settings.")
-            )
+            ModelProviderType.REMOTE_FRIDAY, ModelProviderType.CLOUD ->
+                return Result.failure(UnsupportedOperationException(
+                    "Network inference is outside Friday's human runtime."
+                ))
             else -> return Result.failure(IllegalArgumentException("Provider $type is not configurable"))
         }
         Result.success(Unit)
@@ -213,10 +206,10 @@ class ModelManager(
         if (type == ModelProviderType.LLAMA_CPP || type == ModelProviderType.OLLAMA) {
             return Result.failure(UnsupportedOperationException("On-device model runtimes are disabled. Configure Friday's Strata host in Settings."))
         }
-        if (type == ModelProviderType.CLOUD) {
-            val provider = cloudAdapter ?: return Result.failure(UnsupportedOperationException("No cloud provider is configured."))
-            val loaded = provider.load(LoadRequest(modelId))
-            return if (loaded.success) Result.success(Unit) else Result.failure(IllegalStateException(loaded.error ?: "Cloud provider is unavailable."))
+        if (type == ModelProviderType.CLOUD || type == ModelProviderType.REMOTE_FRIDAY) {
+            return Result.failure(UnsupportedOperationException(
+                "Network inference is outside Friday's human runtime."
+            ))
         }
         if (type == ModelProviderType.HEURISTIC || type == ModelProviderType.NONE) {
             return Result.success(Unit) // the explicit local heuristic fallback has no model artifact
@@ -234,9 +227,10 @@ class ModelManager(
         if (type == ModelProviderType.LLAMA_CPP || type == ModelProviderType.OLLAMA) {
             return Result.failure(UnsupportedOperationException("On-device model runtimes are disabled."))
         }
-        if (type == ModelProviderType.CLOUD) {
-            return if (cloudAdapter != null) Result.success(Unit)
-            else Result.failure(UnsupportedOperationException("No cloud provider is configured."))
+        if (type == ModelProviderType.CLOUD || type == ModelProviderType.REMOTE_FRIDAY) {
+            return Result.failure(UnsupportedOperationException(
+                "Network inference is outside Friday's human runtime."
+            ))
         }
         // The manager now owns idle-unload: release starts the per-tier
         // cooldown and the sweep unloads from memory. Nothing to unload for
@@ -268,22 +262,12 @@ class ModelManager(
         }
     }
 
-    private fun defaultModelSource(type: ModelProviderType): ModelSource = when (type) {
-        ModelProviderType.REMOTE_FRIDAY, ModelProviderType.CLOUD -> ModelSource.Remote("auto-discover")
-        else -> ModelSource.None
-    }
+    private fun defaultModelSource(type: ModelProviderType): ModelSource = ModelSource.None
 
     /** Generate (non-streaming) - delegates to active provider */
     suspend fun generate(request: GenerateRequest): GenerateResult {
         val provider = _activeProvider.value
         val result = provider.generate(request)
-        if (provider.providerType == ModelProviderType.CLOUD) {
-            // A real turn, not credential presence, is the cloud health probe.
-            val health = provider.health()
-            _providerHealth.value = health
-            _providerHealths.update { it + (ModelProviderType.CLOUD to health) }
-            _healthEvents.emit(health)
-        }
         return result
     }
 
@@ -386,7 +370,7 @@ class ModelManager(
     // ---------------------------------------------------------------------
 
     private fun roleForProvider(type: ModelProviderType): OrganRole = when (type) {
-        ModelProviderType.HEURISTIC, ModelProviderType.NONE, ModelProviderType.CLOUD -> OrganRole.RESIDENT
+        ModelProviderType.HEURISTIC, ModelProviderType.NONE -> OrganRole.RESIDENT
         else -> OrganRole.REASONING
     }
 
@@ -757,7 +741,6 @@ class ModelManager(
     ) {
         val providerLabel = when {
             pinnedHandle != null && modelBackend is StrataModelBackend -> "strata"
-            pinnedHandle == null && _activeProvider.value.providerType == ModelProviderType.CLOUD -> "cloud"
             else -> "local"
         }
         // Remote inference retries are owned by the provider/transport policy.
