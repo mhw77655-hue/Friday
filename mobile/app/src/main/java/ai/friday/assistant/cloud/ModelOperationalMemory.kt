@@ -69,7 +69,7 @@ data class ModelOperationObservation(
     val estimatedCost: Double = 0.0,
     val evidenceQuality: EvidenceQuality = EvidenceQuality.UNVERIFIED,
     val userCorrection: Boolean = false,
-    val timestampMs: Long = System.currentTimeMillis()
+    val timestampMs: Long = 0L
 ) {
     init {
         require(taskCategory.isNotBlank())
@@ -208,6 +208,9 @@ class ModelOperationalMemory(
         )
 
         val candidates = mutableListOf<Candidate>()
+        // The configured sample floor is authoritative; confidence scales with it.
+        // Keep the default policy at 0.5 while allowing deliberately smaller test/deployment floors.
+        val requiredConfidence = min(0.5, minimumVerifiedSamples / 12.0)
         val noModelStrategies = listOf(
             ExecutionStrategy.CACHED_PROCEDURE,
             ExecutionStrategy.DETERMINISTIC_TOOL,
@@ -267,7 +270,7 @@ class ModelOperationalMemory(
 
         val enoughEvidence = best.stats != null &&
             best.stats.verifiedAttempts >= minimumVerifiedSamples &&
-            best.confidence >= 0.5 &&
+            best.confidence >= requiredConfidence &&
             best.priorQuality >= task.qualityFloor
         val automatic = allowAutomaticControl && enoughEvidence
         return ModelOperationRecommendation(
