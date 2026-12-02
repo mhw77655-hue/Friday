@@ -25,6 +25,19 @@ class EnvironmentProfileTest {
     }
 
     @Test
+    fun `network-backed persisted profiles migrate to the local human runtime`() {
+        assertEquals("local-on-device",
+            resolveInitialEnvironmentId("friday-hybrid", ModelProviderType.CLOUD))
+        assertEquals("local-on-device",
+            resolveInitialEnvironmentId("remote-model", ModelProviderType.REMOTE_FRIDAY))
+        assertEquals("builder",
+            resolveInitialEnvironmentId("builder", ModelProviderType.LLAMA_CPP))
+        assertEquals("offline-persona",
+            resolveInitialEnvironmentId("offline-persona", ModelProviderType.HEURISTIC))
+        assertEquals("local-on-device", resolveInitialEnvironmentId(null, null))
+    }
+
+    @Test
     fun `offline environment runs on heuristic with no model source`() {
         val offline = EnvironmentProfile.BUILT_IN_PROFILES.first { it.id == "offline-persona" }
         assertEquals(ModelProviderType.HEURISTIC, offline.provider)
