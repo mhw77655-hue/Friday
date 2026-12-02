@@ -22,11 +22,22 @@ class ExpertSpec:
     offset: int = 0
     sha256: str | None = None
     shared: bool = False
+    encoding: str | None = None
+    rows: int | None = None
+    columns: int | None = None
+    scales: tuple[float, ...] = ()
     def __post_init__(self):
         p = Path(self.path)
         if not self.path or p.is_absolute() or ".." in p.parts: raise ValueError("unsafe expert path")
         if self.size_bytes <= 0 or self.offset < 0: raise ValueError("invalid expert byte range")
         if self.sha256 and len(self.sha256) != 64: raise ValueError("invalid sha256")
+        if self.encoding is not None:
+            if self.encoding not in ("q8", "ternary2") or not self.rows or not self.columns:
+                raise ValueError("invalid quantized expert metadata")
+            if len(self.scales) != self.rows or any(not math.isfinite(x) or x <= 0 for x in self.scales):
+                raise ValueError("invalid expert row scales")
+            expected = self.rows * self.columns if self.encoding == "q8" else self.rows * ((self.columns + 3) // 4)
+            if expected != self.size_bytes: raise ValueError("expert byte size does not match tensor encoding")
 
 @dataclass(frozen=True)
 class FabricMetrics:
@@ -96,7 +107,9 @@ class FridayExpertFabric:
         data = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
         if data.get("format") != "friday-expert-manifest-v1": raise ValueError("unsupported manifest")
         specs = [ExpertSpec(ExpertKey(int(x["layer"]), int(x["expert"])), str(x["path"]),
-                 int(x["size_bytes"]), int(x.get("offset", 0)), x.get("sha256"), bool(x.get("shared", False)))
+                 int(x["size_bytes"]), int(x.get("offset", 0)), x.get("sha256"), bool(x.get("shared", False)),
+                 x.get("encoding"), int(x["rows"]) if x.get("rows") is not None else None,
+                 int(x["columns"]) if x.get("columns") is not None else None, tuple(float(v) for v in x.get("scales", [])))
                  for x in data.get("experts", [])]
         return cls(root, specs, cache_capacity_bytes, workers)
 
