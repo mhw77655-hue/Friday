@@ -12,7 +12,7 @@ include(CheckLanguage)
 check_language(CUDA)
 if(CMAKE_CUDA_COMPILER)
   enable_language(CUDA)
-  add_library(friday_cuda_transfer STATIC friday_cuda_transfer.cu)
+  add_library(friday_cuda_transfer SHARED friday_cuda_transfer.cu)
   target_compile_features(friday_cuda_transfer PUBLIC cxx_std_17)
   target_include_directories(friday_cuda_transfer PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
   set_target_properties(friday_cuda_transfer PROPERTIES
