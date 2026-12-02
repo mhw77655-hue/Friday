@@ -248,3 +248,10 @@ Source: owner's explicit correction in the active project conversation, 2026-11-
 > The entire purpose of the network is expanding the engineering layer and the whole machine side thing. Anything that has to do with the human Friday doesn't care about the network mate. So whatever plans you have access to change to my words now.
 
 Source: owner's explicit instruction in the active project conversation, 2026-12-02. This is the latest direction: the network expands the engineering/machine side; the human Friday's identity, relationship, interaction, memory, learning, development and continuity are network-independent. The internet may be used to engineer and deliver those capabilities, but the delivered human-side runtime must not require it.
+
+
+## 13. Owner clarification — Friday is the entity and entire core — 2026-12-02
+
+> The human Friday is Friday entity. The entire Friday core. So yeah mate we're building the core. And about the foundation use the nano algorithm environments to reconfigures every problem you face and solve it now go build because about the voice and visuals that's a whole workflows.
+
+Source: owner's explicit instruction in the active project conversation, 2026-12-02. Record: Friday herself is the entire entity/core; the current workstream builds the integrated persistent individual. Voice/STT/TTS and visual/presence/avatar are separate workflows. Use NAE and isolated algorithm environments for measured problem-specific reconfiguration, real verification and safe promotion, without pretending their current mechanisms can solve arbitrary problems automatically.

@@ -328,17 +328,16 @@ class TurnPathAssembly private constructor(
                 stores.capabilityRegistry()
             )
 
-            // Network and cloud are resources AROUND this Friday, never a
-            // different Friday: an empty provider list is an honest "none
-            // configured today", not a separate route to a cognitive outcome.
+            // External network providers are machine-side resources only.
+            // This router remains available to research/build consumers; it is
+            // intentionally isolated from the human conversation ModelManager.
             val cloudProviders = ports.cloudProviders()
             val cloudModelRouter = CloudModelRouter(
                 providers = cloudProviders,
                 preferredProviderId = cloudProviders.firstOrNull()?.id
             )
-            val cloudModelProvider = ai.friday.assistant.cloud.CloudRouterModelProvider(cloudModelRouter)
-                .takeIf { it.isConfigured }
-
+            // This router is retained for explicit machine-side research/build consumers.
+            // It is deliberately NOT registered as a human-conversation model provider.
             // ── The single model loading authority ────────────────────────────
             // The admission decision reads the host's LIVE resource reading on
             // every wake; nothing here can report a device as healthy by
@@ -365,8 +364,7 @@ class TurnPathAssembly private constructor(
                 failureSurface = failureSurface,
                 workloadOutcomeRecorder = { organ, succeeded, latencyMs, peakMemoryMb ->
                     ports.recordWorkloadOutcome(organ, succeeded, latencyMs, peakMemoryMb)
-                },
-                cloudAdapter = cloudModelProvider
+                }
             )
             val cognitiveAdmissionPolicy = CognitiveAdmissionPolicy()
             val anchorEngine = AnchorEngine(modelManager, cognitiveAdmissionPolicy)

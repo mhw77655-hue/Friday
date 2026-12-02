@@ -152,8 +152,8 @@ class AndroidPlatformPorts(
 
     override fun cloudProviders(): List<CloudProvider> {
         val providers = mutableListOf<CloudProvider>()
-        // Prefer the owner's already-authorized ChatGPT plan for live conversation.
-        // It is not silently replaced with a paid API provider on auth/quota failure.
+        // These providers feed the machine-side research/build router only.
+        // They are never attached to Friday's human-conversation ModelManager.
         ai.friday.assistant.cloud.ChatGPTPlanCloudProvider(context)
             .takeIf { it.isConfigured }
             ?.let(providers::add)
@@ -186,14 +186,15 @@ class AndroidPlatformPorts(
 
     override fun hasLanguageModel(modelManager: ai.friday.assistant.model.ModelManager): Boolean {
         val provider = modelManager.activeProvider.value
-        if (provider.providerType == ai.friday.assistant.env.ModelProviderType.CLOUD) {
-            // Configuration is enough to attempt a foreground request; connectivity
-            // is established by that request and reported separately as health.
-            return (provider as? ai.friday.assistant.cloud.CloudRouterModelProvider)?.isConfigured == true
-        }
+        // Only on-device inference counts as the human runtime's language model.
+        // Remote-Friday and cloud providers are not human-side fallbacks.
+        if (provider.providerType !in setOf(
+                ai.friday.assistant.env.ModelProviderType.LLAMA_CPP,
+                ai.friday.assistant.env.ModelProviderType.OLLAMA
+            )
+        ) return false
         val health = modelManager.providerHealth.value
-        return provider.providerType != ai.friday.assistant.env.ModelProviderType.HEURISTIC &&
-            health.isHealthy && health.modelLoaded
+        return health.isHealthy && health.modelLoaded
     }
 
     /**
