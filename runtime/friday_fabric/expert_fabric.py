@@ -84,6 +84,7 @@ class FridayExpertFabric:
         self.pinned = {k for k, s in self.specs.items() if s.shared}
         self.predictor = RoutePredictor()
         self.cache, self.maps, self.fds, self.inflight, self.predicted = {}, {}, {}, {}, {}
+        self.prefetched = set()
         self.lock = threading.RLock()
         self.pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="friday-expert-io")
         self.closed = False
@@ -172,6 +173,10 @@ class FridayExpertFabric:
             return future
 
     def get_expert(self, key: ExpertKey) -> bytes:
+        with self.lock:
+            if key in self.prefetched:
+                self.prefetched.remove(key)
+                self.prefetch_useful += 1
         return self._schedule(key).result()
 
     def prefetch(self, keys: Iterable[ExpertKey], probabilities: Mapping[ExpertKey, float] | None = None):
@@ -182,7 +187,7 @@ class FridayExpertFabric:
             with self.lock:
                 self.prefetch_requests += 1
                 self.predicted[key] = min(1.0, max(0.0, float(probabilities.get(key, 0.0))))
-                if key in self.cache: self.prefetch_useful += 1
+                if key not in self.cache: self.prefetched.add(key)
             futures[key] = self._schedule(key)
         return futures
 
