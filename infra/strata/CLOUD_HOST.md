@@ -38,7 +38,9 @@ The installer selects the matching signed engine package. Do not substitute an u
 - Sufficient system RAM for the selected expert-residency mode and enough free VRAM for the model, KV cache and runtime headroom. Choose the model only after inspecting the actual GPU/RAM/storage allocation.
 - Keep Friday's identity, memory, emotional/cognitive state, authorization and action policy in Friday's core. Strata is a replaceable inference resource, not Friday's identity or continuity store.
 
-A 96 GB RTX Pro 6000-class GPU is an attractive first candidate if available; an 80 GB A100/H100-class GPU is another viable test target. Final selection must be based on Strata's model fit report and measured throughput/latency on the provisioned instance, not the GPU name alone.
+The first model candidate is Qwen3.8-Flash-Next `IQ3_S`: upstream lists 54.8 GB combined RAM+VRAM for the model, about 50 GB of experts in the RAM-resident shard, and a 29 GB lookup table on SSD; its model table rates this as the best-quality original pack. Upstream says 64 GB system RAM fits it with little else open. A 96 GB RTX Pro 6000-class GPU with 188 GB system RAM gives substantial headroom for the model, KV cache and other services. Start with `IQ3_S`; compare `IQ3_XXS` only if real measurements show that latency or memory headroom needs improvement. Reserve roughly 150 GB of persistent NVMe as an initial planning allowance for model files, the SSD lookup table, prepared pack, logs and an upgrade margin; confirm actual downloaded sizes before choosing the final volume.
+
+An 80 GB A100/H100-class GPU is another viable test target. Final selection must be based on Strata's model fit report and measured throughput/latency on the provisioned instance, not the GPU name alone.
 
 ## Launch and network security
 
