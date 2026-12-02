@@ -134,4 +134,161 @@ class LocalApprovalQueueTest {
         assertEquals("d", restored.description)
         assertEquals(ApprovalStatus.PENDING, restored.status)
     }
+
+    @Test
+    fun `exact approved target is consumed once and remains consumed after restart`() = runBlocking {
+        val dir = tempDir()
+        val q = queue(dir)
+        val args = mapOf(
+            "operation" to "uninstall_for_user",
+            "package_name" to "com.example.app",
+            "user_id" to "0",
+            "preserve_data" to "true"
+        )
+        val req = q.requestApproval(
+            taskId = "package-action-1",
+            capability = "android.package_management",
+            riskLevel = RiskLevel.CRITICAL,
+            description = "Uninstall com.example.app for Android user 0 while preserving data",
+            arguments = args,
+            requestedBy = "Friday"
+        )
+        assertTrue(q.approve(req.id, "owner").isSuccess)
+
+        assertTrue(q.consumeApproved(
+            req.id, "package-action-1", "android.package_management", args
+        ))
+        assertEquals(ApprovalStatus.CONSUMED, q.getApproval(req.id)!!.status)
+
+        val restoredQueue = queue(dir)
+        awaitCondition { restoredQueue.approvals.value.any { it.id == req.id } }
+        assertEquals(ApprovalStatus.CONSUMED, restoredQueue.getApproval(req.id)!!.status)
+        assertTrue("a consumed approval must not be replayable", !restoredQueue.consumeApproved(
+            req.id, "package-action-1", "android.package_management", args
+        ))
+    }
+
+    @Test
+    fun `approval binding rejects changed operation package profile task and capability`() = runBlocking {
+        val q = queue(tempDir())
+        val args = mapOf(
+            "operation" to "uninstall_for_user",
+            "package_name" to "com.example.app",
+            "user_id" to "0",
+            "preserve_data" to "true"
+        )
+        val req = q.requestApproval(
+            taskId = "package-action-2",
+            capability = "android.package_management",
+            riskLevel = RiskLevel.CRITICAL,
+            description = "Exact package action",
+            arguments = args,
+            requestedBy = "Friday"
+        )
+        assertTrue(q.approve(req.id, "owner").isSuccess)
+        assertTrue(!q.consumeApproved(
+            req.id, "package-action-2", "android.package_management", args + ("package_name" to "com.other.app")
+        ))
+        assertTrue(!q.consumeApproved(
+            req.id, "package-action-2", "android.package_management", args + ("user_id" to "10")
+        ))
+        assertTrue(!q.consumeApproved(
+            req.id, "package-action-2", "android.package_management", args + ("operation" to "disable_for_user")
+        ))
+        assertTrue(!q.consumeApproved(
+            req.id, "different-task", "android.package_management", args
+        ))
+        assertTrue(!q.consumeApproved(
+            req.id, "package-action-2", "android.other_capability", args
+        ))
+        assertEquals(ApprovalStatus.APPROVED, q.getApproval(req.id)!!.status)
+        assertTrue(q.consumeApproved(
+            req.id, "package-action-2", "android.package_management", args
+        ))
+    }
+
+    @Test
+    fun `pending expired and system decisions cannot be consumed`() = runBlocking {
+        val q = queue(tempDir())
+        val args = mapOf(
+            "operation" to "force_stop",
+            "package_name" to "com.example.app",
+            "user_id" to "0"
+        )
+        val pending = q.requestApproval(
+            "task-pending", "android.package_management", RiskLevel.HIGH, "pending", args, "Friday"
+        )
+        assertTrue(!q.consumeApproved(pending.id, pending.taskId, pending.capability, args))
+
+        val expired = q.requestApproval(
+            "task-expired", "android.package_management", RiskLevel.HIGH, "expired", args, "Friday",
+            expiresInMs = 60_000
+        )
+        assertTrue(q.approve(expired.id, "owner").isSuccess)
+        assertTrue(!q.consumeApproved(
+            expired.id, expired.taskId, expired.capability, args, nowEpochMs = expired.expiresAt
+        ))
+        assertEquals(ApprovalStatus.EXPIRED, q.getApproval(expired.id)!!.status)
+
+        val system = q.requestApproval(
+            "task-system", "android.package_management", RiskLevel.HIGH, "system", args, "Friday"
+        )
+        assertTrue(q.approve(system.id, "system").isSuccess)
+        assertTrue(!q.consumeApproved(system.id, system.taskId, system.capability, args))
+    }
+
+
+
+    @Test
+    fun `approval target is snapshotted and cannot be changed through caller map aliasing`() = runBlocking {
+        val q = queue(tempDir())
+        val callerArguments = mutableMapOf<String, Any>(
+            "operation" to "uninstall_for_user",
+            "package_name" to "com.example.app",
+            "user_id" to "0",
+            "preserve_data" to "true"
+        )
+        val approvedTarget = mapOf(
+            "operation" to "uninstall_for_user",
+            "package_name" to "com.example.app",
+            "user_id" to "0",
+            "preserve_data" to "true"
+        )
+        val req = q.requestApproval(
+            taskId = "package-action-alias",
+            capability = "android.package_management",
+            riskLevel = RiskLevel.CRITICAL,
+            description = "Immutable target binding",
+            arguments = callerArguments,
+            requestedBy = "Friday"
+        )
+        // A caller retaining the original MutableMap must not be able to rewrite
+        // what the owner approved after the approval record has been created.
+        callerArguments["package_name"] = "com.attacker.replacement"
+        assertTrue(q.approve(req.id, "owner").isSuccess)
+        assertTrue(q.consumeApproved(
+            req.id, "package-action-alias", "android.package_management", approvedTarget
+        ))
+    }
+
+
+
+    @Test
+    fun `unknown persisted approval state fails closed instead of becoming pending`() = runBlocking {
+        val q = queue(tempDir())
+        val req = q.requestApproval(
+            "task-unknown", "android.package_management", RiskLevel.CRITICAL,
+            "unknown state", mapOf("package_name" to "com.example.app"), "Friday"
+        )
+        val unknownState = org.json.JSONObject(req.toJson().toString())
+            .put("status", "FUTURE_OR_CONSUMED_STATE")
+        val restored = ApprovalRequest.fromJson(unknownState)
+
+        assertEquals(ApprovalStatus.EXPIRED, restored.status)
+        assertTrue(!q.consumeApproved(
+            req.id, req.taskId, req.capability, mapOf("package_name" to "com.example.app")
+        ))
+    }
+
+
 }

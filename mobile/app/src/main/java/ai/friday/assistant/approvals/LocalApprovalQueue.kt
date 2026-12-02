@@ -65,7 +65,7 @@ class LocalApprovalQueue(
             capability = capability,
             riskLevel = riskLevel,
             description = description,
-            arguments = arguments,
+            arguments = java.util.Collections.unmodifiableMap(arguments.toMap()),
             requestedBy = requestedBy,
             status = ApprovalStatus.PENDING,
             requestedAt = System.currentTimeMillis(),
@@ -170,6 +170,59 @@ class LocalApprovalQueue(
                 decision = ApprovalDecision.DEFER
             ))
             Result.success(Unit)
+        }
+    }
+
+    /**
+     * Consume an approved destructive action exactly once. The approval is bound
+     * to the immutable task, capability and complete string-only argument map.
+     * Call this immediately before invoking the typed external operation.
+     *
+     * A consumed approval is never restored after an operation failure: the
+     * owner must issue a fresh approval for a retry.
+     */
+    suspend fun consumeApproved(
+        approvalId: String,
+        expectedTaskId: String,
+        expectedCapability: String,
+        expectedArguments: Map<String, String>,
+        nowEpochMs: Long = System.currentTimeMillis()
+    ): Boolean {
+        // Snapshot caller-owned input before switching dispatchers or taking the lock.
+        val expected = expectedArguments.toMap()
+        return withContext(Dispatchers.IO) {
+            mutationMutex.withLock {
+                val approval = _approvals.value.firstOrNull { it.id == approvalId }
+                    ?: return@withLock false
+                if (approval.status != ApprovalStatus.APPROVED ||
+                    approval.decision != ApprovalDecision.APPROVE
+                ) return@withLock false
+
+                if (approval.expiresAt <= nowEpochMs) {
+                    updateApprovalLocked(approval.copy(
+                        status = ApprovalStatus.EXPIRED,
+                        decidedAt = nowEpochMs,
+                        decidedBy = "system",
+                        decision = ApprovalDecision.EXPIRE
+                    ))
+                    return@withLock false
+                }
+
+                val ownerDecision = approval.decidedBy?.isNotBlank() == true &&
+                    !approval.decidedBy.equals("system", ignoreCase = true)
+                val exactArguments = approval.arguments.size == expected.size &&
+                    expected.all { (key, value) ->
+                        approval.arguments[key] is String && approval.arguments[key] == value
+                    }
+                if (!ownerDecision ||
+                    approval.taskId != expectedTaskId ||
+                    approval.capability != expectedCapability ||
+                    !exactArguments
+                ) return@withLock false
+
+                updateApprovalLocked(approval.copy(status = ApprovalStatus.CONSUMED))
+                true
+            }
         }
     }
 
@@ -297,8 +350,9 @@ data class ApprovalRequest(
             description = o.optString("description"),
             arguments = o.optJSONObject("arguments")?.let { fromJsonArguments(it) } ?: emptyMap(),
             requestedBy = o.optString("requestedBy"),
+            // Unknown/corrupt states must never become actionable pending approvals.
             status = runCatching { ApprovalStatus.valueOf(o.getString("status")) }
-                .getOrDefault(ApprovalStatus.PENDING),
+                .getOrDefault(ApprovalStatus.EXPIRED),
             requestedAt = o.optLong("requestedAt"),
             expiresAt = o.optLong("expiresAt"),
             decidedAt = if (o.has("decidedAt")) o.optLong("decidedAt") else null,
@@ -314,7 +368,7 @@ data class ApprovalRequest(
                 val v = jo.opt(key)
                 if (v != null && v != org.json.JSONObject.NULL) out[key] = v
             }
-            return out
+            return java.util.Collections.unmodifiableMap(out)
         }
     }
 }
@@ -324,7 +378,8 @@ enum class ApprovalStatus {
     APPROVED,
     DENIED,
     DEFERRED,
-    EXPIRED
+    EXPIRED,
+    CONSUMED
 }
 
 enum class ApprovalDecision {
