@@ -286,11 +286,11 @@ It is not a drop-in Android runtime: the primary assembly inference implementati
 
 The source mentions BitNet/1.58-bit models. Adopt ternary weight representations, mixed precision, quantization-aware training and architecture-specific kernels for compatible checkpoints. Do **not** adopt bitnet.cpp as a dependency: its official repository states that it is based on llama.cpp, which the user has explicitly excluded. Friday's own native kernels and converters remain independent. Quantization is model-architecture-specific; it cannot be applied losslessly to arbitrary checkpoints.
 
-### 8.5 Small-scale training and MiniMind
+### 8.4 Small-scale training and MiniMind
 
 Use the MiniMind/llm.asm from-scratch trainer ideas as an experimental workbench: reproducible dataset preparation, small model training, analytical gradient checks, optimizer trajectory checks, deterministic seeds, checkpoints and regression comparisons. Train compact specialists or adapters for narrow tasks and policy models, not by pretending a tiny educational model is a frontier model. Every learned component must expose its data lineage and be evaluated against held-out tasks before deployment.
 
-### 8.6 OS optimization and eBPF
+### 8.5 OS optimization and eBPF
 
 Benchmark Linux versus alternatives on the actual host. Use affinity, NUMA placement, huge pages, asynchronous I/O, direct I/O only when measured beneficial, pinned buffers and hardware-specific kernels.
 
