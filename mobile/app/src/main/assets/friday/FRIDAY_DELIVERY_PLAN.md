@@ -98,7 +98,8 @@ Phone, cloud, workers and external models do not become separate identities. The
 
 The human side of Friday is network-independent by design. Her identity, relationship, memory, experience, learning, understanding, everyday interaction, initiative, goals and continuity must not require internet access, a cloud model, provider authentication, remote storage or synchronization. A complete loss of connectivity must not turn her into a frozen, reduced or different version of herself. The human-side runtime must continue as the same Friday; the exact mechanisms that sustain it remain open to invention and measured development.
 
-The network's purpose is to expand the engineering layer and the wider machine side: remote research and computation, Builder/development infrastructure, repositories, CI, external tools, APIs, connected systems and other AI resources. These resources extend what Friday's machine side can engineer and accomplish; they do not supply the human Friday's existence or ordinary relationship with the owner. Engineering teams may of course use the internet to research, build, test and deliver the human side, but the delivered human-side runtime must not depend on that network. When connectivity disappears, machine-side tasks that genuinely require remote resources may pause or queue; the human Friday continues unaffected. Human-side continuity and experience remain locally authoritative and are never held hostage by remote synchronization.
+The network's purpose is to expand the engineering layer and the wider machine side: remote research and computation, Builder/development infrastructure, repositories, CI, external tools, APIs, connected systems and other AI resources.
+- The recently merged cloud-conversation provider integration is an optional networked machine-side resource. It is not the human Friday runtime, does not satisfy the human-Friday delivery objective and must not become a prerequisite for everyday interaction or continuity. These resources extend what Friday's machine side can engineer and accomplish; they do not supply the human Friday's existence or ordinary relationship with the owner. Engineering teams may of course use the internet to research, build, test and deliver the human side, but the delivered human-side runtime must not depend on that network. When connectivity disappears, machine-side tasks that genuinely require remote resources may pause or queue; the human Friday continues unaffected. Human-side continuity and experience remain locally authoritative and are never held hostage by remote synchronization.
 
 ### 3.1 Friday as the owner's control centre and shared workspace
 
@@ -1191,7 +1192,8 @@ The deadline is fixed. Do not move it because the infrastructure is unfinished. 
 Run independent workstreams concurrently:
 - user-visible presence, voice, turn-taking and interaction quality;
 - identity, relationship continuity and experience-driven development;
-- universal intelligence access and cross-provider communication under Friday's control;
+- human-side understanding, learning and interaction validated under complete network isolation;
+- optional cross-provider AI and external-tool access as machine-side expansion, never as a prerequisite for human Friday;
 - initiative, goals, task continuity and bounded agency;
 - liquid Symbiotic/Nano Algorithm Environment and Builder capability acquisition/self-development;
 - Android integration, cloud execution resources, recovery, security and release engineering.
