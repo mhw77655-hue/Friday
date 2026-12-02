@@ -173,6 +173,55 @@ class LocalApprovalQueue(
         }
     }
 
+    /**
+     * Consume an approved destructive action exactly once. The approval is bound
+     * to the immutable task, capability and complete string-only argument map.
+     * Call this immediately before invoking the typed external operation.
+     *
+     * A consumed approval is never restored after an operation failure: the
+     * owner must issue a fresh approval for a retry.
+     */
+    suspend fun consumeApproved(
+        approvalId: String,
+        expectedTaskId: String,
+        expectedCapability: String,
+        expectedArguments: Map<String, String>,
+        nowEpochMs: Long = System.currentTimeMillis()
+    ): Boolean = withContext(Dispatchers.IO) {
+        mutationMutex.withLock {
+            val approval = _approvals.value.firstOrNull { it.id == approvalId }
+                ?: return@withLock false
+            if (approval.status != ApprovalStatus.APPROVED ||
+                approval.decision != ApprovalDecision.APPROVE
+            ) return@withLock false
+
+            if (approval.expiresAt <= nowEpochMs) {
+                updateApprovalLocked(approval.copy(
+                    status = ApprovalStatus.EXPIRED,
+                    decidedAt = nowEpochMs,
+                    decidedBy = "system",
+                    decision = ApprovalDecision.EXPIRE
+                ))
+                return@withLock false
+            }
+
+            val ownerDecision = approval.decidedBy?.isNotBlank() == true &&
+                !approval.decidedBy.equals("system", ignoreCase = true)
+            val exactArguments = approval.arguments.size == expectedArguments.size &&
+                expectedArguments.all { (key, value) ->
+                    approval.arguments[key] is String && approval.arguments[key] == value
+                }
+            if (!ownerDecision ||
+                approval.taskId != expectedTaskId ||
+                approval.capability != expectedCapability ||
+                !exactArguments
+            ) return@withLock false
+
+            updateApprovalLocked(approval.copy(status = ApprovalStatus.CONSUMED))
+            true
+        }
+    }
+
     /** Check for expired approvals */
     suspend fun checkExpired(): List<ApprovalRequest> = withContext(Dispatchers.IO) {
         mutationMutex.withLock {
@@ -324,7 +373,8 @@ enum class ApprovalStatus {
     APPROVED,
     DENIED,
     DEFERRED,
-    EXPIRED
+    EXPIRED,
+    CONSUMED
 }
 
 enum class ApprovalDecision {
