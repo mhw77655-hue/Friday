@@ -38,3 +38,9 @@ claim that a specific model format is already supported.
 
 Build and run the native tests with CMake from runtime/native, or let the
 Friday builder Python harness compile and execute the same C++ tests.
+
+The expert manifest may also declare encoding, rows, columns and per-row scales.
+The native MoE layer loader builds its compute metadata directly from those
+manifest fields, fetches exactly the routed experts from the fabric, executes
+Q8 or ternary2 GEMV kernels, and combines outputs using the model router's
+supplied gate weights.
