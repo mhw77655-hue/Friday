@@ -55,7 +55,9 @@ object AsmWorkerProtocol {
         val eosId1: Long,
         val eosId2: Long,
         val threads: Long,
-        val poolThreads: Long
+        val poolThreads: Long,
+        /** Qwen3.5's 40-byte chat-template extension; absent for Qwen3. */
+        val modelExtension: ByteArray? = null
     )
 
     data class Done(
@@ -150,7 +152,9 @@ object AsmWorkerProtocol {
     }
 
     fun parseReady(payload: ByteArray): Ready {
-        require(payload.size == 36) { "Expected a 36-byte Qwen3 READY payload." }
+        require(payload.size == 36 || payload.size == 76) {
+            "Expected a 36-byte Qwen3 or 76-byte Qwen3.5 READY payload."
+        }
         val b = ByteBuffer.wrap(payload).order(ByteOrder.LITTLE_ENDIAN)
         return Ready(
             protocolVersion = u32(b.int),
@@ -161,7 +165,8 @@ object AsmWorkerProtocol {
             eosId1 = u32(b.int),
             eosId2 = u32(b.int),
             threads = u32(b.int),
-            poolThreads = u32(b.int)
+            poolThreads = u32(b.int),
+            modelExtension = if (payload.size > 36) payload.copyOfRange(36, payload.size) else null
         )
     }
 
