@@ -943,10 +943,10 @@ object FridayEngine {
     }
 
     /**
-     * Run one bounded self-study cycle alongside Friday's continuous presence.
-     * The same local model reflects on her installed architecture and phone;
-     * a safe pure-tool proposal may enter her existing isolated Capability
-     * Foundry when the phone has enough headroom.
+     * Run one bounded, model-independent self-study cycle alongside Friday's
+     * continuous presence. It reflects from verified local evidence and yields
+     * under host pressure; no network or prohibited handset inference runtime
+     * is required for this human-side development loop.
      */
     suspend fun runApplicationSelfStudySlice(): Boolean {
         val study = applicationSelfStudy ?: return false
@@ -968,32 +968,6 @@ object FridayEngine {
         // language model is loaded. A resident model may enrich this reflection,
         // but it is never required for the individual to notice a verified gap.
         study.reflectModelFree(report)
-        val manager = modelManager
-        val anchor = anchorEngine
-        // Optional enrichment stays on the phone. No second model is loaded and
-        // no screen, conversation or private user data is sent to a cloud model.
-        if (manager?.activeProvider?.value?.providerType == ai.friday.assistant.env.ModelProviderType.LLAMA_CPP &&
-            anchor != null
-        ) {
-            try {
-                if (!anchor.anchorHeld()) anchor.anchor()
-                val afterAnchor = governor.resourceSnapshot()
-                if (afterAnchor.availableMemoryMb >= 1100L &&
-                    afterAnchor.thermalLevel < 2 &&
-                    (afterAnchor.batteryPercent >= 20 || afterAnchor.isCharging)
-                ) {
-                    // Reflection is advisory evidence only. Source changes,
-                    // code execution, tests and builds belong to the connected
-                    // repository development environment, never this APK.
-                    study.reflect(report, manager)
-                }
-            } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                // The factual study report remains useful if reflection or a
-                // candidate build fails. The next scheduled slice can retry.
-            }
-        }
         return true
     }
 
