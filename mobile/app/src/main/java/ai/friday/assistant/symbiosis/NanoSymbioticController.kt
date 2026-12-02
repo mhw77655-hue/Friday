@@ -131,6 +131,27 @@ class NanoSymbioticController(
     }
 
     /**
+     * Selects an execution host for an arbitrary workload using live advertised
+     * resources plus Friday's measured outcome history. Callers supply current
+     * candidates; the planner never assumes that a cloud host exists or is online.
+     *
+     * Human-side work must set localOnly=true. Network-dependent engineering work
+     * may include remote candidates, but only when their network path is available.
+     */
+    fun planWorkload(
+        demand: WorkloadDemand,
+        candidates: List<ExecutionResource>
+    ): WorkloadPlacement = workloadPlanner.plan(demand, candidates)
+
+    /** Feed measured outcomes back into the planner; no prompt or user content is stored. */
+    fun recordWorkloadOutcome(
+        workloadId: String,
+        resourceId: String,
+        succeeded: Boolean,
+        latencyMs: Long
+    ) = workloadPlanner.recordOutcome(workloadId, resourceId, succeeded, latencyMs)
+
+    /**
      * Feedback from a real organ load. Only aggregate timing/success/memory
      * figures are persisted; no prompts, transcripts, app contents or files.
      */
