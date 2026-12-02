@@ -6,7 +6,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "runtime"))
 from friday_fabric.transformer import (
     FridayTransformerBlock, FridayTransformerDecoder, KVCache,
-    QuantizedProjection, RoutedMoeFeedForward, TransformerConfig,
+    QuantizedProjection, RoutedMoeFeedForward, SwiGLUFeedForward, TransformerConfig,
     apply_rope, grouped_query_attention, rms_norm,
 )
 
@@ -143,6 +143,15 @@ class FridayTransformerCoreTest(unittest.TestCase):
             decoder.forward_token([1, 2, 3, 4], 0)
         self.assertEqual(first.cache.positions, [])
         self.assertEqual(second.cache.positions, [])
+
+
+    def test_swiglu_uses_quantized_gate_up_and_down_projections(self):
+        kernels = ReferenceKernels()
+        identity = q8_projection([[1, 0], [0, 1]], 2, 2)
+        mlp = SwiGLUFeedForward(kernels, identity, identity, identity)
+        result = mlp([1.0, 2.0])
+        self.assertAlmostEqual(result[0], 1.0 / (1.0 + math.exp(-1.0)), places=6)
+        self.assertAlmostEqual(result[1], 2.0 * 2.0 / (1.0 + math.exp(-2.0)), places=6)
 
     def test_config_rejects_incompatible_grouped_query_heads(self):
         with self.assertRaises(ValueError):
