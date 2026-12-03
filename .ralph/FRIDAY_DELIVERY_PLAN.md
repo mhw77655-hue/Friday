@@ -2548,22 +2548,28 @@ Compared the exact published `friday-v1.0.981` source revision (`d57e288d47d6f7b
 
 Current main already contains the hosted Friday inspection service's exact v2 schema validator and the Android toRemoteJson() projection, but the embedded Android direct tunnel still serialized the richer local toJson() object. This is a separate path and must use the same minimal remote projection.
 
-**Candidate on PR #304:**
+**Merged implementation on main:**
 - FridayTunnelSnapshotStore now writes toRemoteJson() into the private direct-tunnel envelope.
 - The embedded Go bridge validator accepts exact v1 and exact v2 inner schemas; v1 remains backward compatible.
 - V2 validates the bounded model_import object, closed model/voice states, numeric host metrics, source revision, timestamps and the seven explicit privacy=false declarations.
 - V2 excludes local capability inventory, managed-operation internals, recent lifecycle events and raw error text. The full capability inventory remains available inside Friday's local inspector and separate engineering-inventory channel.
 - Go tests cover valid v2 plus invalid model phase, nested unknown field, inconsistent activity and privacy escalation.
 
-**PR #304:** https://github.com/mhw77655-hue/Friday/pull/304. CI and mergeability must be checked on the latest PR head. No device-level claim is made until a signed build with matching app/bridge source revision is installed and the direct tunnel returns a fresh v2 snapshot.
+**PR #304:** https://github.com/mhw77655-hue/Friday/pull/304 — merged by squash commit `31b80ca3408ba5660ca1e4d8e63945d626c3c055` after both required workflows passed. No device-level claim is made until a signed build with matching app/bridge source revision is installed and the direct tunnel returns a fresh v2 snapshot.
 
 
-### 30.42 PR #304 instrumented validation findings — 2026-12-03
+### 30.42 PR #304 instrumented validation and merge — 2026-12-03
 
-The first full PR #304 Android emulator run compiled the app, native ARM64 inference worker, and embedded tunnel; the debug APK and all JVM test shards passed. The separate tunnel feasibility workflow also passed its Go tests, Android ABI cross-compilation, JNI packaging and disposable-emulator JNI load smoke test. The full Android instrumentation suite exposed three failures that must be resolved before merge:
+PR #304 is merged to main as `31b80ca3408ba5660ca1e4d8e63945d626c3c055`.
 
-- `startupReconciliationFindsPromotedModelWithoutRepeatingImport` used a synthetic asset outside the production catalog, while production reconciliation intentionally scans the catalog. The reconciliation API now accepts an explicit candidate set (defaulting to the production catalog), and the test supplies its fixture explicitly.
-- `inspectionSnapshotIsPrivateAtomicAndSourceBound` still asserted inner inspection schema v1 after the direct tunnel switched to the intended privacy-bounded v2 projection. The assertion now expects v2.
-- `keepFridayAliveTogglePersistsTheOwnerSetting` timed out waiting for the owner preference to change. This remains an unresolved test/product-path failure; inspect the permission grant result and runtime-controller persistence path rather than simply extending the timeout.
+**Final PR-head validation passed:**
+- Android workflow run `47130112921`: success.
+- Tunnel feasibility workflow run `47130112854`: success.
+- Disposable Android emulator instrumentation: 98 tests completed, 0 failures, 1 skipped (an update-state test).
+- All six JVM test shards passed; debug APK compiled and was promoted as a CI artifact.
+- Embedded tunnel Go tests, Android ABI cross-compilation, JNI packaging and disposable-emulator JNI load smoke test passed.
+- The three earlier instrumentation failures were corrected and no longer reproduced in the final PR-head run.
 
-The first two corrections were committed to the PR branch. The Settings test now grants `POST_NOTIFICATIONS` through `UiAutomation` and asserts the permission is actually granted before tapping the toggle; the inspected `FridayRuntimeController` writes the enabled/disabled preference before requesting service startup. Re-run the full instrumentation test to determine whether the original timeout was a permission-fixture defect or a deeper UI/runtime regression; do not simply extend the timeout. All corrections remain unverified until CI reruns. No signed release, physical-phone install, live handset snapshot or offline inference claim is authorized by these results.
+**Still not proven:** a signed production release for this merged main commit, installation on the owner's physical handset, a fresh direct-tunnel v2 snapshot from that handset, hosted Live Inspection connectivity, model load into the actual Android inference worker, and successful offline conversation. The phone bridge currently reports old source revision `bf79cff209f43b7586775c59bb44ebbeb2da4dba`; hosted Live Inspection reports `connected=false`. The generic snapshot endpoint still rejects a field outside its privacy allowlist, so this is not a valid fresh snapshot.
+
+**Next acceptance gates:** build and verify the release variant from the merged main commit; verify signing identity and APK hash; install/update the package on the physical phone; reconcile the packaged bridge revision; obtain a fresh v2 snapshot through the correct direct-tunnel transport; then test model discoverability, explicit reasoning-tier load, native worker process health, actual offline response and restart persistence. No production-release or physical-device acceptance claim until those gates pass.
