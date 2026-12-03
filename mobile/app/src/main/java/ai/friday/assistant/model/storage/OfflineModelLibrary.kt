@@ -1,8 +1,10 @@
 package ai.friday.assistant.model.storage
 
 import android.content.Context
+import android.content.res.AssetFileDescriptor
 import android.net.Uri
 import android.os.Build
+import android.os.CancellationSignal
 import android.os.Trace
 import android.os.StatFs
 import kotlinx.coroutines.CancellationException
@@ -10,6 +12,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
@@ -18,6 +22,7 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.resume
 
 enum class OfflineModelInstallPhase { IDLE, OPENING_SOURCE, COPYING, VERIFYING, PROMOTING, COMPLETE, FAILED, CANCELLED }
 
@@ -108,10 +113,9 @@ class OfflineModelLibrary(context: Context) {
             val coroutineContext = currentCoroutineContext()
             val openTrace = ModelImportTrace.begin("Friday.ModelImport.OpenSource")
             val source = try {
-                runInterruptible(Dispatchers.IO) {
-                    appContext.contentResolver.openInputStream(uri)
-                        ?: throw IOException("Android could not open the selected local model document.")
-                }
+                withTimeout(SOURCE_OPEN_TIMEOUT_MS) { openSourceStream(uri) }
+            } catch (timeout: kotlinx.coroutines.TimeoutCancellationException) {
+                throw IOException("Android's document provider did not open the selected model within 45 seconds.", timeout)
             } finally {
                 ModelImportTrace.end("Friday.ModelImport.OpenSource", openTrace)
             }
@@ -125,7 +129,13 @@ class OfflineModelLibrary(context: Context) {
                         var nextStorageCheck = STORAGE_CHECK_BYTES
                         while (true) {
                             coroutineContext.ensureActive()
-                            val count = runInterruptible(Dispatchers.IO) { input.read(buffer) }
+                            val count = try {
+                                withTimeout(SOURCE_READ_IDLE_TIMEOUT_MS) {
+                                    runInterruptible(Dispatchers.IO) { input.read(buffer) }
+                                }
+                            } catch (timeout: kotlinx.coroutines.TimeoutCancellationException) {
+                                throw IOException("The selected document stopped delivering bytes for 120 seconds.", timeout)
+                            }
                             if (count < 0) break
                             if (copied + count >= nextStorageCheck) {
                                 check(availableStorageBytes() >= MIN_FREE_BYTES + count) {
@@ -222,6 +232,39 @@ class OfflineModelLibrary(context: Context) {
         return targetRemoved && partialRemoved && markerRemoved
     }
 
+    /**
+     * Opens through Android's cancellation-aware descriptor API. The opener runs
+     * on a dedicated daemon thread so a provider IPC cannot pin the import coroutine.
+     * Timeout/cancellation signals are forwarded to the DocumentsProvider and the
+     * descriptor stream is closed if the suspended caller no longer accepts it.
+     */
+    private suspend fun openSourceStream(uri: Uri): java.io.InputStream =
+        suspendCancellableCoroutine { continuation ->
+            val cancellation = CancellationSignal()
+            val opener = Thread({
+                var descriptor: AssetFileDescriptor? = null
+                var stream: java.io.InputStream? = null
+                try {
+                    descriptor = appContext.contentResolver.openAssetFileDescriptor(uri, "r", cancellation)
+                        ?: throw IOException("Android could not open the selected local model document.")
+                    stream = descriptor.createInputStream()
+                    descriptor = null // AutoCloseInputStream now owns the descriptor.
+                    val opened = stream
+                    continuation.resume(opened) { _, value, _ -> runCatching { value.close() } }
+                    stream = null
+                } catch (failure: Exception) {
+                    if (continuation.isActive) continuation.resumeWith(Result.failure(failure))
+                } finally {
+                    runCatching { descriptor?.close() }
+                    runCatching { stream?.close() }
+                }
+            }, "Friday-Model-Source-Open").apply { isDaemon = true }
+            continuation.invokeOnCancellation {
+                cancellation.cancel()
+                opener.interrupt()
+            }
+            opener.start()
+        }
     private suspend fun matchesSha256(
         file: File, expected: String, onProgress: ((Long) -> Unit)? = null
     ): Boolean {
@@ -268,6 +311,8 @@ class OfflineModelLibrary(context: Context) {
         private const val MIN_FREE_BYTES = 128L * 1024L * 1024L
         private const val BUFFER_BYTES = 1024 * 1024
         private const val STORAGE_CHECK_BYTES = 32L * 1024L * 1024L
+        private const val SOURCE_OPEN_TIMEOUT_MS = 45_000L
+        private const val SOURCE_READ_IDLE_TIMEOUT_MS = 120_000L
     }
 }
 
