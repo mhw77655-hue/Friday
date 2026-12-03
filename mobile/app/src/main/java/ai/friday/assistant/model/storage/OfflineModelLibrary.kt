@@ -333,7 +333,30 @@ class OfflineModelLibrary(context: Context) {
 internal suspend fun readModelChunk(input: java.io.InputStream, buffer: ByteArray): Int {
     return try {
         withTimeout(120_000L) {
-            runInterruptible(Dispatchers.IO) { input.read(buffer) }
+            suspendCancellableCoroutine { continuation ->
+                val worker = java.util.concurrent.atomic.AtomicReference<Thread?>()
+                continuation.invokeOnCancellation {
+                    // Close from the cancelling coroutine, not from the blocked reader.
+                    // Some document providers ignore Thread.interrupt() until their
+                    // underlying pipe/descriptor is closed.
+                    runCatching { input.close() }
+                    worker.get()?.interrupt()
+                }
+                Dispatchers.IO.dispatch(continuation.context) {
+                    worker.set(Thread.currentThread())
+                    if (!continuation.isActive) {
+                        runCatching { input.close() }
+                        return@dispatch
+                    }
+                    try {
+                        continuation.resumeWith(Result.success(input.read(buffer)))
+                    } catch (failure: Exception) {
+                        if (continuation.isActive) {
+                            continuation.resumeWith(Result.failure(failure))
+                        }
+                    }
+                }
+            }
         }
     } catch (timeout: kotlinx.coroutines.TimeoutCancellationException) {
         runCatching { input.close() }
