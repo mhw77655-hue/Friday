@@ -2521,17 +2521,38 @@ This section supersedes any earlier claim that model import is fixed or that the
 
 This checkpoint supersedes earlier claims of a completed model fix or shipped major upgrade.
 
-### 30.40 Direct Android tunnel now uses the explicit remote inspection v2 contract — 2026-12-03
+### 30.40 Release-specific model activation gap — 2026-12-03
 
-The separate embedded Go tunnel was still writing FridayInspectionSnapshot.toJson() (the richer local v1 object) into its private snapshot file. That object contains local-only capability inventory, managed-operation internals and recent lifecycle events; the Go bridge and service have different strict allowlists. Merely fixing the hosted service's v2 validator does not fix this direct tunnel path.
+Compared the exact published `friday-v1.0.981` source revision (`d57e288d47d6f7b6dea066a4073ecfde817775cf`) with current `main`.
 
-**Implementation on PR #303:**
-- Change FridayTunnelSnapshotStore to serialize FridayInspectionSnapshot.toRemoteJson(), the already-defined strict friday-live-inspection-v2 projection.
-- Update the embedded Go validator to accept exact v1 and exact v2 field sets independently; keep v1 backward compatibility.
-- For v2, validate only the seven-field privacy declaration, model-import state/phase/identifier/counters, closed model/voice lifecycle states, bounded metrics, source revision and timestamps.
-- Keep local-only live capability inventory, managed-operation internals, recent turn events, raw error text, conversations, transcripts, screen content, personal files, memory and credentials out of the tunnel payload.
-- Add Go fixture and adversarial tests for valid v2, unknown model-import fields, invalid phase, inconsistent active state and privacy escalation.
+**What 1.0.981 actually did after import:**
+- `OfflineModelLibrary.importFromUri()` copied the selected GGUF, checked the GGUF header and pinned SHA-256, atomically moved it into the private vault and wrote the `.verified` marker.
+- The model screen then called `ResidentModelBootstrapWorker.enqueue(context)` after every import, regardless of model tier.
+- That worker is the resident-model bootstrap; it does not activate the on-demand reasoning tier.
+- The 1.0.981 model screen had no explicit `Load into memory` action for the imported reasoning model.
+- Therefore, a successfully imported Qwen3.5 reasoning model could remain stored but dormant, with no reasoning model activated. This is the strongest source-supported explanation for the owner's observation that copy/hash finished and then no usable model appeared. The phone's private vault contents remain unverified.
 
-**PR:** https://github.com/mhw77655-hue/Friday/pull/303. Source/test candidate is under validation; do not claim the direct bridge is fixed until the Go suite and Android build pass, a signed APK packages the matching bridge, and the phone returns a fresh accepted v2 snapshot.
+**Current main corrects the activation handoff:**
+- The model screen and backend use the same process-wide `OfflineModelLibrary.shared()` vault abstraction.
+- The model screen reconciles the vault at entry and derives installed status from the authoritative vault rather than a stale remembered list.
+- Importing a reasoning model explicitly says it is stored locally and that resident bootstrap does not load the reasoning tier.
+- An explicit `Load into memory` action requests the resident or reasoning role through the existing `ModelManager`, then independently checks `isTierAvailable()` before reporting success.
+- `NanoAwareAarch64AsmBackend` maps `friday-reasoning:latest` to the pinned Qwen3.5 reasoning catalog asset and `friday-resident:latest` to the resident asset.
+- These changes are in current main source but not yet in the installed 1.0.981 release.
 
-**Why this is the correct boundary:** the in-app Live Truth panel retains the full local inventory. Remote inspection receives the purpose-built minimal projection. We fix schema compatibility without exporting extra internal data or weakening the privacy allowlist.
+**Important correction to Section 30.39:** the recursive `vaultMutex` acquisition was found in newer current-main importer code, not in the published 1.0.981 importer. It is a real regression in the newer source and must be fixed before shipping, but it cannot be asserted as the cause of the owner's 1.0.981 import attempt. The release-specific missing reasoning activation path above is the better-supported explanation for "copied and verified, then nothing usable happened."
+
+**Acceptance remains:** final main build green; signed release generated for that exact commit; updated app installed; imported model appears in the installed catalogue; reasoning-tier load is confirmed by ModelManager and the native worker; a real offline response succeeds; restart preserves discovery and activation readiness.
+
+### 30.41 Direct-tunnel inspection v2 implementation candidate — 2026-12-03
+
+Current main already contains the hosted Friday inspection service's exact v2 schema validator and the Android toRemoteJson() projection, but the embedded Android direct tunnel still serialized the richer local toJson() object. This is a separate path and must use the same minimal remote projection.
+
+**Candidate on PR #303:**
+- FridayTunnelSnapshotStore now writes toRemoteJson() into the private direct-tunnel envelope.
+- The embedded Go bridge validator accepts exact v1 and exact v2 inner schemas; v1 remains backward compatible.
+- V2 validates the bounded model_import object, closed model/voice states, numeric host metrics, source revision, timestamps and the seven explicit privacy=false declarations.
+- V2 excludes local capability inventory, managed-operation internals, recent lifecycle events and raw error text. The full capability inventory remains available inside Friday's local inspector and separate engineering-inventory channel.
+- Go tests cover valid v2 plus invalid model phase, nested unknown field, inconsistent activity and privacy escalation.
+
+**PR #303:** https://github.com/mhw77655-hue/Friday/pull/303. CI and mergeability must be checked on the latest PR head. No device-level claim is made until a signed build with matching app/bridge source revision is installed and the direct tunnel returns a fresh v2 snapshot.
