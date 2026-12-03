@@ -1609,7 +1609,7 @@ Each subsystem must report maturity separately: specified, implemented, unit-tes
 
 Execution order: finish and validate the import fix first; then prove the selected model loads and chats on the actual phone; then connect the universal fabric to real execution and memory; then complete UPA/cognition/memory/emotion/agency/development/Fabricator/Venom; then voice and visual embodiment; finally run whole-product offline acceptance and release.
 
-- **Exact Qwen3.5 compatibility gate:** the pinned AArch64 engine documents Qwen3.5-2B GGUF Q4_K_M support, but its known chat-template fingerprint list names the Unsloth Qwen3.5-2B file. The selected HauhauCS derivative must pass the exact worker's metadata/template load test on the phone; do not bypass an unknown-template rejection. Its separate 668 MB mmproj is not imported or integrated by the current text-only model path, so vision/video remain separate work.
+- **Exact Qwen3.5 compatibility gate:** the pinned AArch64 engine documents Qwen3.5-2B GGUF Q4_K_M support, but its known chat-template fingerprint list names the Unsloth Qwen3.5-2B file. The selected HauhauCS derivative must pass the exact worker's metadata/template load test on the phone; do not bypass an unknown-template rejection. Its separate 638 MB mmproj is not imported or integrated by the current text-only model path, so vision/video remain separate work.
 
 
 ### 30.13 Production-wiring audit — distinguish implemented organs from human-level capability — 2026-12-03
