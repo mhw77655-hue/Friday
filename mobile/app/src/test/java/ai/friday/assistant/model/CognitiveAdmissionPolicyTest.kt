@@ -22,7 +22,7 @@ import org.junit.Test
 class CognitiveAdmissionPolicyTest {
 
     private fun manager(
-        backend: FakeModelBackend,
+        backend: ModelBackend,
         governor: ResourceGovernor = ResourceGovernor()
     ): ModelManager = ModelManager(
         context = null,
@@ -147,5 +147,76 @@ val outcome = policy.serveTurn(highDoubt) {
         assertTrue(outcome.degraded)
         assertEquals(ModelTier.RESIDENT, outcome.servedTier)
         assertTrue(backend.isLoaded(outcome.servedHandle!!))
+    }
+    @Test
+    fun lowDoubtWakesResidentModelForOrdinaryConversation() = runBlocking {
+        val backend = TierSelectiveBackend(emptySet())
+        val mm = manager(backend)
+        val policy = CognitiveAdmissionPolicy()
+        var reasoningWakes = 0
+        val outcome = policy.serveTurn(
+            uncertainty = UncertaintyProfile(overall = 0.1f, intentAmbiguity = 0f),
+            wakeResident = { mm.wake(OrganRole.RESIDENT, task = "ordinary-turn", modelId = "resident-model") },
+            wakeReasoning = {
+                reasoningWakes++
+                mm.wake(OrganRole.REASONING, task = "unexpected-reasoning", modelId = "reasoning-model")
+            },
+            isAvailable = { mm.isTierAvailable(it.servedTier) }
+        )
+        assertEquals(CognitiveAdmissionDecision.RESIDENT, outcome.decision)
+        assertEquals(ModelTier.RESIDENT, outcome.servedTier)
+        assertFalse(outcome.degraded)
+        assertTrue(mm.isTierAvailable(ModelTier.RESIDENT))
+        assertTrue(backend.isLoaded(outcome.servedHandle!!))
+        assertEquals(0, reasoningWakes)
+    }
+
+    @Test
+    fun reasoningOnlyInstallationServesOrdinaryTurnsWhenResidentIsAbsent() = runBlocking {
+        val backend = TierSelectiveBackend(setOf("resident-model"))
+        val mm = manager(backend)
+        val outcome = CognitiveAdmissionPolicy().serveTurn(
+            uncertainty = UncertaintyProfile(overall = 0.1f, intentAmbiguity = 0f),
+            wakeResident = { mm.wake(OrganRole.RESIDENT, task = "resident-missing", modelId = "resident-model") },
+            wakeReasoning = { mm.wake(OrganRole.REASONING, task = "reasoning-fallback", modelId = "reasoning-model") },
+            isAvailable = { mm.isTierAvailable(it.servedTier) }
+        )
+        assertEquals(CognitiveAdmissionDecision.RESIDENT, outcome.decision)
+        assertEquals(ModelTier.ON_DEMAND_REASONING, outcome.servedTier)
+        assertFalse("escalating to a more capable available tier is not degradation", outcome.degraded)
+        assertTrue(mm.isTierAvailable(ModelTier.ON_DEMAND_REASONING))
+        assertEquals("reasoning-model", outcome.servedHandle?.modelId)
+    }
+
+    @Test
+    fun unavailableReasoningModelFallsBackToAvailableResidentModel() = runBlocking {
+        val backend = TierSelectiveBackend(setOf("reasoning-model"))
+        val mm = manager(backend)
+        val outcome = CognitiveAdmissionPolicy().serveTurn(
+            uncertainty = UncertaintyProfile(overall = 0.9f, unknowns = listOf("unknown")),
+            wakeResident = { mm.wake(OrganRole.RESIDENT, task = "resident-fallback", modelId = "resident-model") },
+            wakeReasoning = { mm.wake(OrganRole.REASONING, task = "reasoning-unavailable", modelId = "reasoning-model") },
+            isAvailable = { mm.isTierAvailable(it.servedTier) }
+        )
+        assertEquals(CognitiveAdmissionDecision.REASONING, outcome.decision)
+        assertEquals(ModelTier.RESIDENT, outcome.servedTier)
+        assertTrue(outcome.degraded)
+        assertTrue(mm.isTierAvailable(ModelTier.RESIDENT))
+        assertEquals("resident-model", outcome.servedHandle?.modelId)
+    }
+
+    private class TierSelectiveBackend(private val unavailableModelIds: Set<String>) : ModelBackend {
+        private val nextId = java.util.concurrent.atomic.AtomicLong(0)
+        private val loaded = java.util.concurrent.ConcurrentHashMap<ModelHandle, Unit>()
+        override suspend fun loadModel(config: ModelBackendConfig): ModelHandle =
+            ModelHandle(nextId.incrementAndGet(), config.modelId).also { loaded[it] = Unit }
+        override suspend fun generate(handle: ModelHandle, prompt: String): String {
+            check(isAvailable(handle)) { "Model is unavailable." }
+            return "local:" + handle.modelId + ":" + prompt
+        }
+        override suspend fun unloadModel(handle: ModelHandle) { loaded.remove(handle) }
+        override fun isLoaded(handle: ModelHandle): Boolean = loaded.containsKey(handle)
+        override fun isAvailable(handle: ModelHandle): Boolean =
+            isLoaded(handle) && handle.modelId !in unavailableModelIds
     }
 }
