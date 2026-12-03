@@ -117,12 +117,12 @@ class UniversalGgufImporter(context: Context) {
             }
             val sha = digest.digest().joinToString("") { "%02x".format(it) }
             mutableState.value = UniversalImportState(phase = "REGISTERING", copiedBytes = copied)
-            check(partial.renameTo(target)) { "Friday could not atomically register the imported GGUF in its private vault." }
+            AtomicModelFilePromoter.replace(partial, target)
             val imported = ImportedGguf(
                 id = id,
                 fileName = target.name,
                 architecture = inspection.architecture,
-                displayName = displayName?.takeIf(String::isNotBlank)
+                displayName = displayName?.takeIf { it.isNotBlank() }
                     ?: inspection.name?.takeIf(String::isNotBlank)
                     ?: inspection.architecture,
                 sha256 = sha,
@@ -151,7 +151,7 @@ class UniversalGgufImporter(context: Context) {
                     output.write(array.toString().toByteArray(Charsets.UTF_8))
                     output.fd.sync()
                 }
-                check(tempIndex.renameTo(index) || (tempIndex.copyTo(index, overwrite = true).exists() && tempIndex.delete())) {
+                check(runCatching { AtomicModelFilePromoter.replace(tempIndex, index) }.isSuccess) {
                     "Friday imported the model but could not persist its model registry."
                 }
             }
