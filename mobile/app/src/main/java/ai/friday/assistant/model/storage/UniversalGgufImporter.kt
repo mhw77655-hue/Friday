@@ -11,6 +11,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
@@ -125,7 +126,11 @@ class UniversalGgufImporter(context: Context) {
                 "Only a local Android document can be imported."
             }
             mutableState.value = UniversalImportState(phase = "OPENING_SOURCE")
-            val source = withTimeout(45_000L) { openSourceStream(uri) }
+            val source = try {
+                withTimeout(45_000L) { openSourceStream(uri) }
+            } catch (timeout: TimeoutCancellationException) {
+                throw IOException("Android did not open the selected GGUF document within 45 seconds.", timeout)
+            }
             mutableState.value = UniversalImportState(phase = "COPYING")
             var copied = 0L
             source.use { input ->
