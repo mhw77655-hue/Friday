@@ -75,6 +75,10 @@ internal object FridayTunnelTaskBridge {
         pending: File,
         statuses: File
     ) {
+        // Reclaim expired approval-only proposals before applying the active
+        // inbox capacity gate. Do not rely solely on the periodic status loop:
+        // imports can arrive immediately after process restart or bridge wake.
+        expireExpiredExternalProposals(inbox)
         pending.listFiles().orEmpty()
             .asSequence()
             .filter { it.name.endsWith(".json") }
@@ -166,16 +170,29 @@ internal object FridayTunnelTaskBridge {
             }
     }
 
+    private suspend fun expireExpiredExternalProposals(
+        inbox: LocalTaskInbox,
+        now: Long = System.currentTimeMillis()
+    ) {
+        inbox.listTasks().asSequence()
+            .filter {
+                it.source == "chatgpt-cloud" &&
+                    it.capability == "review_external_agent_proposal" &&
+                    it.status == InboxTaskStatus.WAITING_APPROVAL
+            }
+            .forEach { task ->
+                val expiresAt = (task.arguments["expires_at_epoch_ms"] as? Number)?.toLong()
+                if (expiresAt != null && now >= expiresAt) {
+                    inbox.expireExternalProposal(task.id, now)
+                }
+            }
+    }
+
     private suspend fun refreshStatuses(inbox: LocalTaskInbox, statuses: File) {
         inbox.quarantineExternalProposals()
+        expireExpiredExternalProposals(inbox)
         val external = inbox.listTasks().filter {
             it.source == "chatgpt-cloud" && it.capability == "review_external_agent_proposal"
-        }
-        external.filter { it.status == InboxTaskStatus.WAITING_APPROVAL }.forEach { task ->
-            val expiresAt = (task.arguments["expires_at_epoch_ms"] as? Number)?.toLong()
-            if (expiresAt != null && System.currentTimeMillis() >= expiresAt) {
-                inbox.expireExternalProposal(task.id)
-            }
         }
         val current = external.mapNotNull { inbox.getTask(it.id) }
         val active = current.filter {
