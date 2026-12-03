@@ -2402,3 +2402,16 @@ A further source audit found that thread interruption alone is not a sufficient 
 - The test/build result for this follow-up commit must be recorded separately from PR #300's already-green validation.
 
 **Current status:** source fix and regression test committed to main; final main CI is running. The phone remains on 1.0.981 / source revision `d57e288d47d6f7b6dea066a4073ecfde817775cf`, with zero installed GGUF models and unavailable runtime. No device-side success is claimed.
+
+### 30.34 Explicit local model activation added to Model Manager — 2026-12-03
+
+Importing a model and loading it into inference memory are separate operations. The model screen now exposes that distinction directly:
+
+- After a model is verified in the private vault, the user can explicitly request **Load into memory** for that exact local asset.
+- The action routes through the existing single `ModelManager.request` path and the corresponding resident/reasoning organ role; it does not create a second inference loader.
+- The UI reports success only when `ModelManager.isTierAvailable` independently confirms that the requested tier is actually usable. A returned lifecycle handle alone is not accepted as proof.
+- If Nano defers the model or the native worker cannot load it, the screen reports that the model is not confirmed available and directs diagnosis to Live Truth. It does not label an imported file as a loaded model.
+- Resident bootstrap remains automatic after importing the resident asset; the explicit action is also available for manual retry. The reasoning tier can now be explicitly activated after its import instead of remaining a stored-only file.
+
+**Verification boundary:** this is source implementation, not physical-device proof. The phone still reports zero installed GGUF models and an unavailable runtime. The final build must pass before a signed APK is published; actual resident/reasoning load and offline generation must then be tested on the handset.
+
