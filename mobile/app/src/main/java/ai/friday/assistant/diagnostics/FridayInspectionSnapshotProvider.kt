@@ -128,6 +128,8 @@ object FridayInspectionSnapshotProvider {
             modelImportExpectedBytes = modelImport.expectedBytes.takeIf { it > 0L },
             modelImportActive = modelImport.isActive,
             modelImportErrorPresent = modelImport.error != null,
+            modelImportErrorCode = modelImport.errorCode,
+            modelImportFailurePhase = modelImport.failurePhase,
             modelBootstrapState = modelBootstrapState,
             availableMemoryBytes = host.availableRamBytes,
             availableStorageBytes = host.appStorageAvailableBytes,
