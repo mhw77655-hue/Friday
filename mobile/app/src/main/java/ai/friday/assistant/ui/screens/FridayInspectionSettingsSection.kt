@@ -23,7 +23,11 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ai.friday.assistant.model.storage.OfflineModelLibrary
+import ai.friday.assistant.BuildConfig
 import ai.friday.assistant.diagnostics.FridayInspectionRelayRuntime
+import ai.friday.assistant.diagnostics.LiveCapabilityInventory
 import ai.friday.assistant.ui.theme.FridayColors
 import ai.friday.assistant.ui.theme.FridayType
 import kotlinx.coroutines.launch
@@ -37,6 +41,8 @@ internal fun FridayInspectionSettingsSection(context: Context) {
     var enabled by remember { mutableStateOf(FridayInspectionRelayRuntime.isEnabled(appContext)) }
     var taskIntakeEnabled by remember { mutableStateOf(FridayInspectionRelayRuntime.isTaskIntakeEnabled(appContext)) }
     var status by remember { mutableStateOf(FridayInspectionRelayRuntime.status(appContext)) }
+    var liveInventory by remember { mutableStateOf(LiveCapabilityInventory.capture(sourceRevision = BuildConfig.SOURCE_REVISION)) }
+    val modelImport by OfflineModelLibrary.shared(appContext).state.collectAsStateWithLifecycle()
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -59,6 +65,39 @@ internal fun FridayInspectionSettingsSection(context: Context) {
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("LIVE TRUTH INVENTORY", style = FridayType.Technical, color = FridayColors.CoreIdle)
+        Text(
+            "Engine: ${liveInventory.engineState} · Registry: ${if (liveInventory.registryPresent) "present" else "not observed"} · ${liveInventory.records.size} records",
+            style = FridayType.Label,
+            color = FridayColors.TextPrimary
+        )
+        Text(
+            "This is runtime object and registry evidence, not proof that user workflows succeed. Unknown provenance stays unknown; untested capabilities are never marked verified.",
+            style = FridayType.Label,
+            color = FridayColors.TextPrimary
+        )
+        Text(
+            "MODEL IMPORT · " + modelImport.phase.name + " · " +
+                (modelImport.importedBytes.coerceAtLeast(0L) / (1024L * 1024L)) + " MB" +
+                (if (modelImport.expectedBytes > 0L) " / " + (modelImport.expectedBytes / (1024L * 1024L)) + " MB" else "") +
+                (if (modelImport.error != null) " · error recorded" else ""),
+            style = FridayType.Technical,
+            color = if (modelImport.isActive) FridayColors.CoreIdle else if (modelImport.error != null) FridayColors.CoreWarning else FridayColors.TextSecondary
+        )
+        Button(
+            onClick = { liveInventory = LiveCapabilityInventory.capture(sourceRevision = BuildConfig.SOURCE_REVISION) },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Refresh live capability inventory") }
+        liveInventory.records.take(30).forEach { record ->
+            Text(
+                "${record.id} · ${record.implementation.name} · ${record.wiring.name} · ${record.runtime.name} · ${record.provenance.name} · ${record.verification.name}",
+                style = FridayType.Technical,
+                color = FridayColors.TextPrimary
+            )
+        }
+        if (liveInventory.records.size > 30) {
+            Text("${liveInventory.records.size - 30} additional records are available in the structured inspection snapshot.", style = FridayType.Label)
+        }
         Text(
             "External inspection is OFF by default. Pairing alone does not start a connection. If you explicitly turn this on, Friday opens an encrypted outbound session for at most 15 minutes. During that session the authorised inspection service can request a small technical snapshot: app version, Android version, coarse subsystem readiness, and available RAM/storage. The session then closes automatically.",
             style = FridayType.Label,

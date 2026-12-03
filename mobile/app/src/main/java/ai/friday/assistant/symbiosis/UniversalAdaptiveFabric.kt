@@ -223,26 +223,43 @@ class UniversalAdaptiveFabric {
 
         val selected = assets.filter { it.id in selectedIds }
         val deferred = assets.filter { it.id !in selectedIds }
-        val prefetched = deferred.asSequence()
+        // Prefetch is also dependency-closed: never stage an expert/object without
+        // the metadata and prerequisite assets required to consume it.
+        val prefetchCandidates = deferred.asSequence()
             .filter { it.neededSoonProbability >= 0.65 && it.reliability >= request.minReliability }
             .sortedWith(compareByDescending<AdaptiveAsset> { it.neededSoonProbability * utility(it, request.activeRegions) }
                 .thenBy { it.id })
-            .take(request.maxPrefetchItems)
-            .toList()
-            .fold(mutableListOf<AdaptiveAsset>() to 0L) { acc, asset ->
-                if (acc.second + asset.sizeBytes <= request.prefetchBudgetBytes) {
-                    acc.first.add(asset)
-                    acc.first to (acc.second + asset.sizeBytes)
-                } else acc
+        val prefetchedIds = linkedSetOf<String>()
+        var prefetchBytes = 0L
+        for (candidate in prefetchCandidates) {
+            if (prefetchedIds.size >= request.maxPrefetchItems) break
+            val closure = linkedSetOf<String>()
+            fun collectPrefetch(id: String): Boolean {
+                if (id in selectedIds || id in prefetchedIds || id in closure) return true
+                val dependency = byId[id] ?: return false
+                if (!dependency.dependencies.all(::collectPrefetch)) return false
+                closure.add(id)
+                return true
             }
+            if (!collectPrefetch(candidate.id)) continue
+            val additional = closure.filter { it !in selectedIds && it !in prefetchedIds }
+                .map { byId.getValue(it) }
+            val additionalBytes = additional.sumOf { it.sizeBytes }
+            if (prefetchedIds.size + additional.size <= request.maxPrefetchItems &&
+                prefetchBytes + additionalBytes <= request.prefetchBudgetBytes) {
+                prefetchedIds.addAll(additional.map { it.id })
+                prefetchBytes += additionalBytes
+            }
+        }
+        val prefetched = assets.filter { it.id in prefetchedIds }
 
         return AdaptiveWorkingSetPlan(
             feasible = true,
             selected = selected,
             deferred = deferred,
-            prefetched = prefetched.first,
+            prefetched = prefetched,
             residentBytes = usedBytes,
-            prefetchBytes = prefetched.second,
+            prefetchBytes = prefetchBytes,
             reason = "Selected a dependency-complete working set by relevance, reuse, locality and value; deferred nonessential assets."
         )
     }

@@ -28,9 +28,15 @@ object FridayInspectionSnapshotProvider {
         val nativeInferenceLibraryPresent = capacity?.takeIf {
             it.has("native_inference_library_present")
         }?.optBoolean("native_inference_library_present")
-        val installedGgufCount = capacity?.takeIf {
-            it.has("installed_gguf_count")
-        }?.optInt("installed_gguf_count")?.coerceAtLeast(0)
+        // Model import can finish after the boot-time host-capacity report was
+        // written. Count the current private-vault markers directly so remote
+        // inspection never reports a stale boot-time GGUF count as live truth.
+        val modelLibrary = ai.friday.assistant.model.storage.OfflineModelLibrary.shared(context.applicationContext)
+        val installedGgufCount = ai.friday.assistant.model.storage.OfflineModelCatalog.all
+            .count { asset -> modelLibrary.isInstalled(asset) }
+        // Read the same process-wide StateFlow observed by ModelScreen. This is
+        // live importer state, not a separately reconstructed or simulated status.
+        val modelImport = modelLibrary.state.value
         val modelBootstrapState = FridayInspectionSnapshot.closedModelBootstrapState(
             modelBootstrap?.optString("state")
         )
@@ -116,6 +122,12 @@ object FridayInspectionSnapshotProvider {
             modelRuntime = modelStatus,
             nativeInferenceLibraryPresent = nativeInferenceLibraryPresent,
             installedGgufCount = installedGgufCount,
+            modelImportPhase = modelImport.phase.name,
+            modelImportModelId = modelImport.modelId,
+            modelImportBytesProcessed = modelImport.importedBytes,
+            modelImportExpectedBytes = modelImport.expectedBytes.takeIf { it > 0L },
+            modelImportActive = modelImport.isActive,
+            modelImportErrorPresent = modelImport.error != null,
             modelBootstrapState = modelBootstrapState,
             availableMemoryBytes = host.availableRamBytes,
             availableStorageBytes = host.appStorageAvailableBytes,
@@ -125,7 +137,12 @@ object FridayInspectionSnapshotProvider {
             turnRouteCounts = routeCounts,
             turnOutcomeCounts = outcomeCounts,
             processExitReasonCounts = exitReasonCounts,
-            recentTurnEvents = turnEvents.takeLast(FridayInspectionSnapshot.MAX_REMOTE_TURN_EVENTS)
+            recentTurnEvents = turnEvents.takeLast(FridayInspectionSnapshot.MAX_REMOTE_TURN_EVENTS),
+            liveCapabilityInventory = LiveCapabilityInventory.capture(
+                capturedAtEpochMs = System.currentTimeMillis(),
+                sourceRevision = host.sourceRevision
+            ),
+            managedOperation = modelLibrary.operationState.value
         )
     }
 

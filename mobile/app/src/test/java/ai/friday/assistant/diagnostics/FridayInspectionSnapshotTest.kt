@@ -1,5 +1,7 @@
 package ai.friday.assistant.diagnostics
 
+import ai.friday.assistant.operations.ManagedOperationPhase
+import ai.friday.assistant.operations.ManagedOperationSnapshot
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -170,6 +172,68 @@ class FridayInspectionSnapshotTest {
     }
 
     @Test
+    fun modelImportInspectionIsLiveStateButNeverLeaksFailureTextOrUnsafeIdentifiers() {
+        val json = FridayInspectionSnapshot(
+            capturedAtEpochMs = 1L, deviceCaptureAtEpochMs = 1L,
+            sourceRevision = "a".repeat(40), appVersionName = "1.0",
+            appVersionCode = 1L, androidApi = 34, network = "ready",
+            battery = "ready", shizuku = "ready", microphonePermission = "ready",
+            speechRecognition = "ready", voiceRuntime = "ready", modelRuntime = "degraded",
+            availableMemoryBytes = 1L, availableStorageBytes = 1L,
+            eventCount = 0, failureCount = 0,
+            modelImportPhase = "VERIFYING",
+            modelImportModelId = "qwen3.5-2b-uncensored",
+            modelImportBytesProcessed = 900_000_000L,
+            modelImportExpectedBytes = 1_200_000_000L,
+            modelImportActive = true,
+            modelImportErrorPresent = false
+        ).toJson()
+        val importing = json.getJSONObject("model_import")
+        assertEquals("VERIFYING", importing.getString("phase"))
+        assertEquals("qwen3.5-2b-uncensored", importing.getString("model_id"))
+        assertEquals(900_000_000L, importing.getLong("bytes_processed"))
+        assertEquals(1_200_000_000L, importing.getLong("expected_bytes"))
+        assertTrue(importing.getBoolean("active"))
+        assertFalse(importing.getBoolean("error_present"))
+
+        val opening = FridayInspectionSnapshot(
+            capturedAtEpochMs = 1L, deviceCaptureAtEpochMs = 1L,
+            sourceRevision = "a".repeat(40), appVersionName = "1.0",
+            appVersionCode = 1L, androidApi = 34, network = "ready",
+            battery = "ready", shizuku = "ready", microphonePermission = "ready",
+            speechRecognition = "ready", voiceRuntime = "ready", modelRuntime = "degraded",
+            availableMemoryBytes = 1L, availableStorageBytes = 1L,
+            eventCount = 0, failureCount = 0,
+            modelImportPhase = "OPENING_SOURCE", modelImportActive = true
+        ).toJson().getJSONObject("model_import")
+        assertEquals("OPENING_SOURCE", opening.getString("phase"))
+        assertTrue(opening.getBoolean("active"))
+
+        val terminal = FridayInspectionSnapshot(
+            capturedAtEpochMs = 1L, deviceCaptureAtEpochMs = 1L,
+            sourceRevision = "a".repeat(40), appVersionName = "1.0",
+            appVersionCode = 1L, androidApi = 34, network = "ready",
+            battery = "ready", shizuku = "ready", microphonePermission = "ready",
+            speechRecognition = "ready", voiceRuntime = "ready", modelRuntime = "degraded",
+            availableMemoryBytes = 1L, availableStorageBytes = 1L,
+            eventCount = 0, failureCount = 0,
+            modelImportPhase = "FAILED",
+            modelImportModelId = "../../private/path",
+            modelImportBytesProcessed = -4L,
+            modelImportExpectedBytes = -1L,
+            modelImportActive = true,
+            modelImportErrorPresent = true
+        ).toJson().getJSONObject("model_import")
+        assertEquals("FAILED", terminal.getString("phase"))
+        assertEquals(JSONObject.NULL, terminal.get("model_id"))
+        assertEquals(0L, terminal.getLong("bytes_processed"))
+        assertEquals(JSONObject.NULL, terminal.get("expected_bytes"))
+        assertFalse(terminal.getBoolean("active"))
+        assertTrue(terminal.getBoolean("error_present"))
+        assertFalse(terminal.toString().contains("private"))
+    }
+
+    @Test
     fun mapsActualVoiceSupervisorStatesToClosedStatuses() {
         assertEquals("ready", FridayInspectionSnapshotProvider.voiceRuntimeStatus("BOUND", "READY"))
         assertEquals("ready", FridayInspectionSnapshotProvider.voiceRuntimeStatus("BOUND", "BUSY"))
@@ -221,6 +285,46 @@ class FridayInspectionSnapshotTest {
         assertEquals("UNKNOWN", untrusted.getString("voice_state"))
         assertFalse(untrusted.toString().contains("Bearer secret"))
         assertFalse(untrusted.toString().contains("private transcript"))
+    }
+
+
+    @Test
+    fun managedOperationIsVisibleWithoutExportingRawFailureText() {
+        val snapshot = FridayInspectionSnapshot(
+            capturedAtEpochMs = 1L,
+            deviceCaptureAtEpochMs = 1L,
+            sourceRevision = "a".repeat(40),
+            appVersionName = "1.0",
+            appVersionCode = 1L,
+            androidApi = 34,
+            network = "unknown",
+            battery = "unknown",
+            shizuku = "unknown",
+            microphonePermission = "unknown",
+            speechRecognition = "unknown",
+            voiceRuntime = "unknown",
+            modelRuntime = "starting",
+            availableMemoryBytes = 1L,
+            availableStorageBytes = 1L,
+            eventCount = 0,
+            failureCount = 0,
+            managedOperation = ManagedOperationSnapshot(
+                kind = "model.import",
+                operationId = "qwen3.5-2b",
+                phase = ManagedOperationPhase.FAILED,
+                detail = "FAILED",
+                completedUnits = 100L,
+                totalUnits = 200L,
+                errorCode = "IOException"
+            )
+        ).toJson()
+
+        val operation = snapshot.getJSONObject("managed_operation")
+        assertEquals("model.import", operation.getString("kind"))
+        assertEquals("FAILED", operation.getString("phase"))
+        assertEquals("IOException", operation.getString("error_code"))
+        assertFalse(operation.getBoolean("active"))
+        assertFalse(snapshot.toString().contains("private provider path"))
     }
 
 }

@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import ai.friday.assistant.model.storage.OfflineModelCatalog
 import ai.friday.assistant.model.storage.OfflineModelLibrary as OfflineModelVault
 import ai.friday.assistant.model.storage.ResidentModelBootstrapWorker
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -430,10 +431,11 @@ fun getModelManager(): ModelManager? {
 @Composable
 private fun OfflineModelLibrary() {
     val context = LocalContext.current
-    val library = remember(context) { OfflineModelVault(context) }
+    val library = remember(context) { OfflineModelVault.shared(context) }
     val importState by library.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var importError by remember { mutableStateOf<String?>(null) }
+    var bootstrapNotice by remember { mutableStateOf<String?>(null) }
     var importJob by remember { mutableStateOf<Job?>(null) }
     var pendingAsset by remember { mutableStateOf<ai.friday.assistant.model.storage.OfflineModelAsset?>(null) }
 
@@ -445,10 +447,19 @@ private fun OfflineModelLibrary() {
         pendingAsset = null
         if (uri != null && asset != null) {
             importError = null
+            bootstrapNotice = null
             importJob = scope.launch {
                 try {
                     library.importFromUri(uri, asset)
-                    ResidentModelBootstrapWorker.enqueue(context)
+                    if (asset.resident) {
+                        runCatching { ResidentModelBootstrapWorker.enqueue(context) }
+                            .onSuccess { bootstrapNotice = "Import and SHA-256 verification finished. Friday's resident-model load has been queued separately." }
+                            .onFailure { bootstrapNotice = "The model was imported and verified, but automatic loading could not be queued: ${it.message ?: it.javaClass.simpleName}" }
+                    } else {
+                        bootstrapNotice = "Import and SHA-256 verification finished. This reasoning model is stored locally; the resident-model bootstrap does not load the reasoning tier."
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (error: Exception) {
                     importError = error.message ?: "Local model import failed."
                 } finally {
@@ -524,7 +535,7 @@ private fun OfflineModelLibrary() {
                         "Minimum file size: ${asset.expectedMinimumBytes / (1024L * 1024L)} MB",
                         style = FridayType.Technical.copy(fontSize = 10.sp, color = FridayColors.TextSecondary)
                     )
-                    val active = importState.modelId == asset.id && !importState.complete
+                    val active = importState.modelId == asset.id && importState.isActive
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -533,11 +544,19 @@ private fun OfflineModelLibrary() {
                         when {
                             installed -> Text("Installed", color = FridayColors.CoreSuccess, style = FridayType.Technical)
                             active -> {
+                                val phaseLabel = when (importState.phase) {
+                                    ai.friday.assistant.model.storage.OfflineModelInstallPhase.OPENING_SOURCE -> "Opening selected document"
+                                    ai.friday.assistant.model.storage.OfflineModelInstallPhase.COPYING -> "Copying"
+                                    ai.friday.assistant.model.storage.OfflineModelInstallPhase.VERIFYING -> "Verifying SHA-256"
+                                    ai.friday.assistant.model.storage.OfflineModelInstallPhase.PROMOTING -> "Installing"
+                                    else -> "Working"
+                                }
                                 Text(
-                                    importState.fraction?.let { "${(it * 100).toInt()}%" } ?: "Importing",
+                                    importState.fraction?.let { "$phaseLabel · ${(it * 100).toInt()}%" } ?: phaseLabel,
                                     style = FridayType.Technical
                                 )
                                 Spacer(Modifier.weight(1f))
+                                TextButton(onClick = { importJob?.cancel() }) { Text("Cancel") }
                                 CircularProgressIndicator(modifier = Modifier.size(20.dp))
                             }
                             else -> {
@@ -556,19 +575,37 @@ private fun OfflineModelLibrary() {
                             }
                         }
                     }
-                    if (active && importState.fraction != null) {
-                        LinearProgressIndicator(
-                            progress = { importState.fraction ?: 0f },
-                            modifier = Modifier.fillMaxWidth()
+                    if (active) {
+                        if (importState.fraction != null) {
+                            LinearProgressIndicator(
+                                progress = { importState.fraction ?: 0f },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        Text(
+                            if (importState.phase == ai.friday.assistant.model.storage.OfflineModelInstallPhase.OPENING_SOURCE) {
+                                "Waiting for Android to open the selected document; no model bytes copied yet."
+                            } else {
+                                "${importState.importedBytes / (1024L * 1024L)} MB" +
+                                    if (importState.expectedBytes > 0) " / ${importState.expectedBytes / (1024L * 1024L)} MB" else " copied/verified"
+                            },
+                            style = FridayType.Technical.copy(fontSize = 10.sp, color = FridayColors.TextSecondary)
                         )
                     }
                 }
             }
-            importError?.let {
+            importError?.takeIf { importState.error == null }?.let {
                 Text(it, color = FridayColors.CoreWarning, style = FridayType.Technical)
             }
-            importState.error?.let {
-                Text(it, color = FridayColors.CoreWarning, style = FridayType.Technical)
+            if (importState.phase == ai.friday.assistant.model.storage.OfflineModelInstallPhase.FAILED ||
+                importState.phase == ai.friday.assistant.model.storage.OfflineModelInstallPhase.CANCELLED
+            ) {
+                importState.error?.let {
+                    Text(it, color = FridayColors.CoreWarning, style = FridayType.Technical)
+                }
+            }
+            bootstrapNotice?.let {
+                Text(it, color = FridayColors.TextSecondary, style = FridayType.Technical)
             }
         }
     }
