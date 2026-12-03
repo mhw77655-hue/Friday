@@ -186,6 +186,8 @@ class OfflineModelLibraryInstrumentedTest {
             // evidence in the terminal state instead of resetting it to zero.
             assertEquals(bytes.size.toLong(), library.state.value.importedBytes)
             assertEquals(bytes.size.toLong(), library.state.value.expectedBytes)
+            assertEquals("SHA256_MISMATCH", library.state.value.errorCode)
+            assertEquals("VERIFYING", library.state.value.failurePhase)
             assertFalse(library.installedFile(asset).exists())
             assertFalse(File(context.filesDir, "models/${asset.filename}.importing").exists())
         } finally {
