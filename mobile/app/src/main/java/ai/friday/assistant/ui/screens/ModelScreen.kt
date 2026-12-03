@@ -594,7 +594,7 @@ private fun OfflineModelLibrary() {
                     }
                 }
             }
-            importError?.let {
+            importError?.takeIf { importState.error == null }?.let {
                 Text(it, color = FridayColors.CoreWarning, style = FridayType.Technical)
             }
             if (importState.phase == ai.friday.assistant.model.storage.OfflineModelInstallPhase.FAILED ||
