@@ -2102,3 +2102,25 @@ This supersedes the earlier Section 30.17/30.18 storage and RAM snapshot as the 
 6. Keep all four release deliverables in one signed update; do not merge/release before acceptance evidence.
 
 **Continuation anchor:** the in-app inspector now observes the actual same-process importer StateFlow, with only safe metadata exported. Exact-head validation and physical-device proof are outstanding.
+
+
+### 30.26 Remove provider metadata blocking from model import — 2026-12-03
+
+**Root-cause candidate found by source inspection**
+- The importer set phase COPYING and then synchronously queried `OpenableColumns.SIZE` through `ContentResolver.query` before it opened or copied any model bytes.
+- A document provider may perform remote/cloud work or block during metadata lookup. In that case Friday displayed an indefinite active spinner at 0 MB even though the copy loop had never started. This is a concrete, reproducible design flaw in the import sequence; the owner's exact historical stall still needs physical-device reproduction before calling it the proven cause.
+- Removed the pre-copy document-size query entirely. Storage admission uses the pinned catalog minimum plus a safety reserve; the existing periodic free-space check continues during streaming, and the final copied size is still checked against the pinned minimum.
+- Added a distinct `OPENING_SOURCE` phase, then transitions to `COPYING` only after Android returns an input stream. The UI now says explicitly when Android is still opening the selected document rather than presenting that state as byte copying.
+- Added `Friday.ModelImport.OpenSource` async trace span, alongside copy/hash/promote spans.
+- Source opening and individual reads now use coroutine `runInterruptible`, so cancellation interrupts the blocking worker thread where the provider/stream implementation honors interruption.
+- Added OPENING_SOURCE to active-state and privacy-bounded inspector allowlists; tests cover the phase in the model-state and snapshot projection.
+- No remote model download was introduced. Model selection remains owner-controlled and local-only; pinned SHA-256 verification and atomic promotion remain mandatory.
+
+**Validation and remaining proof**
+- Earlier exact-head workflow 47045291330 passed all 13 jobs, including debug APK, Android instrumentation, source audit and six JVM shards. That run predates Section 30.26 code.
+- Latest source-fix head: `95bc530481760ddd50d4e28365de88a21515acfa`; exact-head workflow 47049337723 was observed in progress. Newer commits require their own exact-head CI.
+- The device still runs 1.0.952, has zero installed GGUFs and an unavailable model runtime. No physical import has tested this fix yet.
+- `runInterruptible` requests thread interruption on cancellation; not every third-party ContentProvider is guaranteed to honor interruption. If the selected provider still blocks, use the new OPENING_SOURCE phase and Perfetto span to isolate it, then add a CancellationSignal-backed descriptor adapter if required.
+- Next: pass exact-head CI, install candidate using same-signature update, reproduce the same local document provider, capture OpenSource/Copy/Verify/Promote spans, and prove terminal state. Continue import→load→first-token tracing and universal execution adapters.
+
+**Continuation anchor:** a concrete pre-copy metadata-query stall path has been removed; source-open is now separately observable and interruptible. This is a strong targeted fix, not yet a proven handset fix. Do not merge or release before exact-head validation and physical-device evidence.
