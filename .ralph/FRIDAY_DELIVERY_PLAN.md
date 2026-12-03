@@ -2573,3 +2573,31 @@ PR #304 is merged to main as `31b80ca3408ba5660ca1e4d8e63945d626c3c055`.
 **Still not proven:** a signed production release for this merged main commit, installation on the owner's physical handset, a fresh direct-tunnel v2 snapshot from that handset, hosted Live Inspection connectivity, model load into the actual Android inference worker, and successful offline conversation. The phone bridge currently reports old source revision `bf79cff209f43b7586775c59bb44ebbeb2da4dba`; hosted Live Inspection reports `connected=false`. The generic snapshot endpoint still rejects a field outside its privacy allowlist, so this is not a valid fresh snapshot.
 
 **Next acceptance gates:** build and verify the release variant from the merged main commit; verify signing identity and APK hash; install/update the package on the physical phone; reconcile the packaged bridge revision; obtain a fresh v2 snapshot through the correct direct-tunnel transport; then test model discoverability, explicit reasoning-tier load, native worker process health, actual offline response and restart persistence. No production-release or physical-device acceptance claim until those gates pass.
+
+
+### 30.43 Offline model turn-routing repair merged — 2026-12-03
+
+**PR #305:** https://github.com/mhw77655-hue/Friday/pull/305 — merged by squash as `bc22699acdb13b31b3367f6e5afce5558ec7cb76`.
+
+The repair changes the direct-reply serving path so ordinary turns are admitted to the resident model, high-uncertainty turns can be admitted to the distinct reasoning model, and resource-pressure degradation falls back to resident. The regression test records model IDs and prompts at the backend boundary to prove which configured model served each test turn.
+
+A first validation exposed a test synchronization defect: the test observed a stale `StateFlow` reply from the previous turn and treated it as the reasoning turn's answer. The test was corrected to wait for a new reply distinct from the previous resident response. This was a test bug; it was not evidence of an inference-engine failure.
+
+**Final PR-head validation:**
+- PR workflow run `47149492228`: success.
+- All six JVM test shards: success.
+- Android debug APK build: success.
+- Disposable Android phone-twin instrumentation: success.
+- Whole-repository source inventory and Kotlin vision audit: success.
+- Aggregate JVM test evidence: success.
+- Verified debug APK artifact promotion: success.
+- A separate manual workflow-dispatch validation, run `47149669525`, also completed successfully.
+
+**Merge and release truth:**
+- Merge commit: `bc22699acdb13b31b3367f6e5afce5558ec7cb76`.
+- The next main-branch validation is run `47152521380`; it was in progress when this checkpoint was written.
+- The latest GitHub release endpoint reports `friday-v1.0.1034`, targeting the pre-merge base commit `fb7862f848cb2cf29337e512e767ae54694dfd1a`. Therefore 1.0.1034 does **not** contain PR #305. A signed release must be built and verified from the new merged main commit before asking the owner to update.
+
+**Not proven by CI:** the fake-backend routing tests and disposable Android device do not establish that the owner's physical phone has the selected GGUF installed, that the native AArch64 worker has loaded it, or that a real offline response works. The connected bridge still reports old source revision `bf79cff209f43b7586775c59bb44ebbeb2da4dba`; hosted Live Inspection is disconnected, and the generic snapshot endpoint still rejects a field outside its privacy allowlist.
+
+**Next gates:** finish main validation; build the signed release variant for the exact merged commit; verify signing certificate and APK SHA-256; install that build on the physical handset; repair/verify the inspection transport and obtain a fresh privacy-bounded v2 snapshot; verify GGUF discovery, explicit reasoning-tier activation, AArch64 worker health, real offline generation and restart persistence. Do not mark the model fix or major upgrade complete before those physical-device gates pass.
