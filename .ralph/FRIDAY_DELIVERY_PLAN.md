@@ -224,6 +224,36 @@ Measure end-to-end task quality, time to first useful action, verified completio
 
 The Neural Cell Fabric, Elastic MoE, expert paging, Laya, Jev and other candidate methods are research donors/experiments—not required permanent modules. Laya is a typed decision capability candidate, not ASR or TTS. Compare each candidate against baselines and remove it if it adds complexity without measured benefit.
 
+### 5.1 Universal adaptive methods — principles travel across Friday; implementations are selected by context
+
+The owner's explicit requirement is that every useful method supplied to Friday must be generalized into a **Friday-wide capability or reusable principle**, not left as a one-off optimization for the model, memory subsystem or phone. This applies across cognition, memory, perception, emotion/social understanding, planning, agency, voice, vision, tools, Builder, engineering, runtime execution, host adaptation, recovery and future embodiments.
+
+Friday must maintain a model- and subsystem-agnostic **Adaptive Methods Fabric** coordinated by NAE. It is not one monolithic algorithm and it must not force every subsystem through the same execution path. It is a shared way to discover, describe, compose, adapt and evaluate methods, with domain-specific adapters that preserve each subsystem's semantics and correctness.
+
+For every donated method (including GTA-style streaming/culling, caching, prefetching, resource pooling, speculative work, compression, scheduling, fault isolation, redundancy, graceful degradation and recovery), extract:
+- **Underlying principle:** what advantage creates the benefit, independent of the original domain.
+- **Applicability contract:** required structure/signals, preconditions, invariants, workload and host constraints; explicitly identify when the method does not apply.
+- **Target mappings:** candidate uses across Friday's relevant subsystems, not just the subsystem where it was first noticed.
+- **Adaptation policy:** how parameters and resource budgets change with observed demand, quality, confidence, available resources and risk.
+- **Cost/disadvantage profile:** latency, memory, energy, accuracy, complexity, privacy, contention, maintenance and failure modes.
+- **Fallback and reversibility:** a safe baseline route, bounded activation, checkpointing and rollback.
+- **Evidence contract:** measurable quality and resource outcomes, counterfactual baseline, regression tests and provenance.
+
+Examples of principled generalization:
+- GTA-style visibility/utility culling becomes **relevance- and demand-aware activation**: defer or omit work that cannot affect the current outcome, while preserving dependencies and the ability to restore it. Apply carefully to background cognition, inactive models, cached representations, perception pipelines, tools, memory retrieval and UI/embodiment assets—not by blindly deleting context or memories.
+- Streaming and paging become **tiered residency and just-in-time availability** for model weights, expert blocks, memory representations, sensory assets, skills and other large resources. Dense models use layer/block or weight/activation/KV strategies supported by their architecture; MoE models may additionally exploit sparse expert routing. Never pretend expert paging applies to a dense model that has no experts.
+- Predictive prefetch becomes **anticipatory preparation** for likely next-needed data, skills, tools, memories or model components, with confidence thresholds, bandwidth/resource budgets and cancellation when predictions are wrong.
+- Cache design becomes **multi-level, semantic-aware reuse** with explicit freshness, invalidation, privacy and correctness rules; conversational memories are not interchangeable with disposable compute caches.
+- Adaptive scheduling becomes **global resource negotiation** across CPU/GPU/NPU, RAM/storage, battery/thermal headroom, attention/time budgets, background work and external hosts, while respecting priority, deadlines, fairness and the protected continuity floor.
+- Compression/quantization becomes **representation-specific efficiency**: model weights, activations, KV state, memories, sensory features and logs each need suitable methods and quality checks; one compression scheme must not be applied universally.
+- Fault isolation and recovery become **failure-domain-aware resilience** across cognitive branches, providers, workers, data stores and hosts, without allowing the recovery mechanism to share every failure mode with the component it protects.
+
+The Adaptive Methods Fabric must support both dense and sparse/MoE models, recurrent/state-space or hybrid models, non-neural algorithms, and future unknown cognitive substrates. It must inspect architecture and runtime capabilities before selecting an optimization. A technique is never universal merely because its name is reused: its **principle may generalize, while its implementation and applicability remain conditional**.
+
+NAE should expose common resource/outcome contracts and compose domain adapters, rather than impose one central bottleneck or fixed brain map. Every subsystem may request resources, publish measured affordances and outcomes, propose a better method, and locally degrade safely. Shared arbitration prevents resource contention, but no scheduler may silently override semantic correctness, protected identity, owner authority or the requested outcome.
+
+Acceptance: demonstrate the same generalized method principle in at least two materially different Friday domains, with domain-appropriate implementations; show that a non-applicable technique is rejected rather than forced; compare quality, latency, memory, energy, reliability and complexity against a baseline; prove safe fallback/rollback; and retain reusable, provenance-bearing learning. For the inference branch, separately validate dense-model working-set/layer/KV techniques and MoE expert-specific paging/prefetch where an MoE model is actually used.
+
 ---
 
 ## 6. The delivery objectives — one programme, parallel branches
