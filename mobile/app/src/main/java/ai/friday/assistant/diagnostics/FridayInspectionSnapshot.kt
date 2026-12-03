@@ -1,5 +1,6 @@
 package ai.friday.assistant.diagnostics
 
+import ai.friday.assistant.operations.ManagedOperationSnapshot
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -49,7 +50,8 @@ data class FridayInspectionSnapshot(
     val voiceState: String = "UNKNOWN",
     val voiceRestartCount: Int = 0,
     val voicePingLatencyMs: Long? = null,
-    val liveCapabilityInventory: LiveCapabilityInventory? = null
+    val liveCapabilityInventory: LiveCapabilityInventory? = null,
+    val managedOperation: ManagedOperationSnapshot? = null
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("schema", SCHEMA)
@@ -81,6 +83,17 @@ data class FridayInspectionSnapshot(
         .put("voice_restart_count", voiceRestartCount.coerceAtLeast(0))
         .put("voice_ping_latency_ms", voicePingLatencyMs?.coerceAtLeast(0L) ?: JSONObject.NULL)
         .put("live_capability_inventory", liveCapabilityInventory?.toJson() ?: JSONObject.NULL)
+        .put("managed_operation", managedOperation?.let { operation ->
+            JSONObject()
+                .put("kind", operation.kind?.takeIf { it.matches(Regex("[a-z][a-z0-9._-]{1,63}")) } ?: JSONObject.NULL)
+                .put("operation_id", operation.operationId?.takeIf { it.matches(Regex("[A-Za-z0-9._:-]{1,96}")) } ?: JSONObject.NULL)
+                .put("phase", operation.phase.name)
+                .put("detail", operation.detail?.takeIf { it.matches(Regex("[A-Z][A-Z0-9_]{0,47}")) } ?: JSONObject.NULL)
+                .put("completed_units", operation.completedUnits.coerceAtLeast(0L))
+                .put("total_units", operation.totalUnits?.takeIf { it >= operation.completedUnits } ?: JSONObject.NULL)
+                .put("error_code", operation.errorCode?.takeIf { it.matches(Regex("[A-Za-z0-9_]{1,64}")) } ?: JSONObject.NULL)
+                .put("active", operation.isActive)
+        } ?: JSONObject.NULL)
         .put("available_memory_bytes", availableMemoryBytes)
         .put("available_storage_bytes", availableStorageBytes)
         .put("event_count", eventCount)
