@@ -1928,3 +1928,43 @@ This supersedes the earlier Section 30.17/30.18 storage and RAM snapshot as the 
 6. Keep the model importer fix, universal adaptive fabric, Live Truth Engine and targeted repair in the same signed update.
 
 **Status:** first runtime inventory slice IMPLEMENTED IN BRANCH / CI PENDING; full Live Truth Engine NOT COMPLETE; physical model import and inference NOT VERIFIED.
+
+
+### 30.21 Continuation checkpoint — current PR, CI and live handset state — 2026-12-03 06:14 +02:00
+
+**Current continuation anchor:** resume from PR #300 head `ea2a6076f427454476faaa31e94865368811f091` on branch `universal-adaptive-model-import-fix`. PR #300 is OPEN, DRAFT, not merged. Do not infer release status from a populated merge_commit_sha field; the PR's explicit `merged=false` and `state=open` are authoritative.
+
+#### Current validation
+- Exact-head workflow run: [47033375550](https://github.com/mhw77655-hue/Friday/actions/runs/47033375550), workflow run #5126, event pull_request, status IN_PROGRESS at this checkpoint.
+- Completed within that run: AArch64 worker build steps in both the disposable Android instrumentation and debug APK jobs.
+- Still running at capture: disposable Android phone-twin instrumentation build, whole-repository Kotlin/source inventory audit, debug APK build, and JVM test shards 0-5. No final conclusion is available yet. Do not report this run as green.
+- The previous process-exit test correction was incorporated before this run; its final acceptance is pending this exact-head run.
+- PR changed-file inventory includes the model importer, model UI, import instrumentation tests, LiveCapabilityInventory, inspection snapshot/provider/settings UI, inventory unit tests, model failure analysis and both delivery-plan copies.
+
+#### Current implementation truth
+- Model import repair is present in PR #300: explicit COPY/VERIFY/PROMOTE/terminal states, actual source-size-aware copy progress, separate cancellable digest progress, pinned SHA/GGUF checks, storage reserve, partial-file cleanup, atomic promotion, failure no longer displayed as an active spinner, resident-only bootstrap, and live private-vault model count. This remains branch code; physical import/load/inference has not been verified.
+- Live Truth Engine first slice is present in PR #300: reads actual FridayEngine references and CapabilityFabric registry, checks declared dependencies, records separate implementation/wiring/runtime/provenance/verification/offline axes, projects bounded JSON, and exposes a local refreshable settings panel. It proves object/registry presence and dependency completeness only; it does not yet prove end-to-end workflow success.
+- Universal Adaptive Fabric policy foundation is already on main, but real storage/accelerator adapters, architecture-specific execution adapters, predictive streaming integrated with inference, cross-workload benchmarks and device proof remain incomplete.
+- Evidence-led repair remains the strategy. No blanket application rebuild is reintroduced. Preserve verified working code and user data.
+
+#### Fresh handset evidence captured at this checkpoint
+- Android-hosted Friday bridge: READY; packaged source revision `878cb17c88ba2c8d6b46064211694045cfbd4980`.
+- Fresh direct handset snapshot: Friday 1.0.952 / version code 1952, Android API 34; device source revision `878cb17c88ba2c8d6b46064211694045cfbd4980`, not PR #300.
+- Available RAM: 2,450,862,080 bytes (about 2.28 GiB). Available app storage: 20,940,611,584 bytes (about 19.49 GiB).
+- Installed GGUF count: 0; model runtime UNAVAILABLE; model bootstrap UNKNOWN; native inference library present.
+- Voice host BOUND, voice state/runtime READY, ping 1 ms, restart count 0.
+- Schema self-test PASS; runtime self-test NOT_RUN. Event journal count 0 and no recent turn lifecycle events in this bounded snapshot.
+- Historical diagnostic counters remain 110 failures, including 31 crashes, 38 low-memory exits and 3 native crashes. These are historical records, not current active failures.
+- Separate enrolled Live Inspection service reported `connected=false, enrolled=true, revoked=false` while the Android-hosted bridge remained READY and returned a fresh direct snapshot. These are distinct transports; do not conflate their connection states. The direct bridge is available for its bounded allowlisted inspection, but the separate enrolled live-inspection channel is currently disconnected.
+
+#### Immediate next actions
+1. Re-query exact-head run #47033375550 and inspect every failed job/log if it concludes with failure; otherwise wait for its actual conclusion. Do not make another speculative test correction.
+2. Once CI passes, inspect the actual runtime inventory output on a build installed on the phone; verify the inventory's source revision matches the installed APK.
+3. Implement provenance attestation from build/DI evidence; never classify MOCK/FAKE/DEMO from class names or absence alone.
+4. Add correlated UI → UPA → service → persistence/native workflow spans and independent postcondition evidence.
+5. Add safe, reversible synthetic journeys for model import/load, memory write/read/restart, voice and offline dependency checks.
+6. Use those results for targeted repairs; continue universal adaptive fabric's real execution adapters and benchmark against baseline.
+7. Prove the exact pinned Qwen3.5 GGUF import, checksum, worker compatibility, load, first token, multi-turn conversation, offline use and restart on the physical ARM64 phone.
+8. Keep model repair, universal mechanisms, Live Truth Engine and evidence-led repairs in the same integrated signed release candidate. No merge/release until exact-head CI and physical-device acceptance gates pass.
+
+**Owner continuation rule:** On the next “Continue the end-of-year plan”, read the latest PR head, its latest workflow and job logs, the canonical plan on main, and fresh handset evidence first. Continue implementation rather than rewriting the plan. Mark unobserved behaviour UNKNOWN/NOT_TESTED; never promote declaration, initialization or object presence into proof of working functionality.
