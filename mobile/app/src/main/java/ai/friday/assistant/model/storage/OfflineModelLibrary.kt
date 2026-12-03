@@ -349,16 +349,27 @@ class OfflineModelLibrary(context: Context) {
             target
         } catch (cancelled: CancellationException) {
             partial.delete()
+            // Preserve the last observed phase counters. Resetting them to zero
+            // made a failure after a multi-gigabyte copy look like a pre-copy failure.
+            val lastState = mutableState.value
             mutableState.value = OfflineModelInstallState(
                 modelId = asset.id,
+                importedBytes = lastState.importedBytes,
+                expectedBytes = lastState.expectedBytes,
                 error = "Import cancelled. The incomplete file was discarded; the previous installed model was left untouched.",
                 phase = OfflineModelInstallPhase.CANCELLED
             )
             throw cancelled
         } catch (failure: Exception) {
             partial.delete()
+            // Keep byte counts and the last known phase progress for diagnostics.
+            // A FAILED snapshot must not erase evidence about how far the import got.
+            val lastState = mutableState.value
             mutableState.value = OfflineModelInstallState(
-                modelId = asset.id, error = failure.message ?: "Local model import failed.",
+                modelId = asset.id,
+                importedBytes = lastState.importedBytes,
+                expectedBytes = lastState.expectedBytes,
+                error = failure.message ?: "Local model import failed.",
                 phase = OfflineModelInstallPhase.FAILED
             )
             throw failure
