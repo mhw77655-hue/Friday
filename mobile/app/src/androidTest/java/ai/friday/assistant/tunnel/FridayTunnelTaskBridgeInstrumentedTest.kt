@@ -109,4 +109,60 @@ class FridayTunnelTaskBridgeInstrumentedTest {
             File(statusDirectory, "$taskId.json").delete()
         }
     }
+
+    @Test
+    fun expiredApprovalProposalsAreReclaimedBeforeInboxCapacityRejectsNewDiagnostics() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val inbox = LocalTaskInbox.create(context)
+        inbox.awaitReady()
+        val now = System.currentTimeMillis()
+        val expiredIds = (0 until 128).map {
+            "chatgpt-" + UUID.randomUUID().toString().replace("-", "").lowercase()
+        }
+        val taskId = "chatgpt-" + UUID.randomUUID().toString().replace("-", "").lowercase()
+        val root = File(context.filesDir.canonicalFile, "friday-tunnel/task-inbox")
+        val pending = File(root, "pending").apply { mkdirs() }
+        val statuses = File(root, "status").apply { mkdirs() }
+        val proposalFile = File(pending, "$taskId.json")
+
+        expiredIds.forEach { expiredId ->
+            inbox.submitOnce(
+                id = expiredId,
+                source = "chatgpt-cloud",
+                description = "Expired diagnostic proposal",
+                capability = "review_external_agent_proposal",
+                arguments = mapOf(
+                    "expires_at_epoch_ms" to now - 1L,
+                    "proposal_sha256" to "a".repeat(64)
+                ),
+                requiresApproval = true,
+                createdAtEpochMs = now - 3_600_000L
+            )
+        }
+        val proposal = JSONObject()
+            .put("task_id", taskId)
+            .put("task_key", "friday.direct-tunnel.capacity-recovery")
+            .put("goal", "Verify task inbox capacity recovery")
+            .put("instructions", "Import after expired approval proposals are reclaimed.")
+            .put("acceptance_criteria", JSONArray().put("New proposal enters the canonical inbox"))
+            .put("source_revision", BuildConfig.SOURCE_REVISION.lowercase())
+            .put("created_at_epoch_ms", now)
+            .put("expires_at_epoch_ms", now + 60L * 60L * 1000L)
+        proposalFile.writeText(proposal.toString(), Charsets.UTF_8)
+
+        try {
+            FridayTunnelTaskBridge.importPendingOnce(context, inbox)
+            assertEquals(InboxTaskStatus.WAITING_APPROVAL, inbox.getTask(taskId)?.status)
+            expiredIds.forEach { expiredId ->
+                val expired = inbox.getTask(expiredId)
+                assertEquals(InboxTaskStatus.FAILED, expired?.status)
+                assertEquals("expired", expired?.result?.get("decision"))
+            }
+            assertFalse(proposalFile.exists())
+            assertTrue(File(statuses, "$taskId.json").isFile)
+        } finally {
+            proposalFile.delete()
+            File(statuses, "$taskId.json").delete()
+        }
+    }
 }
