@@ -182,6 +182,12 @@ class OfflineModelLibraryInstrumentedTest {
             assertEquals(OfflineModelInstallPhase.FAILED, library.state.value.phase)
             assertEquals(ManagedOperationPhase.FAILED, library.operationState.value.phase)
             assertNotNull(library.state.value.error)
+            // The source was copied before digest verification failed. Keep that
+            // evidence in the terminal state instead of resetting it to zero.
+            assertEquals(bytes.size.toLong(), library.state.value.importedBytes)
+            assertEquals(bytes.size.toLong(), library.state.value.expectedBytes)
+            assertEquals("SHA256_MISMATCH", library.state.value.errorCode)
+            assertEquals("VERIFYING", library.state.value.failurePhase)
             assertFalse(library.installedFile(asset).exists())
             assertFalse(File(context.filesDir, "models/${asset.filename}.importing").exists())
         } finally {

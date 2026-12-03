@@ -85,3 +85,14 @@ The remote inspection projection also previously read `installed_gguf_count` fro
 ## 2026-12-03 continuation — provider-open stall candidate
 
 The importer no longer calls `ContentResolver.query(... OpenableColumns.SIZE ...)` before opening the selected source. The catalog minimum is used for initial storage admission and streaming free-space checks remain active. `OPENING_SOURCE` is distinct from `COPYING`, so a source that has not yielded an input stream is no longer represented as an in-progress byte copy. The source-open span is recorded in Perfetto. This is a targeted correction for a concrete pre-copy blocking path; only a controlled import on the owner's physical phone can establish whether it resolves the exact observed hang. The provider receives Android's CancellationSignal, and source opening/read stalls have finite timeouts. A provider that ignores cancellation may retain its daemon opener thread until its IPC returns, but the import operation reaches a visible FAILED state rather than spinning indefinitely.
+
+
+## 2026-12-03 owner-reported failure and acceptance correction
+
+The owner states that model import is nonfunctional. A fresh direct snapshot from app version 1.0.1038/source revision `b3ffbace36d3913aef1de3bca644fcb6d0e053d6` reports FAILED, error_present=true, zero installed GGUFs and unavailable runtime. Raw error text is intentionally excluded from remote telemetry.
+
+The previous terminal-state catch path discarded byte counters, so `bytes_processed=0` cannot locate the failure phase. Preserve the last counters in FAILED/CANCELLED states.
+
+The current UI is limited to two pinned catalog assets, not arbitrary GGUF. The import code validates the GGUF magic and pinned digest but does not parse GGUF metadata/tensor descriptors. The current instrumentation uses eight-byte fake GGUF fixtures. These tests are not evidence of real-model import or inference.
+
+Do not mark this fixed until structurally valid GGUF metadata is parsed, supported architecture is checked against the bundled worker, the imported model is registered and rediscovered, and a genuine supported GGUF is loaded by the native worker to generate an offline response on the owner's handset.

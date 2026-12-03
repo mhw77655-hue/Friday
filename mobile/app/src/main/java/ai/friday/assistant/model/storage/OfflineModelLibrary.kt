@@ -35,7 +35,11 @@ data class OfflineModelInstallState(
     val installedPath: String? = null,
     val error: String? = null,
     val complete: Boolean = false,
-    val phase: OfflineModelInstallPhase = OfflineModelInstallPhase.IDLE
+    val phase: OfflineModelInstallPhase = OfflineModelInstallPhase.IDLE,
+    /** Closed, privacy-safe failure classification for remote diagnostics. */
+    val errorCode: String? = null,
+    /** Last active import phase when a terminal failure/cancellation occurred. */
+    val failurePhase: String? = null
 ) {
     val fraction: Float?
         get() = if (expectedBytes > 0) (importedBytes.toFloat() / expectedBytes).coerceIn(0f, 1f) else null
@@ -349,17 +353,32 @@ class OfflineModelLibrary(context: Context) {
             target
         } catch (cancelled: CancellationException) {
             partial.delete()
+            // Preserve the last observed phase counters. Resetting them to zero
+            // made a failure after a multi-gigabyte copy look like a pre-copy failure.
+            val lastState = mutableState.value
             mutableState.value = OfflineModelInstallState(
                 modelId = asset.id,
+                importedBytes = lastState.importedBytes,
+                expectedBytes = lastState.expectedBytes,
                 error = "Import cancelled. The incomplete file was discarded; the previous installed model was left untouched.",
-                phase = OfflineModelInstallPhase.CANCELLED
+                phase = OfflineModelInstallPhase.CANCELLED,
+                errorCode = "IMPORT_CANCELLED",
+                failurePhase = lastState.phase.name
             )
             throw cancelled
         } catch (failure: Exception) {
             partial.delete()
+            // Keep byte counts and the last known phase progress for diagnostics.
+            // A FAILED snapshot must not erase evidence about how far the import got.
+            val lastState = mutableState.value
             mutableState.value = OfflineModelInstallState(
-                modelId = asset.id, error = failure.message ?: "Local model import failed.",
-                phase = OfflineModelInstallPhase.FAILED
+                modelId = asset.id,
+                importedBytes = lastState.importedBytes,
+                expectedBytes = lastState.expectedBytes,
+                error = failure.message ?: "Local model import failed.",
+                phase = OfflineModelInstallPhase.FAILED,
+                errorCode = classifyImportFailure(failure, lastState.phase),
+                failurePhase = lastState.phase.name
             )
             throw failure
         }
@@ -384,6 +403,29 @@ class OfflineModelLibrary(context: Context) {
      * Timeout/cancellation signals are forwarded to the DocumentsProvider and the
      * descriptor stream is closed if the suspended caller no longer accepts it.
      */
+    private fun classifyImportFailure(
+        failure: Exception,
+        phase: OfflineModelInstallPhase
+    ): String {
+        val message = failure.message.orEmpty().lowercase()
+        return when {
+            failure is SecurityException -> "SOURCE_ACCESS_DENIED"
+            message.contains("did not open") && message.contains("45 seconds") -> "SOURCE_OPEN_TIMEOUT"
+            message.contains("stopped delivering bytes") -> "SOURCE_READ_TIMEOUT"
+            message.contains("pinned sha-256 digest") -> "PINNED_DIGEST_NOT_CONFIGURED"
+            message.contains("sha-256") -> "SHA256_MISMATCH"
+            message.contains("missing gguf header") -> "INVALID_GGUF_HEADER"
+            message.contains("smaller than friday") -> "MODEL_FILE_TOO_SMALL"
+            message.contains("not enough private storage") || message.contains("storage ran low") ->
+                "INSUFFICIENT_PRIVATE_STORAGE"
+            message.contains("could not open") || phase == OfflineModelInstallPhase.OPENING_SOURCE ->
+                "SOURCE_OPEN_FAILED"
+            phase == OfflineModelInstallPhase.PROMOTING -> "MODEL_PROMOTION_FAILED"
+            failure is IOException -> "MODEL_IO_FAILURE"
+            else -> "MODEL_IMPORT_FAILED"
+        }
+    }
+
     private suspend fun openSourceStream(uri: Uri): java.io.InputStream =
         suspendCancellableCoroutine { continuation ->
             val cancellation = CancellationSignal()
@@ -391,12 +433,34 @@ class OfflineModelLibrary(context: Context) {
                 var descriptor: AssetFileDescriptor? = null
                 var stream: java.io.InputStream? = null
                 try {
-                    val openedDescriptor = appContext.contentResolver.openAssetFileDescriptor(uri, "r", cancellation)
-                        ?: throw IOException("Android could not open the selected local model document.")
-                    descriptor = openedDescriptor
-                    val opened = openedDescriptor.createInputStream()
+                    // Prefer AssetFileDescriptor so providers that expose a bounded
+                    // document range retain their offset/length semantics. Some
+                    // providers implement openFileDescriptor but not openAssetFile;
+                    // fall back to that API rather than failing an otherwise readable
+                    // user-selected document.
+                    val opened = try {
+                        val openedDescriptor = appContext.contentResolver.openAssetFileDescriptor(uri, "r", cancellation)
+                            ?: throw IOException("Android could not open the selected local model document.")
+                        descriptor = openedDescriptor
+                        openedDescriptor.createInputStream().also {
+                            descriptor = null // AutoCloseInputStream now owns the descriptor.
+                        }
+                    } catch (assetFailure: Exception) {
+                        if (cancellation.isCanceled) throw assetFailure
+                        runCatching { descriptor?.close() }
+                        descriptor = null
+                        val fileDescriptor = try {
+                            appContext.contentResolver.openFileDescriptor(uri, "r", cancellation)
+                        } catch (fileFailure: Exception) {
+                            fileFailure.addSuppressed(assetFailure)
+                            throw IOException(
+                                "Android's selected document provider could not open this model for reading.",
+                                fileFailure
+                            )
+                        } ?: throw IOException("Android could not open the selected local model document.", assetFailure)
+                        android.os.ParcelFileDescriptor.AutoCloseInputStream(fileDescriptor)
+                    }
                     stream = opened
-                    descriptor = null // AutoCloseInputStream now owns the descriptor.
                     continuation.resume(opened) { _, value, _ -> runCatching { value.close() } }
                     stream = null
                 } catch (failure: Exception) {
