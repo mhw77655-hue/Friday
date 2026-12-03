@@ -1968,3 +1968,43 @@ This supersedes the earlier Section 30.17/30.18 storage and RAM snapshot as the 
 8. Keep model repair, universal mechanisms, Live Truth Engine and evidence-led repairs in the same integrated signed release candidate. No merge/release until exact-head CI and physical-device acceptance gates pass.
 
 **Owner continuation rule:** On the next “Continue the end-of-year plan”, read the latest PR head, its latest workflow and job logs, the canonical plan on main, and fresh handset evidence first. Continue implementation rather than rewriting the plan. Mark unobserved behaviour UNKNOWN/NOT_TESTED; never promote declaration, initialization or object presence into proof of working functionality.
+
+
+### 30.22 Exact-head validation passed and first full static-inspection artifacts reviewed — 2026-12-03
+
+#### Exact PR validation
+- PR #300 remains OPEN, DRAFT, mergeable, and not merged.
+- Current branch head at this checkpoint: `399bd0e18d0d3bfda0b4b72870e7d414e26d4f6b`.
+- Exact-head GitHub Actions run #5129: [47033841088](https://github.com/mhw77655-hue/Friday/actions/runs/47033841088), event `pull_request`, head SHA exactly matches the current branch head, conclusion SUCCESS.
+- All 13 jobs completed: disposable Android phone-twin instrumentation, whole-repository source inventory/Kotlin vision audit, debug APK/lint, all six JVM shards, aggregate JVM evidence and verified debug APK promotion passed; failure-report job was skipped as expected.
+- Artifacts produced include `friday-verified-debug-apk`, `friday-virtual-phone-evidence`, `friday-sentinel-capability-inventory`, `friday-whole-app-code-trace`, and `friday-failure-to-source-traces`.
+- This is a green CI/virtual-device validation for the exact PR head. It is not a physical-owner-phone acceptance, not a signed production release, and not proof that Qwen3.5 imports or runs on the owner's phone.
+
+#### Static whole-app inspection artifacts reviewed
+- Source inventory covered 1,081 files and 189,168 lines, indexing 8,518 symbols and 17,484 lexical call-edge records. The lexical resolver reports 8,509 ambiguous call sites; these are candidate edges, not compiler-resolved call graph proof.
+- Sentinel static inventory reports 578 production Kotlin files, 2 production Go files, 12 manifest-declared components, 27 SharedPreferences namespaces, 0 DataStore declarations detected, 0 Room databases detected, 2 SQLite databases, 98 app-private file-path candidates, 10 WorkManager workers and 10 HTTPS hosts.
+- These are static discovery counts only. They do not establish feature health, fake implementation prevalence, runtime reachability or that absence from lexical search means absence from runtime. No component may be labelled fake solely from this report.
+- The failure-to-source trace artifact contains 144 candidate locations, but its supplied input path points to a prior Android instrumentation test log and includes framework/stub and test-source locations. Treat it as navigation evidence for investigating that historical log, not 144 current product failures. Current exact-head CI passed.
+- The whole-app code trace reports zero failure locations when no failure log is supplied. Its lexical call graph remains ambiguous and must be correlated with runtime spans and independently checked outcomes.
+
+#### Fresh direct handset snapshot and transport distinction
+- Android-hosted direct bridge is READY and returned a fresh snapshot captured 2026-12-03 04:41:28 UTC.
+- Installed phone remains Friday 1.0.952 / version code 1952, source revision `878cb17c88ba2c8d6b46064211694045cfbd4980`, not PR #300.
+- Available RAM: 2,703,605,760 bytes (~2.52 GiB); available app storage: 20,729,597,952 bytes (~19.31 GiB).
+- Installed GGUF count 0; model runtime unavailable; model bootstrap UNKNOWN; native inference library present.
+- Voice host BOUND, voice READY, ping 1 ms, restart count 0.
+- Schema self-test PASS; runtime self-test NOT_RUN; turn/event journal count 0. Historical diagnostics: 110 failures (31 crashes, 38 low-memory exits, 3 native crashes and other categories); historical only.
+- Separate enrolled Live Inspection transport now reports the device offline / inspection unavailable. This does not contradict the direct Android-hosted bridge READY response: these are separate transports. Direct bridge provides bounded read-only telemetry; full enrolled live inspection is not currently available.
+
+#### Immediate next work — implementation, not another plan-only pass
+1. Use the successful exact-head CI and virtual-phone evidence as the baseline; do not rerun or change the already-passing process-exit assertion without new failure evidence.
+2. Improve Live Truth Engine beyond static lexical discovery: attach stable capability IDs to actual invocation boundaries, correlate UI → UPA → capability/service → persistence/native operations, and record independent postconditions with bounded redacted evidence.
+3. Add provenance attestation generated from the release build's production dependency-injection bindings and source-set/build variant metadata. Only label PRODUCTION/FALLBACK/MOCK/FAKE/DEMO/TEST_ONLY when backed by explicit build or runtime evidence; otherwise UNKNOWN.
+4. Turn static inventory into navigable evidence: component → source → DI binding → runtime span → test/postcondition → device evidence. Explicitly show lexical ambiguity and evidence freshness.
+5. Add safe synthetic journeys with reversible isolated data for model import, memory write/read/restart, voice, offline dependency and recovery. Do not mutate owner memories or model files during inspection probes.
+6. Repair only reproducible, high-impact failures identified by these correlated observations; preserve working code and user data.
+7. The owner handset still requires the integrated PR build to be installed through the supported update path, followed by exact Qwen3.5 GGUF import/checksum/template/load/first-token/multi-turn/offline/restart proof. Current handset snapshot has zero installed GGUFs.
+8. Continue universal adaptive fabric with real I/O/residency/prefetch adapters and measured baseline comparisons; static source discovery and policy declarations do not count as execution adapters.
+9. Keep model repair, universal mechanisms, Live Truth Engine and evidence-led repairs in one integrated signed release candidate. No merge/release until physical-device gates pass.
+
+**Continuation anchor:** exact-head PR #300 CI is green at `399bd0e18d0d3bfda0b4b72870e7d414e26d4f6b`; next work is runtime correlation and provenance evidence, while the owner's phone remains on 1.0.952 with no GGUF installed. Continue implementation from this state and keep unknown behaviour UNKNOWN.
