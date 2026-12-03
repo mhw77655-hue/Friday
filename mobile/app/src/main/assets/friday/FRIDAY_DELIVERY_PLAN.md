@@ -2363,3 +2363,30 @@ This supersedes the earlier Section 30.17/30.18 storage and RAM snapshot as the 
 - This section is an architectural direction and plan update, not a claim that the shared controller or repair loop has already been implemented.
 
 **Immediate next step:** inspect existing operation/import state machines and identify the smallest shared abstraction that can replace duplicated lifecycle, cancellation, progress, cleanup and verification logic. Refactor the importer as the first adapter; reuse that contract for the next subsystem only after its behaviour is validated.
+### 30.32 Integrated repair implementation merged — 2026-12-03
+
+**Merged implementation:** PR #300, squash commit `b4dde5e0cb987b0c33992f374522e891790f3332`. The PR was marked ready for review and merged after all 13 jobs in validation run `47054640788` passed, including Android instrumentation, debug APK build, whole-repository audit and all six JVM shards.
+
+**Implemented and merged**
+- Model importer now has explicit OPENING_SOURCE, COPYING, VERIFYING, PROMOTING, COMPLETE, FAILED and CANCELLED states. Terminal failure/cancellation is not considered active by the UI; the old indefinite-spinner condition is removed.
+- Import opens Android document providers through a cancellation-aware descriptor path with a bounded 45-second open timeout. Copy reads have a 120-second idle timeout and interruption support. The importer checks free storage while copying, streams copy and SHA-256 progress separately, verifies GGUF header/size/digest, then atomically promotes the file and marker.
+- The model screen and inspector now use the same process-wide importer. Live inspection reads current private-vault markers and reports actual import phase, bytes, active/failure state rather than relying on a stale boot-time model count.
+- Shared `ManagedOperationController` provides serialized START/RUN/VERIFY/COMMIT lifecycle, progress, cancellation/failure states and commit-after-postcondition enforcement. Model import is its first production adapter.
+- Live Truth inventory distinguishes presence, wiring, runtime, provenance, verification and offline status; unknown evidence remains unknown.
+- Universal adaptive working-set prefetch now includes dependency closure or skips an incomplete candidate.
+
+**Evidence and limits**
+- PR validation run `47054640788`: all 13 jobs passed. This is CI/emulator evidence, not physical handset import or native inference proof.
+- Post-merge main validation run `47057404745` was triggered and was still running at this plan update.
+- The connected Android bridge still reports installed app `1.0.981`, source revision `d57e288d47d6f7b6dea066a4073ecfde817775cf`, zero installed GGUF models, model runtime unavailable, and native inference library present. Therefore the merged fix has **not yet reached the handset**, and successful model import/load/chat have not been demonstrated.
+- Do not call the model problem resolved until a post-update physical-device test imports the pinned model, verifies its digest, loads it into the AArch64 worker, completes an offline prompt, and survives unload/restart.
+
+**Remaining execution**
+1. Confirm post-merge main CI run `47057404745` is green; repair any regression before release.
+2. Produce the signed release from the merged main commit and verify APK signature/hash/version metadata.
+3. Deliver/install the update over the existing package without clearing Friday's private data.
+4. Re-run the real import on the phone and inspect live phase/progress/failure evidence; then test model load, offline generation and recovery.
+5. Continue the four integrated workstreams: model pipeline; universal mechanisms and real resource adapters; Live Truth provenance/workflow verification; targeted repair and Fabricator production wiring.
+6. Preserve the inspection-first strategy; no blanket rebuild.
+
+**Maturity:** model import repair = implemented + PR CI passed; main post-merge CI = pending at this checkpoint; release = not yet built; physical-device verification = not done; model inference = not proven.
