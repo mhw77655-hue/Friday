@@ -155,7 +155,12 @@ class ReasoningTierServeGroundTruthTest {
             assertEquals("reasoning wake loads the distinct model", "friday-reasoning:latest", reasoningHandle.modelId)
             assertEquals("resident + reasoning loads", 2, backend.loadCount)
 
-            val reasoningReply = awaitReply(mm.lastReply) { it.contains("[fake-model-backend] echo:") }
+            // lastReply is a StateFlow and still contains the previous resident
+            // answer until async generation completes. Require a changed reply
+            // so this assertion cannot accidentally inspect stale output.
+            val reasoningReply = awaitReply(mm.lastReply) {
+                it.startsWith("[fake-model-backend] echo:") && it != lowReply
+            }
             assertTrue(
                 "the high-doubt reply self-identifies as backend output (fake echo), not the heuristic provider: '$reasoningReply'",
                 reasoningReply.startsWith("[fake-model-backend] echo:")
