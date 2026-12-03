@@ -2636,4 +2636,8 @@ The importer now retains terminal byte counters and classifies failures using a 
 
 The owner-facing bridge reports 21 advertised operations and a connected tunnel, but `friday_submit_task` has repeatedly rejected read-only `diagnostics.failures` requests with `engineering command queue is full`. Existing app capability execution is implemented by the local `FridayEngineeringCommandBridge`, while the ChatGPT integration's submit tool cannot bypass its queue. Do not claim the diagnostics operation ran. Restore an out-of-band read-only transport or ensure expired/closed command proposals are reclaimed; never weaken approval for mutating operations.
 
+
+
+**Capacity recovery added:** the local task handoff now expires stale approval-only proposals before enforcing the 128-active-proposal limit, rather than relying only on its periodic status-refresh loop. An Android instrumentation test fills the inbox with 128 expired proposals and verifies that a fresh proposal is still imported.
+
 The model import PR also corrects the source-open path by using the Android import-oriented picker and a provider descriptor fallback. This is still a candidate fix: exact-head CI and physical-device verification remain mandatory. The user's phone is still on the earlier revision and reports FAILED, zero installed GGUFs and unavailable inference runtime.
