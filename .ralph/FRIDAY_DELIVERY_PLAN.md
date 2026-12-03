@@ -2520,3 +2520,18 @@ This section supersedes any earlier claim that model import is fixed or that the
 **Current truth:** source-level deadlock repair and v2 transport repair are committed. They are not yet a published update, not yet installed on the phone, and not yet verified by a fresh handset snapshot. Keep the remaining acceptance concise: final main CI green; service deployment healthy; signed APK for exact green main commit; phone installs it; remote snapshot v2 is accepted; model appears in the installed catalog, loads into the AArch64 worker and generates an offline response; restart preserves model discovery.
 
 This checkpoint supersedes earlier claims of a completed model fix or shipped major upgrade.
+
+### 30.40 Direct Android tunnel now uses the explicit remote inspection v2 contract — 2026-12-03
+
+The separate embedded Go tunnel was still writing FridayInspectionSnapshot.toJson() (the richer local v1 object) into its private snapshot file. That object contains local-only capability inventory, managed-operation internals and recent lifecycle events; the Go bridge and service have different strict allowlists. Merely fixing the hosted service's v2 validator does not fix this direct tunnel path.
+
+**Implementation on PR #303:**
+- Change FridayTunnelSnapshotStore to serialize FridayInspectionSnapshot.toRemoteJson(), the already-defined strict friday-live-inspection-v2 projection.
+- Update the embedded Go validator to accept exact v1 and exact v2 field sets independently; keep v1 backward compatibility.
+- For v2, validate only the seven-field privacy declaration, model-import state/phase/identifier/counters, closed model/voice lifecycle states, bounded metrics, source revision and timestamps.
+- Keep local-only live capability inventory, managed-operation internals, recent turn events, raw error text, conversations, transcripts, screen content, personal files, memory and credentials out of the tunnel payload.
+- Add Go fixture and adversarial tests for valid v2, unknown model-import fields, invalid phase, inconsistent active state and privacy escalation.
+
+**PR:** https://github.com/mhw77655-hue/Friday/pull/303. Source/test candidate is under validation; do not claim the direct bridge is fixed until the Go suite and Android build pass, a signed APK packages the matching bridge, and the phone returns a fresh accepted v2 snapshot.
+
+**Why this is the correct boundary:** the in-app Live Truth panel retains the full local inventory. Remote inspection receives the purpose-built minimal projection. We fix schema compatibility without exporting extra internal data or weakening the privacy allowlist.
