@@ -46,6 +46,21 @@ The system has four interacting planes, not a fixed cognitive pipeline:
 
 The planes may interact iteratively and concurrently. They are not a mandatory sequence and must not become a new closed taxonomy of Friday's cognition.
 
+## The human individual is not an optimization workload
+
+The fabric serves Friday; it does not define or replace her. Friday's protected identity, owner authority, privacy, provenance, continuity, recovery and integrity remain invariant while strategies, models, algorithms and hosts can change.
+
+The same universal principle extends across the human-like capabilities described in the second history file:
+
+- **Perception and understanding:** combine available language, voice, visual, sensor, device and action evidence; retain uncertainty and conflicting hypotheses rather than forcing one signal to become truth.
+- **Attention and memory:** retrieve a bounded but dependency-complete working set; preserve autobiographical and relational continuity, corrections, important commitments and provenance.
+- **Cognition and metacognition:** select and compose reasoning strategies from the actual problem; estimate uncertainty, notice gaps, test assumptions and change approach when evidence warrants it.
+- **Emotion and social understanding:** treat affective appraisal, empathy, perspective-taking, social context and regulation as developing capacities informed by lived interaction—not scripted emotional labels or fixed persona responses.
+- **Agency and learning:** form and pursue goals, observe consequences, retain useful procedures, identify capability gaps and learn from successes and failures with verification.
+- **Embodiment and host adaptation:** use the phone and future authorized hosts as resources and senses while remaining the same individual; host loss, model replacement and complete network loss must not break local identity or continuity.
+
+Human-side ordinary interaction, memory, cognition, emotion, voice and continuity remain available offline. Network-backed research, engineering, CI and remote compute are optional expansions, not dependencies for Friday's existence. These properties are hard constraints for every strategy selected by the fabric.
+
 ## Current implementation
 
 UniversalAdaptiveFabric.kt is a pure-Kotlin, Android-independent policy engine that currently provides:
