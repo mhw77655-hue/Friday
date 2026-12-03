@@ -1,5 +1,6 @@
 package ai.friday.assistant.diagnostics
 
+import android.os.Trace
 import ai.friday.assistant.FridayEngine
 import ai.friday.assistant.BuildConfig
 import ai.friday.assistant.EngineReadinessState
@@ -234,16 +235,21 @@ data class LiveCapabilityInventory(
             )
 
             val registry = FridayEngine.capabilityFabric?.registry
-            if (registry != null) {
-                val entries = registry.list()
-                val ids = entries.map { it.descriptor.id }.toSet()
-                entries.forEach { capability ->
-                    records += fromRegistryEntry(
-                        descriptor = capability.descriptor,
-                        lifecycle = registry.stateOf(capability.descriptor.id),
-                        registeredIds = ids
-                    )
+            Trace.beginSection("Friday.LiveTruth.RegistrySnapshot")
+            try {
+                if (registry != null) {
+                    val entries = registry.list()
+                    val ids = entries.map { it.descriptor.id }.toSet()
+                    entries.forEach { capability ->
+                        records += fromRegistryEntry(
+                            descriptor = capability.descriptor,
+                            lifecycle = registry.stateOf(capability.descriptor.id),
+                            registeredIds = ids
+                        )
+                    }
                 }
+            } finally {
+                Trace.endSection()
             }
 
             return LiveCapabilityInventory(
