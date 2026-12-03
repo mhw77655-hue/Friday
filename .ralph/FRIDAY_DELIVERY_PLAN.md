@@ -2124,3 +2124,42 @@ This supersedes the earlier Section 30.17/30.18 storage and RAM snapshot as the 
 - Next: pass exact-head CI, install candidate using same-signature update, reproduce the same local document provider, capture OpenSource/Copy/Verify/Promote spans, and prove terminal state. Continue import→load→first-token tracing and universal execution adapters.
 
 **Continuation anchor:** a concrete pre-copy metadata-query stall path has been removed; source-open is now separately observable and interruptible. This is a strong targeted fix, not yet a proven handset fix. Do not merge or release before exact-head validation and physical-device evidence.
+
+
+### 30.27 Universal mechanism audit and dependency-safe prefetch — 2026-12-03
+
+**The two GitHub design-history files are the controlling source of the method inventory.** The current implementation must preserve and generalize their examples rather than treating them as one-off optimizations or fixed dependencies.
+
+**Universal mechanisms already represented in the codebase**
+- Friday-native expert fabric (merged from PR #282): mmap-backed demand-paged expert store, bounded host cache, shared-expert pinning, route-history prefetch hints, checksum validation, exact model-router selection, Q8/ternary2 native GEMV, optional CUDA adapter and a reference transformer decoder. This is a host-side component, not an Android production model runtime; real-GPU and complete real-model serving remain unverified.
+- Kotlin `UniversalAdaptiveFabric` (PR #300): dependency-closed working-set selection, relevance/criticality protection, adaptive page/object/stream transfer choice, capability/architecture negotiation, measured mechanism scoring, quality-constrained precision choice and prefetch budgeting.
+- Nano owns the host observations and policy entry points; Venom preserves the individual while changing hosts; Fabricator supplies the safe construction/verification/promotion lifecycle.
+- Human-side identity, memory, conversation and continuity remain local-first and offline-capable. Cloud/remote resources are optional engineering and machine-side expansions, never required for the human-side individual.
+- RediWM's one-process desktop rendering idea is a future desktop-environment track: unify compositor/shell/scene graph and built-in UI lifecycle, but keep privileged actions, inference and recovery isolated behind protected boundaries. Do not turn this into a blanket Android UI rewrite.
+
+**New targeted correction on PR #300**
+- The universal planner previously allowed a predicted asset to be prefetched without bringing along its transitive dependencies. That could warm an unusable expert/object and waste scarce storage bandwidth/cache capacity.
+- Prefetch selection now closes dependencies transitively, respects both byte and item budgets for the complete closure, and skips the candidate if its prerequisites are missing or the closure cannot fit.
+- Added regression tests for complete dependency prefetch and safe skip when the budget is insufficient.
+- This is a planner correctness fix. It does not yet perform physical storage reads; a concrete adapter must consume the plan and report measured cache/transfer outcomes.
+
+**Universal method inventory to continue implementing and validating**
+- Resource hierarchy: CPU cache/RAM/VRAM/NVMe/remote object storage with measured latency, bandwidth, capacity, durability, thermal and energy costs.
+- Demand-driven streaming: GTA/game-engine chunk/asset streaming generalized to tensors, layers, experts, KV blocks, embeddings, sensory buffers, memories, tools, world/desktop regions and UI assets.
+- Culling: frustum/occlusion/relevance culling generalized to visual rendering, task context, semantic retrieval and background computation; never cull protected identity, safety, active goals or required dependencies.
+- Predictive scheduling: expert/router lookahead, prefetch, async I/O, overlap, speculation with exact fallback, and cancellation/reclaim under pressure.
+- Memory/context: adaptive cache, working-set admission, page/object/stream granularity, KV paging/compression, prefix reuse and context lifecycle.
+- Computation: architecture-negotiated dense/MoE/recurrent/state-space/hybrid/multimodal adapters, SIMD/assembly, Q8/ternary/BitNet-compatible kernels and hardware-specific dispatch; no assumption that one model architecture fits all.
+- Learning: fast experience memory, slow consolidated memory, replay/dream generation, small-scale reproducible training experiments and independent regression/quality evaluation to prevent catastrophic forgetting.
+- Monitoring/protection: low-overhead process/resource telemetry, eBPF-inspired observation where host permits, isolated workers, capability-gated privileged actions and reversible changes.
+- Environment fabrication: Fabricator researches, generates, compiles and tests replaceable runtime modules; Nano selects among them; Venom adapts placement to host capabilities; the protected Friday identity remains invariant.
+
+**Next integration work**
+1. Connect the Kotlin working-set plans to at least one real storage/compute adapter; record planned vs actual bytes, latency, hit/miss, useful-prefetch precision, memory pressure and output correctness.
+2. Benchmark baseline versus adaptive path on two materially different workload classes (dense/hybrid local model and sparse MoE fixture); report cold/warm and interrupted runs.
+3. Wire cancellation, eviction, prefetch and recovery to actual resource-pressure events rather than planner-only simulations.
+4. Keep unknown architecture adapters fail-closed and preserve exact model routing/output correctness.
+5. Continue model import → verified vault → admission → worker load → first token trace and physical Android acceptance.
+6. Keep the integrated four-deliverable PR as the only release candidate; no false claims of physical GPU, desktop, full model or human-level cognition completion.
+
+**Continuation anchor:** the design examples are consolidated into one replaceable, capability-negotiated system. Dependency-safe prefetch and import provider-stall correction are committed on PR #300; exact-head CI and physical handset validation remain outstanding.
