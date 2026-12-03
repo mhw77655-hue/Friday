@@ -2464,3 +2464,34 @@ The owner reported that Friday completed copying and SHA-256 verification but di
 
 **Device boundary:** the enrolled phone is disconnected from live inspection. The owner's report cannot yet be reproduced against its files. A passing emulator test is necessary but not sufficient; after release install, verify the model appears in the installed catalog, activates in the native worker and produces an offline response.
 
+### 30.38 Importer lock deadlock and live-inspection contract mismatch — 2026-12-03
+
+**New concrete defect found in the current main source:** `OfflineModelLibrary.importFromUri()` acquires `vaultMutex` and, while still holding it, calls public `isVerifiedInstalled()`. That public method attempts to acquire the same non-reentrant coroutine Mutex again. This can suspend indefinitely. This is a direct lock-ordering defect in the current importer and a strong candidate for the owner's endless-loading report; exact handset causality remains unproven because the live inspection session is disconnected.
+
+**Implemented on main:**
+- Split the installed-model check into a public mutex-owning method and a private `isVerifiedInstalledLocked()` helper whose contract requires the caller to already own the vault mutex.
+- Changed the importer to call the lock-aware helper while it holds the mutex, eliminating recursive acquisition without weakening serialization.
+- Added a bounded 15-second timeout to the Android local GGUF import instrumentation path and a 5-second re-import assertion proving that an already-installed model can be reused without hanging.
+- Source commit: `16a14b07eb8f60d56fc42945d731507d557e86ff`.
+- Regression-test commit: `e87117e462100e6d4392b2ad4a8ab52e2410d24e`.
+
+**Current CI:** build run `47124697157` for the regression-test commit is pending at this checkpoint. The preceding run for the source-only commit was cancelled by the subsequent commit. Do not claim the fix is CI-verified until the current run completes successfully.
+
+**Live inspection connection diagnosis:**
+- Friday Android engineering bridge reports READY and tunnel connected, but its capability manifest reports source revision `bf79cff209f43b7586775c59bb44ebbeb2da4dba`, which does not match current main `73ec680cee317d3d3b644c919f50756d6065bc39`.
+- Separate Live Inspection status reports `connected=false`, `enrolled=true`, `revoked=false`.
+- The separate operational snapshot reader rejects the app snapshot because it contains a field outside its privacy allowlist.
+- This is an inspection protocol/schema compatibility failure in addition to a disconnected inspection session. It is not evidence of missing Android permissions. Do not conflate the connected engineering tunnel with a working Live Inspection session.
+- Preserve privacy: do not weaken the allowlist or forward raw app state. Repair by versioning/negotiating the snapshot schema and maintaining a bounded backward-compatible projection, then verify capture and transport end-to-end.
+
+**Release truth correction:** GitHub's current Releases API lists `friday-v1.0.981` as the latest published signed release, targeting `d57e288d47d6f7b6dea066a4073ecfde817775cf`. The prior conversation's claim that `1.0.1000` was published is not supported by the current repository Releases listing and must not be repeated as fact. The latest main source is newer than the latest published release. The signed-release workflow run `47117222282` for commit `73ec680cee317d3d3b644c919f50756d6065bc39` is `skipped`, not successful. Current main build run `47124697157` is pending for the new regression test.
+
+**Next work — keep it short and evidence-driven:**
+1. Wait for and fix the current CI run.
+2. Verify the corrected import and re-import instrumentation tests pass.
+3. Repair the inspection snapshot schema/version contract without broadening privacy exposure; then verify the inspection session.
+4. Inspect the exact model import → vault discovery → model manager → worker load handoff and add one end-to-end postcondition test.
+5. Complete the remaining universal adapters and Fabricator production wiring, then build/sign one integrated release from a green exact commit.
+6. Device acceptance remains mandatory: installed model visible, native worker loads it, offline response succeeds, and restart preserves discoverability.
+
+This section supersedes any earlier claim that model import is fixed or that the integrated major upgrade has been shipped. The lock defect is source-fixed but awaits CI and physical-device proof.
