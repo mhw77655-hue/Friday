@@ -1,6 +1,6 @@
 # FRIDAY — The Unified Vision and Delivery Plan
 
-**Plan revision:** 2026-12-02  
+**Plan revision:** 2026-12-03  
 **Status:** sole active delivery plan  
 **Product:** Friday — one continuing digital individual  
 **Android identity:** `ai.friday.assistant`  
@@ -184,6 +184,27 @@ Routine work within standing grants should not require repeated permission theat
 
 ---
 
+### 4.5 Live Friday-to-engineering diagnostic feedback loop
+
+**Purpose:** let the owner and authorized engineering collaborators understand Friday's actual behaviour on her phone and identify which algorithms, methods, policies or integrations need repair, replacement or removal. This closes the gap between a model running inside the app and evidence-backed engineering work on the system that hosts it.
+
+The phone, Friday's running cognitive/model runtime and the engineering workspace must form one feedback loop. Friday remains fully useful offline; remote diagnostic transfer is an optional engineering extension, never a prerequisite for her identity, ordinary conversation, memory or continuity.
+
+Required architecture:
+
+1. **Phone-side event recorder.** Add a bounded, local-first diagnostic recorder with a versioned event schema. Capture component and algorithm identifiers/versions, invocation and dependency edges, input/output metadata, timing, resource measurements, admission decisions, errors by stable code, recovery actions and observable outcomes. Correlate events with app build/source revision, model identifier/revision/digest, device/OS profile and session ID. Support offline buffering, quotas, rotation, integrity checks and export.
+2. **Model self-assessment as a separate evidence class.** Friday's running model may emit a compact structured assessment of interpreted intent, uncertainty, missing context, capabilities invoked, suspected failure points and what evidence would resolve uncertainty. Do not request or depend on hidden chain-of-thought. A model's explanation is a hypothesis/self-report, never proof that an algorithm ran or caused a result.
+3. **Ground truth from execution.** Instrument actual dispatch, algorithm entry/exit, state transitions, memory reads/writes, resource admission, provider calls, tool results and postconditions. Correlate self-reports against runtime traces and independent measurements. Distinguish observed facts, source-derived facts, model reports, inferences, hypotheses and unknowns.
+4. **Owner-controlled diagnostic relay.** Provide a secure, authenticated, encrypted, replay-resistant, resumable path from phone to the authorized engineering workspace. The owner can inspect, redact, select and explicitly share diagnostic sessions. Conversation text, transcripts, audio/video, memories, contacts, notifications, screen contents, files, location and credentials are excluded by default; content is shared only when the owner deliberately selects it and the applicable consent/authority permits it. The phone remains authoritative and usable when the relay is offline.
+5. **Engineering-side source correlation.** The workspace resolves event identifiers to the exact source revision, artifact digest, model/runtime version, algorithm implementation, configuration and dependency graph. It must not correlate a trace against a different build or infer source behaviour from a version label alone.
+6. **Causal diagnosis and method selection.** Analyze the first failing boundary and competing hypotheses. Decide whether to tune, repair, replace, compose, bypass or remove a method using controlled comparisons. Evaluate quality, reliability, latency, memory, energy, thermal impact, privacy, offline availability and maintainability—not model preference or token speed alone. Preserve dissenting evidence and uncertainty.
+7. **Isolated experiments.** Build bounded candidates from a known-good revision. Add regression tests and compare baseline versus candidate on reproducible and held-out cases. Use ablations/mechanism-off tests where possible to establish whether a method actually contributes. No live self-modification of protected or production code from model-generated suggestions.
+8. **Verified promotion and feedback.** Independent tests/review, required owner authorization and staged deployment govern promotion. Record exact diff, source/artifact hashes, approvals, test evidence, device result and rollback point. After deployment, collect a new diagnostic sample to verify the predicted improvement and detect regressions. Failed candidates remain preserved as learning evidence.
+
+The diagnostic protocol is shared across cognition, model inference, memory, emotional/social intelligence, perception, voice, agency, Nano, symbiosis, Builder, immune recovery and Android integration. It is not a dashboard-only feature: traces must be actionable by the engineering workflow and useful to Friday's own capability-gap detection.
+
+**Acceptance:** from a real phone session, Friday can create a privacy-minimized, source-correlated diagnostic bundle; the owner can explicitly relay it; the engineering workspace can identify the exact relevant implementation and causal evidence; a bounded candidate can be tested independently; and a subsequent physical-device session can verify whether the change improved the measured behaviour. Offline operation and local diagnostic retention must continue when the relay is unavailable.
+
 ## 5. Nano Algorithm Environment and liquid computation
 
 The **Nano Algorithm Environment (NAE)** is the adaptive construction and resource-optimization ambition inside Friday's Builder capability. It is not a passive telemetry dashboard and not a fixed runtime organ.
@@ -359,7 +380,7 @@ Use a controlled, reproducible candidate defect and demonstrate the complete seq
 
 1. Establish the repository-hosted or cloud development workspace as a durable, resumable execution resource—not a disposable GitHub Actions runner misrepresented as a persistent VM.
 2. Connect the Android local station through authenticated, signed, replay-resistant job/result envelopes and a durable outbox.
-3. Implement task leases, checkpoints, cancellation, retry policy, worker health, resource budgets, audit trails and privacy-minimized evidence transfer.
+3. Implement task leases, checkpoints, cancellation, retry policy, worker health, resource budgets, audit trails and privacy-minimized evidence transfer.\n4. Build the phone-side diagnostic recorder and owner-controlled relay from Section 4.5, including exact source/artifact correlation and a structured model self-assessment channel.\n5. Connect diagnostic findings to the Builder/REA repair workflow so evidence can produce bounded, tested algorithm repairs or replacements; preserve local operation when the relay is unavailable.
 4. Implement the Friday Authority Plane: scoped credentials, capability-specific delegation, policy checks and explicit separation of repository write, merge, release signing, device installation, financial spend and destructive authority.
 5. Let Friday select and coordinate replaceable external AI workers where authorized; providers are workers/resources, never Friday's identity. Preserve local reasoning and useful work when every guest provider is unavailable.
 6. Expose the shared workspace to the owner: objectives, diffs, tests, logs, evidence, costs, risks, approvals and direct takeover.
