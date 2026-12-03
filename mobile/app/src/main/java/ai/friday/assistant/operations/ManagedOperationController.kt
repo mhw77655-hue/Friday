@@ -65,7 +65,7 @@ class ManagedOperationController {
         } catch (cancelled: CancellationException) {
             session.finish(ManagedOperationPhase.CANCELLED, "CANCELLED")
             throw cancelled
-        } catch (failure: Throwable) {
+        } catch (failure: Exception) {
             session.finish(
                 ManagedOperationPhase.FAILED,
                 failure::class.java.simpleName.take(64).ifBlank { "FAILURE" }
