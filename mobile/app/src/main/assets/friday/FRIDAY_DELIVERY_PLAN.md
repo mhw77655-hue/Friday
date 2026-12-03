@@ -2446,3 +2446,21 @@ The importer previously had a two-file commit boundary: atomically move the GGUF
 
 **Verification boundary:** CI for these commits is pending. The enrolled phone is currently disconnected from live inspection, so the reported failure cannot yet be confirmed against its private files or current import event trace. Do not claim device repair until the new build is installed and the model appears in the installed catalogue, then loads and generates offline.
 
+### 30.37 Model vault discovery rebuilt as a startup reconciliation path — 2026-12-03
+
+The owner reported that Friday completed copying and SHA-256 verification but did not expose the model as installed. The previous repair only attempted recovery when the same model was imported again. That was insufficient: it did not reconcile the private vault when the app or inference backend reopened.
+
+**Implemented on main:**
+- Added `reconcileInstalledModels()`, which scans the supported local model catalog on entry to the model screen and repairs the registration marker for any already-promoted private GGUF only after checking minimum size, GGUF header and the full pinned SHA-256.
+- `isVerifiedInstalled()` now uses the same recovery path. Inference can discover a valid promoted file even if the UI has not been opened first.
+- The model screen visibly reports that it is checking/recovering the private model library instead of immediately declaring no model installed.
+- The UI and AArch64 inference backend now use the same process-wide `OfflineModelLibrary.shared()` instance.
+- Import and reconciliation are serialized with a vault mutex so startup recovery cannot race an active model import.
+- Added Android instrumentation coverage that simulates a promoted GGUF with no registration marker and proves startup reconciliation discovers it without asking the owner to copy the file again.
+
+**Source commits:** `36bdc5cb871a822eb5b048ba4ddb59ebd6161a3e` (automatic reconciliation), `34ea752c05d61f3b213d009b40f8f35b44c7e77a` (screen startup discovery), `14436d4747772c63150fcea65ff6cfc2bcdccf45` (shared backend vault), `9bab907cf4254f2f1c95da28f753998beaf8f078` (startup recovery instrumentation), `ff5c000ef17abefdae8a009ef5b3c4fe924cddfb` (serialize import/reconciliation).
+
+**Validation:** main build run `47116787420` is queued/pending at this checkpoint. Do not treat source commits as a passing build.
+
+**Device boundary:** the enrolled phone is disconnected from live inspection. The owner's report cannot yet be reproduced against its files. A passing emulator test is necessary but not sufficient; after release install, verify the model appears in the installed catalog, activates in the native worker and produces an offline response.
+
