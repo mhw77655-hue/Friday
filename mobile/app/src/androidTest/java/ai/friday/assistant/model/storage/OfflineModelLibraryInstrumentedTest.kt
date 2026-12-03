@@ -74,6 +74,45 @@ class OfflineModelLibraryInstrumentedTest {
     }
 
     @Test
+    fun recoversPromotedModelWhenVerifiedMarkerWasNotCommitted() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<FridayApplication>()
+        val source = File(context.cacheDir, "friday-recovery-source.gguf")
+        val bytes = byteArrayOf('G'.code.toByte(), 'G'.code.toByte(), 'U'.code.toByte(), 'F'.code.toByte(), 4, 3, 2, 1)
+        source.writeBytes(bytes)
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(bytes)
+            .joinToString("") { "%02x".format(it) }
+        val asset = OfflineModelAsset(
+            id = "local-import-recovery",
+            displayName = "Promoted-file recovery fixture",
+            repository = "local-test",
+            revision = "test",
+            filename = "local-import-recovery.gguf",
+            license = "test",
+            description = "Recovery fixture",
+            expectedMinimumBytes = bytes.size.toLong(),
+            resident = false,
+            sha256 = digest
+        )
+        val library = OfflineModelLibrary(context)
+        val target = library.installedFile(asset)
+        target.parentFile?.mkdirs()
+        target.writeBytes(bytes) // Simulate process death after model promotion, before marker commit.
+        try {
+            assertFalse(library.isInstalled(asset))
+            val recovered = library.importFromUri(Uri.fromFile(source), asset)
+            assertEquals(target.canonicalFile, recovered.canonicalFile)
+            assertTrue("Recovered file must be discoverable as installed", library.isInstalled(asset))
+            assertEquals(OfflineModelInstallPhase.COMPLETE, library.state.value.phase)
+            assertEquals(ManagedOperationPhase.SUCCEEDED, library.operationState.value.phase)
+            assertEquals(bytes.size.toLong(), recovered.length())
+        } finally {
+            library.remove(asset)
+            source.delete()
+        }
+    }
+
+    @Test
     fun checksumMismatchFailsVisiblyAndNeverPromotesThePartialFile() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<FridayApplication>()
         val source = File(context.cacheDir, "friday-invalid-digest.gguf")
