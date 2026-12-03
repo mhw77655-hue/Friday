@@ -39,16 +39,17 @@ data class TurnServeOutcome(
     val requestedTier: ModelTier,
     val servedTier: ModelTier,
     val degraded: Boolean,
-    /** The handle the turn is served from, when the reasoning organ was woken. */
+    /** The real local handle selected for this turn, when one is available. */
     val servedHandle: ModelHandle? = null
 )
 
 /**
- * Decides per turn whether to wake the reasoning organ. Below-threshold doubt
- * never triggers a reasoning-tier request — the resident tier handles it;
- * at-or-above-threshold doubt does. A governor DENY/DEGRADE_TO is carried back
- * on [TurnServeOutcome.degraded] so the turn completes on the served tier
- * instead of crashing or hanging.
+ * Decides which local model tier should serve a turn. Below-threshold doubt
+ * prefers the resident tier; the production overload verifies that tier is
+ * actually available and escalates to reasoning only when no resident model
+ * can serve. At-or-above-threshold doubt prefers reasoning and falls back to
+ * resident when needed. A governor DENY/DEGRADE_TO is carried back on
+ * [TurnServeOutcome.degraded] so the turn completes on an available tier.
  */
 class CognitiveAdmissionPolicy(
     private val doubtThreshold: Double = 0.5
