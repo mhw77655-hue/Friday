@@ -1652,10 +1652,16 @@ func validateAllowlistedInspectionSnapshot(snapshot map[string]any, sourceRevisi
 	if !ok || len(versionName) > 40 || !regexp.MustCompile("^[A-Za-z0-9.+_-]{1,40}$").MatchString(versionName) {
 		return errors.New("Friday device snapshot contains an invalid app version")
 	}
-	for _, field := range []string{"app_version_code", "android_api", "available_memory_bytes", "available_storage_bytes", "event_count", "failure_count"} {
+	for _, field := range []string{"app_version_code", "android_api", "available_memory_bytes", "available_storage_bytes"} {
+		value, ok := snapshot[field].(float64)
+		if !ok || value < -1 || value > 9e15 || value != float64(int64(value)) {
+			return errors.New("Friday device snapshot contains invalid numeric metadata")
+		}
+	}
+	for _, field := range []string{"event_count", "failure_count"} {
 		value, ok := snapshot[field].(float64)
 		if !ok || value < 0 || value > 9e15 || value != float64(int64(value)) {
-			return errors.New("Friday device snapshot contains invalid numeric metadata")
+			return errors.New("Friday device snapshot contains invalid aggregate counts")
 		}
 	}
 	if !isV2 {
