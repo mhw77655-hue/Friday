@@ -2652,3 +2652,25 @@ The model import PR also corrects the source-open path by using the Android impo
 **Remaining transport discrepancy:** the Friday bridge health endpoint reports `tunnel_transport_status=connected`, while the separate hosted Live Inspection status still reports `connected=false`. The direct snapshot endpoint currently rejects the phone snapshot as `Friday v2 model-import snapshot has an invalid shape`. A new read-only `diagnostics.failures` proposal was attempted against the updated source revision but was rejected because the engineering-command queue is still full. Do not describe the phone diagnostic as retrieved.
 
 **Next actions:** repair the v2 snapshot schema/validator mismatch; provide a read-only diagnostics path that does not consume the saturated approval queue; inspect the active inbox before deciding whether capacity is occupied by genuinely pending owner approvals or stale records; then obtain the classified import failure. Continue the general GGUF parser/catalogue work (the current two-asset pinned catalog is still not a general importer), and complete genuine on-device import, native AArch64 worker load, offline token generation and restart rediscovery. The owner reports Friday self-updated; the bridge's exact source revision corroborates that report. Do not ask the owner to repeat permissions checks absent a concrete permission-denial code.
+
+
+### 30.47 Universal GGUF acquisition — first model-neutral implementation slice — 2026-12-04
+
+PR #307 (fix/universal-gguf-import) adds a new local-only model acquisition path that is independent of the two pinned Qwen catalog entries:
+
+- GgufInspector reads GGUF v2/v3 headers in little- or big-endian form, bounded metadata values/arrays, general.architecture, optional general.name, alignment, tensor names/dimensions/types and tensor data offsets without loading weight payloads into RAM.
+- The inspector rejects truncated/magic-only files, invalid architecture metadata, unreasonable counts, malformed descriptors, invalid alignment and offsets outside the tensor data section.
+- UniversalGgufImporter copies a user-selected local document into files/models/imported, validates the structure, computes a local SHA-256, atomically promotes the file and persists a model-neutral registry entry. No upstream/pinned digest is required for arbitrary local files.
+- Model Manager exposes an explicit “Import any GGUF model” action and lists imported architecture/tensor metadata. Import success is kept separate from runtime compatibility.
+
+**Critical truth boundary:** this is an acquisition/parser/registry slice, not a complete arbitrary-architecture inference runtime. The production NanoAwareAarch64AsmBackend and packaged llm.asm worker still select a narrow Qwen3/Qwen3.5 architecture lineage; the new imported registry is not yet connected to model loading. An imported model must not be displayed as executable until an actual architecture adapter, tokenizer/chat-template path and quantization kernels are registered and independently validated.
+
+**Next model-pipeline actions:**
+1. Run exact-head Android/JVM/source-audit CI for PR #307 and repair all compile/test failures.
+2. Add instrumented tests using a real content-provider URI, including source-open cancellation, copy cancellation, disk-full, malformed metadata/tensor directory, process interruption and registry recovery.
+3. Introduce a runtime-adapter capability registry describing supported architecture, tensor layouts/types, tokenizer, chat template, context/KV policy and hardware requirements. Derive compatibility from the selected model's parsed metadata, not model-name aliases.
+4. Connect imported-model IDs to the model manager and private-path resolver; verify the stored digest before native loading; reject unsupported adapters with an explicit compatibility result, never a fake successful load.
+5. Generalize the worker/adapter boundary beyond the current Qwen lineage only when real kernels and tests exist. Preserve the selected llm.asm lineage and offline human-core boundary; do not silently substitute a cloud runtime or another inference engine.
+6. Prove import → registry → adapter selection → native load → first token → multi-turn offline conversation → process restart on the physical handset.
+
+PR #307 is open and ready for review. CI results and physical-device acceptance have not yet been observed for this head. This section records implemented source changes and their explicit limitations; it does not mark the model problem solved.
