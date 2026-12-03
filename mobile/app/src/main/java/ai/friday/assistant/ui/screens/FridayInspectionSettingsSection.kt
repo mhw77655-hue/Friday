@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import ai.friday.assistant.diagnostics.FridayInspectionRelayRuntime
+import ai.friday.assistant.diagnostics.LiveCapabilityInventory
 import ai.friday.assistant.ui.theme.FridayColors
 import ai.friday.assistant.ui.theme.FridayType
 import kotlinx.coroutines.launch
@@ -37,6 +38,7 @@ internal fun FridayInspectionSettingsSection(context: Context) {
     var enabled by remember { mutableStateOf(FridayInspectionRelayRuntime.isEnabled(appContext)) }
     var taskIntakeEnabled by remember { mutableStateOf(FridayInspectionRelayRuntime.isTaskIntakeEnabled(appContext)) }
     var status by remember { mutableStateOf(FridayInspectionRelayRuntime.status(appContext)) }
+    var liveInventory by remember { mutableStateOf(LiveCapabilityInventory.capture()) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -59,6 +61,32 @@ internal fun FridayInspectionSettingsSection(context: Context) {
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("LIVE TRUTH INVENTORY", style = FridayType.Technical, color = FridayColors.CoreIdle)
+        Text(
+            "Engine: ${liveInventory.engineState} · Registry: ${if (liveInventory.registryPresent) "present" else "not observed"} · ${liveInventory.records.size} records",
+            style = FridayType.Label,
+            color = FridayColors.TextPrimary
+        )
+        Text(
+            "This is runtime object and registry evidence, not proof that user workflows succeed. Unknown provenance stays unknown; untested capabilities are never marked verified.",
+            style = FridayType.Label,
+            color = FridayColors.TextPrimary
+        )
+        Button(
+            onClick = { liveInventory = LiveCapabilityInventory.capture() },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Refresh live capability inventory") }
+        liveInventory.records.take(30).forEach { record ->
+            Text(
+                "${record.id} · ${record.implementation.name} · ${record.wiring.name} · ${record.runtime.name} · ${record.provenance.name} · ${record.verification.name}",
+                style = FridayType.Technical,
+                color = FridayColors.TextPrimary
+            )
+        }
+        if (liveInventory.records.size > 30) {
+            Text("${liveInventory.records.size - 30} additional records are available in the structured inspection snapshot.", style = FridayType.Label)
+        }
+        Divider()
         Text(
             "External inspection is OFF by default. Pairing alone does not start a connection. If you explicitly turn this on, Friday opens an encrypted outbound session for at most 15 minutes. During that session the authorised inspection service can request a small technical snapshot: app version, Android version, coarse subsystem readiness, and available RAM/storage. The session then closes automatically.",
             style = FridayType.Label,
