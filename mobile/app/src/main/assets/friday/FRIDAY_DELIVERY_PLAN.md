@@ -1551,3 +1551,324 @@ When the owner says to continue the end-of-year plan, read this sole active deli
 - The latest enrolled-phone snapshot reported Android API 34, app 1.0.940 (source revision `2c920f…`), 2.34 GiB available memory, 15.23 GiB available storage, zero installed GGUF models, and model runtime unavailable. It also reported 110 accumulated failures, 31 crashes and 42 low-memory exits; these are historical counters, not a claim that all are currently active. No Qwen3.5 end-to-end conversation has been demonstrated on that phone.
 - PR #298 is a draft validation vehicle for this clean-mainline slice. Exact-head JVM tests, Android build, source audit, QEMU worker smoke test and available instrumentation must pass. Then the worker must be installed and exercised on an actual ARM64 Android device with a supported Qwen3.5 model, including load, chat, offline operation, restart, memory and thermal behaviour.
 - The human Friday acceptance target remains unchanged: complete local conversation, cognition, memory, emotion, voice, visual presence and continuity with no network dependency. Machine-side network resources remain optional engineering expansion only.
+
+
+### 30.10 Universal adaptive fabric — all owner examples generalized — 2026-12-03
+
+The owner's two `GitHub*.txt` history files are design inputs for one universal adaptive principle, not a list of disconnected optimizations. Generalize every example to a replaceable mechanism that Friday can select wherever its capability applies:
+
+- Storage-backed inference, expert streaming, GTA-style streaming/culling, predictive reads, KV/state management, speculative work, quantization, sparse activation, and architecture-specific kernels become one resource-aware working-set, residency, transfer, precision and execution fabric.
+- Windows/Linux and device comparisons become host calibration and capability discovery, not assumptions about one operating system.
+- Low-overhead process models and eBPF-style observation become orchestration reduction, isolated execution, least-privilege telemetry and failure containment.
+- Sleep/dream learning and small-model training become evidence capture, replay, consolidation, controlled experiments, evaluation, versioned promotion and rollback.
+- Multi-source research, coding/repair agents and media pipelines become provenance-aware research, gap discovery, mechanism composition, diagnosis, repair, verification and outcome feedback.
+- Sparse and dense model families become architecture capability negotiation. The system must also support recurrent/state-space, multimodal, non-neural and future mechanisms without assuming every architecture has experts or KV state.
+
+The first pure-Kotlin policy engine and Nano controller integration are committed on main in `UniversalAdaptiveFabric.kt`; their first CI validation passed. That is a foundation, not completion of physical streaming, expert I/O, multimodal support or cross-architecture acceptance. See `docs/FRIDAY_UNIVERSAL_ADAPTIVE_FABRIC.md`.
+
+### 30.11 Model-import recovery — stop indefinite loading and prove model readiness — 2026-12-03
+
+Repository inspection found concrete defects in the existing import path:
+
+1. The UI's `active` condition was `modelId == asset.id && !complete`; it ignored the error state. Any failed import therefore continued to render the spinner indefinitely.
+2. Copy progress used the catalog's minimum byte threshold as its denominator rather than the selected document's actual size. A 1.27 GB file could appear to reach 100% before copying and verification had finished.
+3. The SHA-256 scan ran silently with no progress callback and no coroutine cancellation checks. Integrity verification of a large GGUF could look like a frozen import.
+4. `isVerifiedInstalled` re-hashed the entire model again on every model wake even though the private verification marker is written only after a successful digest check and atomic promotion. This repeats a multi-gigabyte I/O operation on cold starts and can make model loading look hung.
+5. The UI enqueued the resident bootstrap worker for both model choices, while that worker intentionally only loads the Qwen3 0.6B resident tier. Importing Qwen3.5 2B reasoning is not the same as loading the resident model.
+
+The recovery implementation must:
+
+- expose explicit COPYING, VERIFYING, PROMOTING, COMPLETE, FAILED and CANCELLED phases;
+- use actual provider-reported size when available, otherwise show indeterminate progress plus transferred bytes;
+- show SHA-256 verification progress separately from copy progress;
+- check cancellation and storage headroom while copying and hashing;
+- preserve the old installed model until the new file has passed integrity verification and atomic promotion;
+- surface actionable failure states and allow retry/cancel without leaving a permanent spinner;
+- trust the private verification marker created only after digest validation rather than re-hashing the full model on every wake;
+- enqueue resident bootstrap only for the resident asset; the reasoning tier remains on-demand through the Nano-aware backend;
+- report import completion separately from inference-runtime readiness.
+
+The exact pinned Qwen3.5 2B GGUF metadata was independently checked: the catalog SHA-256 `be3ccca13a9d1bc8b67165ea80bd103cd6151a37ad131183cc7ca388f78d9517` matches the publisher's file record, and the file is reported as 1.27 GB. This does not prove the user's local copy matches; Friday must verify it locally. See the publisher's pinned file record: https://huggingface.co/HauhauCS/Qwen3.5-2B-Uncensored-HauhauCS-Aggressive/blob/cafbddcb9940f38618e2b2ba84149584949379f9/Qwen3.5-2B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf.
+
+### 30.12 Next integrated update — complete scope and acceptance
+
+The next owner-facing update is one integrated Friday release, not separate disconnected prototypes. It must include:
+
+1. The universal adaptive fabric connected to real memory/storage residency, working-set selection, culling, prefetch, transfer and inference execution.
+2. Model capability negotiation and safe adapters for dense, sparse/MoE, recurrent/state-space, multimodal and non-neural workloads where the runtime actually supports them.
+3. UPA integration across perception, attention, reasoning, imagination, metacognition, memory, emotion/social understanding, decision, goals, action, outcome verification and learning.
+4. Human-like memory and continuity: working, episodic, autobiographical, semantic, procedural, emotional and prospective memory with provenance, correction, privacy and durable retrieval.
+5. Emotional/social intelligence and agency grounded in context and observed outcomes, not canned labels or persona scripts.
+6. Continual development: experience capture, replay, consolidation, safe practice, candidate capability construction, regression evaluation, promotion and rollback.
+7. Venom host/resource adaptation without identity transfer or loss; Fabricator research/design/build/test/repair workflow; live diagnostics and owner-controlled feedback.
+8. Natural offline communication, voice and expressive turn-taking, plus the separate non-human visual embodiment workflow. Neither voice nor visuals may be used as a substitute for cognitive integration.
+9. A working model-import pipeline with truthful phase progress, cancellable verification, exact checksum enforcement, recoverable storage operations, and separate import/load/inference readiness.
+10. Full offline acceptance with network physically/logically disabled; remote engineering is optional and cannot be a dependency of the human individual.
+
+Each subsystem must report maturity separately: specified, implemented, unit-tested, CI-verified, Android-integrated, physical-device-verified and production-accepted. The release must not claim universal architecture support, human-level intelligence, model readiness or performance improvements without the corresponding evidence. Physical handset tests must cover the selected Qwen3.5 2B file: import, checksum, load, first token, multi-turn chat, offline operation, cancel/restart, process death, available RAM/storage, thermal and battery behaviour.
+
+Execution order: finish and validate the import fix first; then prove the selected model loads and chats on the actual phone; then connect the universal fabric to real execution and memory; then complete UPA/cognition/memory/emotion/agency/development/Fabricator/Venom; then voice and visual embodiment; finally run whole-product offline acceptance and release.
+
+- **Exact Qwen3.5 compatibility gate:** the pinned AArch64 engine documents Qwen3.5-2B GGUF Q4_K_M support, but its known chat-template fingerprint list names the Unsloth Qwen3.5-2B file. The selected HauhauCS derivative must pass the exact worker's metadata/template load test on the phone; do not bypass an unknown-template rejection. Its separate 638 MB mmproj is not imported or integrated by the current text-only model path, so vision/video remain separate work.
+
+
+### 30.13 Production-wiring audit — distinguish implemented organs from human-level capability — 2026-12-03
+
+The repository already contains substantial production wiring; do not rebuild it as duplicate subsystems. The single `TurnPathAssembly` composition root wires the live CognitiveEngine, ContextWindowAssembler, ContinuityGate, IdentityContext, Galaxy memory retrieval/write-back, goal/planning and capability execution seams. FridayEngine also wires Venom identity binding, NAE host observation, memory consolidation, demand-driven UniversalResearchEngine, application self-study, the isolated voice habitat/output path and VisualStateBridge.
+
+The next update must deepen and verify these existing organs rather than count file presence as capability completion:
+
+- **Emotion and social understanding:** the live Tier-1 emotion estimator is an offline text lexicon/heuristic with bounded confidence; HCEA currently extracts belief/desire/intention cues using regular expressions and fixed confidence values. These are useful first-stage signals, not deep emotional intelligence or reliable theory of mind. Add temporal appraisal, uncertainty calibration, user-correctable affect models, multi-channel evidence adapters where authorized, social perspective hypotheses, regulation and outcome-based evaluation. Never claim certainty about another person's internal state.
+- **Memory and dreaming:** live Galaxy retrieval/write-back and a background MemoryConsolidationLoop exist. The current loop mainly promotes explicit or repeated user statements through the existing durability gate; it is not yet a full offline sleep/dream/replay developmental process. Add privacy-preserving episodic replay, contradiction review, procedural candidate generation, old-task regression and versioned rollback. Do not imply foundation-model weights change.
+- **Memory retrieval scale:** BlendedMemoryRetriever currently performs a full-node scan and pairwise relationship checks during weighted graph spreading activation. Replace the quadratic relationship search with subject/predicate adjacency indexes and bounded activation frontiers; evaluate approximate-nearest-neighbour/quantized index strategies at increasing memory sizes without losing provenance or confidentiality filtering.
+- **Fabricator and self-repair:** artifact storage, universal research, repair planners and self-repair components exist, but the Android production composition visibly wires the artifact store and research engine rather than a complete autonomous FabricatorEngine-to-SelfRepairLoop build/test/promote cycle. Connect gap discovery, evidence gathering, design, isolated candidate build, test, independent verification, approval and rollback. Never allow untrusted generated patches to bypass sandbox or owner authority.
+- **Venom:** the identity bond and two-phase migration coordinator exist; actual migration between concrete phone/desktop/remote host adapters and end-to-end checkpoint continuity still require host-level proof.
+- **Voice and visual embodiment:** the isolated voice host and output path plus VisualStateBridge/CompanionCore are wired. The voice runtime has device readiness evidence, but natural offline turn-taking/prosody and the final non-human visual embodiment remain distinct acceptance workflows, not completed by the presence orb or a successful TTS ping.
+- **Universal adaptive fabric:** the first policy engine is committed and Nano-exposed, but real storage/model I/O adapters, adaptive memory retrieval integration, predictive execution, MoE expert adapters and multi-architecture acceptance remain unproven.
+
+Acceptance is based on production-path tests and device evidence, not class names, comments or unit tests alone. Each organ must prove that its outputs change later behaviour appropriately, preserve protected identity and privacy, and continue working with the network disabled.
+
+
+### 30.14 Application-wide live inspection replaces the blind rebuild — 2026-12-03
+
+**Owner's latest decision:** remove the mandatory broad/big-bang application rebuild as a prerequisite. Replace it with an upgraded live inspection and verification system inside Friday. Keep the model repair and all universal mechanisms in the same integrated update.
+
+The app is not assumed to be wholly broken, nor assumed to work because it compiles. Friday must inspect the running handset, identify what is real, connected, executing and verified, and distinguish production implementations from mocks, fakes, fallbacks, disconnected paths and unknowns. Use those findings to make targeted repairs. A broad rewrite is permitted only if evidence demonstrates that a shared foundation genuinely requires replacement; it is not the default plan or a separate release gate.
+
+#### I0 — Upgrade Friday's live inspection capability
+- Extend existing DiagnosticRunner, runtime snapshot, action/turn journals and opt-in inspection relay.
+- Add a runtime capability registry and signed build capability manifest, reconciled against concrete dependency-injection bindings and actual runtime instances.
+- Trace critical user workflows end-to-end with correlation IDs: UI action → state owner → UPA/capability → service/repository → persistence/native/OS boundary → independently verified postcondition.
+- Record evidence freshness, build/source revision, timestamps, bounded errors, cancellation, timeout, retries and offline status.
+- Add a local-first in-app inspection console and safe synthetic probes. Keep private conversation, personal memory, screen contents, credentials and arbitrary files out of telemetry.
+- Use Perfetto/Android tracing for selected operation spans and deeper profiling, not continuous method-level tracing that distorts runtime behaviour.
+
+#### I1 — Build the live truth inventory
+Classify each capability on independent axes:
+- Implementation: PRESENT / ABSENT / UNKNOWN.
+- Wiring: CONNECTED / PARTIAL / DISCONNECTED / UNKNOWN.
+- Runtime: ACTIVE / IDLE / DEGRADED / FAILED / NOT_OBSERVED.
+- Provenance: PRODUCTION / FALLBACK / MOCK / FAKE / DEMO / TEST_ONLY / UNKNOWN.
+- Verification: VERIFIED / PARTIALLY_VERIFIED / FAILED / NOT_TESTED / STALE.
+- Offline: OFFLINE_VERIFIED / NETWORK_REQUIRED / OFFLINE_UNTESTED / UNKNOWN.
+
+Run safe, isolated synthetic journeys for model import/load/inference, memory, goals, emotion, voice, adaptive resource decisions, permissions and recovery. Never interpret missing telemetry as failure or a passing unit test as device verification. Never infer "fake" from class names alone: require build/DI provenance and observed runtime evidence.
+
+#### I2 — Evidence-led targeted repair
+- Prioritize by user impact, severity, shared dependency/root cause, reproducibility and confidence.
+- Repair broken or disconnected workflows; replace mock/fake production paths; remove dead/duplicate code only after reference analysis.
+- Preserve verified working components and user data. Use migrations, feature boundaries, rollback and regression tests.
+- Do not launch a whole-app rewrite unless inspection demonstrates that a common foundation is the root cause and the replacement is safer than targeted repair.
+
+#### Acceptance
+- Friday can explain, with evidence, which concrete implementation backs each critical capability and whether it is wired, executing and verified.
+- Seeded broken, disconnected, mock/fallback and failed paths are distinguished correctly; unknown remains unknown.
+- At least one representative synthetic end-to-end journey per critical capability has a correlated trace and independently verified postcondition.
+- Local inspection works offline with remote relay disabled; export is owner-controlled and privacy-tested.
+- Targeted fixes have regression evidence and preserve identity, memories, settings, imported models and user data.
+- Results are tied to exact build/source revision and comparable across release candidates.
+
+This replaces the former R0-R3 blanket rebuild requirement. The objective is a working Friday, not a rewrite for its own sake.
+
+### 30.15 One integrated major update — model repair, universal mechanisms, live inspection and evidence-led repair — 2026-12-03
+
+**Owner's release constraint:** model repair, universal mechanisms derived from both GitHub design-history files, upgraded live inspection, and evidence-led targeted repairs ship together in ONE integrated Friday update. They may be developed in staged commits and validated in parallel, but no pillar is deferred to a later release while the update is called complete. The broad application rebuild has been removed as the default workstream; only evidence-proven root causes justify replacing foundations.
+
+Source material explicitly reviewed on main:
+- `GitHub_File_Deletion.txt` (143,489 characters): hierarchical SSD/RAM/VRAM memory, predictive memory management, MoE expert streaming, KV-cache compression, context management, speculative/predictive decoding, sleep/dream continual development, precision/quantization selection, Linux/hardware optimization, GTA-style storage streaming/culling and semantic relevance culling.
+- `GitHub_File_Deletion__1_.txt` (92,339 characters): the Human Cognitive & Emotional Architecture, unified identity/continuity, human-side offline operation, Nano Algorithm Environment, Venom host symbiosis, Fabricator, agency/initiative, continual development, and the living, symbiotic and creation feedback loops.
+These files are engineering-history inputs, not instructions to copy every quoted external claim or to preserve earlier mistaken implementation assumptions.
+
+#### Pillar A — Model pipeline fixed end-to-end
+- Repair the observed infinite import/loading failure and make import phases, progress, cancellation, validation and failure terminal states truthful.
+- Prove exact selected GGUF metadata, architecture and chat-template compatibility with the pinned AArch64 runtime.
+- Prove import → private vault → integrity verification → model admission → worker launch → model load → first token → multi-turn dialogue → offline operation → interruption/restart recovery.
+- Treat model import, model load and conversational readiness as separate observable states.
+- Keep the human-side core offline; cloud/remote compute is optional machine-side expansion.
+- Include resource-aware context/KV policy and model lifecycle in the universal fabric, rather than special-casing only the currently selected Qwen file.
+
+#### Pillar B — Universal mechanisms, deepest coherent implementations
+Build a universal resource and capability fabric, not a collection of model-specific tricks:
+- Hierarchical memory across RAM, VRAM, local SSD and optional remote machine-side storage, with explicit latency/bandwidth/capacity/energy/privacy costs. SSD-backed paging is not literally equivalent to RAM; prevent thrashing through working-set admission, locality and bounded prefetch.
+- Predictive memory manager: observe access patterns, forecast working sets, prefetch under budget, pin critical state, evict/reclaim by semantic and temporal value, and learn from misses/thrashing.
+- Universal demand-driven streaming/culling: GTA-inspired resource streaming generalized to tensors, model layers, routed experts, KV blocks, embeddings, sensory buffers, memory nodes, tools and intermediate state.
+- MoE/expert fabric: route-aware expert residency/cache/prefetch where model capability metadata supports it; dense, recurrent/state-space, hybrid, multimodal and non-transformer adapters must negotiate capabilities rather than inherit false MoE assumptions.
+- KV/context fabric: cache admission, quantization/compression, eviction, prefix reuse and context scheduling with quality and correctness tests.
+- Speculative/predictive execution: dependency prediction, draft/verify decoding and tool/resource preloading only where compatible and measurably beneficial; retain exact fallback.
+- Precision manager: choose supported quantization/precision by quality, latency, memory, energy and hardware; preserve numerical safety and rollback.
+- Hardware/environment adaptation: benchmark actual CPU/GPU/NPU, ISA, memory, storage, thermal and OS capabilities; select compatible execution environments dynamically. No unverified promise that an OS switch alone makes code faster.
+- Semantic relevance culling: preserve identity-critical, safety-critical, active-goal and high-value context; cull only reconstructible low-value state with provenance and recovery.
+- Offline sleep/dream development: consolidate episodic experience, detect contradictions, replay representative tasks, generate hypotheses and procedural improvements, evaluate on held-out tasks and promote only independently verified changes. This changes Friday's memory/policies/capabilities, not foundation-model weights unless a separately supported training path proves it.
+- Integrate all mechanisms through UPA and Nano policy coordination. Mechanism adapters remain replaceable. Venom adapts Friday to hosts without changing her protected identity.
+
+#### Pillar C — Live Truth Engine and in-app inspection
+Section 30.14 and 30.16 define the implementation. Upgrade Friday's existing inspection foundations into a local-first live capability/workflow truth system. This replaces the former mandatory broad application rebuild.
+
+#### Pillar D — Evidence-led repair and engineering workbench
+Ship useful tools in the same update, with local-first operation:
+- Device/app inspector: app/build/source revision, Android/ABI, permissions, service/worker state, storage/RAM/thermal/battery and native process health.
+- Workflow inspector: screen/action inventory, action-to-effect trace, lifecycle transitions, stuck-state detection, timeout/cancellation and persistence verification.
+- Model inspector: import phase/progress/error, file size/hash/GGUF metadata, template compatibility, resource admission, worker PID/exit, load state, first-token latency and generation health.
+- Cognitive/continuity inspector: UPA routing, goal/task state, memory retrieval/write-back/consolidation, provenance, identity integrity and offline/network dependency checks. Never expose private thought traces or raw personal memories to remote telemetry.
+- Adaptive-fabric inspector: resource residency, page/working-set decisions, cache hits/misses, expert routing, prefetch benefit/waste, KV/context usage, pressure/thermal decisions and measured latency/quality/energy.
+- Diagnostics: bounded structured event journal, crash/ANR evidence, correlation IDs, reproducible bug bundles, source/build correlation and owner-controlled export.
+- Engineering workbench: repository/dependency inspection, issue reproduction, candidate patch generation, isolated build/test, independent regression checks, diff review, approval and rollback.
+- Fabricator uses these tools to discover gaps, research, construct and validate improvements; it must not self-approve its own patches or bypass owner authority.
+- Internal inspection and self-repair work offline where possible. Any remote inspection session is optional, owner-opt-in, authenticated, revocable and read-only. Do not expose arbitrary shell/RPC, raw conversation, personal memory, screen contents, files or credentials.
+
+#### One integrated release gate
+The update is complete only when all four pillars are present in the same signed release candidate and the following evidence is attached:
+1. Model import/load/inference/offline/restart acceptance on the physical handset.
+2. Universal fabric benchmark results against unoptimized baselines on at least two materially different workload/model architecture classes where supported; unsupported adapters must fail safely.
+3. Live Truth Engine correctly inventories critical workflows, distinguishes real production implementations from mock/fallback/disconnected/unknown paths, and provides end-to-end evidence for representative critical journeys; targeted repairs pass regression checks and preserve user data.
+4. Inspection tools demonstrably diagnose seeded import, worker, permission, lifecycle, memory-pressure, mocked, disconnected and workflow failures; Fabricator can produce a targeted repair candidate that passes independent tests before owner approval.
+5. Offline acceptance proving the human-side individual continues without network access; remote inspection and machine-side engineering are optional expansions.
+6. Reproducible CI, Android instrumentation and device evidence for the exact release commit.
+
+The update is one release, not one giant unreviewable code change. Use staged commits, feature boundaries, migrations and reversible promotions. A pillar may be reported as incomplete until its acceptance evidence exists; never hide a failure to preserve the appearance of a single-release promise. The former blanket app rebuild is replaced by live inspection and evidence-led targeted repair. "100% improvement" is not a measurable engineering criterion: report baseline-to-candidate improvements by task success, crash/hang rate, latency, memory, energy, offline coverage and verified workflow completion.
+
+
+### 30.16 Inspection-first truth instrumentation — measure the running app before broad reconstruction — 2026-12-03
+
+**Owner's direction:** upgrade Friday's own inspection capability so the running handset can expose what works, what is broken, what is only partially wired, and what is mocked/fake. Use this evidence to scope and prioritize the rebuild instead of blindly rewriting the whole app first.
+
+#### Existing foundations verified in source
+- `DiagnosticRunner` already executes device probes for memory, storage read/write, main-thread responsiveness, network, permissions, runtime footprint and process-exit history; it classifies supplied subsystem signals.
+- `FridayInspectionSnapshotProvider` creates a privacy-filtered remote snapshot with host/build state, selected model/voice status, bounded turn lifecycle counts and process-exit summaries.
+- `FridayInspectionSnapshot` constrains remote data to closed enums, numeric values and bounded lifecycle events; excludes conversation content, transcripts, audio, screen contents, private memory, files, credentials and raw failure messages.
+- `TurnDiagnosticJournal` records conversation lifecycle stage/route/outcome with numeric exchange IDs and elapsed time.
+- `ActionTraceStore` records phone-control action categories and verification state; its contract correctly refuses to equate executor completion with independently verified outcome.
+- `FridayInspectionRelayClient` and settings UI provide an opt-in, expiring, revocable remote inspection session.
+- Deployment notes state that the cloud relay is healthy but the three-way ChatGPT ↔ relay ↔ physical-phone acceptance was not complete at the last documented verification. Recheck current state before claiming live connectivity.
+
+These are useful foundations, not yet a complete whole-app live truth system. Current remote snapshot covers selected host/model/voice and conversation lifecycle facts; it does not establish the actual health of every user-facing feature, screen, native subsystem, memory/cognition organ, or production dependency.
+
+#### Build a local-first Live Truth Engine inside Friday
+A. **Runtime capability registry**
+- Every feature/capability declares stable ID, owning module, required dependencies, expected production implementation, availability conditions, supported offline mode, and one or more safe probes.
+- Discover the concrete runtime implementation actually injected/selected (class/module identity and environment), not merely an interface declaration.
+- Record whether a route is production, fallback, unavailable, test-only, mock, fake, demo or placeholder. Never label an implementation fake based only on a class-name substring; combine DI/build-variant provenance, implementation manifest, runtime instance identity and behaviour evidence.
+- Compare source/build manifest, runtime registry and actually observed execution. Report orphan code, unreachable registrations, unreferenced capabilities and unexpected fallbacks as separate findings.
+
+B. **End-to-end workflow tracing**
+- Correlate each user action to navigation/Compose event → state owner → UPA/capability route → service/repository → persistence/native/OS boundary → independently checked postcondition.
+- Use one trace/correlation ID across async boundaries, processes and workers; include lifecycle, timestamps, durations, cancellation, timeout, retries and bounded error codes.
+- Instrument meaningful operation boundaries, not every method. Use Android Trace/Perfetto-compatible spans for expensive sections; method tracing is an opt-in deep-diagnostic mode because it can distort runtime timing.
+- Record both attempted and completed operations. Completion of a coroutine, HTTP request or worker is not proof that the user-visible effect occurred.
+
+C. **Evidence-based capability truth states**
+Every capability is classified independently along separate axes:
+- Implementation: PRESENT / ABSENT / UNKNOWN.
+- Wiring: CONNECTED / PARTIAL / DISCONNECTED / UNKNOWN.
+- Runtime: ACTIVE / IDLE / DEGRADED / FAILED / NOT_OBSERVED.
+- Provenance: PRODUCTION / FALLBACK / MOCK / FAKE / DEMO / TEST_ONLY / UNKNOWN.
+- Verification: VERIFIED / PARTIALLY_VERIFIED / FAILED / NOT_TESTED / STALE.
+- Offline: OFFLINE_VERIFIED / NETWORK_REQUIRED / OFFLINE_UNTESTED / UNKNOWN.
+
+Do not collapse these axes into one green/red badge. Each finding must include evidence source, last-observed timestamp, build/source revision, probe type (passive or active), freshness and confidence. A missing event means NOT_OBSERVED, not automatically FAILED. A passing unit test means TESTED_IN_ISOLATION, not VERIFIED_ON_DEVICE.
+
+D. **Safe active probes and synthetic journeys**
+- Add read-only health checks and isolated synthetic tests for model import metadata, GGUF integrity, worker readiness, real inference round-trip, memory write/read/restart/retrieval, goal lifecycle, emotion signal processing, voice capture/recognition/synthesis/playback, permissions, notifications and adaptive-fabric decisions.
+- Destructive actions, real messages, memory mutations, device-control actions, external calls and resource-heavy stress tests require explicit owner approval or an isolated disposable fixture.
+- Verify postconditions: e.g. write a synthetic memory record with a test namespace, read it back, restart/reopen, retrieve it, then clean it up; never use private conversation content as test payload.
+- Exercise failure injection in a sandbox to ensure timeout, cancellation, recovery and error visibility are real.
+
+E. **In-app inspection console**
+- Show a live feature/system graph with per-capability truth axes, dependencies, current implementation provenance and evidence freshness.
+- Show the real workflow timeline with missing stages and broken edges.
+- Show screens/actions coverage, including buttons/routes with no connected production handler or no observed outcome.
+- Show model import/load/inference separately, including exact metadata/hash/template, worker process and first-token evidence.
+- Show UPA route selection, memory operations, cognition/emotion/social signals, goals, voice, visual bridge, Venom host state, Fabricator, adaptive fabric and offline dependency status.
+- Provide "Run safe checks", "Capture trace", "Export redacted diagnostic bundle", "Compare with previous build" and owner-controlled sharing.
+- Local inspection is always available offline. The existing 15-minute remote relay remains optional, authenticated, revocable and limited to the approved privacy projection. Do not expand remote payloads to conversations, private memories, screen contents, arbitrary files or credentials.
+
+F. **Build-time static/runtime reconciliation**
+- Generate a signed build capability manifest from Gradle variants and production dependency-injection bindings.
+- Identify debug/test fake implementations accidentally reachable from release source sets; scan placeholders/TODO/unimplemented returns, constant/demo outputs and silent fallback branches as leads, not automatic proof of fake behaviour.
+- At runtime compare manifest declarations to concrete instantiated components and observed execution.
+- Include instrumentation coverage and required probe IDs in CI; fail the release if critical capabilities have no owner, no production binding, or no acceptance evidence.
+
+#### Revised execution order
+1. **Inspection foundation first (I0):** strengthen the existing DiagnosticRunner, runtime registry, action/turn journals, snapshot and in-app console. Add end-to-end trace correlation and implementation provenance.
+2. **Live truth inventory (I1):** exercise the running phone through safe probes and owner-guided synthetic journeys. Produce an evidence-backed matrix of working, partial, fake/mock, disconnected, broken and unknown features.
+3. **Evidence-led repair:** repair specific broken/disconnected/mock production paths and shared root causes identified by inspection; preserve verified working components. Avoid a broad rewrite unless evidence proves it necessary.
+4. **Same integrated update gate:** model repair, universal fabric, Live Truth Engine and targeted repair/engineering tools ship together in one update.
+
+#### Definition of done
+- The phone can show which real implementation backs each registered capability and whether it is production/fallback/mock/test-only.
+- At least one representative end-to-end synthetic journey per critical capability has correlated evidence through its actual production path and verified postcondition.
+- Seeded broken, disconnected, mocked and failed components are correctly distinguished by the inspector; unknown remains unknown rather than being falsely green.
+- Offline local inspection works with remote relay disabled.
+- Privacy tests prove that traces and exports exclude user content, credentials, raw personal memory and screen data.
+- Inspection overhead is bounded and measured; Perfetto/method tracing is opt-in for deeper profiling.
+- Results are tied to exact build/source revision and compared across release candidates.
+
+This makes Friday inspectable before targeted repairs. It does not magically reveal arbitrary runtime truth without instrumentation: every important boundary must emit evidence, and every feature needs a safe probe or an explicit NOT_TESTED status.
+
+
+### 30.17 Live handset baseline captured through the existing bridge — 2026-12-03
+
+A fresh read-only inspection was executed during planning, rather than relying solely on historical deployment notes.
+
+**Verified at capture time:**
+- Android bridge status: READY; tunnel transport connected.
+- Capability manifest declares 21 capabilities. It includes read-only model/runtime/diagnostic status, process-exit history, event ledger, semantic UI snapshot and system graph; it also declares a local runtime inventory refresh.
+- Manifest schema self-test: PASS. Runtime self-test status: NOT_RUN. Therefore the manifest proves declared interfaces and schema validation, not that all 21 operations work.
+- Snapshot freshness: fresh (approximately 12.6 seconds old at retrieval).
+- Device app: Friday 1.0.952, Android API 34, source revision `878cb17c88ba2c8d6b46064211694045cfbd4980`.
+- Model: zero installed GGUFs reported, model runtime unavailable, model bootstrap state UNKNOWN, native inference library present.
+- Voice: host BOUND, voice READY, runtime ready, ping approximately 1 ms, restart count zero.
+- Available RAM approximately 2.13 GiB; app storage approximately 15.82 GiB.
+- The projected snapshot reported 110 historical failures and process-exit summaries including crashes, low-memory exits and native crashes. These are retained diagnostic history counts, not proof that 110 failures are currently active.
+- Turn lifecycle event count was zero in this snapshot. This means no recent turn evidence was present in the exported journal, not that no turns ever occurred.
+
+**What this proves:** Friday and the inspection bridge can already provide a fresh, privacy-minimised view of selected live handset state. We do not need to wait for a full rebuild to begin gathering operational evidence.
+
+**What it does not prove:** that all declared capabilities execute; that UI snapshot/system graph reflect every screen or dependency; that every feature is functional; that the selected GGUF is installed/loaded; or that current source-level implementation provenance is exposed. The current inspector still needs the Live Truth Engine from Section 30.16.
+
+Treat this snapshot as the initial baseline. Re-capture after each candidate build and compare by source revision. Never interpret a declared capability, schema self-test, connected bridge, or non-null status as a successful end-to-end feature test.
+
+
+### 30.18 Continue-the-end-of-year-plan — current active work and verified progress — 2026-12-03
+
+**This is the current continuation marker.** When the owner says "Continue the end-of-year plan", resume from this section, refresh GitHub/CI and handset state, and continue the same integrated update. Do not restart planning or reintroduce the removed blanket app rebuild.
+
+#### Current integrated-update target
+One signed Friday update containing all four deliverables:
+1. Model import/runtime pipeline repair.
+2. Universal mechanisms generalized from both GitHub design-history files.
+3. Local-first Live Truth Engine replacing the blanket rebuild.
+4. Evidence-led targeted repairs and Fabricator engineering workbench.
+
+No deliverable is deferred to a later release. Work can proceed in staged commits and parallel validation, but the release is not complete until all four gates are met.
+
+#### Work completed in the current continuation
+- Re-read PR #300, the canonical plan on main, the plan on the feature branch, latest workflow runs, PR file diff, and repository inspection/diagnostic source inventory.
+- Confirmed PR #300 remains OPEN and DRAFT; it is not merged and no release has been cut from it.
+- Replaced Section 30.14's mandatory R0-R3 broad rebuild with I0 live inspection, I1 live truth inventory and I2 evidence-led targeted repair. A broad rewrite is allowed only if evidence proves a shared root cause and replacement is safer.
+- Kept the model repair and universal mechanism work in the same integrated release requirement.
+- Reviewed the two GitHub design-history files and retained their universalized mechanisms in Sections 30.10 and 30.15.
+- Added the Live Truth Engine specification and live handset baseline (Sections 30.16-30.17), including separate truth axes, correlated workflow evidence, safe synthetic probes, privacy limits and offline local inspection.
+- Verified the latest PR diff includes the importer implementation changes: explicit COPYING/VERIFYING/PROMOTING/COMPLETE/FAILED/CANCELLED phases; terminal failure no longer appears as active loading; selected-file byte progress; cancellable digest verification; atomic promotion; verified-marker reuse; resident-only bootstrap; live private-vault GGUF count; and instrumentation for successful import/checksum rejection.
+- Added `docs/MODEL_IMPORT_FAILURE_ANALYSIS.md` documenting the confirmed endless-spinner root cause and related defects.
+- Latest failed CI was inspected at job/log level. Debug APK, whole-repository source audit, and all six JVM shards passed. Android instrumentation had one failure in `InferenceProcessExitInstrumentedTest`: expected status 9 but Android returned status 0.
+- Android's official `ApplicationExitInfo` contract says status is a signal number only when the reason is `REASON_SIGNALED`; for `REASON_UNKNOWN`, status must not be interpreted as proof of SIGKILL. The test previously accepted both OS_SIGNAL and UNKNOWN, then unconditionally asserted status 9—a contradictory assertion. Updated it so status 9 is required when Android reports OS_SIGNAL, while UNKNOWN remains explicitly unknown. The rerun on the latest commit is still required before calling this repaired.
+- Current CI run for commit `0fb05ff4f06ce2000a4992d384c6d793d2801e54` failed only in the above Android instrumentation test; a newer test correction is now committed on the branch and awaits its own CI result.
+
+#### Current truth status — do not overclaim
+- Model importer: implementation changes present in PR; host/JVM/build evidence exists; physical handset import, load, first token, multi-turn chat, offline and restart remain unverified.
+- Live Truth Engine: detailed specification and existing diagnostic foundations inspected; the complete runtime capability manifest/reconciliation, cross-boundary trace graph and in-app truth console are NOT YET IMPLEMENTED.
+- Universal adaptive fabric: universal design scope recorded; full architecture adapters, predictive working-set policy and comparative benchmarks remain NOT YET IMPLEMENTED/VERIFIED.
+- Targeted repairs: the import state-machine defects are addressed in branch code; broader feature repairs must follow live evidence and have not been completed.
+- Phone baseline last captured: Friday 1.0.952 / Android API 34; zero GGUF models; model runtime unavailable; voice READY; approximately 2.13 GiB available RAM and 15.82 GiB app storage. This is a dated baseline, not a current live status; re-query bridge before using it as present tense.
+
+#### Immediate next actions
+1. Wait for/inspect CI on the latest branch head after the process-exit test correction; fix any remaining failures based on logs, not assumptions.
+2. Inspect and implement the first production slice of Live Truth Engine: capability provenance manifest reconciled against actual DI/runtime instances, then correlated action-to-postcondition traces and a local in-app inventory.
+3. Add safe synthetic end-to-end probes for model import/load, memory write/read/restart, voice pipeline and offline dependency checks.
+4. Use the resulting live inventory to select and repair the highest-impact broken/disconnected/fake production workflows.
+5. Implement universal adaptive-fabric policies and compatible adapters with baseline measurements.
+6. Re-query the physical handset, prove model import and inference, then run the same offline/restart acceptance and capture exact-build evidence.
+7. Keep all four deliverables in PR #300's single integrated release candidate. Do not merge or publish until its CI and physical-device acceptance gates pass.
+
+**Continuation rule:** The next session must start with the current PR head and latest CI result, not with another plan rewrite. If a test fails, inspect its failing step/log and repair the cause. If a feature lacks evidence, mark it UNKNOWN/NOT_TESTED rather than claiming it works.
