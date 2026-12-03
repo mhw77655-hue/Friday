@@ -68,3 +68,13 @@ The source record does not prove that the file currently on the user's phone is 
 ## Required physical-device diagnostic record
 
 Record phase transitions with monotonic timestamps, bytes copied/hashed, declared file size, free storage, cancellation/error code, target and partial-file lengths, digest result, promotion result, bootstrap state, native worker READY/error, first-token latency and process exit reason. Do not record prompt content or private model/user data in the diagnostic event.
+
+## Runtime compatibility discovered during the same investigation
+
+The pinned `jpr5/llm.asm` AArch64 revision does document direct stock-GGUF loading for both `qwen3` and `qwen35`, including Qwen3.5-2B Q4_K_M. Its model documentation describes a Qwen3.5-specific hybrid Gated DeltaNet/full-attention path and the GGUF Q4_K/Q5_K/Q6_K tensor handling. This is stronger evidence than merely seeing "Qwen3.5" in the Kotlin catalog.
+
+There is still one exact-file compatibility question: that runtime revision documents a known Qwen3.5 chat-template fingerprint for an Unsloth Qwen3.5-2B GGUF. The imported HauhauCS file is a Qwen3.5-2B derivative and the publisher recommends llama.cpp, but its chat-template fingerprint has not yet been checked against the pinned worker. A physical load test must confirm the exact derivative is accepted; if it is rejected, capture the worker's classified error and either add a verified template fingerprint/adapter or select a compatible pinned GGUF. Do not bypass the template check.
+
+The HauhauCS model card lists a separate 668 MB `mmproj` vision encoder. Friday's current catalog imports only the main text GGUF and the selected worker integration has no proven projector path. Therefore, successful text-model import/load must not be described as working vision or video support.
+
+The selected AArch64 port's own model matrix and Qwen3.5 GGUF notes are in [jpr5/llm.asm at the pinned revision](https://github.com/jpr5/llm.asm/blob/2c81c44dcd4ad2577bd79664e56a875bb5fe3c27/docs/MODELS.md). The exact derivative file and publisher metadata are documented [here](https://huggingface.co/HauhauCS/Qwen3.5-2B-Uncensored-HauhauCS-Aggressive/blob/cafbddcb9940f38618e2b2ba84149584949379f9/Qwen3.5-2B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf).
