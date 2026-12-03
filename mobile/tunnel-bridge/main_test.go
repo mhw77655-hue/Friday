@@ -87,6 +87,41 @@ func inspectionSnapshotFixture(revision string, capturedAt int64) []byte {
 		"native_inference_library_present": true,
 		"installed_gguf_count": float64(2),
 		"model_bootstrap_state": "MODEL_READY",
+		"model_import": map[string]any{
+			"phase": "IDLE", "model_id": nil, "bytes_processed": float64(0),
+			"expected_bytes": nil, "active": false, "error_present": false,
+		},
+		"live_capability_inventory": map[string]any{
+			"schema": "friday-live-capability-inventory-v1",
+			"captured_at_epoch_ms": capturedAt,
+			"source_revision": revision,
+			"engine_state": "READY",
+			"registry_present": true,
+			"build_attestation": map[string]any{
+				"build_variant": "RELEASE", "debuggable": false,
+				"application_id": "ai.friday.assistant", "source_revision": revision,
+				"evidence_source": "ANDROID_GRADLE_BUILD_CONFIG",
+				"component_provenance_attested": false,
+				"interpretation": "Build identity only; does not prove individual component provenance or workflow correctness",
+			},
+			"record_count": float64(1),
+			"records": []any{map[string]any{
+				"id": "engine", "implementation": "PRESENT", "wiring": "CONNECTED",
+				"runtime": "IDLE", "provenance": "UNKNOWN", "verification": "NOT_TESTED",
+				"offline": "OFFLINE_UNTESTED", "lifecycle": "REGISTERED",
+				"dependency_count": float64(0), "missing_dependency_count": float64(0),
+				"operation_count": float64(0),
+			}},
+			"truth_policy": map[string]any{
+				"missing_telemetry_means_failure": false,
+				"presence_means_workflow_verified": false,
+				"unknown_provenance_means_fake": false,
+			},
+		},
+		"managed_operation": map[string]any{
+			"kind": nil, "operation_id": nil, "phase": "IDLE", "detail": nil,
+			"completed_units": float64(0), "total_units": nil, "error_code": nil, "active": false,
+		},
 		"voice_host_state": "BOUND",
 		"voice_state": "READY",
 		"voice_restart_count": float64(1),
@@ -107,6 +142,7 @@ func inspectionSnapshotFixture(revision string, capturedAt int64) []byte {
 			"screen_or_notification_content_included": false,
 			"personal_files_or_memory_included": false,
 			"credentials_or_tokens_included": false,
+			"model_import_error_text_included": false,
 			"raw_events_or_failure_messages_included": false,
 		},
 	}
@@ -218,6 +254,46 @@ func TestInspectionSnapshotRejectsInvalidExpandedRuntimeFields(t *testing.T) {
 			if err != nil { t.Fatal(err) }
 			if _, _, err := buildInspectionSnapshotResponse(payload, revision, now); err == nil {
 				t.Fatal("invalid expanded runtime field must be rejected")
+			}
+		})
+	}
+}
+
+func TestInspectionSnapshotValidatesNewNestedRuntimeContracts(t *testing.T) {
+	now := time.UnixMilli(1_800_000_000_000)
+	revision := "0123456789abcdef0123456789abcdef01234567"
+	cases := []struct {
+		name string
+		mutate func(map[string]any)
+	}{
+		{"model_import_unknown_field", func(s map[string]any) {
+			s["model_import"].(map[string]any)["raw_error"] = "private text"
+		}},
+		{"model_import_active_mismatch", func(s map[string]any) {
+			s["model_import"].(map[string]any)["active"] = true
+		}},
+		{"capability_unknown_provenance", func(s map[string]any) {
+			s["live_capability_inventory"].(map[string]any)["records"].([]any)[0].(map[string]any)["provenance"] = "REAL"
+		}},
+		{"capability_truth_policy_violation", func(s map[string]any) {
+			s["live_capability_inventory"].(map[string]any)["truth_policy"].(map[string]any)["presence_means_workflow_verified"] = true
+		}},
+		{"managed_operation_active_mismatch", func(s map[string]any) {
+			s["managed_operation"].(map[string]any)["active"] = true
+		}},
+		{"model_import_error_text_exported", func(s map[string]any) {
+			s["privacy"].(map[string]any)["model_import_error_text_included"] = true
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var envelope map[string]any
+			if err := json.Unmarshal(inspectionSnapshotFixture(revision, now.UnixMilli()), &envelope); err != nil { t.Fatal(err) }
+			tc.mutate(envelope["inspection"].(map[string]any))
+			payload, err := json.Marshal(envelope)
+			if err != nil { t.Fatal(err) }
+			if _, _, err := buildInspectionSnapshotResponse(payload, revision, now); err == nil {
+				t.Fatal("invalid nested inspection contract must be rejected")
 			}
 		})
 	}
