@@ -2520,3 +2520,21 @@ This section supersedes any earlier claim that model import is fixed or that the
 **Current truth:** source-level deadlock repair and v2 transport repair are committed. They are not yet a published update, not yet installed on the phone, and not yet verified by a fresh handset snapshot. Keep the remaining acceptance concise: final main CI green; service deployment healthy; signed APK for exact green main commit; phone installs it; remote snapshot v2 is accepted; model appears in the installed catalog, loads into the AArch64 worker and generates an offline response; restart preserves model discovery.
 
 This checkpoint supersedes earlier claims of a completed model fix or shipped major upgrade.
+
+### 30.39 Live-inspection snapshot contract repaired without weakening privacy — 2026-12-03
+
+A source-to-source contract comparison found why the embedded inspection bridge rejected the handset snapshot: Android's current FridayInspectionSnapshot.toJson() now emits three nested operational objects (model_import, live_capability_inventory and managed_operation) plus the explicit privacy declaration model_import_error_text_included=false. The Go bridge validator still enforced the earlier flat allowlist and seven-field privacy declaration. This was a deterministic schema mismatch, not evidence of missing Android permissions.
+
+**Implementation on PR #302:**
+- Add exactly the three current nested object names to the top-level allowlist; continue rejecting every other unapproved field.
+- Validate model import phase, bounded byte progress, identifiers and active-state consistency.
+- Validate live capability inventory schema and source revision, build attestation, bounded record count, record field sets, closed provenance/runtime/wiring/verification/offline vocabularies, and truth-policy invariants.
+- Validate managed-operation fields, bounded progress, closed lifecycle phases and active-state consistency.
+- Require model_import_error_text_included=false while retaining all existing privacy prohibitions. No raw import error text, conversation, transcript, screen, personal file, memory or credential data is admitted.
+- Extend the Go bridge fixture to match the actual Android JSON and add adversarial tests for unknown nested fields, invalid provenance, inconsistent active state, truth-policy violation and attempted error-text export.
+
+**PR:** https://github.com/mhw77655-hue/Friday/pull/302. Candidate commit: 584b5a799e6a4cc69242bc0e15441cb7b41921fd. CI has not yet been accepted; the PR remains draft.
+
+**Integration boundary:** the Android producer's BuildConfig source revision must exactly match the packaged Go bridge revision. The handset currently reports the older bridge source revision bf79cff209f43b7586775c59bb44ebbeb2da4dba, while main has advanced. A fresh signed APK with the aligned native bridge is required before this particular mismatch can be device-verified. The separate Live Inspection service still reports connected=false; the direct tunnel and the separate enrollment/session transport must be diagnosed independently.
+
+**Acceptance:** Go bridge tests pass on the candidate; Android and repository validation pass; release packaging contains the matching bridge; the phone returns a fresh privacy-validated snapshot with the expected source revision. Do not mark Live Truth operational until all four conditions are met.
