@@ -247,9 +247,9 @@ class OfflineModelLibrary(context: Context) {
                 try {
                     descriptor = appContext.contentResolver.openAssetFileDescriptor(uri, "r", cancellation)
                         ?: throw IOException("Android could not open the selected local model document.")
-                    stream = descriptor.createInputStream()
+                    val opened = descriptor.createInputStream()
+                    stream = opened
                     descriptor = null // AutoCloseInputStream now owns the descriptor.
-                    val opened = stream
                     continuation.resume(opened) { _, value, _ -> runCatching { value.close() } }
                     stream = null
                 } catch (failure: Exception) {
