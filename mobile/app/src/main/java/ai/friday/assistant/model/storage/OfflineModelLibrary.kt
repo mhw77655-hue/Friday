@@ -76,7 +76,77 @@ class OfflineModelLibrary(context: Context) {
      * durable result of that verification transaction.
      */
     suspend fun isVerifiedInstalled(asset: OfflineModelAsset): Boolean = withContext(Dispatchers.IO) {
-        isInstalled(asset)
+        isInstalled(asset) || recoverPromotedAsset(asset)
+    }
+
+    /**
+     * Reconcile the private vault on every model-library entry. This is deliberately
+     * independent of a new picker/import action: a process death after the GGUF
+     * rename must not leave a valid model invisible until the owner copies it again.
+     */
+    suspend fun reconcileInstalledModels(): List<OfflineModelAsset> = withContext(Dispatchers.IO) {
+        if (mutableState.value.isActive) {
+            return@withContext OfflineModelCatalog.all.filter(::isInstalled)
+        }
+        OfflineModelCatalog.all.forEach { asset ->
+            if (!isInstalled(asset)) recoverPromotedAsset(asset)
+        }
+        OfflineModelCatalog.all.filter(::isInstalled)
+    }
+
+    /** Recover only a complete, correctly headed file whose full pinned digest matches. */
+    private suspend fun recoverPromotedAsset(asset: OfflineModelAsset): Boolean {
+        if (isInstalled(asset)) return true
+        val expected = asset.sha256?.takeIf { it.matches(Regex("[0-9a-fA-F]{64}")) } ?: return false
+        val target = installedFile(asset)
+        if (!target.isFile || target.length() < asset.expectedMinimumBytes || !hasGgufHeader(target)) {
+            return false
+        }
+
+        val trace = ModelImportTrace.begin("Friday.ModelImport.ReconcileVault")
+        return try {
+            mutableState.value = OfflineModelInstallState(
+                modelId = asset.id,
+                importedBytes = 0,
+                expectedBytes = target.length(),
+                phase = OfflineModelInstallPhase.VERIFYING
+            )
+            val matches = matchesSha256(target, expected) { verified ->
+                reportProgress(verified, target.length())
+                mutableState.value = OfflineModelInstallState(
+                    modelId = asset.id,
+                    importedBytes = verified,
+                    expectedBytes = target.length(),
+                    phase = OfflineModelInstallPhase.VERIFYING
+                )
+            }
+            if (!matches) {
+                mutableState.value = OfflineModelInstallState(
+                    modelId = asset.id,
+                    importedBytes = target.length(),
+                    expectedBytes = target.length(),
+                    error = "A private model file exists, but its SHA-256 does not match Friday's pinned catalog. It was not installed.",
+                    phase = OfflineModelInstallPhase.FAILED
+                )
+                return false
+            }
+            mutableState.value = mutableState.value.copy(phase = OfflineModelInstallPhase.PROMOTING)
+            writeVerifiedMarker(asset, expected)
+            check(isInstalled(asset)) {
+                "Friday verified the existing model bytes but could not register the model in its private library."
+            }
+            mutableState.value = OfflineModelInstallState(
+                modelId = asset.id,
+                importedBytes = target.length(),
+                expectedBytes = target.length(),
+                installedPath = target.absolutePath,
+                complete = true,
+                phase = OfflineModelInstallPhase.COMPLETE
+            )
+            true
+        } finally {
+            ModelImportTrace.end("Friday.ModelImport.ReconcileVault", trace)
+        }
     }
 
     fun availableStorageBytes(): Long = StatFs(modelDir.absolutePath).availableBytes
