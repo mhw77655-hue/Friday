@@ -17,6 +17,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
+import ai.friday.assistant.operations.ManagedOperationController
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -53,7 +54,9 @@ class OfflineModelLibrary(context: Context) {
     private val appContext = context.applicationContext
     private val modelDir = File(appContext.filesDir, "models").apply { mkdirs() }
     private val mutableState = MutableStateFlow(OfflineModelInstallState())
+    private val operationController = ManagedOperationController()
     val state = mutableState.asStateFlow()
+    val operationState = operationController.state
 
     fun installedFile(asset: OfflineModelAsset): File = File(modelDir, asset.filename)
 
@@ -83,9 +86,11 @@ class OfflineModelLibrary(context: Context) {
      * Import phases are visible independently. Hash verification reports its own
      * byte progress and checks cancellation; reaching 100% copy is not completion.
      */
-    suspend fun importFromUri(uri: Uri, asset: OfflineModelAsset): File = withContext(Dispatchers.IO) {
+    suspend fun importFromUri(uri: Uri, asset: OfflineModelAsset): File = operationController.execute("model.import", asset.id) {
+        withContext(Dispatchers.IO) {
         val partial = File(modelDir, asset.filename + ".importing")
         try {
+            stage("OPENING_SOURCE")
             mutableState.value = OfflineModelInstallState(modelId = asset.id, phase = OfflineModelInstallPhase.OPENING_SOURCE)
             require(uri.scheme == "content" || uri.scheme == "file") {
                 "Choose a local document from device storage; network URLs are not accepted."
@@ -119,6 +124,7 @@ class OfflineModelLibrary(context: Context) {
             } finally {
                 ModelImportTrace.end("Friday.ModelImport.OpenSource", openTrace)
             }
+            stage("COPYING")
             mutableState.value = OfflineModelInstallState(modelId = asset.id, phase = OfflineModelInstallPhase.COPYING)
             var copied = 0L
             val copyTrace = ModelImportTrace.begin("Friday.ModelImport.Copy")
@@ -145,6 +151,7 @@ class OfflineModelLibrary(context: Context) {
                             }
                             output.write(buffer, 0, count)
                             copied += count
+                            reportProgress(copied, -1L)
                             mutableState.value = OfflineModelInstallState(
                                 modelId = asset.id, importedBytes = copied, expectedBytes = -1L,
                                 phase = OfflineModelInstallPhase.COPYING
@@ -166,18 +173,18 @@ class OfflineModelLibrary(context: Context) {
                 modelId = asset.id, expectedBytes = copied, phase = OfflineModelInstallPhase.VERIFYING
             )
             val verifyTrace = ModelImportTrace.begin("Friday.ModelImport.VerifySha256")
-            val digestMatches = try {
-                matchesSha256(partial, expectedSha256) { verified ->
-                    mutableState.value = OfflineModelInstallState(
-                        modelId = asset.id, importedBytes = verified, expectedBytes = copied,
-                        phase = OfflineModelInstallPhase.VERIFYING
-                    )
+            try {
+                verify("The selected model SHA-256 does not match Friday's pinned asset. Re-select the exact catalog file; the incomplete copy was rejected.") {
+                    matchesSha256(partial, expectedSha256) { verified ->
+                        reportProgress(verified, copied)
+                        mutableState.value = OfflineModelInstallState(
+                            modelId = asset.id, importedBytes = verified, expectedBytes = copied,
+                            phase = OfflineModelInstallPhase.VERIFYING
+                        )
+                    }
                 }
             } finally {
                 ModelImportTrace.end("Friday.ModelImport.VerifySha256", verifyTrace)
-            }
-            check(digestMatches) {
-                "The selected model SHA-256 does not match Friday's pinned asset. Re-select the exact catalog file; the incomplete copy was rejected."
             }
 
             coroutineContext.ensureActive()
@@ -188,13 +195,15 @@ class OfflineModelLibrary(context: Context) {
             val target = installedFile(asset)
             val promoteTrace = ModelImportTrace.begin("Friday.ModelImport.AtomicPromote")
             try {
-                AtomicModelFilePromoter.replace(partial, target)
-                val markerTemp = File(modelDir, asset.filename + ".verified.tmp")
-                FileOutputStream(markerTemp, false).use { output ->
-                    output.write(expectedSha256.toByteArray(Charsets.UTF_8))
-                    output.fd.sync()
+                commit {
+                    AtomicModelFilePromoter.replace(partial, target)
+                    val markerTemp = File(modelDir, asset.filename + ".verified.tmp")
+                    FileOutputStream(markerTemp, false).use { output ->
+                        output.write(expectedSha256.toByteArray(Charsets.UTF_8))
+                        output.fd.sync()
+                    }
+                    AtomicModelFilePromoter.replace(markerTemp, verifiedMarker(asset))
                 }
-                AtomicModelFilePromoter.replace(markerTemp, verifiedMarker(asset))
             } finally {
                 ModelImportTrace.end("Friday.ModelImport.AtomicPromote", promoteTrace)
             }
@@ -218,6 +227,7 @@ class OfflineModelLibrary(context: Context) {
                 phase = OfflineModelInstallPhase.FAILED
             )
             throw failure
+        }
         }
     }
 
