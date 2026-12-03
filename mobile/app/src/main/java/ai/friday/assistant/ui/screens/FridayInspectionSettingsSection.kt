@@ -86,7 +86,6 @@ internal fun FridayInspectionSettingsSection(context: Context) {
         if (liveInventory.records.size > 30) {
             Text("${liveInventory.records.size - 30} additional records are available in the structured inspection snapshot.", style = FridayType.Label)
         }
-        Divider()
         Text(
             "External inspection is OFF by default. Pairing alone does not start a connection. If you explicitly turn this on, Friday opens an encrypted outbound session for at most 15 minutes. During that session the authorised inspection service can request a small technical snapshot: app version, Android version, coarse subsystem readiness, and available RAM/storage. The session then closes automatically.",
             style = FridayType.Label,
