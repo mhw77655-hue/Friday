@@ -74,6 +74,41 @@ class OfflineModelLibraryInstrumentedTest {
     }
 
     @Test
+    fun startupReconciliationFindsPromotedModelWithoutRepeatingImport() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<FridayApplication>()
+        val bytes = byteArrayOf('G'.code.toByte(), 'G'.code.toByte(), 'U'.code.toByte(), 'F'.code.toByte(), 7, 6, 5, 4)
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(bytes)
+            .joinToString("") { "%02x".format(it) }
+        val asset = OfflineModelAsset(
+            id = "startup-vault-recovery",
+            displayName = "Startup vault recovery fixture",
+            repository = "local-test",
+            revision = "test",
+            filename = "startup-vault-recovery.gguf",
+            license = "test",
+            description = "Startup reconciliation fixture",
+            expectedMinimumBytes = bytes.size.toLong(),
+            resident = false,
+            sha256 = digest
+        )
+        val library = OfflineModelLibrary(context)
+        val target = library.installedFile(asset)
+        target.parentFile?.mkdirs()
+        target.writeBytes(bytes) // The previous process completed the large copy but died before registration.
+        try {
+            assertFalse(library.isInstalled(asset))
+            val discovered = library.reconcileInstalledModels()
+            assertTrue("Startup reconciliation must discover the already-copied model", asset in discovered)
+            assertTrue(library.isInstalled(asset))
+            assertEquals(OfflineModelInstallPhase.COMPLETE, library.state.value.phase)
+            assertEquals(target.absolutePath, library.state.value.installedPath)
+        } finally {
+            library.remove(asset)
+        }
+    }
+
+    @Test
     fun recoversPromotedModelWhenVerifiedMarkerWasNotCommitted() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<FridayApplication>()
         val source = File(context.cacheDir, "friday-recovery-source.gguf")
