@@ -2163,3 +2163,43 @@ This supersedes the earlier Section 30.17/30.18 storage and RAM snapshot as the 
 6. Keep the integrated four-deliverable PR as the only release candidate; no false claims of physical GPU, desktop, full model or human-level cognition completion.
 
 **Continuation anchor:** the design examples are consolidated into one replaceable, capability-negotiated system. Dependency-safe prefetch and import provider-stall correction are committed on PR #300; exact-head CI and physical handset validation remain outstanding.
+
+
+
+### 30.28 Continuation checkpoint — exact evidence and next execution — 2026-12-03
+
+**Current integrated direction remains unchanged**
+- One integrated release candidate with four pillars: (1) model import/load/inference repair, (2) universalized mechanisms from both GitHub design-history files, (3) Live Truth Engine, and (4) evidence-led targeted repairs.
+- The blanket application rebuild remains replaced by inspect-first, preserve-working-components, and repair-proven-failures. Do not reintroduce a speculative rewrite.
+
+**New source-level model-import work present on the PR branch**
+- Importer exposes OPENING_SOURCE, COPYING, VERIFYING, PROMOTING, COMPLETE, FAILED and CANCELLED as explicit states; only the four in-progress states are active.
+- The importer no longer performs a synchronous OpenableColumns.SIZE query before opening the selected document stream. This removes a provider-metadata blocking point that could previously leave a zero-byte spinner.
+- Source opening uses a dedicated daemon opener, Android CancellationSignal, and a 45-second coroutine timeout; stream reads have a 120-second idle timeout and cancellation checks.
+- Import trace spans cover OpenSource, Copy, VerifySha256 and AtomicPromote. Shared process-wide importer StateFlow feeds both ModelScreen and the inspection snapshot, with privacy-bounded phase/byte/error-presence fields.
+- Copy, checksum verification and atomic promotion remain separate; incomplete partial files are discarded on failure/cancellation and the previous installed file is not intentionally replaced until verification succeeds.
+- These are source-level implementation claims only. The user's historical import failure has not yet been reproduced on the updated physical build.
+
+**Latest known validation evidence**
+- Commit 726392a1b4fe230709489313b844e889f4f31b57 consolidates the universal method inventory and dependency-safe prefetch.
+- Its GitHub Actions push run 47049701189 completed with conclusion CANCELLED. The associated combined commit status currently reports only the Friday Live Inspection service check as success; this is not a passing Android build.
+- Earlier run 47041941644 passed all 13 jobs for an earlier exact head, but it predates the later model-import telemetry/provider-open changes and cannot validate them.
+- Do not call the latest importer or universal-prefetch commits CI-green until a non-cancelled workflow for the exact current PR head succeeds.
+- PR #300 remains the intended integrated draft; do not merge or release based on earlier commits' green checks.
+
+**Physical handset status**
+- The latest live-inspection status request reports connected=false, enrolled=true, revoked=false. A fresh device snapshot failed because the phone is offline or inspection is not enabled.
+- Therefore there is no new physical-device evidence for current app version, importer phase, installed GGUF count, memory/storage, or runtime state. Previous 1.0.952 observations are historical only and must not be presented as current.
+- Do not claim the new importer fixed the owner's handset until the updated same-signature APK is installed and the exact document-provider flow is tested.
+
+**Next execution**
+1. Recover the current PR head and obtain a non-cancelled exact-head CI run; inspect all failed job logs rather than relying on stale green runs.
+2. Audit the importer for provider timeout/cancellation races, partial-file cleanup, marker/file consistency, file/content URI behavior, and UI terminal-state handling; add deterministic tests for each.
+3. Install the signed candidate via same-signature in-place update when the phone is reachable; run a controlled import with live StateFlow snapshots and a Perfetto trace, checking OpenSource/Copy/Verify/Promote spans and a terminal outcome.
+4. Extend correlated traces and independent postconditions through vault admission, Nano resource admission, worker launch, READY handshake, first token, cancellation, multi-turn response, offline operation and process restart.
+5. Implement component-level provenance from explicit production dependency registrations; unknown remains UNKNOWN, and presence/registry membership is never treated as proof of functionality.
+6. Connect UniversalAdaptiveFabric to a real storage/compute adapter and measure actual bytes, latency, hit/miss, useful-prefetch precision, memory pressure and output correctness; benchmark at least two materially different architecture/workload classes.
+7. Keep the two GitHub design-history files as the controlling method inventory. Generalize all examples without hard-coding Qwen or one host; preserve offline human-side continuity and the protected identity trunk.
+8. Continue the same integrated release candidate; no separate model-fix-only or inspector-only release, no blanket rebuild, no fabricated completion percentages.
+
+**Continuation anchor:** the importer now has explicit source-open and shared live telemetry, while a provider metadata blocking point has been removed. The latest known workflow for commit 726392a1b4fe230709489313b844e889f4f31b57 was cancelled, not passed. The enrolled handset is currently disconnected from live inspection. Resume with exact-head CI recovery and deterministic importer audit, then physical-device acceptance.
