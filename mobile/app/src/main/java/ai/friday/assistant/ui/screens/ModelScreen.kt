@@ -583,8 +583,12 @@ private fun OfflineModelLibrary() {
                             )
                         }
                         Text(
-                            "${importState.importedBytes / (1024L * 1024L)} MB" +
-                                if (importState.expectedBytes > 0) " / ${importState.expectedBytes / (1024L * 1024L)} MB" else " copied/verified",
+                            if (importState.phase == ai.friday.assistant.model.storage.OfflineModelInstallPhase.OPENING_SOURCE) {
+                                "Waiting for Android to open the selected document; no model bytes copied yet."
+                            } else {
+                                "${importState.importedBytes / (1024L * 1024L)} MB" +
+                                    if (importState.expectedBytes > 0) " / ${importState.expectedBytes / (1024L * 1024L)} MB" else " copied/verified"
+                            },
                             style = FridayType.Technical.copy(fontSize = 10.sp, color = FridayColors.TextSecondary)
                         )
                     }
