@@ -105,7 +105,7 @@ fun ModelScreen(
             }
         }
 
-        OfflineModelLibrary()
+        OfflineModelLibrary(modelManager)
 
         ActiveProviderCard(
             provider = activeProvider,
@@ -429,7 +429,7 @@ fun getModelManager(): ModelManager? {
  * It never downloads model weights or routes this workflow through the network.
  */
 @Composable
-private fun OfflineModelLibrary() {
+private fun OfflineModelLibrary(modelManager: ModelManager) {
     val context = LocalContext.current
     val library = remember(context) { OfflineModelVault.shared(context) }
     val importState by library.state.collectAsStateWithLifecycle()
@@ -438,6 +438,8 @@ private fun OfflineModelLibrary() {
     var bootstrapNotice by remember { mutableStateOf<String?>(null) }
     var importJob by remember { mutableStateOf<Job?>(null) }
     var pendingAsset by remember { mutableStateOf<ai.friday.assistant.model.storage.OfflineModelAsset?>(null) }
+    var loadingModelId by remember { mutableStateOf<String?>(null) }
+    var modelLoadMessages by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
 
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -535,6 +537,61 @@ private fun OfflineModelLibrary() {
                         "Minimum file size: ${asset.expectedMinimumBytes / (1024L * 1024L)} MB",
                         style = FridayType.Technical.copy(fontSize = 10.sp, color = FridayColors.TextSecondary)
                     )
+                    if (installed) {
+                        val loadRole = if (asset.resident) OrganRole.RESIDENT else OrganRole.REASONING
+                        val loadModelId = if (asset.resident) "friday-resident:latest" else "friday-reasoning:latest"
+                        val alreadyAvailable = modelManager.isTierAvailable(loadRole.tier)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                enabled = loadingModelId == null && !alreadyAvailable,
+                                onClick = {
+                                    loadingModelId = asset.id
+                                    modelLoadMessages = modelLoadMessages + (asset.id to "Requesting Nano-admitted local model load…")
+                                    scope.launch {
+                                        try {
+                                            modelManager.request(
+                                                role = loadRole,
+                                                task = "model-screen-load:${asset.id}",
+                                                modelId = loadModelId
+                                            )
+                                            val available = modelManager.isTierAvailable(loadRole.tier)
+                                            modelLoadMessages = modelLoadMessages + (
+                                                asset.id to if (available) {
+                                                    "Loaded and independently confirmed available in Friday's local inference runtime."
+                                                } else {
+                                                    "Load was not confirmed. Nano may have deferred the model for this phone's current resources, or the native worker failed. Check Live Truth diagnostics."
+                                                }
+                                            )
+                                        } catch (failure: Exception) {
+                                            modelLoadMessages = modelLoadMessages + (
+                                                asset.id to "Model load failed: ${failure.message ?: failure.javaClass.simpleName}"
+                                            )
+                                        } finally {
+                                            loadingModelId = null
+                                        }
+                                    }
+                                }
+                            ) {
+                                Text(
+                                    when {
+                                        alreadyAvailable -> "Loaded in memory"
+                                        loadingModelId == asset.id -> "Loading model…"
+                                        else -> "Load into memory"
+                                    }
+                                )
+                            }
+                            if (loadingModelId == asset.id) {
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp))
+                            }
+                        }
+                        modelLoadMessages[asset.id]?.let {
+                            Text(it, style = FridayType.Technical.copy(fontSize = 10.sp, color = FridayColors.TextSecondary))
+                        }
+                    }
                     val active = importState.modelId == asset.id && importState.isActive
                     Row(
                         modifier = Modifier.fillMaxWidth(),
