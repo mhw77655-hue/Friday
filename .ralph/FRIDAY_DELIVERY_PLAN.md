@@ -2495,3 +2495,28 @@ The owner reported that Friday completed copying and SHA-256 verification but di
 6. Device acceptance remains mandatory: installed model visible, native worker loads it, offline response succeeds, and restart preserves discoverability.
 
 This section supersedes any earlier claim that model import is fixed or that the integrated major upgrade has been shipped. The lock defect is source-fixed but awaits CI and physical-device proof.
+
+### 30.39 Versioned live-inspection transport and model importer deadlock repair — 2026-12-03
+
+**Model-import root cause repair:**
+- The importer held `vaultMutex` and recursively called `isVerifiedInstalled()`, which tried to acquire the same non-reentrant mutex. This is a real indefinite-wait defect.
+- Fixed by introducing `isVerifiedInstalledLocked()` for callers that already own the mutex; the public method remains serialized through the mutex.
+- Added a bounded 15-second first-import test and 5-second already-installed re-import test.
+- Commits: `16a14b07eb8f60d56fc42945d731507d557e86ff` (fix), `e87117e462100e6d4392b2ad4a8ab52e2410d24e` (initial regression coverage).
+- Current Android CI was repeatedly cancelled while rapid sequential commits landed; the latest build must validate the final product commit before this is considered CI-proven.
+
+**Live-inspection contract root cause and repair:**
+- Confirmed server `services/friday-inspection/src/security.js` accepted only the exact 19-key `friday-live-inspection-v1` snapshot.
+- Android's `FridayInspectionSnapshot.toJson()` had expanded that v1 payload with additional model-import, lifecycle, inventory, operation and privacy fields. The server correctly rejected the unapproved top-level fields. This is a schema-version mismatch, not a permissions failure.
+- Added an explicit `toRemoteJson()` projection using `friday-live-inspection-v2`. It exports only the base operational fields plus bounded model-import, model-bootstrap and voice lifecycle data. It deliberately excludes local-only capability inventory, managed-operation internals, recent event traces and raw error text.
+- The relay now sends this explicit v2 projection rather than the richer local snapshot.
+- The service validator now accepts the original exact v1 contract and the new exact v2 contract, validates model import phases/IDs/counters and voice states, and continues to reject unknown keys and any privacy declaration that enables sensitive content.
+- Added Node security tests for v2 acceptance, unsafe identifiers, inconsistent active state, nested unknown fields and privacy violations, plus Android projection tests.
+- Commits: `5ec3f6e7dc08f05f6257bf7cacd6f642ac29fc76`, `2edda9441c566737144c7a72e55652e0ca1fbdfc`, `72bb4a82d160af247af72b69edd13aa25995b05b`, `acdaae525a5b7ac2067284fa42916fa7431cb8a6`, `c1377f928f9066083a789cd5b3ccae982a43e444`.
+- Service CI for validator commit `72bb4a82d160af247af72b69edd13aa25995b05b` passed. Latest service CI for `acdaae525a5b7ac2067284fa42916fa7431cb8a6` was queued at this checkpoint; Railway production deployment for that commit was DEPLOYING. The phone still runs the old client until the next signed APK is installed, so end-to-end relay acceptance is not yet proven.
+
+**Release truth:** latest published GitHub release at this checkpoint is `friday-v1.0.981`, targeting `d57e288d47d6f7b6dea066a4073ecfde817775cf`. Do not repeat the earlier unsupported claim that 1.0.1000 was published. Main source is ahead of that release. The old bridge manifest source revision `bf79cff209f43b7586775c59bb44ebbeb2da4dba` does not match current main; treat its capability declarations as stale until a newly built client reports its own revision and manifest.
+
+**Current truth:** source-level deadlock repair and v2 transport repair are committed. They are not yet a published update, not yet installed on the phone, and not yet verified by a fresh handset snapshot. Keep the remaining acceptance concise: final main CI green; service deployment healthy; signed APK for exact green main commit; phone installs it; remote snapshot v2 is accepted; model appears in the installed catalog, loads into the AArch64 worker and generates an offline response; restart preserves model discovery.
+
+This checkpoint supersedes earlier claims of a completed model fix or shipped major upgrade.
