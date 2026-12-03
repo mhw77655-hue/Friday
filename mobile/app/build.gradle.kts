@@ -110,6 +110,11 @@ plugins {
         jniLibs {
             pickFirsts += "**/libonnxruntime.so"
             keepDebugSymbols += "**/*.so"
+            // The selected AArch64 inference engine is a static ELF worker, not
+            // a JNI shared library. Extract it to nativeLibraryDir so the
+            // isolated :inference process can execute it without a network or
+            // external runtime service.
+            useLegacyPackaging = true
         }
     }
 

@@ -24,9 +24,13 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
 import ai.friday.assistant.model.storage.OfflineModelCatalog
-import ai.friday.assistant.model.storage.OfflineModelDownloader
+import ai.friday.assistant.model.storage.OfflineModelLibrary as OfflineModelVault
+import ai.friday.assistant.model.storage.ResidentModelBootstrapWorker
 import kotlinx.coroutines.Job
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -420,17 +424,39 @@ fun getModelManager(): ModelManager? {
 
 
 /**
- * Offline model installation is owned by Friday: weights are downloaded into
- * app-private storage, not a Termux/Ollama directory or shared Downloads folder.
+ * Friday imports pinned human-model weights from a user-selected local file.
+ * It never downloads model weights or routes this workflow through the network.
  */
 @Composable
 private fun OfflineModelLibrary() {
     val context = LocalContext.current
-    val downloader = remember(context) { OfflineModelDownloader(context) }
-    val downloadState by downloader.state.collectAsStateWithLifecycle()
+    val library = remember(context) { OfflineModelVault(context) }
+    val importState by library.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    var downloadError by remember { mutableStateOf<String?>(null) }
-    var downloadJob by remember { mutableStateOf<Job?>(null) }
+    var importError by remember { mutableStateOf<String?>(null) }
+    var importJob by remember { mutableStateOf<Job?>(null) }
+    var pendingAsset by remember { mutableStateOf<ai.friday.assistant.model.storage.OfflineModelAsset?>(null) }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val uri = result.data?.data
+        val asset = pendingAsset
+        pendingAsset = null
+        if (uri != null && asset != null) {
+            importError = null
+            importJob = scope.launch {
+                try {
+                    library.importFromUri(uri, asset)
+                    ResidentModelBootstrapWorker.enqueue(context)
+                } catch (error: Exception) {
+                    importError = error.message ?: "Local model import failed."
+                } finally {
+                    importJob = null
+                }
+            }
+        }
+    }
 
     Card(
         modifier = Modifier
@@ -445,69 +471,70 @@ private fun OfflineModelLibrary() {
         ) {
             Text("FRIDAY'S OFFLINE MODELS", style = FridayType.Label)
             Text(
-                "Model weights are installed inside Friday's private app storage. They are not included in the APK.",
+                "Friday does not fetch human model weights from the network. Import a pinned Qwen3 or Qwen3.5 GGUF already stored on this device; it is copied into Friday's private vault and SHA-256 verified.",
                 style = FridayType.Technical.copy(fontSize = 11.sp, color = FridayColors.TextSecondary)
             )
-            val installedAssets = remember(downloadState.modelId, downloadState.complete) {
-            OfflineModelCatalog.all.filter { asset -> downloader.isInstalled(asset) }
-        }
-        val noModelsInstalled = installedAssets.isEmpty()
-        if (noModelsInstalled) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = FridayColors.SurfaceBase),
-                shape = RoundedCornerShape(10.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        "NO OFFLINE MODEL INSTALLED",
-                        style = FridayType.Label,
-                        color = FridayColors.CoreWarning
-                    )
-                    Text(
-                        "Friday currently has no local language-model weights. The APK does not contain a model. Download one below before expecting offline LLM responses.",
-                        style = FridayType.Technical
-                    )
-                    Text(
-                        "Storage available to Friday: ${downloader.availableStorageBytes() / (1024L * 1024L)} MB. Downloads are stored privately and can resume after interruption; Friday checks the GGUF header and size, plus SHA-256 where the catalog pins one.",
-                        style = FridayType.Technical.copy(fontSize = 11.sp, color = FridayColors.TextSecondary)
-                    )
-                }
+
+            val installedAssets = remember(importState.modelId, importState.complete) {
+                OfflineModelCatalog.all.filter { asset -> library.isInstalled(asset) }
             }
-        } else {
-            Text(
-                "${installedAssets.size} of ${OfflineModelCatalog.all.size} catalog models installed and GGUF-validated.",
-                style = FridayType.Technical.copy(fontSize = 11.sp, color = FridayColors.CoreSuccess)
-            )
-        }
-        OfflineModelCatalog.all.forEach { asset ->
-                val installed = remember(downloadState.modelId, downloadState.complete, asset.id) {
-                    downloader.isInstalled(asset)
+            if (installedAssets.isEmpty()) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = FridayColors.SurfaceBase),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            "NO OFFLINE MODEL INSTALLED",
+                            style = FridayType.Label,
+                            color = FridayColors.CoreWarning
+                        )
+                        Text(
+                            "Friday's cognitive core can still run locally, but natural open-ended language generation is unavailable until a supported model is imported. No background model download will occur.",
+                            style = FridayType.Technical
+                        )
+                        Text(
+                            "Private storage available: ${library.availableStorageBytes() / (1024L * 1024L)} MB. Choose a local file below; Friday validates the GGUF header, minimum size and pinned SHA-256 before installation.",
+                            style = FridayType.Technical.copy(fontSize = 11.sp, color = FridayColors.TextSecondary)
+                        )
+                    }
+                }
+            } else {
+                Text(
+                    "${installedAssets.size} of ${OfflineModelCatalog.all.size} supported local models installed and SHA-256 verified.",
+                    style = FridayType.Technical.copy(fontSize = 11.sp, color = FridayColors.CoreSuccess)
+                )
+            }
+
+            OfflineModelCatalog.all.forEach { asset ->
+                val installed = remember(importState.modelId, importState.complete, asset.id) {
+                    library.isInstalled(asset)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(asset.displayName, style = FridayType.Body.copy(fontWeight = FontWeight.SemiBold))
                     Text(
-                        "${asset.license} · ${if (asset.resident) "Resident candidate" else "On-demand reasoning"}",
+                        "${asset.license} · ${if (asset.resident) "Resident model" else "On-demand reasoning"}",
                         style = FridayType.Technical.copy(fontSize = 10.sp, color = FridayColors.TextSecondary)
                     )
                     Text(asset.description, style = FridayType.Technical.copy(fontSize = 11.sp))
                     Text(
-                        "Minimum download size: ${asset.expectedMinimumBytes / (1024L * 1024L)} MB",
+                        "Minimum file size: ${asset.expectedMinimumBytes / (1024L * 1024L)} MB",
                         style = FridayType.Technical.copy(fontSize = 10.sp, color = FridayColors.TextSecondary)
                     )
+                    val active = importState.modelId == asset.id && !importState.complete
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        val active = downloadState.modelId == asset.id && !downloadState.complete
                         when {
                             installed -> Text("Installed", color = FridayColors.CoreSuccess, style = FridayType.Technical)
                             active -> {
                                 Text(
-                                    downloadState.fraction?.let { "${(it * 100).toInt()}%" } ?: "Downloading",
+                                    importState.fraction?.let { "${(it * 100).toInt()}%" } ?: "Importing",
                                     style = FridayType.Technical
                                 )
                                 Spacer(Modifier.weight(1f))
@@ -515,32 +542,32 @@ private fun OfflineModelLibrary() {
                             }
                             else -> {
                                 Button(
-                                    enabled = downloadJob == null,
+                                    enabled = importJob == null,
                                     onClick = {
-                                        downloadError = null
-                                        downloadJob = scope.launch {
-                                            try {
-                                                downloader.download(asset)
-                                            } catch (error: Exception) {
-                                                downloadError = error.message ?: "Download failed"
-                                            } finally {
-                                                downloadJob = null
-                                            }
+                                        pendingAsset = asset
+                                        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                                            addCategory(Intent.CATEGORY_OPENABLE)
+                                            type = "*/*"
+                                            putExtra(Intent.EXTRA_LOCAL_ONLY, true)
                                         }
+                                        importLauncher.launch(intent)
                                     }
-                                ) { Text("Download") }
+                                ) { Text("Import from device") }
                             }
                         }
                     }
-                    if (downloadState.modelId == asset.id && !downloadState.complete && downloadState.fraction != null) {
+                    if (active && importState.fraction != null) {
                         LinearProgressIndicator(
-                            progress = { downloadState.fraction ?: 0f },
+                            progress = { importState.fraction ?: 0f },
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
                 }
             }
-            downloadError?.let {
+            importError?.let {
+                Text(it, color = FridayColors.CoreWarning, style = FridayType.Technical)
+            }
+            importState.error?.let {
                 Text(it, color = FridayColors.CoreWarning, style = FridayType.Technical)
             }
         }

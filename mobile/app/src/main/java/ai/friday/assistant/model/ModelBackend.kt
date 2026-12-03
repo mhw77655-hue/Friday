@@ -7,10 +7,9 @@ import ai.friday.assistant.env.ModelProviderType
  * backend must implement.
  *
  * This is THE single model-loading mechanism in the app. ModelManager owns
- * model lifecycle on top of it and never owns a parallel loader. A real
- * backend (finalized with a llama.cpp-backed implementation once a GGUF model
- * exists on-device) and the in-memory test double both satisfy the same
- * [ModelBackendContractTest] suite, unmodified.
+ * model lifecycle on top of it and never owns a parallel loader. The selected
+ * offline AArch64 assembly worker and the in-memory test double satisfy the
+ * same [ModelBackendContractTest] suite, unmodified.
  *
  * Contract axioms (all enforced by [ModelBackendContractTest]):
  *  - [loadModel] returns a fresh, distinct [ModelHandle] per successful call
@@ -47,21 +46,21 @@ interface ModelBackend {
 }
 
 /**
- * The ordinary answer a turn gets when the model server is absent.
+ * The ordinary answer a turn gets when the local model runtime is unavailable.
  *
  * This is deliberately a sentence, not an exception or silence: a dependency
  * that is down is data, and the person on the phone is owed plain words about
  * what cannot happen yet and why.
  */
 const val MODEL_SERVER_UNREACHABLE_REPLY: String =
-    "My offline model server is unreachable or the resident model is not installed. I am still here; " +
-        "install the resident model in Friday's Model Manager and I can retry."
+    "My offline model runtime is unavailable or a supported resident model is not installed. I am still here; " +
+        "import a supported Qwen3/Qwen3.5 GGUF from device storage and I can retry."
 
 /**
  * Configuration for a model load. [modelPath] is the on-device model file the
- * real backend will load; the adapter-backed backend consumes [providerType]
- * to route to the pre-existing provider adapters. A single-model backend can
- * leave [providerType] null.
+ * offline backend will load. [providerType] remains for compatibility with
+ * non-human/machine-side adapters; the Friday human runtime does not route
+ * conversation through remote providers.
  */
 data class ModelBackendConfig(
     val modelId: String,

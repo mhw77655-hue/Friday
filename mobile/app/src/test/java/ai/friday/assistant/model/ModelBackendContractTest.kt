@@ -10,8 +10,8 @@ import org.junit.Test
 /**
  * Shared ModelBackend contract suite.
  *
- * Every backend — FakeModelBackend today, a real llama.cpp-backed backend once
- * a GGUF model exists on-device — must pass these assertions UNMODIFIED. A
+ * Every backend — FakeModelBackend today, the selected offline AArch64
+ * assembly worker in production — must pass these assertions UNMODIFIED. A
  * real backend only adds a concrete subclass of this class that supplies
  * [createBackend]; it does not get to soften the contract.
  */

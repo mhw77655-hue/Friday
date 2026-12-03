@@ -5,23 +5,11 @@ import ai.friday.assistant.BuildConfig
 import ai.friday.assistant.model.ModelTier
 import ai.friday.assistant.model.OrganRole
 import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
-import android.os.BatteryManager
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.content.pm.ServiceInfo
-import android.os.Build
-import androidx.core.app.NotificationCompat
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
-import androidx.work.ForegroundInfo
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
-import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
@@ -34,32 +22,19 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
- * First-run resident model acquisition.
+ * First-run resident model loading.
  *
- * Friday first measures the actual host, then downloads only the pinned
- * resident asset when live NAE admission allows it. The one-time host report
- * proves the native runtime exists; it is never reused as a live RAM/thermal
- * budget. Blocked candidates retry with bounded WorkManager backoff until the
- * phone cools or enough resources become available.
- */
-/**
- * Resident candidates ordered from highest capability to smallest safe fallback.
- * Only assets with a pinned digest and enough current private storage can enter
- * the download queue; installed assets remain eligible when free storage is low.
+ * Friday first measures the actual host, then loads only the pinned resident
+ * model already imported into its private vault. This worker never downloads
+ * human model weights and is safe to run with all network interfaces disabled.
+ * Nano remeasures RAM/CPU/thermal state before every load.
  */
 internal fun residentBootstrapCandidates(
-    availableStorageBytes: Long,
-    installedAssetIds: Set<String> = emptySet(),
-    minimumFreeBytes: Long = 128L * 1024L * 1024L
-): List<OfflineModelAsset> {
-    if (availableStorageBytes < 0L || minimumFreeBytes < 0L) return emptyList()
-    val downloadableBudget = (availableStorageBytes - minimumFreeBytes).coerceAtLeast(0L)
-    return listOf(OfflineModelCatalog.resident, OfflineModelCatalog.fallback, OfflineModelCatalog.tinyFallback)
-        .filter { asset ->
-            !asset.sha256.isNullOrBlank() &&
-                (asset.id in installedAssetIds || asset.expectedMinimumBytes <= downloadableBudget)
-        }
-}
+    installedAssetIds: Set<String>
+): List<OfflineModelAsset> =
+    listOf(OfflineModelCatalog.resident).filter { asset ->
+        asset.id in installedAssetIds && !asset.sha256.isNullOrBlank()
+    }
 
 class ResidentModelBootstrapWorker(
     appContext: Context,
@@ -128,68 +103,34 @@ class ResidentModelBootstrapWorker(
                 return Result.success(workDataOf("state" to "WAITING_FOR_NATIVE_RUNTIME", "reason" to reason))
             }
 
-            val downloader = OfflineModelDownloader(applicationContext)
-            // The one-time host-bootstrap report is an identity/runtime probe,
-            // not a live resource budget. Its recommendation becomes stale as
-            // soon as RAM or thermal conditions change. Use current free storage
-            // for download eligibility and let NAE re-measure RAM/CPU/thermal
-            // independently for every candidate.
-            val pinnedAssets = listOf(OfflineModelCatalog.resident, OfflineModelCatalog.fallback, OfflineModelCatalog.tinyFallback)
-                .filter { !it.sha256.isNullOrBlank() }
-            val installedAssetIds = pinnedAssets.filter { downloader.isInstalled(it) }
-                .map { it.id }.toSet()
-            val candidates = residentBootstrapCandidates(
-                availableStorageBytes = downloader.availableStorageBytes(),
-                installedAssetIds = installedAssetIds,
-                minimumFreeBytes = MIN_FREE_BYTES
-            )
+            val modelLibrary = OfflineModelLibrary(applicationContext)
+            // Human model weights are provisioned locally. Friday never fetches
+            // them from the internet; network expansion is machine-side only.
+            val installedAssetIds = mutableSetOf<String>()
+            for (asset in listOf(OfflineModelCatalog.resident)) {
+                if (modelLibrary.isInstalled(asset)) installedAssetIds += asset.id
+            }
+            val candidates = residentBootstrapCandidates(installedAssetIds)
             if (candidates.isEmpty()) {
-                val reason = "No pinned resident candidate fits the current private-storage budget; Friday will recheck automatically."
-                recordState("WAITING_FOR_STORAGE", reason)
-                return Result.retry()
+                val reason = "No verified local Qwen3 resident model is installed. Import the pinned GGUF from device storage; Friday does not download human model weights."
+                recordState("WAITING_FOR_LOCAL_MODEL", reason)
+                return Result.success(workDataOf("state" to "WAITING_FOR_LOCAL_MODEL", "reason" to reason))
             }
-            val selected = candidates.firstNotNullOfOrNull { candidate ->
-                val gate = resourceGovernor.admitModel(
-                    modelBytes = candidate.expectedMinimumBytes,
-                    requestedContextTokens = RESIDENT_CONTEXT_TOKENS
-                )
-                if (gate.allowed) candidate to gate else null
-            }
-            if (selected == null) {
-                val reason = "Current live RAM, CPU or thermal conditions cannot safely admit a pinned resident model; Friday will remeasure automatically."
+            val asset = candidates.first()
+            val gate = resourceGovernor.admitModel(
+                modelBytes = asset.expectedMinimumBytes,
+                requestedContextTokens = RESIDENT_CONTEXT_TOKENS
+            )
+            if (!gate.allowed) {
+                val reason = "Current live RAM, CPU or thermal conditions cannot safely admit the local resident model; Friday will remeasure automatically."
                 recordState("WAITING_FOR_HOST_CAPACITY", reason)
                 return Result.retry()
             }
-            val asset = selected.first
-            val admission = selected.second
-            val alreadyInstalled = asset.id in installedAssetIds
-            if (!alreadyInstalled) {
-                if (!isSafeToDownload()) {
-                    val reason = "The selected verified resident model is queued until Friday has validated unmetered internet and the phone is charging."
-                    recordState("WAITING_FOR_SAFE_DOWNLOAD_WINDOW", reason)
-                    return Result.retry()
-                }
-                val requiredBytes = asset.expectedMinimumBytes + MIN_FREE_BYTES
-                if (downloader.availableStorageBytes() < requiredBytes) {
-                    val reason = "Insufficient private storage for the selected pinned resident model plus the safety reserve."
-                    recordState("WAITING_FOR_STORAGE", reason)
-                    return Result.retry()
-                }
-            }
 
-            recordState(
-                if (alreadyInstalled) "LOADING" else "DOWNLOADING",
-                if (alreadyInstalled) "Verified resident weights are installed; Friday is attempting the live model load."
-                else "Downloading the selected pinned resident model over unmetered Wi-Fi while charging."
-            )
-            if (!alreadyInstalled) setForeground(createForegroundInfo())
-            val modelFile = if (alreadyInstalled) {
-                downloader.installedFile(asset)
-            } else {
-                downloader.download(asset)
-            }
-            check(modelFile.isFile && downloader.isInstalled(asset)) {
-                "Resident model did not pass Friday's pinned SHA-256 and GGUF integrity checks."
+            recordState("LOADING", "Verified local resident weights are installed; Friday is attempting the live model load.")
+            val modelFile = modelLibrary.installedFile(asset)
+            check(modelFile.isFile && modelLibrary.isInstalled(asset)) {
+                "The locally imported resident model is missing its verified GGUF marker."
             }
 
             // The inference backend independently admits and verifies the load.
@@ -199,7 +140,7 @@ class ResidentModelBootstrapWorker(
                 modelId = "friday-resident:latest"
             )
             check(manager.isTierAvailable(ModelTier.RESIDENT)) {
-                "The local inference backend did not load the resident model."
+                "The local AArch64 inference worker did not load the resident model."
             }
 
             recordState(
@@ -219,7 +160,7 @@ class ResidentModelBootstrapWorker(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (transient: IOException) {
-            val reason = transient.message ?: "temporary model download I/O failure"
+            val reason = transient.message ?: "temporary local model I/O failure"
             recordState("RETRYABLE_IO_FAILURE", reason)
             setProgress(workDataOf("reason" to reason))
             Result.retry()
@@ -227,48 +168,6 @@ class ResidentModelBootstrapWorker(
             val reason = error.message ?: error.javaClass.simpleName
             recordState("FAILED", reason)
             Result.failure(workDataOf("state" to "FAILED", "reason" to reason))
-        }
-    }
-
-    private fun isSafeToDownload(): Boolean = runCatching {
-        val connectivity = applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val network = connectivity.activeNetwork ?: return false
-        val capabilities = connectivity.getNetworkCapabilities(network) ?: return false
-        val validated = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-        val unmetered = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
-        val battery = applicationContext.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-        val status = battery?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
-        val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
-            status == BatteryManager.BATTERY_STATUS_FULL
-        validated && unmetered && charging
-    }.getOrDefault(false)
-
-    private fun createForegroundInfo(): ForegroundInfo {
-        val channelId = "friday-model-bootstrap"
-        val manager = applicationContext.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(
-            NotificationChannel(
-                channelId,
-                "Friday offline model setup",
-                NotificationManager.IMPORTANCE_LOW
-            ).apply { description = "Download and verify Friday's resident model." }
-        )
-        val notification = NotificationCompat.Builder(applicationContext, channelId)
-            .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle("Friday is preparing offline intelligence")
-            .setContentText("Downloading a verified model over unmetered Wi-Fi while charging.")
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
-            .build()
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            ForegroundInfo(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-            )
-        } else {
-            ForegroundInfo(NOTIFICATION_ID, notification)
         }
     }
 
@@ -296,20 +195,15 @@ class ResidentModelBootstrapWorker(
         const val UNIQUE_WORK_NAME = "friday-resident-model-bootstrap"
         private const val PERIODIC_WORK_NAME = "friday-resident-model-bootstrap-periodic"
         private const val RESIDENT_CONTEXT_TOKENS = 2048
-        private const val MIN_FREE_BYTES = 128L * 1024L * 1024L
         private const val RETRY_BACKOFF_MINUTES = 15L
-        private const val NOTIFICATION_ID = 7401
 
         fun enqueue(context: Context) {
             val manager = WorkManager.getInstance(context)
             val constraints = Constraints.Builder()
-                .setRequiredNetworkType(NetworkType.UNMETERED)
                 .setRequiresBatteryNotLow(true)
                 .setRequiresStorageNotLow(true)
-                .setRequiresCharging(true)
                 .build()
-            // First run is unconstrained so an already-installed model can load
-            // offline. The worker itself refuses large downloads unless safe.
+            // Model bootstrap is local-only and can run with all network interfaces off.
             val initial = OneTimeWorkRequestBuilder<ResidentModelBootstrapWorker>()
                 .setBackoffCriteria(
                     BackoffPolicy.EXPONENTIAL,

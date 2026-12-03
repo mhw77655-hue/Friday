@@ -1,0 +1,278 @@
+package ai.friday.assistant.model.asm
+
+import ai.friday.assistant.model.ModelBackend
+import ai.friday.assistant.model.ModelBackendConfig
+import ai.friday.assistant.model.ModelHandle
+import java.io.ByteArrayOutputStream
+import java.io.EOFException
+import java.io.File
+import java.io.FileInputStream
+import java.io.InputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.concurrent.withLock
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * Offline Android process adapter for the AArch64 worker built from the
+ * owner-selected llm.asm lineage. The static Linux/AArch64 ELF is selected by
+ * the isolated production inference service. An ARM64 Android instrumentation
+ * probe checks launch from nativeLibraryDir; final acceptance still requires
+ * the enrolled physical phone and a real model load/chat/offline/restart test.
+ *
+ * No socket, HTTP endpoint, cloud provider or internet access is used.
+ */
+class Aarch64AsmModelBackend(
+    private val workerExecutable: File,
+    private val startupTimeoutMs: Long = 90_000L,
+    private val gracefulStopTimeoutMs: Long = 2_000L
+) : ModelBackend {
+
+    private data class GenerationSettings(
+        val maxTokens: Int,
+        val temperature: Float,
+        val topP: Float,
+        val seed: Long,
+        val think: Boolean,
+        val useChatTemplate: Boolean
+    )
+
+    private data class Session(
+        val process: Process,
+        val input: InputStream,
+        val output: java.io.OutputStream,
+        val ready: AsmWorkerProtocol.Ready,
+        val settings: GenerationSettings,
+        val ioLock: java.util.concurrent.locks.ReentrantLock =
+            java.util.concurrent.locks.ReentrantLock()
+    )
+
+    private val nextHandle = AtomicLong(0)
+    private val sessions = ConcurrentHashMap<ModelHandle, Session>()
+
+    override suspend fun loadModel(config: ModelBackendConfig): ModelHandle =
+        withContext(Dispatchers.IO) {
+            val modelPath = config.modelPath?.let(::File)
+                ?: throw IllegalArgumentException("A local modelPath is required for the AArch64 worker.")
+            require(modelPath.isFile && modelPath.canRead()) {
+                "The selected offline model file is missing or unreadable: ${modelPath.absolutePath}"
+            }
+            verifyAarch64Elf(workerExecutable)
+
+            val contextLength = config.params["context_window"]?.toIntOrNull() ?: 2048
+            val threads = config.params["threads"]?.toIntOrNull() ?: 0
+            require(contextLength in 128..65_536) { "context_window must be in 128..65536." }
+            require(threads in 0..64) { "threads must be in 0..64 (0 selects the engine default)." }
+
+            val settings = GenerationSettings(
+                maxTokens = config.params["max_tokens"]?.toIntOrNull() ?: 128,
+                temperature = config.params["temperature"]?.toFloatOrNull() ?: 0.0f,
+                topP = config.params["top_p"]?.toFloatOrNull() ?: 0.95f,
+                seed = config.params["seed"]?.toLongOrNull() ?: 42L,
+                think = config.params["think"].equals("true", ignoreCase = true),
+                // CognitiveEngine supplies a plain contextual message; the worker
+                // must wrap it in the model's Qwen chat template, as the previous
+                // Android runtime did through its messages API.
+                useChatTemplate = !config.params["use_chat_template"].equals("false", ignoreCase = true)
+            )
+            require(settings.maxTokens in 1..8192) { "max_tokens must be in 1..8192." }
+            require(settings.temperature.isFinite() && settings.temperature in 0.0f..100.0f) {
+                "temperature must be finite and in 0..100."
+            }
+            require(settings.topP.isFinite() && settings.topP > 0.0f && settings.topP <= 1.0f) {
+                "top_p must be finite and in (0, 1]."
+            }
+
+            require(workerExecutable.isFile && workerExecutable.canExecute()) {
+                "The packaged AArch64 worker is missing or not executable: ${workerExecutable.absolutePath}"
+            }
+            val process = ProcessBuilder(
+                workerExecutable.absolutePath,
+                "-m", modelPath.absolutePath,
+                "-c", contextLength.toString(),
+                "-t", threads.toString(),
+                "--worker"
+            ).directory(modelPath.parentFile)
+                .redirectErrorStream(false)
+                .start()
+
+            val stderrTail = StringBuilder()
+            Thread({
+                runCatching {
+                    process.errorStream.use { stream ->
+                        val buffer = ByteArray(512)
+                        while (true) {
+                            val n = stream.read(buffer)
+                            if (n < 0) break
+                            synchronized(stderrTail) {
+                                val text = String(buffer, 0, n, Charsets.UTF_8)
+                                stderrTail.append(text)
+                                if (stderrTail.length > 2048) {
+                                    stderrTail.delete(0, stderrTail.length - 2048)
+                                }
+                            }
+                        }
+                    }
+                }
+            }, "friday-asm-stderr").apply {
+                isDaemon = true
+                start()
+            }
+
+            try {
+                val readyFuture = CompletableFuture.supplyAsync {
+                    AsmWorkerProtocol.readFrame(process.inputStream)
+                }
+                val readyFrame = readyFuture.get(startupTimeoutMs, TimeUnit.MILLISECONDS)
+                    ?: throw EOFException("AArch64 worker exited before READY.")
+                if (readyFrame.type == AsmWorkerProtocol.Type.ERROR) {
+                    val error = AsmWorkerProtocol.parseError(readyFrame.payload)
+                    throw IllegalStateException("AArch64 worker rejected model load (${error.code}): ${error.message}")
+                }
+                require(readyFrame.type == AsmWorkerProtocol.Type.READY) {
+                    "Expected AArch64 worker READY, received frame type ${readyFrame.type}."
+                }
+                val ready = AsmWorkerProtocol.parseReady(readyFrame.payload)
+                require(ready.protocolVersion == AsmWorkerProtocol.VERSION.toLong()) {
+                    "Unsupported AArch64 worker protocol version ${ready.protocolVersion}."
+                }
+                require(ready.contextLength >= contextLength.toLong()) {
+                    "Worker context ${ready.contextLength} is smaller than requested $contextLength."
+                }
+                val handle = ModelHandle(nextHandle.incrementAndGet(), config.modelId)
+                sessions[handle] = Session(
+                    process = process,
+                    input = process.inputStream,
+                    output = process.outputStream,
+                    ready = ready,
+                    settings = settings
+                )
+                handle
+            } catch (timeout: TimeoutException) {
+                process.destroyForcibly()
+                throw IllegalStateException("AArch64 worker did not load the model within ${startupTimeoutMs}ms.", timeout)
+            } catch (failure: Throwable) {
+                process.destroyForcibly()
+                val stderr = synchronized(stderrTail) { stderrTail.toString() }
+                if (stderr.isNotBlank()) {
+                    throw IllegalStateException("${failure.message ?: "AArch64 worker startup failed."} Worker stderr: $stderr", failure)
+                }
+                throw failure
+            }
+        }
+
+    override suspend fun generate(handle: ModelHandle, prompt: String): String =
+        withContext(Dispatchers.IO) {
+            val session = sessions[handle]
+                ?: throw IllegalStateException("Model handle ${handle.id} is not loaded.")
+            session.ioLock.withLock {
+                check(session.process.isAlive) { "AArch64 inference worker exited unexpectedly." }
+                val settings = session.settings
+                val request = AsmWorkerProtocol.encodeGenerate(
+                    prompt = prompt,
+                    maxTokens = settings.maxTokens,
+                    temperature = settings.temperature,
+                    topP = settings.topP,
+                    seed = settings.seed,
+                    resetContext = true,
+                    think = settings.think,
+                    useChatTemplate = settings.useChatTemplate
+                )
+                session.output.write(request)
+                session.output.flush()
+
+                val generated = ByteArrayOutputStream()
+                var tokenFrames = 0
+                var finished = false
+                while (!finished) {
+                    val frame = AsmWorkerProtocol.readFrame(session.input)
+                        ?: throw EOFException("AArch64 worker closed stdout before DONE.")
+                    when (frame.type) {
+                        AsmWorkerProtocol.Type.TOKEN -> {
+                            val (_, bytes) = AsmWorkerProtocol.parseToken(frame.payload)
+                            generated.write(bytes)
+                            tokenFrames++
+                        }
+                        AsmWorkerProtocol.Type.DONE -> {
+                            val done = AsmWorkerProtocol.parseDone(frame.payload)
+                            if (done.stopReason == 5L) {
+                                throw IllegalStateException("AArch64 worker reported generation failure.")
+                            }
+                            require(done.generatedTokens == tokenFrames.toLong()) {
+                                "Worker DONE token count ${done.generatedTokens} did not match $tokenFrames TOKEN frames."
+                            }
+                            finished = true
+                        }
+                        AsmWorkerProtocol.Type.ERROR -> {
+                            val error = AsmWorkerProtocol.parseError(frame.payload)
+                            throw IllegalStateException("AArch64 worker error (${error.code}): ${error.message}")
+                        }
+                        else -> throw IllegalStateException("Unexpected AArch64 worker frame type ${frame.type} during generation.")
+                    }
+                }
+                generated.toByteArray().toString(Charsets.UTF_8)
+            }
+        }
+
+    override suspend fun unloadModel(handle: ModelHandle) {
+        val session = sessions.remove(handle) ?: return
+        withContext(Dispatchers.IO) {
+            runCatching { session.output.close() } // EOF asks the worker to close cleanly.
+            if (!session.process.waitFor(gracefulStopTimeoutMs, TimeUnit.MILLISECONDS)) {
+                session.process.destroy()
+                if (!session.process.waitFor(gracefulStopTimeoutMs, TimeUnit.MILLISECONDS)) {
+                    session.process.destroyForcibly()
+                }
+            }
+        }
+    }
+
+    /** Kill every child worker when the isolated inference service is torn down. */
+    fun closeAll() {
+        sessions.values.forEach { session ->
+            runCatching { session.output.close() }
+            runCatching { session.process.destroyForcibly() }
+        }
+        sessions.clear()
+    }
+
+    override fun isLoaded(handle: ModelHandle): Boolean =
+        sessions[handle]?.process?.isAlive == true
+
+    override fun isAvailable(handle: ModelHandle): Boolean {
+        val session = sessions[handle] ?: return false
+        return session.process.isAlive && session.ready.contextLength > 0
+    }
+
+    private fun verifyAarch64Elf(file: File) {
+        require(file.isFile && file.canRead()) {
+            "AArch64 worker executable is missing or unreadable: ${file.absolutePath}"
+        }
+        val header = ByteArray(20)
+        FileInputStream(file).use { stream ->
+            var offset = 0
+            while (offset < header.size) {
+                val n = stream.read(header, offset, header.size - offset)
+                if (n < 0) throw EOFException("Truncated worker ELF header.")
+                if (n > 0) offset += n
+            }
+        }
+        require(
+            header[0] == 0x7f.toByte() && header[1] == 'E'.code.toByte() &&
+                header[2] == 'L'.code.toByte() && header[3] == 'F'.code.toByte()
+        ) { "Worker file is not an ELF executable." }
+        require(header[4].toInt() == 2 && header[5].toInt() == 1) {
+            "Worker must be a 64-bit little-endian ELF."
+        }
+        val elfType = (header[16].toInt() and 0xff) or ((header[17].toInt() and 0xff) shl 8)
+        val machine = (header[18].toInt() and 0xff) or ((header[19].toInt() and 0xff) shl 8)
+        require(elfType == 2 || elfType == 3) { "Worker ELF type must be executable or PIE." }
+        require(machine == 183) { "Worker ELF machine must be AArch64 (EM_AARCH64)." }
+    }
+}

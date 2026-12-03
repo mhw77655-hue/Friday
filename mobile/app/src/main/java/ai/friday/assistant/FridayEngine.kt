@@ -317,8 +317,9 @@ object FridayEngine {
             failureSurface = failureSurface,
             dispatcher = Dispatchers.Main
         )
-        // The app process never loads llama.cpp JNI. It proxies model lifecycle
-        // to :inference, which owns the native runtime and its own NAE governor.
+        // The app process never hosts model weights or inference execution.
+        // It proxies model lifecycle to :inference, which owns the offline
+        // AArch64 assembly worker process and its own Nano resource governor.
         val offlineModelBackend = ai.friday.assistant.model.ProcessIsolatedModelBackend(appContext)
         // ADAPTER-MANIFEST: the real adapter manifest, constructed here — before
         // the ModelManager — so the ONE model-loading path carries the load gate

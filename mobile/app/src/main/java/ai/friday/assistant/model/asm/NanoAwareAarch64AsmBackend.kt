@@ -1,0 +1,215 @@
+package ai.friday.assistant.model.asm
+
+import android.content.Context
+import ai.friday.assistant.model.ModelBackend
+import ai.friday.assistant.model.ModelBackendConfig
+import ai.friday.assistant.model.ModelHandle
+import ai.friday.assistant.model.storage.OfflineModelLibrary
+import ai.friday.assistant.model.storage.OfflineModelCatalog
+import ai.friday.assistant.symbiosis.ModelAdmission
+import ai.friday.assistant.symbiosis.NanoSymbioticController
+import ai.friday.assistant.symbiosis.SymbioticMode
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
+
+/**
+ * Friday-owned offline model policy around the llm.asm AArch64 worker.
+ *
+ * It preserves the app-private model vault, the resident/reasoning aliases,
+ * and Nano admission/re-admission. Only Qwen3/Qwen3.5 GGUF or .asmbin files
+ * supported by the selected assembly engine can actually load.
+ */
+class NanoAwareAarch64AsmBackend(
+    context: Context,
+    workerExecutable: File
+) : ModelBackend {
+    private data class ActiveModel(
+        val innerHandle: ModelHandle,
+        val file: File,
+        val selectedModelId: String,
+        val requestedContext: Int,
+        val effectiveConfig: ModelBackendConfig
+    )
+
+    private val appContext = context.applicationContext
+    private val modelLibrary = OfflineModelLibrary(appContext)
+    private val worker = Aarch64AsmModelBackend(workerExecutable)
+    private val nextHandle = AtomicLong(0)
+    private val active = ConcurrentHashMap<ModelHandle, ActiveModel>()
+    private val unavailable = ConcurrentHashMap<ModelHandle, String>()
+
+    @Volatile private var nano: NanoSymbioticController? = null
+
+    fun attachNanoSymbiosis(controller: NanoSymbioticController) {
+        nano = controller
+    }
+
+    override suspend fun loadModel(config: ModelBackendConfig): ModelHandle {
+        val handle = ModelHandle(nextHandle.incrementAndGet(), config.modelId)
+        val controller = nano
+        if (controller == null) {
+            unavailable[handle] = "Nano has not measured this phone; offline model loading was deferred."
+            return handle
+        }
+
+        val reasoningAlias = config.modelPath.isNullOrBlank() && (
+            config.modelId.equals("friday-reasoning:latest", ignoreCase = true) ||
+                config.modelId.equals("reasoning", ignoreCase = true) ||
+                config.modelId.equals("advanced", ignoreCase = true)
+            )
+        val residentAlias = config.modelPath.isNullOrBlank() && (
+            config.modelId.equals("friday-resident:latest", ignoreCase = true) ||
+                config.modelId.equals("resident", ignoreCase = true)
+            )
+
+        val candidateIds = when {
+            reasoningAlias -> listOf(OfflineModelCatalog.reasoning.id)
+            residentAlias -> listOf(OfflineModelCatalog.resident.id)
+            else -> listOf(config.modelId)
+        }
+        val residentTier = residentAlias ||
+            config.modelId.equals(OfflineModelCatalog.resident.id, ignoreCase = true)
+        val requestedContext = if (residentTier) 2048 else 4096
+        var selectedFile: File? = null
+        var selectedId = config.modelId
+        var admission: ModelAdmission? = null
+        var lastReason = "No compatible, digest-verified Qwen3/Qwen3.5 model is imported."
+
+        for (candidateId in candidateIds) {
+            val asset = OfflineModelCatalog.all.firstOrNull { it.id == candidateId } ?: continue
+            val canonicalFile = modelLibrary.installedFile(asset)
+            val configuredFile = config.modelPath?.let(::File)
+            val file = configuredFile ?: canonicalFile
+            if (file.canonicalFile != canonicalFile.canonicalFile) continue
+            if (!modelLibrary.isVerifiedInstalled(asset)) continue
+            val gate = controller.admitModel(file.length(), requestedContext)
+            if (!gate.allowed) {
+                lastReason = gate.reason
+                continue
+            }
+            selectedFile = file
+            selectedId = asset.id
+            admission = gate
+            break
+        }
+
+        if (selectedFile == null || admission == null) {
+            unavailable[handle] =
+                "No supported offline Qwen3/Qwen3.5 model fits the phone's current Nano budget. $lastReason " +
+                    "For the resident tier import ${OfflineModelCatalog.resident.displayName}; " +
+                    "for reasoning import ${OfflineModelCatalog.reasoning.displayName}."
+            return handle
+        }
+
+        val file = selectedFile
+        val gate = admission
+        val effective = withAdmission(config.copy(modelId = selectedId, modelPath = file.absolutePath), gate)
+        val startedAt = System.nanoTime()
+        return try {
+            val inner = worker.loadModel(effective)
+            active[handle] = ActiveModel(inner, file, selectedId, gate.contextTokens, effective)
+            controller.recordOutcome("model_load:$selectedId", true, elapsedMs(startedAt))
+            handle
+        } catch (error: Exception) {
+            controller.recordOutcome("model_load:$selectedId", false, elapsedMs(startedAt))
+            unavailable[handle] = error.message ?: "The local AArch64 assembly worker could not load the model."
+            handle
+        }
+    }
+
+    override suspend fun generate(handle: ModelHandle, prompt: String): String {
+        unavailable[handle]?.let {
+            return "I am still here, but my offline model is unavailable: $it"
+        }
+        var model = active[handle]
+            ?: throw IllegalStateException("The requested offline AArch64 model handle is not loaded.")
+        val controller = nano
+            ?: return "I paused local inference because Nano's phone resource governor is unavailable."
+
+        val gate = controller.admitModel(model.file.length(), model.requestedContext)
+        if (!gate.allowed) {
+            worker.unloadModel(model.innerHandle)
+            active.remove(handle)
+            unavailable[handle] = "Paused to protect your phone. ${gate.reason}"
+            return "I paused local inference to protect your phone. ${gate.reason}"
+        }
+
+        // The worker's thread pool and KV allocation are fixed at process load.
+        // Re-admit every turn and restart only when Nano's safe context/thread
+        // budget changes; otherwise the current worker would ignore a new mode.
+        val revisedConfig = withAdmission(model.effectiveConfig, gate)
+        val runtimeBudgetChanged =
+            revisedConfig.params["context_window"] != model.effectiveConfig.params["context_window"] ||
+                revisedConfig.params["threads"] != model.effectiveConfig.params["threads"]
+        if (runtimeBudgetChanged) {
+            worker.unloadModel(model.innerHandle)
+            val reloaded = try {
+                worker.loadModel(revisedConfig)
+            } catch (error: Exception) {
+                active.remove(handle)
+                unavailable[handle] = error.message ?: "Could not reload under the updated Nano budget."
+                return "I paused local inference after Nano changed the safe runtime budget."
+            }
+            model = model.copy(
+                innerHandle = reloaded,
+                requestedContext = gate.contextTokens,
+                effectiveConfig = revisedConfig
+            )
+            active[handle] = model
+        }
+
+        val startedAt = System.nanoTime()
+        return try {
+            val text = worker.generate(model.innerHandle, prompt)
+            controller.recordOutcome("model_inference:${model.selectedModelId}", text.isNotBlank(), elapsedMs(startedAt))
+            if (text.isBlank()) throw IllegalStateException("The local AArch64 worker returned an empty response.")
+            text
+        } catch (error: Exception) {
+            controller.recordOutcome("model_inference:${model.selectedModelId}", false, elapsedMs(startedAt))
+            throw error
+        }
+    }
+
+    override suspend fun unloadModel(handle: ModelHandle) {
+        unavailable.remove(handle)
+        active.remove(handle)?.let { worker.unloadModel(it.innerHandle) }
+    }
+
+    override fun isLoaded(handle: ModelHandle): Boolean =
+        active.containsKey(handle) || unavailable.containsKey(handle)
+
+    override fun isAvailable(handle: ModelHandle): Boolean {
+        val model = active[handle] ?: return false
+        return worker.isAvailable(model.innerHandle)
+    }
+
+    fun unavailableReason(handle: ModelHandle): String? = unavailable[handle]
+
+    /** Release every isolated worker if Android tears down the inference service. */
+    fun closeAll() {
+        active.clear()
+        unavailable.clear()
+        worker.closeAll()
+    }
+
+    private fun withAdmission(
+        config: ModelBackendConfig,
+        admission: ModelAdmission
+    ): ModelBackendConfig {
+        val threads = when (admission.plan.mode) {
+            SymbioticMode.CRITICAL, SymbioticMode.ECO -> 1
+            SymbioticMode.BALANCED -> 2
+            SymbioticMode.PERFORMANCE -> Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
+        }
+        return config.copy(
+            params = config.params + mapOf(
+                "context_window" to admission.contextTokens.toString(),
+                "threads" to threads.toString()
+            )
+        )
+    }
+
+    private fun elapsedMs(startedAtNs: Long): Long =
+        ((System.nanoTime() - startedAtNs) / 1_000_000L).coerceAtLeast(0L)
+}

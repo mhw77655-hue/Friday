@@ -102,7 +102,7 @@ jobs:
             echo "Skipping non-ancestor CI build $TARGET_SHA; main is now $CURRENT_MAIN_SHA."
             exit 0
           fi
-          PRODUCT_CHANGES="$(git diff --name-only "$TARGET_SHA" "$CURRENT_MAIN_SHA" -- mobile/ gradle/ build.gradle.kts settings.gradle.kts gradle.properties jniLibs/ local-repo/)"
+          PRODUCT_CHANGES="$(git diff --name-only "$TARGET_SHA" "$CURRENT_MAIN_SHA" -- mobile/ gradle/ build.gradle.kts settings.gradle.kts gradle.properties jniLibs/ local-repo/ scripts/build_friday_asm_worker.sh third_party/licenses/llm.asm-LICENSE.txt)"
           if [[ -z "$PRODUCT_CHANGES" ]]; then
             echo "current=true" >> "$GITHUB_OUTPUT"
             echo "No Android product/build inputs changed after verified build $TARGET_SHA."
@@ -189,7 +189,7 @@ jobs:
             exit 0
           fi
           CHANGED_FILES="$(git diff --name-only "$PREVIOUS_RELEASE_SHA" "$TARGET_SHA")"
-          if grep -Eq '^(mobile/app/|mobile/tunnel-bridge/|gradle/|build.gradle.kts|settings.gradle.kts|gradle.properties)' <<< "$CHANGED_FILES"; then
+          if grep -Eq '^(mobile/app/|mobile/tunnel-bridge/|gradle/|build.gradle.kts|settings.gradle.kts|gradle.properties|scripts/build_friday_asm_worker.sh|third_party/licenses/llm.asm-LICENSE.txt)' <<< "$CHANGED_FILES"; then
             echo "Android product/build source changed."
             echo "release_needed=true" >> "$GITHUB_OUTPUT"
           else
@@ -211,6 +211,13 @@ jobs:
         env:
           ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.3.13750724
         run: bash build-android.sh
+
+      - name: Build the pinned ARMv8.0 AArch64 offline inference worker
+        if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y binutils-aarch64-linux-gnu qemu-user
+          bash scripts/build_friday_asm_worker.sh
 
       - name: Stage embedded tunnel libraries into the signed release
         if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true'
@@ -294,7 +301,7 @@ jobs:
             echo "Withholding signed release: target commit is no longer an ancestor of main."
             exit 0
           fi
-          PRODUCT_CHANGES="$(git diff --name-only "$TARGET_SHA" "$CURRENT_MAIN_SHA" -- mobile/ gradle/ build.gradle.kts settings.gradle.kts gradle.properties jniLibs/ local-repo/)"
+          PRODUCT_CHANGES="$(git diff --name-only "$TARGET_SHA" "$CURRENT_MAIN_SHA" -- mobile/ gradle/ build.gradle.kts settings.gradle.kts gradle.properties jniLibs/ local-repo/ scripts/build_friday_asm_worker.sh third_party/licenses/llm.asm-LICENSE.txt)"
           if [[ -n "$PRODUCT_CHANGES" ]]; then
             echo "current=false" >> "$GITHUB_OUTPUT"
             echo "Withholding signed release: Android product/build inputs changed while the APK was being built:"

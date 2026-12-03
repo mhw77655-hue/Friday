@@ -37,3 +37,4 @@ log.zip
 
 # Friday production signing material
 *.p12
+mobile/app/src/main/jniLibs/arm64-v8a/libfriday_asm_worker.so
