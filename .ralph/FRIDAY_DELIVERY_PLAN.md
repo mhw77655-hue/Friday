@@ -2601,3 +2601,30 @@ A first validation exposed a test synchronization defect: the test observed a st
 **Not proven by CI:** the fake-backend routing tests and disposable Android device do not establish that the owner's physical phone has the selected GGUF installed, that the native AArch64 worker has loaded it, or that a real offline response works. The connected bridge still reports old source revision `bf79cff209f43b7586775c59bb44ebbeb2da4dba`; hosted Live Inspection is disconnected, and the generic snapshot endpoint still rejects a field outside its privacy allowlist.
 
 **Next gates:** finish main validation; build the signed release variant for the exact merged commit; verify signing certificate and APK SHA-256; install that build on the physical handset; repair/verify the inspection transport and obtain a fresh privacy-bounded v2 snapshot; verify GGUF discovery, explicit reasoning-tier activation, AArch64 worker health, real offline generation and restart persistence. Do not mark the model fix or major upgrade complete before those physical-device gates pass.
+
+
+### 30.44 Model import declared P0: actual-device failure and false-negative telemetry — 2026-12-03
+
+The owner explicitly reports that model import is nonfunctional and must not be described as fixed. A fresh direct snapshot from the phone (source revision `b3ffbace36d3913aef1de3bca644fcb6d0e053d6`, app `1.0.1038`) reports:
+- `model_import.phase=FAILED`
+- `model_import.active=false`
+- `model_import.error_present=true`
+- `installed_gguf_count=0`
+- `model_runtime=unavailable`
+- selected asset `qwen3-0.6b`.
+
+**Important telemetry correction:** the snapshot's `bytes_processed=0` does NOT prove failure before copying. In `OfflineModelLibrary.importFromUri()`, both cancellation and exception handlers replaced the state with a new terminal state without carrying forward `importedBytes` or `expectedBytes`. A failure after a complete copy/hash therefore appeared as zero bytes. This is now being corrected by preserving the last observed counters in terminal states, with an instrumentation assertion that deliberately fails digest verification after copying.
+
+**Confirmed product-scope limitation:** the current UI only offers the two pinned `OfflineModelCatalog` assets. This is not a general-purpose GGUF importer. The import is constrained to a user-selected local file matching one of those exact pinned assets and its expected digest. The implementation checks the four-byte GGUF magic and a pinned SHA-256, but does not parse GGUF metadata or tensor descriptors before installation. Existing instrumentation fixtures use eight-byte fake GGUF byte arrays, so they prove a bounded file-copy/marker path only; they do not prove a structurally valid GGUF or native load.
+
+**Current device truth:** phone import failed; no GGUF model is installed; native runtime is unavailable. The fresh privacy-minimised snapshot deliberately omits raw error text. The separate hosted Live Inspection session remains disconnected. A read-only bridge diagnostic command could not be queued because Friday's engineering-command queue reported full. Do not infer the exact root cause from the terminal snapshot.
+
+**Required repair and acceptance:**
+1. Preserve import progress/error phase data across failure and cancellation; expose a classified, privacy-safe failure code and phase in the remote snapshot.
+2. Replace eight-byte magic-only fixtures with structurally valid GGUF fixtures and parse at least GGUF version, tensor count, metadata count, `general.architecture`, and model identity before promotion.
+3. Make product scope explicit: support arbitrary user-selected GGUF only when its architecture is supported by the bundled AArch64 runtime; register it in a durable local catalogue and bind the loaded model to the exact imported file. Unsupported architectures must be rejected before installation with a precise reason. Do not pretend a generic file picker alone is a generic model importer.
+4. Add real-device instrumentation with a genuine supported GGUF, including provider open, full copy, digest, promotion, vault discovery, native worker load, one generated token, restart rediscovery, cancellation and corrupted/truncated-file rejection.
+5. Obtain the actual classified device failure phase/error through the bridge when its engineering-command queue is available, then repair the specific failure.
+6. Build and sign an APK from the exact green main commit, install it on the phone and prove a complete offline turn. No model-import completion claim before this gate.
+
+This section supersedes prior claims that the model importer is functionally complete. The current commit is a scoped diagnostic correction, not the full import repair.
