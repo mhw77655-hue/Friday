@@ -1895,3 +1895,36 @@ A new bridge health check and direct inspection snapshot were captured after Sec
 
 This supersedes the earlier Section 30.17/30.18 storage and RAM snapshot as the newest live baseline. Always re-query before describing these values as current.
 
+
+
+### 30.20 Live Truth Engine — first runtime inventory slice implemented — 2026-12-03
+
+**Current work marker:** the first executable Live Truth Engine slice is now implemented on PR #300's branch. This is more than a design specification, but it is not yet the complete truth system.
+
+#### Implemented in the current PR branch
+- Added `LiveCapabilityInventory`, a runtime inventory that reads actual `FridayEngine` composition-root object references and the real `CapabilityFabric.registry`.
+- Captures engine readiness, core organ presence, voice lifecycle, model manager/provider state, and each registered capability's lifecycle.
+- Checks declared capability dependencies against the actual live registry and marks incomplete wiring PARTIAL rather than silently connected.
+- Uses separate enums for implementation, wiring, runtime, provenance, verification and offline status.
+- Explicitly leaves provenance UNKNOWN unless evidence supports a classification; presence does not mean workflow success; missing telemetry does not mean failure.
+- Exposes the structured inventory through `FridayInspectionSnapshot` with a closed, bounded JSON projection.
+- Adds a local Live Truth Inventory panel to Friday's inspection settings with an explicit refresh action and source revision binding.
+- Adds unit tests for missing dependencies, lifecycle state, unknown provenance and the rule that presence is not verification.
+
+#### Current limits
+- This slice reports concrete object presence and capability-registry lifecycle. It does NOT yet prove end-to-end user workflows.
+- It does not yet reliably classify every implementation as production/mock/fake/demo/test-only; that requires a signed build/DI provenance manifest reconciled with the concrete binding graph.
+- It does not yet emit correlated UI → UPA → service → persistence/native → independently verified postcondition traces.
+- It does not yet run safe synthetic probes for model import/load, memory persistence, voice, offline operation or recovery.
+- The in-app panel shows a bounded first page of records; deeper graph navigation and workflow timeline remain future parts of this same update.
+- CI for the latest source revision is pending. Do not call this slice validated until the exact latest head passes.
+
+#### Next execution steps
+1. Resolve any compile/test failures from the first inventory implementation and keep UNKNOWN semantics intact.
+2. Add a signed build/DI provenance manifest and reconcile expected bindings against actual runtime singleton/registry objects; only classify MOCK/FAKE/DEMO/TEST_ONLY when evidence proves it.
+3. Add correlated workflow trace IDs and independent postcondition records across UI, UPA, service, persistence and native boundaries.
+4. Add bounded, synthetic, reversible probes for model import/load, memory write/read/restart, voice pipeline and offline dependency detection.
+5. Use those traces to drive evidence-led targeted repair; do not reintroduce the blanket app rebuild.
+6. Keep the model importer fix, universal adaptive fabric, Live Truth Engine and targeted repair in the same signed update.
+
+**Status:** first runtime inventory slice IMPLEMENTED IN BRANCH / CI PENDING; full Live Truth Engine NOT COMPLETE; physical model import and inference NOT VERIFIED.
