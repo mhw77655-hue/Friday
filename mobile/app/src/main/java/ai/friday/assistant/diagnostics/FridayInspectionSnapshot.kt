@@ -45,6 +45,8 @@ data class FridayInspectionSnapshot(
     val modelImportExpectedBytes: Long? = null,
     val modelImportActive: Boolean = false,
     val modelImportErrorPresent: Boolean = false,
+    val modelImportErrorCode: String? = null,
+    val modelImportFailurePhase: String? = null,
     val modelBootstrapState: String = "UNKNOWN",
     val voiceHostState: String = "UNKNOWN",
     val voiceState: String = "UNKNOWN",
@@ -76,7 +78,9 @@ data class FridayInspectionSnapshot(
             .put("bytes_processed", modelImportBytesProcessed.coerceAtLeast(0L))
             .put("expected_bytes", modelImportExpectedBytes?.takeIf { it > 0L } ?: JSONObject.NULL)
             .put("active", modelImportActive && modelImportPhase in ACTIVE_MODEL_IMPORT_PHASES)
-            .put("error_present", modelImportErrorPresent))
+            .put("error_present", modelImportErrorPresent)
+            .put("error_code", modelImportErrorCode?.takeIf { it in MODEL_IMPORT_ERROR_CODES } ?: JSONObject.NULL)
+            .put("failure_phase", modelImportFailurePhase?.takeIf { it in MODEL_IMPORT_PHASES } ?: JSONObject.NULL))
         .put("model_bootstrap_state", closedModelBootstrapState(modelBootstrapState))
         .put("voice_host_state", closedEnum(VOICE_HOST_STATES, voiceHostState))
         .put("voice_state", closedEnum(VOICE_STATES, voiceState))
@@ -175,6 +179,12 @@ data class FridayInspectionSnapshot(
         private val VOICE_STATES = setOf("UNKNOWN", "CREATED", "STARTING", "READY", "BUSY", "DEGRADED", "FAILED", "RESTARTING", "STOPPED")
         private val MODEL_IMPORT_PHASES = setOf("IDLE", "OPENING_SOURCE", "COPYING", "VERIFYING", "PROMOTING", "COMPLETE", "FAILED", "CANCELLED")
         private val ACTIVE_MODEL_IMPORT_PHASES = setOf("OPENING_SOURCE", "COPYING", "VERIFYING", "PROMOTING")
+        private val MODEL_IMPORT_ERROR_CODES = setOf(
+            "SOURCE_ACCESS_DENIED", "SOURCE_OPEN_TIMEOUT", "PINNED_DIGEST_NOT_CONFIGURED",
+            "SHA256_MISMATCH", "INVALID_GGUF_HEADER", "MODEL_FILE_TOO_SMALL",
+            "INSUFFICIENT_PRIVATE_STORAGE", "SOURCE_OPEN_FAILED", "MODEL_PROMOTION_FAILED",
+            "MODEL_IO_FAILURE", "MODEL_IMPORT_FAILED", "IMPORT_CANCELLED"
+        )
         private val MODEL_BOOTSTRAP_STATES = setOf(
             "UNKNOWN", "ENGINE_INITIALIZATION_FAILED", "WAITING_FOR_ENGINE",
             "ENGINE_COMPOSITION_INCOMPLETE", "WAITING_FOR_HOST_REPORT",
