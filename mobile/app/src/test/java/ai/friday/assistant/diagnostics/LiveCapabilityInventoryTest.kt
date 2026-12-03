@@ -62,6 +62,28 @@ class LiveCapabilityInventoryTest {
     }
 
     @Test
+    fun buildAttestationIdentifiesVariantWithoutClaimingComponentProvenance() {
+        val release = LiveBuildAttestation.fromBuildEvidence(
+            debuggable = false,
+            applicationId = "ai.friday.assistant",
+            sourceRevision = "a".repeat(40)
+        )
+        assertEquals("RELEASE", release.buildVariant)
+        assertFalse(release.debuggable)
+        assertFalse(release.componentProvenanceAttested)
+        assertEquals("a".repeat(40), release.sourceRevision)
+
+        val debug = LiveBuildAttestation.fromBuildEvidence(
+            debuggable = true,
+            applicationId = "ai.friday.assistant",
+            sourceRevision = "unknown"
+        )
+        assertEquals("DEBUG", debug.buildVariant)
+        assertEquals("unknown", debug.sourceRevision)
+        assertFalse(debug.componentProvenanceAttested)
+    }
+
+    @Test
     fun jsonNeverPromotesPresenceOrUnknownProvenanceToVerification() {
         val record = LiveCapabilityRecord(
             id = "capability.test",
