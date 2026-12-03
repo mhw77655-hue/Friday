@@ -2260,3 +2260,47 @@ This supersedes the earlier Section 30.17/30.18 storage and RAM snapshot as the 
 8. Continue the same integrated release candidate; no separate model-fix-only or inspector-only release, no blanket rebuild, no fabricated completion percentages.
 
 **Continuation anchor:** the importer now has explicit source-open and shared live telemetry, while a provider metadata blocking point has been removed. The latest known workflow for commit 726392a1b4fe230709489313b844e889f4f31b57 was cancelled, not passed. The enrolled handset is currently disconnected from live inspection. Resume with exact-head CI recovery and deterministic importer audit, then physical-device acceptance.
+
+### 30.29 Exact-head validation checkpoint — 2026-12-03
+
+**Meaningful progress:** PR #300's current exact head 95710ae815f7b975a034daf2693a823c205927eb now has a completed, successful pull-request validation:
+- Workflow run: 47051006306 — conclusion SUCCESS.
+- Run URL: https://github.com/mhw77655-hue/Friday/actions/runs/47051006306
+- Successful jobs: debug APK build; disposable Android phone-twin instrumentation; whole-repository source inventory/Kotlin vision audit; all six JVM shards; aggregate JVM evidence; verified debug APK promotion.
+- The obsolete-run cancellation job also succeeded; failure reporter was skipped.
+- This validates the exact current PR head in CI. It does not constitute a signed production release, physical-owner-phone verification, or proof of complete app functionality.
+
+**PR state**
+- PR #300 is open, mergeable, and draft; base main; current head 95710ae815f7b975a034daf2693a823c205927eb.
+- It contains 95 commits and 15 changed files at this checkpoint.
+- Do not merge or release yet: integrated physical-device acceptance remains incomplete.
+
+**Model importer validation boundary**
+- PR patch includes explicit import phases, shared process-wide importer state for ModelScreen and inspection, current private-vault count, provider-open cancellation/timeout, actual copy/hash progress, SHA-256 validation, atomic promotion, and instrumented tests for shared importer instance, local GGUF import and digest-mismatch non-promotion.
+- Source analysis identified multiple independent spinner causes: failed states were previously rendered active; hashing had no visible progress/cancellation; provider metadata query could block before copying; reasoning-model import incorrectly queued a resident-only bootstrap path; and subsequent wakes rehashed the entire model.
+- The source-open stall explanation is plausible and the provider query was removed, but only the exact physical document-provider reproduction can establish whether it was the user's actual failure.
+- Android SAF guidance confirms provider calls can block and should not be performed on the UI thread; ContentResolver APIs offer CancellationSignal-aware openFile/openAssetFileDescriptor paths on supported Android versions. Keep provider work off the UI thread and test providers that delay, return null, throw, or ignore cancellation.
+- Emulator instrumentation and source correctness do not prove import from the user's chosen provider, model load, worker READY, first token, multi-turn conversation or offline restart on the physical handset.
+
+**Live handset**
+- Latest live status: connected=false, enrolled=true, revoked=false. Snapshot request failed because the phone is offline or inspection is not enabled.
+- No current device version, storage/RAM, importer phase, model count or runtime state can be asserted. Historical 1.0.952 readings remain historical only.
+
+**Universal fabric**
+- Dependency-closed prefetch now includes transitive dependencies within the prefetch budget or skips the candidate rather than loading an incomplete working set.
+- This is a planner-level verified improvement. Actual SSD/RAM/accelerator streaming, eviction, cache and prefetch adapters plus multi-workload benchmarks remain outstanding.
+
+**Live Truth Engine**
+- Runtime inventory reads actual FridayEngine root references and capability registry, checks declared dependencies, and exposes separate implementation/wiring/runtime/provenance/verification/offline axes.
+- Provenance remains UNKNOWN without build/DI attestation; registry presence is not proof of successful workflow.
+- End-to-end traces and independent postconditions across UI→UPA→services→persistence/native/model worker, seeded fake/mock detection, full synthetic journeys and local inspector system graph remain next implementation work.
+
+**Next execution**
+1. Audit and strengthen importer tests for delayed provider open, ignored cancellation, timeout, read stall, cancellation races, URI permission loss, null stream, digest mismatch, marker corruption, atomic promotion and preservation of prior valid model.
+2. When phone reconnects, install the same-signature candidate and capture a real import trace through OPENING_SOURCE→COPYING→VERIFYING→PROMOTING→COMPLETE/FAILED/CANCELLED.
+3. Continue physical runtime gates: vault admission→Nano admission→worker process→READY→first token→multi-turn→offline→restart/recovery.
+4. Implement provenance attestation and correlated end-to-end workflow/postcondition tracing in Live Truth.
+5. Connect UniversalAdaptiveFabric to real storage/compute adapters and benchmark baseline vs adaptive execution on two materially different supported workload classes.
+6. Keep model fix, universal mechanisms, Live Truth Engine and evidence-led targeted repairs in one integrated release candidate. No blanket rebuild; no false claim that a green CI run proves physical device success.
+
+**Continuation anchor:** exact PR head 95710ae815f7b975a034daf2693a823c205927eb passed CI run 47051006306, including disposable Android instrumentation. PR #300 remains draft. Physical phone is enrolled but disconnected. Resume with importer adversarial tests, then same-signature physical install/import and end-to-end inference proof.
