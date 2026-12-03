@@ -2,11 +2,15 @@ package ai.friday.assistant.model.storage
 
 import android.content.Context
 import android.net.Uri
+import android.content.res.AssetFileDescriptor
+import android.os.CancellationSignal
 import android.os.StatFs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
@@ -16,6 +20,8 @@ import java.io.File
 import java.io.FileOutputStream
 import java.security.MessageDigest
 import java.util.UUID
+import java.io.IOException
+import kotlin.coroutines.resume
 
 data class ImportedGguf(
     val id: String,
@@ -72,6 +78,44 @@ class UniversalGgufImporter(context: Context) {
         }.getOrDefault(emptyList())
     }
 
+
+    private suspend fun openSourceStream(uri: Uri): java.io.InputStream =
+        suspendCancellableCoroutine { continuation ->
+            val cancellation = CancellationSignal()
+            val opener = Thread({
+                var descriptor: AssetFileDescriptor? = null
+                var stream: java.io.InputStream? = null
+                try {
+                    val opened = try {
+                        val afd = app.contentResolver.openAssetFileDescriptor(uri, "r", cancellation)
+                            ?: throw IOException("Android could not open the selected GGUF document.")
+                        descriptor = afd
+                        afd.createInputStream().also { descriptor = null }
+                    } catch (assetFailure: Exception) {
+                        if (cancellation.isCanceled) throw assetFailure
+                        runCatching { descriptor?.close() }
+                        descriptor = null
+                        val pfd = app.contentResolver.openFileDescriptor(uri, "r", cancellation)
+                            ?: throw IOException("Android could not open the selected GGUF document.", assetFailure)
+                        android.os.ParcelFileDescriptor.AutoCloseInputStream(pfd)
+                    }
+                    stream = opened
+                    continuation.resume(opened) { _, value, _ -> runCatching { value.close() } }
+                    stream = null
+                } catch (failure: Exception) {
+                    if (continuation.isActive) continuation.resumeWith(Result.failure(failure))
+                } finally {
+                    runCatching { descriptor?.close() }
+                    runCatching { stream?.close() }
+                }
+            }, "Friday-Universal-GGUF-Open").apply { isDaemon = true }
+            continuation.invokeOnCancellation {
+                cancellation.cancel()
+                opener.interrupt()
+            }
+            opener.start()
+        }
+
     suspend fun importFromUri(uri: Uri, displayName: String? = null): ImportedGguf = withContext(Dispatchers.IO) {
         val id = UUID.randomUUID().toString()
         val target = File(directory, "$id.gguf")
@@ -81,8 +125,7 @@ class UniversalGgufImporter(context: Context) {
                 "Only a local Android document can be imported."
             }
             mutableState.value = UniversalImportState(phase = "OPENING_SOURCE")
-            val source = app.contentResolver.openInputStream(uri)
-                ?: throw java.io.IOException("Android could not open the selected model document.")
+            val source = withTimeout(45_000L) { openSourceStream(uri) }
             mutableState.value = UniversalImportState(phase = "COPYING")
             var copied = 0L
             source.use { input ->
@@ -90,7 +133,7 @@ class UniversalGgufImporter(context: Context) {
                     val buffer = ByteArray(1024 * 1024)
                     while (true) {
                         currentCoroutineContext().ensureActive()
-                        val count = input.read(buffer)
+                        val count = readModelChunk(input, buffer)
                         if (count < 0) break
                         check(StatFs(directory.absolutePath).availableBytes >= 128L * 1024L * 1024L + count) {
                             "Friday's private storage reserve would be exhausted."
@@ -123,7 +166,7 @@ class UniversalGgufImporter(context: Context) {
                 fileName = target.name,
                 architecture = inspection.architecture,
                 displayName = displayName?.takeIf { it.isNotBlank() }
-                    ?: inspection.name?.takeIf(String::isNotBlank)
+                    ?: inspection.name?.takeIf { it.isNotBlank() }
                     ?: inspection.architecture,
                 sha256 = sha,
                 bytes = inspection.fileBytes,
