@@ -2008,3 +2008,33 @@ This supersedes the earlier Section 30.17/30.18 storage and RAM snapshot as the 
 9. Keep model repair, universal mechanisms, Live Truth Engine and evidence-led repairs in one integrated signed release candidate. No merge/release until physical-device gates pass.
 
 **Continuation anchor:** exact-head PR #300 CI is green at `399bd0e18d0d3bfda0b4b72870e7d414e26d4f6b`; next work is runtime correlation and provenance evidence, while the owner's phone remains on 1.0.952 with no GGUF installed. Continue implementation from this state and keep unknown behaviour UNKNOWN.
+
+
+### 30.23 Live Truth Engine — first build attestation and trace instrumentation slice — 2026-12-03
+
+**Implementation added to PR #300 branch**
+- Added `LiveBuildAttestation` to the live capability inventory. It records the actual Android Gradle BuildConfig build variant (DEBUG/RELEASE), debuggable flag, application ID and pinned source revision.
+- The attestation explicitly states that build identity does not prove individual component provenance. It does not mark every component PRODUCTION merely because the APK is a release build.
+- Component provenance remains UNKNOWN unless there is explicit component-level evidence. Existing explicit heuristic model-provider detection remains FALLBACK only when the actual provider type is HEURISTIC.
+- Added unit coverage proving DEBUG/RELEASE identification and proving the build attestation cannot claim component provenance.
+- Added an Android `Trace` slice named `Friday.LiveTruth.RegistrySnapshot` around actual capability-registry enumeration, so Perfetto/Android system traces can distinguish time spent capturing the live registry from other app activity. This is an inspection operation trace, not yet end-to-end user-workflow tracing.
+
+**Current commits on PR branch**
+- Build attestation: `7eefe45403df237b1b8055e161d943852053ab79`
+- Attestation boundary test: `dc0db10d1940df0c0b7b8550f460c9692045b409`
+- Registry trace slice: `52db356424c510eedf2e087a7220d17a564779ae`
+
+**Validation state**
+- Previous exact-head validation for `4932000a10af95a9c6152c1a54d91206c48e5adc`: run `47037251622` SUCCESS.
+- The three implementation commits above are newer and have not yet been validated. Do not claim their build/tests passed until a workflow run for the new head completes successfully.
+- PR #300 remains OPEN and DRAFT, not merged. No production release has been made.
+
+**Next engineering steps**
+1. Validate the new BuildConfig attestation and Android Trace instrumentation on the exact new PR head.
+2. Generate component-level provenance from explicit production DI/source-set registrations; do not infer FAKE/MOCK/DEMO from names or absence.
+3. Instrument actual user-workflow invocation boundaries (UI → UPA → capability → service → persistence/native worker) with bounded correlation IDs and safe outcome codes.
+4. Add independent postcondition probes for the operations being traced. A trace proves execution, not correctness.
+5. Expose build attestation, trace evidence, provenance confidence and freshness in the in-app inspector.
+6. Continue model-import repair, universal adaptive execution and targeted evidence-led fixes within the same integrated release.
+
+**Continuation anchor:** first build-identity attestation and a Perfetto-visible registry-snapshot slice are implemented on the PR branch; exact-head validation is pending. Do not call component provenance solved, and do not treat a registry-snapshot trace as proof of end-to-end application functionality.
