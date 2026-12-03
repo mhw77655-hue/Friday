@@ -8,6 +8,7 @@ import ai.friday.assistant.operations.ManagedOperationPhase
 import java.io.File
 import java.security.MessageDigest
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertFalse
@@ -49,7 +50,8 @@ class OfflineModelLibraryInstrumentedTest {
         )
         val library = OfflineModelLibrary(context)
         try {
-            val installed = library.importFromUri(Uri.fromFile(source), asset)
+            // A nested vault lock previously left this operation suspended forever after SHA-256.
+            val installed = withTimeout(5_000) { library.importFromUri(Uri.fromFile(source), asset) }
             assertTrue(installed.isFile)
             assertEquals(File(context.filesDir, "models/local-import-test.gguf").canonicalFile, installed.canonicalFile)
             assertTrue(library.isInstalled(asset))
