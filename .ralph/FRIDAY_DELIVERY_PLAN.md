@@ -2543,3 +2543,27 @@ Compared the exact published `friday-v1.0.981` source revision (`d57e288d47d6f7b
 **Important correction to Section 30.39:** the recursive `vaultMutex` acquisition was found in newer current-main importer code, not in the published 1.0.981 importer. It is a real regression in the newer source and must be fixed before shipping, but it cannot be asserted as the cause of the owner's 1.0.981 import attempt. The release-specific missing reasoning activation path above is the better-supported explanation for "copied and verified, then nothing usable happened."
 
 **Acceptance remains:** final main build green; signed release generated for that exact commit; updated app installed; imported model appears in the installed catalogue; reasoning-tier load is confirmed by ModelManager and the native worker; a real offline response succeeds; restart preserves discovery and activation readiness.
+
+### 30.41 Direct-tunnel inspection v2 implementation candidate — 2026-12-03
+
+Current main already contains the hosted Friday inspection service's exact v2 schema validator and the Android toRemoteJson() projection, but the embedded Android direct tunnel still serialized the richer local toJson() object. This is a separate path and must use the same minimal remote projection.
+
+**Candidate on PR #304:**
+- FridayTunnelSnapshotStore now writes toRemoteJson() into the private direct-tunnel envelope.
+- The embedded Go bridge validator accepts exact v1 and exact v2 inner schemas; v1 remains backward compatible.
+- V2 validates the bounded model_import object, closed model/voice states, numeric host metrics, source revision, timestamps and the seven explicit privacy=false declarations.
+- V2 excludes local capability inventory, managed-operation internals, recent lifecycle events and raw error text. The full capability inventory remains available inside Friday's local inspector and separate engineering-inventory channel.
+- Go tests cover valid v2 plus invalid model phase, nested unknown field, inconsistent activity and privacy escalation.
+
+**PR #304:** https://github.com/mhw77655-hue/Friday/pull/304. CI and mergeability must be checked on the latest PR head. No device-level claim is made until a signed build with matching app/bridge source revision is installed and the direct tunnel returns a fresh v2 snapshot.
+
+
+### 30.42 PR #304 instrumented validation findings — 2026-12-03
+
+The first full PR #304 Android emulator run compiled the app, native ARM64 inference worker, and embedded tunnel; the debug APK and all JVM test shards passed. The separate tunnel feasibility workflow also passed its Go tests, Android ABI cross-compilation, JNI packaging and disposable-emulator JNI load smoke test. The full Android instrumentation suite exposed three failures that must be resolved before merge:
+
+- `startupReconciliationFindsPromotedModelWithoutRepeatingImport` used a synthetic asset outside the production catalog, while production reconciliation intentionally scans the catalog. The reconciliation API now accepts an explicit candidate set (defaulting to the production catalog), and the test supplies its fixture explicitly.
+- `inspectionSnapshotIsPrivateAtomicAndSourceBound` still asserted inner inspection schema v1 after the direct tunnel switched to the intended privacy-bounded v2 projection. The assertion now expects v2.
+- `keepFridayAliveTogglePersistsTheOwnerSetting` timed out waiting for the owner preference to change. This remains an unresolved test/product-path failure; inspect the permission grant result and runtime-controller persistence path rather than simply extending the timeout.
+
+The first two corrections were committed to the PR branch. The Settings test now grants `POST_NOTIFICATIONS` through `UiAutomation` and asserts the permission is actually granted before tapping the toggle; the inspected `FridayRuntimeController` writes the enabled/disabled preference before requesting service startup. Re-run the full instrumentation test to determine whether the original timeout was a permission-fixture defect or a deeper UI/runtime regression; do not simply extend the timeout. All corrections remain unverified until CI reruns. No signed release, physical-phone install, live handset snapshot or offline inference claim is authorized by these results.

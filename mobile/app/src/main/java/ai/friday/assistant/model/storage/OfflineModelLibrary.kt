@@ -95,15 +95,17 @@ class OfflineModelLibrary(context: Context) {
      * independent of a new picker/import action: a process death after the GGUF
      * rename must not leave a valid model invisible until the owner copies it again.
      */
-    suspend fun reconcileInstalledModels(): List<OfflineModelAsset> = withContext(Dispatchers.IO) {
+    internal suspend fun reconcileInstalledModels(
+        candidates: List<OfflineModelAsset> = OfflineModelCatalog.all
+    ): List<OfflineModelAsset> = withContext(Dispatchers.IO) {
         vaultMutex.withLock {
             if (mutableState.value.isActive) {
-                return@withLock OfflineModelCatalog.all.filter(::isInstalled)
+                return@withLock candidates.filter(::isInstalled)
             }
-            OfflineModelCatalog.all.forEach { asset ->
+            candidates.forEach { asset ->
                 if (!isInstalled(asset)) recoverPromotedAsset(asset)
             }
-            OfflineModelCatalog.all.filter(::isInstalled)
+            candidates.filter(::isInstalled)
         }
     }
 

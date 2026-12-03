@@ -7,6 +7,8 @@ import ai.friday.assistant.voice.JevApiKeyStore
 import ai.friday.assistant.github.reporting.GitHubCredentialStore
 import androidx.test.core.app.ApplicationProvider
 import android.content.Context
+import android.Manifest
+import android.content.pm.PackageManager
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOn
@@ -187,11 +189,18 @@ class SettingsScreenInteractionInstrumentedTest {
     fun keepFridayAliveTogglePersistsTheOwnerSetting() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         // This test exercises the authorized owner-toggle path, not Android notification denial.
-        val instrumentation = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
-        val grant = instrumentation.uiAutomation.executeShellCommand(
-            "pm grant ${context.packageName} android.permission.POST_NOTIFICATIONS"
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+            .uiAutomation.grantRuntimePermission(
+                context.packageName,
+                Manifest.permission.POST_NOTIFICATIONS
+            )
+        assertTrue(
+            "The emulator must grant the notification permission before testing the runtime toggle.",
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
         )
-        grant.close()
         val prefs = context.getSharedPreferences("friday_runtime", Context.MODE_PRIVATE)
         // Stop any foreground service left by an earlier instrumentation case,
         // then synchronously reset only the owner-controlled preference before

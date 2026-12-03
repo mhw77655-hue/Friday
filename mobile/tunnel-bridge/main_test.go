@@ -126,6 +126,65 @@ func inspectionSnapshotFixture(revision string, capturedAt int64) []byte {
 	return encoded
 }
 
+
+func inspectionSnapshotV2Fixture(revision string, capturedAt int64) []byte {
+	inspection := map[string]any{
+		"schema": "friday-live-inspection-v2",
+		"captured_at_epoch_ms": capturedAt,
+		"device_capture_at_epoch_ms": capturedAt,
+		"source_revision": revision,
+		"app_version_name": "1.0.981",
+		"app_version_code": float64(1981),
+		"android_api": float64(34),
+		"network": "ready",
+		"battery": "ready",
+		"shizuku": "ready",
+		"microphone_permission": "ready",
+		"speech_recognition": "unknown",
+		"voice_runtime": "unknown",
+		"model_runtime": "degraded",
+		"native_inference_library_present": true,
+		"installed_gguf_count": float64(0),
+		"model_import": map[string]any{
+			"phase": "COMPLETE", "model_id": "qwen3.5-2b",
+			"bytes_processed": float64(1200000000), "expected_bytes": float64(1200000000),
+			"active": false, "error_present": false,
+		},
+		"model_bootstrap_state": "WAITING_FOR_NATIVE_RUNTIME",
+		"voice_host_state": "OFFLINE",
+		"voice_state": "STOPPED",
+		"voice_restart_count": float64(0),
+		"voice_ping_latency_ms": nil,
+		"available_memory_bytes": float64(1024),
+		"available_storage_bytes": float64(2048),
+		"event_count": float64(0),
+		"failure_count": float64(0),
+		"privacy": map[string]any{
+			"conversation_content_included": false,
+			"transcripts_or_audio_included": false,
+			"screen_or_notification_content_included": false,
+			"personal_files_or_memory_included": false,
+			"credentials_or_tokens_included": false,
+			"model_import_error_text_included": false,
+			"raw_events_or_failure_messages_included": false,
+		},
+	}
+	payload := map[string]any{
+		"schema": "friday-android-direct-inspection-v1",
+		"captured_at_epoch_ms": capturedAt,
+		"source_revision": revision,
+		"inspection": inspection,
+		"update": map[string]any{
+			"status": "unknown",
+			"target_version_code": float64(-1),
+			"progress_percent": float64(-1),
+			"failure_code": "none",
+		},
+	}
+	encoded, _ := json.Marshal(payload)
+	return encoded
+}
+
 func TestBuildInspectionSnapshotResponseMarksFreshAndStaleEvidence(t *testing.T) {
 	now := time.UnixMilli(1_800_000_000_000)
 	revision := "0123456789abcdef0123456789abcdef01234567"
@@ -183,6 +242,42 @@ func TestBuildInspectionSnapshotResponseRejectsPrivacyAndIdentityViolations(t *t
 		inspectionSnapshotFixture(revision, now.UnixMilli()+120_000), revision, now,
 	); err == nil {
 		t.Fatal("future-dated snapshot must be rejected")
+	}
+}
+
+
+func TestBuildInspectionSnapshotResponseAcceptsStrictV2Projection(t *testing.T) {
+	now := time.UnixMilli(1_800_000_000_000)
+	revision := "0123456789abcdef0123456789abcdef01234567"
+	payload := inspectionSnapshotV2Fixture(revision, now.UnixMilli())
+	encoded, freshness, err := buildInspectionSnapshotResponse(payload, revision, now)
+	if err != nil {
+		t.Fatalf("valid v2 snapshot rejected: %v", err)
+	}
+	if freshness != "fresh" || !strings.Contains(string(encoded), "\"friday-live-inspection-v2\"") {
+		t.Fatalf("v2 schema or freshness metadata missing: %s", encoded)
+	}
+
+	cases := []struct {
+		name string
+		mutate func(map[string]any)
+	}{
+		{"unknown_model_import_phase", func(s map[string]any) { s["model_import"].(map[string]any)["phase"] = "private failure text" }},
+		{"model_import_error_export_enabled", func(s map[string]any) { s["privacy"].(map[string]any)["model_import_error_text_included"] = true }},
+		{"unapproved_model_import_field", func(s map[string]any) { s["model_import"].(map[string]any)["raw_error"] = "secret" }},
+		{"inconsistent_import_activity", func(s map[string]any) { s["model_import"].(map[string]any)["active"] = true }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var envelope map[string]any
+			if err := json.Unmarshal(payload, &envelope); err != nil { t.Fatal(err) }
+			tc.mutate(envelope["inspection"].(map[string]any))
+			invalid, err := json.Marshal(envelope)
+			if err != nil { t.Fatal(err) }
+			if _, _, err := buildInspectionSnapshotResponse(invalid, revision, now); err == nil {
+				t.Fatal("invalid v2 snapshot must be rejected")
+			}
+		})
 	}
 }
 

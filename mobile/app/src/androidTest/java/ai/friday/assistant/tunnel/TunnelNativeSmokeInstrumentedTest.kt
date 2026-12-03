@@ -22,7 +22,7 @@ class TunnelNativeSmokeInstrumentedTest {
         assertEquals(FridayTunnelSnapshotStore.DIRECT_SCHEMA, snapshot.getString("schema"))
         assertEquals(BuildConfig.SOURCE_REVISION.lowercase(), snapshot.getString("source_revision"))
         val inspection = snapshot.getJSONObject("inspection")
-        assertEquals("friday-live-inspection-v1", inspection.getString("schema"))
+        assertEquals("friday-live-inspection-v2", inspection.getString("schema"))
         val update = snapshot.getJSONObject("update")
         assertTrue(update.getString("status") in setOf("checking", "downloading", "current", "staged", "transferring", "installing", "awaiting_approval", "awaiting_health", "healthy", "failed", "unknown"))
         assertTrue(update.getInt("progress_percent") in -1..100)

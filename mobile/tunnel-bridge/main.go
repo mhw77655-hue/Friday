@@ -1523,7 +1523,12 @@ func structuredInspectionFields(encoded []byte, freshness string) (map[string]st
 }
 
 func validateAllowlistedInspectionSnapshot(snapshot map[string]any, sourceRevision string, now time.Time) error {
-	allowedFields := map[string]bool{
+	schema, ok := snapshot["schema"].(string)
+	if !ok {
+		return errors.New("Friday device snapshot has no schema")
+	}
+	isV2 := schema == "friday-live-inspection-v2"
+	allowedFieldsV1 := map[string]bool{
 		"schema": true, "captured_at_epoch_ms": true, "device_capture_at_epoch_ms": true,
 		"source_revision": true, "app_version_name": true, "app_version_code": true,
 		"android_api": true, "network": true, "battery": true, "shizuku": true,
@@ -1536,18 +1541,48 @@ func validateAllowlistedInspectionSnapshot(snapshot map[string]any, sourceRevisi
 		"turn_route_counts": true, "turn_outcome_counts": true, "process_exit_reason_counts": true,
 		"recent_turn_events": true, "privacy": true,
 	}
+	allowedFieldsV2 := map[string]bool{
+		"schema": true, "captured_at_epoch_ms": true, "device_capture_at_epoch_ms": true,
+		"source_revision": true, "app_version_name": true, "app_version_code": true,
+		"android_api": true, "network": true, "battery": true, "shizuku": true,
+		"microphone_permission": true, "speech_recognition": true, "voice_runtime": true,
+		"model_runtime": true, "native_inference_library_present": true, "installed_gguf_count": true,
+		"model_import": true, "model_bootstrap_state": true, "voice_host_state": true,
+		"voice_state": true, "voice_restart_count": true, "voice_ping_latency_ms": true,
+		"available_memory_bytes": true, "available_storage_bytes": true,
+		"event_count": true, "failure_count": true, "privacy": true,
+	}
+	allowedFields := allowedFieldsV1
+	if isV2 {
+		allowedFields = allowedFieldsV2
+	} else if schema != "friday-live-inspection-v1" {
+		return errors.New("Friday device snapshot uses an unsupported schema")
+	}
 	for field := range snapshot {
 		if !allowedFields[field] {
 			return errors.New("Friday device snapshot contains a field outside the privacy allowlist")
 		}
 	}
-	if len(snapshot) != len(allowedFields) ||
-		snapshot["schema"] != "friday-live-inspection-v1" ||
-		snapshot["source_revision"] != sourceRevision {
+	if len(snapshot) != len(allowedFields) || snapshot["source_revision"] != sourceRevision {
 		return errors.New("Friday device snapshot schema, fields or source revision do not match this running build")
 	}
+
 	privacy, ok := snapshot["privacy"].(map[string]any)
-	if !ok || len(privacy) != 7 ||
+	if !ok {
+		return errors.New("Friday device snapshot failed its privacy contract")
+	}
+	if isV2 {
+		if len(privacy) != 7 ||
+			privacy["conversation_content_included"] != false ||
+			privacy["transcripts_or_audio_included"] != false ||
+			privacy["screen_or_notification_content_included"] != false ||
+			privacy["personal_files_or_memory_included"] != false ||
+			privacy["credentials_or_tokens_included"] != false ||
+			privacy["model_import_error_text_included"] != false ||
+			privacy["raw_events_or_failure_messages_included"] != false {
+			return errors.New("Friday v2 device snapshot failed its privacy contract")
+		}
+	} else if len(privacy) != 7 ||
 		privacy["structured_turn_lifecycle_events_included"] != true ||
 		privacy["conversation_content_included"] != false ||
 		privacy["transcripts_or_audio_included"] != false ||
@@ -1555,8 +1590,9 @@ func validateAllowlistedInspectionSnapshot(snapshot map[string]any, sourceRevisi
 		privacy["personal_files_or_memory_included"] != false ||
 		privacy["credentials_or_tokens_included"] != false ||
 		privacy["raw_events_or_failure_messages_included"] != false {
-		return errors.New("Friday device snapshot failed its privacy contract")
+		return errors.New("Friday v1 device snapshot failed its privacy contract")
 	}
+
 	for _, field := range []string{"network", "battery", "shizuku", "microphone_permission", "speech_recognition", "voice_runtime", "model_runtime"} {
 		status, ok := snapshot[field].(string)
 		if !ok || !map[string]bool{"ready": true, "unavailable": true, "unknown": true, "permission_required": true, "starting": true, "idle": true, "degraded": true}[status] {
@@ -1564,7 +1600,9 @@ func validateAllowlistedInspectionSnapshot(snapshot map[string]any, sourceRevisi
 		}
 	}
 	if value := snapshot["native_inference_library_present"]; value != nil {
-		if _, ok := value.(bool); !ok { return errors.New("Friday device snapshot contains an invalid native inference flag") }
+		if _, ok := value.(bool); !ok {
+			return errors.New("Friday device snapshot contains an invalid native inference flag")
+		}
 	}
 	if value := snapshot["installed_gguf_count"]; value != nil {
 		count, ok := value.(float64)
@@ -1572,6 +1610,12 @@ func validateAllowlistedInspectionSnapshot(snapshot map[string]any, sourceRevisi
 			return errors.New("Friday device snapshot contains an invalid installed model count")
 		}
 	}
+	if isV2 {
+		if err := validateRemoteModelImport(snapshot["model_import"]); err != nil {
+			return err
+		}
+	}
+
 	modelBootstrapStates := map[string]bool{
 		"UNKNOWN": true, "ENGINE_INITIALIZATION_FAILED": true, "WAITING_FOR_ENGINE": true,
 		"ENGINE_COMPOSITION_INCOMPLETE": true, "WAITING_FOR_HOST_REPORT": true,
@@ -1596,7 +1640,9 @@ func validateAllowlistedInspectionSnapshot(snapshot map[string]any, sourceRevisi
 	}
 	for _, field := range []string{"voice_restart_count", "voice_ping_latency_ms"} {
 		value := snapshot[field]
-		if value == nil && field == "voice_ping_latency_ms" { continue }
+		if value == nil && field == "voice_ping_latency_ms" {
+			continue
+		}
 		number, ok := value.(float64)
 		if !ok || number < 0 || number > 3_600_000 || number != float64(int64(number)) {
 			return errors.New("Friday device snapshot contains invalid voice lifecycle metrics")
@@ -1606,49 +1652,63 @@ func validateAllowlistedInspectionSnapshot(snapshot map[string]any, sourceRevisi
 	if !ok || len(versionName) > 40 || !regexp.MustCompile("^[A-Za-z0-9.+_-]{1,40}$").MatchString(versionName) {
 		return errors.New("Friday device snapshot contains an invalid app version")
 	}
-	for _, field := range []string{"turn_stage_counts", "turn_route_counts", "turn_outcome_counts", "process_exit_reason_counts"} {
-		counts, ok := snapshot[field].(map[string]any)
-		if !ok || len(counts) > 32 {
-			return errors.New("Friday device snapshot contains invalid diagnostic counts")
-		}
-		for key, value := range counts {
-			count, ok := value.(float64)
-			if !ok || count < 0 || count > 1_000_000 || count != float64(int64(count)) ||
-				!regexp.MustCompile("^[A-Z_]{1,40}$").MatchString(key) {
-				return errors.New("Friday device snapshot contains an invalid diagnostic count")
-			}
+	for _, field := range []string{"app_version_code", "android_api", "available_memory_bytes", "available_storage_bytes"} {
+		value, ok := snapshot[field].(float64)
+		if !ok || value < -1 || value > 9e15 || value != float64(int64(value)) {
+			return errors.New("Friday device snapshot contains invalid numeric metadata")
 		}
 	}
-	events, ok := snapshot["recent_turn_events"].([]any)
-	if !ok || len(events) > 100 {
-		return errors.New("Friday device snapshot contains invalid lifecycle evidence")
+	for _, field := range []string{"event_count", "failure_count"} {
+		value, ok := snapshot[field].(float64)
+		if !ok || value < 0 || value > 9e15 || value != float64(int64(value)) {
+			return errors.New("Friday device snapshot contains invalid aggregate counts")
+		}
 	}
-	for _, raw := range events {
-		event, ok := raw.(map[string]any)
-		if !ok || len(event) != 6 {
-			return errors.New("Friday device snapshot contains an invalid lifecycle event")
-		}
-		for key := range event {
-			if !map[string]bool{"at_epoch_ms": true, "exchange_id": true, "stage": true, "route": true, "outcome": true, "elapsed_ms": true}[key] {
-				return errors.New("Friday device snapshot contains an unapproved lifecycle field")
+	if !isV2 {
+		for _, field := range []string{"turn_stage_counts", "turn_route_counts", "turn_outcome_counts", "process_exit_reason_counts"} {
+			counts, ok := snapshot[field].(map[string]any)
+			if !ok || len(counts) > 32 {
+				return errors.New("Friday device snapshot contains invalid diagnostic counts")
+			}
+			for key, value := range counts {
+				count, ok := value.(float64)
+				if !ok || count < 0 || count > 1_000_000 || count != float64(int64(count)) ||
+					!regexp.MustCompile("^[A-Z_]{1,40}$").MatchString(key) {
+					return errors.New("Friday device snapshot contains an invalid diagnostic count")
+				}
 			}
 		}
-		for _, key := range []string{"stage", "route", "outcome"} {
-			value, ok := event[key].(string)
-			if !ok || !regexp.MustCompile("^[A-Z_]{1,32}$").MatchString(value) {
-				return errors.New("Friday device snapshot contains free-form lifecycle text")
-			}
+		events, ok := snapshot["recent_turn_events"].([]any)
+		if !ok || len(events) > 100 {
+			return errors.New("Friday device snapshot contains invalid lifecycle evidence")
 		}
-		for _, key := range []string{"at_epoch_ms", "exchange_id"} {
-			value, ok := event[key].(float64)
-			if !ok || value < 0 || value != float64(int64(value)) {
-				return errors.New("Friday device snapshot contains invalid lifecycle numbers")
+		for _, raw := range events {
+			event, ok := raw.(map[string]any)
+			if !ok || len(event) != 6 {
+				return errors.New("Friday device snapshot contains an invalid lifecycle event")
 			}
-		}
-		if elapsed := event["elapsed_ms"]; elapsed != nil {
-			value, ok := elapsed.(float64)
-			if !ok || value < 0 || value != float64(int64(value)) {
-				return errors.New("Friday device snapshot contains invalid lifecycle duration")
+			for key := range event {
+				if !map[string]bool{"at_epoch_ms": true, "exchange_id": true, "stage": true, "route": true, "outcome": true, "elapsed_ms": true}[key] {
+					return errors.New("Friday device snapshot contains an unapproved lifecycle field")
+				}
+			}
+			for _, key := range []string{"stage", "route", "outcome"} {
+				value, ok := event[key].(string)
+				if !ok || !regexp.MustCompile("^[A-Z_]{1,32}$").MatchString(value) {
+					return errors.New("Friday device snapshot contains free-form lifecycle text")
+				}
+			}
+			for _, key := range []string{"at_epoch_ms", "exchange_id"} {
+				value, ok := event[key].(float64)
+				if !ok || value < 0 || value != float64(int64(value)) {
+					return errors.New("Friday device snapshot contains invalid lifecycle numbers")
+				}
+			}
+			if elapsed := event["elapsed_ms"]; elapsed != nil {
+				value, ok := elapsed.(float64)
+				if !ok || value < 0 || value != float64(int64(value)) {
+					return errors.New("Friday device snapshot contains invalid lifecycle duration")
+				}
 			}
 		}
 	}
@@ -1658,6 +1718,47 @@ func validateAllowlistedInspectionSnapshot(snapshot map[string]any, sourceRevisi
 			now.UnixMilli()-int64(value) > 5*60_000 {
 			return errors.New("Friday device snapshot timestamp is invalid or stale")
 		}
+	}
+	return nil
+}
+
+func validateRemoteModelImport(value any) error {
+	model, ok := value.(map[string]any)
+	if !ok || len(model) != 6 {
+		return errors.New("Friday v2 model-import snapshot has an invalid shape")
+	}
+	for field := range model {
+		if !map[string]bool{"phase": true, "model_id": true, "bytes_processed": true, "expected_bytes": true, "active": true, "error_present": true}[field] {
+			return errors.New("Friday v2 model-import snapshot contains an unapproved field")
+		}
+	}
+	phases := map[string]bool{"IDLE": true, "OPENING_SOURCE": true, "COPYING": true, "VERIFYING": true, "PROMOTING": true, "COMPLETE": true, "FAILED": true, "CANCELLED": true}
+	phase, ok := model["phase"].(string)
+	if !ok || !phases[phase] {
+		return errors.New("Friday v2 model-import snapshot contains an invalid phase")
+	}
+	if id := model["model_id"]; id != nil {
+		value, ok := id.(string)
+		if !ok || !regexp.MustCompile("^[a-z0-9._-]{1,64}$").MatchString(value) {
+			return errors.New("Friday v2 model-import snapshot contains an invalid model identifier")
+		}
+	}
+	bytesProcessed, ok := model["bytes_processed"].(float64)
+	if !ok || bytesProcessed < 0 || bytesProcessed > 9e15 || bytesProcessed != float64(int64(bytesProcessed)) {
+		return errors.New("Friday v2 model-import snapshot contains invalid byte progress")
+	}
+	if expected := model["expected_bytes"]; expected != nil {
+		value, ok := expected.(float64)
+		if !ok || value <= 0 || value > 9e15 || value != float64(int64(value)) {
+			return errors.New("Friday v2 model-import snapshot contains invalid expected bytes")
+		}
+	}
+	active, ok := model["active"].(bool)
+	if !ok || active != map[string]bool{"OPENING_SOURCE": true, "COPYING": true, "VERIFYING": true, "PROMOTING": true}[phase] {
+		return errors.New("Friday v2 model-import snapshot has inconsistent activity state")
+	}
+	if _, ok := model["error_present"].(bool); !ok {
+		return errors.New("Friday v2 model-import snapshot has an invalid error flag")
 	}
 	return nil
 }
