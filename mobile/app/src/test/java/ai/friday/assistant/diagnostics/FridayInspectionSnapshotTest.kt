@@ -260,7 +260,9 @@ class FridayInspectionSnapshotTest {
             modelImportBytesProcessed = -4L,
             modelImportExpectedBytes = -1L,
             modelImportActive = true,
-            modelImportErrorPresent = true
+            modelImportErrorPresent = true,
+            modelImportErrorCode = "SOURCE_OPEN_TIMEOUT",
+            modelImportFailurePhase = "OPENING_SOURCE"
         ).toJson().getJSONObject("model_import")
         assertEquals("FAILED", terminal.getString("phase"))
         assertEquals(JSONObject.NULL, terminal.get("model_id"))
@@ -268,6 +270,8 @@ class FridayInspectionSnapshotTest {
         assertEquals(JSONObject.NULL, terminal.get("expected_bytes"))
         assertFalse(terminal.getBoolean("active"))
         assertTrue(terminal.getBoolean("error_present"))
+        assertEquals("SOURCE_OPEN_TIMEOUT", terminal.getString("error_code"))
+        assertEquals("OPENING_SOURCE", terminal.getString("failure_phase"))
         assertFalse(terminal.toString().contains("private"))
     }
 
