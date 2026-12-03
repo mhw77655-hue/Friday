@@ -2464,3 +2464,22 @@ The owner reported that Friday completed copying and SHA-256 verification but di
 
 **Device boundary:** the enrolled phone is disconnected from live inspection. The owner's report cannot yet be reproduced against its files. A passing emulator test is necessary but not sufficient; after release install, verify the model appears in the installed catalog, activates in the native worker and produces an offline response.
 
+### 30.38 Root-cause fix: importer self-deadlock under the model-vault mutex — 2026-12-03
+
+A source-level review of the current importer found a deterministic deadlock matching the owner's symptom: the import can finish copying and SHA-256 verification, then remain loading forever before the installed-model state is committed.
+
+**Root cause:** importFromUri() already holds vaultMutex for the complete import transaction. Its existing-model fast path then called public isVerifiedInstalled(asset), which independently attempted vaultMutex.withLock. Kotlin Mutex is non-reentrant, so the same coroutine waited forever for a lock it already owned. This path is reached after copy/verification on a fresh import as well as for an already-installed model. The previous startup-reconciliation changes did not remove this nested acquisition.
+
+**Fix prepared on branch fix/model-import-reentrant-vault-lock:**
+- Replace the nested public lock-taking call inside the already-locked import transaction with the lock-owned primitives isInstalled(asset) || recoverPromotedAsset(asset).
+- Preserve serialization: the public isVerifiedInstalled() and reconcileInstalledModels() entry points continue to acquire the vault mutex when called from outside the transaction.
+- Bound the existing real local-GGUF instrumentation import with a five-second test timeout so this exact regression fails quickly instead of hanging the test worker.
+- The instrumentation test continues to assert installed-file visibility, COMPLETE state, exact byte count and successful managed-operation terminal state.
+
+**Commits:** implementation 2b49ce742c3fd041427873de1e9139314c25df36; regression-test timeout 9f639ff89546427691ae0e367b98489eacbd562e.
+
+**Validation:** PR validation has not yet run for this candidate. Do not claim this fix is tested or released until the instrumented Android test, JVM suite, lint, source audit and release build pass on this exact commit.
+
+**Inspection-channel evidence:** the Friday Android bridge currently reports bridge_status=ready and tunnel_transport_status=connected, but its packaged source_revision is bf79cff209f43b7586775c59bb44ebbeb2da4dba (the 1.0.1000 release revision), not current main 73ec680cee317d3d3b644c919f50756d6065bc39. The separate Live Inspection service reports connected=false, enrolled=true, revoked=false; a fresh snapshot reports the phone offline or inspection disabled. These are distinct transports. This does not prove missing Android permissions. Investigate stale packaged bridge/session registration and inspection enablement from source; do not infer or ask for more permissions without evidence.
+
+**Next execution:** validate the deadlock fix; then produce a signed candidate and use the live bridge to confirm the exact installed package revision. Repair the separate inspection session only after tracing its enrollment, heartbeat, allowlist and enablement contracts. Device acceptance remains: import → visible installed catalog entry → explicit runtime load → real offline generation. The user's already-copied model must be preserved; never ask them to re-copy it before checking/reconciling the private vault.
