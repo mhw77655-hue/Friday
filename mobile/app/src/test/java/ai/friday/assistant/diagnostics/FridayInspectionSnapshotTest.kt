@@ -91,6 +91,44 @@ class FridayInspectionSnapshotTest {
     }
 
     @Test
+    fun remoteV2ProjectionMatchesVersionedAllowlistAndExcludesLocalOnlyInventory() {
+        val snapshot = FridayInspectionSnapshot(
+            capturedAtEpochMs = 1_700_000_000_000L,
+            deviceCaptureAtEpochMs = 1_700_000_000_000L,
+            sourceRevision = "a".repeat(40),
+            appVersionName = "1.0.982",
+            appVersionCode = 1982L,
+            androidApi = 34,
+            network = "ready",
+            battery = "ready",
+            shizuku = "ready",
+            microphonePermission = "ready",
+            speechRecognition = "ready",
+            voiceRuntime = "ready",
+            modelRuntime = "degraded",
+            availableMemoryBytes = 1024L,
+            availableStorageBytes = 2048L,
+            eventCount = 0,
+            failureCount = 0,
+            installedGgufCount = 1,
+            modelImportPhase = "COMPLETE",
+            modelImportModelId = "qwen3.5-2b",
+            modelImportBytesProcessed = 1200L,
+            modelImportExpectedBytes = 1200L
+        )
+        val remote = snapshot.toRemoteJson()
+        assertEquals(FridayInspectionSnapshot.REMOTE_SCHEMA, remote.getString("schema"))
+        assertEquals(1, remote.getInt("installed_gguf_count"))
+        assertEquals("COMPLETE", remote.getJSONObject("model_import").getString("phase"))
+        assertFalse(remote.has("live_capability_inventory"))
+        assertFalse(remote.has("managed_operation"))
+        assertFalse(remote.has("recent_turn_events"))
+        val privacy = remote.getJSONObject("privacy")
+        assertEquals(7, privacy.length())
+        privacy.keys().forEach { key -> assertFalse(privacy.getBoolean(key)) }
+    }
+
+    @Test
     fun rejectsUnsupportedReportSchema() {
         val error = runCatching {
             FridayInspectionSnapshot.fromDiagnosticReport(
