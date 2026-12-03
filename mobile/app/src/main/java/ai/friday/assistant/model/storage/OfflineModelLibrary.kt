@@ -100,6 +100,8 @@ class OfflineModelLibrary(context: Context) {
 
             if (isVerifiedInstalled(asset)) {
                 val installed = installedFile(asset)
+                verify("The existing model no longer satisfies Friday's installed-model checks.") { isInstalled(asset) }
+                commit { /* Existing verified installation is already committed. */ }
                 mutableState.value = OfflineModelInstallState(
                     modelId = asset.id, importedBytes = installed.length(), expectedBytes = installed.length(),
                     installedPath = installed.absolutePath, complete = true, phase = OfflineModelInstallPhase.COMPLETE
