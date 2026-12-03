@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import ai.friday.assistant.BuildConfig
 import ai.friday.assistant.diagnostics.FridayInspectionRelayRuntime
 import ai.friday.assistant.diagnostics.LiveCapabilityInventory
 import ai.friday.assistant.ui.theme.FridayColors
@@ -38,7 +39,7 @@ internal fun FridayInspectionSettingsSection(context: Context) {
     var enabled by remember { mutableStateOf(FridayInspectionRelayRuntime.isEnabled(appContext)) }
     var taskIntakeEnabled by remember { mutableStateOf(FridayInspectionRelayRuntime.isTaskIntakeEnabled(appContext)) }
     var status by remember { mutableStateOf(FridayInspectionRelayRuntime.status(appContext)) }
-    var liveInventory by remember { mutableStateOf(LiveCapabilityInventory.capture()) }
+    var liveInventory by remember { mutableStateOf(LiveCapabilityInventory.capture(sourceRevision = BuildConfig.SOURCE_REVISION)) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -73,7 +74,7 @@ internal fun FridayInspectionSettingsSection(context: Context) {
             color = FridayColors.TextPrimary
         )
         Button(
-            onClick = { liveInventory = LiveCapabilityInventory.capture() },
+            onClick = { liveInventory = LiveCapabilityInventory.capture(sourceRevision = BuildConfig.SOURCE_REVISION) },
             modifier = Modifier.fillMaxWidth()
         ) { Text("Refresh live capability inventory") }
         liveInventory.records.take(30).forEach { record ->
