@@ -411,6 +411,7 @@ class OfflineModelLibrary(context: Context) {
         return when {
             failure is SecurityException -> "SOURCE_ACCESS_DENIED"
             message.contains("did not open") && message.contains("45 seconds") -> "SOURCE_OPEN_TIMEOUT"
+            message.contains("stopped delivering bytes") -> "SOURCE_READ_TIMEOUT"
             message.contains("pinned sha-256 digest") -> "PINNED_DIGEST_NOT_CONFIGURED"
             message.contains("sha-256") -> "SHA256_MISMATCH"
             message.contains("missing gguf header") -> "INVALID_GGUF_HEADER"
