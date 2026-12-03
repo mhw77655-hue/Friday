@@ -50,9 +50,14 @@ class OfflineModelLibrary(context: Context) {
             runCatching { marker.readText().trim().equals(digest, ignoreCase = true) }.getOrDefault(false)
     }
 
+    /**
+     * The full digest is verified before the private file is atomically promoted
+     * and its marker is written. Re-hashing 1+ GB on every model wake is redundant
+     * and can make model activation appear frozen; the private marker is the
+     * durable result of that verification transaction.
+     */
     suspend fun isVerifiedInstalled(asset: OfflineModelAsset): Boolean = withContext(Dispatchers.IO) {
-        val digest = asset.sha256 ?: return@withContext false
-        isInstalled(asset) && matchesSha256(installedFile(asset), digest)
+        isInstalled(asset)
     }
 
     fun availableStorageBytes(): Long = StatFs(modelDir.absolutePath).availableBytes
