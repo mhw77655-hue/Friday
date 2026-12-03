@@ -91,7 +91,9 @@ class BuildWorkflowContractTests(unittest.TestCase):
         self.assertIn("Enable KVM acceleration for the disposable phone", self.workflow)
         self.assertIn("sudo chmod 666 /dev/kvm", self.workflow)
         self.assertIn("ANDROID_KVM_READY", self.workflow)
-        self.assertIn("x86_64 software emulation is too slow and unreliable", self.workflow)
+        self.assertIn("udevadm control --reload-rules", self.workflow)
+        self.assertIn("udevadm trigger --name-match=kvm", self.workflow)
+        self.assertIn("Android-virtualization udev rule", self.workflow)
         self.assertIn("-memory 3072 -cores 2", self.workflow)
 
     def test_harness_failure_does_not_short_circuit_apk_validation_or_release(self):
