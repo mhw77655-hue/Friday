@@ -72,7 +72,7 @@ class UniversalGgufImporter(context: Context) {
         }.getOrDefault(emptyList())
     }
 
-    suspend fun import(uri: Uri, displayName: String? = null): ImportedGguf = withContext(Dispatchers.IO) {
+    suspend fun importFromUri(uri: Uri, displayName: String? = null): ImportedGguf = withContext(Dispatchers.IO) {
         val id = UUID.randomUUID().toString()
         val target = File(directory, "$id.gguf")
         val partial = File(directory, "$id.partial")
