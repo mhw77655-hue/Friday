@@ -10,6 +10,36 @@ import {
 } from "../src/security.js";
 
 const now = 1_800_000_000_000;
+const validV2 = () => {
+  const input = valid();
+  input.schema = "friday-live-inspection-v2";
+  input.native_inference_library_present = true;
+  input.installed_gguf_count = 1;
+  input.model_import = {
+    phase: "COMPLETE",
+    model_id: "qwen3.5-2b",
+    bytes_processed: 1_200_000_000,
+    expected_bytes: 1_200_000_000,
+    active: false,
+    error_present: false
+  };
+  input.model_bootstrap_state = "MODEL_READY";
+  input.voice_host_state = "BOUND";
+  input.voice_state = "READY";
+  input.voice_restart_count = 2;
+  input.voice_ping_latency_ms = 4;
+  input.privacy = {
+    conversation_content_included: false,
+    transcripts_or_audio_included: false,
+    screen_or_notification_content_included: false,
+    personal_files_or_memory_included: false,
+    credentials_or_tokens_included: false,
+    model_import_error_text_included: false,
+    raw_events_or_failure_messages_included: false
+  };
+  return input;
+};
+
 const valid = () => ({
   schema: "friday-live-inspection-v1",
   captured_at_epoch_ms: now,
@@ -46,6 +76,35 @@ test("accepts only the exact allowlisted fresh inspection projection", () => {
   assert.equal(result.failure_count, 1);
   assert.equal(Object.keys(result).length, 19);
   assert.equal(result.privacy.credentials_or_tokens_included, false);
+});
+
+test("accepts the strict v2 model and voice operational projection", () => {
+  const result = validateInspectionSnapshot(validV2(), now);
+  assert.equal(result.schema, "friday-live-inspection-v2");
+  assert.equal(result.installed_gguf_count, 1);
+  assert.equal(result.model_import.phase, "COMPLETE");
+  assert.equal(result.model_import.model_id, "qwen3.5-2b");
+  assert.equal(result.model_bootstrap_state, "MODEL_READY");
+  assert.equal(result.voice_state, "READY");
+  assert.equal(result.privacy.model_import_error_text_included, false);
+});
+
+test("rejects unsafe v2 model identifiers, inconsistent activity and unapproved nested fields", () => {
+  const unsafeId = validV2();
+  unsafeId.model_import.model_id = "../../private/path";
+  assert.throws(() => validateInspectionSnapshot(unsafeId, now), /model import state/);
+
+  const inconsistent = validV2();
+  inconsistent.model_import.active = true;
+  assert.throws(() => validateInspectionSnapshot(inconsistent, now), /activity is inconsistent/);
+
+  const nested = validV2();
+  nested.model_import.private_message = "secret";
+  assert.throws(() => validateInspectionSnapshot(nested, now), /model import state/);
+
+  const privacyLeak = validV2();
+  privacyLeak.privacy.model_import_error_text_included = true;
+  assert.throws(() => validateInspectionSnapshot(privacyLeak, now), /privacy declaration/);
 });
 
 test("rejects unknown fields rather than forwarding arbitrary device data", () => {
