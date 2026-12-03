@@ -44,6 +44,27 @@ class UniversalAdaptiveFabricTest {
         assertEquals(5L, plan.prefetchBytes)
     }
 
+    @Test fun prefetch_includes_dependencies_or_skips_the_incomplete_candidate() {
+        val assets = listOf(
+            AdaptiveAsset("active", "context", 10, critical = true),
+            AdaptiveAsset("expert", "expert", 4, neededSoonProbability = 0.99, dependencies = setOf("router-meta")),
+            AdaptiveAsset("router-meta", "metadata", 2, neededSoonProbability = 0.1)
+        )
+        val complete = fabric.planWorkingSet(
+            AdaptiveWorkingSetRequest("turn", 10, prefetchBudgetBytes = 6, maxPrefetchItems = 2),
+            assets
+        )
+        assertEquals(setOf("expert", "router-meta"), complete.prefetched.map { it.id }.toSet())
+        assertEquals(6L, complete.prefetchBytes)
+
+        val insufficient = fabric.planWorkingSet(
+            AdaptiveWorkingSetRequest("turn", 10, prefetchBudgetBytes = 4, maxPrefetchItems = 2),
+            assets
+        )
+        assertTrue(insufficient.prefetched.isEmpty())
+        assertEquals(0L, insufficient.prefetchBytes)
+    }
+
     @Test fun transfer_granularity_adapts_to_access_locality() {
         assertEquals(
             TransferGranularity.SEQUENTIAL_STREAM,
