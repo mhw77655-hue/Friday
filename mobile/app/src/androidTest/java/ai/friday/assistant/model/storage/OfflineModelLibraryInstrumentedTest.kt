@@ -8,6 +8,7 @@ import java.io.File
 import java.security.MessageDigest
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -45,6 +46,9 @@ class OfflineModelLibraryInstrumentedTest {
             assertTrue(library.isInstalled(asset))
             assertTrue(library.isVerifiedInstalled(asset))
             assertEquals(bytes.size.toLong(), installed.length())
+            assertEquals(OfflineModelInstallPhase.COMPLETE, library.state.value.phase)
+            assertEquals(installed.length(), library.state.value.importedBytes)
+            assertEquals(installed.length(), library.state.value.expectedBytes)
 
             try {
                 library.importFromUri(Uri.parse("https://example.invalid/model.gguf"), asset)
@@ -58,4 +62,42 @@ class OfflineModelLibraryInstrumentedTest {
         }
         assertFalse(library.isInstalled(asset))
     }
+
+    @Test
+    fun checksumMismatchFailsVisiblyAndNeverPromotesThePartialFile() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<FridayApplication>()
+        val source = File(context.cacheDir, "friday-invalid-digest.gguf")
+        val bytes = byteArrayOf('G'.code.toByte(), 'G'.code.toByte(), 'U'.code.toByte(), 'F'.code.toByte(), 9, 8, 7, 6)
+        source.writeBytes(bytes)
+        val asset = OfflineModelAsset(
+            id = "local-import-bad-digest",
+            displayName = "Bad digest fixture",
+            repository = "local-test",
+            revision = "test",
+            filename = "local-import-bad-digest.gguf",
+            license = "test",
+            description = "Checksum mismatch fixture",
+            expectedMinimumBytes = bytes.size.toLong(),
+            resident = false,
+            sha256 = "0".repeat(64)
+        )
+        val library = OfflineModelLibrary(context)
+        try {
+            try {
+                library.importFromUri(Uri.fromFile(source), asset)
+                throw AssertionError("A checksum mismatch must fail.")
+            } catch (expected: IllegalStateException) {
+                assertNotNull(expected.message)
+            }
+            assertEquals(OfflineModelInstallPhase.FAILED, library.state.value.phase)
+            assertNotNull(library.state.value.error)
+            assertFalse(library.installedFile(asset).exists())
+            assertFalse(File(context.filesDir, "models/${asset.filename}.importing").exists())
+        } finally {
+            library.remove(asset)
+            source.delete()
+        }
+    }
+
+
 }
