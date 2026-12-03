@@ -2,6 +2,8 @@ package ai.friday.assistant.model.storage
 
 import android.content.Context
 import android.net.Uri
+import android.os.Build
+import android.os.Trace
 import android.os.StatFs
 import android.provider.OpenableColumns
 import kotlinx.coroutines.CancellationException
@@ -15,6 +17,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicInteger
 
 enum class OfflineModelInstallPhase { IDLE, COPYING, VERIFYING, PROMOTING, COMPLETE, FAILED, CANCELLED }
 
@@ -104,29 +107,34 @@ class OfflineModelLibrary(context: Context) {
             val source = appContext.contentResolver.openInputStream(uri)
                 ?: throw IOException("Android could not open the selected local model document.")
             var copied = 0L
-            source.use { input ->
-                FileOutputStream(partial, false).use { output ->
-                    val buffer = ByteArray(BUFFER_BYTES)
-                    var nextStorageCheck = STORAGE_CHECK_BYTES
-                    while (true) {
-                        coroutineContext.ensureActive()
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        if (copied + count >= nextStorageCheck) {
-                            check(availableStorageBytes() >= MIN_FREE_BYTES + count) {
-                                "Private storage ran low during model import; the partial copy was stopped safely."
+            val copyTrace = ModelImportTrace.begin("Friday.ModelImport.Copy")
+            try {
+                source.use { input ->
+                    FileOutputStream(partial, false).use { output ->
+                        val buffer = ByteArray(BUFFER_BYTES)
+                        var nextStorageCheck = STORAGE_CHECK_BYTES
+                        while (true) {
+                            coroutineContext.ensureActive()
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            if (copied + count >= nextStorageCheck) {
+                                check(availableStorageBytes() >= MIN_FREE_BYTES + count) {
+                                    "Private storage ran low during model import; the partial copy was stopped safely."
+                                }
+                                nextStorageCheck = copied + count + STORAGE_CHECK_BYTES
                             }
-                            nextStorageCheck = copied + count + STORAGE_CHECK_BYTES
+                            output.write(buffer, 0, count)
+                            copied += count
+                            mutableState.value = OfflineModelInstallState(
+                                modelId = asset.id, importedBytes = copied, expectedBytes = declaredBytes ?: -1L,
+                                phase = OfflineModelInstallPhase.COPYING
+                            )
                         }
-                        output.write(buffer, 0, count)
-                        copied += count
-                        mutableState.value = OfflineModelInstallState(
-                            modelId = asset.id, importedBytes = copied, expectedBytes = declaredBytes ?: -1L,
-                            phase = OfflineModelInstallPhase.COPYING
-                        )
+                        output.fd.sync()
                     }
-                    output.fd.sync()
                 }
+            } finally {
+                ModelImportTrace.end("Friday.ModelImport.Copy", copyTrace)
             }
 
             check(copied >= asset.expectedMinimumBytes) {
@@ -140,12 +148,18 @@ class OfflineModelLibrary(context: Context) {
             mutableState.value = OfflineModelInstallState(
                 modelId = asset.id, expectedBytes = copied, phase = OfflineModelInstallPhase.VERIFYING
             )
-            check(matchesSha256(partial, expectedSha256) { verified ->
-                mutableState.value = OfflineModelInstallState(
-                    modelId = asset.id, importedBytes = verified, expectedBytes = copied,
-                    phase = OfflineModelInstallPhase.VERIFYING
-                )
-            }) {
+            val verifyTrace = ModelImportTrace.begin("Friday.ModelImport.VerifySha256")
+            val digestMatches = try {
+                matchesSha256(partial, expectedSha256) { verified ->
+                    mutableState.value = OfflineModelInstallState(
+                        modelId = asset.id, importedBytes = verified, expectedBytes = copied,
+                        phase = OfflineModelInstallPhase.VERIFYING
+                    )
+                }
+            } finally {
+                ModelImportTrace.end("Friday.ModelImport.VerifySha256", verifyTrace)
+            }
+            check(digestMatches) {
                 "The selected model SHA-256 does not match Friday's pinned asset. Re-select the exact catalog file; the incomplete copy was rejected."
             }
 
@@ -155,13 +169,18 @@ class OfflineModelLibrary(context: Context) {
                 phase = OfflineModelInstallPhase.PROMOTING
             )
             val target = installedFile(asset)
-            AtomicModelFilePromoter.replace(partial, target)
-            val markerTemp = File(modelDir, asset.filename + ".verified.tmp")
-            FileOutputStream(markerTemp, false).use { output ->
-                output.write(expectedSha256.toByteArray(Charsets.UTF_8))
-                output.fd.sync()
+            val promoteTrace = ModelImportTrace.begin("Friday.ModelImport.AtomicPromote")
+            try {
+                AtomicModelFilePromoter.replace(partial, target)
+                val markerTemp = File(modelDir, asset.filename + ".verified.tmp")
+                FileOutputStream(markerTemp, false).use { output ->
+                    output.write(expectedSha256.toByteArray(Charsets.UTF_8))
+                    output.fd.sync()
+                }
+                AtomicModelFilePromoter.replace(markerTemp, verifiedMarker(asset))
+            } finally {
+                ModelImportTrace.end("Friday.ModelImport.AtomicPromote", promoteTrace)
             }
-            AtomicModelFilePromoter.replace(markerTemp, verifiedMarker(asset))
             mutableState.value = OfflineModelInstallState(
                 modelId = asset.id, importedBytes = target.length(), expectedBytes = target.length(),
                 installedPath = target.absolutePath, complete = true, phase = OfflineModelInstallPhase.COMPLETE
@@ -239,6 +258,26 @@ class OfflineModelLibrary(context: Context) {
         private const val BUFFER_BYTES = 1024 * 1024
         private const val STORAGE_CHECK_BYTES = 32L * 1024L * 1024L
     }
+}
+
+
+/** Cross-thread, bounded trace spans for suspendable model-import phases (API 29+). */
+internal object ModelImportTrace {
+    private val nextCookie = AtomicInteger(1)
+
+    fun begin(name: String): Int {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return INVALID_COOKIE
+        val cookie = nextCookie.getAndIncrement()
+        Trace.beginAsyncSection(name, cookie)
+        return cookie
+    }
+
+    fun end(name: String, cookie: Int) {
+        if (cookie == INVALID_COOKIE || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        Trace.endAsyncSection(name, cookie)
+    }
+
+    private const val INVALID_COOKIE = -1
 }
 
 /** Same-directory atomic replacement; an interrupted import never damages the installed model. */
