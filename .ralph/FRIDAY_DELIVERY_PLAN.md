@@ -1572,3 +1572,40 @@ When the owner says to continue the end-of-year plan, read this sole active deli
 - The latest enrolled-phone snapshot reported Android API 34, app 1.0.940 (source revision `2c920f…`), 2.34 GiB available memory, 15.23 GiB available storage, zero installed GGUF models, and model runtime unavailable. It also reported 110 accumulated failures, 31 crashes and 42 low-memory exits; these are historical counters, not a claim that all are currently active. No Qwen3.5 end-to-end conversation has been demonstrated on that phone.
 - PR #298 is a draft validation vehicle for this clean-mainline slice. Exact-head JVM tests, Android build, source audit, QEMU worker smoke test and available instrumentation must pass. Then the worker must be installed and exercised on an actual ARM64 Android device with a supported Qwen3.5 model, including load, chat, offline operation, restart, memory and thermal behaviour.
 - The human Friday acceptance target remains unchanged: complete local conversation, cognition, memory, emotion, voice, visual presence and continuity with no network dependency. Machine-side network resources remain optional engineering expansion only.
+
+
+### 30.10 Universal adaptive memory and execution fabric — 2026-12-03
+
+The owner clarifies that the supplied optimization methods (including GTA-style streaming/culling, adaptive expert storage/cache/prefetch, and related resource techniques) are not model-specific features or one-off optimizations for Qwen. They are design inputs for **universal capabilities of Friday**. This requirement applies across Friday's own cognitive and machine-side workloads, not only the current Android inference backend.
+
+**Architectural rule: one universal adaptive fabric, multiple capability-discovered execution strategies.** Friday must expose common resource and execution contracts while selecting mechanisms appropriate to the actual workload, model architecture, runtime, host and hardware. Do not force one optimization onto incompatible architectures, and do not hard-code today's model catalog as the boundary of the design.
+
+The fabric must:
+- Discover and describe workload structure and runtime capabilities from verified model metadata, backend probes and measured host affordances; distinguish known facts from inferred or unsupported features.
+- Maintain a common resource model for RAM, storage, page residency, CPU/GPU/NPU, compute throughput, memory bandwidth, thermal headroom, battery/energy, context/state, latency and quality constraints.
+- Make policy decisions dynamically: admit, place, stream, prefetch, cache, pin, evict, compress, quantize, offload, schedule, throttle, suspend, resume or reject work according to measured benefit, compatibility and safety.
+- Separate universal policies (budgets, deadlines, priorities, observability, admission, eviction objectives, failure handling and outcome measurement) from pluggable mechanism adapters (model/backend/host-specific implementations).
+- Treat model weights, activations, attention state/KV cache, recurrent state, experts, embeddings, retrieval indexes, sensory buffers, memory stores, intermediate results and cognitive capabilities as distinct resource classes with explicit lifetimes and reload/recompute costs.
+- Support dense transformers, MoE/sparse models, recurrent/state-space and hybrid architectures, multimodal systems, non-transformer models, and future architectures through capability negotiation and adapter contracts. Unknown architectures must degrade safely and remain usable through supported baseline execution rather than being falsely classified.
+- Generalize GTA-style streaming/culling as demand-driven residency and working-set management: load only what is needed, predict likely near-future demand where evidence supports it, prefetch within budget, evict/reclaim safely, and avoid keeping inactive resources resident. For dense models this can apply to mapped tensor pages, layer/block working sets, attention/KV state and other separable resources; for MoE it can additionally apply to routed experts, expert caches and router-informed prefetch. Recurrent and multimodal systems require their own state/buffer-aware strategies.
+- Reuse the existing Friday-native adaptive expert runtime where its contracts and kernels genuinely fit; integrate it into the shared fabric rather than treating its host-side prototype as already phone-ready. Preserve its provenance and independently validate each target backend.
+- Let Nano coordinate and adapt these strategies using live device conditions and observed outcomes, while keeping Nano itself replaceable and preventing a single scheduler from becoming an unchallengeable authority.
+- Preserve offline operation for human-Friday workloads. Networked storage or remote execution may extend machine-side engineering, but cannot be required for ordinary local cognition, interaction, memory or continuity.
+
+**Required separation of concerns**
+1. Workload/architecture capability description: what resources exist and which operations are supported.
+2. Universal resource fabric: shared budgets, policy, placement, lifecycle, priorities and telemetry.
+3. Mechanism adapters: dense tensor/page streaming; MoE expert routing/cache/prefetch; attention/KV cache policies; recurrent-state handling; multimodal buffer scheduling; CPU/GPU/NPU-specific kernels and transfer paths.
+4. Evidence and learning: measured latency, peak and sustained memory, page faults/I/O, throughput, energy, thermal response, quality loss, cache hit rate, prefetch accuracy and recovery behaviour.
+5. Protected controls: isolation, quotas, owner permissions, integrity, checkpoints and rollback.
+
+**Acceptance gates**
+- Demonstrate the same universal contracts coordinating at least two materially different workload/architecture classes; include the current dense Qwen3.5 path and a genuinely sparse/MoE test fixture or supported runtime when available.
+- Prove that architecture detection and capability negotiation select compatible mechanisms, and that unsupported mechanisms are not silently enabled.
+- Compare baseline against each optimization independently and in combination on identical workloads. Report trade-offs and quality regressions, not only speed or memory wins.
+- Demonstrate bounded memory use, safe reclamation, prefetch fallback, pressure handling, interruption/resumption and no corruption under process death.
+- Run Android physical-device measurements for the phone target; host-only benchmarks do not establish phone integration.
+- Show that model/backend replacement does not require rewriting the universal policy layer, and that a new adapter can be added without changing Friday's protected identity or core contracts.
+- Verify all ordinary human-Friday behaviour remains available offline; remote resources are optional engineering expansion only.
+
+Do not claim the fabric is implemented merely because a shared interface or host prototype exists. Track each adapter's maturity separately: specified, implemented, host-tested, Android-integrated, physical-device-verified and production-accepted.
