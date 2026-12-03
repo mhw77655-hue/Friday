@@ -427,7 +427,7 @@ class OfflineModelLibrary(context: Context) {
                                 fileFailure
                             )
                         } ?: throw IOException("Android could not open the selected local model document.", assetFailure)
-                        java.io.ParcelFileDescriptor.AutoCloseInputStream(fileDescriptor)
+                        android.os.ParcelFileDescriptor.AutoCloseInputStream(fileDescriptor)
                     }
                     stream = opened
                     continuation.resume(opened) { _, value, _ -> runCatching { value.close() } }
