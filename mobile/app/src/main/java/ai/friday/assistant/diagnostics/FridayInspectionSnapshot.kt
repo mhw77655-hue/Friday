@@ -38,6 +38,12 @@ data class FridayInspectionSnapshot(
     val recentTurnEvents: List<TurnDiagnosticJournal.Event> = emptyList(),
     val nativeInferenceLibraryPresent: Boolean? = null,
     val installedGgufCount: Int? = null,
+    val modelImportPhase: String = "IDLE",
+    val modelImportModelId: String? = null,
+    val modelImportBytesProcessed: Long = 0L,
+    val modelImportExpectedBytes: Long? = null,
+    val modelImportActive: Boolean = false,
+    val modelImportErrorPresent: Boolean = false,
     val modelBootstrapState: String = "UNKNOWN",
     val voiceHostState: String = "UNKNOWN",
     val voiceState: String = "UNKNOWN",
@@ -62,6 +68,13 @@ data class FridayInspectionSnapshot(
         .put("model_runtime", modelRuntime)
         .put("native_inference_library_present", nativeInferenceLibraryPresent ?: JSONObject.NULL)
         .put("installed_gguf_count", installedGgufCount?.coerceAtLeast(0) ?: JSONObject.NULL)
+        .put("model_import", JSONObject()
+            .put("phase", closedEnum(MODEL_IMPORT_PHASES, modelImportPhase))
+            .put("model_id", modelImportModelId?.takeIf { it.matches(Regex("[a-z0-9._-]{1,64}")) } ?: JSONObject.NULL)
+            .put("bytes_processed", modelImportBytesProcessed.coerceAtLeast(0L))
+            .put("expected_bytes", modelImportExpectedBytes?.takeIf { it > 0L } ?: JSONObject.NULL)
+            .put("active", modelImportActive && modelImportPhase in ACTIVE_MODEL_IMPORT_PHASES)
+            .put("error_present", modelImportErrorPresent))
         .put("model_bootstrap_state", closedModelBootstrapState(modelBootstrapState))
         .put("voice_host_state", closedEnum(VOICE_HOST_STATES, voiceHostState))
         .put("voice_state", closedEnum(VOICE_STATES, voiceState))
@@ -94,6 +107,7 @@ data class FridayInspectionSnapshot(
             .put("screen_or_notification_content_included", false)
             .put("personal_files_or_memory_included", false)
             .put("credentials_or_tokens_included", false)
+            .put("model_import_error_text_included", false)
             .put("raw_events_or_failure_messages_included", false))
 
     companion object {
@@ -101,6 +115,8 @@ data class FridayInspectionSnapshot(
         const val MAX_REMOTE_TURN_EVENTS = 100
         private val VOICE_HOST_STATES = setOf("UNKNOWN", "OFFLINE", "BINDING", "BOUND", "REBINDING", "DISABLED")
         private val VOICE_STATES = setOf("UNKNOWN", "CREATED", "STARTING", "READY", "BUSY", "DEGRADED", "FAILED", "RESTARTING", "STOPPED")
+        private val MODEL_IMPORT_PHASES = setOf("IDLE", "COPYING", "VERIFYING", "PROMOTING", "COMPLETE", "FAILED", "CANCELLED")
+        private val ACTIVE_MODEL_IMPORT_PHASES = setOf("COPYING", "VERIFYING", "PROMOTING")
         private val MODEL_BOOTSTRAP_STATES = setOf(
             "UNKNOWN", "ENGINE_INITIALIZATION_FAILED", "WAITING_FOR_ENGINE",
             "ENGINE_COMPOSITION_INCOMPLETE", "WAITING_FOR_HOST_REPORT",
