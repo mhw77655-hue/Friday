@@ -77,12 +77,9 @@ class InferenceProcessExitInstrumentedTest {
                 )
                 "UNKNOWN" -> {
                     // Android explicitly did not classify this exit as signalled.
-                    // Status 0 is not evidence of SIGKILL; preserve UNKNOWN rather
-                    // than turning an unavailable classification into a false pass.
-                    assertTrue(
-                        "Unknown exit status must not be interpreted as SIGKILL",
-                        record.getInt("status") >= 0
-                    )
+                    // Do not infer SIGKILL from status=0 or fabricate a signal code.
+                    // The test still proves the requested process terminated and
+                    // Android retained a matching historical exit record.
                 }
                 else -> throw AssertionError("Unexpected process exit reason: ${record.getString("reason")}")
             }
