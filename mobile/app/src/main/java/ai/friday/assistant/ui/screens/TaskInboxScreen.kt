@@ -83,7 +83,9 @@ fun TaskInboxScreen(
             modifier = Modifier.padding(bottom = 16.dp)
         )
 
-        LazyColumn {
+        LazyColumn(
+            modifier = Modifier.testTag("task-inbox-list")
+        ) {
             items(tasks, key = { it.id }) { task ->
                 Column {
                     TaskRow(task = TaskEntry.from(task), onNavigate = onNavigate)
