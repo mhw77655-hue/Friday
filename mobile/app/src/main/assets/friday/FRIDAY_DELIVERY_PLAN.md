@@ -2429,3 +2429,20 @@ Importing a model and loading it into inference memory are separate operations. 
 
 **Next action:** install/update this signed release over the existing package without clearing app data, then inspect import phase and progress, import the pinned reasoning GGUF, activate it, generate an offline response, and test cancellation/restart recovery. Once phone connectivity returns, collect the live snapshot and correlated traces. Continue the remaining universal resource-execution and Fabricator implementation only with real production adapters; do not count placeholder backends or empty registries as completed functionality.
 
+### 30.36 Model import post-promotion recovery — 2026-12-03
+
+Owner reported that the model copy and SHA-256 verification completed, but Friday did not show the model as installed afterward. This is a distinct failure from source copying and checksum validation.
+
+The importer previously had a two-file commit boundary: atomically move the GGUF into the private model directory, then write and atomically promote the `.verified` marker. If the process or filesystem operation failed between those steps, the large model file could remain in the vault without the marker required by `isInstalled()`. Friday would then report no installed model even though the copied bytes remained on disk. The old recovery path did not reconcile this state.
+
+**Implemented on main:**
+- Before recopying, detect an existing private GGUF with a valid header and minimum size but no valid marker.
+- Recompute its full pinned SHA-256. Only an exact digest match is eligible for recovery.
+- Rebuild the verified marker atomically and verify the final installed-library predicate before reporting COMPLETE.
+- For a fresh import, verify the final target path, byte count, GGUF header and installed marker inside the commit action. A successful hash of the temporary file alone is no longer enough to declare import success.
+- Added Android instrumentation coverage simulating process death after GGUF promotion but before marker commit; retry must recover the existing file without copying it again.
+
+**Commit sequence:** importer fix `b1eb83be5f62a52f13911528ca2c06cdb3c8ae89`; instrumentation test `102585ee80faf4b6f440c1c91dd7d5d8f5ae96e6`.
+
+**Verification boundary:** CI for these commits is pending. The enrolled phone is currently disconnected from live inspection, so the reported failure cannot yet be confirmed against its private files or current import event trace. Do not claim device repair until the new build is installed and the model appears in the installed catalogue, then loads and generates offline.
+
