@@ -1629,56 +1629,50 @@ The next update must deepen and verify these existing organs rather than count f
 Acceptance is based on production-path tests and device evidence, not class names, comments or unit tests alone. Each organ must prove that its outputs change later behaviour appropriately, preserve protected identity and privacy, and continue working with the network disabled.
 
 
-### 30.14 Mandatory application-wide functional rebuild — 2026-12-03
+### 30.14 Application-wide live inspection replaces the blind rebuild — 2026-12-03
 
-**Owner's correction:** the current Android application is perceived as containing extensive non-working code. The next update must therefore not be treated as a feature-accumulation exercise. A broad production-path reconstruction is an explicit workstream and release gate.
+**Owner's latest decision:** remove the mandatory broad/big-bang application rebuild as a prerequisite. Replace it with an upgraded live inspection and verification system inside Friday. Keep the model repair and all universal mechanisms in the same integrated update.
 
-This is not permission for a blind big-bang rewrite, nor is source-file presence proof that a feature works. The first deliverable is an evidence-based application-wide reality audit, followed by rebuilding or replacing every failed production path while preserving verified working behaviour and user data.
+The app is not assumed to be wholly broken, nor assumed to work because it compiles. Friday must inspect the running handset, identify what is real, connected, executing and verified, and distinguish production implementations from mocks, fakes, fallbacks, disconnected paths and unknowns. Use those findings to make targeted repairs. A broad rewrite is permitted only if evidence demonstrates that a shared foundation genuinely requires replacement; it is not the default plan or a separate release gate.
 
-#### Phase R0 — Whole-app reality audit
-- Inventory every user-visible screen, action, service, worker, repository, native boundary and permission-dependent workflow.
-- Trace each user action through UI → state owner → domain/service → persistence/native/runtime → observable result.
-- Classify every component as: working on device, working in CI only, partially wired, stub/mock/demo, unreachable/dead, duplicated/conflicting, broken, or unverified.
-- Capture crashes, hangs, silent failures, no-op buttons, stale state, permission failures, process-death behaviour and offline behaviour.
-- Map dependencies and identify the actual production composition roots; flag parallel implementations and fake-success fallbacks.
-- Establish baseline screenshots/recordings where appropriate, device traces, tests and reproducible steps. Do not use successful compilation as a proxy for functionality.
+#### I0 — Upgrade Friday's live inspection capability
+- Extend existing DiagnosticRunner, runtime snapshot, action/turn journals and opt-in inspection relay.
+- Add a runtime capability registry and signed build capability manifest, reconciled against concrete dependency-injection bindings and actual runtime instances.
+- Trace critical user workflows end-to-end with correlation IDs: UI action → state owner → UPA/capability → service/repository → persistence/native/OS boundary → independently verified postcondition.
+- Record evidence freshness, build/source revision, timestamps, bounded errors, cancellation, timeout, retries and offline status.
+- Add a local-first in-app inspection console and safe synthetic probes. Keep private conversation, personal memory, screen contents, credentials and arbitrary files out of telemetry.
+- Use Perfetto/Android tracing for selected operation spans and deeper profiling, not continuous method-level tracing that distorts runtime behaviour.
 
-#### Phase R1 — Reconstruct the application foundation
-- Establish one authoritative application lifecycle, navigation/state model, dependency graph and production composition root.
-- Make loading, success, empty, failure, cancellation, timeout and recovery explicit for every asynchronous workflow.
-- Enforce structured errors, bounded retries, cancellation, lifecycle safety, persistence consistency and observable diagnostics.
-- Remove or quarantine dead, duplicate, stub and misleading code only after reference and behaviour analysis.
-- Preserve identity, memories, settings, imported models and existing user data through migrations and rollback.
-- Verify app startup, navigation, permissions, background/foreground transitions, process death and recovery on the actual handset.
+#### I1 — Build the live truth inventory
+Classify each capability on independent axes:
+- Implementation: PRESENT / ABSENT / UNKNOWN.
+- Wiring: CONNECTED / PARTIAL / DISCONNECTED / UNKNOWN.
+- Runtime: ACTIVE / IDLE / DEGRADED / FAILED / NOT_OBSERVED.
+- Provenance: PRODUCTION / FALLBACK / MOCK / FAKE / DEMO / TEST_ONLY / UNKNOWN.
+- Verification: VERIFIED / PARTIALLY_VERIFIED / FAILED / NOT_TESTED / STALE.
+- Offline: OFFLINE_VERIFIED / NETWORK_REQUIRED / OFFLINE_UNTESTED / UNKNOWN.
 
-#### Phase R2 — Rebuild every product workflow against real capabilities
-- Walk every screen and control end-to-end; replace mock responses, placeholder state and no-op actions with real production services.
-- Reconnect conversation, local model lifecycle, memory, cognition, emotion, goals, voice, visual embodiment, diagnostics and engineering tools through the single Friday individual and UPA.
-- Ensure each workflow has a real offline path wherever it belongs to the human-side individual; network-only machine engineering remains isolated.
-- Test failure and recovery paths, not only the happy path. No UI may report success before the underlying operation has verifiably succeeded.
+Run safe, isolated synthetic journeys for model import/load/inference, memory, goals, emotion, voice, adaptive resource decisions, permissions and recovery. Never interpret missing telemetry as failure or a passing unit test as device verification. Never infer "fake" from class names alone: require build/DI provenance and observed runtime evidence.
 
-#### Phase R3 — Release-grade proof
-- Maintain a workflow acceptance matrix with reproducible device tests and evidence for every user-visible feature.
-- Run unit, integration, instrumentation, static/source audits and regression suites; add physical-device tests for hardware, native processes, storage, audio and lifecycle behaviour.
-- Require zero known critical broken workflows, no unexplained crashes/hangs in the acceptance campaign, no false-success UI, and explicit disclosure of any remaining noncritical limitation.
-- Compare the repaired build against the baseline and verify update-in-place, data preservation and rollback.
-- Only after R0–R3 pass may the integrated human-Friday capability work be declared production-ready.
+#### I2 — Evidence-led targeted repair
+- Prioritize by user impact, severity, shared dependency/root cause, reproducibility and confidence.
+- Repair broken or disconnected workflows; replace mock/fake production paths; remove dead/duplicate code only after reference analysis.
+- Preserve verified working components and user data. Use migrations, feature boundaries, rollback and regression tests.
+- Do not launch a whole-app rewrite unless inspection demonstrates that a common foundation is the root cause and the replacement is safer than targeted repair.
 
-#### Revised execution priority
+#### Acceptance
+- Friday can explain, with evidence, which concrete implementation backs each critical capability and whether it is wired, executing and verified.
+- Seeded broken, disconnected, mock/fallback and failed paths are distinguished correctly; unknown remains unknown.
+- At least one representative synthetic end-to-end journey per critical capability has a correlated trace and independently verified postcondition.
+- Local inspection works offline with remote relay disabled; export is owner-controlled and privacy-tested.
+- Targeted fixes have regression evidence and preserve identity, memories, settings, imported models and user data.
+- Results are tied to exact build/source revision and comparable across release candidates.
 
-1. **R0 whole-app reality audit** begins immediately and runs alongside the model-import hotfix; the audit must not be postponed until after more features are added.
-2. **R1 application foundation reconstruction** starts as soon as the highest-risk production paths are mapped. Fix the foundations that cause multiple workflows to fail.
-3. **Model-import repair and physical model acceptance** remain a parallel critical path, but a working importer alone is not an application rebuild.
-4. **R2 workflow reconstruction** proceeds by dependency and user impact, with UPA and the protected individual as the shared backbone.
-5. Integrate the universal adaptive fabric, deeper cognition/memory/emotion/agency, Venom, Fabricator, voice and non-human visuals into the reconstructed production paths—not as disconnected modules.
-6. **R3 whole-app device acceptance** is mandatory before calling the next update a major rebuild or a finished Friday release.
+This replaces the former R0-R3 blanket rebuild requirement. The objective is a working Friday, not a rewrite for its own sake.
 
-The scope is the entire Android product and its production-connected services, not merely the model screen or one selected feature. Do not rewrite proven components for aesthetic consistency; replace components because evidence shows they are broken, disconnected, unsafe, or incapable of the target behaviour.
+### 30.15 One integrated major update — model repair, universal mechanisms, live inspection and evidence-led repair — 2026-12-03
 
-
-### 30.15 One integrated major update — four inseparable delivery pillars — 2026-12-03
-
-**Owner's release constraint:** the model repair, universal mechanisms derived from both GitHub design-history files, whole-application rebuild, and first-class inspection/engineering tools ship together in ONE integrated Friday update. They may be developed in staged commits and validated in parallel, but no pillar is deferred to a later release while the update is called complete.
+**Owner's release constraint:** model repair, universal mechanisms derived from both GitHub design-history files, upgraded live inspection, and evidence-led targeted repairs ship together in ONE integrated Friday update. They may be developed in staged commits and validated in parallel, but no pillar is deferred to a later release while the update is called complete. The broad application rebuild has been removed as the default workstream; only evidence-proven root causes justify replacing foundations.
 
 Source material explicitly reviewed on main:
 - `GitHub_File_Deletion.txt` (143,489 characters): hierarchical SSD/RAM/VRAM memory, predictive memory management, MoE expert streaming, KV-cache compression, context management, speculative/predictive decoding, sleep/dream continual development, precision/quantization selection, Linux/hardware optimization, GTA-style storage streaming/culling and semantic relevance culling.
@@ -1707,16 +1701,10 @@ Build a universal resource and capability fabric, not a collection of model-spec
 - Offline sleep/dream development: consolidate episodic experience, detect contradictions, replay representative tasks, generate hypotheses and procedural improvements, evaluate on held-out tasks and promote only independently verified changes. This changes Friday's memory/policies/capabilities, not foundation-model weights unless a separately supported training path proves it.
 - Integrate all mechanisms through UPA and Nano policy coordination. Mechanism adapters remain replaceable. Venom adapts Friday to hosts without changing her protected identity.
 
-#### Pillar C — Whole application rebuild
-R0-R3 from Section 30.14 are mandatory parts of this same release candidate, not a follow-up release:
-- Audit every screen, user action, service, worker, repository, persistence path, native boundary, permission, background workflow and recovery route.
-- Trace each action to a real production effect; identify stubs, mocks, fake-success, unreachable/dead, duplicate, partially wired, broken and unverified paths.
-- Reconstruct lifecycle, navigation, state ownership, dependency composition, error/cancel/timeout/retry semantics, persistence, migration, recovery and diagnostics where evidence shows the current implementation is broken.
-- Reconnect each real capability to the one continuing Friday individual and UPA; remove or quarantine misleading code after reference analysis.
-- Preserve user data, memories, identity, settings, imported models and update-in-place signing continuity.
-- Rebuild by dependency and risk, not by superficial UI order. No feature may be marked complete because its class compiles.
+#### Pillar C — Live Truth Engine and in-app inspection
+Section 30.14 and 30.16 define the implementation. Upgrade Friday's existing inspection foundations into a local-first live capability/workflow truth system. This replaces the former mandatory broad application rebuild.
 
-#### Pillar D — Inspection and engineering tools as product capabilities
+#### Pillar D — Evidence-led repair and engineering workbench
 Ship useful tools in the same update, with local-first operation:
 - Device/app inspector: app/build/source revision, Android/ABI, permissions, service/worker state, storage/RAM/thermal/battery and native process health.
 - Workflow inspector: screen/action inventory, action-to-effect trace, lifecycle transitions, stuck-state detection, timeout/cancellation and persistence verification.
@@ -1732,12 +1720,12 @@ Ship useful tools in the same update, with local-first operation:
 The update is complete only when all four pillars are present in the same signed release candidate and the following evidence is attached:
 1. Model import/load/inference/offline/restart acceptance on the physical handset.
 2. Universal fabric benchmark results against unoptimized baselines on at least two materially different workload/model architecture classes where supported; unsupported adapters must fail safely.
-3. Whole-app R0-R3 workflow matrix with no known critical broken user journeys, no false-success UI and preserved user data.
-4. Inspection tools demonstrably diagnose seeded import, worker, permission, lifecycle, memory-pressure and workflow failures, and Fabricator can produce a candidate that passes independent tests before approval.
+3. Live Truth Engine correctly inventories critical workflows, distinguishes real production implementations from mock/fallback/disconnected/unknown paths, and provides end-to-end evidence for representative critical journeys; targeted repairs pass regression checks and preserve user data.
+4. Inspection tools demonstrably diagnose seeded import, worker, permission, lifecycle, memory-pressure, mocked, disconnected and workflow failures; Fabricator can produce a targeted repair candidate that passes independent tests before owner approval.
 5. Offline acceptance proving the human-side individual continues without network access; remote inspection and machine-side engineering are optional expansions.
 6. Reproducible CI, Android instrumentation and device evidence for the exact release commit.
 
-The update is one release, not one giant unreviewable code change. Use staged commits, feature boundaries, migrations and reversible promotions. A pillar may be reported as incomplete until its acceptance evidence exists; never hide a failure to preserve the appearance of a single-release promise. "100% improvement" is not a measurable engineering criterion: report baseline-to-candidate improvements by task success, crash/hang rate, latency, memory, energy, offline coverage and verified workflow completion.
+The update is one release, not one giant unreviewable code change. Use staged commits, feature boundaries, migrations and reversible promotions. A pillar may be reported as incomplete until its acceptance evidence exists; never hide a failure to preserve the appearance of a single-release promise. The former blanket app rebuild is replaced by live inspection and evidence-led targeted repair. "100% improvement" is not a measurable engineering criterion: report baseline-to-candidate improvements by task success, crash/hang rate, latency, memory, energy, offline coverage and verified workflow completion.
 
 
 ### 30.16 Inspection-first truth instrumentation — measure the running app before broad reconstruction — 2026-12-03
@@ -1800,11 +1788,11 @@ F. **Build-time static/runtime reconciliation**
 - At runtime compare manifest declarations to concrete instantiated components and observed execution.
 - Include instrumentation coverage and required probe IDs in CI; fail the release if critical capabilities have no owner, no production binding, or no acceptance evidence.
 
-#### Revised rebuild order
+#### Revised execution order
 1. **Inspection foundation first (I0):** strengthen the existing DiagnosticRunner, runtime registry, action/turn journals, snapshot and in-app console. Add end-to-end trace correlation and implementation provenance.
 2. **Live truth inventory (I1):** exercise the running phone through safe probes and owner-guided synthetic journeys. Produce an evidence-backed matrix of working, partial, fake/mock, disconnected, broken and unknown features.
-3. **Prioritized repair (R1/R2):** rebuild only after dependency and failure evidence shows what needs replacement. Fix shared root causes first; preserve verified working paths and user data.
-4. **Same integrated update gate:** the model repair, universal fabric, app rebuild and inspection console still ship together. Inspection-first changes the order of engineering discovery, not the one-release requirement.
+3. **Evidence-led repair:** repair specific broken/disconnected/mock production paths and shared root causes identified by inspection; preserve verified working components. Avoid a broad rewrite unless evidence proves it necessary.
+4. **Same integrated update gate:** model repair, universal fabric, Live Truth Engine and targeted repair/engineering tools ship together in one update.
 
 #### Definition of done
 - The phone can show which real implementation backs each registered capability and whether it is production/fallback/mock/test-only.
@@ -1815,7 +1803,7 @@ F. **Build-time static/runtime reconciliation**
 - Inspection overhead is bounded and measured; Perfetto/method tracing is opt-in for deeper profiling.
 - Results are tied to exact build/source revision and compared across release candidates.
 
-This makes Friday inspectable before it is rebuilt. It does not magically reveal arbitrary runtime truth without instrumentation: every important boundary must emit evidence, and every feature needs a safe probe or an explicit NOT_TESTED status.
+This makes Friday inspectable before targeted repairs. It does not magically reveal arbitrary runtime truth without instrumentation: every important boundary must emit evidence, and every feature needs a safe probe or an explicit NOT_TESTED status.
 
 
 ### 30.17 Live handset baseline captured through the existing bridge — 2026-12-03
