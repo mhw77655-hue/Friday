@@ -545,6 +545,7 @@ private fun OfflineModelLibrary() {
                             installed -> Text("Installed", color = FridayColors.CoreSuccess, style = FridayType.Technical)
                             active -> {
                                 val phaseLabel = when (importState.phase) {
+                                    ai.friday.assistant.model.storage.OfflineModelInstallPhase.OPENING_SOURCE -> "Opening selected document"
                                     ai.friday.assistant.model.storage.OfflineModelInstallPhase.COPYING -> "Copying"
                                     ai.friday.assistant.model.storage.OfflineModelInstallPhase.VERIFYING -> "Verifying SHA-256"
                                     ai.friday.assistant.model.storage.OfflineModelInstallPhase.PROMOTING -> "Installing"
