@@ -2458,7 +2458,7 @@ The owner reported that Friday completed copying and SHA-256 verification but di
 - Import and reconciliation are serialized with a vault mutex so startup recovery cannot race an active model import.
 - Added Android instrumentation coverage that simulates a promoted GGUF with no registration marker and proves startup reconciliation discovers it without asking the owner to copy the file again.
 
-**Source commits:** `36bdc5cb871a822eb5b048ba4ddb59ebd6161a3e` (automatic reconciliation), `34ea752c05d61f3b213d009b40f8f35b44c7e77a` (screen startup discovery), `14436d4747772c63150fcea65ff6cfc2bcdccf45` (shared backend vault), `9bab907cf4254f2f1c95da28f753998beaf8f078` (startup recovery instrumentation), `ff5c000ef17abefdae8a009ef5b3c4fe924cddfb` (serialize import/reconciliation), `34aa9b32bd47d52d1fef71fc9a74192b64e82b74` (derive UI installation state directly from the reconciled vault instead of memoizing a potentially stale list).
+**Source commits:** `36bdc5cb871a822eb5b048ba4ddb59ebd6161a3e` (automatic reconciliation), `34ea752c05d61f3b213d009b40f8f35b44c7e77a` (screen startup discovery), `14436d4747772c63150fcea65ff6cfc2bcdccf45` (shared backend vault), `9bab907cf4254f2f1c95da28f753998beaf8f078` (startup recovery instrumentation), `ff5c000ef17abefdae8a009ef5b3c4fe924cddfb` (serialize import/reconciliation), `34aa9b32bd47d52d1fef71fc9a74192b64e82b74` (derive UI installation state directly from the reconciled vault instead of memoizing a potentially stale list), `41baa5ae072d4c05e0f6cc29702e0bcf99e969a1` (keep reconciliation progress reporting inside the shared state flow).
 
 **Validation:** main build run `47116787420` is queued/pending at this checkpoint. Do not treat source commits as a passing build.
 
