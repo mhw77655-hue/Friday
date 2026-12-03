@@ -194,6 +194,19 @@ class FridayInspectionSnapshotTest {
         assertTrue(importing.getBoolean("active"))
         assertFalse(importing.getBoolean("error_present"))
 
+        val opening = FridayInspectionSnapshot(
+            capturedAtEpochMs = 1L, deviceCaptureAtEpochMs = 1L,
+            sourceRevision = "a".repeat(40), appVersionName = "1.0",
+            appVersionCode = 1L, androidApi = 34, network = "ready",
+            battery = "ready", shizuku = "ready", microphonePermission = "ready",
+            speechRecognition = "ready", voiceRuntime = "ready", modelRuntime = "degraded",
+            availableMemoryBytes = 1L, availableStorageBytes = 1L,
+            eventCount = 0, failureCount = 0,
+            modelImportPhase = "OPENING_SOURCE", modelImportActive = true
+        ).toJson().getJSONObject("model_import")
+        assertEquals("OPENING_SOURCE", opening.getString("phase"))
+        assertTrue(opening.getBoolean("active"))
+
         val terminal = FridayInspectionSnapshot(
             capturedAtEpochMs = 1L, deviceCaptureAtEpochMs = 1L,
             sourceRevision = "a".repeat(40), appVersionName = "1.0",
