@@ -254,6 +254,16 @@ class OfflineModelLibrary(context: Context) {
     private fun verifiedMarker(asset: OfflineModelAsset): File = File(modelDir, asset.filename + ".verified")
 
     companion object {
+        @Volatile private var sharedInstance: OfflineModelLibrary? = null
+
+        /** One process-wide importer so the model screen and inspector observe identical live state. */
+        fun shared(context: Context): OfflineModelLibrary =
+            sharedInstance ?: synchronized(this) {
+                sharedInstance ?: OfflineModelLibrary(context.applicationContext).also {
+                    sharedInstance = it
+                }
+            }
+
         private const val MIN_FREE_BYTES = 128L * 1024L * 1024L
         private const val BUFFER_BYTES = 1024 * 1024
         private const val STORAGE_CHECK_BYTES = 32L * 1024L * 1024L
