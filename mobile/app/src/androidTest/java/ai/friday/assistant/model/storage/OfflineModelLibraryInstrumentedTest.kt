@@ -104,7 +104,7 @@ class OfflineModelLibraryInstrumentedTest {
         target.writeBytes(bytes) // The previous process completed the large copy but died before registration.
         try {
             assertFalse(library.isInstalled(asset))
-            val discovered = library.reconcileInstalledModels()
+            val discovered = library.reconcileInstalledModels(listOf(asset))
             assertTrue("Startup reconciliation must discover the already-copied model", asset in discovered)
             assertTrue(library.isInstalled(asset))
             assertEquals(OfflineModelInstallPhase.COMPLETE, library.state.value.phase)
