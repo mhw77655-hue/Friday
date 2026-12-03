@@ -2520,3 +2520,26 @@ This section supersedes any earlier claim that model import is fixed or that the
 **Current truth:** source-level deadlock repair and v2 transport repair are committed. They are not yet a published update, not yet installed on the phone, and not yet verified by a fresh handset snapshot. Keep the remaining acceptance concise: final main CI green; service deployment healthy; signed APK for exact green main commit; phone installs it; remote snapshot v2 is accepted; model appears in the installed catalog, loads into the AArch64 worker and generates an offline response; restart preserves model discovery.
 
 This checkpoint supersedes earlier claims of a completed model fix or shipped major upgrade.
+
+### 30.40 Release-specific model activation gap — 2026-12-03
+
+Compared the exact published `friday-v1.0.981` source revision (`d57e288d47d6f7b6dea066a4073ecfde817775cf`) with current `main`.
+
+**What 1.0.981 actually did after import:**
+- `OfflineModelLibrary.importFromUri()` copied the selected GGUF, checked the GGUF header and pinned SHA-256, atomically moved it into the private vault and wrote the `.verified` marker.
+- The model screen then called `ResidentModelBootstrapWorker.enqueue(context)` after every import, regardless of model tier.
+- That worker is the resident-model bootstrap; it does not activate the on-demand reasoning tier.
+- The 1.0.981 model screen had no explicit `Load into memory` action for the imported reasoning model.
+- Therefore, a successfully imported Qwen3.5 reasoning model could remain stored but dormant, with no reasoning model activated. This is the strongest source-supported explanation for the owner's observation that copy/hash finished and then no usable model appeared. The phone's private vault contents remain unverified.
+
+**Current main corrects the activation handoff:**
+- The model screen and backend use the same process-wide `OfflineModelLibrary.shared()` vault abstraction.
+- The model screen reconciles the vault at entry and derives installed status from the authoritative vault rather than a stale remembered list.
+- Importing a reasoning model explicitly says it is stored locally and that resident bootstrap does not load the reasoning tier.
+- An explicit `Load into memory` action requests the resident or reasoning role through the existing `ModelManager`, then independently checks `isTierAvailable()` before reporting success.
+- `NanoAwareAarch64AsmBackend` maps `friday-reasoning:latest` to the pinned Qwen3.5 reasoning catalog asset and `friday-resident:latest` to the resident asset.
+- These changes are in current main source but not yet in the installed 1.0.981 release.
+
+**Important correction to Section 30.39:** the recursive `vaultMutex` acquisition was found in newer current-main importer code, not in the published 1.0.981 importer. It is a real regression in the newer source and must be fixed before shipping, but it cannot be asserted as the cause of the owner's 1.0.981 import attempt. The release-specific missing reasoning activation path above is the better-supported explanation for "copied and verified, then nothing usable happened."
+
+**Acceptance remains:** final main build green; signed release generated for that exact commit; updated app installed; imported model appears in the installed catalogue; reasoning-tier load is confirmed by ModelManager and the native worker; a real offline response succeeds; restart preserves discovery and activation readiness.
