@@ -123,8 +123,53 @@ data class FridayInspectionSnapshot(
             .put("model_import_error_text_included", false)
             .put("raw_events_or_failure_messages_included", false))
 
+    /**
+     * Versioned, privacy-bounded transport projection. The richer v1 local
+     * snapshot remains available to the on-device inspector; only these
+     * explicitly approved operational fields cross the relay boundary.
+     */
+    fun toRemoteJson(): JSONObject {
+        val local = toJson()
+        return JSONObject()
+            .put("schema", REMOTE_SCHEMA)
+            .put("captured_at_epoch_ms", capturedAtEpochMs)
+            .put("device_capture_at_epoch_ms", deviceCaptureAtEpochMs)
+            .put("source_revision", sourceRevision)
+            .put("app_version_name", appVersionName)
+            .put("app_version_code", appVersionCode)
+            .put("android_api", androidApi)
+            .put("network", network)
+            .put("battery", battery)
+            .put("shizuku", shizuku)
+            .put("microphone_permission", microphonePermission)
+            .put("speech_recognition", speechRecognition)
+            .put("voice_runtime", voiceRuntime)
+            .put("model_runtime", modelRuntime)
+            .put("native_inference_library_present", nativeInferenceLibraryPresent ?: JSONObject.NULL)
+            .put("installed_gguf_count", installedGgufCount?.coerceAtLeast(0) ?: JSONObject.NULL)
+            .put("model_import", local.getJSONObject("model_import"))
+            .put("model_bootstrap_state", closedModelBootstrapState(modelBootstrapState))
+            .put("voice_host_state", closedEnum(VOICE_HOST_STATES, voiceHostState))
+            .put("voice_state", closedEnum(VOICE_STATES, voiceState))
+            .put("voice_restart_count", voiceRestartCount.coerceAtLeast(0))
+            .put("voice_ping_latency_ms", voicePingLatencyMs?.coerceAtLeast(0L) ?: JSONObject.NULL)
+            .put("available_memory_bytes", availableMemoryBytes)
+            .put("available_storage_bytes", availableStorageBytes)
+            .put("event_count", eventCount)
+            .put("failure_count", failureCount)
+            .put("privacy", JSONObject()
+                .put("conversation_content_included", false)
+                .put("transcripts_or_audio_included", false)
+                .put("screen_or_notification_content_included", false)
+                .put("personal_files_or_memory_included", false)
+                .put("credentials_or_tokens_included", false)
+                .put("model_import_error_text_included", false)
+                .put("raw_events_or_failure_messages_included", false))
+    }
+
     companion object {
         const val SCHEMA = "friday-live-inspection-v1"
+        const val REMOTE_SCHEMA = "friday-live-inspection-v2"
         const val MAX_REMOTE_TURN_EVENTS = 100
         private val VOICE_HOST_STATES = setOf("UNKNOWN", "OFFLINE", "BINDING", "BOUND", "REBINDING", "DISABLED")
         private val VOICE_STATES = setOf("UNKNOWN", "CREATED", "STARTING", "READY", "BUSY", "DEGRADED", "FAILED", "RESTARTING", "STOPPED")
