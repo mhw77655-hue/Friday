@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -436,7 +437,18 @@ private fun OfflineModelLibrary(modelManager: ModelManager) {
     val scope = rememberCoroutineScope()
     var importError by remember { mutableStateOf<String?>(null) }
     var bootstrapNotice by remember { mutableStateOf<String?>(null) }
+    var vaultReconciling by remember { mutableStateOf(true) }
     var importJob by remember { mutableStateOf<Job?>(null) }
+
+    LaunchedEffect(library) {
+        try {
+            library.reconcileInstalledModels()
+        } catch (error: Exception) {
+            importError = "Friday could not reconcile its private model library: ${error.message ?: error.javaClass.simpleName}"
+        } finally {
+            vaultReconciling = false
+        }
+    }
     var pendingAsset by remember { mutableStateOf<ai.friday.assistant.model.storage.OfflineModelAsset?>(null) }
     var loadingModelId by remember { mutableStateOf<String?>(null) }
     var modelLoadMessages by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
@@ -488,10 +500,22 @@ private fun OfflineModelLibrary(modelManager: ModelManager) {
                 style = FridayType.Technical.copy(fontSize = 11.sp, color = FridayColors.TextSecondary)
             )
 
-            val installedAssets = remember(importState.modelId, importState.complete) {
+            val installedAssets = remember(importState.modelId, importState.complete, vaultReconciling) {
                 OfflineModelCatalog.all.filter { asset -> library.isInstalled(asset) }
             }
-            if (installedAssets.isEmpty()) {
+            if (installedAssets.isEmpty() && vaultReconciling) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp))
+                    Text(
+                        "Checking Friday's private model library and recovering any completed import…",
+                        style = FridayType.Technical.copy(fontSize = 11.sp, color = FridayColors.TextSecondary)
+                    )
+                }
+            } else if (installedAssets.isEmpty()) {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = FridayColors.SurfaceBase),
                     shape = RoundedCornerShape(10.dp)
