@@ -1,12 +1,13 @@
 import { createPublicKey, timingSafeEqual, verify } from "node:crypto";
 
 export const SNAPSHOT_SCHEMA = "friday-live-inspection-v1";
+export const SNAPSHOT_SCHEMA_V2 = "friday-live-inspection-v2";
 export const MAX_SNAPSHOT_AGE_MS = 90_000;
 export const ALLOWED_STATUSES = new Set([
   "ready", "starting", "idle", "permission_required", "unavailable", "unknown"
 ]);
 
-const SNAPSHOT_KEYS = [
+const SNAPSHOT_KEYS_V1 = [
   "schema", "captured_at_epoch_ms", "device_capture_at_epoch_ms",
   "source_revision", "app_version_name", "app_version_code", "android_api",
   "network", "battery", "shizuku", "microphone_permission",
@@ -15,11 +16,37 @@ const SNAPSHOT_KEYS = [
   "failure_count", "privacy"
 ].sort();
 
-const PRIVACY_KEYS = [
+const SNAPSHOT_KEYS_V2 = [
+  ...SNAPSHOT_KEYS_V1.filter(key => key !== "privacy"),
+  "native_inference_library_present", "installed_gguf_count", "model_import",
+  "model_bootstrap_state", "voice_host_state", "voice_state",
+  "voice_restart_count", "voice_ping_latency_ms", "privacy"
+].sort();
+
+const PRIVACY_KEYS_V1 = [
   "conversation_content_included", "transcripts_or_audio_included",
   "screen_or_notification_content_included", "personal_files_or_memory_included",
   "credentials_or_tokens_included", "raw_events_or_failure_messages_included"
 ].sort();
+
+const PRIVACY_KEYS_V2 = [
+  ...PRIVACY_KEYS_V1.filter(key => key !== "raw_events_or_failure_messages_included"),
+  "model_import_error_text_included", "raw_events_or_failure_messages_included"
+].sort();
+
+const MODEL_IMPORT_PHASES = new Set([
+  "IDLE", "OPENING_SOURCE", "COPYING", "VERIFYING", "PROMOTING",
+  "COMPLETE", "FAILED", "CANCELLED"
+]);
+const MODEL_BOOTSTRAP_STATES = new Set([
+  "UNKNOWN", "ENGINE_INITIALIZATION_FAILED", "WAITING_FOR_ENGINE",
+  "ENGINE_COMPOSITION_INCOMPLETE", "WAITING_FOR_HOST_REPORT",
+  "WAITING_FOR_NATIVE_RUNTIME", "WAITING_FOR_STORAGE",
+  "WAITING_FOR_HOST_CAPACITY", "WAITING_FOR_SAFE_DOWNLOAD_WINDOW",
+  "DOWNLOADING", "LOADING", "MODEL_READY", "RETRYABLE_IO_FAILURE", "FAILED"
+]);
+const VOICE_HOST_STATES = new Set(["UNKNOWN", "OFFLINE", "BINDING", "BOUND", "REBINDING", "DISABLED"]);
+const VOICE_STATES = new Set(["UNKNOWN", "CREATED", "STARTING", "READY", "BUSY", "DEGRADED", "FAILED", "RESTARTING", "STOPPED"]);
 
 export function constantTimeEqual(left, right) {
   if (typeof left !== "string" || typeof right !== "string") return false;
@@ -52,11 +79,16 @@ export function validateInspectionSnapshot(input, now = Date.now()) {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
     throw new TypeError("Inspection snapshot must be an object.");
   }
+  const isV2 = input.schema === SNAPSHOT_SCHEMA_V2;
+  const expectedKeys = isV2 ? SNAPSHOT_KEYS_V2 : SNAPSHOT_KEYS_V1;
+  const privacyKeys = isV2 ? PRIVACY_KEYS_V2 : PRIVACY_KEYS_V1;
   const keys = Object.keys(input).sort();
-  if (JSON.stringify(keys) !== JSON.stringify(SNAPSHOT_KEYS)) {
+  if (JSON.stringify(keys) !== JSON.stringify(expectedKeys)) {
     throw new TypeError("Inspection snapshot contains missing or unapproved fields.");
   }
-  if (input.schema !== SNAPSHOT_SCHEMA) throw new TypeError("Unsupported inspection snapshot schema.");
+  if (input.schema !== SNAPSHOT_SCHEMA && !isV2) {
+    throw new TypeError("Unsupported inspection snapshot schema.");
+  }
 
   const timestamp = finiteInteger(input.captured_at_epoch_ms, "captured_at_epoch_ms");
   const deviceTimestamp = finiteInteger(input.device_capture_at_epoch_ms, "device_capture_at_epoch_ms");
@@ -91,13 +123,55 @@ export function validateInspectionSnapshot(input, now = Date.now()) {
   }
 
   if (!input.privacy || typeof input.privacy !== "object" || Array.isArray(input.privacy) ||
-      JSON.stringify(Object.keys(input.privacy).sort()) !== JSON.stringify(PRIVACY_KEYS) ||
-      PRIVACY_KEYS.some(key => input.privacy[key] !== false)) {
+      JSON.stringify(Object.keys(input.privacy).sort()) !== JSON.stringify(privacyKeys) ||
+      privacyKeys.some(key => input.privacy[key] !== false)) {
     throw new TypeError("Inspection privacy declaration is invalid.");
   }
 
-  return Object.freeze({
-    schema: SNAPSHOT_SCHEMA,
+  let modelImport = null;
+  if (isV2) {
+    if (input.native_inference_library_present !== null &&
+        typeof input.native_inference_library_present !== "boolean") {
+      throw new TypeError("Inspection native inference presence is invalid.");
+    }
+    if (input.installed_gguf_count !== null &&
+        (!Number.isSafeInteger(input.installed_gguf_count) || input.installed_gguf_count < 0)) {
+      throw new TypeError("Inspection installed model count is invalid.");
+    }
+    const value = input.model_import;
+    const modelImportKeys = ["phase", "model_id", "bytes_processed", "expected_bytes", "active", "error_present"].sort();
+    if (!value || typeof value !== "object" || Array.isArray(value) ||
+        JSON.stringify(Object.keys(value).sort()) !== JSON.stringify(modelImportKeys) ||
+        !MODEL_IMPORT_PHASES.has(value.phase) ||
+        !(value.model_id === null || (typeof value.model_id === "string" && /^[a-z0-9._-]{1,64}$/.test(value.model_id))) ||
+        !Number.isSafeInteger(value.bytes_processed) || value.bytes_processed < 0 ||
+        !(value.expected_bytes === null || (Number.isSafeInteger(value.expected_bytes) && value.expected_bytes > 0)) ||
+        typeof value.active !== "boolean" || typeof value.error_present !== "boolean") {
+      throw new TypeError("Inspection model import state is invalid.");
+    }
+    const activePhases = new Set(["OPENING_SOURCE", "COPYING", "VERIFYING", "PROMOTING"]);
+    if (value.active && !activePhases.has(value.phase)) {
+      throw new TypeError("Inspection model import activity is inconsistent.");
+    }
+    if (!MODEL_BOOTSTRAP_STATES.has(input.model_bootstrap_state) ||
+        !VOICE_HOST_STATES.has(input.voice_host_state) ||
+        !VOICE_STATES.has(input.voice_state)) {
+      throw new TypeError("Inspection lifecycle state is invalid.");
+    }
+    for (const field of ["voice_restart_count"]) {
+      if (!Number.isSafeInteger(input[field]) || input[field] < 0) {
+        throw new TypeError("Inspection voice counter is invalid.");
+      }
+    }
+    if (input.voice_ping_latency_ms !== null &&
+        (!Number.isSafeInteger(input.voice_ping_latency_ms) || input.voice_ping_latency_ms < 0)) {
+      throw new TypeError("Inspection voice latency is invalid.");
+    }
+    modelImport = Object.freeze({ ...value });
+  }
+
+  const normalized = {
+    schema: input.schema,
     captured_at_epoch_ms: timestamp,
     device_capture_at_epoch_ms: deviceTimestamp,
     source_revision: revision,
@@ -115,8 +189,19 @@ export function validateInspectionSnapshot(input, now = Date.now()) {
     available_storage_bytes: numeric.available_storage_bytes,
     event_count: numeric.event_count,
     failure_count: numeric.failure_count,
-    privacy: Object.freeze(Object.fromEntries(PRIVACY_KEYS.map(key => [key, false])))
+    privacy: Object.freeze(Object.fromEntries(privacyKeys.map(key => [key, false])))
+  };
+  if (isV2) Object.assign(normalized, {
+    native_inference_library_present: input.native_inference_library_present,
+    installed_gguf_count: input.installed_gguf_count,
+    model_import: modelImport,
+    model_bootstrap_state: input.model_bootstrap_state,
+    voice_host_state: input.voice_host_state,
+    voice_state: input.voice_state,
+    voice_restart_count: input.voice_restart_count,
+    voice_ping_latency_ms: input.voice_ping_latency_ms
   });
+  return Object.freeze(normalized);
 }
 
 function finiteInteger(value, field) {
