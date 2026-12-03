@@ -75,7 +75,7 @@ The pinned `jpr5/llm.asm` AArch64 revision does document direct stock-GGUF loadi
 
 There is still one exact-file compatibility question: that runtime revision documents a known Qwen3.5 chat-template fingerprint for an Unsloth Qwen3.5-2B GGUF. The imported HauhauCS file is a Qwen3.5-2B derivative and the publisher recommends llama.cpp, but its chat-template fingerprint has not yet been checked against the pinned worker. A physical load test must confirm the exact derivative is accepted; if it is rejected, capture the worker's classified error and either add a verified template fingerprint/adapter or select a compatible pinned GGUF. Do not bypass the template check.
 
-The HauhauCS model card lists a separate 668 MB `mmproj` vision encoder. Friday's current catalog imports only the main text GGUF and the selected worker integration has no proven projector path. Therefore, successful text-model import/load must not be described as working vision or video support.
+The HauhauCS model card lists a separate 638 MB `mmproj` vision encoder. Friday's current catalog imports only the main text GGUF and the selected worker integration has no proven projector path. Therefore, successful text-model import/load must not be described as working vision or video support.
 
 The selected AArch64 port's own model matrix and Qwen3.5 GGUF notes are in [jpr5/llm.asm at the pinned revision](https://github.com/jpr5/llm.asm/blob/2c81c44dcd4ad2577bd79664e56a875bb5fe3c27/docs/MODELS.md). The exact derivative file and publisher metadata are documented [here](https://huggingface.co/HauhauCS/Qwen3.5-2B-Uncensored-HauhauCS-Aggressive/blob/cafbddcb9940f38618e2b2ba84149584949379f9/Qwen3.5-2B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf).
 
