@@ -227,7 +227,10 @@ class OfflineModelLibrary(context: Context) {
                 }
             }
 
-            if (isVerifiedInstalled(asset)) {
+            // This import already owns vaultMutex. Calling isVerifiedInstalled() here would
+            // reacquire the same non-reentrant Mutex and suspend forever after copy/hash.
+            // Use the lock-owned primitives directly; recovery is safe under this lock.
+            if (isInstalled(asset) || recoverPromotedAsset(asset)) {
                 val installed = installedFile(asset)
                 verify("The existing model no longer satisfies Friday's installed-model checks.") { isInstalled(asset) }
                 commit { /* Existing verified installation is already committed. */ }
