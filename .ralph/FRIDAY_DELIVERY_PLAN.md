@@ -2391,3 +2391,14 @@ This supersedes the earlier Section 30.17/30.18 storage and RAM snapshot as the 
 6. Preserve the inspection-first strategy; no blanket rebuild.
 
 **Maturity:** model import repair = implemented + PR CI passed; main post-merge CI = pending at this checkpoint; release = not yet built; physical-device verification = not done; model inference = not proven.
+
+### 30.33 Provider-stream cancellation hardened — 2026-12-03
+
+A further source audit found that thread interruption alone is not a sufficient cancellation contract for every Android document provider. A provider may remain blocked in `InputStream.read()` after interruption. The model importer now reads through a cancellable continuation whose cancellation handler closes the active provider stream and interrupts its worker thread. This ensures timeout, user cancellation and coroutine cancellation actively release the descriptor/pipe rather than waiting for a later read to return.
+
+- Added `readModelChunk` as the single bounded read primitive (120-second idle timeout).
+- Added a regression test using an interrupt-resistant blocking InputStream; cancellation must close the stream.
+- This is a targeted hardening of the merged importer, not a new subsystem or checklist.
+- The test/build result for this follow-up commit must be recorded separately from PR #300's already-green validation.
+
+**Current status:** source fix and regression test committed to main; final main CI is running. The phone remains on 1.0.981 / source revision `d57e288d47d6f7b6dea066a4073ecfde817775cf`, with zero installed GGUF models and unavailable runtime. No device-side success is claimed.
