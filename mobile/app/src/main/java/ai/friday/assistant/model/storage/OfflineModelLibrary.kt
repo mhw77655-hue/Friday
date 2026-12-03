@@ -79,8 +79,16 @@ class OfflineModelLibrary(context: Context) {
      * durable result of that verification transaction.
      */
     suspend fun isVerifiedInstalled(asset: OfflineModelAsset): Boolean = withContext(Dispatchers.IO) {
-        vaultMutex.withLock { isInstalled(asset) || recoverPromotedAsset(asset) }
+        vaultMutex.withLock { isVerifiedInstalledLocked(asset) }
     }
+
+    /**
+     * Caller must already hold [vaultMutex]. Keeping the lock-aware operation
+     * separate prevents a non-reentrant Mutex from deadlocking when import
+     * checks whether the target is already installed.
+     */
+    private suspend fun isVerifiedInstalledLocked(asset: OfflineModelAsset): Boolean =
+        isInstalled(asset) || recoverPromotedAsset(asset)
 
     /**
      * Reconcile the private vault on every model-library entry. This is deliberately
@@ -227,7 +235,7 @@ class OfflineModelLibrary(context: Context) {
                 }
             }
 
-            if (isVerifiedInstalled(asset)) {
+            if (isVerifiedInstalledLocked(asset)) {
                 val installed = installedFile(asset)
                 verify("The existing model no longer satisfies Friday's installed-model checks.") { isInstalled(asset) }
                 commit { /* Existing verified installation is already committed. */ }
