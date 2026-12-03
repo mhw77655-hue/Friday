@@ -103,7 +103,7 @@ data class LiveCapabilityInventory(
                 CapabilityLifecycle.REGISTERED, null -> TruthRuntime.NOT_OBSERVED
             }
             return LiveCapabilityRecord(
-                id = descriptor.id,
+                id = "capability:${descriptor.id}",
                 implementation = TruthImplementation.PRESENT,
                 wiring = if (missing > 0) TruthWiring.PARTIAL else TruthWiring.CONNECTED,
                 runtime = runtime,
@@ -158,7 +158,7 @@ data class LiveCapabilityInventory(
             val providerType = runCatching { manager?.activeProvider?.value?.providerType?.name }.getOrNull()
             val modelHealth = runCatching { manager?.providerHealth?.value }.getOrNull()
             val modelRuntime = when {
-                modelHealth?.modelLoaded == true && modelHealth.isHealthy -> TruthRuntime.IDLE
+                modelHealth?.let { it.modelLoaded && it.isHealthy } == true -> TruthRuntime.IDLE
                 manager == null && ready -> TruthRuntime.FAILED
                 manager != null -> TruthRuntime.DEGRADED
                 else -> TruthRuntime.NOT_OBSERVED
