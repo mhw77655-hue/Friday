@@ -153,7 +153,7 @@ class OfflineModelLibrary(context: Context) {
                             }
                             output.write(buffer, 0, count)
                             copied += count
-                            reportProgress(copied, -1L)
+                            reportProgress(copied)
                             mutableState.value = OfflineModelInstallState(
                                 modelId = asset.id, importedBytes = copied, expectedBytes = -1L,
                                 phase = OfflineModelInstallPhase.COPYING
