@@ -535,12 +535,7 @@ private fun OfflineModelLibrary() {
                         "Minimum file size: ${asset.expectedMinimumBytes / (1024L * 1024L)} MB",
                         style = FridayType.Technical.copy(fontSize = 10.sp, color = FridayColors.TextSecondary)
                     )
-                    val active = importState.modelId == asset.id &&
-                        importState.phase in setOf(
-                            ai.friday.assistant.model.storage.OfflineModelInstallPhase.COPYING,
-                            ai.friday.assistant.model.storage.OfflineModelInstallPhase.VERIFYING,
-                            ai.friday.assistant.model.storage.OfflineModelInstallPhase.PROMOTING
-                        )
+                    val active = importState.modelId == asset.id && importState.isActive
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
