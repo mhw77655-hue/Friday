@@ -2628,3 +2628,12 @@ The owner explicitly reports that model import is nonfunctional and must not be 
 6. Build and sign an APK from the exact green main commit, install it on the phone and prove a complete offline turn. No model-import completion claim before this gate.
 
 This section supersedes prior claims that the model importer is functionally complete. The current commit is a scoped diagnostic correction, not the full import repair.
+
+
+### 30.45 Model import failure observability and engineering bridge congestion — 2026-12-03
+
+The importer now retains terminal byte counters and classifies failures using a closed, privacy-safe code plus the last active phase. The direct inspection projection exposes only `model_import.error_code` and `model_import.failure_phase`; raw exception text, paths, document identifiers and model contents remain local. This is specifically to distinguish provider-open timeout/access denial, insufficient storage, wrong GGUF/header, digest mismatch, promotion failure and generic I/O without requiring a queued engineering command.
+
+The owner-facing bridge reports 21 advertised operations and a connected tunnel, but `friday_submit_task` has repeatedly rejected read-only `diagnostics.failures` requests with `engineering command queue is full`. Existing app capability execution is implemented by the local `FridayEngineeringCommandBridge`, while the ChatGPT integration's submit tool cannot bypass its queue. Do not claim the diagnostics operation ran. Restore an out-of-band read-only transport or ensure expired/closed command proposals are reclaimed; never weaken approval for mutating operations.
+
+The model import PR also corrects the source-open path by using the Android import-oriented picker and a provider descriptor fallback. This is still a candidate fix: exact-head CI and physical-device verification remain mandatory. The user's phone is still on the earlier revision and reports FAILED, zero installed GGUFs and unavailable inference runtime.
