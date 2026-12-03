@@ -23,6 +23,8 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ai.friday.assistant.model.storage.OfflineModelLibrary
 import ai.friday.assistant.BuildConfig
 import ai.friday.assistant.diagnostics.FridayInspectionRelayRuntime
 import ai.friday.assistant.diagnostics.LiveCapabilityInventory
@@ -40,6 +42,7 @@ internal fun FridayInspectionSettingsSection(context: Context) {
     var taskIntakeEnabled by remember { mutableStateOf(FridayInspectionRelayRuntime.isTaskIntakeEnabled(appContext)) }
     var status by remember { mutableStateOf(FridayInspectionRelayRuntime.status(appContext)) }
     var liveInventory by remember { mutableStateOf(LiveCapabilityInventory.capture(sourceRevision = BuildConfig.SOURCE_REVISION)) }
+    val modelImport by OfflineModelLibrary.shared(appContext).state.collectAsStateWithLifecycle()
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -72,6 +75,14 @@ internal fun FridayInspectionSettingsSection(context: Context) {
             "This is runtime object and registry evidence, not proof that user workflows succeed. Unknown provenance stays unknown; untested capabilities are never marked verified.",
             style = FridayType.Label,
             color = FridayColors.TextPrimary
+        )
+        Text(
+            "MODEL IMPORT · " + modelImport.phase.name + " · " +
+                (modelImport.importedBytes.coerceAtLeast(0L) / (1024L * 1024L)) + " MB" +
+                (if (modelImport.expectedBytes > 0L) " / " + (modelImport.expectedBytes / (1024L * 1024L)) + " MB" else "") +
+                (if (modelImport.error != null) " · error recorded" else ""),
+            style = FridayType.Technical,
+            color = if (modelImport.isActive) FridayColors.CoreIdle else if (modelImport.error != null) FridayColors.CoreWarning else FridayColors.TextSecondary
         )
         Button(
             onClick = { liveInventory = LiveCapabilityInventory.capture(sourceRevision = BuildConfig.SOURCE_REVISION) },
