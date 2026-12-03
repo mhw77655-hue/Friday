@@ -141,7 +141,8 @@ object FridayInspectionSnapshotProvider {
             liveCapabilityInventory = LiveCapabilityInventory.capture(
                 capturedAtEpochMs = System.currentTimeMillis(),
                 sourceRevision = host.sourceRevision
-            )
+            ),
+            managedOperation = modelLibrary.operationState.value
         )
     }
 
