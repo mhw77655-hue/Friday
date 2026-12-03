@@ -137,13 +137,7 @@ class OfflineModelLibrary(context: Context) {
                         var nextStorageCheck = STORAGE_CHECK_BYTES
                         while (true) {
                             coroutineContext.ensureActive()
-                            val count = try {
-                                withTimeout(SOURCE_READ_IDLE_TIMEOUT_MS) {
-                                    runInterruptible(Dispatchers.IO) { input.read(buffer) }
-                                }
-                            } catch (timeout: kotlinx.coroutines.TimeoutCancellationException) {
-                                throw IOException("The selected document stopped delivering bytes for 120 seconds.", timeout)
-                            }
+                            val count = readModelChunk(input, buffer)
                             if (count < 0) break
                             if (copied + count >= nextStorageCheck) {
                                 check(availableStorageBytes() >= MIN_FREE_BYTES + count) {
@@ -329,6 +323,26 @@ class OfflineModelLibrary(context: Context) {
     }
 }
 
+
+
+/**
+ * A provider may ignore thread interruption while blocked in read(). Closing the
+ * active stream on timeout/cancellation is the second half of cancellation: it
+ * releases provider pipes and prevents a hidden read from surviving a failed import.
+ */
+internal suspend fun readModelChunk(input: java.io.InputStream, buffer: ByteArray): Int {
+    return try {
+        withTimeout(120_000L) {
+            runInterruptible(Dispatchers.IO) { input.read(buffer) }
+        }
+    } catch (timeout: kotlinx.coroutines.TimeoutCancellationException) {
+        runCatching { input.close() }
+        throw IOException("The selected document stopped delivering bytes for 120 seconds.", timeout)
+    } catch (cancelled: CancellationException) {
+        runCatching { input.close() }
+        throw cancelled
+    }
+}
 
 /** Cross-thread, bounded trace spans for suspendable model-import phases (API 29+). */
 internal object ModelImportTrace {
