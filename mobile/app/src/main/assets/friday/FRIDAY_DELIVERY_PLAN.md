@@ -184,6 +184,29 @@ Routine work within standing grants should not require repeated permission theat
 
 ---
 
+### 4.5 Live Friday-to-engineering diagnostic feedback loop
+
+**Purpose:** let the owner and authorized engineering collaborators understand Friday's actual behaviour on her phone and identify which algorithms, methods, policies or integrations need repair, replacement or removal. This closes the gap between a model running inside the app and evidence-backed engineering work on the system that hosts it.
+
+The phone, Friday's running cognitive/model runtime and the engineering workspace must form one feedback loop. Friday remains fully useful offline; remote diagnostic transfer is an optional engineering extension, never a prerequisite for her identity, ordinary conversation, memory or continuity.
+
+Required architecture:
+
+1. **Phone-side event recorder.** Add a bounded, local-first diagnostic recorder with a versioned event schema. Capture component and algorithm identifiers/versions, invocation and dependency edges, input/output metadata, timing, resource measurements, admission decisions, errors by stable code, recovery actions and observable outcomes. Correlate events with app build/source revision, model identifier/revision/digest, device/OS profile and session ID. Support offline buffering, quotas, rotation, integrity checks and export.
+2. **Model self-assessment as a separate evidence class.** Friday's running model may emit a compact structured assessment of interpreted intent, uncertainty, missing context, capabilities invoked, suspected failure points and what evidence would resolve uncertainty. Do not request or depend on hidden chain-of-thought. A model's explanation is a hypothesis/self-report, never proof that an algorithm ran or caused a result.
+3. **Ground truth from execution.** Instrument actual dispatch, algorithm entry/exit, state transitions, memory reads/writes, resource admission, provider calls, tool results and postconditions. Correlate self-reports against runtime traces and independent measurements. Distinguish observed facts, source-derived facts, model reports, inferences, hypotheses and unknowns.
+4. **Owner-controlled diagnostic relay.** Provide a secure, authenticated, encrypted, replay-resistant, resumable path from phone to the authorized engineering workspace. The owner can inspect, redact, select and explicitly share diagnostic sessions. Conversation text, transcripts, audio/video, memories, contacts, notifications, screen contents, files, location and credentials are excluded by default; content is shared only when the owner deliberately selects it and the applicable consent/authority permits it. The phone remains authoritative and usable when the relay is offline.
+5. **Engineering-side source correlation.** The workspace resolves event identifiers to the exact source revision, artifact digest, model/runtime version, algorithm implementation, configuration and dependency graph. It must not correlate a trace against a different build or infer source behaviour from a version label alone.
+6. **Causal diagnosis and method selection.** Analyze the first failing boundary and competing hypotheses. Decide whether to tune, repair, replace, compose, bypass or remove a method using controlled comparisons. Evaluate quality, reliability, latency, memory, energy, thermal impact, privacy, offline availability and maintainability—not model preference or token speed alone. Preserve dissenting evidence and uncertainty.
+7. **Isolated experiments.** Build bounded candidates from a known-good revision. Add regression tests and compare baseline versus candidate on reproducible and held-out cases. Use ablations/mechanism-off tests where possible to establish whether a method actually contributes. No live self-modification of protected or production code from model-generated suggestions.
+8. **Verified promotion and feedback.** Independent tests/review, required owner authorization and staged deployment govern promotion. Record exact diff, source/artifact hashes, approvals, test evidence, device result and rollback point. After deployment, collect a new diagnostic sample to verify the predicted improvement and detect regressions. Failed candidates remain preserved as learning evidence.
+
+The diagnostic protocol is shared across cognition, model inference, memory, emotional/social intelligence, perception, voice, agency, Nano, symbiosis, Builder, immune recovery and Android integration. It is not a dashboard-only feature: traces must be actionable by the engineering workflow and useful to Friday's own capability-gap detection.
+
+**Acceptance:** from a real phone session, Friday can create a privacy-minimized, source-correlated diagnostic bundle; the owner can explicitly relay it; the engineering workspace can identify the exact relevant implementation and causal evidence; a bounded candidate can be tested independently; and a subsequent physical-device session can verify whether the change improved the measured behaviour. Offline operation and local diagnostic retention must continue when the relay is unavailable.
+
+---
+
 ## 5. Nano Algorithm Environment and liquid computation
 
 The **Nano Algorithm Environment (NAE)** is the adaptive construction and resource-optimization ambition inside Friday's Builder capability. It is not a passive telemetry dashboard and not a fixed runtime organ.
@@ -202,6 +225,40 @@ NAE research and implementation should explore:
 Measure end-to-end task quality, time to first useful action, verified completion, peak/resident memory, CPU/GPU/NPU use, energy, thermal trajectory, storage/network traffic, reliability, offline availability and recovery. Token speed or a benchmark win alone is not useful improvement. The initial phone is a measurement target, not Friday's universal hardware ceiling. Do not claim quantum execution without actual quantum hardware/algorithms.
 
 The Neural Cell Fabric, Elastic MoE, expert paging, Laya, Jev and other candidate methods are research donors/experiments—not required permanent modules. Laya is a typed decision capability candidate, not ASR or TTS. Compare each candidate against baselines and remove it if it adds complexity without measured benefit.
+
+---
+
+### 5.1 Universal adaptive methods — principles travel across Friday; implementations are selected by context
+
+The owner's explicit requirement is that every useful method supplied to Friday must be generalized into a **Friday-wide capability or reusable principle**, not left as a one-off optimization for the model, memory subsystem or phone. This applies across cognition, memory, perception, emotion/social understanding, planning, agency, voice, vision, tools, Builder, engineering, runtime execution, host adaptation, recovery and future embodiments.
+
+Friday must maintain a model- and subsystem-agnostic **Adaptive Methods Fabric** coordinated by NAE. It is not one monolithic algorithm and it must not force every subsystem through the same execution path. It is a shared way to discover, describe, compose, adapt and evaluate methods, with domain-specific adapters that preserve each subsystem's semantics and correctness.
+
+For every donated method (including GTA-style streaming/culling, caching, prefetching, resource pooling, speculative work, compression, scheduling, fault isolation, redundancy, graceful degradation and recovery), extract:
+- **Underlying principle:** what advantage creates the benefit, independent of the original domain.
+- **Applicability contract:** required structure/signals, preconditions, invariants, workload and host constraints; explicitly identify when the method does not apply.
+- **Target mappings:** candidate uses across Friday's relevant subsystems, not just the subsystem where it was first noticed.
+- **Adaptation policy:** how parameters and resource budgets change with observed demand, quality, confidence, available resources and risk.
+- **Cost/disadvantage profile:** latency, memory, energy, accuracy, complexity, privacy, contention, maintenance and failure modes.
+- **Fallback and reversibility:** a safe baseline route, bounded activation, checkpointing and rollback.
+- **Evidence contract:** measurable quality and resource outcomes, counterfactual baseline, regression tests and provenance.
+
+Examples of principled generalization:
+- GTA-style visibility/utility culling becomes **relevance- and demand-aware activation**: defer or omit work that cannot affect the current outcome, while preserving dependencies and the ability to restore it. Apply carefully to background cognition, inactive models, cached representations, perception pipelines, tools, memory retrieval and UI/embodiment assets—not by blindly deleting context or memories.
+- Streaming and paging become **tiered residency and just-in-time availability** for model weights, expert blocks, memory representations, sensory assets, skills and other large resources. Dense models use layer/block or weight/activation/KV strategies supported by their architecture; MoE models may additionally exploit sparse expert routing. Never pretend expert paging applies to a dense model that has no experts.
+- Predictive prefetch becomes **anticipatory preparation** for likely next-needed data, skills, tools, memories or model components, with confidence thresholds, bandwidth/resource budgets and cancellation when predictions are wrong.
+- Cache design becomes **multi-level, semantic-aware reuse** with explicit freshness, invalidation, privacy and correctness rules; conversational memories are not interchangeable with disposable compute caches.
+- Adaptive scheduling becomes **global resource negotiation** across CPU/GPU/NPU, RAM/storage, battery/thermal headroom, attention/time budgets, background work and external hosts, while respecting priority, deadlines, fairness and the protected continuity floor.
+- Compression/quantization becomes **representation-specific efficiency**: model weights, activations, KV state, memories, sensory features and logs each need suitable methods and quality checks; one compression scheme must not be applied universally.
+- Fault isolation and recovery become **failure-domain-aware resilience** across cognitive branches, providers, workers, data stores and hosts, without allowing the recovery mechanism to share every failure mode with the component it protects.
+
+The Adaptive Methods Fabric must support both dense and sparse/MoE models, recurrent/state-space or hybrid models, non-neural algorithms, and future unknown cognitive substrates. It must inspect architecture and runtime capabilities before selecting an optimization. A technique is never universal merely because its name is reused: its **principle may generalize, while its implementation and applicability remain conditional**.
+
+NAE should expose common resource/outcome contracts and compose domain adapters, rather than impose one central bottleneck or fixed brain map. Every subsystem may request resources, publish measured affordances and outcomes, propose a better method, and locally degrade safely. Shared arbitration prevents resource contention, but no scheduler may silently override semantic correctness, protected identity, owner authority or the requested outcome.
+
+Acceptance: demonstrate the same generalized method principle in at least two materially different Friday domains, with domain-appropriate implementations; show that a non-applicable technique is rejected rather than forced; compare quality, latency, memory, energy, reliability and complexity against a baseline; prove safe fallback/rollback; and retain reusable, provenance-bearing learning. For the inference branch, separately validate dense-model working-set/layer/KV techniques and MoE expert-specific paging/prefetch where an MoE model is actually used.
+
+---
 
 ---
 
