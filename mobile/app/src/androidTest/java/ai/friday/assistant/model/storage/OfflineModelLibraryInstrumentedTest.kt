@@ -102,6 +102,13 @@ class OfflineModelLibraryInstrumentedTest {
 
 
     @Test
+    fun asynchronousImportTraceSpanCanBeClosedSafely() {
+        val name = "Friday.ModelImport.TraceTest"
+        val cookie = ModelImportTrace.begin(name)
+        ModelImportTrace.end(name, cookie)
+    }
+
+    @Test
     fun terminal_import_states_never_keep_the_loading_indicator_active() {
         assertTrue(OfflineModelInstallState(phase = OfflineModelInstallPhase.COPYING).isActive)
         assertTrue(OfflineModelInstallState(phase = OfflineModelInstallPhase.VERIFYING).isActive)
