@@ -53,7 +53,7 @@ class GgufInspectorTest {
         bytes.putLong(4L)
         bytes.putInt(0) // F32
         bytes.putLong(0L) // tensor data offset
-        while (bytes.position() < 32) bytes.put(0)
+        while (bytes.position() < 128) bytes.put(0)
         bytes.putFloat(1f)
         bytes.putFloat(2f)
         bytes.putFloat(3f)
