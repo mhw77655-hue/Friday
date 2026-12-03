@@ -34,6 +34,7 @@ class NanoSymbioticController(
     private val policy = NanoSymbioticPolicy()
     private val workloadPlanner = NanoWorkloadPlanner()
     private val memoryPlanner = AdaptiveMemoryPlanner()
+    private val universalAdaptiveFabric = UniversalAdaptiveFabric()
     private val evidenceFile = File(storageDir, "symbiosis/workload-evidence.properties")
     private val hostStudyFile = File(storageDir, "symbiosis/host-study.properties")
     private val hostSessionIdFile = File(storageDir, "symbiosis/host-session-id")
@@ -191,6 +192,37 @@ class NanoSymbioticController(
         profile: MemoryObjectProfile,
         tiers: List<StorageTierResource>
     ): MemoryPlacementDecision = memoryPlanner.plan(profile, tiers)
+
+    /** Universal GTA-style working-set selection for model, memory, tools and sensory assets. */
+    fun planUniversalWorkingSet(
+        request: AdaptiveWorkingSetRequest,
+        assets: List<AdaptiveAsset>
+    ): AdaptiveWorkingSetPlan = universalAdaptiveFabric.planWorkingSet(request, assets)
+
+    /** Select a compatible implementation without binding Friday to one model or host architecture. */
+    fun chooseAdaptiveMechanism(
+        request: MechanismRequest,
+        candidates: List<AdaptiveMechanism>
+    ): MechanismChoice = universalAdaptiveFabric.chooseMechanism(request, candidates)
+
+    /** Select page/object/stream I/O from observed locality rather than a fixed transfer rule. */
+    fun chooseTransferGranularity(locality: AccessLocality): TransferGranularity =
+        universalAdaptiveFabric.chooseTransferGranularity(locality)
+
+    /** Select a model-provided precision option only when its measured quality floor is preserved. */
+    fun chooseAdaptivePrecision(
+        options: List<PrecisionOption>,
+        memoryBudgetBytes: Long,
+        minimumQualityRetention: Double
+    ): PrecisionOption? = universalAdaptiveFabric.choosePrecision(
+        options, memoryBudgetBytes, minimumQualityRetention
+    )
+
+    /** Persist measured strategy outcomes so adaptation survives process restarts. */
+    fun recordAdaptiveMechanismOutcome(mechanismId: String, succeeded: Boolean, latencyMs: Long) {
+        universalAdaptiveFabric.recordMechanismOutcome(mechanismId, succeeded, latencyMs)
+        workerScope?.launch(Dispatchers.IO) { persistEvidence() }
+    }
 
     /** Record aggregate workload outcome and persist it with the rest of NAE evidence. */
     fun recordWorkloadOutcome(
@@ -370,6 +402,20 @@ class NanoSymbioticController(
                 }
             }
             workloadPlanner.restoreEvidence(placementRecords)
+
+            val mechanismCount = (properties.getProperty("mechanism.count")?.toIntOrNull() ?: 0)
+                .coerceIn(0, 10_000)
+            val mechanismRecords = buildMap {
+                repeat(mechanismCount) { index ->
+                    val prefix = "mechanism.$index."
+                    val id = properties.getProperty(prefix + "id") ?: return@repeat
+                    val samples = properties.getProperty(prefix + "samples")?.toLongOrNull() ?: return@repeat
+                    val successes = properties.getProperty(prefix + "successes")?.toLongOrNull() ?: return@repeat
+                    val latency = properties.getProperty(prefix + "latencyEmaMs")?.toDoubleOrNull() ?: return@repeat
+                    put(id, MechanismEvidence(samples, successes, latency))
+                }
+            }
+            universalAdaptiveFabric.restoreEvidence(mechanismRecords)
         }
     }
 
@@ -469,8 +515,17 @@ class NanoSymbioticController(
                 properties.setProperty(prefix + "failureStreak", value.failureStreak.toString())
                 properties.setProperty(prefix + "latencyEmaMs", value.latencyEmaMs.toString())
             }
+            val mechanismEvidence = universalAdaptiveFabric.evidenceSnapshot().entries.toList()
+            properties.setProperty("mechanism.count", mechanismEvidence.size.toString())
+            mechanismEvidence.forEachIndexed { index, (id, value) ->
+                val prefix = "mechanism.$index."
+                properties.setProperty(prefix + "id", id)
+                properties.setProperty(prefix + "samples", value.samples.toString())
+                properties.setProperty(prefix + "successes", value.successes.toString())
+                properties.setProperty(prefix + "latencyEmaMs", value.latencyEmaMs.toString())
+            }
             val temp = File(evidenceFile.parentFile, evidenceFile.name + ".tmp")
-            temp.outputStream().use { properties.store(it, "NAE aggregate workload evidence; no user content") }
+            temp.outputStream().use { properties.store(it, "NAE aggregate workload and adaptive mechanism evidence; no user content") }
             if (evidenceFile.exists()) evidenceFile.delete()
             temp.renameTo(evidenceFile)
         }
