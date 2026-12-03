@@ -128,7 +128,11 @@ object FridayInspectionSnapshotProvider {
             turnRouteCounts = routeCounts,
             turnOutcomeCounts = outcomeCounts,
             processExitReasonCounts = exitReasonCounts,
-            recentTurnEvents = turnEvents.takeLast(FridayInspectionSnapshot.MAX_REMOTE_TURN_EVENTS)
+            recentTurnEvents = turnEvents.takeLast(FridayInspectionSnapshot.MAX_REMOTE_TURN_EVENTS),
+            liveCapabilityInventory = LiveCapabilityInventory.capture(
+                capturedAtEpochMs = System.currentTimeMillis(),
+                sourceRevision = host.sourceRevision
+            )
         )
     }
 
