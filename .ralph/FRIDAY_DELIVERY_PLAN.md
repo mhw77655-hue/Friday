@@ -1551,3 +1551,60 @@ When the owner says to continue the end-of-year plan, read this sole active deli
 - The latest enrolled-phone snapshot reported Android API 34, app 1.0.940 (source revision `2c920f…`), 2.34 GiB available memory, 15.23 GiB available storage, zero installed GGUF models, and model runtime unavailable. It also reported 110 accumulated failures, 31 crashes and 42 low-memory exits; these are historical counters, not a claim that all are currently active. No Qwen3.5 end-to-end conversation has been demonstrated on that phone.
 - PR #298 is a draft validation vehicle for this clean-mainline slice. Exact-head JVM tests, Android build, source audit, QEMU worker smoke test and available instrumentation must pass. Then the worker must be installed and exercised on an actual ARM64 Android device with a supported Qwen3.5 model, including load, chat, offline operation, restart, memory and thermal behaviour.
 - The human Friday acceptance target remains unchanged: complete local conversation, cognition, memory, emotion, voice, visual presence and continuity with no network dependency. Machine-side network resources remain optional engineering expansion only.
+
+
+### 30.10 Universal adaptive fabric — all owner examples generalized — 2026-12-03
+
+The owner's two `GitHub*.txt` history files are design inputs for one universal adaptive principle, not a list of disconnected optimizations. Generalize every example to a replaceable mechanism that Friday can select wherever its capability applies:
+
+- Storage-backed inference, expert streaming, GTA-style streaming/culling, predictive reads, KV/state management, speculative work, quantization, sparse activation, and architecture-specific kernels become one resource-aware working-set, residency, transfer, precision and execution fabric.
+- Windows/Linux and device comparisons become host calibration and capability discovery, not assumptions about one operating system.
+- Low-overhead process models and eBPF-style observation become orchestration reduction, isolated execution, least-privilege telemetry and failure containment.
+- Sleep/dream learning and small-model training become evidence capture, replay, consolidation, controlled experiments, evaluation, versioned promotion and rollback.
+- Multi-source research, coding/repair agents and media pipelines become provenance-aware research, gap discovery, mechanism composition, diagnosis, repair, verification and outcome feedback.
+- Sparse and dense model families become architecture capability negotiation. The system must also support recurrent/state-space, multimodal, non-neural and future mechanisms without assuming every architecture has experts or KV state.
+
+The first pure-Kotlin policy engine and Nano controller integration are committed on main in `UniversalAdaptiveFabric.kt`; their first CI validation passed. That is a foundation, not completion of physical streaming, expert I/O, multimodal support or cross-architecture acceptance. See `docs/FRIDAY_UNIVERSAL_ADAPTIVE_FABRIC.md`.
+
+### 30.11 Model-import recovery — stop indefinite loading and prove model readiness — 2026-12-03
+
+Repository inspection found concrete defects in the existing import path:
+
+1. The UI's `active` condition was `modelId == asset.id && !complete`; it ignored the error state. Any failed import therefore continued to render the spinner indefinitely.
+2. Copy progress used the catalog's minimum byte threshold as its denominator rather than the selected document's actual size. A 1.27 GB file could appear to reach 100% before copying and verification had finished.
+3. The SHA-256 scan ran silently with no progress callback and no coroutine cancellation checks. Integrity verification of a large GGUF could look like a frozen import.
+4. `isVerifiedInstalled` re-hashed the entire model again on every model wake even though the private verification marker is written only after a successful digest check and atomic promotion. This repeats a multi-gigabyte I/O operation on cold starts and can make model loading look hung.
+5. The UI enqueued the resident bootstrap worker for both model choices, while that worker intentionally only loads the Qwen3 0.6B resident tier. Importing Qwen3.5 2B reasoning is not the same as loading the resident model.
+
+The recovery implementation must:
+
+- expose explicit COPYING, VERIFYING, PROMOTING, COMPLETE, FAILED and CANCELLED phases;
+- use actual provider-reported size when available, otherwise show indeterminate progress plus transferred bytes;
+- show SHA-256 verification progress separately from copy progress;
+- check cancellation and storage headroom while copying and hashing;
+- preserve the old installed model until the new file has passed integrity verification and atomic promotion;
+- surface actionable failure states and allow retry/cancel without leaving a permanent spinner;
+- trust the private verification marker created only after digest validation rather than re-hashing the full model on every wake;
+- enqueue resident bootstrap only for the resident asset; the reasoning tier remains on-demand through the Nano-aware backend;
+- report import completion separately from inference-runtime readiness.
+
+The exact pinned Qwen3.5 2B GGUF metadata was independently checked: the catalog SHA-256 `be3ccca13a9d1bc8b67165ea80bd103cd6151a37ad131183cc7ca388f78d9517` matches the publisher's file record, and the file is reported as 1.27 GB. This does not prove the user's local copy matches; Friday must verify it locally. See the publisher's pinned file record: https://huggingface.co/HauhauCS/Qwen3.5-2B-Uncensored-HauhauCS-Aggressive/blob/cafbddcb9940f38618e2b2ba84149584949379f9/Qwen3.5-2B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf.
+
+### 30.12 Next integrated update — complete scope and acceptance
+
+The next owner-facing update is one integrated Friday release, not separate disconnected prototypes. It must include:
+
+1. The universal adaptive fabric connected to real memory/storage residency, working-set selection, culling, prefetch, transfer and inference execution.
+2. Model capability negotiation and safe adapters for dense, sparse/MoE, recurrent/state-space, multimodal and non-neural workloads where the runtime actually supports them.
+3. UPA integration across perception, attention, reasoning, imagination, metacognition, memory, emotion/social understanding, decision, goals, action, outcome verification and learning.
+4. Human-like memory and continuity: working, episodic, autobiographical, semantic, procedural, emotional and prospective memory with provenance, correction, privacy and durable retrieval.
+5. Emotional/social intelligence and agency grounded in context and observed outcomes, not canned labels or persona scripts.
+6. Continual development: experience capture, replay, consolidation, safe practice, candidate capability construction, regression evaluation, promotion and rollback.
+7. Venom host/resource adaptation without identity transfer or loss; Fabricator research/design/build/test/repair workflow; live diagnostics and owner-controlled feedback.
+8. Natural offline communication, voice and expressive turn-taking, plus the separate non-human visual embodiment workflow. Neither voice nor visuals may be used as a substitute for cognitive integration.
+9. A working model-import pipeline with truthful phase progress, cancellable verification, exact checksum enforcement, recoverable storage operations, and separate import/load/inference readiness.
+10. Full offline acceptance with network physically/logically disabled; remote engineering is optional and cannot be a dependency of the human individual.
+
+Each subsystem must report maturity separately: specified, implemented, unit-tested, CI-verified, Android-integrated, physical-device-verified and production-accepted. The release must not claim universal architecture support, human-level intelligence, model readiness or performance improvements without the corresponding evidence. Physical handset tests must cover the selected Qwen3.5 2B file: import, checksum, load, first token, multi-turn chat, offline operation, cancel/restart, process death, available RAM/storage, thermal and battery behaviour.
+
+Execution order: finish and validate the import fix first; then prove the selected model loads and chats on the actual phone; then connect the universal fabric to real execution and memory; then complete UPA/cognition/memory/emotion/agency/development/Fabricator/Venom; then voice and visual embodiment; finally run whole-product offline acceptance and release.
