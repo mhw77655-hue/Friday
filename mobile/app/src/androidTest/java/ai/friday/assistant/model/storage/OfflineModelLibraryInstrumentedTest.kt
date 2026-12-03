@@ -118,6 +118,7 @@ class OfflineModelLibraryInstrumentedTest {
 
     @Test
     fun terminal_import_states_never_keep_the_loading_indicator_active() {
+        assertTrue(OfflineModelInstallState(phase = OfflineModelInstallPhase.OPENING_SOURCE).isActive)
         assertTrue(OfflineModelInstallState(phase = OfflineModelInstallPhase.COPYING).isActive)
         assertTrue(OfflineModelInstallState(phase = OfflineModelInstallPhase.VERIFYING).isActive)
         assertTrue(OfflineModelInstallState(phase = OfflineModelInstallPhase.PROMOTING).isActive)
