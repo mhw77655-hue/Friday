@@ -1,5 +1,7 @@
 package ai.friday.assistant.diagnostics
 
+import ai.friday.assistant.operations.ManagedOperationPhase
+import ai.friday.assistant.operations.ManagedOperationSnapshot
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -283,6 +285,46 @@ class FridayInspectionSnapshotTest {
         assertEquals("UNKNOWN", untrusted.getString("voice_state"))
         assertFalse(untrusted.toString().contains("Bearer secret"))
         assertFalse(untrusted.toString().contains("private transcript"))
+    }
+
+
+    @Test
+    fun managedOperationIsVisibleWithoutExportingRawFailureText() {
+        val snapshot = FridayInspectionSnapshot(
+            capturedAtEpochMs = 1L,
+            deviceCaptureAtEpochMs = 1L,
+            sourceRevision = "a".repeat(40),
+            appVersionName = "1.0",
+            appVersionCode = 1L,
+            androidApi = 34,
+            network = "unknown",
+            battery = "unknown",
+            shizuku = "unknown",
+            microphonePermission = "unknown",
+            speechRecognition = "unknown",
+            voiceRuntime = "unknown",
+            modelRuntime = "starting",
+            availableMemoryBytes = 1L,
+            availableStorageBytes = 1L,
+            eventCount = 0,
+            failureCount = 0,
+            managedOperation = ManagedOperationSnapshot(
+                kind = "model.import",
+                operationId = "qwen3.5-2b",
+                phase = ManagedOperationPhase.FAILED,
+                detail = "FAILED",
+                completedUnits = 100L,
+                totalUnits = 200L,
+                errorCode = "IOException"
+            )
+        ).toJson()
+
+        val operation = snapshot.getJSONObject("managed_operation")
+        assertEquals("model.import", operation.getString("kind"))
+        assertEquals("FAILED", operation.getString("phase"))
+        assertEquals("IOException", operation.getString("error_code"))
+        assertFalse(operation.getBoolean("active"))
+        assertFalse(snapshot.toString().contains("private provider path"))
     }
 
 }
