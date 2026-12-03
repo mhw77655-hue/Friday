@@ -9,7 +9,6 @@ import androidx.test.core.app.ApplicationProvider
 import android.content.Context
 import android.Manifest
 import android.content.pm.PackageManager
-import androidx.test.rule.GrantPermissionRule
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOn
@@ -35,9 +34,6 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class SettingsScreenInteractionInstrumentedTest {
-    @get:Rule
-    val notificationPermission = GrantPermissionRule.grant(Manifest.permission.POST_NOTIFICATIONS)
-
     @get:Rule
     val compose = createComposeRule()
 
@@ -193,6 +189,11 @@ class SettingsScreenInteractionInstrumentedTest {
     fun keepFridayAliveTogglePersistsTheOwnerSetting() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         // This test exercises the authorized owner-toggle path, not Android notification denial.
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+            .uiAutomation.grantRuntimePermission(
+                context.packageName,
+                Manifest.permission.POST_NOTIFICATIONS
+            )
         assertTrue(
             "The emulator must grant the notification permission before testing the runtime toggle.",
             androidx.core.content.ContextCompat.checkSelfPermission(
