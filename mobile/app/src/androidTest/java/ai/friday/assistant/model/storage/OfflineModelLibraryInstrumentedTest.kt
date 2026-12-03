@@ -18,6 +18,14 @@ import org.junit.runner.RunWith
 class OfflineModelLibraryInstrumentedTest {
 
     @Test
+    fun modelScreenAndInspectorResolveTheSameProcessWideImporter() {
+        val context = ApplicationProvider.getApplicationContext<FridayApplication>()
+        val screenImporter = OfflineModelLibrary.shared(context)
+        val inspectorImporter = OfflineModelLibrary.shared(context)
+        org.junit.Assert.assertSame(screenImporter, inspectorImporter)
+    }
+
+    @Test
     fun localGgufImportVerifiesDigestAndStoresPrivatelyWithoutNetworkUrl() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<FridayApplication>()
         val source = File(context.cacheDir, "friday-local-import-test.gguf")
