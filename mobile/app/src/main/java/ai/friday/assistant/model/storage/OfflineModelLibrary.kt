@@ -29,6 +29,14 @@ data class OfflineModelInstallState(
 ) {
     val fraction: Float?
         get() = if (expectedBytes > 0) (importedBytes.toFloat() / expectedBytes).coerceIn(0f, 1f) else null
+
+    /** Terminal failure/cancellation is never rendered as an active spinner. */
+    val isActive: Boolean
+        get() = phase in setOf(
+            OfflineModelInstallPhase.COPYING,
+            OfflineModelInstallPhase.VERIFYING,
+            OfflineModelInstallPhase.PROMOTING
+        )
 }
 
 /** Local-only model vault with cancellable copy, integrity verification and atomic promotion. */
