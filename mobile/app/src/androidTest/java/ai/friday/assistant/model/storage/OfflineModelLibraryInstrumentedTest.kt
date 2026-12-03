@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import ai.friday.assistant.FridayApplication
+import ai.friday.assistant.operations.ManagedOperationPhase
 import java.io.File
 import java.security.MessageDigest
 import kotlinx.coroutines.runBlocking
@@ -55,6 +56,7 @@ class OfflineModelLibraryInstrumentedTest {
             assertTrue(library.isVerifiedInstalled(asset))
             assertEquals(bytes.size.toLong(), installed.length())
             assertEquals(OfflineModelInstallPhase.COMPLETE, library.state.value.phase)
+            assertEquals(ManagedOperationPhase.SUCCEEDED, library.operationState.value.phase)
             assertEquals(installed.length(), library.state.value.importedBytes)
             assertEquals(installed.length(), library.state.value.expectedBytes)
 
@@ -98,6 +100,7 @@ class OfflineModelLibraryInstrumentedTest {
                 assertNotNull(expected.message)
             }
             assertEquals(OfflineModelInstallPhase.FAILED, library.state.value.phase)
+            assertEquals(ManagedOperationPhase.FAILED, library.operationState.value.phase)
             assertNotNull(library.state.value.error)
             assertFalse(library.installedFile(asset).exists())
             assertFalse(File(context.filesDir, "models/${asset.filename}.importing").exists())
