@@ -2415,3 +2415,17 @@ Importing a model and loading it into inference memory are separate operations. 
 
 **Verification boundary:** this is source implementation, not physical-device proof. The phone still reports zero installed GGUF models and an unavailable runtime. The final build must pass before a signed APK is published; actual resident/reasoning load and offline generation must then be tested on the handset.
 
+### 30.35 Signed integrated repair update published — 2026-12-03
+
+**Release:** Friday `1.0.1000`, versionCode `2000`, tag `friday-v1.0.1000`.
+- Source commit: `bf79cff209f43b7586775c59bb44ebbeb2da4dba`.
+- Main build run `47058050782`: success; debug APK, Android instrumentation, whole-repository audit, all six JVM shards and aggregate JVM evidence passed.
+- Signed release run `47060071404`: success; the permanent signing certificate matched the pinned fingerprint and the workflow published the release.
+- APK SHA-256 independently recomputed from the downloaded workflow artifact: `6b3d289e893d9d2a19bbd49d83282bfece77b00a08c05d58e294d34f304d37fa`.
+- APK contains the ARM64 `libfriday_asm_worker.so` and native tunnel libraries; no model weights are bundled. Model files remain user-imported local assets.
+- The release includes the importer lifecycle/cancellation repair and the explicit verified model-load action. The action routes through the existing ModelManager and reports success only after runtime availability is independently confirmed.
+
+**Device delivery boundary:** the enrolled phone is currently disconnected from live inspection (`connected=false`). The bridge service reports ready and tunnel transport connected, but that is not proof the handset received the release. Installed version 1.0.1000, imported model, worker load, offline response and restart recovery remain **not device-verified**. Do not mark model import fixed until those tests pass on the phone.
+
+**Next action:** install/update this signed release over the existing package without clearing app data, then inspect import phase and progress, import the pinned reasoning GGUF, activate it, generate an offline response, and test cancellation/restart recovery. Once phone connectivity returns, collect the live snapshot and correlated traces. Continue the remaining universal resource-execution and Fabricator implementation only with real production adapters; do not count placeholder backends or empty registries as completed functionality.
+
