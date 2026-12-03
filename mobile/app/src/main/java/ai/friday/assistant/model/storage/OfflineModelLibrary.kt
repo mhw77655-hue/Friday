@@ -97,6 +97,61 @@ class OfflineModelLibrary(context: Context) {
             val expectedSha256 = asset.sha256?.takeIf { it.matches(Regex("[0-9a-fA-F]{64}")) }
                 ?: throw IllegalArgumentException("Friday refuses to install a model without a pinned SHA-256 digest.")
 
+            // Recover a model whose bytes were atomically promoted but whose verified
+            // marker was not committed (for example, if the process died between the
+            // two filesystem operations). Never make the user copy another gigabyte
+            // when the already-private target itself passes the pinned digest.
+            val existingTarget = installedFile(asset)
+            if (existingTarget.isFile &&
+                existingTarget.length() >= asset.expectedMinimumBytes &&
+                hasGgufHeader(existingTarget) &&
+                !isVerifiedInstalled(asset)
+            ) {
+                val recoveryTrace = ModelImportTrace.begin("Friday.ModelImport.RecoverPromotedFile")
+                try {
+                    mutableState.value = OfflineModelInstallState(
+                        modelId = asset.id,
+                        importedBytes = existingTarget.length(),
+                        expectedBytes = existingTarget.length(),
+                        phase = OfflineModelInstallPhase.VERIFYING
+                    )
+                    verify("An existing private model file failed Friday's pinned SHA-256 recovery check.") {
+                        matchesSha256(existingTarget, expectedSha256) { verified ->
+                            reportProgress(verified, existingTarget.length())
+                            mutableState.value = OfflineModelInstallState(
+                                modelId = asset.id,
+                                importedBytes = verified,
+                                expectedBytes = existingTarget.length(),
+                                phase = OfflineModelInstallPhase.VERIFYING
+                            )
+                        }
+                    }
+                    mutableState.value = OfflineModelInstallState(
+                        modelId = asset.id,
+                        importedBytes = existingTarget.length(),
+                        expectedBytes = existingTarget.length(),
+                        phase = OfflineModelInstallPhase.PROMOTING
+                    )
+                    commit {
+                        writeVerifiedMarker(asset, expectedSha256)
+                        check(isInstalled(asset)) {
+                            "Friday verified the existing model bytes but could not commit the installed-model marker."
+                        }
+                    }
+                    mutableState.value = OfflineModelInstallState(
+                        modelId = asset.id,
+                        importedBytes = existingTarget.length(),
+                        expectedBytes = existingTarget.length(),
+                        installedPath = existingTarget.absolutePath,
+                        complete = true,
+                        phase = OfflineModelInstallPhase.COMPLETE
+                    )
+                    return@withContext existingTarget
+                } finally {
+                    ModelImportTrace.end("Friday.ModelImport.RecoverPromotedFile", recoveryTrace)
+                }
+            }
+
             if (isVerifiedInstalled(asset)) {
                 val installed = installedFile(asset)
                 verify("The existing model no longer satisfies Friday's installed-model checks.") { isInstalled(asset) }
@@ -192,12 +247,12 @@ class OfflineModelLibrary(context: Context) {
             try {
                 commit {
                     AtomicModelFilePromoter.replace(partial, target)
-                    val markerTemp = File(modelDir, asset.filename + ".verified.tmp")
-                    FileOutputStream(markerTemp, false).use { output ->
-                        output.write(expectedSha256.toByteArray(Charsets.UTF_8))
-                        output.fd.sync()
+                    writeVerifiedMarker(asset, expectedSha256)
+                    // Verify the final, discoverable vault state—not just the
+                    // temporary file's digest—before declaring import successful.
+                    check(target.isFile && target.length() == copied && isInstalled(asset)) {
+                        "Friday copied and hashed the model but failed to commit it into the installed model library."
                     }
-                    AtomicModelFilePromoter.replace(markerTemp, verifiedMarker(asset))
                 }
             } finally {
                 ModelImportTrace.end("Friday.ModelImport.AtomicPromote", promoteTrace)
@@ -299,6 +354,15 @@ class OfflineModelLibrary(context: Context) {
                 header[0] == 'G'.code.toByte() && header[1] == 'G'.code.toByte() &&
                 header[2] == 'U'.code.toByte() && header[3] == 'F'.code.toByte()
         }
+    }
+
+    private fun writeVerifiedMarker(asset: OfflineModelAsset, digest: String) {
+        val markerTemp = File(modelDir, asset.filename + ".verified.tmp")
+        FileOutputStream(markerTemp, false).use { output ->
+            output.write(digest.toByteArray(Charsets.UTF_8))
+            output.fd.sync()
+        }
+        AtomicModelFilePromoter.replace(markerTemp, verifiedMarker(asset))
     }
 
     private fun verifiedMarker(asset: OfflineModelAsset): File = File(modelDir, asset.filename + ".verified")
