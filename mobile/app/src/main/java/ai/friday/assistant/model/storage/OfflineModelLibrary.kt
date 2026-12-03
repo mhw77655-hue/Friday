@@ -16,6 +16,8 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import ai.friday.assistant.operations.ManagedOperationController
 import java.io.File
 import java.io.FileOutputStream
@@ -54,6 +56,7 @@ class OfflineModelLibrary(context: Context) {
     private val modelDir = File(appContext.filesDir, "models").apply { mkdirs() }
     private val mutableState = MutableStateFlow(OfflineModelInstallState())
     private val operationController = ManagedOperationController()
+    private val vaultMutex = Mutex()
     val state = mutableState.asStateFlow()
     val operationState = operationController.state
 
@@ -76,7 +79,7 @@ class OfflineModelLibrary(context: Context) {
      * durable result of that verification transaction.
      */
     suspend fun isVerifiedInstalled(asset: OfflineModelAsset): Boolean = withContext(Dispatchers.IO) {
-        isInstalled(asset) || recoverPromotedAsset(asset)
+        vaultMutex.withLock { isInstalled(asset) || recoverPromotedAsset(asset) }
     }
 
     /**
@@ -85,13 +88,15 @@ class OfflineModelLibrary(context: Context) {
      * rename must not leave a valid model invisible until the owner copies it again.
      */
     suspend fun reconcileInstalledModels(): List<OfflineModelAsset> = withContext(Dispatchers.IO) {
-        if (mutableState.value.isActive) {
-            return@withContext OfflineModelCatalog.all.filter(::isInstalled)
+        vaultMutex.withLock {
+            if (mutableState.value.isActive) {
+                return@withLock OfflineModelCatalog.all.filter(::isInstalled)
+            }
+            OfflineModelCatalog.all.forEach { asset ->
+                if (!isInstalled(asset)) recoverPromotedAsset(asset)
+            }
+            OfflineModelCatalog.all.filter(::isInstalled)
         }
-        OfflineModelCatalog.all.forEach { asset ->
-            if (!isInstalled(asset)) recoverPromotedAsset(asset)
-        }
-        OfflineModelCatalog.all.filter(::isInstalled)
     }
 
     /** Recover only a complete, correctly headed file whose full pinned digest matches. */
@@ -156,6 +161,7 @@ class OfflineModelLibrary(context: Context) {
      * byte progress and checks cancellation; reaching 100% copy is not completion.
      */
     suspend fun importFromUri(uri: Uri, asset: OfflineModelAsset): File = operationController.execute("model.import", asset.id) {
+        vaultMutex.withLock {
         withContext(Dispatchers.IO) {
         val partial = File(modelDir, asset.filename + ".importing")
         try {
@@ -175,7 +181,7 @@ class OfflineModelLibrary(context: Context) {
             if (existingTarget.isFile &&
                 existingTarget.length() >= asset.expectedMinimumBytes &&
                 hasGgufHeader(existingTarget) &&
-                !isVerifiedInstalled(asset)
+                !isInstalled(asset)
             ) {
                 val recoveryTrace = ModelImportTrace.begin("Friday.ModelImport.RecoverPromotedFile")
                 try {
@@ -347,6 +353,7 @@ class OfflineModelLibrary(context: Context) {
                 phase = OfflineModelInstallPhase.FAILED
             )
             throw failure
+        }
         }
         }
     }
