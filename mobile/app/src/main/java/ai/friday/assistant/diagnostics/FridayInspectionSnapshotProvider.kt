@@ -28,9 +28,12 @@ object FridayInspectionSnapshotProvider {
         val nativeInferenceLibraryPresent = capacity?.takeIf {
             it.has("native_inference_library_present")
         }?.optBoolean("native_inference_library_present")
-        val installedGgufCount = capacity?.takeIf {
-            it.has("installed_gguf_count")
-        }?.optInt("installed_gguf_count")?.coerceAtLeast(0)
+        // Model import can finish after the boot-time host-capacity report was
+        // written. Count the current private-vault markers directly so remote
+        // inspection never reports a stale boot-time GGUF count as live truth.
+        val modelLibrary = ai.friday.assistant.model.storage.OfflineModelLibrary(context.applicationContext)
+        val installedGgufCount = ai.friday.assistant.model.storage.OfflineModelCatalog.all
+            .count { asset -> modelLibrary.isInstalled(asset) }
         val modelBootstrapState = FridayInspectionSnapshot.closedModelBootstrapState(
             modelBootstrap?.optString("state")
         )
