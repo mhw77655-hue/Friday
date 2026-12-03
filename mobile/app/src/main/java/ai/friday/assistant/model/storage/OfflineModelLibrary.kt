@@ -402,12 +402,34 @@ class OfflineModelLibrary(context: Context) {
                 var descriptor: AssetFileDescriptor? = null
                 var stream: java.io.InputStream? = null
                 try {
-                    val openedDescriptor = appContext.contentResolver.openAssetFileDescriptor(uri, "r", cancellation)
-                        ?: throw IOException("Android could not open the selected local model document.")
-                    descriptor = openedDescriptor
-                    val opened = openedDescriptor.createInputStream()
+                    // Prefer AssetFileDescriptor so providers that expose a bounded
+                    // document range retain their offset/length semantics. Some
+                    // providers implement openFileDescriptor but not openAssetFile;
+                    // fall back to that API rather than failing an otherwise readable
+                    // user-selected document.
+                    val opened = try {
+                        val openedDescriptor = appContext.contentResolver.openAssetFileDescriptor(uri, "r", cancellation)
+                            ?: throw IOException("Android could not open the selected local model document.")
+                        descriptor = openedDescriptor
+                        openedDescriptor.createInputStream().also {
+                            descriptor = null // AutoCloseInputStream now owns the descriptor.
+                        }
+                    } catch (assetFailure: Exception) {
+                        if (cancellation.isCanceled) throw assetFailure
+                        runCatching { descriptor?.close() }
+                        descriptor = null
+                        val fileDescriptor = try {
+                            appContext.contentResolver.openFileDescriptor(uri, "r", cancellation)
+                        } catch (fileFailure: Exception) {
+                            fileFailure.addSuppressed(assetFailure)
+                            throw IOException(
+                                "Android's selected document provider could not open this model for reading.",
+                                fileFailure
+                            )
+                        } ?: throw IOException("Android could not open the selected local model document.", assetFailure)
+                        java.io.ParcelFileDescriptor.AutoCloseInputStream(fileDescriptor)
+                    }
                     stream = opened
-                    descriptor = null // AutoCloseInputStream now owns the descriptor.
                     continuation.resume(opened) { _, value, _ -> runCatching { value.close() } }
                     stream = null
                 } catch (failure: Exception) {
