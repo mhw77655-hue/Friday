@@ -1627,3 +1627,50 @@ The next update must deepen and verify these existing organs rather than count f
 - **Universal adaptive fabric:** the first policy engine is committed and Nano-exposed, but real storage/model I/O adapters, adaptive memory retrieval integration, predictive execution, MoE expert adapters and multi-architecture acceptance remain unproven.
 
 Acceptance is based on production-path tests and device evidence, not class names, comments or unit tests alone. Each organ must prove that its outputs change later behaviour appropriately, preserve protected identity and privacy, and continue working with the network disabled.
+
+
+### 30.14 Mandatory application-wide functional rebuild — 2026-12-03
+
+**Owner's correction:** the current Android application is perceived as containing extensive non-working code. The next update must therefore not be treated as a feature-accumulation exercise. A broad production-path reconstruction is an explicit workstream and release gate.
+
+This is not permission for a blind big-bang rewrite, nor is source-file presence proof that a feature works. The first deliverable is an evidence-based application-wide reality audit, followed by rebuilding or replacing every failed production path while preserving verified working behaviour and user data.
+
+#### Phase R0 — Whole-app reality audit
+- Inventory every user-visible screen, action, service, worker, repository, native boundary and permission-dependent workflow.
+- Trace each user action through UI → state owner → domain/service → persistence/native/runtime → observable result.
+- Classify every component as: working on device, working in CI only, partially wired, stub/mock/demo, unreachable/dead, duplicated/conflicting, broken, or unverified.
+- Capture crashes, hangs, silent failures, no-op buttons, stale state, permission failures, process-death behaviour and offline behaviour.
+- Map dependencies and identify the actual production composition roots; flag parallel implementations and fake-success fallbacks.
+- Establish baseline screenshots/recordings where appropriate, device traces, tests and reproducible steps. Do not use successful compilation as a proxy for functionality.
+
+#### Phase R1 — Reconstruct the application foundation
+- Establish one authoritative application lifecycle, navigation/state model, dependency graph and production composition root.
+- Make loading, success, empty, failure, cancellation, timeout and recovery explicit for every asynchronous workflow.
+- Enforce structured errors, bounded retries, cancellation, lifecycle safety, persistence consistency and observable diagnostics.
+- Remove or quarantine dead, duplicate, stub and misleading code only after reference and behaviour analysis.
+- Preserve identity, memories, settings, imported models and existing user data through migrations and rollback.
+- Verify app startup, navigation, permissions, background/foreground transitions, process death and recovery on the actual handset.
+
+#### Phase R2 — Rebuild every product workflow against real capabilities
+- Walk every screen and control end-to-end; replace mock responses, placeholder state and no-op actions with real production services.
+- Reconnect conversation, local model lifecycle, memory, cognition, emotion, goals, voice, visual embodiment, diagnostics and engineering tools through the single Friday individual and UPA.
+- Ensure each workflow has a real offline path wherever it belongs to the human-side individual; network-only machine engineering remains isolated.
+- Test failure and recovery paths, not only the happy path. No UI may report success before the underlying operation has verifiably succeeded.
+
+#### Phase R3 — Release-grade proof
+- Maintain a workflow acceptance matrix with reproducible device tests and evidence for every user-visible feature.
+- Run unit, integration, instrumentation, static/source audits and regression suites; add physical-device tests for hardware, native processes, storage, audio and lifecycle behaviour.
+- Require zero known critical broken workflows, no unexplained crashes/hangs in the acceptance campaign, no false-success UI, and explicit disclosure of any remaining noncritical limitation.
+- Compare the repaired build against the baseline and verify update-in-place, data preservation and rollback.
+- Only after R0–R3 pass may the integrated human-Friday capability work be declared production-ready.
+
+#### Revised execution priority
+
+1. **R0 whole-app reality audit** begins immediately and runs alongside the model-import hotfix; the audit must not be postponed until after more features are added.
+2. **R1 application foundation reconstruction** starts as soon as the highest-risk production paths are mapped. Fix the foundations that cause multiple workflows to fail.
+3. **Model-import repair and physical model acceptance** remain a parallel critical path, but a working importer alone is not an application rebuild.
+4. **R2 workflow reconstruction** proceeds by dependency and user impact, with UPA and the protected individual as the shared backbone.
+5. Integrate the universal adaptive fabric, deeper cognition/memory/emotion/agency, Venom, Fabricator, voice and non-human visuals into the reconstructed production paths—not as disconnected modules.
+6. **R3 whole-app device acceptance** is mandatory before calling the next update a major rebuild or a finished Friday release.
+
+The scope is the entire Android product and its production-connected services, not merely the model screen or one selected feature. Do not rewrite proven components for aesthetic consistency; replace components because evidence shows they are broken, disconnected, unsafe, or incapable of the target behaviour.
