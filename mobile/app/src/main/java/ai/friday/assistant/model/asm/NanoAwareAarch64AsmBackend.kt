@@ -33,7 +33,7 @@ class NanoAwareAarch64AsmBackend(
     )
 
     private val appContext = context.applicationContext
-    private val modelLibrary = OfflineModelLibrary(appContext)
+    private val modelLibrary = OfflineModelLibrary.shared(appContext)
     private val worker = Aarch64AsmModelBackend(workerExecutable)
     private val nextHandle = AtomicLong(0)
     private val active = ConcurrentHashMap<ModelHandle, ActiveModel>()
