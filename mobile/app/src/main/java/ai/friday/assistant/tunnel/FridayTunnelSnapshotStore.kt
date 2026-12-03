@@ -22,7 +22,7 @@ object FridayTunnelSnapshotStore {
             "Could not create Friday's private tunnel snapshot directory."
         }
         val app = context.applicationContext
-        val inspection = FridayInspectionSnapshotProvider.capture(app).toJson()
+        val inspection = FridayInspectionSnapshotProvider.capture(app).toRemoteJson()
         val updateStore = FridayUpdateStateStore(app)
         val progress = updateStore.progressSnapshot()
         val update = progress?.let { progress ->
