@@ -2112,7 +2112,7 @@ This supersedes the earlier Section 30.17/30.18 storage and RAM snapshot as the 
 - Removed the pre-copy document-size query entirely. Storage admission uses the pinned catalog minimum plus a safety reserve; the existing periodic free-space check continues during streaming, and the final copied size is still checked against the pinned minimum.
 - Added a distinct `OPENING_SOURCE` phase, then transitions to `COPYING` only after Android returns an input stream. The UI now says explicitly when Android is still opening the selected document rather than presenting that state as byte copying.
 - Added `Friday.ModelImport.OpenSource` async trace span, alongside copy/hash/promote spans.
-- Source opening and individual reads now use coroutine `runInterruptible`, so cancellation interrupts the blocking worker thread where the provider/stream implementation honors interruption.
+- Source opening now uses `ContentResolver.openAssetFileDescriptor` with an Android `CancellationSignal` on a dedicated daemon opener and a 45-second timeout. Each blocking stream read is interruptible and has a 120-second idle timeout; cancellation is forwarded to the provider and the stream is closed where the provider honors cancellation.
 - Added OPENING_SOURCE to active-state and privacy-bounded inspector allowlists; tests cover the phase in the model-state and snapshot projection.
 - No remote model download was introduced. Model selection remains owner-controlled and local-only; pinned SHA-256 verification and atomic promotion remain mandatory.
 
@@ -2120,7 +2120,7 @@ This supersedes the earlier Section 30.17/30.18 storage and RAM snapshot as the 
 - Earlier exact-head workflow 47045291330 passed all 13 jobs, including debug APK, Android instrumentation, source audit and six JVM shards. That run predates Section 30.26 code.
 - Latest source-fix head: `95bc530481760ddd50d4e28365de88a21515acfa`; exact-head workflow 47049337723 was observed in progress. Newer commits require their own exact-head CI.
 - The device still runs 1.0.952, has zero installed GGUFs and an unavailable model runtime. No physical import has tested this fix yet.
-- `runInterruptible` requests thread interruption on cancellation; not every third-party ContentProvider is guaranteed to honor interruption. If the selected provider still blocks, use the new OPENING_SOURCE phase and Perfetto span to isolate it, then add a CancellationSignal-backed descriptor adapter if required.
+- Android's `CancellationSignal` is passed into the descriptor open call, and the opener/read have finite timeouts. A provider that ignores cancellation may still leave a daemon opener thread until its IPC returns; the import UI nevertheless reaches a visible FAILED state rather than spinning forever. Provider-specific fallback remains possible if physical testing exposes one.
 - Next: pass exact-head CI, install candidate using same-signature update, reproduce the same local document provider, capture OpenSource/Copy/Verify/Promote spans, and prove terminal state. Continue import→load→first-token tracing and universal execution adapters.
 
 **Continuation anchor:** a concrete pre-copy metadata-query stall path has been removed; source-open is now separately observable and interruptible. This is a strong targeted fix, not yet a proven handset fix. Do not merge or release before exact-head validation and physical-device evidence.
