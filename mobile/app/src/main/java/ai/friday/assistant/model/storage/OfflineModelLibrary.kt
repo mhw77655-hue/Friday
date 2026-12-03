@@ -9,6 +9,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
@@ -105,8 +106,15 @@ class OfflineModelLibrary(context: Context) {
             check(!partial.exists() || partial.delete()) { "Friday could not clear an incomplete previous import." }
 
             val coroutineContext = currentCoroutineContext()
-            val source = appContext.contentResolver.openInputStream(uri)
-                ?: throw IOException("Android could not open the selected local model document.")
+            val openTrace = ModelImportTrace.begin("Friday.ModelImport.OpenSource")
+            val source = try {
+                runInterruptible(Dispatchers.IO) {
+                    appContext.contentResolver.openInputStream(uri)
+                        ?: throw IOException("Android could not open the selected local model document.")
+                }
+            } finally {
+                ModelImportTrace.end("Friday.ModelImport.OpenSource", openTrace)
+            }
             mutableState.value = OfflineModelInstallState(modelId = asset.id, phase = OfflineModelInstallPhase.COPYING)
             var copied = 0L
             val copyTrace = ModelImportTrace.begin("Friday.ModelImport.Copy")
@@ -117,7 +125,7 @@ class OfflineModelLibrary(context: Context) {
                         var nextStorageCheck = STORAGE_CHECK_BYTES
                         while (true) {
                             coroutineContext.ensureActive()
-                            val count = input.read(buffer)
+                            val count = runInterruptible(Dispatchers.IO) { input.read(buffer) }
                             if (count < 0) break
                             if (copied + count >= nextStorageCheck) {
                                 check(availableStorageBytes() >= MIN_FREE_BYTES + count) {
