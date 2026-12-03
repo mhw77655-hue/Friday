@@ -431,7 +431,7 @@ fun getModelManager(): ModelManager? {
 @Composable
 private fun OfflineModelLibrary() {
     val context = LocalContext.current
-    val library = remember(context) { OfflineModelVault(context) }
+    val library = remember(context) { OfflineModelVault.shared(context) }
     val importState by library.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var importError by remember { mutableStateOf<String?>(null) }
