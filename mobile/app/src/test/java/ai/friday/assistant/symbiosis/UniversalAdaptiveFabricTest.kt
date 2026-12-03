@@ -48,17 +48,18 @@ class UniversalAdaptiveFabricTest {
         val assets = listOf(
             AdaptiveAsset("active", "context", 10, critical = true),
             AdaptiveAsset("expert", "expert", 4, neededSoonProbability = 0.99, dependencies = setOf("router-meta")),
-            AdaptiveAsset("router-meta", "metadata", 2, neededSoonProbability = 0.1)
+            AdaptiveAsset("router-meta", "metadata", 2, neededSoonProbability = 0.1, dependencies = setOf("layer-meta")),
+            AdaptiveAsset("layer-meta", "metadata", 1, neededSoonProbability = 0.1)
         )
         val complete = fabric.planWorkingSet(
-            AdaptiveWorkingSetRequest("turn", 10, prefetchBudgetBytes = 6, maxPrefetchItems = 2),
+            AdaptiveWorkingSetRequest("turn", 10, prefetchBudgetBytes = 7, maxPrefetchItems = 3),
             assets
         )
-        assertEquals(setOf("expert", "router-meta"), complete.prefetched.map { it.id }.toSet())
-        assertEquals(6L, complete.prefetchBytes)
+        assertEquals(setOf("expert", "router-meta", "layer-meta"), complete.prefetched.map { it.id }.toSet())
+        assertEquals(7L, complete.prefetchBytes)
 
         val insufficient = fabric.planWorkingSet(
-            AdaptiveWorkingSetRequest("turn", 10, prefetchBudgetBytes = 4, maxPrefetchItems = 2),
+            AdaptiveWorkingSetRequest("turn", 10, prefetchBudgetBytes = 6, maxPrefetchItems = 3),
             assets
         )
         assertTrue(insufficient.prefetched.isEmpty())
