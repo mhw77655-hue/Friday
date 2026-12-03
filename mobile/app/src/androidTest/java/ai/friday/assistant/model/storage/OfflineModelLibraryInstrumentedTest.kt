@@ -8,6 +8,7 @@ import ai.friday.assistant.operations.ManagedOperationPhase
 import java.io.File
 import java.security.MessageDigest
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertFalse
@@ -49,7 +50,7 @@ class OfflineModelLibraryInstrumentedTest {
         )
         val library = OfflineModelLibrary(context)
         try {
-            val installed = library.importFromUri(Uri.fromFile(source), asset)
+            val installed = withTimeout(15_000) { library.importFromUri(Uri.fromFile(source), asset) }
             assertTrue(installed.isFile)
             assertEquals(File(context.filesDir, "models/local-import-test.gguf").canonicalFile, installed.canonicalFile)
             assertTrue(library.isInstalled(asset))
@@ -59,6 +60,11 @@ class OfflineModelLibraryInstrumentedTest {
             assertEquals(ManagedOperationPhase.SUCCEEDED, library.operationState.value.phase)
             assertEquals(installed.length(), library.state.value.importedBytes)
             assertEquals(installed.length(), library.state.value.expectedBytes)
+
+            // Reopening an already-installed model must not reacquire the vault mutex.
+            val reused = withTimeout(5_000) { library.importFromUri(Uri.fromFile(source), asset) }
+            assertEquals(installed.canonicalFile, reused.canonicalFile)
+            assertTrue(library.isInstalled(asset))
 
             try {
                 library.importFromUri(Uri.parse("https://example.invalid/model.gguf"), asset)
