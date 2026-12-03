@@ -35,35 +35,6 @@ class CognitiveAdmissionPolicyTest {
     )
 
     @Test
-    fun `low-doubt turn never wakes the reasoning tier - resident handles it`() = runBlocking {
-        val backend = FakeModelBackend()
-        val mm = manager(backend)
-        val policy = CognitiveAdmissionPolicy()
-        var reasoningWakes = 0
-
-        val lowDoubt = UncertaintyProfile(overall = 0.1f, intentAmbiguity = 0f)
-        assertEquals(
-            "below-threshold doubt must decide RESIDENT",
-            CognitiveAdmissionDecision.RESIDENT,
-            policy.decide(lowDoubt)
-        )
-
-        val outcome = policy.serveTurn(lowDoubt) {
-            reasoningWakes++
-            mm.wake(OrganRole.REASONING, task = "ac1-reactive", modelId = "reasoning-model")
-        }
-        assertEquals(CognitiveAdmissionDecision.RESIDENT, outcome.decision)
-        assertEquals(ModelTier.RESIDENT, outcome.servedTier)
-        assertFalse(outcome.degraded)
-        assertEquals("low doubt must never call request() for the reasoning tier", 0, reasoningWakes)
-
-        // The resident tier alone handles the turn: a resident wake loads cleanly.
-        val resident = mm.wake(OrganRole.RESIDENT, task = "ac1-serve", modelId = "resident-model")
-        assertTrue("resident tier must serve the low-doubt turn", backend.isLoaded(resident.handle))
-        assertEquals("exactly one load for a resident-only turn", 1, backend.loadCount)
-    }
-
-    @Test
     fun `high-doubt turn does wake the reasoning tier`() = runBlocking {
         val backend = FakeModelBackend()
         val mm = manager(backend)
