@@ -515,7 +515,7 @@ private fun OfflineModelLibrary(modelManager: ModelManager) {
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text("FRIDAY'S OFFLINE MODELS", style = FridayType.Label)
+            Text("LOCAL MODEL LIBRARY", style = FridayType.Label)
             Text(
                 "Import any structurally valid local GGUF. Friday inspects its architecture and tensor metadata, computes its own integrity digest, and registers it in the private model vault. Runtime compatibility is evaluated separately; no model family is preferred by the importer.",
                 style = FridayType.Technical.copy(fontSize = 11.sp, color = FridayColors.TextSecondary)
@@ -525,7 +525,7 @@ private fun OfflineModelLibrary(modelManager: ModelManager) {
                 onClick = {
                     val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE)
-                        type = "application/octet-stream"
+                        type = "*/*"
                         putExtra(Intent.EXTRA_LOCAL_ONLY, true)
                     }
                     universalImportLauncher.launch(intent)
@@ -563,7 +563,7 @@ private fun OfflineModelLibrary(modelManager: ModelManager) {
                 ) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp))
                     Text(
-                        "Checking Friday's private model library and recovering any completed import…",
+                        "Checking preconfigured runtime profiles and recovering any completed import…",
                         style = FridayType.Technical.copy(fontSize = 11.sp, color = FridayColors.TextSecondary)
                     )
                 }
@@ -577,23 +577,23 @@ private fun OfflineModelLibrary(modelManager: ModelManager) {
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            "NO OFFLINE MODEL INSTALLED",
+                            "NO PRECONFIGURED RUNTIME PROFILE INSTALLED",
                             style = FridayType.Label,
                             color = FridayColors.CoreWarning
                         )
                         Text(
-                            "Friday's cognitive core can still run locally, but natural open-ended language generation is unavailable until a supported model is imported. No background model download will occur.",
+                            "Friday's cognitive core remains local. Import any GGUF above; whether it can generate depends on a compatible local runtime adapter, not on a preferred model family.",
                             style = FridayType.Technical
                         )
                         Text(
-                            "Private storage available: ${library.availableStorageBytes() / (1024L * 1024L)} MB. Choose a local file below; Friday validates the GGUF header, minimum size and pinned SHA-256 before installation.",
+                            "Private storage available: ${library.availableStorageBytes() / (1024L * 1024L)} MB. The universal importer above performs structural GGUF inspection and local integrity verification.",
                             style = FridayType.Technical.copy(fontSize = 11.sp, color = FridayColors.TextSecondary)
                         )
                     }
                 }
             } else {
                 Text(
-                    "${installedAssets.size} of ${OfflineModelCatalog.all.size} supported local models installed and SHA-256 verified.",
+                    "${installedAssets.size} of ${OfflineModelCatalog.all.size} preconfigured Qwen runtime profiles installed and SHA-256 verified. These are compatibility profiles, not an exclusive import catalog.",
                     style = FridayType.Technical.copy(fontSize = 11.sp, color = FridayColors.CoreSuccess)
                 )
             }
