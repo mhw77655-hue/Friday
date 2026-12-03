@@ -2543,3 +2543,16 @@ Compared the exact published `friday-v1.0.981` source revision (`d57e288d47d6f7b
 **Important correction to Section 30.39:** the recursive `vaultMutex` acquisition was found in newer current-main importer code, not in the published 1.0.981 importer. It is a real regression in the newer source and must be fixed before shipping, but it cannot be asserted as the cause of the owner's 1.0.981 import attempt. The release-specific missing reasoning activation path above is the better-supported explanation for "copied and verified, then nothing usable happened."
 
 **Acceptance remains:** final main build green; signed release generated for that exact commit; updated app installed; imported model appears in the installed catalogue; reasoning-tier load is confirmed by ModelManager and the native worker; a real offline response succeeds; restart preserves discovery and activation readiness.
+
+### 30.41 Direct-tunnel inspection v2 implementation candidate — 2026-12-03
+
+Current main already contains the hosted Friday inspection service's exact v2 schema validator and the Android toRemoteJson() projection, but the embedded Android direct tunnel still serialized the richer local toJson() object. This is a separate path and must use the same minimal remote projection.
+
+**Candidate on PR #303:**
+- FridayTunnelSnapshotStore now writes toRemoteJson() into the private direct-tunnel envelope.
+- The embedded Go bridge validator accepts exact v1 and exact v2 inner schemas; v1 remains backward compatible.
+- V2 validates the bounded model_import object, closed model/voice states, numeric host metrics, source revision, timestamps and the seven explicit privacy=false declarations.
+- V2 excludes local capability inventory, managed-operation internals, recent lifecycle events and raw error text. The full capability inventory remains available inside Friday's local inspector and separate engineering-inventory channel.
+- Go tests cover valid v2 plus invalid model phase, nested unknown field, inconsistent activity and privacy escalation.
+
+**PR #303:** https://github.com/mhw77655-hue/Friday/pull/303. CI and mergeability must be checked on the latest PR head. No device-level claim is made until a signed build with matching app/bridge source revision is installed and the direct tunnel returns a fresh v2 snapshot.
