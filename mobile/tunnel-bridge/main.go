@@ -1529,6 +1529,7 @@ func validateAllowlistedInspectionSnapshot(snapshot map[string]any, sourceRevisi
 		"android_api": true, "network": true, "battery": true, "shizuku": true,
 		"microphone_permission": true, "speech_recognition": true, "voice_runtime": true,
 		"model_runtime": true, "native_inference_library_present": true, "installed_gguf_count": true,
+		"model_import": true, "live_capability_inventory": true, "managed_operation": true,
 		"model_bootstrap_state": true, "voice_host_state": true, "voice_state": true,
 		"voice_restart_count": true, "voice_ping_latency_ms": true,
 		"available_memory_bytes": true, "available_storage_bytes": true,
@@ -1547,13 +1548,14 @@ func validateAllowlistedInspectionSnapshot(snapshot map[string]any, sourceRevisi
 		return errors.New("Friday device snapshot schema, fields or source revision do not match this running build")
 	}
 	privacy, ok := snapshot["privacy"].(map[string]any)
-	if !ok || len(privacy) != 7 ||
+	if !ok || len(privacy) != 8 ||
 		privacy["structured_turn_lifecycle_events_included"] != true ||
 		privacy["conversation_content_included"] != false ||
 		privacy["transcripts_or_audio_included"] != false ||
 		privacy["screen_or_notification_content_included"] != false ||
 		privacy["personal_files_or_memory_included"] != false ||
 		privacy["credentials_or_tokens_included"] != false ||
+		privacy["model_import_error_text_included"] != false ||
 		privacy["raw_events_or_failure_messages_included"] != false {
 		return errors.New("Friday device snapshot failed its privacy contract")
 	}
@@ -1601,6 +1603,15 @@ func validateAllowlistedInspectionSnapshot(snapshot map[string]any, sourceRevisi
 		if !ok || number < 0 || number > 3_600_000 || number != float64(int64(number)) {
 			return errors.New("Friday device snapshot contains invalid voice lifecycle metrics")
 		}
+	}
+	if err := validateModelImportSnapshot(snapshot["model_import"]); err != nil {
+		return err
+	}
+	if err := validateLiveCapabilityInventory(snapshot["live_capability_inventory"], sourceRevision); err != nil {
+		return err
+	}
+	if err := validateManagedOperationSnapshot(snapshot["managed_operation"]); err != nil {
+		return err
 	}
 	versionName, ok := snapshot["app_version_name"].(string)
 	if !ok || len(versionName) > 40 || !regexp.MustCompile("^[A-Za-z0-9.+_-]{1,40}$").MatchString(versionName) {
@@ -1658,6 +1669,215 @@ func validateAllowlistedInspectionSnapshot(snapshot map[string]any, sourceRevisi
 			now.UnixMilli()-int64(value) > 5*60_000 {
 			return errors.New("Friday device snapshot timestamp is invalid or stale")
 		}
+	}
+	return nil
+}
+
+
+func validSnapshotInteger(value any, minimum, maximum float64) bool {
+	number, ok := value.(float64)
+	return ok && number >= minimum && number <= maximum && number == float64(int64(number))
+}
+
+func validateModelImportSnapshot(value any) error {
+	model, ok := value.(map[string]any)
+	if !ok || len(model) != 6 {
+		return errors.New("Friday model-import snapshot has an invalid shape")
+	}
+	for field := range model {
+		if !map[string]bool{"phase": true, "model_id": true, "bytes_processed": true, "expected_bytes": true, "active": true, "error_present": true}[field] {
+			return errors.New("Friday model-import snapshot contains an unapproved field")
+		}
+	}
+	phases := map[string]bool{"IDLE": true, "OPENING_SOURCE": true, "COPYING": true, "VERIFYING": true, "PROMOTING": true, "COMPLETE": true, "FAILED": true, "CANCELLED": true}
+	phase, ok := model["phase"].(string)
+	if !ok || !phases[phase] {
+		return errors.New("Friday model-import snapshot contains an invalid phase")
+	}
+	if id := model["model_id"]; id != nil {
+		value, ok := id.(string)
+		if !ok || !regexp.MustCompile("^[a-z0-9._-]{1,64}$").MatchString(value) {
+			return errors.New("Friday model-import snapshot contains an invalid model identifier")
+		}
+	}
+	if !validSnapshotInteger(model["bytes_processed"], 0, 9e15) {
+		return errors.New("Friday model-import snapshot contains invalid progress")
+	}
+	if expected := model["expected_bytes"]; expected != nil && !validSnapshotInteger(expected, 1, 9e15) {
+		return errors.New("Friday model-import snapshot contains invalid expected bytes")
+	}
+	active, ok := model["active"].(bool)
+	if !ok || active != map[string]bool{"OPENING_SOURCE": true, "COPYING": true, "VERIFYING": true, "PROMOTING": true}[phase] {
+		return errors.New("Friday model-import snapshot has inconsistent activity state")
+	}
+	if _, ok := model["error_present"].(bool); !ok {
+		return errors.New("Friday model-import snapshot has an invalid error flag")
+	}
+	return nil
+}
+
+func validateLiveCapabilityInventory(value any, sourceRevision string) error {
+	inventory, ok := value.(map[string]any)
+	if !ok || len(inventory) != 9 {
+		return errors.New("Friday live capability inventory has an invalid shape")
+	}
+	for field := range inventory {
+		if !map[string]bool{"schema": true, "captured_at_epoch_ms": true, "source_revision": true, "engine_state": true, "registry_present": true, "build_attestation": true, "record_count": true, "records": true, "truth_policy": true}[field] {
+			return errors.New("Friday live capability inventory contains an unapproved field")
+		}
+	}
+	if inventory["schema"] != "friday-live-capability-inventory-v1" || inventory["source_revision"] != sourceRevision ||
+		!validSnapshotInteger(inventory["captured_at_epoch_ms"], 1, 9e15) {
+		return errors.New("Friday live capability inventory identity or timestamp is invalid")
+	}
+	engineState, ok := inventory["engine_state"].(string)
+	if !ok || !map[string]bool{"NOT_STARTED": true, "WAKING": true, "READY": true, "FAILED_TO_WAKE": true, "UNKNOWN": true}[engineState] {
+		return errors.New("Friday live capability inventory contains an invalid engine state")
+	}
+	if _, ok := inventory["registry_present"].(bool); !ok {
+		return errors.New("Friday live capability inventory has an invalid registry flag")
+	}
+	attestation, ok := inventory["build_attestation"].(map[string]any)
+	if !ok || len(attestation) != 7 {
+		return errors.New("Friday build attestation has an invalid shape")
+	}
+	for field := range attestation {
+		if !map[string]bool{"build_variant": true, "debuggable": true, "application_id": true, "source_revision": true, "evidence_source": true, "component_provenance_attested": true, "interpretation": true}[field] {
+			return errors.New("Friday build attestation contains an unapproved field")
+		}
+	}
+	variant, ok := attestation["build_variant"].(string)
+	if !ok || !map[string]bool{"DEBUG": true, "RELEASE": true}[variant] {
+		return errors.New("Friday build attestation has an invalid build variant")
+	}
+	if _, ok := attestation["debuggable"].(bool); !ok {
+		return errors.New("Friday build attestation has an invalid debug flag")
+	}
+	applicationID, ok := attestation["application_id"].(string)
+	if !ok || len(applicationID) == 0 || len(applicationID) > 128 || !regexp.MustCompile("^[A-Za-z0-9._]+$").MatchString(applicationID) {
+		return errors.New("Friday build attestation has an invalid application identifier")
+	}
+	attestedRevision, ok := attestation["source_revision"].(string)
+	if !ok || (attestedRevision != "unknown" && !revisionPattern.MatchString(attestedRevision)) {
+		return errors.New("Friday build attestation has an invalid source revision")
+	}
+	if attestation["evidence_source"] != "ANDROID_GRADLE_BUILD_CONFIG" {
+		return errors.New("Friday build attestation has an unrecognized evidence source")
+	}
+	if _, ok := attestation["component_provenance_attested"].(bool); !ok {
+		return errors.New("Friday build attestation has an invalid provenance flag")
+	}
+	if attestation["interpretation"] != "Build identity only; does not prove individual component provenance or workflow correctness" {
+		return errors.New("Friday build attestation has an invalid interpretation")
+	}
+	if !validSnapshotInteger(inventory["record_count"], 0, 200) {
+		return errors.New("Friday capability inventory has an invalid record count")
+	}
+	records, ok := inventory["records"].([]any)
+	if !ok || len(records) > 200 || int(inventory["record_count"].(float64)) != len(records) {
+		return errors.New("Friday capability inventory records do not match their count")
+	}
+	for _, raw := range records {
+		record, ok := raw.(map[string]any)
+		if !ok || len(record) != 11 {
+			return errors.New("Friday capability inventory contains an invalid record")
+		}
+		for field := range record {
+			if !map[string]bool{"id": true, "implementation": true, "wiring": true, "runtime": true, "provenance": true, "verification": true, "offline": true, "lifecycle": true, "dependency_count": true, "missing_dependency_count": true, "operation_count": true}[field] {
+				return errors.New("Friday capability record contains an unapproved field")
+			}
+		}
+		id, ok := record["id"].(string)
+		if !ok || !regexp.MustCompile("^[A-Za-z0-9._:-]{1,96}$").MatchString(id) {
+			return errors.New("Friday capability record has an invalid identifier")
+		}
+		enumFields := map[string]map[string]bool{
+			"implementation": {"PRESENT": true, "ABSENT": true, "UNKNOWN": true},
+			"wiring": {"CONNECTED": true, "PARTIAL": true, "DISCONNECTED": true, "UNKNOWN": true},
+			"runtime": {"ACTIVE": true, "IDLE": true, "DEGRADED": true, "FAILED": true, "NOT_OBSERVED": true},
+			"provenance": {"PRODUCTION": true, "FALLBACK": true, "MOCK": true, "FAKE": true, "DEMO": true, "TEST_ONLY": true, "UNKNOWN": true},
+			"verification": {"VERIFIED": true, "PARTIALLY_VERIFIED": true, "FAILED": true, "NOT_TESTED": true, "STALE": true},
+			"offline": {"OFFLINE_VERIFIED": true, "NETWORK_REQUIRED": true, "OFFLINE_UNTESTED": true, "UNKNOWN": true},
+		}
+		for field, allowed := range enumFields {
+			value, ok := record[field].(string)
+			if !ok || !allowed[value] {
+				return errors.New("Friday capability record contains an invalid " + field)
+			}
+		}
+		lifecycle, ok := record["lifecycle"].(string)
+		if !ok || !regexp.MustCompile("^[A-Z_]{1,32}$").MatchString(lifecycle) {
+			return errors.New("Friday capability record contains invalid lifecycle evidence")
+		}
+		dependencies := record["dependency_count"]
+		missing := record["missing_dependency_count"]
+		operations := record["operation_count"]
+		if !validSnapshotInteger(dependencies, 0, 10_000) || !validSnapshotInteger(missing, 0, 10_000) ||
+			!validSnapshotInteger(operations, 0, 10_000) || missing.(float64) > dependencies.(float64) {
+			return errors.New("Friday capability record contains invalid bounded counts")
+		}
+	}
+	truthPolicy, ok := inventory["truth_policy"].(map[string]any)
+	if !ok || len(truthPolicy) != 3 ||
+		truthPolicy["missing_telemetry_means_failure"] != false ||
+		truthPolicy["presence_means_workflow_verified"] != false ||
+		truthPolicy["unknown_provenance_means_fake"] != false {
+		return errors.New("Friday capability inventory violates its truth policy")
+	}
+	return nil
+}
+
+func validateManagedOperationSnapshot(value any) error {
+	if value == nil {
+		return nil
+	}
+	operation, ok := value.(map[string]any)
+	if !ok || len(operation) != 8 {
+		return errors.New("Friday managed-operation snapshot has an invalid shape")
+	}
+	for field := range operation {
+		if !map[string]bool{"kind": true, "operation_id": true, "phase": true, "detail": true, "completed_units": true, "total_units": true, "error_code": true, "active": true}[field] {
+			return errors.New("Friday managed-operation snapshot contains an unapproved field")
+		}
+	}
+	if kind := operation["kind"]; kind != nil {
+		value, ok := kind.(string)
+		if !ok || !regexp.MustCompile("^[a-z][a-z0-9._-]{1,63}$").MatchString(value) {
+			return errors.New("Friday managed-operation snapshot has an invalid kind")
+		}
+	}
+	if id := operation["operation_id"]; id != nil {
+		value, ok := id.(string)
+		if !ok || !regexp.MustCompile("^[A-Za-z0-9._:-]{1,96}$").MatchString(value) {
+			return errors.New("Friday managed-operation snapshot has an invalid identifier")
+		}
+	}
+	phase, ok := operation["phase"].(string)
+	if !ok || !map[string]bool{"IDLE": true, "STARTING": true, "RUNNING": true, "VERIFYING": true, "COMMITTING": true, "SUCCEEDED": true, "FAILED": true, "CANCELLED": true}[phase] {
+		return errors.New("Friday managed-operation snapshot has an invalid phase")
+	}
+	if detail := operation["detail"]; detail != nil {
+		value, ok := detail.(string)
+		if !ok || !regexp.MustCompile("^[A-Z][A-Z0-9_]{0,47}$").MatchString(value) {
+			return errors.New("Friday managed-operation snapshot has invalid detail")
+		}
+	}
+	if !validSnapshotInteger(operation["completed_units"], 0, 9e15) {
+		return errors.New("Friday managed-operation snapshot has invalid progress")
+	}
+	completed := operation["completed_units"].(float64)
+	if total := operation["total_units"]; total != nil && (!validSnapshotInteger(total, completed, 9e15)) {
+		return errors.New("Friday managed-operation snapshot has invalid total units")
+	}
+	if code := operation["error_code"]; code != nil {
+		value, ok := code.(string)
+		if !ok || !regexp.MustCompile("^[A-Za-z0-9_]{1,64}$").MatchString(value) {
+			return errors.New("Friday managed-operation snapshot has an invalid error code")
+		}
+	}
+	active, ok := operation["active"].(bool)
+	if !ok || active != map[string]bool{"STARTING": true, "RUNNING": true, "VERIFYING": true, "COMMITTING": true}[phase] {
+		return errors.New("Friday managed-operation snapshot has inconsistent activity state")
 	}
 	return nil
 }
