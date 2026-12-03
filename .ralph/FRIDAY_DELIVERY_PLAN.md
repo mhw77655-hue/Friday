@@ -1872,3 +1872,26 @@ No deliverable is deferred to a later release. Work can proceed in staged commit
 7. Keep all four deliverables in PR #300's single integrated release candidate. Do not merge or publish until its CI and physical-device acceptance gates pass.
 
 **Continuation rule:** The next session must start with the current PR head and latest CI result, not with another plan rewrite. If a test fails, inspect its failing step/log and repair the cause. If a feature lacks evidence, mark it UNKNOWN/NOT_TESTED rather than claiming it works.
+
+
+### 30.19 Refreshed live handset inspection — current continuation evidence — 2026-12-03
+
+A new bridge health check and direct inspection snapshot were captured after Section 30.18 was written.
+
+**Fresh snapshot facts (app/source values are from the connected phone, not the PR branch):**
+- Bridge and tunnel: READY / connected; snapshot freshness reported FRESH (approximately 1.9 seconds old at retrieval).
+- Device app: Friday 1.0.952, version code 1952, Android API 34.
+- Device source revision: `878cb17c88ba2c8d6b46064211694045cfbd4980` (the installed app is not the current PR candidate).
+- Manifest: 21 declared capabilities; schema self-test PASS; runtime self-test NOT_RUN. A declaration is not execution evidence.
+- Model: 0 installed GGUFs; model runtime UNAVAILABLE; bootstrap state UNKNOWN; native inference library present. This is still the most immediate user-visible blocker.
+- Voice: host BOUND, voice READY, runtime READY, restart count 0, ping 1 ms.
+- Available RAM: 2,651,525,120 bytes (about 2.47 GiB).
+- Available app storage: 21,228,068,864 bytes (about 19.77 GiB).
+- Network: connected at capture time. This does not prove the human-side core requires or uses network; offline acceptance remains untested.
+- Recent turn lifecycle events: 0; exported event count: 0. This means no turn events were present in this bounded journal snapshot, not that conversation has never happened.
+- Historical process/diagnostic counts: 110 failures total; 31 Java crashes, 38 low-memory exits, 3 native crashes, 1 excessive-resource exit, 3 other, 15 package-update exits and 9 user-requested exits. These are retained history, not currently active failures.
+
+**Current conclusion:** selected live telemetry is available and useful, but the manifest's runtime self-test has not been run and there is no installed model. Friday's voice subsystem is ready, while the local model path remains unavailable. No natural offline model conversation has been proven on this handset.
+
+This supersedes the earlier Section 30.17/30.18 storage and RAM snapshot as the newest live baseline. Always re-query before describing these values as current.
+
