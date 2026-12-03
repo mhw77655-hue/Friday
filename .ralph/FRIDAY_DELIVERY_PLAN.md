@@ -1738,3 +1738,81 @@ The update is complete only when all four pillars are present in the same signed
 6. Reproducible CI, Android instrumentation and device evidence for the exact release commit.
 
 The update is one release, not one giant unreviewable code change. Use staged commits, feature boundaries, migrations and reversible promotions. A pillar may be reported as incomplete until its acceptance evidence exists; never hide a failure to preserve the appearance of a single-release promise. "100% improvement" is not a measurable engineering criterion: report baseline-to-candidate improvements by task success, crash/hang rate, latency, memory, energy, offline coverage and verified workflow completion.
+
+
+### 30.16 Inspection-first truth instrumentation — measure the running app before broad reconstruction — 2026-12-03
+
+**Owner's direction:** upgrade Friday's own inspection capability so the running handset can expose what works, what is broken, what is only partially wired, and what is mocked/fake. Use this evidence to scope and prioritize the rebuild instead of blindly rewriting the whole app first.
+
+#### Existing foundations verified in source
+- `DiagnosticRunner` already executes device probes for memory, storage read/write, main-thread responsiveness, network, permissions, runtime footprint and process-exit history; it classifies supplied subsystem signals.
+- `FridayInspectionSnapshotProvider` creates a privacy-filtered remote snapshot with host/build state, selected model/voice status, bounded turn lifecycle counts and process-exit summaries.
+- `FridayInspectionSnapshot` constrains remote data to closed enums, numeric values and bounded lifecycle events; excludes conversation content, transcripts, audio, screen contents, private memory, files, credentials and raw failure messages.
+- `TurnDiagnosticJournal` records conversation lifecycle stage/route/outcome with numeric exchange IDs and elapsed time.
+- `ActionTraceStore` records phone-control action categories and verification state; its contract correctly refuses to equate executor completion with independently verified outcome.
+- `FridayInspectionRelayClient` and settings UI provide an opt-in, expiring, revocable remote inspection session.
+- Deployment notes state that the cloud relay is healthy but the three-way ChatGPT ↔ relay ↔ physical-phone acceptance was not complete at the last documented verification. Recheck current state before claiming live connectivity.
+
+These are useful foundations, not yet a complete whole-app live truth system. Current remote snapshot covers selected host/model/voice and conversation lifecycle facts; it does not establish the actual health of every user-facing feature, screen, native subsystem, memory/cognition organ, or production dependency.
+
+#### Build a local-first Live Truth Engine inside Friday
+A. **Runtime capability registry**
+- Every feature/capability declares stable ID, owning module, required dependencies, expected production implementation, availability conditions, supported offline mode, and one or more safe probes.
+- Discover the concrete runtime implementation actually injected/selected (class/module identity and environment), not merely an interface declaration.
+- Record whether a route is production, fallback, unavailable, test-only, mock, fake, demo or placeholder. Never label an implementation fake based only on a class-name substring; combine DI/build-variant provenance, implementation manifest, runtime instance identity and behaviour evidence.
+- Compare source/build manifest, runtime registry and actually observed execution. Report orphan code, unreachable registrations, unreferenced capabilities and unexpected fallbacks as separate findings.
+
+B. **End-to-end workflow tracing**
+- Correlate each user action to navigation/Compose event → state owner → UPA/capability route → service/repository → persistence/native/OS boundary → independently checked postcondition.
+- Use one trace/correlation ID across async boundaries, processes and workers; include lifecycle, timestamps, durations, cancellation, timeout, retries and bounded error codes.
+- Instrument meaningful operation boundaries, not every method. Use Android Trace/Perfetto-compatible spans for expensive sections; method tracing is an opt-in deep-diagnostic mode because it can distort runtime timing.
+- Record both attempted and completed operations. Completion of a coroutine, HTTP request or worker is not proof that the user-visible effect occurred.
+
+C. **Evidence-based capability truth states**
+Every capability is classified independently along separate axes:
+- Implementation: PRESENT / ABSENT / UNKNOWN.
+- Wiring: CONNECTED / PARTIAL / DISCONNECTED / UNKNOWN.
+- Runtime: ACTIVE / IDLE / DEGRADED / FAILED / NOT_OBSERVED.
+- Provenance: PRODUCTION / FALLBACK / MOCK / FAKE / DEMO / TEST_ONLY / UNKNOWN.
+- Verification: VERIFIED / PARTIALLY_VERIFIED / FAILED / NOT_TESTED / STALE.
+- Offline: OFFLINE_VERIFIED / NETWORK_REQUIRED / OFFLINE_UNTESTED / UNKNOWN.
+
+Do not collapse these axes into one green/red badge. Each finding must include evidence source, last-observed timestamp, build/source revision, probe type (passive or active), freshness and confidence. A missing event means NOT_OBSERVED, not automatically FAILED. A passing unit test means TESTED_IN_ISOLATION, not VERIFIED_ON_DEVICE.
+
+D. **Safe active probes and synthetic journeys**
+- Add read-only health checks and isolated synthetic tests for model import metadata, GGUF integrity, worker readiness, real inference round-trip, memory write/read/restart/retrieval, goal lifecycle, emotion signal processing, voice capture/recognition/synthesis/playback, permissions, notifications and adaptive-fabric decisions.
+- Destructive actions, real messages, memory mutations, device-control actions, external calls and resource-heavy stress tests require explicit owner approval or an isolated disposable fixture.
+- Verify postconditions: e.g. write a synthetic memory record with a test namespace, read it back, restart/reopen, retrieve it, then clean it up; never use private conversation content as test payload.
+- Exercise failure injection in a sandbox to ensure timeout, cancellation, recovery and error visibility are real.
+
+E. **In-app inspection console**
+- Show a live feature/system graph with per-capability truth axes, dependencies, current implementation provenance and evidence freshness.
+- Show the real workflow timeline with missing stages and broken edges.
+- Show screens/actions coverage, including buttons/routes with no connected production handler or no observed outcome.
+- Show model import/load/inference separately, including exact metadata/hash/template, worker process and first-token evidence.
+- Show UPA route selection, memory operations, cognition/emotion/social signals, goals, voice, visual bridge, Venom host state, Fabricator, adaptive fabric and offline dependency status.
+- Provide "Run safe checks", "Capture trace", "Export redacted diagnostic bundle", "Compare with previous build" and owner-controlled sharing.
+- Local inspection is always available offline. The existing 15-minute remote relay remains optional, authenticated, revocable and limited to the approved privacy projection. Do not expand remote payloads to conversations, private memories, screen contents, arbitrary files or credentials.
+
+F. **Build-time static/runtime reconciliation**
+- Generate a signed build capability manifest from Gradle variants and production dependency-injection bindings.
+- Identify debug/test fake implementations accidentally reachable from release source sets; scan placeholders/TODO/unimplemented returns, constant/demo outputs and silent fallback branches as leads, not automatic proof of fake behaviour.
+- At runtime compare manifest declarations to concrete instantiated components and observed execution.
+- Include instrumentation coverage and required probe IDs in CI; fail the release if critical capabilities have no owner, no production binding, or no acceptance evidence.
+
+#### Revised rebuild order
+1. **Inspection foundation first (I0):** strengthen the existing DiagnosticRunner, runtime registry, action/turn journals, snapshot and in-app console. Add end-to-end trace correlation and implementation provenance.
+2. **Live truth inventory (I1):** exercise the running phone through safe probes and owner-guided synthetic journeys. Produce an evidence-backed matrix of working, partial, fake/mock, disconnected, broken and unknown features.
+3. **Prioritized repair (R1/R2):** rebuild only after dependency and failure evidence shows what needs replacement. Fix shared root causes first; preserve verified working paths and user data.
+4. **Same integrated update gate:** the model repair, universal fabric, app rebuild and inspection console still ship together. Inspection-first changes the order of engineering discovery, not the one-release requirement.
+
+#### Definition of done
+- The phone can show which real implementation backs each registered capability and whether it is production/fallback/mock/test-only.
+- At least one representative end-to-end synthetic journey per critical capability has correlated evidence through its actual production path and verified postcondition.
+- Seeded broken, disconnected, mocked and failed components are correctly distinguished by the inspector; unknown remains unknown rather than being falsely green.
+- Offline local inspection works with remote relay disabled.
+- Privacy tests prove that traces and exports exclude user content, credentials, raw personal memory and screen data.
+- Inspection overhead is bounded and measured; Perfetto/method tracing is opt-in for deeper profiling.
+- Results are tied to exact build/source revision and compared across release candidates.
+
+This makes Friday inspectable before it is rebuilt. It does not magically reveal arbitrary runtime truth without instrumentation: every important boundary must emit evidence, and every feature needs a safe probe or an explicit NOT_TESTED status.
