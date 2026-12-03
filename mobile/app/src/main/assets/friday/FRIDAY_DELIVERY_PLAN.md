@@ -2335,3 +2335,31 @@ This supersedes the earlier Section 30.17/30.18 storage and RAM snapshot as the 
 - Live Truth still needs production DI/build provenance attestation, correlated end-to-end traces, independent postconditions and seeded synthetic journeys.
 
 **Continuation anchor:** the product-code head 95710ae815f7b975a034daf2693a823c205927eb passed CI run 47051006306. Plan synchronization advanced PR #300 to fba97dede131a4fc881a0ed0efd86962570ab327; validation for that plan-only head is not yet confirmed. A deeper audit identified that InputStream interruption may not unblock all provider streams, so active-stream close-on-cancellation and adversarial provider tests are the next source task. Physical handset remains enrolled but disconnected.
+### 30.31 Complexity reduction — consolidate repair and acceptance — 2026-12-03
+
+**Owner direction:** stop expanding the delivery checklist for every newly discovered edge case. Reduce implementation and verification complexity by building a small set of universal mechanisms that absorb classes of failures. Preserve the ambitious capability scope; simplify how it is implemented and proven.
+
+**Universal operation contract**
+- Standardize long-running work (model import/load, memory persistence, voice processing, resource preparation, Fabricator jobs and similar operations) behind one lifecycle: START → RUN → VERIFY → COMMIT.
+- Every operation exposes one shared state/result/error/cancellation contract, one progress channel, one cleanup path, and one recovery policy. Domain adapters supply only the operation-specific work.
+- Failure and cancellation must converge on idempotent cleanup. A commit is permitted only after an independent postcondition succeeds. Preserve the last known-good state until commit.
+- Avoid bespoke timeout, cancellation, retry, cleanup, progress and recovery implementations in each feature. Use shared policies with bounded, configurable defaults and explicit capability overrides only where required.
+
+**Universal diagnosis and repair contract**
+- One correlated execution graph records component identity, dependency edges, operation lifecycle, evidence, provenance and outcome.
+- One repair loop: OBSERVE → DIAGNOSE → ADAPT/REPAIR → VERIFY → LEARN/PRESERVE.
+- Reuse repair strategies across capabilities. Promote a strategy only after independent verification; retain rollback and provenance.
+- Keep implementation presence, wiring, execution, outcome and offline behaviour as distinct evidence dimensions, but expose them through one common evidence model rather than separate feature-specific checklists.
+
+**Acceptance simplification**
+- Define a small set of universal invariants: no false success; no indefinite user-visible operation; cancellation reaches cleanup; failed work does not corrupt last-known-good state; success requires a verified postcondition; offline human-side operation does not require network.
+- Test each invariant deeply at the shared operation/controller layer. Add only a small number of integration/release-candidate tests for boundaries that shared tests cannot prove (Android document provider, physical-device native inference, offline restart). Do not duplicate every edge case at every test layer.
+- Use risk-based testing and retire redundant or low-signal tests. Prefer fast isolated tests for logic and a few high-fidelity tests for real platform boundaries, consistent with Android's testing guidance.
+
+**Scope discipline**
+- Do not add a new standalone requirement for each newly discovered failure mode when it can be expressed as an invariant or adapter fixture under a universal mechanism.
+- Keep the integrated deliverables unchanged: model pipeline repair, universalized mechanisms from the GitHub design-history files, Live Truth Engine, and evidence-led targeted repairs.
+- The blanket rebuild remains replaced by inspection-first targeted repair.
+- This section is an architectural direction and plan update, not a claim that the shared controller or repair loop has already been implemented.
+
+**Immediate next step:** inspect existing operation/import state machines and identify the smallest shared abstraction that can replace duplicated lifecycle, cancellation, progress, cleanup and verification logic. Refactor the importer as the first adapter; reuse that contract for the next subsystem only after its behaviour is validated.
