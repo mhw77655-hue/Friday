@@ -262,7 +262,7 @@ class FridayInspectionRelayClient(context: Context) {
                         }
                         "snapshot_request" -> {
                             val requestId = message.getString("requestId")
-                            val snapshot = FridayInspectionSnapshotProvider.capture(app).toJson()
+                            val snapshot = FridayInspectionSnapshotProvider.capture(app).toRemoteJson()
                             webSocket.send(
                                 JSONObject()
                                     .put("type", "snapshot")
