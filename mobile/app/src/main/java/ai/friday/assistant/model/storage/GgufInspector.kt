@@ -30,15 +30,16 @@ object GgufInspector {
     fun inspect(file: java.io.File): GgufInspection {
         require(file.isFile && file.length() >= 24L) { "GGUF file is missing or truncated." }
         RandomAccessFile(file, "r").use { input ->
+            var byteOrder = ByteOrder.LITTLE_ENDIAN
             fun readU32(): Long {
                 val bytes = ByteArray(4)
                 input.readFully(bytes)
-                return ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).int.toLong() and 0xffffffffL
+                return ByteBuffer.wrap(bytes).order(byteOrder).int.toLong() and 0xffffffffL
             }
             fun readU64(): Long {
                 val bytes = ByteArray(8)
                 input.readFully(bytes)
-                val value = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).long
+                val value = ByteBuffer.wrap(bytes).order(byteOrder).long
                 require(value >= 0) { "GGUF contains an unsupported unsigned integer above the signed file limit." }
                 return value
             }
@@ -77,8 +78,15 @@ object GgufInspector {
             val magic = ByteArray(4)
             input.readFully(magic)
             require(magic.contentEquals(byteArrayOf(0x47, 0x47, 0x55, 0x46))) { "Selected file is not GGUF." }
-            val version = readU32().toInt()
-            require(version in 2..3) { "GGUF version $version is not supported by this inspector." }
+            val versionBytes = ByteArray(4)
+            input.readFully(versionBytes)
+            val littleVersion = ByteBuffer.wrap(versionBytes).order(ByteOrder.LITTLE_ENDIAN).int
+            val bigVersion = ByteBuffer.wrap(versionBytes).order(ByteOrder.BIG_ENDIAN).int
+            val version = when {
+                littleVersion in 2..3 -> littleVersion.also { byteOrder = ByteOrder.LITTLE_ENDIAN }
+                bigVersion in 2..3 -> bigVersion.also { byteOrder = ByteOrder.BIG_ENDIAN }
+                else -> throw IllegalArgumentException("GGUF version is unsupported by this inspector.")
+            }
             val tensorCount = readU64()
             val metadataCount = readU64()
             require(tensorCount in 1..MAX_TENSORS && metadataCount <= MAX_METADATA) {
