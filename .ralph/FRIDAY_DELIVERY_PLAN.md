@@ -1674,3 +1674,67 @@ This is not permission for a blind big-bang rewrite, nor is source-file presence
 6. **R3 whole-app device acceptance** is mandatory before calling the next update a major rebuild or a finished Friday release.
 
 The scope is the entire Android product and its production-connected services, not merely the model screen or one selected feature. Do not rewrite proven components for aesthetic consistency; replace components because evidence shows they are broken, disconnected, unsafe, or incapable of the target behaviour.
+
+
+### 30.15 One integrated major update — four inseparable delivery pillars — 2026-12-03
+
+**Owner's release constraint:** the model repair, universal mechanisms derived from both GitHub design-history files, whole-application rebuild, and first-class inspection/engineering tools ship together in ONE integrated Friday update. They may be developed in staged commits and validated in parallel, but no pillar is deferred to a later release while the update is called complete.
+
+Source material explicitly reviewed on main:
+- `GitHub_File_Deletion.txt` (143,489 characters): hierarchical SSD/RAM/VRAM memory, predictive memory management, MoE expert streaming, KV-cache compression, context management, speculative/predictive decoding, sleep/dream continual development, precision/quantization selection, Linux/hardware optimization, GTA-style storage streaming/culling and semantic relevance culling.
+- `GitHub_File_Deletion__1_.txt` (92,339 characters): the Human Cognitive & Emotional Architecture, unified identity/continuity, human-side offline operation, Nano Algorithm Environment, Venom host symbiosis, Fabricator, agency/initiative, continual development, and the living, symbiotic and creation feedback loops.
+These files are engineering-history inputs, not instructions to copy every quoted external claim or to preserve earlier mistaken implementation assumptions.
+
+#### Pillar A — Model pipeline fixed end-to-end
+- Repair the observed infinite import/loading failure and make import phases, progress, cancellation, validation and failure terminal states truthful.
+- Prove exact selected GGUF metadata, architecture and chat-template compatibility with the pinned AArch64 runtime.
+- Prove import → private vault → integrity verification → model admission → worker launch → model load → first token → multi-turn dialogue → offline operation → interruption/restart recovery.
+- Treat model import, model load and conversational readiness as separate observable states.
+- Keep the human-side core offline; cloud/remote compute is optional machine-side expansion.
+- Include resource-aware context/KV policy and model lifecycle in the universal fabric, rather than special-casing only the currently selected Qwen file.
+
+#### Pillar B — Universal mechanisms, deepest coherent implementations
+Build a universal resource and capability fabric, not a collection of model-specific tricks:
+- Hierarchical memory across RAM, VRAM, local SSD and optional remote machine-side storage, with explicit latency/bandwidth/capacity/energy/privacy costs. SSD-backed paging is not literally equivalent to RAM; prevent thrashing through working-set admission, locality and bounded prefetch.
+- Predictive memory manager: observe access patterns, forecast working sets, prefetch under budget, pin critical state, evict/reclaim by semantic and temporal value, and learn from misses/thrashing.
+- Universal demand-driven streaming/culling: GTA-inspired resource streaming generalized to tensors, model layers, routed experts, KV blocks, embeddings, sensory buffers, memory nodes, tools and intermediate state.
+- MoE/expert fabric: route-aware expert residency/cache/prefetch where model capability metadata supports it; dense, recurrent/state-space, hybrid, multimodal and non-transformer adapters must negotiate capabilities rather than inherit false MoE assumptions.
+- KV/context fabric: cache admission, quantization/compression, eviction, prefix reuse and context scheduling with quality and correctness tests.
+- Speculative/predictive execution: dependency prediction, draft/verify decoding and tool/resource preloading only where compatible and measurably beneficial; retain exact fallback.
+- Precision manager: choose supported quantization/precision by quality, latency, memory, energy and hardware; preserve numerical safety and rollback.
+- Hardware/environment adaptation: benchmark actual CPU/GPU/NPU, ISA, memory, storage, thermal and OS capabilities; select compatible execution environments dynamically. No unverified promise that an OS switch alone makes code faster.
+- Semantic relevance culling: preserve identity-critical, safety-critical, active-goal and high-value context; cull only reconstructible low-value state with provenance and recovery.
+- Offline sleep/dream development: consolidate episodic experience, detect contradictions, replay representative tasks, generate hypotheses and procedural improvements, evaluate on held-out tasks and promote only independently verified changes. This changes Friday's memory/policies/capabilities, not foundation-model weights unless a separately supported training path proves it.
+- Integrate all mechanisms through UPA and Nano policy coordination. Mechanism adapters remain replaceable. Venom adapts Friday to hosts without changing her protected identity.
+
+#### Pillar C — Whole application rebuild
+R0-R3 from Section 30.14 are mandatory parts of this same release candidate, not a follow-up release:
+- Audit every screen, user action, service, worker, repository, persistence path, native boundary, permission, background workflow and recovery route.
+- Trace each action to a real production effect; identify stubs, mocks, fake-success, unreachable/dead, duplicate, partially wired, broken and unverified paths.
+- Reconstruct lifecycle, navigation, state ownership, dependency composition, error/cancel/timeout/retry semantics, persistence, migration, recovery and diagnostics where evidence shows the current implementation is broken.
+- Reconnect each real capability to the one continuing Friday individual and UPA; remove or quarantine misleading code after reference analysis.
+- Preserve user data, memories, identity, settings, imported models and update-in-place signing continuity.
+- Rebuild by dependency and risk, not by superficial UI order. No feature may be marked complete because its class compiles.
+
+#### Pillar D — Inspection and engineering tools as product capabilities
+Ship useful tools in the same update, with local-first operation:
+- Device/app inspector: app/build/source revision, Android/ABI, permissions, service/worker state, storage/RAM/thermal/battery and native process health.
+- Workflow inspector: screen/action inventory, action-to-effect trace, lifecycle transitions, stuck-state detection, timeout/cancellation and persistence verification.
+- Model inspector: import phase/progress/error, file size/hash/GGUF metadata, template compatibility, resource admission, worker PID/exit, load state, first-token latency and generation health.
+- Cognitive/continuity inspector: UPA routing, goal/task state, memory retrieval/write-back/consolidation, provenance, identity integrity and offline/network dependency checks. Never expose private thought traces or raw personal memories to remote telemetry.
+- Adaptive-fabric inspector: resource residency, page/working-set decisions, cache hits/misses, expert routing, prefetch benefit/waste, KV/context usage, pressure/thermal decisions and measured latency/quality/energy.
+- Diagnostics: bounded structured event journal, crash/ANR evidence, correlation IDs, reproducible bug bundles, source/build correlation and owner-controlled export.
+- Engineering workbench: repository/dependency inspection, issue reproduction, candidate patch generation, isolated build/test, independent regression checks, diff review, approval and rollback.
+- Fabricator uses these tools to discover gaps, research, construct and validate improvements; it must not self-approve its own patches or bypass owner authority.
+- Internal inspection and self-repair work offline where possible. Any remote inspection session is optional, owner-opt-in, authenticated, revocable and read-only. Do not expose arbitrary shell/RPC, raw conversation, personal memory, screen contents, files or credentials.
+
+#### One integrated release gate
+The update is complete only when all four pillars are present in the same signed release candidate and the following evidence is attached:
+1. Model import/load/inference/offline/restart acceptance on the physical handset.
+2. Universal fabric benchmark results against unoptimized baselines on at least two materially different workload/model architecture classes where supported; unsupported adapters must fail safely.
+3. Whole-app R0-R3 workflow matrix with no known critical broken user journeys, no false-success UI and preserved user data.
+4. Inspection tools demonstrably diagnose seeded import, worker, permission, lifecycle, memory-pressure and workflow failures, and Fabricator can produce a candidate that passes independent tests before approval.
+5. Offline acceptance proving the human-side individual continues without network access; remote inspection and machine-side engineering are optional expansions.
+6. Reproducible CI, Android instrumentation and device evidence for the exact release commit.
+
+The update is one release, not one giant unreviewable code change. Use staged commits, feature boundaries, migrations and reversible promotions. A pillar may be reported as incomplete until its acceptance evidence exists; never hide a failure to preserve the appearance of a single-release promise. "100% improvement" is not a measurable engineering criterion: report baseline-to-candidate improvements by task success, crash/hang rate, latency, memory, energy, offline coverage and verified workflow completion.
