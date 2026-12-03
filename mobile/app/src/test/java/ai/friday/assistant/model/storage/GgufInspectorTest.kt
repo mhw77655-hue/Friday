@@ -19,7 +19,7 @@ class GgufInspectorTest {
             assertEquals(1L, result.tensorCount)
             assertEquals(2L, result.metadataCount)
             assertTrue(0L in result.tensorTypes)
-            assertEquals(144L, result.fileBytes)
+            assertEquals(176L, result.fileBytes)
         } finally {
             file.delete()
         }
@@ -37,7 +37,7 @@ class GgufInspectorTest {
     }
 
     private fun validSingleTensorGguf(): ByteArray {
-        val bytes = ByteBuffer.allocate(144).order(ByteOrder.LITTLE_ENDIAN)
+        val bytes = ByteBuffer.allocate(176).order(ByteOrder.LITTLE_ENDIAN)
         bytes.put(byteArrayOf(0x47, 0x47, 0x55, 0x46))
         bytes.putInt(3)
         bytes.putLong(1L) // tensor count
@@ -53,7 +53,7 @@ class GgufInspectorTest {
         bytes.putLong(4L)
         bytes.putInt(0) // F32
         bytes.putLong(0L) // tensor data offset
-        while (bytes.position() < 128) bytes.put(0)
+        while (bytes.position() < 160) bytes.put(0)
         bytes.putFloat(1f)
         bytes.putFloat(2f)
         bytes.putFloat(3f)
