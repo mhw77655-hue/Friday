@@ -35,7 +35,11 @@ data class OfflineModelInstallState(
     val installedPath: String? = null,
     val error: String? = null,
     val complete: Boolean = false,
-    val phase: OfflineModelInstallPhase = OfflineModelInstallPhase.IDLE
+    val phase: OfflineModelInstallPhase = OfflineModelInstallPhase.IDLE,
+    /** Closed, privacy-safe failure classification for remote diagnostics. */
+    val errorCode: String? = null,
+    /** Last active import phase when a terminal failure/cancellation occurred. */
+    val failurePhase: String? = null
 ) {
     val fraction: Float?
         get() = if (expectedBytes > 0) (importedBytes.toFloat() / expectedBytes).coerceIn(0f, 1f) else null
@@ -357,7 +361,9 @@ class OfflineModelLibrary(context: Context) {
                 importedBytes = lastState.importedBytes,
                 expectedBytes = lastState.expectedBytes,
                 error = "Import cancelled. The incomplete file was discarded; the previous installed model was left untouched.",
-                phase = OfflineModelInstallPhase.CANCELLED
+                phase = OfflineModelInstallPhase.CANCELLED,
+                errorCode = "IMPORT_CANCELLED",
+                failurePhase = lastState.phase.name
             )
             throw cancelled
         } catch (failure: Exception) {
@@ -370,7 +376,9 @@ class OfflineModelLibrary(context: Context) {
                 importedBytes = lastState.importedBytes,
                 expectedBytes = lastState.expectedBytes,
                 error = failure.message ?: "Local model import failed.",
-                phase = OfflineModelInstallPhase.FAILED
+                phase = OfflineModelInstallPhase.FAILED,
+                errorCode = classifyImportFailure(failure, lastState.phase),
+                failurePhase = lastState.phase.name
             )
             throw failure
         }
@@ -395,6 +403,28 @@ class OfflineModelLibrary(context: Context) {
      * Timeout/cancellation signals are forwarded to the DocumentsProvider and the
      * descriptor stream is closed if the suspended caller no longer accepts it.
      */
+    private fun classifyImportFailure(
+        failure: Exception,
+        phase: OfflineModelInstallPhase
+    ): String {
+        val message = failure.message.orEmpty().lowercase()
+        return when {
+            failure is SecurityException -> "SOURCE_ACCESS_DENIED"
+            message.contains("did not open") && message.contains("45 seconds") -> "SOURCE_OPEN_TIMEOUT"
+            message.contains("pinned sha-256 digest") -> "PINNED_DIGEST_NOT_CONFIGURED"
+            message.contains("sha-256") -> "SHA256_MISMATCH"
+            message.contains("missing gguf header") -> "INVALID_GGUF_HEADER"
+            message.contains("smaller than friday") -> "MODEL_FILE_TOO_SMALL"
+            message.contains("not enough private storage") || message.contains("storage ran low") ->
+                "INSUFFICIENT_PRIVATE_STORAGE"
+            message.contains("could not open") || phase == OfflineModelInstallPhase.OPENING_SOURCE ->
+                "SOURCE_OPEN_FAILED"
+            phase == OfflineModelInstallPhase.PROMOTING -> "MODEL_PROMOTION_FAILED"
+            failure is IOException -> "MODEL_IO_FAILURE"
+            else -> "MODEL_IMPORT_FAILED"
+        }
+    }
+
     private suspend fun openSourceStream(uri: Uri): java.io.InputStream =
         suspendCancellableCoroutine { continuation ->
             val cancellation = CancellationSignal()
