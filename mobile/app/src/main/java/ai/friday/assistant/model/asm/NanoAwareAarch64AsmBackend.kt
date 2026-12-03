@@ -97,7 +97,8 @@ class NanoAwareAarch64AsmBackend(
         if (selectedFile == null || admission == null) {
             unavailable[handle] =
                 "No supported offline Qwen3/Qwen3.5 model fits the phone's current Nano budget. $lastReason " +
-                    "For the resident tier install Qwen3.5 0.8B Q4_K_M; for reasoning install Qwen3.5 2B Q4_K_M."
+                    "For the resident tier import ${OfflineModelCatalog.resident.displayName}; " +
+                    "for reasoning import ${OfflineModelCatalog.reasoning.displayName}."
             return handle
         }
 
