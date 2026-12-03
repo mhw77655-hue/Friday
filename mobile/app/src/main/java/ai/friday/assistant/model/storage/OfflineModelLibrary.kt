@@ -117,7 +117,6 @@ class OfflineModelLibrary(context: Context) {
                 phase = OfflineModelInstallPhase.VERIFYING
             )
             val matches = matchesSha256(target, expected) { verified ->
-                reportProgress(verified, target.length())
                 mutableState.value = OfflineModelInstallState(
                     modelId = asset.id,
                     importedBytes = verified,
