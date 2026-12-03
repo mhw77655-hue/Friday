@@ -5,7 +5,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Trace
 import android.os.StatFs
-import android.provider.OpenableColumns
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -19,7 +18,7 @@ import java.io.IOException
 import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicInteger
 
-enum class OfflineModelInstallPhase { IDLE, COPYING, VERIFYING, PROMOTING, COMPLETE, FAILED, CANCELLED }
+enum class OfflineModelInstallPhase { IDLE, OPENING_SOURCE, COPYING, VERIFYING, PROMOTING, COMPLETE, FAILED, CANCELLED }
 
 data class OfflineModelInstallState(
     val modelId: String? = null,
@@ -36,6 +35,7 @@ data class OfflineModelInstallState(
     /** Terminal failure/cancellation is never rendered as an active spinner. */
     val isActive: Boolean
         get() = phase in setOf(
+            OfflineModelInstallPhase.OPENING_SOURCE,
             OfflineModelInstallPhase.COPYING,
             OfflineModelInstallPhase.VERIFYING,
             OfflineModelInstallPhase.PROMOTING
@@ -80,7 +80,7 @@ class OfflineModelLibrary(context: Context) {
     suspend fun importFromUri(uri: Uri, asset: OfflineModelAsset): File = withContext(Dispatchers.IO) {
         val partial = File(modelDir, asset.filename + ".importing")
         try {
-            mutableState.value = OfflineModelInstallState(modelId = asset.id, phase = OfflineModelInstallPhase.COPYING)
+            mutableState.value = OfflineModelInstallState(modelId = asset.id, phase = OfflineModelInstallPhase.OPENING_SOURCE)
             require(uri.scheme == "content" || uri.scheme == "file") {
                 "Choose a local document from device storage; network URLs are not accepted."
             }
@@ -96,8 +96,9 @@ class OfflineModelLibrary(context: Context) {
                 return@withContext installed
             }
 
-            val declaredBytes = queryDocumentSize(uri)
-            val requiredBytes = (declaredBytes ?: asset.expectedMinimumBytes) + MIN_FREE_BYTES
+            // Avoid provider metadata queries before opening the stream; some document providers block here.
+            // Admit against the catalog minimum and enforce free space continuously while streaming.
+            val requiredBytes = asset.expectedMinimumBytes + MIN_FREE_BYTES
             check(availableStorageBytes() >= requiredBytes) {
                 "Not enough private storage for this model plus Friday's safety reserve."
             }
@@ -106,6 +107,7 @@ class OfflineModelLibrary(context: Context) {
             val coroutineContext = currentCoroutineContext()
             val source = appContext.contentResolver.openInputStream(uri)
                 ?: throw IOException("Android could not open the selected local model document.")
+            mutableState.value = OfflineModelInstallState(modelId = asset.id, phase = OfflineModelInstallPhase.COPYING)
             var copied = 0L
             val copyTrace = ModelImportTrace.begin("Friday.ModelImport.Copy")
             try {
@@ -126,7 +128,7 @@ class OfflineModelLibrary(context: Context) {
                             output.write(buffer, 0, count)
                             copied += count
                             mutableState.value = OfflineModelInstallState(
-                                modelId = asset.id, importedBytes = copied, expectedBytes = declaredBytes ?: -1L,
+                                modelId = asset.id, importedBytes = copied, expectedBytes = -1L,
                                 phase = OfflineModelInstallPhase.COPYING
                             )
                         }
@@ -139,9 +141,6 @@ class OfflineModelLibrary(context: Context) {
 
             check(copied >= asset.expectedMinimumBytes) {
                 "The selected model file is smaller than Friday's pinned asset."
-            }
-            if (declaredBytes != null) check(copied == declaredBytes) {
-                "The selected document ended at $copied bytes, but its provider reported $declaredBytes bytes."
             }
             check(hasGgufHeader(partial)) { "The selected file is not a valid GGUF model (missing GGUF header)." }
 
@@ -214,12 +213,6 @@ class OfflineModelLibrary(context: Context) {
         if (mutableState.value.modelId == asset.id) mutableState.value = OfflineModelInstallState()
         return targetRemoved && partialRemoved && markerRemoved
     }
-
-    private fun queryDocumentSize(uri: Uri): Long? = runCatching {
-        appContext.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
-            if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0).takeIf { it > 0L } else null
-        }
-    }.getOrNull()
 
     private suspend fun matchesSha256(
         file: File, expected: String, onProgress: ((Long) -> Unit)? = null
