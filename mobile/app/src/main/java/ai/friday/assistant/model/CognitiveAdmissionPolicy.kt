@@ -39,16 +39,17 @@ data class TurnServeOutcome(
     val requestedTier: ModelTier,
     val servedTier: ModelTier,
     val degraded: Boolean,
-    /** The handle the turn is served from, when the reasoning organ was woken. */
+    /** The real local handle selected for this turn, when one is available. */
     val servedHandle: ModelHandle? = null
 )
 
 /**
- * Decides per turn whether to wake the reasoning organ. Below-threshold doubt
- * never triggers a reasoning-tier request — the resident tier handles it;
- * at-or-above-threshold doubt does. A governor DENY/DEGRADE_TO is carried back
- * on [TurnServeOutcome.degraded] so the turn completes on the served tier
- * instead of crashing or hanging.
+ * Decides which local model tier should serve a turn. Below-threshold doubt
+ * prefers the resident tier; the production overload verifies that tier is
+ * actually available and escalates to reasoning only when no resident model
+ * can serve. At-or-above-threshold doubt prefers reasoning and falls back to
+ * resident when needed. A governor DENY/DEGRADE_TO is carried back on
+ * [TurnServeOutcome.degraded] so the turn completes on an available tier.
  */
 class CognitiveAdmissionPolicy(
     private val doubtThreshold: Double = 0.5
@@ -99,6 +100,85 @@ class CognitiveAdmissionPolicy(
                 degraded = result.degraded,
                 servedHandle = result.handle
             )
+        }
+    }
+
+    /**
+     * Production turn admission. Both tiers are woken through the same
+     * ModelManager, and availability is checked against the live backend—not
+     * inferred from a returned lifecycle token.
+     *
+     * A missing resident model escalates to an available reasoning model so
+     * importing only Qwen3.5 still gives ordinary turns a real local LLM.
+     * A missing reasoning model falls back to an available resident model.
+     */
+    suspend fun serveTurn(
+        uncertainty: UncertaintyProfile,
+        wakeResident: suspend () -> WakeResult,
+        wakeReasoning: suspend () -> WakeResult,
+        isAvailable: (WakeResult) -> Boolean
+    ): TurnServeOutcome = when (decide(uncertainty)) {
+        CognitiveAdmissionDecision.RESIDENT -> {
+            val resident = wakeResident()
+            if (isAvailable(resident)) {
+                TurnServeOutcome(
+                    decision = CognitiveAdmissionDecision.RESIDENT,
+                    requestedTier = ModelTier.RESIDENT,
+                    servedTier = resident.servedTier,
+                    degraded = false,
+                    servedHandle = resident.handle
+                )
+            } else {
+                val reasoning = wakeReasoning()
+                if (isAvailable(reasoning)) {
+                    TurnServeOutcome(
+                        decision = CognitiveAdmissionDecision.RESIDENT,
+                        requestedTier = ModelTier.RESIDENT,
+                        servedTier = reasoning.servedTier,
+                        degraded = false,
+                        servedHandle = reasoning.handle
+                    )
+                } else {
+                    TurnServeOutcome(
+                        decision = CognitiveAdmissionDecision.RESIDENT,
+                        requestedTier = ModelTier.RESIDENT,
+                        servedTier = resident.servedTier,
+                        degraded = false,
+                        servedHandle = resident.handle
+                    )
+                }
+            }
+        }
+        CognitiveAdmissionDecision.REASONING -> {
+            val reasoning = wakeReasoning()
+            if (isAvailable(reasoning)) {
+                TurnServeOutcome(
+                    decision = CognitiveAdmissionDecision.REASONING,
+                    requestedTier = ModelTier.ON_DEMAND_REASONING,
+                    servedTier = reasoning.servedTier,
+                    degraded = reasoning.degraded,
+                    servedHandle = reasoning.handle
+                )
+            } else {
+                val resident = wakeResident()
+                if (isAvailable(resident)) {
+                    TurnServeOutcome(
+                        decision = CognitiveAdmissionDecision.REASONING,
+                        requestedTier = ModelTier.ON_DEMAND_REASONING,
+                        servedTier = resident.servedTier,
+                        degraded = true,
+                        servedHandle = resident.handle
+                    )
+                } else {
+                    TurnServeOutcome(
+                        decision = CognitiveAdmissionDecision.REASONING,
+                        requestedTier = ModelTier.ON_DEMAND_REASONING,
+                        servedTier = reasoning.servedTier,
+                        degraded = reasoning.degraded,
+                        servedHandle = reasoning.handle
+                    )
+                }
+            }
         }
     }
 }

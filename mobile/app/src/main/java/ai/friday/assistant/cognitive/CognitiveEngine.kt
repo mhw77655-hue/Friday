@@ -86,9 +86,10 @@ class CognitiveEngine(
 
     /**
      * Stage 04 FEP wake gate: when wired (with [modelManager]) every routed
-     * DIRECT_REPLY turn consults this policy on its uncertainty profile to
-     * decide resident-vs-reasoning tier, waking the reasoning organ on high
-     * doubt. Null keeps the pre-Stage-04 path byte-for-byte.
+     * DIRECT_REPLY turn consults this policy on its uncertainty profile,
+     * wakes the preferred local tier, verifies availability, and falls back
+     * between resident/reasoning without ever routing human inference to cloud.
+     * Null keeps the pre-Stage-04 path byte-for-byte.
      */
     private val cognitiveAdmissionPolicy: ai.friday.assistant.model.CognitiveAdmissionPolicy? = null,
 
@@ -417,37 +418,46 @@ class CognitiveEngine(
         val decision = intentToDecision(intentCategory)
 
         // Stage 04 FEP wake gate: decide resident-vs-reasoning on this turn's
-        // real uncertainty profile and, on high doubt, wake the reasoning
-        // organ through the single ModelManager loading path. Runs BEFORE the
+        // real uncertainty profile, wake the preferred tier through the single
+        // ModelManager loading path, and verify that the backend really has it.
+        // Missing resident weights escalate to reasoning; unavailable reasoning
+        // falls back to resident. Runs BEFORE the
         // ContinuityGate snapshot is built so the per-turn model-tier signal
         // (resident vs ON_DEMAND_REASONING) can ride the snapshot as the
         // gate's MODEL_TIER contribution (CONTINUITY-GATE-ENFORCED-SEAM).
         val admissionOutcome =
             if (allowModelWake && decision == TurnDecision.DIRECT_REPLY && modelManager != null && cognitiveAdmissionPolicy != null) {
-                cognitiveAdmissionPolicy.serveTurn(cognitiveResult.finalState.uncertainty) {
-                    modelManager.wake(
-                        ai.friday.assistant.model.OrganRole.REASONING,
-                        task = "direct-reply"
-                    )
-                }
+                cognitiveAdmissionPolicy.serveTurn(
+                    uncertainty = cognitiveResult.finalState.uncertainty,
+                    wakeResident = {
+                        modelManager.wake(
+                            ai.friday.assistant.model.OrganRole.RESIDENT,
+                            task = "direct-reply-resident"
+                        )
+                    },
+                    wakeReasoning = {
+                        modelManager.wake(
+                            ai.friday.assistant.model.OrganRole.REASONING,
+                            task = "direct-reply-reasoning"
+                        )
+                    },
+                    isAvailable = { wake ->
+                        modelManager.isTierAvailable(wake.servedTier)
+                    }
+                )
             } else {
                 null
             }
 
-        // REASONING-TIER-MODEL-GROUND-TRUTH-AND-WIRE: when the gate admitted the
-        // reasoning tier for this DIRECT_REPLY turn (served on
-        // ON_DEMAND_REASONING, NOT degraded), book that tier's distinct loaded
-        // handle so the generation channel that answers this turn
-        // (sendBlock -> ModelManager.send, the production bridge continuation)
-        // generates from the reasoning model instead of the resident provider.
-        // The booking is consumed synchronously by send() and cleared in turn
-        // teardown below — it never spans turns.
-        if (modelManager != null &&
-            admissionOutcome?.decision == ai.friday.assistant.model.CognitiveAdmissionDecision.REASONING &&
-            admissionOutcome.servedTier == ai.friday.assistant.model.ModelTier.ON_DEMAND_REASONING &&
-            admissionOutcome.servedHandle != null &&
-            !admissionOutcome.degraded
-        ) {
+        // Book the exact available local handle selected above, regardless of
+        // whether it is resident, reasoning, or a verified fallback. The
+        // generation channel (sendBlock -> ModelManager.send) consumes it
+        // synchronously for this turn; teardown below clears any unconsumed
+        // booking so it can never leak into a later turn.
+        if (modelManager != null && admissionOutcome?.servedHandle != null) {
+            // Book whichever real local tier the admission policy selected:
+            // resident, reasoning, or a verified degradation/fallback. The
+            // manager independently rejects unavailable typed-gap handles.
             modelManager.noteTurnServe(admissionOutcome.servedHandle)
         }
 
