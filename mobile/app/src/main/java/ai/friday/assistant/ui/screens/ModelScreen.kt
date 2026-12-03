@@ -455,13 +455,14 @@ private fun OfflineModelLibrary(modelManager: ModelManager) {
     var modelLoadMessages by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     val universalImporter = remember(context) { UniversalGgufImporter(context) }
     var importedModels by remember { mutableStateOf(universalImporter.installed()) }
+    var universalImportJob by remember { mutableStateOf<Job?>(null) }
     val universalImportState by universalImporter.state.collectAsStateWithLifecycle()
     val universalImportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         val uri = result.data?.data
         if (uri != null) {
-            scope.launch {
+            universalImportJob = scope.launch {
                 try {
                     universalImporter.importFromUri(uri)
                     importedModels = universalImporter.installed()
@@ -469,6 +470,8 @@ private fun OfflineModelLibrary(modelManager: ModelManager) {
                     throw cancelled
                 } catch (failure: Exception) {
                     importError = failure.message ?: "Universal GGUF import failed."
+                } finally {
+                    universalImportJob = null
                 }
             }
         }
@@ -521,7 +524,7 @@ private fun OfflineModelLibrary(modelManager: ModelManager) {
                 style = FridayType.Technical.copy(fontSize = 11.sp, color = FridayColors.TextSecondary)
             )
             Button(
-                enabled = importJob == null && !universalImportState.phase.let { it in setOf("OPENING_SOURCE", "COPYING", "INSPECTING", "VERIFYING", "REGISTERING") },
+                enabled = importJob == null && universalImportJob == null && !universalImportState.phase.let { it in setOf("OPENING_SOURCE", "COPYING", "INSPECTING", "VERIFYING", "REGISTERING") },
                 onClick = {
                     val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE)
@@ -537,6 +540,7 @@ private fun OfflineModelLibrary(modelManager: ModelManager) {
                     style = FridayType.Technical.copy(fontSize = 11.sp, color = FridayColors.TextSecondary)
                 )
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                TextButton(onClick = { universalImportJob?.cancel() }) { Text("Cancel universal import") }
             }
             universalImportState.error?.let {
                 Text(it, color = FridayColors.CoreWarning, style = FridayType.Technical)
