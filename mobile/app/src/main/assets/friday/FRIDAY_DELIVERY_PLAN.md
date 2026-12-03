@@ -2074,3 +2074,31 @@ This supersedes the earlier Section 30.17/30.18 storage and RAM snapshot as the 
 7. After supported installation on the owner handset, prove exact pinned GGUF import/checksum/template compatibility/load/first-token/multi-turn/offline/restart on the physical ARM64 phone.
 
 **Continuation anchor:** the Live Truth Engine now includes build identity, registry snapshot tracing and actual model-import phase spans. The latest model-import trace commit is under CI. The owner's physical phone remains on 1.0.952 with zero imported GGUFs. Continue from the exact PR head and live handset evidence; no blanket rebuild and no unsupported completion claims.
+
+
+### 30.25 Shared live model-import telemetry — 2026-12-03
+
+**Implementation committed on PR #300 branch**
+- `OfflineModelLibrary.shared(context)` now provides one process-wide importer instance.
+- The model screen and `FridayInspectionSnapshotProvider` read the same importer `StateFlow`; the inspector no longer constructs an isolated importer that cannot observe an active UI import.
+- The structured inspection snapshot now exposes a privacy-bounded `model_import` object: allowlisted phase, catalog model ID, bytes processed, known expected bytes, active flag and error-present boolean.
+- Raw exception text, source URI, filenames, private paths, model content and user data are not exported.
+- Friday's local Live Truth settings panel observes the shared StateFlow and shows phase/byte progress live.
+- Added JVM projection tests for active VERIFYING and terminal FAILED states, including sanitization of invalid IDs and negative byte values.
+- Added Android instrumentation coverage asserting model screen and inspector resolve the same process-wide importer.
+- This makes model-import state observable by the local inspector and by each fresh structured snapshot. It does not prove that the owner's current import is fixed until this build is installed and a real handset import is observed.
+
+**Validation**
+- Previous exact-head `2aab7ba15e7475f08ed32eb2028eefbd5817c6fd` passed all 13 CI jobs in run [47041941644](https://github.com/mhw77655-hue/Friday/actions/runs/47041941644).
+- The shared-importer/live-telemetry commits are newer; their exact-head CI is pending. Do not infer they passed from the previous run.
+- PR #300 remains OPEN and DRAFT; no merge or release.
+
+**Next**
+1. Validate exact new head in CI; fix any compilation/test failures.
+2. Install the candidate on the physical API 34 ARM64 phone through the supported same-signature update path.
+3. Run a controlled import while collecting live snapshots and a Perfetto trace. Confirm phase/byte progression, terminal state and error classification.
+4. Reproduce the user's previous source/provider path if still available; determine whether the old spinner was the already-fixed terminal-state bug or a different provider read stall.
+5. Continue import-to-worker-load/first-token tracing and universal-fabric integration/benchmarking.
+6. Keep all four release deliverables in one signed update; do not merge/release before acceptance evidence.
+
+**Continuation anchor:** the in-app inspector now observes the actual same-process importer StateFlow, with only safe metadata exported. Exact-head validation and physical-device proof are outstanding.
