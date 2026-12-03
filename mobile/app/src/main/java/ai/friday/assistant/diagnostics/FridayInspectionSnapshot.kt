@@ -42,7 +42,8 @@ data class FridayInspectionSnapshot(
     val voiceHostState: String = "UNKNOWN",
     val voiceState: String = "UNKNOWN",
     val voiceRestartCount: Int = 0,
-    val voicePingLatencyMs: Long? = null
+    val voicePingLatencyMs: Long? = null,
+    val liveCapabilityInventory: LiveCapabilityInventory? = null
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("schema", SCHEMA)
@@ -66,6 +67,7 @@ data class FridayInspectionSnapshot(
         .put("voice_state", closedEnum(VOICE_STATES, voiceState))
         .put("voice_restart_count", voiceRestartCount.coerceAtLeast(0))
         .put("voice_ping_latency_ms", voicePingLatencyMs?.coerceAtLeast(0L) ?: JSONObject.NULL)
+        .put("live_capability_inventory", liveCapabilityInventory?.toJson() ?: JSONObject.NULL)
         .put("available_memory_bytes", availableMemoryBytes)
         .put("available_storage_bytes", availableStorageBytes)
         .put("event_count", eventCount)
