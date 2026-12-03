@@ -1827,3 +1827,48 @@ A fresh read-only inspection was executed during planning, rather than relying s
 **What it does not prove:** that all declared capabilities execute; that UI snapshot/system graph reflect every screen or dependency; that every feature is functional; that the selected GGUF is installed/loaded; or that current source-level implementation provenance is exposed. The current inspector still needs the Live Truth Engine from Section 30.16.
 
 Treat this snapshot as the initial baseline. Re-capture after each candidate build and compare by source revision. Never interpret a declared capability, schema self-test, connected bridge, or non-null status as a successful end-to-end feature test.
+
+
+### 30.18 Continue-the-end-of-year-plan — current active work and verified progress — 2026-12-03
+
+**This is the current continuation marker.** When the owner says "Continue the end-of-year plan", resume from this section, refresh GitHub/CI and handset state, and continue the same integrated update. Do not restart planning or reintroduce the removed blanket app rebuild.
+
+#### Current integrated-update target
+One signed Friday update containing all four deliverables:
+1. Model import/runtime pipeline repair.
+2. Universal mechanisms generalized from both GitHub design-history files.
+3. Local-first Live Truth Engine replacing the blanket rebuild.
+4. Evidence-led targeted repairs and Fabricator engineering workbench.
+
+No deliverable is deferred to a later release. Work can proceed in staged commits and parallel validation, but the release is not complete until all four gates are met.
+
+#### Work completed in the current continuation
+- Re-read PR #300, the canonical plan on main, the plan on the feature branch, latest workflow runs, PR file diff, and repository inspection/diagnostic source inventory.
+- Confirmed PR #300 remains OPEN and DRAFT; it is not merged and no release has been cut from it.
+- Replaced Section 30.14's mandatory R0-R3 broad rebuild with I0 live inspection, I1 live truth inventory and I2 evidence-led targeted repair. A broad rewrite is allowed only if evidence proves a shared root cause and replacement is safer.
+- Kept the model repair and universal mechanism work in the same integrated release requirement.
+- Reviewed the two GitHub design-history files and retained their universalized mechanisms in Sections 30.10 and 30.15.
+- Added the Live Truth Engine specification and live handset baseline (Sections 30.16-30.17), including separate truth axes, correlated workflow evidence, safe synthetic probes, privacy limits and offline local inspection.
+- Verified the latest PR diff includes the importer implementation changes: explicit COPYING/VERIFYING/PROMOTING/COMPLETE/FAILED/CANCELLED phases; terminal failure no longer appears as active loading; selected-file byte progress; cancellable digest verification; atomic promotion; verified-marker reuse; resident-only bootstrap; live private-vault GGUF count; and instrumentation for successful import/checksum rejection.
+- Added `docs/MODEL_IMPORT_FAILURE_ANALYSIS.md` documenting the confirmed endless-spinner root cause and related defects.
+- Latest failed CI was inspected at job/log level. Debug APK, whole-repository source audit, and all six JVM shards passed. Android instrumentation had one failure in `InferenceProcessExitInstrumentedTest`: expected status 9 but Android returned status 0.
+- Android's official `ApplicationExitInfo` contract says status is a signal number only when the reason is `REASON_SIGNALED`; for `REASON_UNKNOWN`, status must not be interpreted as proof of SIGKILL. The test previously accepted both OS_SIGNAL and UNKNOWN, then unconditionally asserted status 9—a contradictory assertion. Updated it so status 9 is required when Android reports OS_SIGNAL, while UNKNOWN remains explicitly unknown. The rerun on the latest commit is still required before calling this repaired.
+- Current CI run for commit `0fb05ff4f06ce2000a4992d384c6d793d2801e54` failed only in the above Android instrumentation test; a newer test correction is now committed on the branch and awaits its own CI result.
+
+#### Current truth status — do not overclaim
+- Model importer: implementation changes present in PR; host/JVM/build evidence exists; physical handset import, load, first token, multi-turn chat, offline and restart remain unverified.
+- Live Truth Engine: detailed specification and existing diagnostic foundations inspected; the complete runtime capability manifest/reconciliation, cross-boundary trace graph and in-app truth console are NOT YET IMPLEMENTED.
+- Universal adaptive fabric: universal design scope recorded; full architecture adapters, predictive working-set policy and comparative benchmarks remain NOT YET IMPLEMENTED/VERIFIED.
+- Targeted repairs: the import state-machine defects are addressed in branch code; broader feature repairs must follow live evidence and have not been completed.
+- Phone baseline last captured: Friday 1.0.952 / Android API 34; zero GGUF models; model runtime unavailable; voice READY; approximately 2.13 GiB available RAM and 15.82 GiB app storage. This is a dated baseline, not a current live status; re-query bridge before using it as present tense.
+
+#### Immediate next actions
+1. Wait for/inspect CI on the latest branch head after the process-exit test correction; fix any remaining failures based on logs, not assumptions.
+2. Inspect and implement the first production slice of Live Truth Engine: capability provenance manifest reconciled against actual DI/runtime instances, then correlated action-to-postcondition traces and a local in-app inventory.
+3. Add safe synthetic end-to-end probes for model import/load, memory write/read/restart, voice pipeline and offline dependency checks.
+4. Use the resulting live inventory to select and repair the highest-impact broken/disconnected/fake production workflows.
+5. Implement universal adaptive-fabric policies and compatible adapters with baseline measurements.
+6. Re-query the physical handset, prove model import and inference, then run the same offline/restart acceptance and capture exact-build evidence.
+7. Keep all four deliverables in PR #300's single integrated release candidate. Do not merge or publish until its CI and physical-device acceptance gates pass.
+
+**Continuation rule:** The next session must start with the current PR head and latest CI result, not with another plan rewrite. If a test fails, inspect its failing step/log and repair the cause. If a feature lacks evidence, mark it UNKNOWN/NOT_TESTED rather than claiming it works.
