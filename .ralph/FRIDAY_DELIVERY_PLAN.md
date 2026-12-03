@@ -1816,3 +1816,26 @@ F. **Build-time static/runtime reconciliation**
 - Results are tied to exact build/source revision and compared across release candidates.
 
 This makes Friday inspectable before it is rebuilt. It does not magically reveal arbitrary runtime truth without instrumentation: every important boundary must emit evidence, and every feature needs a safe probe or an explicit NOT_TESTED status.
+
+
+### 30.17 Live handset baseline captured through the existing bridge — 2026-12-03
+
+A fresh read-only inspection was executed during planning, rather than relying solely on historical deployment notes.
+
+**Verified at capture time:**
+- Android bridge status: READY; tunnel transport connected.
+- Capability manifest declares 21 capabilities. It includes read-only model/runtime/diagnostic status, process-exit history, event ledger, semantic UI snapshot and system graph; it also declares a local runtime inventory refresh.
+- Manifest schema self-test: PASS. Runtime self-test status: NOT_RUN. Therefore the manifest proves declared interfaces and schema validation, not that all 21 operations work.
+- Snapshot freshness: fresh (approximately 12.6 seconds old at retrieval).
+- Device app: Friday 1.0.952, Android API 34, source revision `878cb17c88ba2c8d6b46064211694045cfbd4980`.
+- Model: zero installed GGUFs reported, model runtime unavailable, model bootstrap state UNKNOWN, native inference library present.
+- Voice: host BOUND, voice READY, runtime ready, ping approximately 1 ms, restart count zero.
+- Available RAM approximately 2.13 GiB; app storage approximately 15.82 GiB.
+- The projected snapshot reported 110 historical failures and process-exit summaries including crashes, low-memory exits and native crashes. These are retained diagnostic history counts, not proof that 110 failures are currently active.
+- Turn lifecycle event count was zero in this snapshot. This means no recent turn evidence was present in the exported journal, not that no turns ever occurred.
+
+**What this proves:** Friday and the inspection bridge can already provide a fresh, privacy-minimised view of selected live handset state. We do not need to wait for a full rebuild to begin gathering operational evidence.
+
+**What it does not prove:** that all declared capabilities execute; that UI snapshot/system graph reflect every screen or dependency; that every feature is functional; that the selected GGUF is installed/loaded; or that current source-level implementation provenance is exposed. The current inspector still needs the Live Truth Engine from Section 30.16.
+
+Treat this snapshot as the initial baseline. Re-capture after each candidate build and compare by source revision. Never interpret a declared capability, schema self-test, connected bridge, or non-null status as a successful end-to-end feature test.
