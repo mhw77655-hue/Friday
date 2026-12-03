@@ -257,7 +257,7 @@ class UniversalAdaptiveFabric {
             feasible = true,
             selected = selected,
             deferred = deferred,
-            prefetched = prefetched.first,
+            prefetched = prefetched,
             residentBytes = usedBytes,
             prefetchBytes = prefetchBytes,
             reason = "Selected a dependency-complete working set by relevance, reuse, locality and value; deferred nonessential assets."
