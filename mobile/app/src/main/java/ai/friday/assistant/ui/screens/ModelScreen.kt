@@ -643,7 +643,10 @@ private fun OfflineModelLibrary(modelManager: ModelManager) {
                                     enabled = importJob == null,
                                     onClick = {
                                         pendingAsset = asset
-                                        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                                        // This workflow imports a private copy immediately; Android recommends
+                                        // ACTION_GET_CONTENT for that use case. OPEN_DOCUMENT is
+                                        // intended for retaining long-lived access to the source URI.
+                                        val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
                                             addCategory(Intent.CATEGORY_OPENABLE)
                                             type = "*/*"
                                             putExtra(Intent.EXTRA_LOCAL_ONLY, true)
