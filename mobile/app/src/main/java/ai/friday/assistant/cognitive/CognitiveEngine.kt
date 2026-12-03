@@ -424,12 +424,24 @@ class CognitiveEngine(
         // gate's MODEL_TIER contribution (CONTINUITY-GATE-ENFORCED-SEAM).
         val admissionOutcome =
             if (allowModelWake && decision == TurnDecision.DIRECT_REPLY && modelManager != null && cognitiveAdmissionPolicy != null) {
-                cognitiveAdmissionPolicy.serveTurn(cognitiveResult.finalState.uncertainty) {
-                    modelManager.wake(
-                        ai.friday.assistant.model.OrganRole.REASONING,
-                        task = "direct-reply"
-                    )
-                }
+                cognitiveAdmissionPolicy.serveTurn(
+                    uncertainty = cognitiveResult.finalState.uncertainty,
+                    wakeResident = {
+                        modelManager.wake(
+                            ai.friday.assistant.model.OrganRole.RESIDENT,
+                            task = "direct-reply-resident"
+                        )
+                    },
+                    wakeReasoning = {
+                        modelManager.wake(
+                            ai.friday.assistant.model.OrganRole.REASONING,
+                            task = "direct-reply-reasoning"
+                        )
+                    },
+                    isAvailable = { wake ->
+                        modelManager.isTierAvailable(wake.servedTier)
+                    }
+                )
             } else {
                 null
             }
@@ -442,12 +454,10 @@ class CognitiveEngine(
         // generates from the reasoning model instead of the resident provider.
         // The booking is consumed synchronously by send() and cleared in turn
         // teardown below — it never spans turns.
-        if (modelManager != null &&
-            admissionOutcome?.decision == ai.friday.assistant.model.CognitiveAdmissionDecision.REASONING &&
-            admissionOutcome.servedTier == ai.friday.assistant.model.ModelTier.ON_DEMAND_REASONING &&
-            admissionOutcome.servedHandle != null &&
-            !admissionOutcome.degraded
-        ) {
+        if (modelManager != null && admissionOutcome?.servedHandle != null) {
+            // Book whichever real local tier the admission policy selected:
+            // resident, reasoning, or a verified degradation/fallback. The
+            // manager independently rejects unavailable typed-gap handles.
             modelManager.noteTurnServe(admissionOutcome.servedHandle)
         }
 
