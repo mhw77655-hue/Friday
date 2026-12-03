@@ -1,6 +1,7 @@
 package ai.friday.assistant.diagnostics
 
 import ai.friday.assistant.FridayEngine
+import ai.friday.assistant.BuildConfig
 import ai.friday.assistant.EngineReadinessState
 import ai.friday.assistant.cognitive.capability.CapabilityDescriptor
 import ai.friday.assistant.cognitive.capability.CapabilityLifecycle
@@ -55,12 +56,50 @@ data class LiveCapabilityRecord(
     }
 }
 
+data class LiveBuildAttestation(
+    val buildVariant: String,
+    val debuggable: Boolean,
+    val applicationId: String,
+    val sourceRevision: String,
+    val evidenceSource: String = "ANDROID_GRADLE_BUILD_CONFIG",
+    val componentProvenanceAttested: Boolean = false
+) {
+    fun toJson(): JSONObject = JSONObject()
+        .put("build_variant", buildVariant)
+        .put("debuggable", debuggable)
+        .put("application_id", applicationId.take(128))
+        .put("source_revision", sourceRevision.takeIf { it.matches(Regex("[0-9a-fA-F]{40}")) }?.lowercase() ?: "unknown")
+        .put("evidence_source", evidenceSource)
+        .put("component_provenance_attested", componentProvenanceAttested)
+        .put("interpretation", "Build identity only; does not prove individual component provenance or workflow correctness")
+
+    companion object {
+        internal fun fromBuildEvidence(
+            debuggable: Boolean,
+            applicationId: String,
+            sourceRevision: String
+        ) = LiveBuildAttestation(
+            buildVariant = if (debuggable) "DEBUG" else "RELEASE",
+            debuggable = debuggable,
+            applicationId = applicationId,
+            sourceRevision = sourceRevision
+        )
+
+        fun capture(): LiveBuildAttestation = fromBuildEvidence(
+            debuggable = BuildConfig.DEBUG,
+            applicationId = BuildConfig.APPLICATION_ID,
+            sourceRevision = BuildConfig.SOURCE_REVISION
+        )
+    }
+}
+
 data class LiveCapabilityInventory(
     val capturedAtEpochMs: Long,
     val sourceRevision: String,
     val engineState: String,
     val registryPresent: Boolean,
-    val records: List<LiveCapabilityRecord>
+    val records: List<LiveCapabilityRecord>,
+    val buildAttestation: LiveBuildAttestation = LiveBuildAttestation.fromBuildEvidence(false, "unknown", "unknown")
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("schema", SCHEMA)
@@ -68,6 +107,7 @@ data class LiveCapabilityInventory(
         .put("source_revision", sourceRevision.takeIf { it.matches(Regex("[0-9a-fA-F]{40}")) }?.lowercase() ?: "unknown")
         .put("engine_state", engineState.takeIf { it in ENGINE_STATES } ?: "UNKNOWN")
         .put("registry_present", registryPresent)
+        .put("build_attestation", buildAttestation.toJson())
         .put("record_count", records.size)
         .put("records", JSONArray().apply {
             records.take(MAX_RECORDS).forEach { put(it.toJson()) }
@@ -211,7 +251,8 @@ data class LiveCapabilityInventory(
                 sourceRevision = sourceRevision,
                 engineState = engine,
                 registryPresent = registry != null,
-                records = records.distinctBy { it.id }.sortedBy { it.id }.take(MAX_RECORDS)
+                records = records.distinctBy { it.id }.sortedBy { it.id }.take(MAX_RECORDS),
+                buildAttestation = LiveBuildAttestation.capture()
             )
         }
     }
