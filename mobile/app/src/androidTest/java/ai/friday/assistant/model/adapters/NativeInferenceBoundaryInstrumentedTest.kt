@@ -1,41 +1,36 @@
 package ai.friday.assistant.model.adapters
 
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
+import ai.friday.assistant.FridayApplication
+import java.util.zip.ZipFile
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
+/**
+ * The active human-runtime inference engine is the isolated AArch64 llm.asm
+ * worker. The old llama.cpp JNI engine is intentionally not shipped. Verify
+ * the APK reflects that architecture instead of attempting to load a library
+ * that the production build deliberately no longer contains.
+ */
 @RunWith(AndroidJUnit4::class)
 class NativeInferenceBoundaryInstrumentedTest {
 
     @Test
-    fun native_entry_points_fail_closed_for_null_handles() {
-        LocalInferenceEngine.loadNative()
-        assertTrue("The exact JNI probe used by host bootstrap must return a runtime version.",
-            LocalInferenceEngine.nativeVersion().isNotBlank())
-
-        assertEquals(-1, LocalInferenceEngine.nativeGetState(0L))
-        assertNull(LocalInferenceEngine.nativeGetHealth(0L))
-        assertNull(
-            LocalInferenceEngine.nativeGenerate(
-                0L, "prompt", LocalInferenceEngine.Companion.NativeGenConfig(), null
+    fun offlineInferencePackageContainsPinnedArm64WorkerAndNoLegacyLlamaJni() {
+        val context = ApplicationProvider.getApplicationContext<FridayApplication>()
+        ZipFile(context.applicationInfo.sourceDir).use { apk ->
+            val entries = apk.entries().asSequence().map { it.name }.toSet()
+            assertTrue(
+                "The APK must package the offline AArch64 worker for the physical ARM64 phone.",
+                "lib/arm64-v8a/libfriday_asm_worker.so" in entries
             )
-        )
-        assertEquals(-1, LocalInferenceEngine.nativeTokenCount(0L, "prompt"))
-        assertEquals(-1, LocalInferenceEngine.nativeEncode(0L, "prompt", IntArray(8)))
-        assertNull(LocalInferenceEngine.nativeDecode(0L, intArrayOf(1, 2, 3)))
-        LocalInferenceEngine.nativeDestroy(0L)
-    }
-
-    @Test
-    fun invalid_model_configuration_is_rejected_before_loading_a_model_file() {
-        LocalInferenceEngine.loadNative()
-
-        val handle = LocalInferenceEngine.nativeCreate(
-            LocalInferenceEngine.Companion.NativeConfig(modelPath = "", nCtx = 0)
-        )
-        assertEquals(0L, handle)
+            assertFalse(
+                "The removed llama.cpp JNI library must not be a hidden runtime dependency.",
+                entries.any { it.endsWith("/libfriday_llama_jni.so") }
+            )
+        }
     }
 }
