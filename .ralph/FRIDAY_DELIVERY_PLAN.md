@@ -2304,3 +2304,34 @@ This supersedes the earlier Section 30.17/30.18 storage and RAM snapshot as the 
 6. Keep model fix, universal mechanisms, Live Truth Engine and evidence-led targeted repairs in one integrated release candidate. No blanket rebuild; no false claim that a green CI run proves physical device success.
 
 **Continuation anchor:** exact PR head 95710ae815f7b975a034daf2693a823c205927eb passed CI run 47051006306, including disposable Android instrumentation. PR #300 remains draft. Physical phone is enrolled but disconnected. Resume with importer adversarial tests, then same-signature physical install/import and end-to-end inference proof.
+### 30.30 Importer adversarial audit — continuation finding — 2026-12-03
+
+**Exact validation state after plan synchronization**
+- PR #300 exact product-code head 95710ae815f7b975a034daf2693a823c205927eb passed workflow 47051006306, including debug APK build, disposable Android phone-twin instrumentation, six JVM shards, source audit and verified debug APK promotion.
+- The plan-only synchronization then advanced the PR branch to fba97dede131a4fc881a0ed0efd86962570ab327. The successful run above predates those plan-only commits; do not describe the new exact branch head as independently CI-validated until a run reports success for it.
+- PR #300 remains open, draft and mergeable. No signed production release has been produced by this validation.
+
+**Additional source-level audit finding**
+- The current source-open timeout is bounded by coroutine cancellation and forwards Android CancellationSignal. A provider that ignores cancellation can still leave its dedicated daemon opener thread blocked until the provider returns; the coroutine/UI can stop waiting, but the thread is not forcibly killed. Keep this limitation explicit.
+- The stream-read timeout uses runInterruptible around InputStream.read. Thread interruption is not guaranteed to unblock every provider-backed pipe/stream. A hostile or defective provider may ignore interruption; the next repair must close/cancel the active stream on coroutine cancellation/timeout and verify that close reliably unblocks the read, with an explicit bounded fallback if it does not.
+- SHA-256 verification checks cancellation between local file reads; add deterministic cancellation and slow-I/O tests so cancellation latency is measured, not assumed.
+- Current Android instrumentation exercises local file URI import, checksum mismatch, shared importer instance, trace closure and terminal spinner-state mapping. It does not yet exercise a delayed/blocked ContentProvider, cancellation-ignoring provider, stream-read stall, URI permission revocation, null descriptor, or marker/atomic-promotion failure injection.
+
+**Next importer hardening**
+1. Introduce an injectable document-source opener/stream abstraction so tests can deterministically simulate slow open, null descriptor, provider exception, cancellation-aware provider, and provider ignoring cancellation.
+2. Register cancellation handlers that close the active stream/descriptor when a read is cancelled or times out; prove a blocking read unblocks and ensure close races are idempotent.
+3. Test timeout/cancel races at OPENING_SOURCE, COPYING, VERIFYING and PROMOTING; assert terminal state, no leaked partial files, no false COMPLETE, and preservation of any previously verified model.
+4. Inject marker-write and atomic-move failures; ensure vault and marker consistency and ensure a valid previously installed model remains usable.
+5. Capture Perfetto spans and phase transitions on the physical Android handset when it reconnects; do not infer physical provider behaviour from emulator file:// fixtures.
+
+**Physical-device gate remains blocked**
+- Live bridge status remains connected=false, enrolled=true, revoked=false. Fresh snapshot is unavailable. No new physical app version, model count, import phase, RAM/storage or inference state may be asserted.
+- When connected, install the same-signature candidate and verify import from the exact document provider the owner uses, then load and generate a first token offline.
+
+**Integrated delivery scope remains fixed**
+- Keep the model pipeline repair, universalized methods, Live Truth Engine and evidence-led targeted repairs in the same release candidate.
+- No blanket rebuild. Inspection and targeted repair remain the selected strategy.
+- Universal adaptive prefetch is still planner-level; real storage/compute adapters and two-workload comparative benchmarks remain required.
+- Live Truth still needs production DI/build provenance attestation, correlated end-to-end traces, independent postconditions and seeded synthetic journeys.
+
+**Continuation anchor:** the product-code head 95710ae815f7b975a034daf2693a823c205927eb passed CI run 47051006306. Plan synchronization advanced PR #300 to fba97dede131a4fc881a0ed0efd86962570ab327; validation for that plan-only head is not yet confirmed. A deeper audit identified that InputStream interruption may not unblock all provider streams, so active-stream close-on-cancellation and adversarial provider tests are the next source task. Physical handset remains enrolled but disconnected.
