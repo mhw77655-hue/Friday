@@ -30,6 +30,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
 import ai.friday.assistant.model.storage.OfflineModelCatalog
 import ai.friday.assistant.model.storage.OfflineModelLibrary as OfflineModelVault
+import ai.friday.assistant.model.storage.UniversalGgufImporter
 import ai.friday.assistant.model.storage.ResidentModelBootstrapWorker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -452,6 +453,26 @@ private fun OfflineModelLibrary(modelManager: ModelManager) {
     var pendingAsset by remember { mutableStateOf<ai.friday.assistant.model.storage.OfflineModelAsset?>(null) }
     var loadingModelId by remember { mutableStateOf<String?>(null) }
     var modelLoadMessages by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    val universalImporter = remember(context) { UniversalGgufImporter(context) }
+    var importedModels by remember { mutableStateOf(universalImporter.installed()) }
+    val universalImportState by universalImporter.state.collectAsStateWithLifecycle()
+    val universalImportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val uri = result.data?.data
+        if (uri != null) {
+            scope.launch {
+                try {
+                    universalImporter.importFromUri(uri)
+                    importedModels = universalImporter.installed()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    importError = failure.message ?: "Universal GGUF import failed."
+                }
+            }
+        }
+    }
 
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -496,9 +517,40 @@ private fun OfflineModelLibrary(modelManager: ModelManager) {
         ) {
             Text("FRIDAY'S OFFLINE MODELS", style = FridayType.Label)
             Text(
-                "Friday does not fetch human model weights from the network. Import a pinned Qwen3 or Qwen3.5 GGUF already stored on this device; it is copied into Friday's private vault and SHA-256 verified.",
+                "Import any structurally valid local GGUF. Friday inspects its architecture and tensor metadata, computes its own integrity digest, and registers it in the private model vault. Runtime compatibility is evaluated separately; no model family is preferred by the importer.",
                 style = FridayType.Technical.copy(fontSize = 11.sp, color = FridayColors.TextSecondary)
             )
+            Button(
+                enabled = importJob == null && !universalImportState.phase.let { it in setOf("OPENING_SOURCE", "COPYING", "INSPECTING", "VERIFYING", "REGISTERING") },
+                onClick = {
+                    val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "application/octet-stream"
+                        putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+                    }
+                    universalImportLauncher.launch(intent)
+                }
+            ) { Text("Import any GGUF model") }
+            if (universalImportState.phase !in setOf("IDLE", "COMPLETE", "FAILED", "CANCELLED")) {
+                Text(
+                    "Universal import: ${universalImportState.phase} · ${universalImportState.copiedBytes / (1024L * 1024L)} MB",
+                    style = FridayType.Technical.copy(fontSize = 11.sp, color = FridayColors.TextSecondary)
+                )
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+            universalImportState.error?.let {
+                Text(it, color = FridayColors.CoreWarning, style = FridayType.Technical)
+            }
+            importedModels.forEach { model ->
+                Text(
+                    "${model.displayName} · ${model.architecture} · ${model.bytes / (1024L * 1024L)} MB",
+                    style = FridayType.Technical.copy(fontSize = 11.sp, color = FridayColors.CoreSuccess)
+                )
+                Text(
+                    "${model.tensorCount} tensors · SHA-256 ${model.sha256.take(12)}… · imported, runtime compatibility not yet established",
+                    style = FridayType.Technical.copy(fontSize = 10.sp, color = FridayColors.TextSecondary)
+                )
+            }
 
             // Derive installed status from the authoritative vault on every
             // observable state change; do not cache a stale pre-reconciliation list.
