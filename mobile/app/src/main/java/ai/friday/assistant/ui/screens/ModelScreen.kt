@@ -500,9 +500,9 @@ private fun OfflineModelLibrary(modelManager: ModelManager) {
                 style = FridayType.Technical.copy(fontSize = 11.sp, color = FridayColors.TextSecondary)
             )
 
-            val installedAssets = remember(importState.modelId, importState.complete, vaultReconciling) {
-                OfflineModelCatalog.all.filter { asset -> library.isInstalled(asset) }
-            }
+            // Derive installed status from the authoritative vault on every
+            // observable state change; do not cache a stale pre-reconciliation list.
+            val installedAssets = OfflineModelCatalog.all.filter { asset -> library.isInstalled(asset) }
             if (installedAssets.isEmpty() && vaultReconciling) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -547,9 +547,7 @@ private fun OfflineModelLibrary(modelManager: ModelManager) {
             }
 
             OfflineModelCatalog.all.forEach { asset ->
-                val installed = remember(importState.modelId, importState.complete, asset.id) {
-                    library.isInstalled(asset)
-                }
+                val installed = library.isInstalled(asset)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(asset.displayName, style = FridayType.Body.copy(fontWeight = FontWeight.SemiBold))
                     Text(
