@@ -2038,3 +2038,39 @@ This supersedes the earlier Section 30.17/30.18 storage and RAM snapshot as the 
 6. Continue model-import repair, universal adaptive execution and targeted evidence-led fixes within the same integrated release.
 
 **Continuation anchor:** first build-identity attestation and a Perfetto-visible registry-snapshot slice are implemented on the PR branch; exact-head validation is pending. Do not call component provenance solved, and do not treat a registry-snapshot trace as proof of end-to-end application functionality.
+
+
+### 30.24 Model-import workflow tracing — 2026-12-03
+
+**Implementation committed on PR #300 branch**
+- Added bounded asynchronous Android system trace spans around the real OfflineModelLibrary.importFromUri pipeline:
+  - Friday.ModelImport.Copy
+  - Friday.ModelImport.VerifySha256
+  - Friday.ModelImport.AtomicPromote
+- Uses Android async trace events on API 29+ with per-operation cookies, so coroutine work can begin/end across worker threads without violating synchronous Trace section thread-pairing requirements. Older Android versions safely omit these spans.
+- Trace names are fixed, bounded labels; no user filename, URI, token, conversation, model path or private memory content is emitted.
+- Each span closes in finally, including cancellation and exceptions. These spans expose actual phase duration, not synthetic UI progress.
+- Existing import behavior separately reports COPY/VERIFY/PROMOTE/COMPLETE/FAILED/CANCELLED; the screen's active predicate only treats the three in-progress phases as loading. Existing instrumentation tests cover successful local GGUF import, checksum mismatch without promotion, and terminal states not remaining active.
+- This instrumentation is a first real workflow trace for model import. It does not yet prove inference load, first token, multi-turn conversation, offline execution or restart recovery.
+
+**Validation**
+- Previous exact-head PR commit 68dbce3d96b2437c4159337f9ce01d785b111325 passed all 13 CI jobs in run https://github.com/mhw77655-hue/Friday/actions/runs/47038381102.
+- Model-import trace commit: 0ed5c6dfe307c3b34fa949030da407a3497d6db5.
+- Exact-head run https://github.com/mhw77655-hue/Friday/actions/runs/47041733269 was IN_PROGRESS when this checkpoint was recorded. Do not call the new trace commit green until that run or a subsequent exact-head run completes successfully.
+- PR #300 remains OPEN and DRAFT, not merged. No release has been made.
+
+**Fresh physical handset observation**
+- Direct Android bridge READY; device remains Friday 1.0.952 / source revision 878cb17c88ba2c8d6b46064211694045cfbd4980, not PR #300.
+- Fresh snapshot: Android API 34, available RAM 1,751,756,800 bytes (~1.63 GiB), app storage 20,771,897,344 bytes (~19.35 GiB), installed GGUF count 0, model runtime unavailable, model bootstrap UNKNOWN, voice READY.
+- Therefore physical import and inference acceptance remain blocked on installing the integrated candidate through the supported update path and importing the selected model. Do not infer a hang from a zero installed count; this snapshot does not prove an import is currently active.
+
+**Next implementation and acceptance**
+1. Finish exact-head CI for the model-import tracing commit; inspect failure logs if any job fails.
+2. Capture and inspect a real Perfetto trace during a controlled model import; verify the three spans appear, durations make sense and no private identifiers leak.
+3. Extend workflow correlation from import into resident/reasoning model admission, worker launch, model-ready handshake, first token, cancellation and recovery.
+4. Add independent postconditions for each boundary; trace presence alone does not mean the operation succeeded.
+5. Continue component provenance attestation from explicit production dependency registrations and source-set metadata.
+6. Keep the model importer, universal adaptive execution, Live Truth Engine and evidence-led repairs in the same integrated release candidate.
+7. After supported installation on the owner handset, prove exact pinned GGUF import/checksum/template compatibility/load/first-token/multi-turn/offline/restart on the physical ARM64 phone.
+
+**Continuation anchor:** the Live Truth Engine now includes build identity, registry snapshot tracing and actual model-import phase spans. The latest model-import trace commit is under CI. The owner's physical phone remains on 1.0.952 with zero imported GGUFs. Continue from the exact PR head and live handset evidence; no blanket rebuild and no unsupported completion claims.
