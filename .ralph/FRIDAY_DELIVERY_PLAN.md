@@ -2972,3 +2972,29 @@ The exact combined mainline commit `398ea06e88f43eeb798e81688c993147e672faff` pa
 - PR #319 is a governance/evidence boundary only. It does not yet generate reflection candidates, schedule reflection from live experience, revise beliefs/dispositions, or prove changed long-term behaviour. The default review gate denies durable writes until a trusted authorization callback is supplied.
 - The next implementation must connect a local-model candidate generator to this gate, retain rejected/provisional candidates with reasons, and demonstrate evidence-driven revision across held-out sessions. Do not claim this gate alone makes Friday's personality complete.
 
+
+
+### 30.55 Live inspection recheck: confirmed Android/server v2 contract mismatch — 2026-12-04
+
+**Observed live state**
+
+- Friday's enrolled-device status currently reports `connected=false`, `enrolled=true`, `revoked=false`.
+- The Friday bridge host reports ready and its tunnel transport reports connected, but the phone inspection session is separate and remains disconnected. A direct fresh snapshot request from the live-inspection service reports the phone offline or inspection not enabled.
+- The direct Friday inspection snapshot tool fails with `Friday v2 model-import snapshot has an invalid shape`.
+- The bridge manifest reports app source revision `313c6a18908b653ef6075d48bfb08ac122aca477`, dated 2026-12-04 05:03 UTC; current main at this checkpoint is `7aaa945df9a9a751275cec0d63df3e0997dd7d19`, dated 15:13 UTC. The running app/bridge is therefore not evidence of the latest mainline build.
+- Railway's `friday-inspection` service is configured to watch `services/friday-inspection/**`; recent mobile-only mainline commits were correctly skipped. Its last successful deployment is commit `acdaae525a5b7ac2067284fa42916fa7431cb8a6` from 2026-12-03 14:17 UTC, not the current mainline.
+
+**Confirmed schema defect and corrective PR**
+
+- Android `FridayInspectionSnapshot.toRemoteJson()` emits eight `model_import` fields, including closed-enum `error_code` and `failure_phase`.
+- The deployed server validator accepted only six fields. This is the exact source-level reason a current v2 model-import snapshot is rejected as invalid shape.
+- PR #321 ([Fix v2 inspection model-import schema mismatch](https://github.com/mhw77655-hue/Friday/pull/321)) aligns the server's exact allowlist and validates the two additional fields against closed enums. It adds regression tests rejecting raw error strings, unknown phases and missing keys.
+- Node security tests passed in run [47364389510](https://github.com/mhw77655-hue/Friday/actions/runs/47364389510). Full exact-head Android/source-audit/JVM validation [47364389701](https://github.com/mhw77655-hue/Friday/actions/runs/47364389701) is still running at this checkpoint. Do not merge or claim the production service fixed until that run passes and the service deploys.
+
+**Acceptance still required after server fix**
+
+- Confirm the Railway deployment is successful and re-call live status/snapshot.
+- Update the physical phone to a build whose source revision includes the latest Android snapshot contract, explicitly enable the inspection session and verify a fresh snapshot timestamp.
+- Complete real OAuth/client/device enrollment and revocation acceptance; repository deployment status still documents those as incomplete.
+- Physical GGUF load → first token → multi-turn → offline → restart remains a separate Phase 1 acceptance gate.
+
