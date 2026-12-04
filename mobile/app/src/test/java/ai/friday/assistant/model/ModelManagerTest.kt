@@ -137,6 +137,7 @@ class ModelManagerTest {
         assertEquals("imported:user-choice-1", restored.modelId)
         assertTrue(restarted.isTierAvailable(ModelTier.ON_DEMAND_REASONING))
         root.deleteRecursively()
+        Unit
     }
 
     @Test
@@ -161,6 +162,7 @@ class ModelManagerTest {
         assertEquals(null, store.readSelection(ModelTier.ON_DEMAND_REASONING))
         assertFalse(manager.hasSelectedLocalModel())
         root.deleteRecursively()
+        Unit
     }
 
     @Test
@@ -179,6 +181,7 @@ class ModelManagerTest {
         assertTrue("private-vault path must be enforced", failure is IllegalArgumentException)
         assertFalse(manager.hasSelectedLocalModel())
         root.deleteRecursively()
+        Unit
     }
 
     @Test
@@ -201,6 +204,7 @@ class ModelManagerTest {
         )
         assertFalse(manager.hasSelectedLocalModel())
         root.deleteRecursively()
+        Unit
     }
 
     private class TestModelSelectionStore(
