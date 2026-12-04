@@ -85,7 +85,7 @@ class CharacterReflectionGate(
             return Validation.Rejected("Every source needs a bounded reference and exact supporting quote.")
         }
         if (candidate.sources.map { it.sourceRef }.distinct().size != candidate.sources.size) {
-            return Validation.Rejected("Duplicate source references do not count as independent evidence.")
+            return Validation.Rejected("Duplicate source references do not count as distinct evidence.")
         }
 
         val evidenceBySource = ledger.snapshot(limit = MAX_LEDGER_RECORDS)
@@ -94,6 +94,9 @@ class CharacterReflectionGate(
         val matched = candidate.sources.map { source ->
             val evidence = evidenceBySource[source.sourceRef]
                 ?: return Validation.Rejected("A cited source is absent from Friday's character ledger.")
+            if (evidence.origin == IndividualCharacterLedger.Origin.REVIEWED_SELF_REFLECTION) {
+                return Validation.Rejected("A reflection cannot cite another reflection as independent evidence.")
+            }
             if (source.exactQuote.length > MAX_FIELD ||
                 !evidence.claim.contains(source.exactQuote, ignoreCase = false)
             ) return Validation.Rejected("A cited quote does not exactly match its source evidence.")
@@ -101,7 +104,7 @@ class CharacterReflectionGate(
         }
 
         if (matched.map { it.id }.distinct().size < MIN_INDEPENDENT_SOURCES) {
-            return Validation.Rejected("The cited records do not provide independent evidence.")
+            return Validation.Rejected("The cited records do not provide distinct evidence.")
         }
 
         return Validation.Accepted(
