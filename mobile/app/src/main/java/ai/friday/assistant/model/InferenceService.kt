@@ -53,7 +53,15 @@ class InferenceService : Service() {
                             val handle = backend.loadModel(config)
                             handles[handle.id] = handle
                             response.putLong(KEY_HANDLE_ID, handle.id)
-                            response.putBoolean(KEY_AVAILABLE, backend.isAvailable(handle))
+                            val available = backend.isAvailable(handle)
+                            response.putBoolean(KEY_AVAILABLE, available)
+                            if (!available) {
+                                response.putString(
+                                    KEY_UNAVAILABLE_REASON,
+                                    backend.unavailableReason(handle)
+                                        ?: "The offline inference backend did not make the selected model available."
+                                )
+                            }
                         }
                         MSG_GENERATE -> {
                             val handleId = request.data.getLong(KEY_HANDLE_ID, -1L)
@@ -141,6 +149,7 @@ class InferenceService : Service() {
         const val KEY_PARAM_VALUES = "param_values"
         const val KEY_HANDLE_ID = "handle_id"
         const val KEY_AVAILABLE = "available"
+        const val KEY_UNAVAILABLE_REASON = "unavailable_reason"
         const val KEY_PROMPT = "prompt"
         const val KEY_TEXT = "text"
         const val MAX_PROMPT_CHARS = 60_000
