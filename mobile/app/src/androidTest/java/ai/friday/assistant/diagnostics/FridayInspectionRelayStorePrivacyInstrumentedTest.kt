@@ -86,6 +86,7 @@ class FridayInspectionRelayStorePrivacyInstrumentedTest {
             preferences.edit().putLong("enabled_until_epoch_ms", System.currentTimeMillis() - 1L).commit()
 
             assertFalse("expired session must not reconnect after process restart", FridayInspectionRelayStore(context).isEnabled())
+            assertFalse("an expired session cannot renew itself", FridayInspectionRelayStore(context).renewSession())
             assertFalse("expiry also disables task intake", FridayInspectionRelayStore(context).isTaskIntakeEnabled())
         } finally {
             preferences.edit().clear().commit()
