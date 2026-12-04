@@ -4,6 +4,7 @@ import android.content.Context
 import ai.friday.assistant.TtsBridge
 import ai.friday.assistant.humancore.HumanCore
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
@@ -95,7 +96,7 @@ object AckSpeech {
                 // Do not enqueue the whole phrase pool against Android's TTS
                 // Binder at once. Wait for each file-completion callback before
                 // submitting the next phrase, and stop on failure/timeout.
-                val completed = runCatching {
+                val completed = try {
                     runSequentialPreloads(
                         phrases = preloadPhrases,
                         timeoutMs = PRELOAD_TIMEOUT_MS,
@@ -109,7 +110,11 @@ object AckSpeech {
                             }
                         }
                     }
-                }.getOrDefault(false)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    false
+                }
                 if (completed) {
                     synchronized(prepareLock) { preparedForVoiceKey = voiceKey }
                 }
