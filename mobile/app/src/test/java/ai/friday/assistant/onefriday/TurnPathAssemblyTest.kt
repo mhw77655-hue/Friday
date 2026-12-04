@@ -584,4 +584,31 @@ internal fun compositionDir(prefix: String): File =
     File(
         System.getProperty("java.io.tmpdir"),
         "onefriday-$prefix-${System.nanoTime()}"
-    ).apply { mkdirs() }
+    ).apply { mkdirs() 
+    @Test
+    fun `grounded Friday character evidence reaches ordinary live generation not only identity questions`() = runBlocking {
+        val assembly = TurnPathAssembly.assemble(
+            Fixture().ports({ ResourceSnapshot.alwaysHealthy() }, { 1_000L })
+        )
+        assembly.individual.character.record(
+            kind = ai.friday.assistant.cognitive.seed.IndividualCharacterLedger.Kind.DISPOSITION,
+            key = "problem-solving",
+            claim = "Selected an evidence-checking approach after a failed hypothesis",
+            origin = ai.friday.assistant.cognitive.seed.IndividualCharacterLedger.Origin.VERIFIED_OUTCOME,
+            confidence = 0.91,
+            sourceRef = "verified-action:repair-17"
+        )
+
+        var generatedPrompt: String? = null
+        val result = assembly.engine.process(
+            userText = "Who are you?",
+            modelCall = { prompt -> generatedPrompt = prompt; "I can describe myself from grounded evidence." }
+        )
+
+        assertTrue(result.identityContextSuffix.orEmpty().contains("Friday's evolving character"))
+        assertTrue(result.identityContextSuffix.orEmpty().contains("Selected an evidence-checking approach"))
+        assertTrue(result.identityContextSuffix.orEmpty().contains("verified-action:repair-17"))
+        assertTrue(generatedPrompt.orEmpty().contains("Do not invent experiences"))
+    }
+
+}
