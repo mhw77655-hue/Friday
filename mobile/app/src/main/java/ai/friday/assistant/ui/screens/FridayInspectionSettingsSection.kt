@@ -30,6 +30,7 @@ import ai.friday.assistant.diagnostics.FridayInspectionRelayRuntime
 import ai.friday.assistant.diagnostics.LiveCapabilityInventory
 import ai.friday.assistant.ui.theme.FridayColors
 import ai.friday.assistant.ui.theme.FridayType
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -56,6 +57,22 @@ internal fun FridayInspectionSettingsSection(context: Context) {
     }
 
     LaunchedEffect(Unit) { refresh() }
+    LaunchedEffect(enabled) {
+        while (enabled) {
+            val startFailure = ai.friday.assistant.runtime.FridayRuntimeController
+                .lastStartFailure(appContext)
+            status = if (startFailure.isNotBlank()) {
+                "Background inspection service unavailable: $startFailure"
+            } else {
+                FridayInspectionRelayRuntime.status(appContext)
+            }
+            if (!FridayInspectionRelayRuntime.isEnabled(appContext)) {
+                enabled = false
+                taskIntakeEnabled = false
+            }
+            delay(1_000L)
+        }
+    }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) refresh()
