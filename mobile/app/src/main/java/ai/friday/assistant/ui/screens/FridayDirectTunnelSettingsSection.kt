@@ -53,7 +53,8 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
     LaunchedEffect(enabled, configured) {
         while (enabled && configured) {
             status = FridayTunnelRuntime.status(app)
-            lastError = FridayTunnelRuntime.lastError(app)
+            lastError = ai.friday.assistant.runtime.FridayRuntimeController
+                .lastStartFailure(app).ifBlank { FridayTunnelRuntime.lastError(app) }
             delay(1_000L)
         }
     }
