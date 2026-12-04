@@ -72,7 +72,7 @@
             android:foregroundServiceType="specialUse|microphone">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="User-enabled persistent companion runtime for Friday's local continuity, event-driven presence and capability recovery." />
+                android:value="User-enabled persistent companion runtime and outbound inspection connections for Friday's local continuity, event-driven presence and capability recovery." />
         </service>
 
         <receiver
