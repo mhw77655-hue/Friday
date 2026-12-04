@@ -710,3 +710,22 @@ The repository already contains a host-side prototype that implements a meaningf
 The README deliberately calls this a verified host-side paging/cache engine and explicitly says inference is not provided by this service. It still needs a model-specific checkpoint/tensor decoder, tokenizer and embeddings, output logits/sampling, batching/continuous decode, real-model end-to-end tests and integration with a production execution worker. It is not wired into Android's process-isolated `llm.asm` worker. Do not claim arbitrary GGUF support, phone execution or a solved dense-weight bandwidth problem from this prototype.
 
 The next integration experiment must begin with a compatible sparse model whose router outputs, expert tensor layout and encodings can be decoded exactly. Compare mmap/page-fault execution, explicit bounded caching and predictive prefetch against a baseline. Preserve the model's router as the authority; prefetch may predict data movement but must never silently change which experts the model selected. Only after the host experiment is correct and useful should the design be ported to the AArch64 production worker.
+
+
+### 13.9 External reference implementation: Edge0-35B Android expert streaming
+
+An external implementation provides a concrete architecture and test target. For reproducibility, the reviewed source revision is `Edge0-AI/Edge0@4d83fa7af351ca6bad4510b4612b2b7610202b54` (engine repository Apache-2.0). Its native engine has an Android arm64 CPU build and a Kotlin/JNI example.
+
+The source-level mechanism is materially relevant:
+- `edge0-infer/src/weights/expert_slots.cpp` allocates bounded expert projection slots, resolves all cache hits before selecting replacements, protects the currently requested set, loads the gate/up/down projections, and records hit/load/byte activity.
+- The Edge0-35B model has 256 routed experts plus one always-resident shared expert per layer, with top-4 routing. Only the selected routed experts need to be resident for a token.
+- The engine supports storage-backed expert demand loading on Android. Its Android benchmark documentation says direct I/O is out of scope on Android and reports ordinary file-read/page-cache operation.
+- The published Android reference is OnePlus PKR110 / Snapdragon 8 Elite / 16 GB: 2.81–2.82 GiB peak RSS, 10–12 tok/s on a short prompt, 11.4–11.8 tok/s decode on a 627-token prompt, and 18.4–18.8 s first token for that 627-token prompt. It also documents slow CPU prefill and thermal frequency reduction under sustained load. These are maintainer-reported measurements on one handset, not independent replication.
+- The 35B source plus converted assets require about 42 GB free disk. Edge0-8B-A1B is not supported by this native engine release, so it is not the initial integration target.
+- The 35B preview model card warns that tool use, multi-step planning and long-horizon autonomy are weak. Treat it as a substrate/reference and possible capability donor, not as Friday's complete primary mind.
+
+This evidence changes the first experiment but not the production truth: Edge0 is a reference/candidate, not currently part of Friday. Evaluate its pinned engine behind a disposable backend adapter as a baseline before considering any source port or engine replacement. Compare build/toolchain complexity, APK/native size, supported CPU features, load/recovery behaviour, quality, memory, storage I/O, first-token and decode latency, battery and thermal behaviour on the same device.
+
+**Routing correctness is a hard distinction.** Edge0's documented `predicted` mode uses predicted experts for computation and can differ from the model's original routing output. Friday's initial correctness-first mode must keep the trained model router authoritative: predictions may prefetch candidate weights, but execution uses the actual router-selected expert IDs and gate weights, loading any missing actual expert before use. Approximate predicted routing, if ever offered, is a separate mode with explicit quality/regression evidence and never silently substitutes for exact routing.
+
+The goal is to adapt the underlying principles—bounded residency, protected live experts, storage-aware loading, overlapping data movement with compute, model-aware tensor manifests and honest metrics—not to import a fixed third-party architecture wholesale. This remains one candidate method among alternatives Friday may later invent.
