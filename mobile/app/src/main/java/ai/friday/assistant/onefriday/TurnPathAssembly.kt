@@ -512,6 +512,17 @@ class TurnPathAssembly private constructor(
                 workloadOutcomeRecorder = { organ, succeeded, latencyMs ->
                     ports.recordWorkloadOutcome("upa:$organ", succeeded, latencyMs, 0L)
                 }
+                transitionObserver = { transition ->
+                    ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
+                        exchangeId = transition.organId.hashCode().toLong().and(0x7fffffffL),
+                        stage = ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.UPA_TRANSITION,
+                        route = ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Route.UNKNOWN,
+                        outcome = if (transition.success) ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.SUCCEEDED
+                            else ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.FAILED,
+                        elapsedMs = transition.durationMs,
+                        componentId = transition.organId
+                    )
+                }
             )
 
             // ── The entry point ────────────────────────────────────────────────
