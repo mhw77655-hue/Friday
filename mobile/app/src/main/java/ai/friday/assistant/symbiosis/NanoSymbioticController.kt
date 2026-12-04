@@ -38,6 +38,11 @@ class NanoSymbioticController(
     private val evidenceFile = File(storageDir, "symbiosis/workload-evidence.properties")
     private val hostStudyFile = File(storageDir, "symbiosis/host-study.properties")
     private val hostSessionIdFile = File(storageDir, "symbiosis/host-session-id")
+    // These flags must be initialized before loadHostStudy() runs below.
+    @Volatile private var evidencePersistenceFailure: String? = null
+    @Volatile private var hostStudyPersistenceFailure: String? = null
+    @Volatile private var evidenceLoadHealthy: Boolean = true
+    @Volatile private var hostStudyLoadHealthy: Boolean = true
     private val fingerprint = readHostFingerprint()
     private val hostStudy = HostStudy(fingerprint, loadHostStudy())
     private val liquidSymbiosis = LiquidSymbiosisEngine(
@@ -46,10 +51,6 @@ class NanoSymbioticController(
     private var monitor: Job? = null
     @Volatile private var workerScope: CoroutineScope? = null
     @Volatile private var lastHostStudyPersistAtMs: Long = 0L
-    @Volatile private var evidencePersistenceFailure: String? = null
-    @Volatile private var hostStudyPersistenceFailure: String? = null
-    @Volatile private var evidenceLoadHealthy: Boolean = true
-    @Volatile private var hostStudyLoadHealthy: Boolean = true
 
     /** Last durable-write failures, keyed by evidence domain; empty means no known failure. */
     fun persistenceFailures(): Map<String, String> = buildMap {
