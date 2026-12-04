@@ -695,3 +695,18 @@ Retain exact donor digest/revision, licence, transfer method, training/evaluatio
 Do not begin by trying to dismantle an arbitrary frontier model. Start with one narrow, high-value capability whose success can be evaluated independently. Compare at least two plausible transfer methods where practical—for example, a black-box distilled student versus a reusable procedural algorithm. Verify the capability after the donor is unavailable, test held-out transfer and regression, and benchmark the actual phone or target host.
 
 The first production-grade result is a reusable capability that survives donor removal, not a diagram, a weight file, a model merge, or a self-reported claim of intelligence. Expand the method portfolio only when evidence justifies it.
+
+
+### 13.8 Current repository implementation state — 2026-12-04
+
+The repository already contains a host-side prototype that implements a meaningful subset of this section:
+- `runtime/friday_fabric/expert_fabric.py`: file-backed mmap reads, a bounded host cache, shared expert pinning, adaptive eviction scoring, adjacent-layer route prediction used only for prefetch, asynchronous prefetch, checksum validation and cache/I/O metrics.
+- `runtime/friday_fabric/moe.py`: preserves the model router's exact selected expert IDs and gate weights; it loads those experts and combines their outputs using the declared gate weights.
+- `runtime/native/friday_kernels.cpp`: scalar and runtime-dispatched x86 AVX2/FMA Q8 and 2-bit ternary GEMV kernels.
+- `runtime/friday_fabric/cuda.py` and `runtime/native/friday_cuda_transfer.cu`: optional persistent CUDA expert residency and quantized GEMV. The repository README says real-GPU validation and fully overlapped multi-layer transfers remain outstanding.
+- `runtime/friday_fabric/transformer.py`: a correctness-oriented single-token decoder/KV-cache reference, not a complete model-serving system.
+- `tools/friday-builder/test_friday_expert_fabric.py` and `test_friday_native_kernels.py` are included in the build workflow's Python unittest discovery. The current mainline run 47375466606 passed the complete workflow on its exact commit.
+
+The README deliberately calls this a verified host-side paging/cache engine and explicitly says inference is not provided by this service. It still needs a model-specific checkpoint/tensor decoder, tokenizer and embeddings, output logits/sampling, batching/continuous decode, real-model end-to-end tests and integration with a production execution worker. It is not wired into Android's process-isolated `llm.asm` worker. Do not claim arbitrary GGUF support, phone execution or a solved dense-weight bandwidth problem from this prototype.
+
+The next integration experiment must begin with a compatible sparse model whose router outputs, expert tensor layout and encodings can be decoded exactly. Compare mmap/page-fault execution, explicit bounded caching and predictive prefetch against a baseline. Preserve the model's router as the authority; prefetch may predict data movement but must never silently change which experts the model selected. Only after the host experiment is correct and useful should the design be ported to the AArch64 production worker.
