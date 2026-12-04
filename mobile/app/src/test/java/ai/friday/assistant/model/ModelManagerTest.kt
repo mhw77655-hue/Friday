@@ -10,6 +10,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
+import java.nio.file.Files
 
 /** The human ModelManager is an offline-only provider boundary. */
 class ModelManagerTest {
@@ -98,4 +100,73 @@ class ModelManagerTest {
         assertFalse(backend.isAvailable(handle))
         assertTrue(m.unloadModel(ModelProviderType.HEURISTIC).isSuccess)
     }
+    @Test
+    fun `imported local model selection works without an Android Context and survives manager recreation`() = runBlocking {
+        val root = Files.createTempDirectory("friday-imported-models").toFile()
+        val vault = File(root, "models/imported").apply { mkdirs() }
+        val model = File(vault, "owner-selected.gguf").apply { writeBytes(byteArrayOf(1, 2, 3, 4)) }
+        val store = TestModelSelectionStore(vault)
+        val backend = FakeModelBackend()
+        val first = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = backend,
+            modelSelectionStore = store,
+            autoSweep = false
+        )
+
+        val loaded = first.loadImportedModel("user-choice-1", model.absolutePath)
+        assertEquals("imported:user-choice-1", loaded.modelId)
+        assertTrue(first.isTierAvailable(ModelTier.ON_DEMAND_REASONING))
+        assertTrue(first.hasSelectedLocalModel())
+        assertEquals("imported:user-choice-1", store.readSelection(ModelTier.ON_DEMAND_REASONING)?.modelId)
+
+        // A new process-scoped manager sees the durable selection and routes its
+        // next reasoning wake through that exact user-selected file.
+        val restarted = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = backend,
+            modelSelectionStore = store,
+            autoSweep = false
+        )
+        assertTrue(restarted.hasSelectedLocalModel())
+        val restored = restarted.request(OrganRole.REASONING, task = "restore-user-selected-model")
+        assertEquals("imported:user-choice-1", restored.modelId)
+        assertTrue(restarted.isTierAvailable(ModelTier.ON_DEMAND_REASONING))
+        root.deleteRecursively()
+    }
+
+    @Test
+    fun `imported model selection rejects files outside the injected private vault`() = runBlocking {
+        val root = Files.createTempDirectory("friday-model-vault").toFile()
+        val vault = File(root, "models/imported").apply { mkdirs() }
+        val outside = File(root, "outside.gguf").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        val manager = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = FakeModelBackend(),
+            modelSelectionStore = TestModelSelectionStore(vault),
+            autoSweep = false
+        )
+        val failure = runCatching { manager.loadImportedModel("outside", outside.absolutePath) }.exceptionOrNull()
+        assertTrue("private-vault path must be enforced", failure is IllegalArgumentException)
+        assertFalse(manager.hasSelectedLocalModel())
+        root.deleteRecursively()
+    }
+
+    private class TestModelSelectionStore(
+        private val vault: File
+    ) : ModelSelectionStore {
+        private val selections = mutableMapOf<ModelTier, ModelSelectionStore.Selection>()
+
+        override fun importedModelVaultRoot(): File = vault
+
+        override fun readSelection(tier: ModelTier): ModelSelectionStore.Selection? = selections[tier]
+
+        override fun writeSelection(tier: ModelTier, selection: ModelSelectionStore.Selection) {
+            selections[tier] = selection
+        }
+    }
+
 }
