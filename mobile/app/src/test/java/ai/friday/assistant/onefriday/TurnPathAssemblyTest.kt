@@ -597,7 +597,7 @@ class TurnPathAssemblyTest {
         assertTrue(result.identityContextSuffix.orEmpty().contains("Friday's evolving character"))
         assertTrue(result.identityContextSuffix.orEmpty().contains("Selected an evidence-checking approach"))
         assertTrue(result.identityContextSuffix.orEmpty().contains("verified-action:repair-17"))
-        assertTrue(generatedPrompt.orEmpty().contains("Do not invent experiences"))
+        assertTrue(result.generationPayload.orEmpty().contains("Do not invent experiences"))
     }
 
 }
