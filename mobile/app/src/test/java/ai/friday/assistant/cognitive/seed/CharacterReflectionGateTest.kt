@@ -127,6 +127,50 @@ class CharacterReflectionGateTest {
     }
 
     @Test
+    fun `rejects circular citations to prior self reflections`() {
+        val directory = tempDirectory()
+        val ledger = IndividualCharacterLedger(File(directory, "character.bin"), "friday-1") { 10_000L }
+        ledger.record(
+            kind = IndividualCharacterLedger.Kind.EXPERIENCE,
+            key = "verified-task",
+            claim = "Friday completed a verified task.",
+            origin = IndividualCharacterLedger.Origin.VERIFIED_OUTCOME,
+            confidence = 1.0,
+            sourceRef = "event:1"
+        )
+        ledger.record(
+            kind = IndividualCharacterLedger.Kind.EXPERIENCE,
+            key = "verified-task",
+            claim = "Friday completed another verified task.",
+            origin = IndividualCharacterLedger.Origin.VERIFIED_OUTCOME,
+            confidence = 1.0,
+            sourceRef = "event:2"
+        )
+        ledger.record(
+            kind = IndividualCharacterLedger.Kind.DISPOSITION,
+            key = "reliability",
+            claim = "Friday seems reliable based on prior reflection.",
+            origin = IndividualCharacterLedger.Origin.REVIEWED_SELF_REFLECTION,
+            confidence = 0.7,
+            sourceRef = "reflection:prior"
+        )
+        val gate = CharacterReflectionGate(ledger, "friday-1")
+        val candidate = CharacterReflectionGate.Candidate(
+            candidateId = "reflection-circular",
+            kind = IndividualCharacterLedger.Kind.VALUE,
+            key = "reliability",
+            claim = "Friday values reliability.",
+            proposedConfidence = 0.7,
+            sources = listOf(
+                CharacterReflectionGate.SourceQuote("event:1", "completed a verified task"),
+                CharacterReflectionGate.SourceQuote("reflection:prior", "seems reliable based on prior reflection")
+            )
+        )
+        assertTrue(gate.validate(candidate, 20_000L) is CharacterReflectionGate.Validation.Rejected)
+        directory.deleteRecursively()
+    }
+
+    @Test
     fun `rejects reflection proposals that try to author experiences or learning`() {
         val directory = tempDirectory()
         val ledger = IndividualCharacterLedger(File(directory, "character.bin"), "friday-1") { 10_000L }
