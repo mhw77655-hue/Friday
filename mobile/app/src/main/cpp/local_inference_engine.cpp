@@ -104,6 +104,8 @@ static void set_error_locked(LlamaModel* model, const char* fmt, ...) {
     va_end(args);
 }
 
+static thread_local std::string g_last_create_error;
+
 static std::mutex g_backend_mutex;
 static size_t g_backend_users = 0;
 
@@ -208,13 +210,15 @@ static void prewarm_thread_func(LlamaModel* model) {
 extern "C" {
 
 LlamaModel* llama_model_create(const LlamaModelConfig* config) {
+    g_last_create_error.clear();
     if (!config || !config->model_path || config->model_path[0] == '\0' ||
         config->n_ctx <= 0 || config->n_batch <= 0 || config->n_threads <= 0 ||
         config->n_gpu_layers < 0 || !std::isfinite(config->temp) || config->temp < 0.0f ||
         !std::isfinite(config->top_p) || config->top_p <= 0.0f || config->top_p > 1.0f ||
         config->top_k < 0 || !std::isfinite(config->repeat_penalty) ||
         config->repeat_penalty <= 0.0f || config->repeat_last_n < 0) {
-        LOGE("Invalid model configuration");
+        g_last_create_error = "Invalid native model configuration.";
+        LOGE("%s", g_last_create_error.c_str());
         return nullptr;
     }
 
@@ -250,13 +254,15 @@ LlamaModel* llama_model_create(const LlamaModelConfig* config) {
     model->model = llama_model_load_from_file(config->model_path, model_params);
 
     if (!model->model) {
-        set_error_locked(model, "Failed to load GGUF model from %s", config->model_path);
+        set_error_locked(model, "llama.cpp could not load GGUF model from %s. Check architecture, tensor types, metadata and file integrity.", config->model_path);
+        g_last_create_error = model->last_error;
         release_llama_backend();
         model->backend_acquired = false;
         delete model;
         return nullptr;
     }
 
+    g_last_create_error.clear();
     set_state_locked(model, LLAMA_STATE_PREWARMING);
 
     // Start prewarm in background
@@ -264,6 +270,10 @@ LlamaModel* llama_model_create(const LlamaModelConfig* config) {
 
     LOGI("Model loaded, prewarming started");
     return model;
+}
+
+const char* llama_model_last_create_error(void) {
+    return g_last_create_error.empty() ? nullptr : g_last_create_error.c_str();
 }
 
 LlamaState llama_model_get_state(LlamaModel* model) {
