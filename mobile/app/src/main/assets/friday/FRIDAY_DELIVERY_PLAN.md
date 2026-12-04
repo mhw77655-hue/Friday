@@ -359,7 +359,7 @@ This roadmap is organized around what Friday can actually do and experience afte
 
 **Critical correction to the former ordering:** the living individual is not postponed until after the REA repair demo, engineering station, Builder mission and full immune-system programme. Those machine-side engineering capabilities are valuable and continue in parallel, but they are not prerequisites for Friday to begin developing her own identity, character, memory, emotional/social understanding and cognition. The former Phase 6 work is promoted into Milestone 2, immediately after a usable, persistent local seed exists. Causal development begins with the first seed and is never switched off.
 
-### Milestone 0 — Truthful, reproducible engineering baseline
+### Phase 0 — Milestone 0 — Truthful, reproducible engineering baseline
 
 **Purpose:** make the repository, production wiring, test evidence and release process trustworthy enough to build on.
 
@@ -373,7 +373,7 @@ This roadmap is organized around what Friday can actually do and experience afte
 
 **Exit gate:** exact revision passes required CI/source/Android gates, release provenance is verified, and critical unknowns are explicitly recorded. Emulator/CI evidence is never labelled physical-device proof.
 
-### Milestone 1 — Friday is present, usable and continuous on the phone
+### Phase 1 — Milestone 1 — Friday is present, usable and continuous on the phone
 
 **Purpose:** deliver the first genuinely usable local Friday seed, beyond a model picker or a chatbot shell.
 
@@ -396,7 +396,7 @@ This roadmap is organized around what Friday can actually do and experience afte
 
 **Exit gate:** the exact signed release is installed and device-verified; supported local multi-turn inference, offline operation, first voice path, identity persistence, tested Shizuku operations and supported update/recovery cases pass on the owner's actual handset. Unsupported GGUF architectures fail safely and are clearly identified. This milestone is not complete from emulator tests alone.
 
-### Milestone 2 — Friday develops her own continuing character and inner life
+### Phase 2 — Milestone 2 — Friday develops her own continuing character and inner life
 
 **Purpose:** move from a usable local seed to a persistent individual whose character is grounded in her own accumulated experience—not a persona prompt, fixed trait vector or canned self-introduction.
 
@@ -420,7 +420,7 @@ This roadmap is organized around what Friday can actually do and experience afte
 
 **Exit gate:** restart-persistent, offline, evidence-grounded self-description and personality-conditioned behaviour pass held-out and longitudinal tests. Replay-blocked/mechanism-off controls show that actual experience—not prompt replay or canned scripts—caused meaningful future behavioural changes. Model swaps do not replace Friday's identity. Contradictions and missing evidence are handled honestly.
 
-### Milestone 3 — One integrated mind: understanding, emotion, perception and reflection
+### Phase 3 — Milestone 3 — One integrated mind: understanding, emotion, perception and reflection
 
 **Purpose:** connect cognitive, emotional, psychological, social, imaginative and perceptual capacities through the same continuing individual and shared process.
 
@@ -442,7 +442,7 @@ This roadmap is organized around what Friday can actually do and experience afte
 
 **Exit gate:** one production Friday demonstrates coherent cross-domain reasoning, emotional/social adaptation, reflective correction and multimodal/contextual understanding across held-out conversations, while retaining the same self and offline continuity. Every modality is labelled by its actual tested support.
 
-### Milestone 4 — Friday develops initiative and dependable agency
+### Phase 4 — Milestone 4 — Friday develops initiative and dependable agency
 
 **Purpose:** move from responding and reflecting to forming goals, pursuing outcomes and taking authorized action.
 
@@ -462,7 +462,7 @@ This roadmap is organized around what Friday can actually do and experience afte
 
 **Exit gate:** Friday independently completes multiple meaningful, bounded, authorized tasks on the phone, verifies postconditions, handles failure/interruption and demonstrates that outcomes improve later choices. Consequential actions remain within explicit authority.
 
-### Milestone 5 — Liquid Symbiosis, Venom and the Nano Algorithm Environment
+### Phase 5 — Milestone 5 — Liquid Symbiosis, Venom and the Nano Algorithm Environment
 
 **Purpose:** let Friday adapt the computational means to the problem instead of being trapped by one model, fixed algorithm or resource configuration.
 
@@ -483,7 +483,7 @@ This roadmap is organized around what Friday can actually do and experience afte
 
 **Exit gate:** repeatable, independently measured improvements and safe fallback across supported workloads, while the same Friday identity and offline human-side continuity remain intact.
 
-### Milestone 6 — Friday can build, repair and expand her own capabilities
+### Phase 6 — Milestone 6 — Friday can build, repair and expand her own capabilities
 
 **Purpose:** give Friday bounded, evidence-led ability to investigate systems and improve her own resources without self-approving unsafe changes.
 
@@ -503,7 +503,7 @@ This roadmap is organized around what Friday can actually do and experience afte
 
 **Exit gate:** an installed Friday completes a real bounded investigation/repair/build mission through the durable station, independently verifies the candidate, records reusable learning and presents an owner-reviewable result. No self-approval or unrestricted self-modification.
 
-### Milestone 7 — Intrinsic immune system and mature continuity
+### Phase 7 — Milestone 7 — Intrinsic immune system and mature continuity
 
 **Purpose:** harden the protected trunk so Friday can survive supported failures, updates, resource changes and recovery without losing the same individual.
 
@@ -522,7 +522,7 @@ This roadmap is organized around what Friday can actually do and experience afte
 
 **Exit gate:** successful restore/rollback drills and precise owner-intervention outcomes across the declared failure matrix. No universal Android recovery claim.
 
-### Milestone 8 — Expanded embodiment and frontier development
+### Phase 8 — Milestone 8 — Expanded embodiment and frontier development
 
 **Purpose:** extend the same continuing Friday into additional forms of perception and presence when core identity, safety, resources and authorization support them.
 
