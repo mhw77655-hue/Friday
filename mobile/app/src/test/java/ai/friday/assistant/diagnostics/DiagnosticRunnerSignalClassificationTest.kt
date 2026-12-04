@@ -32,3 +32,36 @@ class DiagnosticRunnerSignalClassificationTest {
         assertEquals(DiagnosticSeverity.INFO, classifyFailureSurfaceSeverity("FailureSurface status unavailable"))
     }
 }
+
+
+class DiagnosticExperimentPlannerTest {
+    @Test
+    fun ranksByInformationGainAdjustedForCostAndRisk() {
+        val cheap = DiagnosticExperiment("cheap", "model", "Check model metadata", 0.8, 0.1, 0.05, true)
+        val expensive = DiagnosticExperiment("expensive", "model", "Restart worker", 0.9, 0.8, 0.1, true)
+        val plan = DiagnosticExperimentPlanner.plan(listOf(expensive, cheap))
+        assertEquals("cheap", plan.ranked.first().id)
+    }
+
+    @Test
+    fun blocksUnsafeOrUnreadyExperimentsAndKeepsThemVisible() {
+        val safe = DiagnosticExperiment("safe", "model", "Read runtime status", 0.7, 0.1, 0.0, true)
+        val gated = DiagnosticExperiment("gated", "system", "Restart privileged service", 1.0, 0.1, 0.9, true)
+        val waiting = DiagnosticExperiment("waiting", "storage", "Inspect imported model", 0.8, 0.1, 0.0, false)
+        val plan = DiagnosticExperimentPlanner.plan(listOf(safe, gated, waiting))
+        assertEquals(listOf("safe"), plan.automatic.map { it.id })
+        assertEquals(setOf("gated", "waiting"), plan.ownerGated.map { it.id }.toSet())
+    }
+
+    @Test
+    fun groupsIndependentExperimentsInParallelWithoutOverlappingResourceLocks() {
+        val candidates = listOf(
+            DiagnosticExperiment("a", "model", "Read metadata", 0.9, 0.1, 0.0, true, resourceLocks = setOf("model-file")),
+            DiagnosticExperiment("b", "memory", "Sample memory", 0.8, 0.1, 0.0, true, resourceLocks = setOf("memory")),
+            DiagnosticExperiment("c", "model", "Load model", 0.7, 0.1, 0.0, true, resourceLocks = setOf("model-file"))
+        )
+        val plan = DiagnosticExperimentPlanner.plan(candidates, maxParallel = 3)
+        assertEquals(listOf("a", "b"), plan.parallelBatches.first().map { it.id })
+        assertEquals(listOf("c"), plan.parallelBatches[1].map { it.id })
+    }
+}
