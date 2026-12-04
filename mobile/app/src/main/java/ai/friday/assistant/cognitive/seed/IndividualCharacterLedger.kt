@@ -4,7 +4,6 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
-import java.io.EOFException
 import java.io.File
 import java.io.RandomAccessFile
 import java.util.zip.CRC32
@@ -38,6 +37,7 @@ class IndividualCharacterLedger(
     )
 
     private val lockFile = File(file.parentFile ?: File("."), file.name + ".lock")
+    private val processLock = lockFor(file)
 
     init {
         require(individualId.isNotBlank()) { "A character ledger must belong to a stable individual" }
@@ -87,7 +87,7 @@ class IndividualCharacterLedger(
         readAll().takeLast(limit.coerceIn(0, MAX_RECORDS))
     }
 
-    private fun <T> withFileLock(block: () -> T): T {
+    private fun <T> withFileLock(block: () -> T): T = synchronized(processLock) {
         lockFile.parentFile?.mkdirs()
         RandomAccessFile(lockFile, "rw").channel.use { channel ->
             channel.lock().use { block() }
@@ -159,11 +159,11 @@ class IndividualCharacterLedger(
         DataInputStream(ByteArrayInputStream(payload)).use { input ->
             val id = input.readLong()
             val owner = input.readUTF()
-            val kind = Kind.entries.getOrNull(input.readUnsignedByte())
+            val kind = Kind.values().getOrNull(input.readUnsignedByte())
                 ?: throw IllegalStateException("Unknown Friday character evidence kind")
             val key = input.readUTF()
             val claim = input.readUTF()
-            val origin = Origin.entries.getOrNull(input.readUnsignedByte())
+            val origin = Origin.values().getOrNull(input.readUnsignedByte())
                 ?: throw IllegalStateException("Unknown Friday character evidence origin")
             val confidence = input.readDouble()
             val timestamp = input.readLong()
@@ -177,6 +177,12 @@ class IndividualCharacterLedger(
         }
 
     companion object {
+        private val processLocks = java.util.concurrent.ConcurrentHashMap<String, Any>()
+        private fun lockFor(file: File): Any {
+            val key = runCatching { file.canonicalPath }.getOrElse { file.absolutePath }
+            return processLocks.computeIfAbsent(key) { Any() }
+        }
+
         private const val MAGIC = 0x46524348 // FRCH
         private const val VERSION = 1
         private const val MAX_FIELD = 512
