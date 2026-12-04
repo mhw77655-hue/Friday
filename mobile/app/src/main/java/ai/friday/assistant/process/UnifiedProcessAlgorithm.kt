@@ -33,6 +33,8 @@ class UnifiedProcessAlgorithm(
     private val resourceSnapshotProvider: () -> ResourceSnapshot? = { null },
     /** Outcome feedback is forwarded to Nano/NAE by the production composition. */
     private val workloadOutcomeRecorder: (String, Boolean, Long) -> Unit = { _, _, _ -> }
+    /** Receives bounded, content-free transition evidence for durable diagnostics. */
+    private val transitionObserver: (Transition) -> Unit = {}
 ) {
     /** Open event names let new organs extend the process without editing its core. */
     data class ProcessEvent(val type: String) {
@@ -257,6 +259,7 @@ class UnifiedProcessAlgorithm(
                 context.evidence.putAll(result.evidence)
                 val durationMs = duration / 1_000_000L
                 transitions += Transition(event.type, selected.id, durationMs, true, result.evidence)
+                runCatching { transitionObserver(transitions.last()) }
                 runCatching { workloadOutcomeRecorder(selected.id, true, durationMs) }
                 result.next.forEach(queue::addLast)
             } catch (cancelled: CancellationException) {
@@ -271,6 +274,7 @@ class UnifiedProcessAlgorithm(
                 }
                 val durationMs = duration / 1_000_000L
                 transitions += Transition(event.type, selected.id, durationMs, false)
+                runCatching { transitionObserver(transitions.last()) }
                 runCatching { workloadOutcomeRecorder(selected.id, false, durationMs) }
                 failure = "${selected.id} failed during $event: ${problem.message ?: problem.javaClass.simpleName}"
                 break
