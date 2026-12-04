@@ -229,6 +229,17 @@ class InAppLlamaModelBackend(context: Context) : ModelBackend {
         engines.remove(handle)?.unload(UnloadRequest(handle.modelId))
     }
 
+    /** Release all native contexts when the isolated inference service exits. */
+    fun closeAll() {
+        engines.values.forEach { engine -> runCatching { engine.shutdown() } }
+        engines.clear()
+        unavailable.clear()
+        modelFiles.clear()
+        selectedModelIds.clear()
+        contextBudgets.clear()
+        backendConfigs.clear()
+    }
+
     override fun isLoaded(handle: ModelHandle): Boolean =
         engines.containsKey(handle) || unavailable.containsKey(handle)
 
