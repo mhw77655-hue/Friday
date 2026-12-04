@@ -363,6 +363,7 @@ class TurnPathAssembly private constructor(
                 context = null,
                 scope = ports.modelScope(),
                 backend = backend,
+                modelSelectionStore = ports.modelSelectionStore(),
                 resourceGovernor = resourceGovernor,
                 adapterLoadGate = stores.adapterManifest(),
                 // The tier cooldown is a HALF-LIFE, so it reads the host's clock —
