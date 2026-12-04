@@ -190,6 +190,8 @@ Routine work within standing grants should not require repeated permission theat
 
 The phone, Friday's running cognitive/model runtime and the engineering workspace must form one feedback loop. Friday remains fully useful offline; remote diagnostic transfer is an optional engineering extension, never a prerequisite for her identity, ordinary conversation, memory or continuity.
 
+**Current implementation status (2026-12-04):** The hosted read-only relay is deployed and the handset remains enrolled, but the latest status reports it disconnected. Source review identified an absolute 15-minute client expiry that shut down the WebSocket even while Friday remained active. PR #309 replaces it with a renewable 15-minute lease refreshed every five minutes only while the owner-enabled switch and Friday relay runtime remain active. Backgrounding without the runtime stops renewal; an expired lease still requires fresh owner opt-in. Pairing remains default-OFF, pause/revoke remain immediate, task-intake consent remains separate, and the diagnostic payload allowlist is unchanged. Do not mark physical-device acceptance complete until a fresh handset snapshot succeeds.
+
 Required architecture:
 
 1. **Phone-side event recorder.** Add a bounded, local-first diagnostic recorder with a versioned event schema. Capture component and algorithm identifiers/versions, invocation and dependency edges, input/output metadata, timing, resource measurements, admission decisions, errors by stable code, recovery actions and observable outcomes. Correlate events with app build/source revision, model identifier/revision/digest, device/OS profile and session ID. Support offline buffering, quotas, rotation, integrity checks and export.
