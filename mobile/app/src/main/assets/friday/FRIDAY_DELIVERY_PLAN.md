@@ -2939,3 +2939,27 @@ The exact combined mainline commit `398ea06e88f43eeb798e81688c993147e672faff` pa
 
 **Release state:** no production-signed APK or public release has been produced for this combined commit yet. The next release action is a production-signed candidate build, withheld from public publication until the owner installs it and Phase 1 physical-device acceptance passes. A debug APK is not a substitute for the production signing identity.
 
+
+
+### 30.53 Character retrieval, verified operational learning and NAE durability — 2026-12-04
+
+**Merged character-development increments**
+
+- PR #316 merged as `9ef9ebb6995bc66a3c27384bf4c7a2da1a308c46`; exact-head CI run [47356527338](https://github.com/mhw77655-hue/Friday/actions/runs/47356527338) passed. The production IdentityContext now retrieves character evidence using the current turn, ranks older lexical matches with confidence/recency weighting, and reserves recent evidence. Contradictions and original evidence records remain intact. This is lexical retrieval, not semantic understanding.
+- PR #317 merged as `c9e1ee413dad1570e721242b77bf131b48ec52f0`; exact-head CI run [47356419351](https://github.com/mhw77655-hue/Friday/actions/runs/47356419351) passed. The real production verified-outcome observer now promotes capability knowledge into durable `LEARNING` evidence only after repeated independently verified successes. Failures close the current recovery epoch; verified recovery can create a new attributable learning record without erasing prior history.
+- The merged mainline commit has a combined push validation [47359884871](https://github.com/mhw77655-hue/Friday/actions/runs/47359884871). At this checkpoint it is still running; the PR-head successes are not a substitute for the combined-main result.
+
+**New durability correction under validation**
+
+- PR #318 ([Make Nano Adaptive Environment evidence snapshots crash-safe](https://github.com/mhw77655-hue/Friday/pull/318)) replaces delete-before-rename persistence for NAE workload/mechanism evidence and host study with unique temporary files, fsync and atomic replacement where supported.
+- Snapshot construction/commit is serialized. Last-known persistence errors are exposed, and unreadable adaptive-evidence snapshots are not silently overwritten by empty state.
+- Exact-head CI for the latest PR #318 head is queued; use the PR's current head SHA and linked Actions run as the authoritative revision, because this handoff update itself changes the branch head. Do not merge until all required JVM, APK, instrumentation and source-audit jobs pass.
+
+**Remaining development and acceptance truth**
+
+- The new character path still lacks model-generated source-linked reflection candidates, independent evidence/quote validation, belief/interpretation revision, slow disposition development and held-out longitudinal proof.
+- The fixed 4,096-record character-ledger capacity remains a known follow-up; relevance-ranked retrieval does not solve archival/consolidation or storage growth.
+- The physical handset still needs exact-build acceptance for imported GGUF → worker load → first token → multi-turn → offline operation → restart. Emulator/CI evidence does not prove physical model execution.
+- The background inspection lifecycle is emulator-verified but still needs physical-device lease renewal, app-switching, process-pressure and reconnection evidence.
+- Do not publish a narrow source fix as the promised integrated major update. Continue the single Phase 1/individuality delivery gate in §§30.49–30.50.
+

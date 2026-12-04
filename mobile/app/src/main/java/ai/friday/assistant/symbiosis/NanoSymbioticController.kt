@@ -38,6 +38,11 @@ class NanoSymbioticController(
     private val evidenceFile = File(storageDir, "symbiosis/workload-evidence.properties")
     private val hostStudyFile = File(storageDir, "symbiosis/host-study.properties")
     private val hostSessionIdFile = File(storageDir, "symbiosis/host-session-id")
+    // These flags must be initialized before loadHostStudy() runs below.
+    @Volatile private var evidencePersistenceFailure: String? = null
+    @Volatile private var hostStudyPersistenceFailure: String? = null
+    @Volatile private var evidenceLoadHealthy: Boolean = true
+    @Volatile private var hostStudyLoadHealthy: Boolean = true
     private val fingerprint = readHostFingerprint()
     private val hostStudy = HostStudy(fingerprint, loadHostStudy())
     private val liquidSymbiosis = LiquidSymbiosisEngine(
@@ -46,6 +51,12 @@ class NanoSymbioticController(
     private var monitor: Job? = null
     @Volatile private var workerScope: CoroutineScope? = null
     @Volatile private var lastHostStudyPersistAtMs: Long = 0L
+
+    /** Last durable-write failures, keyed by evidence domain; empty means no known failure. */
+    fun persistenceFailures(): Map<String, String> = buildMap {
+        evidencePersistenceFailure?.let { put("adaptive-evidence", it) }
+        hostStudyPersistenceFailure?.let { put("host-study", it) }
+    }
 
     private val mutablePlan = MutableStateFlow(
         SymbioticPlan(
@@ -416,6 +427,11 @@ class NanoSymbioticController(
                 }
             }
             universalAdaptiveFabric.restoreEvidence(mechanismRecords)
+        }.onFailure { failure ->
+            // Never replace an unreadable evidence snapshot with empty state.
+            evidenceLoadHealthy = false
+            evidencePersistenceFailure = failure.message?.take(240)
+                ?: "Adaptive evidence could not be loaded."
         }
     }
 
@@ -451,10 +467,20 @@ class NanoSymbioticController(
                 maximumObservedProcessPssMb = p.getProperty("maximumObservedProcessPssMb")?.toLongOrNull() ?: 0L,
                 lastObservedAtMs = p.getProperty("lastObservedAtMs")?.toLongOrNull() ?: 0L
             )
+        }.onFailure { failure ->
+            hostStudyLoadHealthy = false
+            hostStudyPersistenceFailure = failure.message?.take(240)
+                ?: "Host study could not be loaded."
         }.getOrNull()
     }
 
+    @Synchronized
     private fun persistHostStudy() {
+        if (!hostStudyLoadHealthy) {
+            hostStudyPersistenceFailure = hostStudyPersistenceFailure
+                ?: "Refusing to overwrite an unreadable host-study snapshot."
+            return
+        }
         runCatching {
             val r = hostStudy.snapshot()
             hostStudyFile.parentFile?.mkdirs()
@@ -481,14 +507,20 @@ class NanoSymbioticController(
                 setProperty("maximumObservedProcessPssMb", r.maximumObservedProcessPssMb.toString())
                 setProperty("lastObservedAtMs", r.lastObservedAtMs.toString())
             }
-            val temp = File(hostStudyFile.parentFile, hostStudyFile.name + ".tmp")
-            temp.outputStream().use { p.store(it, "NAE host study; technical aggregates only") }
-            if (hostStudyFile.exists()) hostStudyFile.delete()
-            temp.renameTo(hostStudyFile)
+            AtomicPropertiesFile.write(hostStudyFile, p, "NAE host study; technical aggregates only")
+            hostStudyPersistenceFailure = null
+        }.onFailure { failure ->
+            hostStudyPersistenceFailure = failure.message?.take(240) ?: "Host study could not be persisted."
         }
     }
 
+    @Synchronized
     private fun persistEvidence() {
+        if (!evidenceLoadHealthy) {
+            evidencePersistenceFailure = evidencePersistenceFailure
+                ?: "Refusing to overwrite an unreadable adaptive-evidence snapshot."
+            return
+        }
         runCatching {
             evidenceFile.parentFile?.mkdirs()
             val properties = Properties()
@@ -524,10 +556,14 @@ class NanoSymbioticController(
                 properties.setProperty(prefix + "successes", value.successes.toString())
                 properties.setProperty(prefix + "latencyEmaMs", value.latencyEmaMs.toString())
             }
-            val temp = File(evidenceFile.parentFile, evidenceFile.name + ".tmp")
-            temp.outputStream().use { properties.store(it, "NAE aggregate workload and adaptive mechanism evidence; no user content") }
-            if (evidenceFile.exists()) evidenceFile.delete()
-            temp.renameTo(evidenceFile)
+            AtomicPropertiesFile.write(
+                evidenceFile,
+                properties,
+                "NAE aggregate workload and adaptive mechanism evidence; no user content"
+            )
+            evidencePersistenceFailure = null
+        }.onFailure { failure ->
+            evidencePersistenceFailure = failure.message?.take(240) ?: "Adaptive evidence could not be persisted."
         }
     }
 }
