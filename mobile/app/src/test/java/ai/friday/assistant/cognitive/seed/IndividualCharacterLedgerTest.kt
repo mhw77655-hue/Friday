@@ -55,6 +55,43 @@ class IndividualCharacterLedgerTest {
     }
 
     @Test
+    fun `separate ledger instances serialize concurrent app-local writes`() {
+        val directory = File.createTempFile("friday-character-race-", ".dir").apply { delete(); mkdirs() }
+        val file = File(directory, "character.bin")
+        val start = java.util.concurrent.CountDownLatch(1)
+        val done = java.util.concurrent.CountDownLatch(8)
+        val failures = java.util.concurrent.ConcurrentLinkedQueue<Throwable>()
+
+        repeat(8) { index ->
+            Thread {
+                try {
+                    start.await()
+                    IndividualCharacterLedger(file, "individual-race") { (index + 1L) * 100L }.record(
+                        IndividualCharacterLedger.Kind.LEARNING,
+                        "verified-task-$index",
+                        "Completed an independently checked task $index",
+                        IndividualCharacterLedger.Origin.VERIFIED_OUTCOME,
+                        0.9,
+                        "verification:$index"
+                    )
+                } catch (failure: Throwable) {
+                    failures.add(failure)
+                } finally {
+                    done.countDown()
+                }
+            }.start()
+        }
+
+        start.countDown()
+        assertTrue("all ledger writes should finish", done.await(10, java.util.concurrent.TimeUnit.SECONDS))
+        assertTrue("no ledger writer should fail: $failures", failures.isEmpty())
+        val restored = IndividualCharacterLedger(file, "individual-race").snapshot(20)
+        assertEquals(8, restored.size)
+        assertEquals((1L..8L).toList(), restored.map { it.id })
+        directory.deleteRecursively()
+    }
+
+    @Test
     fun `unattributed claims and invalid confidence are rejected`() {
         val directory = File.createTempFile("friday-character-invalid-", ".dir").apply { delete(); mkdirs() }
         val ledger = IndividualCharacterLedger(File(directory, "character.bin"), "individual-c") { 400L }
