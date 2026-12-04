@@ -432,6 +432,10 @@ class TurnPathAssembly private constructor(
                 continuityGate = continuityGate,
                 capabilityFabric = capabilityFabric,
                 capabilityEvidenceLedger = capabilityEvidenceLedger,
+                verifiedCapabilityOutcomeObserver = { evidence ->
+                    individual.recordVerifiedCapabilityOutcome(evidence)
+                    Unit
+                },
                 dialectDetector = dialectDetector,
                 turnTraceStore = stores.turnTraceStore(),
                 threadTracker = stores.threadTracker(),
