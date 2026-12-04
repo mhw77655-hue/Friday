@@ -27,7 +27,9 @@ data class CapabilityKnowledge(
     val verifiedSuccesses: Int,
     val failures: Int,
     val lastObservedAtMs: Long,
-    val reusable: Boolean
+    val reusable: Boolean,
+    /** Timestamp of the most recent failure; defines a new recovery epoch. */
+    val lastFailureAtMs: Long? = null
 )
 
 sealed interface CapabilityEvidenceLoad {
@@ -119,7 +121,8 @@ class CapabilityEvidenceLedger(
                 verifiedSuccesses = verifiedSuccesses,
                 failures = failures,
                 lastObservedAtMs = rows.maxOf { it.observedAtMs },
-                reusable = verifiedSuccesses >= MIN_VERIFIED_SUCCESSES
+                reusable = verifiedSuccesses >= MIN_VERIFIED_SUCCESSES,
+                lastFailureAtMs = rows.lastOrNull { it.outcome == EvidenceOutcome.FAILED }?.observedAtMs
             )
         }.sortedWith(compareBy<CapabilityKnowledge> { it.capabilityId }.thenBy { it.operation })
         }
