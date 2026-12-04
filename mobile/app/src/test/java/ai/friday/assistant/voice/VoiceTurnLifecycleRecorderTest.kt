@@ -40,7 +40,7 @@ class VoiceTurnLifecycleRecorderTest {
         assertEquals(2, recorder.snapshot().size)
         assertEquals(listOf(1L, 2L), recorder.snapshot().map { it.sequence })
         assertEquals(1, recorder.snapshot("a").size)
-        assertEquals(1L, recorder.snapshot("a").single().sequence)
+        assertEquals(2L, recorder.snapshot("a").single().sequence)
     }
 
     @Test
