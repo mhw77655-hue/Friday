@@ -60,6 +60,8 @@ class FridayIndividual private constructor(
         individualId = identity.id,
         nowMs = nowMs
     )
+    /** Proposals are source-checked here and remain provisional until explicit review. */
+    val reflectionGate: CharacterReflectionGate = CharacterReflectionGate(character, identity.id)
     val expression: FridayModelFreeMind = FridayModelFreeMind(
         substrate = experience,
         identityName = identity.name,
