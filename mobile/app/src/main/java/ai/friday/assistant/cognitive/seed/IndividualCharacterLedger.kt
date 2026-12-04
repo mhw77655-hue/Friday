@@ -125,10 +125,10 @@ class IndividualCharacterLedger(
                 val confidence = evidence.confidence * 0.2
                 val ageMs = (nowMs() - evidence.recordedAtMs).coerceAtLeast(0L)
                 val recency = 0.15 / (1.0 + ageMs / RECENCY_HALF_LIFE_MS.toDouble())
-                evidence to (coverage + confidence + recency)
+                Triple(evidence, coverage + confidence + recency, overlap)
             }
-            .filter { it.second > 0.2 }
-            .sortedWith(compareByDescending<Pair<Evidence, Double>> { it.second }.thenByDescending { it.first.id })
+            .filter { it.third > 0.0 }
+            .sortedWith(compareByDescending<Triple<Evidence, Double, Double>> { it.second }.thenByDescending { it.first.id })
             .take((boundedLimit - recent.size).coerceAtLeast(0))
             .map { it.first }
             .toList()
