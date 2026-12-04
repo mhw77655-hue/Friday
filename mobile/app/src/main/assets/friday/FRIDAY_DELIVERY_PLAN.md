@@ -2947,7 +2947,7 @@ The exact combined mainline commit `398ea06e88f43eeb798e81688c993147e672faff` pa
 
 - PR #316 merged as `9ef9ebb6995bc66a3c27384bf4c7a2da1a308c46`; exact-head CI run [47356527338](https://github.com/mhw77655-hue/Friday/actions/runs/47356527338) passed. The production IdentityContext now retrieves character evidence using the current turn, ranks older lexical matches with confidence/recency weighting, and reserves recent evidence. Contradictions and original evidence records remain intact. This is lexical retrieval, not semantic understanding.
 - PR #317 merged as `c9e1ee413dad1570e721242b77bf131b48ec52f0`; exact-head CI run [47356419351](https://github.com/mhw77655-hue/Friday/actions/runs/47356419351) passed. The real production verified-outcome observer now promotes capability knowledge into durable `LEARNING` evidence only after repeated independently verified successes. Failures close the current recovery epoch; verified recovery can create a new attributable learning record without erasing prior history.
-- The merged mainline commit has a combined push validation [47359884871](https://github.com/mhw77655-hue/Friday/actions/runs/47359884871). At this checkpoint it is still running; the PR-head successes are not a substitute for the combined-main result.
+- The combined mainline commit passed push validation [47359884871](https://github.com/mhw77655-hue/Friday/actions/runs/47359884871): debug APK, disposable Android instrumentation, whole-repository source/Kotlin audit, all six JVM shards and aggregate evidence all passed.
 
 **New durability correction under validation**
 
@@ -2962,4 +2962,13 @@ The exact combined mainline commit `398ea06e88f43eeb798e81688c993147e672faff` pa
 - The physical handset still needs exact-build acceptance for imported GGUF → worker load → first token → multi-turn → offline operation → restart. Emulator/CI evidence does not prove physical model execution.
 - The background inspection lifecycle is emulator-verified but still needs physical-device lease renewal, app-switching, process-pressure and reconnection evidence.
 - Do not publish a narrow source fix as the promised integrated major update. Continue the single Phase 1/individuality delivery gate in §§30.49–30.50.
+
+
+
+### 30.54 Source-grounded reflection gate and updated NAE status — 2026-12-04
+
+- PR #318 is merged and exact-head CI passed; the combined mainline validation [47359884871](https://github.com/mhw77655-hue/Friday/actions/runs/47359884871) also passed after the character-learning merges.
+- PR #319 ([source-grounded provisional reflection gate](https://github.com/mhw77655-hue/Friday/pull/319)) is open and under exact-head validation. It attaches a reflection gate to the canonical `FridayIndividual`, reuses the existing character evidence ledger, accepts only reflective claim types, requires 2–8 distinct existing sources with exact verbatim quotes, and keeps proposals provisional until a trusted host authorizes an explicit review decision. Confidence is capped below certainty and the source set is hashed into provenance.
+- PR #319 is a governance/evidence boundary only. It does not yet generate reflection candidates, schedule reflection from live experience, revise beliefs/dispositions, or prove changed long-term behaviour. The default review gate denies durable writes until a trusted authorization callback is supplied.
+- The next implementation must connect a local-model candidate generator to this gate, retain rejected/provisional candidates with reasons, and demonstrate evidence-driven revision across held-out sessions. Do not claim this gate alone makes Friday's personality complete.
 
