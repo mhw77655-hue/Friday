@@ -590,7 +590,7 @@ class TurnPathAssemblyTest {
 
         var generatedPrompt: String? = null
         val result = assembly.engine.process(
-            userText = "What do you think about creativity?",
+            userText = "What makes a good melody?",
             sendBlock = { prompt -> generatedPrompt = prompt }
         )
 
