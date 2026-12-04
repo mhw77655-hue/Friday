@@ -70,9 +70,18 @@ class FridayRuntimeService : Service() {
             return START_NOT_STICKY
         }
 
-        val wantsMicrophone = intent?.action == ACTION_START_WITH_MICROPHONE &&
+        val microphonePermissionGranted =
             ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
-            PackageManager.PERMISSION_GRANTED
+                PackageManager.PERMISSION_GRANTED
+        val wantsMicrophone = when (intent?.action) {
+            ACTION_START_WITH_MICROPHONE -> microphonePermissionGranted
+            ACTION_START_CORE -> FridayRuntimeController.shouldPreserveMicrophoneForCoreRequest(
+                ownerKeepAlive = FridayRuntimeController.isEnabled(this),
+                microphoneAlreadyOwned = FridayRuntimeController.isMicrophoneServiceActive(this),
+                microphonePermissionGranted = microphonePermissionGranted
+            )
+            else -> false
+        }
         if (!wantsMicrophone) {
             // A core-only start (boot, sticky restart or revoked microphone
             // permission) must never leave an earlier capture loop running.
@@ -278,6 +287,12 @@ object FridayRuntimeController {
         inspectionEnabled: Boolean,
         tunnelEnabled: Boolean
     ): Boolean = ownerKeepAlive || inspectionEnabled || tunnelEnabled
+
+    internal fun shouldPreserveMicrophoneForCoreRequest(
+        ownerKeepAlive: Boolean,
+        microphoneAlreadyOwned: Boolean,
+        microphonePermissionGranted: Boolean
+    ): Boolean = ownerKeepAlive && microphoneAlreadyOwned && microphonePermissionGranted
 
     /** Starts a microphone-free foreground host after the owner explicitly enables an external connection in visible Settings. */
     fun startForExternalConnection(context: Context): Boolean =
