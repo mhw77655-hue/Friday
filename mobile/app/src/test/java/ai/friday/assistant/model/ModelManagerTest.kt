@@ -117,6 +117,8 @@ class ModelManagerTest {
 
         val loaded = first.loadImportedModel("user-choice-1", model.absolutePath)
         assertEquals("imported:user-choice-1", loaded.modelId)
+        assertEquals("imported:user-choice-1", backend.lastLoadConfig?.modelId)
+        assertEquals(model.canonicalPath, backend.lastLoadConfig?.modelPath)
         assertTrue(first.isTierAvailable(ModelTier.ON_DEMAND_REASONING))
         assertTrue(first.hasSelectedLocalModel())
         assertEquals("imported:user-choice-1", store.readSelection(ModelTier.ON_DEMAND_REASONING)?.modelId)
@@ -134,6 +136,30 @@ class ModelManagerTest {
         val restored = restarted.request(OrganRole.REASONING, task = "restore-user-selected-model")
         assertEquals("imported:user-choice-1", restored.modelId)
         assertTrue(restarted.isTierAvailable(ModelTier.ON_DEMAND_REASONING))
+        root.deleteRecursively()
+    }
+
+    @Test
+    fun `unavailable imported model is not persisted as the selected conversation model`() = runBlocking {
+        val root = Files.createTempDirectory("friday-unavailable-import").toFile()
+        val vault = File(root, "models/imported").apply { mkdirs() }
+        val model = File(vault, "unavailable.gguf").apply { writeBytes(byteArrayOf(1, 2, 3, 4)) }
+        val store = TestModelSelectionStore(vault)
+        val backend = FakeModelBackend().apply { available = false }
+        val manager = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = backend,
+            modelSelectionStore = store,
+            autoSweep = false
+        )
+
+        manager.loadImportedModel("unavailable-choice", model.absolutePath)
+
+        assertEquals("imported:unavailable-choice", backend.lastLoadConfig?.modelId)
+        assertEquals(model.canonicalPath, backend.lastLoadConfig?.modelPath)
+        assertEquals(null, store.readSelection(ModelTier.ON_DEMAND_REASONING))
+        assertFalse(manager.hasSelectedLocalModel())
         root.deleteRecursively()
     }
 
