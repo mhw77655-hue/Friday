@@ -354,7 +354,13 @@ object FridayRuntimeController {
     fun disable(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putBoolean(KEY_ENABLED, false).apply()
-        stopIfNoPersistentOwner(context)
+        if (isExternalConnectionEnabled(context)) {
+            // Keep the owner-enabled inspection/tunnel host, but downgrade it
+            // to the microphone-free core after Keep Friday Alive is disabled.
+            startCore(context)
+        } else {
+            stopIfNoPersistentOwner(context)
+        }
     }
 
     fun isMicrophoneServiceActive(context: Context): Boolean =
