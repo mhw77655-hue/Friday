@@ -162,7 +162,10 @@ class IdentityContext(
             dialectSignal = snapshot.dialectSignal,
             socialLines = socialLines,
             humanAssessment = humanAssessment,
-            characterEvidence = characterLedger?.snapshot()?.filter { it.individualId == selfModel.identity().persistentId } ?: emptyList()
+            characterEvidence = characterLedger
+                ?.retrieve(userText)
+                ?.filter { it.individualId == selfModel.identity().persistentId }
+                ?: emptyList()
         )
     }
 
