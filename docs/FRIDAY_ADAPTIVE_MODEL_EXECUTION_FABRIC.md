@@ -625,3 +625,127 @@ The operational learner may recommend model/strategy choices, but it cannot gran
 ### 9.7 Current implementation state
 
 The Android execution path now has an initial deterministic learner, task/provider telemetry hook, capability-profile contract and atomic app-private snapshot persistence. It records provider completion as **unverified** telemetry; this cannot authorize automatic routing. Model-free outcomes and independent verification must be fed into the same learner before it can safely prefer a cached procedure or bypass a model. Provider capability profiles remain unknown unless a provider publishes grounded metadata or a benchmark qualifies them. The full sleep/dream worker, counterfactual replay, version-aware calibration and verified automatic promotion remain planned work.
+
+
+## 13. Self-Constructing Brain — capability transfer and open-ended cognitive self-organisation
+
+This section extends the resource-execution fabric from selecting and scheduling models to enabling Friday to learn from them, transform their useful capabilities, and eventually construct a cognitive substrate that is not a permanent copy of any donor. It is subordinate to the canonical delivery plan §32 and is a research/engineering direction, not a claim that model surgery or self-constructing intelligence is already implemented.
+
+### 13.1 Design objective
+
+Treat every model, algorithm, runtime, representation and computational method as a potential developmental resource. Friday may invoke a donor, study its observable behaviour, inspect its internals when legitimately available, transfer selected capabilities, transform them, combine compatible components, replace expensive operations with algorithms, or discard the donor after an independently verified replacement is integrated.
+
+The goal is not merely a smaller clone. It is a host-aware cognitive substrate whose useful capabilities and computational costs can evolve independently of the original models.
+
+### 13.2 Capability descriptions without pretending internals are transparent
+
+A capability claim must be grounded in a task distribution and observable evidence, not a hand-authored label such as "creativity layer" or "reasoning neuron." Represent a candidate capability with:
+- task family and held-out evaluation cases;
+- input/output contract and contextual prerequisites;
+- observed quality, uncertainty, robustness and known failure modes;
+- donor lineage and access mode (black-box, adapter-level, parameter-level or source-level);
+- compute, memory, storage traffic, latency, energy and thermal profile;
+- transfer rights/licence and privacy classification.
+
+Capability boundaries are hypotheses that may be revised when evidence shows the function is distributed or coupled to other behaviours.
+
+### 13.3 Transfer and reconstruction mechanisms
+
+The fabric should support interchangeable methods rather than one mandatory extraction pipeline:
+
+- behavioural distillation from a black-box or remote teacher into an independently runnable student;
+- representation/feature transfer and adapters when compatible internal access exists;
+- structured pruning, low-rank adaptation, quantization and sparsity with capability-retention measurements;
+- compatible checkpoint/adapter merging with architecture and tokenizer alignment checks;
+- sparse expert activation, paging and cache-aware routing for architectures designed to support it;
+- algorithmic substitution with deterministic, symbolic, probabilistic, numerical or hybrid procedures;
+- architecture/representation search, module boundary changes and new component construction;
+- new transfer or reconstruction methods discovered by Friday.
+
+These methods are not interchangeable. The chosen transformation depends on model access, architecture, target hardware, capability coupling, licensing and quality requirements. Directly copying weights between unrelated architectures is not a valid general strategy.
+
+### 13.4 Evolving substrate, not fixed brain graph
+
+The internal composition may be a graph, a set of interacting representations, a neural model, a hybrid program, or a future substrate not yet anticipated. Do not freeze a permanent organ atlas, expert taxonomy, layer structure, scheduler or cognitive topology. Do not require every experience or user turn to run through a universal acquire/decompose/reconstruct/test cycle.
+
+Development can be triggered by unmet needs, repeated tasks, observed failures, curiosity, new evidence, donor availability, resource constraints or other discoveries. Multiple candidate structures may be explored concurrently; a line of work may be interrupted, merged, abandoned or replaced. Friday may change the mechanisms used to discover and evaluate future mechanisms. UPA supplies event coordination and continuity evidence but is not a fixed semantic pipeline and does not own the brain's final structure.
+
+Bounded execution, isolation, privacy, authority, provenance, independent verification and rollback constrain experimentation and promotion. They do not prescribe the cognitive design.
+
+### 13.5 Host-aware construction and resource independence
+
+A candidate configuration should be optimized against the real host and target workload, including RAM, storage bandwidth, CPU/GPU/NPU, KV/context cost, thermal headroom, battery, latency and offline requirements. The fabric may combine:
+- cold donor storage and selective access;
+- distilled or transformed components with smaller working sets;
+- sparse/conditional execution and expert residency where supported;
+- prefetch, caching, compression and context/KV management;
+- hardware-specific kernels and algorithmic replacements;
+- optional specialist invocation when reconstruction is not yet worthwhile.
+
+Storage capacity alone never proves acceptable execution speed. A large dense model that pages most of its weights for every token may remain unusably slow. Measure end-to-end quality and host cost, not only parameter count or token throughput.
+
+### 13.6 Candidate evaluation and promotion
+
+Every constructed brain candidate must be compared with the current known-good configuration and, where relevant, its donor. Use held-out and varied cases, regression suites, uncertainty/failure analysis, privacy-safe replay, real target-host benchmarks and an independent verifier. Measure capability retention, transfer benefit, forgetting, resource cost, stability and recovery. A candidate that improves one metric while silently destroying an important capability must not be promoted.
+
+Retain exact donor digest/revision, licence, transfer method, training/evaluation provenance, candidate digest, verifier evidence and rollback reference. The candidate cannot verify or authorize itself. Preserve the active Friday state and identity independently of candidate model parameters.
+
+### 13.7 First vertical slice and implementation order
+
+Do not begin by trying to dismantle an arbitrary frontier model. Start with one narrow, high-value capability whose success can be evaluated independently. Compare at least two plausible transfer methods where practical—for example, a black-box distilled student versus a reusable procedural algorithm. Verify the capability after the donor is unavailable, test held-out transfer and regression, and benchmark the actual phone or target host.
+
+The first production-grade result is a reusable capability that survives donor removal, not a diagram, a weight file, a model merge, or a self-reported claim of intelligence. Expand the method portfolio only when evidence justifies it.
+
+
+### 13.8 Current repository implementation state — 2026-12-04
+
+The repository already contains a host-side prototype that implements a meaningful subset of this section:
+- `runtime/friday_fabric/expert_fabric.py`: file-backed mmap reads, a bounded host cache, shared expert pinning, adaptive eviction scoring, adjacent-layer route prediction used only for prefetch, asynchronous prefetch, checksum validation and cache/I/O metrics.
+- `runtime/friday_fabric/moe.py`: preserves the model router's exact selected expert IDs and gate weights; it loads those experts and combines their outputs using the declared gate weights.
+- `runtime/native/friday_kernels.cpp`: scalar and runtime-dispatched x86 AVX2/FMA Q8 and 2-bit ternary GEMV kernels.
+- `runtime/friday_fabric/cuda.py` and `runtime/native/friday_cuda_transfer.cu`: optional persistent CUDA expert residency and quantized GEMV. The repository README says real-GPU validation and fully overlapped multi-layer transfers remain outstanding.
+- `runtime/friday_fabric/transformer.py`: a correctness-oriented single-token decoder/KV-cache reference, not a complete model-serving system.
+- `tools/friday-builder/test_friday_expert_fabric.py` and `test_friday_native_kernels.py` are included in the build workflow's Python unittest discovery. The current mainline run 47375466606 passed the complete workflow on its exact commit.
+
+The README deliberately calls this a verified host-side paging/cache engine and explicitly says inference is not provided by this service. It still needs a model-specific checkpoint/tensor decoder, tokenizer and embeddings, output logits/sampling, batching/continuous decode, real-model end-to-end tests and integration with a production execution worker. It is not wired into Android's process-isolated `llm.asm` worker. Do not claim arbitrary GGUF support, phone execution or a solved dense-weight bandwidth problem from this prototype.
+
+The next integration experiment must begin with a compatible sparse model whose router outputs, expert tensor layout and encodings can be decoded exactly. Compare mmap/page-fault execution, explicit bounded caching and predictive prefetch against a baseline. Preserve the model's router as the authority; prefetch may predict data movement but must never silently change which experts the model selected. Only after the host experiment is correct and useful should the design be ported to the AArch64 production worker.
+
+
+### 13.9 External reference implementation: Edge0-35B Android expert streaming
+
+An external implementation provides a concrete architecture and test target. For reproducibility, the reviewed source revision is `Edge0-AI/Edge0@4d83fa7af351ca6bad4510b4612b2b7610202b54` (engine repository Apache-2.0). Its native engine has an Android arm64 CPU build and a Kotlin/JNI example.
+
+The source-level mechanism is materially relevant:
+- `edge0-infer/src/weights/expert_slots.cpp` allocates bounded expert projection slots, resolves all cache hits before selecting replacements, protects the currently requested set, loads the gate/up/down projections, and records hit/load/byte activity.
+- The Edge0-35B model has 256 routed experts plus one always-resident shared expert per layer, with top-4 routing. Only the selected routed experts need to be resident for a token.
+- The engine supports storage-backed expert demand loading on Android. Its Android benchmark documentation says direct I/O is out of scope on Android and reports ordinary file-read/page-cache operation.
+- The public API exposes `inspect_assets({directory, digest=true})`, which checks structure and streams files to verify digests registered in `assets.tsv` without opening an inference runtime. The asset format is a directory of GGUF file(s) plus `model.json`, `assets.tsv` (role, filename, byte count, SHA-256) and `provenance.json`. The manifest's self-declared hashes are not a trust root: Friday must pin expected identities to a trusted upstream revision/release or owner-approved digest manifest before relying on them.
+- Edge0's Android CMake preset targets `arm64-v8a`, Android API 28 and ARMv8.6-A with dotprod/i8mm/fp16; its example pins NDK 28.2.13676358, SDK 37.2 and CMake 3.22.1. Friday currently uses API 26, also packages x86_64, and pins NDK 27.3. Add optional arm64 support without globally dropping existing ABIs or raising minSdk; prove side-by-side toolchain compatibility or gate Edge0 on supported devices.
+- The published Android reference is OnePlus PKR110 / Snapdragon 8 Elite / 16 GB: 2.81–2.82 GiB peak RSS, 10–12 tok/s on a short prompt, 11.4–11.8 tok/s decode on a 627-token prompt, and 18.4–18.8 s first token for that 627-token prompt. It also documents slow CPU prefill and thermal frequency reduction under sustained load. These are maintainer-reported measurements on one handset, not independent replication.
+- The 35B source plus converted assets require about 42 GB free disk. Edge0-8B-A1B is not supported by this native engine release, so it is not the initial integration target.
+- The 35B preview model card warns that tool use, multi-step planning and long-horizon autonomy are weak. Treat it as a substrate/reference and possible capability donor, not as Friday's complete primary mind.
+
+This evidence changes the first experiment but not the production truth: Edge0 is a reference/candidate, not currently part of Friday. Evaluate its pinned engine behind a disposable backend adapter as a baseline before considering any source port or engine replacement. Compare build/toolchain complexity, APK/native size, supported CPU features, load/recovery behaviour, quality, memory, storage I/O, first-token and decode latency, battery and thermal behaviour on the same device.
+
+**Routing modes are different model behaviours, not merely cache policies.** Edge0 `actual` mode computes the original router and then loads the selected experts; it is the correctness reference. Edge0 `predicted` mode uses a trained prerouter's predictions as the expert choices for computation, overlapping expert reads with current compute; outputs can differ from `actual`. The bundled prerouter and recovery LoRA are part of this trained model variant. Friday must benchmark both with matched held-out tasks and explicit output/quality divergence. Any exact-router speculative-prefetch implementation is a third, separately measured experiment: predictions may start reads early, but the original router's expert IDs and gate weights remain authoritative and any missing actual expert must be loaded before use. Never label predicted routing exact or silently switch modes.
+
+The goal is to adapt the underlying principles—bounded residency, protected live experts, storage-aware loading, overlapping data movement with compute, model-aware tensor manifests and honest metrics—not to import a fixed third-party architecture wholesale. This remains one candidate method among alternatives Friday may later invent.
+
+
+### 13.10 Friday integration boundary and backend strategy
+
+Source audit of Friday main shows an existing replaceable `ModelBackend` contract for load/generate/unload, but production `InferenceService.onCreate()` directly constructs only `NanoAwareAarch64AsmBackend`. Friday's `mobile/app/src/main/cpp/CMakeLists.txt` intentionally builds no GGML inference engine. This is a useful separation point, not a reason to replace the current working backend.
+
+The first Edge0 integration should be an optional backend behind the same isolated inference boundary:
+- retain the current AArch64 assembly backend for model architectures it supports;
+- add a backend capability/asset-manifest resolver rather than selecting by filename or hard-coded family label alone;
+- build and pin Edge0's native engine as an optional arm64-v8a target only after NDK/CMake/CPU-feature compatibility is verified;
+- accept and validate Edge0's converted asset directory as a distinct model bundle; do not pass it through the raw-GGUF importer or pretend its converted assets are generic GGUF; use the separate trusted model-bundle vault in [issue #325](https://github.com/mhw77655-hue/Friday/issues/325), then run Edge0 `inspect_assets(..., digest=true)` as a structural/registered-integrity check;
+- perform CPU i8mm capability preflight and expose a typed unavailable reason when unsupported;
+- keep native model/session handles inside the isolated inference process; a process death invalidates handles and permits clean reload;
+- preserve Friday's model-independent identity and continuity outside the backend; a backend switch changes only the execution resource.
+
+Friday's current `ModelBackend.generate(prompt)` returns a whole completion and does not expose a streaming callback/cancellation token. Edge0's native API already supports streamed `OutputEvent` delivery, cancellation tokens, sessions, model capability inspection, memory budgets and request timing. A production adapter must preserve these capabilities through a capability-negotiated, versioned backend contract tracked in [issue #326](https://github.com/mhw77655-hue/Friday/issues/326), and connect streamed fragments to Friday's conversation path; a whole-string shim is acceptable only for a disposable baseline, not the final integration. Keep cancellation safe across the isolated process boundary and ensure a dead process invalidates native handles. Backends that lack a capability must report that absence rather than silently emulate or claim it.
+
+This integration should be measured as a disposable baseline first. Compare a thin adapter over Edge0's public native API with selective transfer of its expert-slot/data-movement ideas into Friday's worker. Avoid importing Edge0's entire app or model-specific pipeline into Friday's cognitive architecture.

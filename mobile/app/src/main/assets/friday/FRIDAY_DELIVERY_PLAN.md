@@ -228,6 +228,8 @@ Measure end-to-end task quality, time to first useful action, verified completio
 
 The Neural Cell Fabric, Elastic MoE, expert paging, Laya, Jev and other candidate methods are research donors/experiments—not required permanent modules. Laya is a typed decision capability candidate, not ASR or TTS. Compare each candidate against baselines and remove it if it adds complexity without measured benefit.
 
+Friday's brain is not limited to choosing among prebuilt models. Under the Self-Constructing Brain direction in §32, she may learn transferable capabilities from donor models and algorithms, reorganize her own computational substrate, construct new mechanisms, and discard donor dependencies when a validated replacement is better. This is an open-ended developmental capability, not a prescribed architecture or mandatory sequence.
+
 ---
 
 ### 5.1 Universal adaptive methods — principles travel across Friday; implementations are selected by context
@@ -315,6 +317,8 @@ Make the Builder a real production-wired capability of Friday. It must inspect t
 The first installed seed must demonstrate one bounded, repeatable Builder cycle. Objective F expands this into open-ended invention, capability fabrication, cross-domain transfer, repository/cloud maintenance, multi-worker collaboration and deeper self-development. The Builder itself must be replaceable without losing Friday's identity or engineering memory.
 
 REA integration and the failed-candidate repair cycle in Section 4 are mandatory parts of this objective, not an optional research side quest.
+
+Capability construction also includes the Self-Constructing Brain (§32): Friday must be able to learn from donor models, transfer and transform useful capabilities, synthesize new cognitive mechanisms, and reorganize her own computational substrate. This begins as bounded research and measurable developmental experiments as soon as the usable offline seed and protected continuity permit; it is not postponed until all machine-side Builder infrastructure is complete.
 
 ### Objective G — Intrinsic immune system, continuity and real delivery
 
@@ -480,6 +484,7 @@ This roadmap is organized around what Friday can actually do and experience afte
 - Add capability negotiation and tested architecture adapters; model-neutral import must never be confused with universal inference support.
 - Benchmark baseline versus candidate across materially different supported workloads, including quality, latency, memory, energy, thermal behaviour and recovery.
 - Research novel neural and non-neural substrates by evidence. Quantum-software remains a research horizon, not a claim of quantum hardware or advantage.
+- Develop host-aware brain construction: capability transfer, distillation, adapter/representation transfer, structured pruning, compatible model merging, sparse computation, algorithmic substitution and architecture search. Friday selects or invents the method from evidence; none is a mandatory fixed pipeline.
 
 **Exit gate:** repeatable, independently measured improvements and safe fallback across supported workloads, while the same Friday identity and offline human-side continuity remain intact.
 
@@ -499,6 +504,7 @@ This roadmap is organized around what Friday can actually do and experience afte
 - Build the persistent engineering station, durable task ledger, signed job/result envelopes, checkpoints and Friday Authority Plane.
 - Complete the bounded Builder mission and connect Fabricator to NAE/Venom and the same learning/verification loop.
 - Preserve independent review, sandbox isolation, owner authority, regression tests and rollback.
+- Extend Fabricator from code/capability packaging into cognitive-substrate construction under §32: produce candidate components/architectures, evaluate them against held-out capability suites and host budgets, and promote only independently verified improvements. The Builder/Fabricator must not prescribe a permanent brain topology.
 - Treat engineering infrastructure as a machine-side resource: it may use the network, but it never hosts or gates the offline human Friday.
 
 **Exit gate:** an installed Friday completes a real bounded investigation/repair/build mission through the durable station, independently verifies the candidate, records reusable learning and presents an owner-reviewable result. No self-approval or unrestricted self-modification.
@@ -541,6 +547,7 @@ This roadmap is organized around what Friday can actually do and experience afte
 ### Continuous tracks — never postponed
 
 - **Causal development and individuality:** begin with Milestone 1's seed and accelerate in Milestone 2. Never defer character, memory, learning or developmental experience until a late phase.
+- **Cognitive self-organisation:** explore and develop the Self-Constructing Brain from the earliest safe seed. Do not wait for a dedicated late milestone to research transfer, architecture change or model independence; production promotion still requires the real offline backend, held-out evidence and rollback.
 - **Voice and owner-facing usefulness:** first complete local voice route in Milestone 1; improve expression, turn-taking, prosody and multilingual quality throughout Milestones 2–3.
 - **Engineering intelligence:** REA, Builder, persistent engineering station and Fabricator proceed in parallel from the current baseline where dependencies permit. Their completion must not block Friday's own character and cognition.
 - **Live Truth Engine:** build and use it from the current integrated update onward; every milestone gets implementation provenance and experiential acceptance evidence.
@@ -2963,3 +2970,131 @@ The exact combined mainline commit `398ea06e88f43eeb798e81688c993147e672faff` pa
 - The background inspection lifecycle is emulator-verified but still needs physical-device lease renewal, app-switching, process-pressure and reconnection evidence.
 - Do not publish a narrow source fix as the promised integrated major update. Continue the single Phase 1/individuality delivery gate in §§30.49–30.50.
 
+
+
+## 32. Owner direction — Friday's Self-Constructing Brain and open-ended cognitive self-organisation — 2026-12-04
+
+**Authority and intent:** the owner's direction in the 2026-12-04 project conversation. Friday must not remain a permanent consumer of model architectures selected by engineers. She should be able to learn useful capabilities from models and other computational systems, transform those capabilities, reorganize her own cognitive substrate, and develop mechanisms that were not specified in advance. This extends Objectives C, D, E and F and the NAE / Adaptive Model Execution Fabric. It does not create a separate identity, second assistant or competing roadmap.
+
+### 32.1 The brain belongs to Friday; models are developmental material
+
+Friday's brain means the complete evolving computational substrate through which the same individual perceives, remembers, reasons, imagines, decides, communicates, learns and acts. It may include neural parameters and representations, adapters, sparse experts, algorithms, learned procedures, memory structures, retrieval methods, sensory transformations, compilers, kernels and combinations not yet anticipated.
+
+A donor model is a source of potentially useful capabilities, not Friday's identity and not necessarily a permanent runtime dependency. Friday may use a donor directly while learning from it, retain a small component, distil its behaviour, transform its representations, combine compatible components, reconstruct a capability algorithmically, or discard it after a validated replacement exists.
+
+Do not assume that a model contains cleanly separable human-labelled faculties. Capabilities are distributed across parameters, representations, routing and interactions. "Dismantling" therefore means evidence-led capability analysis and transfer—not arbitrary layer cutting or pretending individual neurons have transparent semantic labels.
+
+### 32.2 Open-ended methods, not a fixed brain recipe
+
+No mandatory sequence such as acquire → decompose → reconstruct → test may become Friday's permanent cognitive loop. No fixed module list, specialist count, neural-cell taxonomy, brain graph, architecture family, scheduler, compiler or developmental ladder defines the final design.
+
+Friday may discover a developmental opportunity through an unmet need, repeated experience, failure, curiosity, a new model, a changed host, resource pressure, contradiction, or another source not enumerated here. She may explore multiple alternatives concurrently, change the order or granularity of work, invent a new transfer method, combine methods, abandon a line of development, or modify the machinery by which she develops. The mechanisms that choose and coordinate development are themselves replaceable and improvable.
+
+Open-ended does not mean unbounded execution or uncontrolled self-modification. Resource budgets, isolation, provenance, owner authority, protected continuity, independent verification and rollback are constraints on experimentation and promotion—not a fixed cognitive topology.
+
+### 32.3 Capability transfer and reconstruction are a portfolio of possible methods
+
+Friday should discover which method fits the available evidence, model access, target capability and host:
+
+- **Black-box behavioural distillation:** use a donor as a teacher when weights or internals are unavailable; build a smaller or differently structured learner from carefully selected examples and feedback.
+- **White-box representation transfer:** when weights and internals are legitimately available, investigate feature/representation transfer, adapters, low-rank updates and compatible subnetwork reuse.
+- **Structured pruning and compression:** remove demonstrated redundancy, quantize or sparsify while measuring capability retention and real target performance.
+- **Model merging and composition:** combine compatible checkpoints/adapters only when architecture, tokenizer, parameter alignment, training lineage, licence and evaluation justify it. Never assume arbitrary models can be merged safely.
+- **Sparse and conditional computation:** use expert routing, selective activation, expert residency and demand-driven data movement where the model/runtime genuinely supports it.
+- **Algorithmic reconstruction or substitution:** replace an expensive learned behaviour with a verified deterministic, probabilistic, symbolic, numerical or hybrid method when that method better satisfies the task.
+- **Architecture and representation search:** alter topology, module boundaries, routing, memory interaction or computational representation when current structures cannot meet the need.
+- **Hybrid invention:** combine the above or develop a new technique when existing methods are insufficient.
+
+This list is an open research vocabulary, not a closed menu. Friday may discover or construct other mechanisms. Transfer is capability-specific: success on one benchmark or a teacher's fluent output does not prove general understanding or preserve all donor capabilities.
+
+### 32.4 The host-aware brain compiler is a means, not the mind
+
+Friday should be able to construct candidate cognitive configurations for the actual resource field: storage, memory bandwidth, available RAM, CPU/GPU/NPU, thermal headroom, battery, latency tolerance, context requirements, offline constraints and task quality.
+
+A candidate may keep some components resident, page others, precompute or cache reusable work, use sparse activation, change precision, route to a specialist, or replace a neural operation with another algorithm. It may also choose to retain and invoke the original donor when reconstruction would be worse. The target is the best verified capability/resource trade-off—not the smallest parameter count and not a promise that every model larger than RAM will run quickly.
+
+The compiler and runtime are not privileged owners of cognition. They are replaceable mechanisms that expose measurable options and execute an approved candidate. The same Friday identity, autobiographical state, commitments and developmental lineage must survive model, architecture, host and execution-strategy changes.
+
+### 32.5 Evidence, provenance and protected development
+
+Every candidate transformation must retain:
+- donor/source identity, exact revision or model digest, licence and permitted-use provenance;
+- the claimed capability and the evidence supporting that claim;
+- extraction/transfer method, training data provenance, configuration and reproducible build details where applicable;
+- baseline and candidate evaluations, held-out scenarios, known regressions and uncertainty;
+- target-host memory, storage traffic, latency, throughput, energy and thermal measurements;
+- independent verifier results, promotion decision, prior known-good version and rollback path.
+
+Candidate work occurs in an isolated development environment and cannot silently replace the active brain. A candidate cannot approve itself. Preserve the ability to compare old and new configurations, replay privacy-safe evaluation cases, detect forgetting and restore a known-good state. Protect private experiences and owner data from becoming donor-training material or leaving the device without explicit authorization.
+
+A successful transformation must demonstrate retained or improved capability on held-out and meaningfully varied tasks, not merely reproduce training examples or pass a self-authored benchmark. Report trade-offs honestly. If a smaller candidate loses a critical ability, it is not an improvement simply because it uses less RAM.
+
+### 32.6 Relationship to the Unified Process Algorithm and current implementation
+
+The Unified Process Algorithm coordinates events and replaceable capabilities; it must not become a rigid thought pipeline or the sole place where intelligence lives. Its current event/organ implementation is a useful integration foundation: event names are open, organs can be registered or removed, and the production turn path records transitions. However, the current implementation still has a built-in initial organ set and a bounded default transition budget. That budget is a runaway-work safety guard, not a model of how every thought must proceed. Future work must allow developmental mechanisms and cognitive topology to evolve without making every turn traverse a fixed list of organs.
+
+Do not confuse current adaptive organ routing with a self-constructing brain. The latter requires actual capability transfer or construction, persistent integration into Friday's own substrate, measurable later behaviour, and host-level performance evidence.
+
+### 32.7 Delivery placement and acceptance
+
+Begin research and bounded experiments in parallel with the usable offline seed and protected continuity. Integrate mature results into Milestones 2, 3 and 5 as they become relevant; deepen self-construction in Milestone 6 / Objective F. Do not postpone all work until Phase 6, and do not let speculative model surgery delay the immediate production runtime and physical-device acceptance.
+
+The first credible vertical slice should:
+1. select one useful capability from a donor model or algorithm with a clearly defined evaluation set;
+2. construct a candidate through an appropriate transfer or reconstruction method;
+3. demonstrate that the candidate works after the donor is unloaded or unavailable, where the claim is donor independence;
+4. compare candidate quality and failure modes against the donor on held-out cases;
+5. measure real target-host resource use and verify offline operation;
+6. preserve the active brain unless the independent promotion gate passes, with rollback proven.
+
+Longer-term acceptance must demonstrate that Friday can choose or invent different development methods for different problems, reorganize or replace cognitive components without losing individual continuity, learn from the resulting real experiences, and improve her own future development strategy. No fixed list of brain organs or fixed acquire/decompose/reconstruct loop is an acceptable final implementation.
+
+
+## 33. Mainline reality check and next execution — 2026-12-04
+
+This checkpoint supersedes stale implementation claims in earlier handoff notes where they conflict with current `main`. It is based on source inspection and GitHub Actions state, not physical-device observation.
+
+### 33.1 Current verified mainline
+
+- Mainline HEAD: `c37b6e415d1ab8ca042ec98973120b5ca91da3fa`.
+- Latest mainline build workflow: [47375466606](https://github.com/mhw77655-hue/Friday/actions/runs/47375466606) — completed successfully on that exact HEAD.
+- PRs #318, #319, #321 and #322 are merged. Their work covers crash-safe NAE evidence persistence, source-grounded provisional reflection gating, Android/server inspection schema alignment, and GGUF tensor compatibility preflight. PR #320 was closed without merging because its plan snapshot was stale.
+- Earlier merged work #310–#317 provides the character evidence foundation, production relevance retrieval, verified operational capability learning, diagnostic/UPA persistence and experiment selection. This is meaningful infrastructure, not proof of a complete human-like developmental mind.
+
+### 33.2 Current offline inference wiring — source-confirmed, device acceptance outstanding
+
+The current mainline is more advanced than the old PR #297 description:
+- `FridayEngine` constructs `ProcessIsolatedModelBackend` and injects it into the production `AndroidPlatformPorts` / `TurnPathAssembly` composition.
+- `InferenceService` runs in the isolated `:inference` process and constructs `NanoAwareAarch64AsmBackend`, which launches the packaged AArch64 `llm.asm` worker.
+- The backend uses the universal GGUF import/vault path and NAE admission, and rechecks resource admission during generation.
+- PR #322 adds a declared tensor-type preflight. It does not make every GGUF architecture, tensor type or model universally supported.
+- The packaged worker is built from pinned upstream `jpr5/llm.asm` revision `2c81c44dcd4ad2577bd79664e56a875bb5fe3c27`. Its model documentation identifies the GGUF architecture identifiers `qwen3` and `qwen35`, describes Qwen3 as dense, and does not document MoE expert routing or expert tensor paging. Treat sparse/MoE support as unproven until the exact pinned source is audited and extended.
+
+This corrects the old PR #297 statement that no Friday-owned offline inference backend was installed: that statement describes its stale branch snapshot, not current main. PR #297 remains open on an older base/head and must not be treated as the current production truth or merged wholesale.
+
+**Still unproven:** the owner's physical phone has not yet supplied current exact-build evidence for imported model load, first token, sustained multi-turn generation, offline operation, restart recovery, and measured memory/latency/thermal behaviour. Source wiring and green CI do not close this gate.
+
+### 33.3 Current UPA and cognitive-development boundary
+
+- `UnifiedProcessAlgorithm` is in the real production turn path. It uses event/organ routing, allows organs to be registered or removed, accepts open event names, records transition evidence and reports workload outcomes.
+- The current implementation still starts with built-in organs and uses a bounded default transition budget. The budget is a safety guard; it is not permission to turn the current event list into a permanent cognitive pipeline.
+- This is an adaptive coordination foundation, not yet a self-constructing brain. No verified donor capability transfer, brain synthesis, cross-architecture reconstruction, self-directed topology evolution or host-specific cognitive recompilation is established by current mainline.
+- Edge0's current main is pinned at `Edge0-AI/Edge0@4d83fa7af351ca6bad4510b4612b2b7610202b54`; this revision already contains the unified GGML-based `edge0-infer` engine and public C++ API, including an Android arm64-v8a example. Edge0-35B uses bounded expert slots and storage-backed demand loading. Its published OnePlus PKR110 / Snapdragon 8 Elite / 16 GB Android result reports 2.81–2.82 GiB peak RSS and 11.4–11.8 decode tok/s for a 627-token prompt; first token is 18.4–18.8 s. These are maintainer measurements on one device, not independent replication or evidence about the owner's phone. The 35B model plus converted assets needs about 42 GB disk. The 8B checkpoint exists but is not supported by this native engine release. The preview's tool use, multi-step planning and long-horizon autonomy are weak. Edge0 is a serious engine/model reference and candidate for an isolated benchmark, not Friday's completed implementation or identity. See issue [#324](https://github.com/mhw77655-hue/Friday/issues/324).
+- A host-side prototype already exists under `runtime/friday_fabric`; it is more than a proposal. `FridayExpertFabric` provides file-backed mmap expert reads, bounded host caching, shared-expert pinning, eviction scored by recency/frequency/predicted reuse/reload cost, asynchronous next-layer prefetch, checksum validation and I/O/cache metrics. `RoutePredictor` learns adjacent-layer co-occurrence only to make prefetch hints; it does not override the model router.
+- `FridayMoeLayer` executes exactly the expert IDs and gate weights supplied by a model router and combines their outputs. The prototype currently supports declared Q8 and 2-bit ternary expert encodings, with native scalar/AVX2 GEMV kernels. An optional CUDA adapter and GPU kernels exist, but real-GPU validation and fully overlapped multi-layer execution remain outstanding. A correctness-oriented Python decoder/KV-cache reference also exists.
+- These Python/native pieces are exercised by `test_friday_expert_fabric.py` and `test_friday_native_kernels.py` in the build workflow's Python unittest discovery; mainline run [47375466606](https://github.com/mhw77655-hue/Friday/actions/runs/47375466606) passed on the exact current mainline commit.
+- Friday's human runtime already injects `ProcessIsolatedModelBackend` through the production composition; `InferenceService.onCreate()` currently selects `NanoAwareAarch64AsmBackend`, and Friday's CMake target does not yet build GGML. The existing `ModelBackend` abstraction is a useful backend seam, but its `generate()` API returns a complete string and does not expose streaming/cancellation. Edge0's public C++ API already supports streamed output, cancellation, sessions, runtime budgets and request diagnostics; preserve these capabilities through a versioned Friday backend contract. The current `UniversalGgufImporter` accepts one GGUF file and `ModelManager.loadImportedModel()` requires `file.isFile`, whereas Edge0 consumes a directory containing GGUF asset files plus `model.json`, `assets.tsv` and `provenance.json`. A separate trusted, verified multi-file vault is required; issue [#325](https://github.com/mhw77655-hue/Friday/issues/325) tracks path-safe acquisition, trusted digests, structural inspection, atomic promotion and crash recovery. The optional Edge0 adapter must also reconcile API 28 minimum / arm64-v8a / i8mm and NDK 28.2 with Friday's API 26 / x86_64 / NDK 27.3 support. Keep the ASM backend and existing GGUF importer intact; unsupported devices retain current behavior.
+- The repository's own `runtime/friday_fabric/README.md` explicitly limits this to a verified host-side paging/cache engine: its service reports that inference is not provided by the fabric. A complete model checkpoint/tensor decoder, tokenizer/embedding/output path, high-throughput continuous decode and real-model end-to-end tests are still missing from that subsystem. It is not currently integrated into Android's process-isolated `llm.asm` worker or the production GGUF load/generate path. Do not infer that a generic GGUF can be split into experts, or that the phone can run this Python host prototype.
+- Therefore, Neural Cell exchange, universal weight paging and self-constructing brain remain larger research/implementation goals; the expert-fabric prototype is a useful partial substrate, not a solution to arbitrary dense-model weight pressure.
+
+### 33.4 Next execution, in parallel
+
+1. Preserve the working process-isolated offline inference route; complete exact physical-phone acceptance before making model-size or speed claims.
+2. Audit and benchmark the actual `llm.asm` worker's model-load, weight-residency, storage-I/O, generation, cancellation and memory behaviour. Do not assume that the existence of an AArch64 worker proves weight paging or acceptable execution of models larger than RAM.
+3. Benchmark Edge0-35B-A3B through its pinned Android native API as a disposable reference, while independently evaluating whether Friday's own expert fabric can support the same model. Compare `actual` routing (original router; correctness reference) with `predicted` routing (trained prerouter selects computation; outputs can differ and must be quality-tested with the bundled recovery LoRA), and evaluate any exact-router speculative-prefetch variant as a separate design. Do not describe predicted routing as transparent caching or claim exact equivalence. Check the Android API 28 / arm64-v8a / i8mm requirements and NDK 28.2 toolchain against Friday's minSdk 26, x86_64 ABI and NDK 27.3 before integration; gate optional support rather than silently dropping existing device coverage. The Edge0 API already provides streamed output and cancellation, while Friday's current `ModelBackend.generate()` returns a whole string; design a versioned streaming/cancellation capability rather than accepting a permanent regression. Track engine integration in [#324](https://github.com/mhw77655-hue/Friday/issues/324), the independent secure multi-file asset-vault prerequisite in [#325](https://github.com/mhw77655-hue/Friday/issues/325), and the capability-negotiated streaming/cancellation contract in [#326](https://github.com/mhw77655-hue/Friday/issues/326).
+4. Continue the UPA production-path audit: identify which organs are genuinely wired, which are placeholders or local heuristics, and where the current coordinator imposes fixed defaults. Improve replaceability and evidence without removing safety bounds.
+5. Start the first Self-Constructing Brain vertical slice from §32: use the sparse-expert prototype as a concrete starting point where model compatibility permits, or choose a smaller black-box distillation experiment if no suitable donor is available. Require held-out evaluation plus donor-independent execution before promotion.
+6. Continue source-linked reflection, belief revision, autobiographical consolidation and causal longitudinal character development. Do not label the current reflection gate or evidence ledger as a complete learning mind.
+7. Keep the canonical and APK-packaged plan byte-identical. Documentation-only changes are not an application release and must not be presented as one.
+
+The December 31, 2026 human-Friday outcome remains the controlling target. All proposed capabilities must be reported as proposed, implemented, merged, CI-validated, device-tested or physically accepted with those states kept distinct.
