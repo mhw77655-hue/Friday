@@ -2884,3 +2884,42 @@ The owner explicitly requires Friday's complete personality and character to be 
 ### 30.51 Integrated-release discipline — documentation is not a product release — 2026-12-04
 
 The canonical and APK-packaged roadmap may change independently of Android functionality. Those roadmap-only changes must not trigger a signed APK release or be presented as a user-facing upgrade. The signed-release workflow excludes the packaged roadmap asset when deciding whether Android product code changed and no longer runs automatically after ordinary CI. Production APK publication requires an explicit owner-dispatched workflow after the integrated milestone gate passes; the force-release input remains an explicit override for a no-source-change rebuild. The integrated update still uses the full §30.49 and §30.50 acceptance gates; no isolated fix is relabelled as the promised major upgrade.
+
+
+### 30.51 Integrated character foundation and background-inspection repair merged — 2026-12-04
+
+Two owner-directed workstreams have now landed on main after exact-head CI passed.
+
+**PR #310 — evidence-grounded Friday character foundation**
+- Merge commit: `7ccb8ad1df3368642d86f23fcb1a940a58024641`
+- Exact-head CI run: `47267265058` — success.
+- All six JVM shards passed; whole-repository source inventory/Kotlin vision audit passed; disposable Android phone-twin instrumentation passed; debug APK build and Android Lint passed.
+- Added a durable app-private `IndividualCharacterLedger` anchored to the stable `FridayIndividual` identity. Evidence carries kind, origin, confidence, timestamp and source reference; contradictions are retained rather than flattened into a fixed trait vector.
+- Independently verified successful capability outcomes enter autobiographical history as `EXPERIENCE`, not automatically as `LEARNING`.
+- Current character evidence reaches the real production `IdentityContext` and ordinary direct-reply prompt, not only self-referential questions.
+- Removed the canned model-free self-introduction. When no language model is available, Friday states that she cannot yet compose an open-ended grounded self-description.
+- Emulator test evidence: 99 instrumented test cases, zero failures, one skipped. This is not physical-handset proof.
+
+**PR #311 — owner-enabled external connections remain hosted in the background**
+- Merge commit: `36aabd415e3296d71e1f8e4c853a1f165dc0b1fb`
+- Exact-head CI run: `47268430503` — success.
+- All six JVM shards passed; whole-repository source inventory/Kotlin vision audit passed; debug APK build and Android Lint passed; disposable Android phone-twin instrumentation passed.
+- An explicitly enabled live-inspection relay or direct ChatGPT tunnel now starts the existing microphone-free foreground host with an ongoing notification. The host remains while any owner-enabled runtime/inspection/tunnel setting requires it.
+- Disabling Keep Friday Alive while an external connection remains enabled downgrades the host to core-only and stops microphone ownership; it does not silently continue recording.
+- Inspection's short consent lease can renew while the owner uses another app. Expired leases still require fresh owner action. The connection remains separately opt-in.
+- New emulator test exercised the visible owner action → foreground host → Friday background transition, asserting the service stays alive and microphone capture remains off. Emulator evidence: 100 instrumented test cases, zero failures, one skipped; the new lifecycle test passed in 47.493 seconds.
+- Android `specialUse` foreground-service use requires an accurate Play Console foreground-service declaration/review. The manifest update is not itself Play policy approval.
+
+**What this means — and what it does not**
+- The character foundation is now in production mainline, but Friday does not yet have the complete developed personality/inner-life architecture. Reviewed self-reflection, source-linked interpretation, adaptive autobiographical retrieval/consolidation, causal disposition development, emotional development and longitudinal behavioural proof remain open Milestone 2 work.
+- The background host repair is merged and emulator-verified, but the owner's physical phone has not yet proved a live hosted session across app switching, real lease renewal, Android process pressure and reconnection.
+- Neither merge proves a supported GGUF loaded and generated a first token on the owner's physical handset. Model import → worker load → first token → multi-turn → offline → restart remains a Phase 1 physical acceptance gate.
+- No integrated production release is published by these merges. Mainline validation must pass on the final combined commit, then the combined signed candidate must be installed and exercised on the owner's actual phone before the Phase 1 milestone is declared complete.
+
+**Immediate next work**
+1. Complete mainline validation for the combined merge commit and retain the exact signed/debug candidate provenance.
+2. Run the physical phone acceptance on the combined app: imported supported GGUF load/inference, offline conversation, restart recovery, and the new background inspection foreground-host/lease-renewal path.
+3. Build the next Milestone 2 increment: a model-generated, source-linked reflection candidate pipeline with independent evidence-reference/quote validation, explicit provisional-vs-confirmed interpretation, contradiction/correction handling and causal longitudinal tests. Do not turn the current evidence ledger into a hardcoded trait profile.
+4. Replace the foundation's fixed-count/recency-only character evidence projection with adaptive storage-aware consolidation and relevance-based retrieval through the canonical memory architecture before treating long-term character memory as complete.
+5. Do not merge the stale divergent PRs #292, #294, #297 or #279 wholesale. Their bases are substantially behind/diverged from main; UPA and NAE foundations are already present and wired on current main. Reuse only individually reviewed improvements that are still missing and compatible with the current production architecture.
+
