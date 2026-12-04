@@ -57,6 +57,10 @@ class ModelManager(
     // bridges the pre-existing provider adapters — ModelManager never owns a
     // second, parallel loading path.
     private val backend: ModelBackend? = null,
+    // Platform-owned imported-model selection/vault persistence. Production
+    // injects this because the platform-free composition root intentionally
+    // does not retain an Android Context.
+    private val modelSelectionStore: ModelSelectionStore? = null,
     // Admission authority for every non-resident organ wake.
     private val resourceGovernor: ResourceGovernor = defaultModelResourceGovernor(context),
     // Idle time after release() before the sweep unloads an on-demand organ.
@@ -420,9 +424,10 @@ class ModelManager(
         role: OrganRole = OrganRole.REASONING
     ): ModelHandle {
         require(importedId.isNotBlank()) { "Imported model ID is required." }
-        val appContext = context ?: throw IllegalStateException("Android model storage is unavailable.")
         val file = java.io.File(privateModelPath).canonicalFile
-        val privateRoot = java.io.File(appContext.filesDir, "models/imported").canonicalFile
+        val privateRoot = modelSelectionStore?.importedModelVaultRoot()?.canonicalFile
+            ?: context?.let { java.io.File(it.filesDir, "models/imported").canonicalFile }
+            ?: throw IllegalStateException("Friday's imported-model storage port is not configured.")
         require(file.isFile && file.canRead() && file.path.startsWith(privateRoot.path + java.io.File.separator)) {
             "The selected model must be a readable file inside Friday's imported-model vault."
         }
@@ -434,11 +439,17 @@ class ModelManager(
         ).handle
         if (modelBackend.isAvailable(handle)) {
             noteTurnServe(handle)
-            appContext.getSharedPreferences("friday_model_selection", Context.MODE_PRIVATE)
-                ?.edit()
-                ?.putString("model_id_${role.tier.name}", "imported:$importedId")
-                ?.putString("model_path_${role.tier.name}", file.absolutePath)
-                ?.apply()
+            val selection = ModelSelectionStore.Selection("imported:$importedId", file.absolutePath)
+            val store = modelSelectionStore
+            if (store != null) {
+                store.writeSelection(role.tier, selection)
+            } else {
+                context?.getSharedPreferences("friday_model_selection", Context.MODE_PRIVATE)
+                    ?.edit()
+                    ?.putString("model_id_${role.tier.name}", selection.modelId)
+                    ?.putString("model_path_${role.tier.name}", selection.absolutePath)
+                    ?.apply()
+            }
         }
         return handle
     }
@@ -463,11 +474,7 @@ class ModelManager(
         var tier = role.tier
         while (true) {
             val cached = synchronized(lifecycleLock) { cachedByTier[tier] }
-            val savedSelection = context?.getSharedPreferences("friday_model_selection", Context.MODE_PRIVATE)?.let { prefs ->
-                val savedId = prefs.getString("model_id_${tier.name}", null)
-                val savedPath = prefs.getString("model_path_${tier.name}", null)
-                if (savedId != null && savedPath != null) savedId to savedPath else null
-            }
+            val savedSelection = readSavedSelection(tier)
             val builtInDefaultId = defaultModelId(tier)
             val useSavedSelection = savedSelection != null &&
                 (modelId == null || modelId == builtInDefaultId || modelId == "friday-reasoning:latest")
@@ -518,6 +525,34 @@ class ModelManager(
                         ?: throw IllegalStateException("No lower tier available for ${role.name}")
                 is AdmissionDecision.DEGRADE_TO -> tier = decision.lowerTier
             }
+        }
+    }
+
+    /**
+     * True when Friday has a real local model selected for a conversational
+     * tier, either already loaded or durably selected for lazy wake. This is
+     * intentionally independent of activeProvider: the human runtime uses the
+     * isolated local backend, not the legacy provider-profile selector.
+     */
+    fun hasSelectedLocalModel(): Boolean {
+        if (isTierAvailable(ModelTier.RESIDENT) || isTierAvailable(ModelTier.ON_DEMAND_REASONING)) return true
+        val root = modelSelectionStore?.importedModelVaultRoot()?.canonicalFile
+            ?: context?.let { java.io.File(it.filesDir, "models/imported").canonicalFile }
+            ?: return false
+        return listOf(ModelTier.RESIDENT, ModelTier.ON_DEMAND_REASONING).any { tier ->
+            val selection = readSavedSelection(tier) ?: return@any false
+            val file = runCatching { java.io.File(selection.second).canonicalFile }.getOrNull()
+                ?: return@any false
+            file.isFile && file.canRead() && file.path.startsWith(root.path + java.io.File.separator)
+        }
+    }
+
+    private fun readSavedSelection(tier: ModelTier): Pair<String, String>? {
+        modelSelectionStore?.readSelection(tier)?.let { return it.modelId to it.absolutePath }
+        return context?.getSharedPreferences("friday_model_selection", Context.MODE_PRIVATE)?.let { prefs ->
+            val id = prefs.getString("model_id_${tier.name}", null)
+            val path = prefs.getString("model_path_${tier.name}", null)
+            if (id != null && path != null) id to path else null
         }
     }
 
