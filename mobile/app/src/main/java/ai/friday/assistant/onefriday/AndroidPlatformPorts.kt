@@ -153,6 +153,36 @@ class AndroidPlatformPorts(
 
     override fun modelScope(): CoroutineScope = scope
 
+    override fun modelSelectionStore(): ai.friday.assistant.model.ModelSelectionStore =
+        object : ai.friday.assistant.model.ModelSelectionStore {
+            private val preferences by lazy {
+                context.getSharedPreferences("friday_model_selection", Context.MODE_PRIVATE)
+            }
+
+            override fun importedModelVaultRoot(): java.io.File =
+                java.io.File(context.filesDir, "models/imported")
+
+            override fun readSelection(
+                tier: ai.friday.assistant.model.ModelTier
+            ): ai.friday.assistant.model.ModelSelectionStore.Selection? {
+                val id = preferences.getString("model_id_${tier.name}", null) ?: return null
+                val path = preferences.getString("model_path_${tier.name}", null) ?: return null
+                return ai.friday.assistant.model.ModelSelectionStore.Selection(id, path)
+            }
+
+            override fun writeSelection(
+                tier: ai.friday.assistant.model.ModelTier,
+                selection: ai.friday.assistant.model.ModelSelectionStore.Selection
+            ) {
+                check(
+                    preferences.edit()
+                        .putString("model_id_${tier.name}", selection.modelId)
+                        .putString("model_path_${tier.name}", selection.absolutePath)
+                        .commit()
+                ) { "Friday could not persist the selected local model." }
+            }
+        }
+
     /**
      * The phone's real reading of its own resources, taken live at admission
      * time. The old app wiring built exactly this governor; nothing about it
@@ -226,17 +256,11 @@ class AndroidPlatformPorts(
         return providers
     }
 
-    override fun hasLanguageModel(modelManager: ai.friday.assistant.model.ModelManager): Boolean {
-        val provider = modelManager.activeProvider.value
-        if (provider.providerType == ai.friday.assistant.env.ModelProviderType.CLOUD) {
-            // Configuration is enough to attempt a foreground request; connectivity
-            // is established by that request and reported separately as health.
-            return (provider as? ai.friday.assistant.cloud.CloudRouterModelProvider)?.isConfigured == true
-        }
-        val health = modelManager.providerHealth.value
-        return provider.providerType != ai.friday.assistant.env.ModelProviderType.HEURISTIC &&
-            health.isHealthy && health.modelLoaded
-    }
+    override fun hasLanguageModel(modelManager: ai.friday.assistant.model.ModelManager): Boolean =
+        // Human-Friday conversation uses the isolated local inference backend.
+        // The legacy activeProvider is intentionally HEURISTIC/NONE and is not
+        // an authority for whether a user-selected offline GGUF exists.
+        modelManager.hasSelectedLocalModel()
 
     /**
      * Read and update only the local last-interaction timestamp. Unknown
