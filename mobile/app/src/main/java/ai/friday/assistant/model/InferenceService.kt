@@ -14,18 +14,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Isolated offline inference habitat. The static AArch64 assembly worker is
- * launched as a child process inside :inference, so a worker crash or model OOM
- * does not directly terminate Friday's UI/identity process. The app process
- * talks to this service only through Messenger/Bundle messages.
+ * Isolated offline inference habitat. Native llama.cpp runs inside :inference,
+ * so model loading and inference memory pressure stay outside Friday's UI/
+ * identity process. The app process talks to this service only through
+ * Messenger/Bundle messages. GGUF compatibility is decided by the compiled
+ * llama.cpp runtime at actual load time, not by a model-family allowlist.
  */
 class InferenceService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private lateinit var backend: ai.friday.assistant.model.asm.NanoAwareAarch64AsmBackend
+    private lateinit var backend: InAppLlamaModelBackend
     private lateinit var symbiosis: NanoSymbioticController
     private val handles = ConcurrentHashMap<Long, ModelHandle>()
 
@@ -93,10 +93,7 @@ class InferenceService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        backend = ai.friday.assistant.model.asm.NanoAwareAarch64AsmBackend(
-            context = applicationContext,
-            workerExecutable = File(applicationInfo.nativeLibraryDir, "libfriday_asm_worker.so")
-        )
+        backend = InAppLlamaModelBackend(applicationContext)
         symbiosis = NanoSymbioticController(
             context = applicationContext,
             storageDir = File(applicationContext.filesDir, "inference")
