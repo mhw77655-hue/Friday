@@ -228,7 +228,7 @@ class NanoAwareAarch64AsmBackend(
         return worker.isAvailable(model.innerHandle)
     }
 
-    fun unavailableReason(handle: ModelHandle): String? = unavailable[handle]
+    override fun unavailableReason(handle: ModelHandle): String? = unavailable[handle]
 
     /** Release every isolated worker if Android tears down the inference service. */
     fun closeAll() {

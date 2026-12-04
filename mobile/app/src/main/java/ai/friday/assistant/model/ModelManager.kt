@@ -579,6 +579,9 @@ class ModelManager(
     fun isHandleAvailable(handle: ModelHandle): Boolean =
         modelBackend.isLoaded(handle) && modelBackend.isAvailable(handle)
 
+    /** Exact backend explanation for a selected model that failed to become usable. */
+    fun unavailableReason(handle: ModelHandle): String? = modelBackend.unavailableReason(handle)
+
     /**
      * Release an organ: stamp [role]'s tier as last-used *now*, starting its
      * cooldown. The cooldown sweep automatically unloads the tier's model once

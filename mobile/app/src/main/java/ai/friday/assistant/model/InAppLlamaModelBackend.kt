@@ -234,5 +234,5 @@ class InAppLlamaModelBackend(context: Context) : ModelBackend {
 
     override fun isAvailable(handle: ModelHandle): Boolean = engines.containsKey(handle)
 
-    fun unavailableReason(handle: ModelHandle): String? = unavailable[handle]
+    override fun unavailableReason(handle: ModelHandle): String? = unavailable[handle]
 }
