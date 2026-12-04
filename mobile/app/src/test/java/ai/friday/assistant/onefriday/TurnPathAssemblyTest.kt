@@ -574,19 +574,6 @@ class TurnPathAssemblyTest {
         override val batteryPercent = 100
         override val isCharging = true
     }
-}
-
-/**
- * A unique app-private-style directory for each composition fixture. These
- * stores are independent and no process-wide legacy Human Core singleton owns
- * their lifetime. Directories are left on disk so asynchronous test work cannot
- * race with teardown and produce misleading file-not-found failures.
- */
-internal fun compositionDir(prefix: String): File =
-    File(
-        System.getProperty("java.io.tmpdir"),
-        "onefriday-$prefix-${System.nanoTime()}"
-    ).apply { mkdirs() 
     @Test
     fun `grounded Friday character evidence reaches ordinary live generation not only identity questions`() = runBlocking {
         val assembly = TurnPathAssembly.assemble(
@@ -614,3 +601,15 @@ internal fun compositionDir(prefix: String): File =
     }
 
 }
+
+/**
+ * A unique app-private-style directory for each composition fixture. These
+ * stores are independent and no process-wide legacy Human Core singleton owns
+ * their lifetime. Directories are left on disk so asynchronous test work cannot
+ * race with teardown and produce misleading file-not-found failures.
+ */
+internal fun compositionDir(prefix: String): File =
+    File(
+        System.getProperty("java.io.tmpdir"),
+        "onefriday-$prefix-${System.nanoTime()}"
+    ).apply { mkdirs() 
