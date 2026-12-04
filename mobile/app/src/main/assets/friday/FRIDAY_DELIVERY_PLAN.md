@@ -3048,3 +3048,45 @@ The first credible vertical slice should:
 6. preserve the active brain unless the independent promotion gate passes, with rollback proven.
 
 Longer-term acceptance must demonstrate that Friday can choose or invent different development methods for different problems, reorganize or replace cognitive components without losing individual continuity, learn from the resulting real experiences, and improve her own future development strategy. No fixed list of brain organs or fixed acquire/decompose/reconstruct loop is an acceptable final implementation.
+
+
+## 33. Mainline reality check and next execution — 2026-12-04
+
+This checkpoint supersedes stale implementation claims in earlier handoff notes where they conflict with current `main`. It is based on source inspection and GitHub Actions state, not physical-device observation.
+
+### 33.1 Current verified mainline
+
+- Mainline HEAD: `c37b6e415d1ab8ca042ec98973120b5ca91da3fa`.
+- Latest mainline build workflow: [47375466606](https://github.com/mhw77655-hue/Friday/actions/runs/47375466606) — completed successfully on that exact HEAD.
+- PRs #318, #319, #321 and #322 are merged. Their work covers crash-safe NAE evidence persistence, source-grounded provisional reflection gating, Android/server inspection schema alignment, and GGUF tensor compatibility preflight. PR #320 was closed without merging because its plan snapshot was stale.
+- Earlier merged work #310–#317 provides the character evidence foundation, production relevance retrieval, verified operational capability learning, diagnostic/UPA persistence and experiment selection. This is meaningful infrastructure, not proof of a complete human-like developmental mind.
+
+### 33.2 Current offline inference wiring — source-confirmed, device acceptance outstanding
+
+The current mainline is more advanced than the old PR #297 description:
+- `FridayEngine` constructs `ProcessIsolatedModelBackend` and injects it into the production `AndroidPlatformPorts` / `TurnPathAssembly` composition.
+- `InferenceService` runs in the isolated `:inference` process and constructs `NanoAwareAarch64AsmBackend`, which launches the packaged AArch64 `llm.asm` worker.
+- The backend uses the universal GGUF import/vault path and NAE admission, and rechecks resource admission during generation.
+- PR #322 adds a declared tensor-type preflight. It does not make every GGUF architecture, tensor type or model universally supported.
+
+This corrects the old PR #297 statement that no Friday-owned offline inference backend was installed: that statement describes its stale branch snapshot, not current main. PR #297 remains open on an older base/head and must not be treated as the current production truth or merged wholesale.
+
+**Still unproven:** the owner's physical phone has not yet supplied current exact-build evidence for imported model load, first token, sustained multi-turn generation, offline operation, restart recovery, and measured memory/latency/thermal behaviour. Source wiring and green CI do not close this gate.
+
+### 33.3 Current UPA and cognitive-development boundary
+
+- `UnifiedProcessAlgorithm` is in the real production turn path. It uses event/organ routing, allows organs to be registered or removed, accepts open event names, records transition evidence and reports workload outcomes.
+- The current implementation still starts with built-in organs and uses a bounded default transition budget. The budget is a safety guard; it is not permission to turn the current event list into a permanent cognitive pipeline.
+- This is an adaptive coordination foundation, not yet a self-constructing brain. No verified donor capability transfer, brain synthesis, cross-architecture reconstruction, self-directed topology evolution or host-specific cognitive recompilation is established by current mainline.
+- The Adaptive Model Execution Fabric document contains substantial Neural Cell, sparse-expert, paging, prefetch, model-operational-learning and self-improvement proposals. These remain design/research material unless a specific production implementation and benchmark are separately evidenced.
+
+### 33.4 Next execution, in parallel
+
+1. Preserve the working process-isolated offline inference route; complete exact physical-phone acceptance before making model-size or speed claims.
+2. Audit and benchmark the actual `llm.asm` worker's model-load, weight-residency, storage-I/O, generation, cancellation and memory behaviour. Do not assume that the existence of an AArch64 worker proves weight paging or acceptable execution of models larger than RAM.
+3. Continue the UPA production-path audit: identify which organs are genuinely wired, which are placeholders or local heuristics, and where the current coordinator imposes fixed defaults. Improve replaceability and evidence without removing safety bounds.
+4. Start the first Self-Constructing Brain vertical slice from §32: choose one narrow capability, compare transfer/reconstruction approaches, and require held-out evaluation plus donor-independent execution before promotion.
+5. Continue source-linked reflection, belief revision, autobiographical consolidation and causal longitudinal character development. Do not label the current reflection gate or evidence ledger as a complete learning mind.
+6. Keep the canonical and APK-packaged plan byte-identical. Documentation-only changes are not an application release and must not be presented as one.
+
+The December 31, 2026 human-Friday outcome remains the controlling target. All proposed capabilities must be reported as proposed, implemented, merged, CI-validated, device-tested or physically accepted with those states kept distinct.
