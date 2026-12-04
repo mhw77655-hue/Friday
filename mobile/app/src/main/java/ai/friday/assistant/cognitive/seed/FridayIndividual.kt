@@ -50,6 +50,15 @@ class FridayIndividual private constructor(
         journal = File(directory, "experiences.bin"),
         nowMs = nowMs
     )
+    /**
+     * Evidence-backed character development. Empty until real, attributable
+     * actions, outcomes, commitments or reviewed reflections are recorded.
+     */
+    val character: IndividualCharacterLedger = IndividualCharacterLedger(
+        file = File(directory, "character-evidence.bin"),
+        individualId = identity.id,
+        nowMs = nowMs
+    )
     val expression: FridayModelFreeMind = FridayModelFreeMind(
         substrate = experience,
         identityName = identity.name,
