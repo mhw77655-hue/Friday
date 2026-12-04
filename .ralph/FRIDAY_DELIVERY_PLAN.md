@@ -3068,6 +3068,7 @@ The current mainline is more advanced than the old PR #297 description:
 - `InferenceService` runs in the isolated `:inference` process and constructs `NanoAwareAarch64AsmBackend`, which launches the packaged AArch64 `llm.asm` worker.
 - The backend uses the universal GGUF import/vault path and NAE admission, and rechecks resource admission during generation.
 - PR #322 adds a declared tensor-type preflight. It does not make every GGUF architecture, tensor type or model universally supported.
+- The packaged worker is built from pinned upstream `jpr5/llm.asm` revision `2c81c44dcd4ad2577bd79664e56a875bb5fe3c27`. Its model documentation identifies the GGUF architecture identifiers `qwen3` and `qwen35`, describes Qwen3 as dense, and does not document MoE expert routing or expert tensor paging. Treat sparse/MoE support as unproven until the exact pinned source is audited and extended.
 
 This corrects the old PR #297 statement that no Friday-owned offline inference backend was installed: that statement describes its stale branch snapshot, not current main. PR #297 remains open on an older base/head and must not be treated as the current production truth or merged wholesale.
 
