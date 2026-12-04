@@ -514,7 +514,7 @@ class TurnPathAssembly private constructor(
                 }
                 transitionObserver = { transition ->
                     ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
-                        exchangeId = transition.organId.hashCode().toLong().and(0x7fffffffL),
+                        exchangeId = transition.processId,
                         stage = ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.UPA_TRANSITION,
                         route = ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Route.UNKNOWN,
                         outcome = if (transition.success) ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.SUCCEEDED
