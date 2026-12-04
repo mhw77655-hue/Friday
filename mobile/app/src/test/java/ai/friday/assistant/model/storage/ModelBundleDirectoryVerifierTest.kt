@@ -56,7 +56,11 @@ class ModelBundleDirectoryVerifierTest {
         val root = Files.createTempDirectory("friday-bundle-corrupt").toFile()
         try {
             val manifest = createBundle(root)
-            File(root, "weights/00001.gguf").appendBytes(byteArrayOf(1))
+            val target = File(root, "weights/00001.gguf")
+            java.io.RandomAccessFile(target, "rw").use { file ->
+                file.seek(0L)
+                file.writeByte((file.readByte().toInt() xor 0x7F) and 0xFF)
+            }
             assertRejected {
                 runBlocking { ModelBundleDirectoryVerifier.verify(root, manifest, trusted(manifest)) }
             }
