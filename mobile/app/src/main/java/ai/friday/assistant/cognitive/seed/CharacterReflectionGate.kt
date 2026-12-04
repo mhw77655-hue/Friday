@@ -137,7 +137,7 @@ class CharacterReflectionGate(
         val candidate = validated.candidate
         val sourceDigest = MessageDigest.getInstance("SHA-256")
             .digest(candidate.sources.map { it.sourceRef }.sorted().joinToString("|").toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
+            .joinToString("") { "%02x".format(it.toInt() and 0xff) }
         return ledger.record(
             kind = candidate.kind,
             key = candidate.key,
