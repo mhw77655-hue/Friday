@@ -259,16 +259,7 @@ class FridayUpdateWorker(
             .setOngoing(true)
             .setProgress(100, progress ?: 0, progress == null)
             .build()
-        val foregroundInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            ForegroundInfo(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-            )
-        } else {
-            ForegroundInfo(NOTIFICATION_ID, notification)
-        }
-        setForeground(foregroundInfo)
+        setForeground(FridayUpdateForegroundInfo.create(NOTIFICATION_ID, notification))
     }
 
     private fun notifyUpdateReady(versionName: String) {
