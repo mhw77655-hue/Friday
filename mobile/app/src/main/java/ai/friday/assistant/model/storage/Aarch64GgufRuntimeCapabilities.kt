@@ -63,11 +63,21 @@ object Aarch64GgufRuntimeCapabilities {
         21L to "IQ3_S",
         22L to "IQ2_S",
         23L to "IQ4_XS",
-        24L to "IQ1_M",
-        25L to "TQ1_0",
-        26L to "TQ2_0",
-        27L to "MXFP4",
-        28L to "NVFP4",
-        29L to "Q1_0"
+        24L to "I8",
+        25L to "I16",
+        26L to "I32",
+        27L to "I64",
+        28L to "F64",
+        29L to "IQ1_M",
+        31L to "Q4_0_4_4 (removed)",
+        32L to "Q4_0_4_8 (removed)",
+        33L to "Q4_0_8_8 (removed)",
+        34L to "TQ1_0",
+        35L to "TQ2_0",
+        39L to "MXFP4",
+        40L to "NVFP4",
+        41L to "Q1_0",
+        42L to "Q2_0",
+        43L to "F8_E4M3"
     )
 }
