@@ -53,6 +53,9 @@ class CognitiveEngineTest {
         }
     }
 
+    private fun eventSnapshot(received: MutableList<CognitiveEvent>): List<CognitiveEvent> =
+        synchronized(received) { received.toList() }
+
     private suspend fun collectEvents(): Pair<MutableList<CognitiveEvent>, kotlinx.coroutines.Job> {
         val received = java.util.Collections.synchronizedList(mutableListOf<CognitiveEvent>())
         val job = scope.launch { engine.observeEvents().collect { received.add(it) } }
@@ -137,7 +140,7 @@ class CognitiveEngineTest {
         assertEquals("d1", engine.getCurrentState().lastDecision?.id)
 
         awaitUntil {
-            received.any { it is CognitiveEvent.GoalChanged } &&
+            eventSnapshot(received).any { it is CognitiveEvent.GoalChanged } &&
             received.any { it is CognitiveEvent.SubgoalUpdated } &&
             received.any { it is CognitiveEvent.PlanUpdated } &&
             received.any { it is CognitiveEvent.DecisionMade }
@@ -158,7 +161,7 @@ class CognitiveEngineTest {
         awaitUntil { received.any { it is CognitiveEvent.TurnCompleted } }
         job.cancel()
 
-        val turn = received.filterIsInstance<CognitiveEvent.TurnCompleted>().firstOrNull()
+        val turn = eventSnapshot(received).filterIsInstance<CognitiveEvent.TurnCompleted>().firstOrNull()
         assertNotNull(turn)
         assertEquals("what time is it?", turn!!.userText)
         assertTrue(turn.intentResult.confidence > 0f)
