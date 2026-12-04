@@ -100,6 +100,48 @@ class IndividualCharacterLedger(
         cachedEvidence.takeLast(limit.coerceIn(0, MAX_RECORDS))
     }
 
+    /**
+     * Rank evidence by lexical overlap with the current turn while reserving
+     * recent observations. This is a retrieval heuristic, not semantic
+     * understanding; it never merges or discards contradictory evidence.
+     */
+    @Synchronized
+    fun retrieve(query: String, limit: Int = 64, recentReserve: Int = 8): List<Evidence> = withFileLock {
+        refreshCacheIfChanged()
+        val boundedLimit = limit.coerceIn(0, MAX_RECORDS)
+        if (boundedLimit == 0 || cachedEvidence.isEmpty()) return@withFileLock emptyList()
+        val reserve = recentReserve.coerceIn(0, boundedLimit).coerceAtMost(cachedEvidence.size)
+        val recent = cachedEvidence.takeLast(reserve)
+        val queryTerms = terms(query)
+        if (queryTerms.isEmpty()) return@withFileLock cachedEvidence.takeLast(boundedLimit)
+
+        val recentIds = recent.mapTo(HashSet()) { it.id }
+        val ranked = cachedEvidence.asSequence()
+            .filterNot { it.id in recentIds }
+            .map { evidence ->
+                val evidenceTerms = terms(evidence.key + " " + evidence.claim)
+                val overlap = queryTerms.count { it in evidenceTerms }.toDouble()
+                val coverage = overlap / queryTerms.size.coerceAtLeast(1)
+                val confidence = evidence.confidence * 0.2
+                val ageMs = (nowMs() - evidence.recordedAtMs).coerceAtLeast(0L)
+                val recency = 0.15 / (1.0 + ageMs / RECENCY_HALF_LIFE_MS.toDouble())
+                evidence to (coverage + confidence + recency)
+            }
+            .filter { it.second > 0.2 }
+            .sortedWith(compareByDescending<Pair<Evidence, Double>> { it.second }.thenByDescending { it.first.id })
+            .take((boundedLimit - recent.size).coerceAtLeast(0))
+            .map { it.first }
+            .toList()
+        (ranked + recent).distinctBy { it.id }.take(boundedLimit)
+    }
+
+    private fun terms(value: String): Set<String> =
+        Regex("[\\p{L}\\p{N}]{2,}")
+            .findAll(value.lowercase(java.util.Locale.ROOT))
+            .map { it.value }
+            .filterNot { it in STOP_WORDS }
+            .toSet()
+
     private fun refreshCacheIfChanged() {
         val length = if (file.exists()) file.length() else 0L
         if (length != cachedLength) {
@@ -209,5 +251,7 @@ class IndividualCharacterLedger(
         private const val MAX_FIELD = 512
         private const val MAX_RECORD_BYTES = 8 * 1024
         private const val MAX_RECORDS = 4096
+        private const val RECENCY_HALF_LIFE_MS = 30L * 24L * 60L * 60L * 1000L
+        private val STOP_WORDS = setOf("the", "and", "for", "with", "that", "this", "from", "what", "who", "how", "are", "you", "your", "about", "have", "does", "did", "was", "were", "into", "after", "before")
     }
 }
