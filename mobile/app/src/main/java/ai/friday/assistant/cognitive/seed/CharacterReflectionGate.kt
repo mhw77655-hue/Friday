@@ -1,5 +1,7 @@
 package ai.friday.assistant.cognitive.seed
 
+import java.security.MessageDigest
+
 /**
  * Evidence gate between a model-generated reflection proposal and Friday's
  * durable character ledger.
@@ -56,7 +58,9 @@ class CharacterReflectionGate(
      */
     fun validate(candidate: Candidate, nowMs: Long): Validation {
         if (individualId.isBlank()) return Validation.Rejected("Missing individual identity.")
-        if (candidate.candidateId.isBlank()) return Validation.Rejected("Missing candidate identity.")
+        if (candidate.candidateId.isBlank() || candidate.candidateId.length > MAX_REVIEW_REFERENCE) {
+            return Validation.Rejected("Candidate identity is empty or too long.")
+        }
         if (candidate.kind !in REFLECTABLE_KINDS) {
             return Validation.Rejected("This evidence kind cannot be created by reflection.")
         }
@@ -69,11 +73,14 @@ class CharacterReflectionGate(
         if (!candidate.proposedConfidence.isFinite() ||
             candidate.proposedConfidence !in 0.0..1.0
         ) return Validation.Rejected("Proposed confidence must be finite and within [0, 1].")
-        if (candidate.sources.size < MIN_INDEPENDENT_SOURCES) {
-            return Validation.Rejected("A durable character interpretation needs at least two independent source records.")
+        if (candidate.sources.size !in MIN_INDEPENDENT_SOURCES..MAX_SOURCES) {
+            return Validation.Rejected("A reflection needs between two and eight source records.")
         }
-        if (candidate.sources.any { it.sourceRef.isBlank() || it.exactQuote.isBlank() }) {
-            return Validation.Rejected("Every source needs a reference and an exact supporting quote.")
+        if (candidate.sources.any {
+            it.sourceRef.isBlank() || it.sourceRef.length > MAX_FIELD ||
+                it.exactQuote.isBlank() || it.exactQuote.length > MAX_FIELD
+        }) {
+            return Validation.Rejected("Every source needs a bounded reference and exact supporting quote.")
         }
         if (candidate.sources.map { it.sourceRef }.distinct().size != candidate.sources.size) {
             return Validation.Rejected("Duplicate source references do not count as independent evidence.")
@@ -120,10 +127,17 @@ class CharacterReflectionGate(
         decision: ReviewDecision
     ): IndividualCharacterLedger.Evidence? {
         if (!decision.approved) return null
-        require(decision.decisionRef.isNotBlank()) { "A review decision needs an audit reference." }
-        require(validated.candidate.candidateId.isNotBlank())
+        require(decision.decisionRef.isNotBlank() && decision.decisionRef.length <= MAX_REVIEW_REFERENCE) {
+            "A review decision needs a bounded audit reference."
+        }
+        val revalidated = validate(validated.candidate, validated.validatedAtMs)
+        require(revalidated is Validation.Accepted &&
+            revalidated.candidate.sourceEvidenceIds == validated.sourceEvidenceIds
+        ) { "Reflection sources changed after validation; review must be repeated." }
         val candidate = validated.candidate
-        val sourceRefs = candidate.sources.map { it.sourceRef }.sorted().joinToString("|")
+        val sourceDigest = MessageDigest.getInstance("SHA-256")
+            .digest(candidate.sources.map { it.sourceRef }.sorted().joinToString("|").toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
         return ledger.record(
             kind = candidate.kind,
             key = candidate.key,
@@ -132,13 +146,15 @@ class CharacterReflectionGate(
             // Model confidence is never treated as truth; retain it only as a
             // bounded proposal weight after an explicit separate review.
             confidence = candidate.proposedConfidence.coerceAtMost(MAX_REVIEWED_CONFIDENCE),
-            sourceRef = "reviewed-reflection:${candidate.candidateId}:${decision.authority.name.lowercase()}:${decision.decisionRef}:sources:${sourceRefs.hashCode()}"
+            sourceRef = "reviewed-reflection:${candidate.candidateId}:${decision.authority.name.lowercase()}:${decision.decisionRef}:sha256:${sourceDigest}"
         )
     }
 
     companion object {
         private const val MIN_INDEPENDENT_SOURCES = 2
+        private const val MAX_SOURCES = 8
         private const val MAX_FIELD = 512
+        private const val MAX_REVIEW_REFERENCE = 128
         private const val MAX_LEDGER_RECORDS = 4096
         private const val MAX_REVIEWED_CONFIDENCE = 0.85
         private val REFLECTABLE_KINDS = setOf(
