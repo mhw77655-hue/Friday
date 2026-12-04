@@ -70,6 +70,31 @@ class FridayIndividual private constructor(
     fun recordObservedOutcome(input: String, outcome: String) =
         expression.observeOutcome(input, outcome)
 
+    /**
+     * Promote only a capability outcome that passed the independent
+     * postcondition verifier into Friday's autobiographical evidence.
+     * Invocation success alone, failures, refusals and user preferences do
+     * not become claims about Friday's own development.
+     */
+    fun recordVerifiedCapabilityOutcome(
+        evidence: ai.friday.assistant.cognitive.capability.CapabilityEvidence
+    ): Boolean {
+        if (!evidence.verified ||
+            evidence.outcome != ai.friday.assistant.cognitive.capability.EvidenceOutcome.SUCCEEDED ||
+            evidence.eventId.isBlank()
+        ) return false
+
+        character.record(
+            kind = IndividualCharacterLedger.Kind.LEARNING,
+            key = "capability:${evidence.capabilityId}:${evidence.operation}",
+            claim = "Friday completed operation '${evidence.operation}' using capability '${evidence.capabilityId}', and an independent postcondition check verified the result.",
+            origin = IndividualCharacterLedger.Origin.VERIFIED_OUTCOME,
+            confidence = 1.0,
+            sourceRef = evidence.eventId
+        )
+        return true
+    }
+
     fun expressWithoutModel(input: String): String = expression.respond(input)
 
     private fun loadOrCreateIdentity(file: File): Identity = synchronized(lockFor(file)) {
