@@ -625,3 +625,73 @@ The operational learner may recommend model/strategy choices, but it cannot gran
 ### 9.7 Current implementation state
 
 The Android execution path now has an initial deterministic learner, task/provider telemetry hook, capability-profile contract and atomic app-private snapshot persistence. It records provider completion as **unverified** telemetry; this cannot authorize automatic routing. Model-free outcomes and independent verification must be fed into the same learner before it can safely prefer a cached procedure or bypass a model. Provider capability profiles remain unknown unless a provider publishes grounded metadata or a benchmark qualifies them. The full sleep/dream worker, counterfactual replay, version-aware calibration and verified automatic promotion remain planned work.
+
+
+## 13. Self-Constructing Brain — capability transfer and open-ended cognitive self-organisation
+
+This section extends the resource-execution fabric from selecting and scheduling models to enabling Friday to learn from them, transform their useful capabilities, and eventually construct a cognitive substrate that is not a permanent copy of any donor. It is subordinate to the canonical delivery plan §32 and is a research/engineering direction, not a claim that model surgery or self-constructing intelligence is already implemented.
+
+### 13.1 Design objective
+
+Treat every model, algorithm, runtime, representation and computational method as a potential developmental resource. Friday may invoke a donor, study its observable behaviour, inspect its internals when legitimately available, transfer selected capabilities, transform them, combine compatible components, replace expensive operations with algorithms, or discard the donor after an independently verified replacement is integrated.
+
+The goal is not merely a smaller clone. It is a host-aware cognitive substrate whose useful capabilities and computational costs can evolve independently of the original models.
+
+### 13.2 Capability descriptions without pretending internals are transparent
+
+A capability claim must be grounded in a task distribution and observable evidence, not a hand-authored label such as "creativity layer" or "reasoning neuron." Represent a candidate capability with:
+- task family and held-out evaluation cases;
+- input/output contract and contextual prerequisites;
+- observed quality, uncertainty, robustness and known failure modes;
+- donor lineage and access mode (black-box, adapter-level, parameter-level or source-level);
+- compute, memory, storage traffic, latency, energy and thermal profile;
+- transfer rights/licence and privacy classification.
+
+Capability boundaries are hypotheses that may be revised when evidence shows the function is distributed or coupled to other behaviours.
+
+### 13.3 Transfer and reconstruction mechanisms
+
+The fabric should support interchangeable methods rather than one mandatory extraction pipeline:
+
+- behavioural distillation from a black-box or remote teacher into an independently runnable student;
+- representation/feature transfer and adapters when compatible internal access exists;
+- structured pruning, low-rank adaptation, quantization and sparsity with capability-retention measurements;
+- compatible checkpoint/adapter merging with architecture and tokenizer alignment checks;
+- sparse expert activation, paging and cache-aware routing for architectures designed to support it;
+- algorithmic substitution with deterministic, symbolic, probabilistic, numerical or hybrid procedures;
+- architecture/representation search, module boundary changes and new component construction;
+- new transfer or reconstruction methods discovered by Friday.
+
+These methods are not interchangeable. The chosen transformation depends on model access, architecture, target hardware, capability coupling, licensing and quality requirements. Directly copying weights between unrelated architectures is not a valid general strategy.
+
+### 13.4 Evolving substrate, not fixed brain graph
+
+The internal composition may be a graph, a set of interacting representations, a neural model, a hybrid program, or a future substrate not yet anticipated. Do not freeze a permanent organ atlas, expert taxonomy, layer structure, scheduler or cognitive topology. Do not require every experience or user turn to run through a universal acquire/decompose/reconstruct/test cycle.
+
+Development can be triggered by unmet needs, repeated tasks, observed failures, curiosity, new evidence, donor availability, resource constraints or other discoveries. Multiple candidate structures may be explored concurrently; a line of work may be interrupted, merged, abandoned or replaced. Friday may change the mechanisms used to discover and evaluate future mechanisms. UPA supplies event coordination and continuity evidence but is not a fixed semantic pipeline and does not own the brain's final structure.
+
+Bounded execution, isolation, privacy, authority, provenance, independent verification and rollback constrain experimentation and promotion. They do not prescribe the cognitive design.
+
+### 13.5 Host-aware construction and resource independence
+
+A candidate configuration should be optimized against the real host and target workload, including RAM, storage bandwidth, CPU/GPU/NPU, KV/context cost, thermal headroom, battery, latency and offline requirements. The fabric may combine:
+- cold donor storage and selective access;
+- distilled or transformed components with smaller working sets;
+- sparse/conditional execution and expert residency where supported;
+- prefetch, caching, compression and context/KV management;
+- hardware-specific kernels and algorithmic replacements;
+- optional specialist invocation when reconstruction is not yet worthwhile.
+
+Storage capacity alone never proves acceptable execution speed. A large dense model that pages most of its weights for every token may remain unusably slow. Measure end-to-end quality and host cost, not only parameter count or token throughput.
+
+### 13.6 Candidate evaluation and promotion
+
+Every constructed brain candidate must be compared with the current known-good configuration and, where relevant, its donor. Use held-out and varied cases, regression suites, uncertainty/failure analysis, privacy-safe replay, real target-host benchmarks and an independent verifier. Measure capability retention, transfer benefit, forgetting, resource cost, stability and recovery. A candidate that improves one metric while silently destroying an important capability must not be promoted.
+
+Retain exact donor digest/revision, licence, transfer method, training/evaluation provenance, candidate digest, verifier evidence and rollback reference. The candidate cannot verify or authorize itself. Preserve the active Friday state and identity independently of candidate model parameters.
+
+### 13.7 First vertical slice and implementation order
+
+Do not begin by trying to dismantle an arbitrary frontier model. Start with one narrow, high-value capability whose success can be evaluated independently. Compare at least two plausible transfer methods where practical—for example, a black-box distilled student versus a reusable procedural algorithm. Verify the capability after the donor is unavailable, test held-out transfer and regression, and benchmark the actual phone or target host.
+
+The first production-grade result is a reusable capability that survives donor removal, not a diagram, a weight file, a model merge, or a self-reported claim of intelligence. Expand the method portfolio only when evidence justifies it.
