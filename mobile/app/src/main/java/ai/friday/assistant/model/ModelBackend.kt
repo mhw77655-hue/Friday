@@ -43,6 +43,9 @@ interface ModelBackend {
      * keep the default: every handle they return is available.
      */
     fun isAvailable(handle: ModelHandle): Boolean = true
+
+    /** A privacy-bounded explanation when a typed handle is loaded but not usable. */
+    fun unavailableReason(handle: ModelHandle): String? = null
 }
 
 /**
