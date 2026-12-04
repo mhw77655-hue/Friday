@@ -624,4 +624,59 @@ class CapabilityExecutorTest {
         Unit
     }
 
+
+    @Test
+    fun `only durable independently verified successes reach the individual experience observer`() = runBlocking {
+        val directory = java.io.File.createTempFile("friday-character-projection-", ".dir").apply {
+            delete()
+            mkdirs()
+        }
+        val ledger = CapabilityEvidenceLedger(directory)
+        val observed = mutableListOf<CapabilityEvidence>()
+        val fabric = CapabilityFabric(testImmune(), emit = {})
+        fabric.register(FakeCapability(descriptor("A", operation = "compute_a")))
+        val planner = GoalPlanner(FullStrategy)
+        val driver = FakeDriver(planner, graphOf(FullStrategy))
+        val executor = CapabilityExecutor(
+            fabric,
+            driver,
+            goalPlanner = planner,
+            evidenceLedger = ledger,
+            evidenceVerifier = { _, invocation -> invocation.success },
+            verifiedOutcomeObserver = { observed += it }
+        )
+
+        executor.executeNextStep()
+
+        assertEquals(1, observed.size)
+        assertEquals(EvidenceOutcome.SUCCEEDED, observed.single().outcome)
+        assertTrue(observed.single().verified)
+        assertEquals(
+            observed.single().eventId,
+            (ledger.load() as CapabilityEvidenceLoad.Loaded).evidence.single().eventId
+        )
+        directory.deleteRecursively()
+        Unit
+    }
+
+    @Test
+    fun `unverified invocation success never reaches the individual experience observer`() = runBlocking {
+        val observed = mutableListOf<CapabilityEvidence>()
+        val fabric = CapabilityFabric(testImmune(), emit = {})
+        fabric.register(FakeCapability(descriptor("A", operation = "compute_a"), verifier = { _, _ -> false }))
+        val planner = GoalPlanner(FullStrategy)
+        val driver = FakeDriver(planner, graphOf(FullStrategy))
+        val executor = CapabilityExecutor(
+            fabric,
+            driver,
+            goalPlanner = planner,
+            evidenceVerifier = { _, _ -> false },
+            verifiedOutcomeObserver = { observed += it }
+        )
+
+        executor.executeNextStep()
+
+        assertTrue(observed.isEmpty())
+        assertEquals(ExecutionStatus.FAILED, executor.state.status)
+    }
 }
