@@ -65,7 +65,7 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
             color = FridayColors.TextPrimary
         )
         Text(
-            "The tunnel requires its OpenAI Platform tunnel ID, the owning OpenAI Platform organization ID, and a restricted runtime API key with Tunnels Read + Use permission. Enter all three values here in Friday; the organization ID is sent as OpenAI-Organization context by the embedded SDK; do not put them in cloud-service variables, source code, chat, or GitHub. The tunnel must be associated with both the personal Platform organization and the personal ChatGPT workspace where you install the custom MCP app. Friday encrypts the key with Android Keystore. It is never stored in plaintext, included in the APK, logged, or sent to GitHub. For this Android-hosted MCP server, choose No authentication in the ChatGPT custom MCP setup: this server does not publish OAuth authorization metadata. Access is bounded by the tunnel/workspace association, the owner-controlled switch in Friday, and the allowlisted tools. Do not associate it with a shared workspace unless you intend its members to be able to invoke those tools. The tunnel remains OFF until you explicitly enable it. It stays reachable while Friday is open; continuous background reachability also requires Friday's existing Keep Friday alive runtime to be enabled.",
+            "The tunnel requires its OpenAI Platform tunnel ID, the owning OpenAI Platform organization ID, and a restricted runtime API key with Tunnels Read + Use permission. Enter all three values here in Friday; the organization ID is sent as OpenAI-Organization context by the embedded SDK; do not put them in cloud-service variables, source code, chat, or GitHub. The tunnel must be associated with both the personal Platform organization and the personal ChatGPT workspace where you install the custom MCP app. Friday encrypts the key with Android Keystore. It is never stored in plaintext, included in the APK, logged, or sent to GitHub. For this Android-hosted MCP server, choose No authentication in the ChatGPT custom MCP setup: this server does not publish OAuth authorization metadata. Access is bounded by the tunnel/workspace association, the owner-controlled switch in Friday, and the allowlisted tools. Do not associate it with a shared workspace unless you intend its members to be able to invoke those tools. The tunnel remains OFF until you explicitly enable it. Enabling it starts a microphone-free, user-visible foreground service with an ongoing notification so the connection can remain available while you use other apps. Turning it off releases that service when no other owner-enabled connection needs it. Android force-stop, OEM restrictions and foreground-service policy remain authoritative.",
             style = FridayType.Label,
             color = FridayColors.TextPrimary
         )
@@ -208,8 +208,16 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
                                 status = "starting"
                                 lastError = ""
                                 FridayTunnelRuntime.start(app)
+                                val hosted = ai.friday.assistant.runtime.FridayRuntimeController
+                                    .startForExternalConnection(app)
+                                if (!hosted) {
+                                    lastError = ai.friday.assistant.runtime.FridayRuntimeController
+                                        .lastStartFailure(app)
+                                }
                             } else {
                                 FridayTunnelRuntime.stop()
+                                ai.friday.assistant.runtime.FridayRuntimeController
+                                    .stopIfNoPersistentOwner(app)
                                 status = "disabled"
                             }
                             busy = false
@@ -264,6 +272,8 @@ internal fun FridayDirectTunnelSettingsSection(context: Context) {
                             runtimeKey = ""
                             organizationId = ""
                             status = "credentials_removed"
+                            ai.friday.assistant.runtime.FridayRuntimeController
+                                .stopIfNoPersistentOwner(app)
                         }.onFailure { failure ->
                             status = failure.message ?: "Tunnel shutdown did not complete; credentials were retained."
                         }
