@@ -48,9 +48,9 @@ private fun defaultModelResourceGovernor(context: Context?): ResourceGovernor {
  * delegate to the tiered path; they are NOT a parallel loading mechanism.
  */
 class ModelManager(
-    // Currently unused by every adapter (they derive their base URL from the
-    // model source at configure time) — nullable so JVM tests can construct
-    // the manager without an Android environment.
+    // Optional Android fallback for legacy callers. The production
+    // composition supplies ModelSelectionStore instead, keeping this
+    // lifecycle authority independent of Android Context.
     private val context: Context?,
     private val scope: CoroutineScope,
     // The ONE model-loading contract. When absent, an AdapterModelBackend
