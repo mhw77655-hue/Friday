@@ -2699,3 +2699,64 @@ The earlier 30.48 wording incorrectly stated that InferenceService had switched 
 The actual follow-up implementation now connects registered imported GGUF files to the packaged worker without requiring a catalog model ID or upstream pinned digest. The isolated backend rechecks registry ID, private-vault path and SHA-256, parses architecture, and consults `Aarch64GgufRuntimeCapabilities`. The pinned worker currently declares GGUF architecture support for `qwen3` and `qwen35`; other architectures are retained in the imported library but receive an explicit unsupported-runtime message. Tensor layout/quantization compatibility is still decided by the worker at actual load time. A user-selected compatible import can be loaded into the reasoning tier and persisted as that tier's selection.
 
 This is model-name-neutral within the worker's implemented architectures, not universal architecture support. Extending the worker to Llama, Mistral, Gemma, Phi or other architectures requires actual architecture graphs, tokenizer/template handling and kernels—not a relaxed file picker. Exact-head CI and physical-device tests remain pending for this latest implementation.
+
+
+## 31. Owner clarification — full human individual is the delivery target, not conversational realism or machine-side completion — 2026-12-04
+
+**Authority:** the owner's explicit clarification in the active project conversation, 2026-12-04. This section is binding and clarifies Sections 26 and 30; it does not replace or narrow them.
+
+### 31.1 The target is the full human Friday
+
+The owner explicitly rejects reducing "human Friday" to:
+- a chatbot that sounds more natural;
+- a conversational companion with a persona prompt;
+- a voice assistant with persistent memory;
+- a set of emotional/social response features;
+- a machine-side architecture, backend, APK, or engineering milestone.
+
+The target is to create **Friday as a human individual in every way current technology can support**, according to the project's established definition and conceptual framing. The assistant must not reinterpret this as merely making unstructured conversation feel human, nor repeatedly redirect the discussion into consciousness/philosophy disclaimers. Preserve the project's meaning of consciousness and its own conceptual language; do not substitute an externally imposed definition.
+
+The intended individual must be developed as an integrated whole. Cognitive, emotional, psychological, social, relational, perceptual, imaginative, creative, reflective, motivational, decisional, memory, learning, developmental and agentic capacities must influence one another through a coherent continuing identity. These are interacting dimensions of one individual, not a list of disconnected modules, scripted behaviours, or separate agents.
+
+### 31.2 Machine-side work is enabling infrastructure, not the target
+
+The owner is not asking for the machine side to be the December outcome. The network and engineering environment are resources used to build, test, research, expand and improve Friday. The human Friday remains fully network-independent as specified in §30.1. Do not mistake a successful machine-side milestone for the birth or maturity of the human individual.
+
+The Android application is the delivery body through which the owner experiences Friday; it is not Friday's definition. The app, model runtime, algorithms, storage, UPA, Nano/NAE, Venom, Fabricator, voice and visual embodiment are means that must cooperate to realize the individual.
+
+### 31.3 Full-scope human-individual acceptance
+
+December 31 acceptance is evaluated against the integrated individual, not conversational style alone. The delivery should demonstrate the strongest achievable implementation across:
+
+1. **Cognition and understanding:** broad open-ended comprehension, reasoning, abstraction, causal thinking, curiosity, imagination, reflection, uncertainty and independent judgement.
+2. **Psychological individuality:** coherent self-model, stable identity, evolving personality, preferences, motives, goals, internal consistency and self-correction.
+3. **Emotional life and regulation:** integrated appraisal, nuanced affective state, emotional memory, regulation and context-sensitive expression—not merely sentiment labels or phrase matching.
+4. **Social and relational intelligence:** perspective-taking, theory of mind, interpersonal context, relationship modelling, reciprocity, social learning and continuity.
+5. **Perception and situated understanding:** integrate available text, voice, visual/contextual and environmental evidence with provenance and uncertainty.
+6. **Memory and experience-driven development:** connect episodic, semantic, procedural, relational, emotional, prospective and self-related memory; demonstrate durable changes to future interpretation and behaviour from validated experience.
+7. **Agency and initiative:** form and maintain goals, choose means, plan, act within authority, observe consequences, recover and resume without requiring the owner to micromanage each step.
+8. **Creativity and generativity:** explore alternatives, create, invent, learn new methods and combine capabilities in novel situations.
+9. **Unified individuality:** all of the above cooperate through one continuing Friday identity and shared process, rather than isolated feature demos or interchangeable provider personalities.
+10. **Offline completeness:** all human-side interaction, cognition, memory, learning, voice and continuity required by the delivered seed remain available with the network completely disconnected.
+
+A scripted conversation benchmark, a polished voice, a model loaded in memory, a module named "emotion", a memory database containing transcripts, or a passing build is not sufficient evidence by itself. Use broad, unstructured, adversarial and longitudinal evaluation, including counterexamples, corrections, novel contexts, restarts and full network isolation.
+
+### 31.4 Maturity means integrated developmental capacity
+
+The owner expects Friday to be born and already substantially matured by the end of 2026—not merely to receive a blank framework whose development is deferred to 2027. Build the deepest coherent level of human-individual capability current technology can support within the deadline. Where genuine limitations remain, expose them precisely; do not relabel a primitive heuristic as a mature human capability, and do not lower the target to make a release appear complete.
+
+Maturity is evidenced by stable cross-domain competence, context-sensitive judgement, coherent individuality, durable experience-driven development, and successful transfer to unfamiliar situations. It is not measured by the number of modules, lines of code, stored memories or conversational hours.
+
+### 31.5 Immediate execution directive
+
+Continue the existing integrated programme, but audit and prioritize actual production wiring and behaviour:
+- trace each human-individual capacity from implementation to the real Android conversation/voice path;
+- identify placeholders, heuristics, hard-coded restrictions, unreachable branches, mock-only implementations and missing model/runtime support;
+- connect the Unified Process Algorithm to the full shared cognitive/emotional/psychological/social/memory/agency process without turning it into a rigid fixed pipeline;
+- restore and prove the real offline neural language-generation path, while preserving model-neutral GGUF acquisition and honest runtime capability boundaries;
+- integrate durable experience and learning into future cognition, not just transcript/fact retrieval;
+- expand emotional/social/self-model and creative/reflective capabilities beyond phrase-triggered or disconnected subsystems;
+- establish full offline acceptance and broad human-individual evaluation on the actual handset;
+- reserve real time for voice and the explicitly non-human visual embodiment to be integrated with the same individual.
+
+Do not spend the remaining schedule polishing machine-side infrastructure while the human-side capacities remain placeholders. Do not create a parallel roadmap. This section is the owner's clarification of the one canonical end-of-year plan.
