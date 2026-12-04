@@ -113,6 +113,8 @@ class TurnPathAssemblyTest {
         assertNotNull("the real memory graph store", assembly.graphStore)
         assertNotNull("the real blended retriever", assembly.retriever)
         assertNotNull("the real identity context", assembly.identityContext)
+        assertEquals("the character ledger belongs to the same persistent individual", assembly.individual.character, assembly.identityContext.characterLedger)
+        assertTrue("the production fingerprint must expose the character evidence authority", assembly.componentFingerprint["characterLedger"]?.contains("IndividualCharacterLedger") == true)
         assertTrue("HCEA must be part of the production identity path", assembly.componentFingerprint["humanCognitiveEmotionalArchitecture"]?.contains("HumanCognitiveEmotionalArchitecture") == true)
         assertNotNull("the real emotion fusion tier", assembly.emotionFusion)
         assertNotNull("the real mental-state estimator", assembly.mentalStateEstimator)
