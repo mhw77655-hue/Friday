@@ -7,6 +7,7 @@ import ai.friday.assistant.model.ModelHandle
 import ai.friday.assistant.model.storage.OfflineModelLibrary
 import ai.friday.assistant.model.storage.OfflineModelCatalog
 import ai.friday.assistant.model.storage.GgufInspector
+import ai.friday.assistant.model.storage.Aarch64GgufRuntimeCapabilities
 import ai.friday.assistant.model.storage.UniversalGgufImporter
 import ai.friday.assistant.symbiosis.ModelAdmission
 import ai.friday.assistant.symbiosis.NanoSymbioticController
@@ -102,16 +103,19 @@ class NanoAwareAarch64AsmBackend(
                         lastReason = error.message ?: "Imported GGUF structure is invalid."
                         null
                     }
-                    if (inspection != null && inspection.architecture !in SUPPORTED_GGUF_ARCHITECTURES) {
-                        lastReason = "Friday imported this GGUF successfully, but the packaged AArch64 runtime does not execute architecture '${inspection.architecture}'. Current worker architectures: qwen3, qwen35. The file remains safely stored."
-                    } else if (inspection != null) {
-                        val gate = controller.admitModel(file.length(), requestedContext)
-                        if (gate.allowed) {
-                            selectedFile = file
-                            selectedId = config.modelId
-                            admission = gate
+                    if (inspection != null) {
+                        val incompatibility = Aarch64GgufRuntimeCapabilities.rejectionReason(inspection)
+                        if (incompatibility != null) {
+                            lastReason = incompatibility
                         } else {
-                            lastReason = gate.reason
+                            val gate = controller.admitModel(file.length(), requestedContext)
+                            if (gate.allowed) {
+                                selectedFile = file
+                                selectedId = config.modelId
+                                admission = gate
+                            } else {
+                                lastReason = gate.reason
+                            }
                         }
                     }
                 }
@@ -253,7 +257,4 @@ class NanoAwareAarch64AsmBackend(
     private fun elapsedMs(startedAtNs: Long): Long =
         ((System.nanoTime() - startedAtNs) / 1_000_000L).coerceAtLeast(0L)
 
-    companion object {
-        private val SUPPORTED_GGUF_ARCHITECTURES = setOf("qwen3", "qwen35")
-    }
 }
