@@ -32,7 +32,9 @@ class UnifiedProcessAlgorithm(
     /** Live host evidence is local-only and supplied by the platform adapter. */
     private val resourceSnapshotProvider: () -> ResourceSnapshot? = { null },
     /** Outcome feedback is forwarded to Nano/NAE by the production composition. */
-    private val workloadOutcomeRecorder: (String, Boolean, Long) -> Unit = { _, _, _ -> }
+    private val workloadOutcomeRecorder: (String, Boolean, Long) -> Unit = { _, _, _ -> },
+    /** Receives bounded, content-free transition evidence for durable diagnostics. */
+    private val transitionObserver: (Transition) -> Unit = {}
 ) {
     /** Open event names let new organs extend the process without editing its core. */
     data class ProcessEvent(val type: String) {
@@ -82,7 +84,8 @@ class UnifiedProcessAlgorithm(
         val organId: String,
         val durationMs: Long,
         val success: Boolean,
-        val evidence: Map<String, String> = emptyMap()
+        val evidence: Map<String, String> = emptyMap(),
+        val processId: Long = 0L
     )
 
     data class Result(
@@ -256,7 +259,8 @@ class UnifiedProcessAlgorithm(
                 }
                 context.evidence.putAll(result.evidence)
                 val durationMs = duration / 1_000_000L
-                transitions += Transition(event.type, selected.id, durationMs, true, result.evidence)
+                transitions += Transition(event.type, selected.id, durationMs, true, result.evidence, context.processId)
+                runCatching { transitionObserver(transitions.last()) }
                 runCatching { workloadOutcomeRecorder(selected.id, true, durationMs) }
                 result.next.forEach(queue::addLast)
             } catch (cancelled: CancellationException) {
@@ -270,7 +274,8 @@ class UnifiedProcessAlgorithm(
                     }
                 }
                 val durationMs = duration / 1_000_000L
-                transitions += Transition(event.type, selected.id, durationMs, false)
+                transitions += Transition(event.type, selected.id, durationMs, false, processId = context.processId)
+                runCatching { transitionObserver(transitions.last()) }
                 runCatching { workloadOutcomeRecorder(selected.id, false, durationMs) }
                 failure = "${selected.id} failed during $event: ${problem.message ?: problem.javaClass.simpleName}"
                 break

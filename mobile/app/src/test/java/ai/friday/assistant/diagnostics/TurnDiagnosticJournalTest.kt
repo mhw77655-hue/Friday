@@ -15,12 +15,21 @@ class TurnDiagnosticJournalTest {
         first.record(7, TurnDiagnosticJournal.Stage.INPUT_ACCEPTED)
         first.record(7, TurnDiagnosticJournal.Stage.ACK_STARTED, outcome = TurnDiagnosticJournal.Outcome.STARTED)
         first.record(7, TurnDiagnosticJournal.Stage.MODEL_REQUEST_STARTED, TurnDiagnosticJournal.Route.MODEL)
+        first.record(42, TurnDiagnosticJournal.Stage.UPA_TRANSITION,
+            route = TurnDiagnosticJournal.Route.UNKNOWN,
+            outcome = TurnDiagnosticJournal.Outcome.FAILED,
+            elapsedMs = 17,
+            componentId = "cognition.integrator")
 
         val recovered = TurnDiagnosticJournal(directory, maxEvents = 10, clock = { 200L }).snapshot()
-        assertEquals(3, recovered.size)
-        assertTrue(recovered.all { it.exchangeId == 7L })
+        assertEquals(4, recovered.size)
+        assertTrue(recovered.take(3).all { it.exchangeId == 7L })
         assertEquals(TurnDiagnosticJournal.Stage.INPUT_ACCEPTED, recovered.first().stage)
-        assertEquals(TurnDiagnosticJournal.Stage.MODEL_REQUEST_STARTED, recovered.last().stage)
+        assertEquals(TurnDiagnosticJournal.Stage.MODEL_REQUEST_STARTED, recovered[2].stage)
+        assertEquals(TurnDiagnosticJournal.Stage.UPA_TRANSITION, recovered.last().stage)
+        assertEquals(42L, recovered.last().exchangeId)
+        assertEquals("cognition.integrator", recovered.last().componentId)
+        assertEquals(17L, recovered.last().elapsedMs)
     }
 
     @Test
