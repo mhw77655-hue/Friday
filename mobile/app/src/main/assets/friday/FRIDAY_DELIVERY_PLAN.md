@@ -2674,3 +2674,19 @@ PR #307 (fix/universal-gguf-import) adds a new local-only model acquisition path
 6. Prove import → registry → adapter selection → native load → first token → multi-turn offline conversation → process restart on the physical handset.
 
 PR #307 is open and ready for review. CI results and physical-device acceptance have not yet been observed for this head. This section records implemented source changes and their explicit limitations; it does not mark the model problem solved.
+
+
+### 30.48 Imported GGUF connected to isolated native llama.cpp — implementation slice — 2026-12-04
+
+Follow-up commits on PR #307 move the actual production `InferenceService` away from the Qwen-lineage `NanoAwareAarch64AsmBackend` and onto Friday's existing `InAppLlamaModelBackend` / `LocalInferenceEngine` JNI path. This native path calls `llama_model_load_from_file` and does not select architectures by the old two-entry catalog; the bundled llama.cpp build remains the authority for which GGUF architectures and tensor types it can execute.
+
+- `ModelManager.request/wake/loadOnce` now carries an optional model path through the existing tier admission and process-isolated backend contract.
+- Model Manager adds a user action to load an imported model for the reasoning tier. The chosen model ID and private-vault path are persisted as that tier's selection, so normal reasoning wakes continue using it instead of silently reverting to the built-in alias.
+- Before native loading, Friday verifies the imported registry ID, exact filename, byte count and recomputed SHA-256. The path must remain inside `files/models/imported`.
+- The isolated `InferenceService` now constructs `InAppLlamaModelBackend`, keeping native model memory in the isolated process and retaining Nano admission/re-admission.
+- Native model creation now surfaces the actual GGUF load failure through JNI instead of returning only the opaque `Failed to create native engine` message. The Kotlin loader waits for context prewarm to finish (up to 60 seconds) before reporting success; failed prewarm destroys the partial native handle.
+- The general offline-unavailable message no longer instructs users to import only Qwen models.
+
+**Truth boundary / remaining risks:** llama.cpp only executes architectures and quantization types compiled into this specific native build. Import acceptance remains broader than execution support, by design. The current Kotlin prompt builder still emits generic role-labelled text rather than applying each model's GGUF `tokenizer.chat_template`; this must be fixed before claiming correct instruction/chat behavior across different model families. Also required: verify exact-head Android/JVM CI for these follow-up commits, instrumented content-provider import and digest-tamper tests, real device native load/first-token/multi-turn/restart tests, and memory/thermal profiling on the target handset. The previously passing PR workflow validated an earlier head; it does NOT validate this follow-up head.
+
+**Next:** add model-specific chat-template application using the GGUF metadata and the bundled llama.cpp chat-template API; expose the compiled runtime's actual architecture/quantization capabilities and present unsupported combinations clearly; add tests for imported-model path persistence, digest rejection, replacement of the prior tier handle, native load diagnostics and prewarm failure.
