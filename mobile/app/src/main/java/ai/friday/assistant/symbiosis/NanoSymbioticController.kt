@@ -474,6 +474,7 @@ class NanoSymbioticController(
         }.getOrNull()
     }
 
+    @Synchronized
     private fun persistHostStudy() {
         if (!hostStudyLoadHealthy) {
             hostStudyPersistenceFailure = hostStudyPersistenceFailure
@@ -513,6 +514,7 @@ class NanoSymbioticController(
         }
     }
 
+    @Synchronized
     private fun persistEvidence() {
         if (!evidenceLoadHealthy) {
             evidencePersistenceFailure = evidencePersistenceFailure
