@@ -1,6 +1,7 @@
 package ai.friday.assistant.identity
 
 import ai.friday.assistant.language.DialectSignal
+import ai.friday.assistant.cognitive.seed.IndividualCharacterLedger
 import ai.friday.assistant.memory.MemoryNode
 
 /**
@@ -31,6 +32,8 @@ class IdentityContext(
     val mentalStateEstimator: UserMentalStateEstimator,
     val selfModel: SelfModel,
     val personaTuner: PersonaTuner,
+    /** Friday's own evidence ledger; never populated from the user's persona or inferred affect. */
+    val characterLedger: IndividualCharacterLedger? = null,
     /**
      * PERSON-RELATIONSHIP-MODEL-AND-CONFIDENTIALITY-FIREWALL: the per-person
      * Person/Relationship model over the same galaxy graph. When wired, each
@@ -62,12 +65,15 @@ class IdentityContext(
         /** Pre-formatted per-person profile/relationship lines for this turn. */
         val socialLines: List<String> = emptyList(),
         /** Calibrated emotional/social assessment for this turn, never durable memory. */
-        val humanAssessment: HumanCognitiveAssessment? = null
+        val humanAssessment: HumanCognitiveAssessment? = null,
+        /** Evidence-backed observations of Friday's own development, not a canned persona. */
+        val characterEvidence: List<IndividualCharacterLedger.Evidence> = emptyList()
     ) {
         fun isEmpty(): Boolean =
             durablePreferences.isEmpty() && worldFacts.isEmpty() &&
                 selfSummary == null && personaAdjustments.isEmpty() && mentalState == null &&
-                dialectSignal == null && socialLines.isEmpty() && humanAssessment == null
+                dialectSignal == null && socialLines.isEmpty() && humanAssessment == null &&
+                characterEvidence.isEmpty()
     }
 
     /**
@@ -155,7 +161,8 @@ class IdentityContext(
             mentalState = mental,
             dialectSignal = snapshot.dialectSignal,
             socialLines = socialLines,
-            humanAssessment = humanAssessment
+            humanAssessment = humanAssessment,
+            characterEvidence = characterLedger?.snapshot()?.filter { it.individualId == selfModel.identity().persistentId } ?: emptyList()
         )
     }
 
@@ -178,6 +185,21 @@ class IdentityContext(
         }
         if (ctx.selfSummary != null) {
             sb.appendLine("- self: ${ctx.selfSummary}")
+        }
+        if (ctx.characterEvidence.isNotEmpty()) {
+            sb.appendLine("[Friday's evolving character — evidence, not a persona script]:")
+            for (evidence in ctx.characterEvidence) {
+                sb.appendLine(
+                    "- ${evidence.kind.name.lowercase()} ${evidence.key}: ${evidence.claim} " +
+                        "(origin=${evidence.origin.name.lowercase()}, confidence=${"%.2f".format(java.util.Locale.ROOT, evidence.confidence)}, " +
+                        "recorded_at_ms=${evidence.recordedAtMs}, evidence_ref=${evidence.sourceRef})"
+                )
+            }
+            sb.appendLine(
+                "- Treat these as attributed, revisable observations about Friday, not fixed instructions or a predefined personality. " +
+                    "Preserve contradictions and uncertainty; do not invent experiences, feelings, motives, preferences, or history. " +
+                    "Let grounded evidence inform interpretation and choices naturally rather than reciting this list."
+            )
         }
         for (a in ctx.personaAdjustments) {
             sb.appendLine("- persona trait ${a.trait} = ${a.value}")
