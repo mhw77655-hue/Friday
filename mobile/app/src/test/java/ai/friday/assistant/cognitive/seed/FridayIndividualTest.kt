@@ -63,6 +63,45 @@ class FridayIndividualTest {
     }
 
     @Test
+    fun `only repeated independently verified capability knowledge is promoted to durable learning`() {
+        val directory = File.createTempFile("friday-capability-learning-", ".dir").apply { delete(); mkdirs() }
+        val individual = FridayIndividual(directory) { 10_000L }
+        val ledger = ai.friday.assistant.cognitive.capability.CapabilityEvidenceLedger(directory) { 10_000L }
+
+        val first = ai.friday.assistant.cognitive.capability.CapabilityEvidence(
+            capabilityId = "notes", operation = "save", outcome = ai.friday.assistant.cognitive.capability.EvidenceOutcome.SUCCEEDED,
+            observedAtMs = 1_000L, source = "capability-executor", verified = true, eventId = "event-1"
+        )
+        val second = first.copy(observedAtMs = 2_000L, eventId = "event-2")
+        ledger.record(first)
+        assertFalse(individual.recordVerifiedCapabilityLearning(ledger.knowledge().single()))
+        ledger.record(second)
+        val reusable = ledger.knowledge().single()
+        assertTrue(reusable.reusable)
+        assertTrue(individual.recordVerifiedCapabilityLearning(reusable))
+        val learning = individual.character.snapshot().single()
+        assertEquals(IndividualCharacterLedger.Kind.LEARNING, learning.kind)
+        assertTrue(learning.claim.contains("independent verification"))
+        assertEquals("capability-knowledge:notes:save:recovery-0", learning.sourceRef)
+
+        ledger.record(second.copy(
+            outcome = ai.friday.assistant.cognitive.capability.EvidenceOutcome.FAILED,
+            verified = false, observedAtMs = 3_000L, eventId = "event-3"
+        ))
+        assertFalse(individual.recordVerifiedCapabilityLearning(ledger.knowledge().single()))
+        assertEquals("a failure revokes the reusable-learning projection", 1, individual.character.snapshot().size)
+
+        ledger.record(second.copy(observedAtMs = 4_000L, eventId = "event-4"))
+        ledger.record(second.copy(observedAtMs = 5_000L, eventId = "event-5"))
+        val recovered = ledger.knowledge().single()
+        assertTrue(recovered.reusable)
+        assertTrue(individual.recordVerifiedCapabilityLearning(recovered))
+        assertEquals("recovery creates a new, separately attributable learning epoch", 2, individual.character.snapshot().size)
+        assertTrue(individual.character.snapshot().last().sourceRef.endsWith("recovery-3000"))
+        directory.deleteRecursively()
+    }
+
+    @Test
     fun `each newly created individual receives a distinct persistent identity`() {
         val firstDir = File.createTempFile("friday-one-", ".dir").apply { delete(); mkdirs() }
         val secondDir = File.createTempFile("friday-two-", ".dir").apply { delete(); mkdirs() }

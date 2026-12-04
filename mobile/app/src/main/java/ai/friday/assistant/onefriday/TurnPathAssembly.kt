@@ -434,6 +434,9 @@ class TurnPathAssembly private constructor(
                 capabilityEvidenceLedger = capabilityEvidenceLedger,
                 verifiedCapabilityOutcomeObserver = { evidence ->
                     individual.recordVerifiedCapabilityOutcome(evidence)
+                    capabilityEvidenceLedger.knowledge()
+                        .firstOrNull { it.capabilityId == evidence.capabilityId && it.operation == evidence.operation }
+                        ?.let(individual::recordVerifiedCapabilityLearning)
                     Unit
                 },
                 dialectDetector = dialectDetector,
