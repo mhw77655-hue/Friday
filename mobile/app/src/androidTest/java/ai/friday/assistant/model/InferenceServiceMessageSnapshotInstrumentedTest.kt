@@ -18,6 +18,7 @@ class InferenceServiceMessageSnapshotInstrumentedTest {
             data = Bundle().apply {
                 putLong(InferenceService.KEY_HANDLE_ID, 73L)
                 putString(InferenceService.KEY_PROMPT, "original prompt")
+                putString(InferenceService.KEY_UNAVAILABLE_REASON, "GGUF architecture is unsupported.")
             }
         }
 
@@ -32,6 +33,7 @@ class InferenceServiceMessageSnapshotInstrumentedTest {
         assertEquals(41, snapshot.requestId)
         assertEquals(73L, snapshot.data.getLong(InferenceService.KEY_HANDLE_ID))
         assertEquals("original prompt", snapshot.data.getString(InferenceService.KEY_PROMPT))
+        assertEquals("GGUF architecture is unsupported.", snapshot.data.getString(InferenceService.KEY_UNAVAILABLE_REASON))
         assertNotSame(original.data, snapshot.data)
     }
 }
