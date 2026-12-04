@@ -47,9 +47,9 @@ class CharacterReflectionGateTest {
         assertEquals(listOf(first.id, second.id), accepted.sourceEvidenceIds)
         assertTrue(ledger.snapshot().none { it.origin == IndividualCharacterLedger.Origin.REVIEWED_SELF_REFLECTION })
 
-        val rejectedReview = CharacterReflectionGate.ReviewDecision(
+        val rejectedReview = CharacterReflectionReviewDecision(
             approved = false,
-            authority = CharacterReflectionGate.ReviewAuthority.OWNER,
+            authority = CharacterReflectionReviewAuthority.OWNER,
             decisionRef = "owner-review-1"
         )
         assertNull(gate.applyReview(accepted, rejectedReview))
@@ -66,7 +66,7 @@ class CharacterReflectionGateTest {
         assertTrue(ledger.snapshot().none { it.origin == IndividualCharacterLedger.Origin.REVIEWED_SELF_REFLECTION })
 
         val trustedGate = CharacterReflectionGate(ledger, "friday-1") { decision ->
-            decision.authority == CharacterReflectionGate.ReviewAuthority.OWNER &&
+            decision.authority == CharacterReflectionReviewAuthority.OWNER &&
                 decision.decisionRef == "owner-review-2"
         }
         val trustedValidation = trustedGate.validate(candidate, nowMs = 20_000L)
