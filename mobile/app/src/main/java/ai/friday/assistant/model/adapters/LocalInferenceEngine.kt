@@ -114,6 +114,7 @@ class LocalInferenceEngine(private val context: Context) : ModelProvider {
         )
 
         external fun nativeCreate(config: NativeConfig): Long
+        external fun nativeLastLoadError(): String?
         external fun nativeGetState(handle: Long): Int
         external fun nativeGetHealth(handle: Long): NativeHealth
         external fun nativePrewarm(handle: Long): Boolean
@@ -253,7 +254,7 @@ class LocalInferenceEngine(private val context: Context) : ModelProvider {
                         LoadResult(
                             success = false,
                             modelId = request.modelId,
-                            error = "Failed to create native engine"
+                            error = nativeLastLoadError() ?: "llama.cpp failed to create the native model. Check the GGUF architecture and tensor support."
                         )
                     } else {
                         LoadResult(success = true, modelId = request.modelId)
