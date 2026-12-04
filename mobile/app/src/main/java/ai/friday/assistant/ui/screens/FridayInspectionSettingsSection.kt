@@ -99,7 +99,7 @@ internal fun FridayInspectionSettingsSection(context: Context) {
             Text("${liveInventory.records.size - 30} additional records are available in the structured inspection snapshot.", style = FridayType.Label)
         }
         Text(
-            "External inspection is OFF by default. Pairing alone does not start a connection. If you explicitly turn this on, Friday opens an encrypted outbound session for at most 15 minutes. During that session the authorised inspection service can request a small technical snapshot: app version, Android version, coarse subsystem readiness, and available RAM/storage. The session then closes automatically.",
+            "External inspection is OFF by default. Pairing alone does not start a connection. If you explicitly turn this on, Friday opens an encrypted outbound session with a short 15-minute lease. While Friday's relay runtime is active and this switch remains on, Friday renews that lease automatically. If Friday stops, renewals stop and the session expires within 15 minutes; after expiry, a fresh owner action is required. The authorised inspection service can request only the small technical snapshot described below.",
             style = FridayType.Label,
             color = FridayColors.TextPrimary
         )
@@ -152,7 +152,7 @@ internal fun FridayInspectionSettingsSection(context: Context) {
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text("Allow external inspection session", style = FridayType.Body)
-                Text("Default OFF · explicit opt-in · auto-expires after 15 minutes", style = FridayType.Label)
+                Text("Default OFF · explicit opt-in · renews only while Friday is active", style = FridayType.Label)
             }
             Switch(
                 checked = enabled,
