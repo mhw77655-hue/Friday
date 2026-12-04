@@ -344,3 +344,90 @@ class DiagnosticRunner(private val app: Application) {
         .put("warning_count", findings.count { it.severity == DiagnosticSeverity.WARNING })
         .put("findings", JSONArray().apply { findings.forEach { put(it.toJson()) } })
 }
+
+
+/**
+ * Evidence-driven selection of the next diagnostic experiments.
+ *
+ * Candidate probes are supplied by subsystem adapters with measured/declared
+ * information gain, execution cost, risk, preconditions and resource locks.
+ * The planner never invents a probe or executes it. It ranks safe, eligible
+ * experiments and groups only candidates whose declared resource locks do not
+ * overlap, allowing independent investigations to proceed concurrently.
+ */
+data class DiagnosticExperiment(
+    val id: String,
+    val domain: String,
+    val description: String,
+    val expectedInformationGain: Double,
+    val executionCost: Double,
+    val risk: Double,
+    val preconditionsMet: Boolean,
+    val ownerApprovalRequired: Boolean = false,
+    val resourceLocks: Set<String> = emptySet()
+) {
+    init {
+        require(id.matches(Regex("^[a-zA-Z0-9_.-]{1,96}$")))
+        require(domain.matches(Regex("^[a-zA-Z0-9_.-]{1,64}$")))
+        require(description.isNotBlank() && description.length <= 500)
+        require(expectedInformationGain in 0.0..1.0)
+        require(executionCost in 0.0..1.0)
+        require(risk in 0.0..1.0)
+        require(resourceLocks.size <= 16 && resourceLocks.all {
+            it.matches(Regex("^[a-zA-Z0-9_.-]{1,64}$"))
+        })
+    }
+
+    val utility: Double
+        get() = expectedInformationGain * (1.0 - executionCost) * (1.0 - risk)
+}
+
+data class DiagnosticExperimentPlan(
+    val ranked: List<DiagnosticExperiment>,
+    val automatic: List<DiagnosticExperiment>,
+    val ownerGated: List<DiagnosticExperiment>,
+    val parallelBatches: List<List<DiagnosticExperiment>>
+)
+
+object DiagnosticExperimentPlanner {
+    /**
+     * Rank by expected information per unit cost/risk. A stable ID tie-breaker
+     * makes plans reproducible. Unsafe or blocked candidates remain visible
+     * but are never placed in automatic execution batches.
+     */
+    fun plan(
+        candidates: List<DiagnosticExperiment>,
+        maxCandidates: Int = 32,
+        maxParallel: Int = 4,
+        maximumAutomaticRisk: Double = 0.25
+    ): DiagnosticExperimentPlan {
+        require(maxCandidates in 1..128)
+        require(maxParallel in 1..16)
+        require(maximumAutomaticRisk in 0.0..1.0)
+        val ranked = candidates.distinctBy { it.id }
+            .sortedWith(compareByDescending<DiagnosticExperiment> { it.utility }.thenBy { it.id })
+            .take(maxCandidates)
+        val automatic = ranked.filter {
+            it.preconditionsMet && !it.ownerApprovalRequired && it.risk <= maximumAutomaticRisk
+        }
+        val ownerGated = ranked.filter { it.ownerApprovalRequired || !it.preconditionsMet || it.risk > maximumAutomaticRisk }
+        val remaining = automatic.toMutableList()
+        val batches = mutableListOf<List<DiagnosticExperiment>>()
+        while (remaining.isNotEmpty()) {
+            val batch = mutableListOf<DiagnosticExperiment>()
+            val locks = mutableSetOf<String>()
+            val iterator = remaining.iterator()
+            while (iterator.hasNext() && batch.size < maxParallel) {
+                val candidate = iterator.next()
+                if (candidate.resourceLocks.none(locks::contains)) {
+                    batch += candidate
+                    locks += candidate.resourceLocks
+                    iterator.remove()
+                }
+            }
+            if (batch.isEmpty()) break
+            batches += batch
+        }
+        return DiagnosticExperimentPlan(ranked, automatic, ownerGated, batches)
+    }
+}
