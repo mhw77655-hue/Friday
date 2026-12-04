@@ -21,7 +21,9 @@ const validV2 = () => {
     bytes_processed: 1_200_000_000,
     expected_bytes: 1_200_000_000,
     active: false,
-    error_present: false
+    error_present: false,
+    error_code: null,
+    failure_phase: null
   };
   input.model_bootstrap_state = "MODEL_READY";
   input.voice_host_state = "BOUND";
@@ -84,9 +86,34 @@ test("accepts the strict v2 model and voice operational projection", () => {
   assert.equal(result.installed_gguf_count, 1);
   assert.equal(result.model_import.phase, "COMPLETE");
   assert.equal(result.model_import.model_id, "qwen3.5-2b");
+  assert.equal(result.model_import.error_code, null);
+  assert.equal(result.model_import.failure_phase, null);
   assert.equal(result.model_bootstrap_state, "MODEL_READY");
   assert.equal(result.voice_state, "READY");
   assert.equal(result.privacy.model_import_error_text_included, false);
+});
+
+test("accepts only closed model-import error codes and failure phases", () => {
+  const failed = validV2();
+  failed.model_import.phase = "FAILED";
+  failed.model_import.error_present = true;
+  failed.model_import.error_code = "INVALID_GGUF_HEADER";
+  failed.model_import.failure_phase = "VERIFYING";
+  const result = validateInspectionSnapshot(failed, now);
+  assert.equal(result.model_import.error_code, "INVALID_GGUF_HEADER");
+  assert.equal(result.model_import.failure_phase, "VERIFYING");
+
+  const rawError = validV2();
+  rawError.model_import.error_code = "GGUF failed: private path /data/user/0";
+  assert.throws(() => validateInspectionSnapshot(rawError, now), /model import state/);
+
+  const unknownPhase = validV2();
+  unknownPhase.model_import.failure_phase = "PRIVATE_FAILURE_TEXT";
+  assert.throws(() => validateInspectionSnapshot(unknownPhase, now), /model import state/);
+
+  const missingField = validV2();
+  delete missingField.model_import.error_code;
+  assert.throws(() => validateInspectionSnapshot(missingField, now), /model import state/);
 });
 
 test("rejects unsafe v2 model identifiers, inconsistent activity and unapproved nested fields", () => {

@@ -38,6 +38,13 @@ const MODEL_IMPORT_PHASES = new Set([
   "IDLE", "OPENING_SOURCE", "COPYING", "VERIFYING", "PROMOTING",
   "COMPLETE", "FAILED", "CANCELLED"
 ]);
+const MODEL_IMPORT_ERROR_CODES = new Set([
+  "SOURCE_ACCESS_DENIED", "SOURCE_OPEN_TIMEOUT", "SOURCE_READ_TIMEOUT",
+  "PINNED_DIGEST_NOT_CONFIGURED", "SHA256_MISMATCH", "INVALID_GGUF_HEADER",
+  "MODEL_FILE_TOO_SMALL", "INSUFFICIENT_PRIVATE_STORAGE", "SOURCE_OPEN_FAILED",
+  "MODEL_PROMOTION_FAILED", "MODEL_IO_FAILURE", "MODEL_IMPORT_FAILED",
+  "IMPORT_CANCELLED"
+]);
 const MODEL_BOOTSTRAP_STATES = new Set([
   "UNKNOWN", "ENGINE_INITIALIZATION_FAILED", "WAITING_FOR_ENGINE",
   "ENGINE_COMPOSITION_INCOMPLETE", "WAITING_FOR_HOST_REPORT",
@@ -139,14 +146,19 @@ export function validateInspectionSnapshot(input, now = Date.now()) {
       throw new TypeError("Inspection installed model count is invalid.");
     }
     const value = input.model_import;
-    const modelImportKeys = ["phase", "model_id", "bytes_processed", "expected_bytes", "active", "error_present"].sort();
+    const modelImportKeys = [
+      "phase", "model_id", "bytes_processed", "expected_bytes", "active",
+      "error_present", "error_code", "failure_phase"
+    ].sort();
     if (!value || typeof value !== "object" || Array.isArray(value) ||
         JSON.stringify(Object.keys(value).sort()) !== JSON.stringify(modelImportKeys) ||
         !MODEL_IMPORT_PHASES.has(value.phase) ||
         !(value.model_id === null || (typeof value.model_id === "string" && /^[a-z0-9._-]{1,64}$/.test(value.model_id))) ||
         !Number.isSafeInteger(value.bytes_processed) || value.bytes_processed < 0 ||
         !(value.expected_bytes === null || (Number.isSafeInteger(value.expected_bytes) && value.expected_bytes > 0)) ||
-        typeof value.active !== "boolean" || typeof value.error_present !== "boolean") {
+        typeof value.active !== "boolean" || typeof value.error_present !== "boolean" ||
+        !(value.error_code === null || MODEL_IMPORT_ERROR_CODES.has(value.error_code)) ||
+        !(value.failure_phase === null || MODEL_IMPORT_PHASES.has(value.failure_phase))) {
       throw new TypeError("Inspection model import state is invalid.");
     }
     const activePhases = new Set(["OPENING_SOURCE", "COPYING", "VERIFYING", "PROMOTING"]);
