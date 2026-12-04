@@ -150,6 +150,7 @@ class TurnPathAssembly private constructor(
         "selfModel" to selfModel.javaClass.name,
         "personaTuner" to personaTuner.javaClass.name,
         "identityContext" to identityContext.javaClass.name,
+        "characterLedger" to (identityContext.characterLedger?.javaClass?.name ?: "absent"),
         "humanCognitiveEmotionalArchitecture" to identityContext.humanCognition.javaClass.name,
         "personRelationshipModel" to personRelationshipModel.javaClass.name,
         "confidentialityFirewall" to confidentialityFirewall.javaClass.name,
