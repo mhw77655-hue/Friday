@@ -569,7 +569,7 @@ private fun OfflineModelLibrary(modelManager: ModelManager) {
                             }
                             importedLoadMessages = importedLoadMessages + (
                                 model.id to result.fold(
-                                    { if (modelManager.isHandleAvailable(it)) "LOADED — selected for the next reasoning turn" else "LOAD FAILED — runtime did not become available" },
+                                    { if (modelManager.isHandleAvailable(it)) "LOADED — selected for the next reasoning turn" else "LOAD FAILED — ${modelManager.unavailableReason(it) ?: "runtime did not become available"}" },
                                     { "LOAD FAILED — ${it.message ?: it.javaClass.simpleName}" }
                                 )
                             )
