@@ -92,6 +92,41 @@ class IndividualCharacterLedgerTest {
     }
 
     @Test
+    fun `retrieval surfaces older relevant evidence and preserves recent contradictory observations`() {
+        val directory = File.createTempFile("friday-character-retrieval-", ".dir").apply { delete(); mkdirs() }
+        val ledger = IndividualCharacterLedger(File(directory, "character.bin"), "individual-retrieval") {
+            90L * 24L * 60L * 60L * 1000L
+        }
+
+        ledger.record(
+            IndividualCharacterLedger.Kind.INTEREST, "systems-design",
+            "Repeatedly explored distributed systems architecture and fault tolerance",
+            IndividualCharacterLedger.Origin.VERIFIED_OUTCOME, 0.9, "old:systems"
+        )
+        ledger.record(
+            IndividualCharacterLedger.Kind.DISPOSITION, "risk",
+            "Selected a cautious approach after a failed experiment",
+            IndividualCharacterLedger.Origin.VERIFIED_ACTION, 0.7, "old:risk"
+        )
+        ledger.record(
+            IndividualCharacterLedger.Kind.EXPERIENCE, "recent-session",
+            "Completed a recent unrelated visual layout task",
+            IndividualCharacterLedger.Origin.VERIFIED_OUTCOME, 0.8, "recent:visual"
+        )
+        ledger.record(
+            IndividualCharacterLedger.Kind.DISPOSITION, "risk",
+            "Later selected an exploratory bounded experiment",
+            IndividualCharacterLedger.Origin.VERIFIED_ACTION, 0.75, "new:risk"
+        )
+
+        val results = ledger.retrieve("distributed systems architecture", limit = 3, recentReserve = 1)
+        assertEquals("old:systems", results.first().sourceRef)
+        assertTrue(results.any { it.sourceRef == "new:risk" })
+        assertTrue(results.any { it.sourceRef == "recent:visual" })
+        directory.deleteRecursively()
+    }
+
+    @Test
     fun `unattributed claims and invalid confidence are rejected`() {
         val directory = File.createTempFile("friday-character-invalid-", ".dir").apply { delete(); mkdirs() }
         val ledger = IndividualCharacterLedger(File(directory, "character.bin"), "individual-c") { 400L }
