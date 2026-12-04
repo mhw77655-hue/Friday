@@ -2762,3 +2762,35 @@ Continue the existing integrated programme, but audit and prioritize actual prod
 - reserve real time for voice and the explicitly non-human visual embodiment to be integrated with the same individual.
 
 Do not spend the remaining schedule polishing machine-side infrastructure while the human-side capacities remain placeholders. Do not create a parallel roadmap. This section is the owner's clarification of the one canonical end-of-year plan.
+
+
+### 30.49 Owner-directed delivery strategy — one complete application update plus one finished roadmap milestone — 2026-12-04
+
+The owner wants the next user-facing delivery to be a substantial, integrated Friday application update that fixes the known problems already identified and completes one whole roadmap milestone. This supersedes the habit of shipping narrow infrastructure-only releases as if they were the requested product upgrade.
+
+**Delivery shape**
+- Develop in small, reviewable commits and parallel workstreams; integrate into one release candidate and ship one signed application update.
+- Preserve all four pillars and the single-release gate in Section 30.15. Do not silently defer model repair, the universal adaptive fabric, the Live Truth Engine, or evidence-led repair to a later release while calling this update complete.
+- The whole roadmap milestone selected for this delivery is **Phase 1 — prove the installed Friday seed on the actual phone** (Section 8). Its exit gate must be met on the owner's handset, not inferred from emulator success.
+- No new public release is cut merely to report another isolated repair. A narrowly scoped emergency security/stability release is the only exception and must not be described as the integrated milestone delivery.
+
+**Known-problem closure included in the same update**
+1. Imported GGUF lifecycle: honest copy/hash/promotion/failure/cancellation states, no indefinite spinner, correct selected-model persistence, runtime architecture/template compatibility, actual worker load, first token, multi-turn, offline operation and restart recovery.
+2. Live inspection: durable owner-controlled local inspection, correct session renewal/reconnection behaviour, capability provenance and correlated workflow/postcondition traces; remote inspection remains optional.
+3. Production-path integrity: remove or repair known disconnected, stale, mock-only or misleading paths when runtime evidence proves them; preserve the existing protected Friday identity, user data and signing lineage.
+4. Adaptive execution: connect resource-aware working-set admission, storage-backed streaming/culling, predictive prefetch, KV/context policy and supported architecture adapters to actual execution. Measure improvements against a baseline; unsupported model/runtime combinations must fail safely.
+5. Voice and local continuity required by Phase 1: prove a complete local interaction route, including the first complete voice path, and test the specified lifecycle, Shizuku, update and recovery cases on the actual device.
+
+**Release acceptance — all conditions are mandatory**
+- The same signed release candidate contains all four Section 30.15 pillars and passes their integrated release gate.
+- The Phase 1 device exit gate passes for the exact release commit: installed package/signature/version, offline local interaction, tested Shizuku operations, process/reboot/update/recovery outcomes and first complete voice route. Owner-only actions are explicitly identified; no Android recovery guarantee is invented.
+- Model acceptance proves import → private vault → integrity → admission → worker launch → load → first token → multi-turn → airplane/offline operation → interruption/restart on the physical handset.
+- Universal adaptive mechanisms have reproducible baseline comparisons across at least two materially different supported workload/model classes. Unsupported capabilities are disclosed and fail closed.
+- Live Truth Engine and diagnostics correctly distinguish implemented, wired, executing, verified, fallback/mock, disconnected and unknown states; representative critical workflows carry correlated evidence to independently checked postconditions.
+- Regression, JVM, Android instrumentation, source/contract audits, release signing and metadata checks pass on the exact release commit. Physical-device evidence is recorded separately from CI/emulator evidence.
+- The APK-bundled plan remains byte-identical to this canonical plan. Preserve signing identity, user data and rollback path.
+
+**Execution rule**
+First integrate the now-merged imported-model activation/offline-routing repair into the new mainline validation baseline. Then execute the four Section 30.15 pillars and Phase 1 acceptance in parallel where dependencies permit. Do not spend another cycle rewriting the roadmap; implement, measure, repair and attach evidence. Mark each acceptance item PASS, FAIL or UNKNOWN against the exact build. The integrated update is not complete until every mandatory condition above is satisfied.
+
+**Current checkpoint:** PR #308 was merged on 2026-12-04 as `b24af5fa0764e8ddff6e2b3ed577c41886a71cb4`. Its exact PR-head CI run `47246502424` passed all six JVM shards, Android build, source audit and disposable-device instrumentation. Mainline validation for the merge commit has started; this evidence does not yet prove physical-handset model execution or Phase 1 completion.
