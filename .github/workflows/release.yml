@@ -11,6 +11,11 @@ on:
         required: false
         type: boolean
         default: false
+      publish_release:
+        description: Publish to GitHub Releases. Keep false to build a production-signed candidate for physical-device acceptance first.
+        required: false
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -33,6 +38,7 @@ jobs:
       REPOSITORY: ${{ github.repository }}
       TARGET_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
       FORCE_RELEASE: ${{ github.event.inputs.force_release || 'false' }}
+      PUBLISH_RELEASE: ${{ github.event.inputs.publish_release || 'false' }}
     steps:
       - name: Check all permanent signing secrets
         id: signing
@@ -318,8 +324,19 @@ jobs:
             echo "The APK will not be published as the current update. A fresh main build and signed release are required."
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Explain verified signed candidate withheld from publication
+        if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true' && steps.final_freshness.outputs.current == 'true' && env.PUBLISH_RELEASE != 'true'
+        run: |
+          {
+            echo "## Production-signed Friday candidate built — not published"
+            echo
+            echo "The signed APK, pinned certificate verification, commit metadata and SHA-256 checksum are preserved as a workflow artifact."
+            echo "Install this candidate on the owner's physical handset and complete the Phase 1 acceptance gate before publishing."
+            echo "To publish after acceptance, rerun this owner-approved workflow with publish_release=true."
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Select release publisher credential
-        if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true' && steps.final_freshness.outputs.current == 'true'
+        if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true' && env.PUBLISH_RELEASE == 'true' && steps.final_freshness.outputs.current == 'true'
         env:
           DEDICATED_RELEASE_TOKEN: ${{ secrets.FRIDAY_RELEASE_PUBLISH_TOKEN }}
         run: |
@@ -345,7 +362,7 @@ jobs:
 
       - name: Publish the signed release
         id: publish
-        if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true' && steps.final_freshness.outputs.current == 'true'
+        if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true' && steps.final_freshness.outputs.current == 'true' && env.PUBLISH_RELEASE == 'true'
         env:
           GH_TOKEN: ${{ secrets.FRIDAY_RELEASE_PUBLISH_TOKEN || github.token }}
         run: |
@@ -378,7 +395,7 @@ jobs:
         run: echo "No release published because this CI result is not for the current main revision." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Explain release publication permission failure
-        if: failure() && steps.publish.outcome == 'failure'
+        if: env.PUBLISH_RELEASE == 'true' && failure() && steps.publish.outcome == 'failure'
         run: |
           {
             echo "## Release publication failed after APK build/signing"
