@@ -38,6 +38,8 @@ class IndividualCharacterLedger(
 
     private val lockFile = File(file.parentFile ?: File("."), file.name + ".lock")
     private val processLock = lockFor(file)
+    private var cachedLength: Long = -1L
+    private var cachedEvidence: List<Evidence> = emptyList()
 
     init {
         require(individualId.isNotBlank()) { "A character ledger must belong to a stable individual" }
@@ -54,16 +56,17 @@ class IndividualCharacterLedger(
         confidence: Double,
         sourceRef: String
     ): Evidence {
-        val safeKey = key.trim().take(MAX_FIELD)
+        val safeKey = key.trim().replace(Regex("\\s+"), " ").take(MAX_FIELD)
         val safeClaim = claim.trim().replace(Regex("\\s+"), " ").take(MAX_FIELD)
-        val safeSource = sourceRef.trim().take(MAX_FIELD)
+        val safeSource = sourceRef.trim().replace(Regex("\\s+"), " ").take(MAX_FIELD)
         require(safeKey.isNotBlank()) { "Character evidence needs a stable key" }
         require(safeClaim.isNotBlank()) { "Character evidence needs a grounded claim" }
         require(safeSource.isNotBlank()) { "Character evidence needs a traceable source reference" }
         require(confidence.isFinite() && confidence in 0.0..1.0) { "Confidence must be finite and within [0, 1]" }
 
         return withFileLock {
-            val existing = readAll()
+            refreshCacheIfChanged()
+            val existing = cachedEvidence
             require(existing.size < MAX_RECORDS) { "Character evidence ledger reached its bounded capacity" }
             val evidence = Evidence(
                 id = (existing.lastOrNull()?.id ?: 0L) + 1L,
@@ -77,6 +80,8 @@ class IndividualCharacterLedger(
                 sourceRef = safeSource
             )
             append(evidence)
+            cachedEvidence = existing + evidence
+            cachedLength = file.length()
             evidence
         }
     }
@@ -84,7 +89,16 @@ class IndividualCharacterLedger(
     /** Current evidence, preserving contradictions and provenance instead of flattening them into traits. */
     @Synchronized
     fun snapshot(limit: Int = 64): List<Evidence> = withFileLock {
-        readAll().takeLast(limit.coerceIn(0, MAX_RECORDS))
+        refreshCacheIfChanged()
+        cachedEvidence.takeLast(limit.coerceIn(0, MAX_RECORDS))
+    }
+
+    private fun refreshCacheIfChanged() {
+        val length = if (file.exists()) file.length() else 0L
+        if (length != cachedLength) {
+            cachedEvidence = readAll()
+            cachedLength = length
+        }
     }
 
     private fun <T> withFileLock(block: () -> T): T = synchronized(processLock) {
