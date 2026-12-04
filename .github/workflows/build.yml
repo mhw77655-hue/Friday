@@ -2,8 +2,7 @@ name: build
 
 on:
   push:
-    # Validate feature-branch heads directly as well as main. PR validation remains enabled.
-    branches: [ main, '**' ]
+    branches: [ main ]
     paths:
       - .github/workflows/**
       - mobile/app/**
