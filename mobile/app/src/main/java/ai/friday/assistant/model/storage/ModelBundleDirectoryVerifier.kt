@@ -5,11 +5,8 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.FileInputStream
-import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.LinkOption
-import java.nio.file.attribute.BasicFileAttributes
 import java.security.MessageDigest
 
 data class VerifiedModelBundleDirectory(
@@ -83,7 +80,7 @@ object ModelBundleDirectoryVerifier {
                 "Bundle file size does not match its trusted manifest: $relative"
             }
             val digest = MessageDigest.getInstance("SHA-256")
-            FileInputStream(file).buffered().use { input ->
+            Files.newInputStream(file.toPath(), LinkOption.NOFOLLOW_LINKS).buffered().use { input ->
                 val buffer = ByteArray(1024 * 1024)
                 while (true) {
                     currentCoroutineContext().ensureActive()
