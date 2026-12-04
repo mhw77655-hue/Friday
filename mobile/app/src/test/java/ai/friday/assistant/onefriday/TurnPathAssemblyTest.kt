@@ -603,7 +603,7 @@ internal fun compositionDir(prefix: String): File =
 
         var generatedPrompt: String? = null
         val result = assembly.engine.process(
-            userText = "Who are you?",
+            userText = "Let's discuss a difficult design problem.",
             modelCall = { prompt -> generatedPrompt = prompt; "I can describe myself from grounded evidence." }
         )
 
