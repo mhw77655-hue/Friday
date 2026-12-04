@@ -2,6 +2,18 @@ package ai.friday.assistant.cognitive.seed
 
 import java.security.MessageDigest
 
+enum class CharacterReflectionReviewAuthority {
+    OWNER,
+    INDEPENDENT_REVIEWER
+}
+
+data class CharacterReflectionReviewDecision(
+    val approved: Boolean,
+    val authority: CharacterReflectionReviewAuthority,
+    /** Stable audit reference for the owner/reviewer decision. */
+    val decisionRef: String
+)
+
 /**
  * Evidence gate between a model-generated reflection proposal and Friday's
  * durable character ledger.
@@ -14,7 +26,7 @@ class CharacterReflectionGate(
     private val ledger: IndividualCharacterLedger,
     private val individualId: String,
     /** Trusted host callback; the model proposal itself must never authorize a write. */
-    private val authorizeReview: (ReviewDecision) -> Boolean = { false }
+    private val authorizeReview: (CharacterReflectionReviewDecision) -> Boolean = { false }
 ) {
     data class SourceQuote(
         val sourceRef: String,
@@ -34,18 +46,6 @@ class CharacterReflectionGate(
         val candidate: Candidate,
         val sourceEvidenceIds: List<Long>,
         val validatedAtMs: Long
-    )
-
-    enum class ReviewAuthority {
-        OWNER,
-        INDEPENDENT_REVIEWER
-    }
-
-    data class ReviewDecision(
-        val approved: Boolean,
-        val authority: ReviewAuthority,
-        /** Stable audit reference for the owner/reviewer decision. */
-        val decisionRef: String
     )
 
     sealed interface Validation {
@@ -126,7 +126,7 @@ class CharacterReflectionGate(
      */
     fun applyReview(
         validated: ValidatedCandidate,
-        decision: ReviewDecision
+        decision: CharacterReflectionReviewDecision
     ): IndividualCharacterLedger.Evidence? {
         if (!decision.approved) return null
         require(authorizeReview(decision)) {
