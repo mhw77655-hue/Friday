@@ -67,6 +67,13 @@ class IndividualCharacterLedger(
         return withFileLock {
             refreshCacheIfChanged()
             val existing = cachedEvidence
+            existing.firstOrNull { it.sourceRef == safeSource }?.let { prior ->
+                require(
+                    prior.kind == kind && prior.key == safeKey && prior.claim == safeClaim &&
+                        prior.origin == origin && prior.confidence == confidence
+                ) { "A character evidence source reference cannot be reused for a different claim" }
+                return@withFileLock prior
+            }
             require(existing.size < MAX_RECORDS) { "Character evidence ledger reached its bounded capacity" }
             val evidence = Evidence(
                 id = (existing.lastOrNull()?.id ?: 0L) + 1L,
