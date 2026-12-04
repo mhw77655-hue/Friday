@@ -405,8 +405,43 @@ class ModelManager(
         role: OrganRole,
         task: String,
         modelId: String? = null,
-        providerType: ModelProviderType? = null
-    ): ModelHandle = wake(role, task, modelId, providerType).handle
+        providerType: ModelProviderType? = null,
+        modelPath: String? = null
+    ): ModelHandle = wake(role, task, modelId, providerType, modelPath).handle
+
+    /**
+     * Load a user-imported model by its private-vault path through the same
+     * resource admission and isolated backend as built-in tiers. A unique
+     * logical ID replaces any previous model cached in the requested tier.
+     */
+    suspend fun loadImportedModel(
+        importedId: String,
+        privateModelPath: String,
+        role: OrganRole = OrganRole.REASONING
+    ): ModelHandle {
+        require(importedId.isNotBlank()) { "Imported model ID is required." }
+        val appContext = context ?: throw IllegalStateException("Android model storage is unavailable.")
+        val file = java.io.File(privateModelPath).canonicalFile
+        val privateRoot = java.io.File(appContext.filesDir, "models/imported").canonicalFile
+        require(file.isFile && file.canRead() && file.path.startsWith(privateRoot.path + java.io.File.separator)) {
+            "The selected model must be a readable file inside Friday's imported-model vault."
+        }
+        val handle = wake(
+            role = role,
+            task = "loadImportedModel",
+            modelId = "imported:$importedId",
+            modelPath = file.absolutePath
+        ).handle
+        if (modelBackend.isAvailable(handle)) {
+            noteTurnServe(handle)
+            appContext.getSharedPreferences("friday_model_selection", Context.MODE_PRIVATE)
+                ?.edit()
+                ?.putString("model_id_${role.tier.name}", "imported:$importedId")
+                ?.putString("model_path_${role.tier.name}", file.absolutePath)
+                ?.apply()
+        }
+        return handle
+    }
 
     /**
      * Wake an organ and report which tier actually served it. The decision
@@ -422,12 +457,34 @@ class ModelManager(
         role: OrganRole,
         task: String,
         modelId: String? = null,
-        providerType: ModelProviderType? = null
+        providerType: ModelProviderType? = null,
+        modelPath: String? = null
     ): WakeResult {
         var tier = role.tier
         while (true) {
             val cached = synchronized(lifecycleLock) { cachedByTier[tier] }
-            if (cached != null && modelBackend.isLoaded(cached) && modelBackend.isAvailable(cached)) {
+            val savedSelection = context?.getSharedPreferences("friday_model_selection", Context.MODE_PRIVATE)?.let { prefs ->
+                val savedId = prefs.getString("model_id_${tier.name}", null)
+                val savedPath = prefs.getString("model_path_${tier.name}", null)
+                if (savedId != null && savedPath != null) savedId to savedPath else null
+            }
+            val builtInDefaultId = defaultModelId(tier)
+            val useSavedSelection = savedSelection != null &&
+                (modelId == null || modelId == builtInDefaultId || modelId == "friday-reasoning:latest")
+            val requestedModelId = if (useSavedSelection) savedSelection!!.first else modelId ?: builtInDefaultId
+            val requestedModelPath = modelPath ?: if (useSavedSelection) savedSelection!!.second else null
+            if (cached != null && cached.modelId != requestedModelId) {
+                val replaced = synchronized(lifecycleLock) {
+                    if (cachedByTier[tier] == cached) {
+                        cachedByTier.remove(tier)
+                        lastUsedMs.remove(tier)
+                        cached
+                    } else null
+                }
+                if (replaced != null) modelBackend.unloadModel(replaced)
+            }
+            if (cached != null && cached.modelId == requestedModelId &&
+                modelBackend.isLoaded(cached) && modelBackend.isAvailable(cached)) {
                 synchronized(lifecycleLock) {
                     if (cachedByTier[tier] == cached) lastUsedMs[tier] = clock()
                 }
@@ -446,14 +503,14 @@ class ModelManager(
                 }
             }
             if (tier == ModelTier.RESIDENT) {
-                val handle = loadOnce(tier, modelId = modelId ?: defaultModelId(tier), providerType = providerType)
+                val handle = loadOnce(tier, modelId = requestedModelId, providerType = providerType, modelPath = requestedModelPath)
                 return WakeResult(handle = handle, requestedTier = role.tier, servedTier = tier)
             }
             when (val decision = resourceGovernor.admit(
                 OrganWakeRequest(organRole = role.name, tier = tier, essential = true)
             )) {
                 AdmissionDecision.ALLOW -> {
-                    val handle = loadOnce(tier, modelId = modelId ?: defaultModelId(tier), providerType = providerType)
+                    val handle = loadOnce(tier, modelId = requestedModelId, providerType = providerType, modelPath = requestedModelPath)
                     return WakeResult(handle = handle, requestedTier = role.tier, servedTier = tier)
                 }
                 AdmissionDecision.DENY ->
@@ -481,6 +538,10 @@ class ModelManager(
         val handle = synchronized(lifecycleLock) { cachedByTier[tier] } ?: return false
         return modelBackend.isLoaded(handle) && modelBackend.isAvailable(handle)
     }
+
+    /** Check the exact imported handle, including when admission served a lower tier. */
+    fun isHandleAvailable(handle: ModelHandle): Boolean =
+        modelBackend.isLoaded(handle) && modelBackend.isAvailable(handle)
 
     /**
      * Release an organ: stamp [role]'s tier as last-used *now*, starting its
@@ -597,7 +658,8 @@ class ModelManager(
     private suspend fun loadOnce(
         tier: ModelTier,
         modelId: String,
-        providerType: ModelProviderType?
+        providerType: ModelProviderType?,
+        modelPath: String? = null
     ): ModelHandle {
         // ADAPTER-MANIFEST: an adapter whose training sources include a forgotten
         // memory must not enter memory at all. The check sits BEFORE any load
@@ -619,6 +681,7 @@ class ModelManager(
                     modelBackend.loadModel(
                         ModelBackendConfig(
                             modelId = modelId,
+                            modelPath = modelPath,
                             providerType = providerType ?: _activeProvider.value.providerType
                         )
                     )

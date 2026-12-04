@@ -2652,3 +2652,50 @@ The model import PR also corrects the source-open path by using the Android impo
 **Remaining transport discrepancy:** the Friday bridge health endpoint reports `tunnel_transport_status=connected`, while the separate hosted Live Inspection status still reports `connected=false`. The direct snapshot endpoint currently rejects the phone snapshot as `Friday v2 model-import snapshot has an invalid shape`. A new read-only `diagnostics.failures` proposal was attempted against the updated source revision but was rejected because the engineering-command queue is still full. Do not describe the phone diagnostic as retrieved.
 
 **Next actions:** repair the v2 snapshot schema/validator mismatch; provide a read-only diagnostics path that does not consume the saturated approval queue; inspect the active inbox before deciding whether capacity is occupied by genuinely pending owner approvals or stale records; then obtain the classified import failure. Continue the general GGUF parser/catalogue work (the current two-asset pinned catalog is still not a general importer), and complete genuine on-device import, native AArch64 worker load, offline token generation and restart rediscovery. The owner reports Friday self-updated; the bridge's exact source revision corroborates that report. Do not ask the owner to repeat permissions checks absent a concrete permission-denial code.
+
+
+### 30.47 Universal GGUF acquisition — first model-neutral implementation slice — 2026-12-04
+
+PR #307 (fix/universal-gguf-import) adds a new local-only model acquisition path that is independent of the two pinned Qwen catalog entries:
+
+- GgufInspector reads GGUF v2/v3 headers in little- or big-endian form, bounded metadata values/arrays, general.architecture, optional general.name, alignment, tensor names/dimensions/types and tensor data offsets without loading weight payloads into RAM.
+- The inspector rejects truncated/magic-only files, invalid architecture metadata, unreasonable counts, malformed descriptors, invalid alignment and offsets outside the tensor data section.
+- UniversalGgufImporter copies a user-selected local document into files/models/imported, validates the structure, computes a local SHA-256, atomically promotes the file and persists a model-neutral registry entry. No upstream/pinned digest is required for arbitrary local files.
+- Model Manager exposes an explicit “Import any GGUF model” action and lists imported architecture/tensor metadata. Import success is kept separate from runtime compatibility.
+
+**Critical truth boundary:** this is an acquisition/parser/registry slice, not a complete arbitrary-architecture inference runtime. The production NanoAwareAarch64AsmBackend and packaged llm.asm worker still select a narrow Qwen3/Qwen3.5 architecture lineage; the new imported registry is not yet connected to model loading. An imported model must not be displayed as executable until an actual architecture adapter, tokenizer/chat-template path and quantization kernels are registered and independently validated.
+
+**Next model-pipeline actions:**
+1. Run exact-head Android/JVM/source-audit CI for PR #307 and repair all compile/test failures.
+2. Add instrumented tests using a real content-provider URI, including source-open cancellation, copy cancellation, disk-full, malformed metadata/tensor directory, process interruption and registry recovery.
+3. Introduce a runtime-adapter capability registry describing supported architecture, tensor layouts/types, tokenizer, chat template, context/KV policy and hardware requirements. Derive compatibility from the selected model's parsed metadata, not model-name aliases.
+4. Connect imported-model IDs to the model manager and private-path resolver; verify the stored digest before native loading; reject unsupported adapters with an explicit compatibility result, never a fake successful load.
+5. Generalize the worker/adapter boundary beyond the current Qwen lineage only when real kernels and tests exist. Preserve the selected llm.asm lineage and offline human-core boundary; do not silently substitute a cloud runtime or another inference engine.
+6. Prove import → registry → adapter selection → native load → first token → multi-turn offline conversation → process restart on the physical handset.
+
+PR #307 is open and ready for review. CI results and physical-device acceptance have not yet been observed for this head. This section records implemented source changes and their explicit limitations; it does not mark the model problem solved.
+
+
+### 30.48 Imported GGUF connected to isolated native llama.cpp — implementation slice — 2026-12-04
+
+Follow-up commits on PR #307 move the actual production `InferenceService` away from the Qwen-lineage `NanoAwareAarch64AsmBackend` and onto Friday's existing `InAppLlamaModelBackend` / `LocalInferenceEngine` JNI path. This native path calls `llama_model_load_from_file` and does not select architectures by the old two-entry catalog; the bundled llama.cpp build remains the authority for which GGUF architectures and tensor types it can execute.
+
+- `ModelManager.request/wake/loadOnce` now carries an optional model path through the existing tier admission and process-isolated backend contract.
+- Model Manager adds a user action to load an imported model for the reasoning tier. The chosen model ID and private-vault path are persisted as that tier's selection, so normal reasoning wakes continue using it instead of silently reverting to the built-in alias.
+- Before native loading, Friday verifies the imported registry ID, exact filename, byte count and recomputed SHA-256. The path must remain inside `files/models/imported`.
+- The isolated `InferenceService` now constructs `InAppLlamaModelBackend`, keeping native model memory in the isolated process and retaining Nano admission/re-admission.
+- Native model creation now surfaces the actual GGUF load failure through JNI instead of returning only the opaque `Failed to create native engine` message. The Kotlin loader waits for context prewarm to finish (up to 60 seconds) before reporting success; failed prewarm destroys the partial native handle.
+- The general offline-unavailable message no longer instructs users to import only Qwen models.
+
+**Truth boundary / remaining risks:** llama.cpp only executes architectures and quantization types compiled into this specific native build. Import acceptance remains broader than execution support, by design. The current Kotlin prompt builder still emits generic role-labelled text rather than applying each model's GGUF `tokenizer.chat_template`; this must be fixed before claiming correct instruction/chat behavior across different model families. Also required: verify exact-head Android/JVM CI for these follow-up commits, instrumented content-provider import and digest-tamper tests, real device native load/first-token/multi-turn/restart tests, and memory/thermal profiling on the target handset. The previously passing PR workflow validated an earlier head; it does NOT validate this follow-up head.
+
+**Next:** add model-specific chat-template application using the GGUF metadata and the bundled llama.cpp chat-template API; expose the compiled runtime's actual architecture/quantization capabilities and present unsupported combinations clearly; add tests for imported-model path persistence, digest rejection, replacement of the prior tier handle, native load diagnostics and prewarm failure.
+
+
+### Correction to 30.48 — production runtime authority — 2026-12-04
+
+The earlier 30.48 wording incorrectly stated that InferenceService had switched to llama.cpp JNI. That switch was caught during source review and reverted before being treated as a deliverable: CMake explicitly excludes the legacy llama.cpp JNI sources from production packaging. Friday's production inference service remains on the packaged `NanoAwareAarch64AsmBackend` / `llm.asm` AArch64 worker. The legacy JNI implementation is not a runtime dependency and is not used for this repair.
+
+The actual follow-up implementation now connects registered imported GGUF files to the packaged worker without requiring a catalog model ID or upstream pinned digest. The isolated backend rechecks registry ID, private-vault path and SHA-256, parses architecture, and consults `Aarch64GgufRuntimeCapabilities`. The pinned worker currently declares GGUF architecture support for `qwen3` and `qwen35`; other architectures are retained in the imported library but receive an explicit unsupported-runtime message. Tensor layout/quantization compatibility is still decided by the worker at actual load time. A user-selected compatible import can be loaded into the reasoning tier and persisted as that tier's selection.
+
+This is model-name-neutral within the worker's implemented architectures, not universal architecture support. Extending the worker to Llama, Mistral, Gemma, Phi or other architectures requires actual architecture graphs, tokenizer/template handling and kernels—not a relaxed file picker. Exact-head CI and physical-device tests remain pending for this latest implementation.

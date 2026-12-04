@@ -6,6 +6,9 @@ import ai.friday.assistant.model.ModelBackendConfig
 import ai.friday.assistant.model.ModelHandle
 import ai.friday.assistant.model.storage.OfflineModelLibrary
 import ai.friday.assistant.model.storage.OfflineModelCatalog
+import ai.friday.assistant.model.storage.GgufInspector
+import ai.friday.assistant.model.storage.Aarch64GgufRuntimeCapabilities
+import ai.friday.assistant.model.storage.UniversalGgufImporter
 import ai.friday.assistant.symbiosis.ModelAdmission
 import ai.friday.assistant.symbiosis.NanoSymbioticController
 import ai.friday.assistant.symbiosis.SymbioticMode
@@ -16,9 +19,11 @@ import java.util.concurrent.atomic.AtomicLong
 /**
  * Friday-owned offline model policy around the llm.asm AArch64 worker.
  *
- * It preserves the app-private model vault, the resident/reasoning aliases,
- * and Nano admission/re-admission. Only Qwen3/Qwen3.5 GGUF or .asmbin files
- * supported by the selected assembly engine can actually load.
+ * It preserves the app-private model vault and Nano admission/re-admission.
+ * Built-in Qwen profiles remain optional presets. User-imported GGUF files
+ * are resolved by registry ID and admitted by parsed architecture, not by
+ * model filename or a pinned upstream checksum. The packaged worker currently
+ * executes the qwen3 and qwen35 GGUF architectures only.
  */
 class NanoAwareAarch64AsmBackend(
     context: Context,
@@ -74,9 +79,48 @@ class NanoAwareAarch64AsmBackend(
         var selectedFile: File? = null
         var selectedId = config.modelId
         var admission: ModelAdmission? = null
-        var lastReason = "No compatible, digest-verified Qwen3/Qwen3.5 model is imported."
+        var lastReason = "No compatible local GGUF model is selected."
+        val importedRequest = config.modelId.startsWith("imported:") && !config.modelPath.isNullOrBlank()
 
-        for (candidateId in candidateIds) {
+        if (importedRequest) {
+            val importedId = config.modelId.removePrefix("imported:")
+            val file = runCatching { File(config.modelPath!!).canonicalFile }.getOrNull()
+            val importedRoot = File(appContext.filesDir, "models/imported").canonicalFile
+            if (file == null || !file.path.startsWith(importedRoot.path + File.separator)) {
+                lastReason = "Imported model path is outside Friday's private GGUF vault."
+            } else {
+                val registered = try {
+                    UniversalGgufImporter(appContext).verifyRegistered(importedId, file)
+                } catch (error: Exception) {
+                    null
+                }
+                if (registered == null) {
+                    lastReason = "Imported model registry or SHA-256 verification failed."
+                } else {
+                    val inspection = try {
+                        GgufInspector.inspect(file)
+                    } catch (error: Exception) {
+                        lastReason = error.message ?: "Imported GGUF structure is invalid."
+                        null
+                    }
+                    if (inspection != null) {
+                        val incompatibility = Aarch64GgufRuntimeCapabilities.rejectionReason(inspection)
+                        if (incompatibility != null) {
+                            lastReason = incompatibility
+                        } else {
+                            val gate = controller.admitModel(file.length(), requestedContext)
+                            if (gate.allowed) {
+                                selectedFile = file
+                                selectedId = config.modelId
+                                admission = gate
+                            } else {
+                                lastReason = gate.reason
+                            }
+                        }
+                    }
+                }
+            }
+        } else for (candidateId in candidateIds) {
             val asset = OfflineModelCatalog.all.firstOrNull { it.id == candidateId } ?: continue
             val canonicalFile = modelLibrary.installedFile(asset)
             val configuredFile = config.modelPath?.let(::File)
@@ -96,9 +140,9 @@ class NanoAwareAarch64AsmBackend(
 
         if (selectedFile == null || admission == null) {
             unavailable[handle] =
-                "No supported offline Qwen3/Qwen3.5 model fits the phone's current Nano budget. $lastReason " +
-                    "For the resident tier import ${OfflineModelCatalog.resident.displayName}; " +
-                    "for reasoning import ${OfflineModelCatalog.reasoning.displayName}."
+                if (importedRequest) lastReason else
+                    "No preconfigured offline model fits the phone's current Nano budget. $lastReason " +
+                        "You can import another GGUF; runtime compatibility is checked independently."
             return handle
         }
 
@@ -212,4 +256,5 @@ class NanoAwareAarch64AsmBackend(
 
     private fun elapsedMs(startedAtNs: Long): Long =
         ((System.nanoTime() - startedAtNs) / 1_000_000L).coerceAtLeast(0L)
+
 }
