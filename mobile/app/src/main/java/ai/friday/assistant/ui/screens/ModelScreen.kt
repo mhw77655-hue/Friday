@@ -61,6 +61,7 @@ import ai.friday.assistant.model.config.ProviderConfig
 import ai.friday.assistant.ui.theme.FridayColors
 import ai.friday.assistant.ui.theme.FridayType
 import kotlinx.coroutines.launch
+import java.io.File
 
 /**
  * ModelScreen - UI for managing model providers.
@@ -456,6 +457,7 @@ private fun OfflineModelLibrary(modelManager: ModelManager) {
     val universalImporter = remember(context) { UniversalGgufImporter(context) }
     var importedModels by remember { mutableStateOf(universalImporter.installed()) }
     var universalImportJob by remember { mutableStateOf<Job?>(null) }
+    var importedLoadMessages by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     val universalImportState by universalImporter.state.collectAsStateWithLifecycle()
     val universalImportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -551,9 +553,32 @@ private fun OfflineModelLibrary(modelManager: ModelManager) {
                     style = FridayType.Technical.copy(fontSize = 11.sp, color = FridayColors.CoreSuccess)
                 )
                 Text(
-                    "${model.tensorCount} tensors · SHA-256 ${model.sha256.take(12)}… · imported, runtime compatibility not yet established",
+                    "${model.tensorCount} tensors · SHA-256 ${model.sha256.take(12)}… · native runtime compatibility is checked during load",
                     style = FridayType.Technical.copy(fontSize = 10.sp, color = FridayColors.TextSecondary)
                 )
+                Button(
+                    enabled = importedLoadMessages[model.id] != "LOADING",
+                    onClick = {
+                        importedLoadMessages = importedLoadMessages + (model.id to "LOADING")
+                        scope.launch {
+                            val result = runCatching {
+                                modelManager.loadImportedModel(
+                                    importedId = model.id,
+                                    privateModelPath = File(context.filesDir, "models/imported/${model.fileName}").absolutePath
+                                )
+                            }
+                            importedLoadMessages = importedLoadMessages + (
+                                model.id to result.fold(
+                                    { if (modelManager.isTierAvailable(ai.friday.assistant.model.ModelTier.REASONING)) "LOADED — selected for the next reasoning turn" else "LOAD FAILED — runtime did not become available" },
+                                    { "LOAD FAILED — ${it.message ?: it.javaClass.simpleName}" }
+                                )
+                            )
+                        }
+                    }
+                ) { Text(if (importedLoadMessages[model.id] == "LOADING") "Loading…" else "Load for reasoning") }
+                importedLoadMessages[model.id]?.let { message ->
+                    Text(message, style = FridayType.Technical.copy(fontSize = 10.sp, color = if (message.startsWith("LOAD FAILED")) FridayColors.CoreWarning else FridayColors.TextSecondary))
+                }
             }
 
             // Derive installed status from the authoritative vault on every
