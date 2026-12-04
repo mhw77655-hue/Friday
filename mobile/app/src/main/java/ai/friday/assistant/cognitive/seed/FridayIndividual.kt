@@ -110,10 +110,10 @@ class FridayIndividual private constructor(
         character.record(
             kind = IndividualCharacterLedger.Kind.LEARNING,
             key = "capability:${knowledge.capabilityId}:${knowledge.operation}",
-            claim = "Friday has at least ${knowledge.verifiedSuccesses} independently verified successful executions of '${knowledge.operation}' through capability '${knowledge.capabilityId}' since its most recent failure; the capability evidence ledger currently marks this operation reusable.",
+            claim = "Friday has repeatedly completed '${knowledge.operation}' through capability '${knowledge.capabilityId}' with independent verification; the capability evidence ledger currently marks this operation reusable.",
             origin = IndividualCharacterLedger.Origin.VERIFIED_OUTCOME,
             confidence = 1.0,
-            sourceRef = "capability-knowledge:${knowledge.capabilityId}:${knowledge.operation}:${knowledge.lastObservedAtMs}"
+            sourceRef = "capability-knowledge:${knowledge.capabilityId}:${knowledge.operation}:recovery-${knowledge.lastFailureAtMs ?: 0L}"
         )
         return true
     }
