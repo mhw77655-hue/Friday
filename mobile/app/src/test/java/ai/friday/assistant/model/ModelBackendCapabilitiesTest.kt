@@ -1,0 +1,71 @@
+package ai.friday.assistant.model
+
+import kotlinx.coroutines.flow.asFlow
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ModelBackendCapabilitiesTest {
+    @Test
+    fun `legacy descriptor advertises no optional capabilities`() {
+        assertEquals(ModelBackendCapabilities.CURRENT_CONTRACT_VERSION, ModelBackendCapabilities.LEGACY.contractVersion)
+        ModelBackendCapability.values().forEach {
+            assertFalse("legacy backends must not claim $it", ModelBackendCapabilities.LEGACY.supports(it))
+        }
+    }
+
+    @Test
+    fun `streaming does not imply native cancellation or structured events`() {
+        val descriptor = ModelBackendCapabilities(
+            supported = setOf(ModelBackendCapability.STREAMING)
+        )
+
+        assertTrue(descriptor.supports(ModelBackendCapability.STREAMING))
+        assertFalse(descriptor.supports(ModelBackendCapability.NATIVE_CANCELLATION))
+        assertFalse(descriptor.supports(ModelBackendCapability.STRUCTURED_REASONING_EVENTS))
+        assertFalse(descriptor.supports(ModelBackendCapability.TOOL_CALL_EVENTS))
+    }
+
+    @Test
+    fun `capability versions must be positive`() {
+        try {
+            ModelBackendCapabilities(contractVersion = 0)
+            throw AssertionError("zero contract version must be rejected")
+        } catch (_: IllegalArgumentException) {
+            // expected
+        }
+    }
+
+    @Test
+    fun `generation events preserve ordering and distinct semantic channels`() = runBlocking {
+        val events = listOf(
+            GenerationEvent.ReasoningDelta(0, "considering"),
+            GenerationEvent.TextDelta(1, "hello"),
+            GenerationEvent.ToolCall(2, "call-1", "lookup", """{"query":"weather"}"""),
+            GenerationEvent.Completed(3, "tool_call")
+        )
+        val observed = events.asFlow().toList()
+
+        assertEquals(events, observed)
+        assertEquals(listOf(0L, 1L, 2L, 3L), observed.map { it.sequence })
+        assertTrue(observed[0] is GenerationEvent.ReasoningDelta)
+        assertTrue(observed[1] is GenerationEvent.TextDelta)
+        assertTrue(observed[2] is GenerationEvent.ToolCall)
+        assertTrue(observed.last() is GenerationEvent.Completed)
+    }
+
+    @Test
+    fun `backend failure is represented as a terminal typed event`() {
+        val failure = GenerationEvent.Failed(
+            sequence = 7,
+            code = "MODEL_UNAVAILABLE",
+            message = "The selected model is unavailable.",
+            retryable = true
+        )
+        assertEquals("MODEL_UNAVAILABLE", failure.code)
+        assertTrue(failure.retryable)
+    }
+}
