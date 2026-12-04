@@ -3,7 +3,6 @@ package ai.friday.assistant.symbiosis
 import java.io.File
 import java.util.Properties
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -49,7 +48,7 @@ class AtomicPropertiesFileTest {
             assertTrue(sentinel.isFile)
             assertEquals("preserve-me", sentinel.readText())
         }
-        assertFalse(File(directory, "evidence.properties.tmp").exists())
+        assertEquals(listOf("evidence.properties"), directory.list()?.toList())
         directory.deleteRecursively()
     }
 }
