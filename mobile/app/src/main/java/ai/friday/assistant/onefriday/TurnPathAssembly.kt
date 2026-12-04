@@ -511,7 +511,7 @@ class TurnPathAssembly private constructor(
                 resourceSnapshotProvider = ports::resourceSnapshot,
                 workloadOutcomeRecorder = { organ, succeeded, latencyMs ->
                     ports.recordWorkloadOutcome("upa:$organ", succeeded, latencyMs, 0L)
-                }
+                },
                 transitionObserver = { transition ->
                     ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
                         exchangeId = transition.processId,
