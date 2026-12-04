@@ -85,7 +85,7 @@ class FridayIndividual private constructor(
         ) return false
 
         character.record(
-            kind = IndividualCharacterLedger.Kind.LEARNING,
+            kind = IndividualCharacterLedger.Kind.EXPERIENCE,
             key = "capability:${evidence.capabilityId}:${evidence.operation}",
             claim = "Friday completed operation '${evidence.operation}' using capability '${evidence.capabilityId}', and an independent postcondition check verified the result.",
             origin = IndividualCharacterLedger.Origin.VERIFIED_OUTCOME,
