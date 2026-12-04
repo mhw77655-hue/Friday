@@ -84,7 +84,7 @@ class FridayInspectionRelayStore(context: Context) {
             .putBoolean(KEY_TASK_INTAKE_ENABLED, false)
             .putLong(KEY_CONSENTED_AT, if (allowed) System.currentTimeMillis() else 0L)
             .putLong(KEY_ENABLED_UNTIL, if (allowed) System.currentTimeMillis() + SESSION_DURATION_MS else 0L)
-            .putString(KEY_STATUS, if (allowed) "Inspection session enabled by owner (15 minute maximum)" else "Inspection paused")
+            .putString(KEY_STATUS, if (allowed) "Inspection session enabled by owner (15-minute renewable lease)" else "Inspection paused")
             .apply()
     }
 
