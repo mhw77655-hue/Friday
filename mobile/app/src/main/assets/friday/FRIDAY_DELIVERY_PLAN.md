@@ -2953,7 +2953,7 @@ The exact combined mainline commit `398ea06e88f43eeb798e81688c993147e672faff` pa
 
 - PR #318 ([Make Nano Adaptive Environment evidence snapshots crash-safe](https://github.com/mhw77655-hue/Friday/pull/318)) replaces delete-before-rename persistence for NAE workload/mechanism evidence and host study with unique temporary files, fsync and atomic replacement where supported.
 - Snapshot construction/commit is serialized. Last-known persistence errors are exposed, and unreadable adaptive-evidence snapshots are not silently overwritten by empty state.
-- Exact-head CI for the latest PR commit `0088167bfa9747ce653b338f43c9b4262efa1254` is pending/running. Do not merge until all required JVM, APK, instrumentation and source-audit jobs pass.
+- Exact-head CI for the current PR head `ffe433a70268264f94b295084c0c94eebfaf0c23` is queued; the underlying product-code/test changes are included in this head. Do not merge until all required JVM, APK, instrumentation and source-audit jobs pass.
 
 **Remaining development and acceptance truth**
 
