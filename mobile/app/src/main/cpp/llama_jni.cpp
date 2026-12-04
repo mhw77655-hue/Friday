@@ -240,13 +240,6 @@ JNI_CLASS(nativeCreate)(JNIEnv* env, jobject thiz, jobject config) {
     return reinterpret_cast<jlong>(model);
 }
 
-// Last native model creation failure (thread-local to the caller).
-JNIEXPORT jstring JNICALL
-JNI_CLASS(nativeLastLoadError)(JNIEnv* env, jobject thiz) {
-    const char* message = llama_model_last_create_error();
-    return message && message[0] ? utf8_to_jstring(env, message) : nullptr;
-}
-
 // Get state
 JNIEXPORT jint JNICALL
 JNI_CLASS(nativeGetState)(JNIEnv* env, jobject thiz, jlong handle) {
