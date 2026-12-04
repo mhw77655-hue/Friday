@@ -32,7 +32,7 @@ class UnifiedProcessAlgorithm(
     /** Live host evidence is local-only and supplied by the platform adapter. */
     private val resourceSnapshotProvider: () -> ResourceSnapshot? = { null },
     /** Outcome feedback is forwarded to Nano/NAE by the production composition. */
-    private val workloadOutcomeRecorder: (String, Boolean, Long) -> Unit = { _, _, _ -> }
+    private val workloadOutcomeRecorder: (String, Boolean, Long) -> Unit = { _, _, _ -> },
     /** Receives bounded, content-free transition evidence for durable diagnostics. */
     private val transitionObserver: (Transition) -> Unit = {}
 ) {
