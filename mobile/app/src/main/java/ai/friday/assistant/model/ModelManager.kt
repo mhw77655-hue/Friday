@@ -541,6 +541,7 @@ class ModelManager(
             ?: return false
         return listOf(ModelTier.RESIDENT, ModelTier.ON_DEMAND_REASONING).any { tier ->
             val selection = readSavedSelection(tier) ?: return@any false
+            if (!selection.first.startsWith("imported:")) return@any false
             val file = runCatching { java.io.File(selection.second).canonicalFile }.getOrNull()
                 ?: return@any false
             file.isFile && file.canRead() && file.path.startsWith(root.path + java.io.File.separator)
