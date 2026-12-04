@@ -6,6 +6,7 @@ import ai.friday.assistant.env.ModelProviderType
 import ai.friday.assistant.env.ModelSource
 import ai.friday.assistant.model.adapters.HeuristicAdapter
 import ai.friday.assistant.model.config.ProviderConfig
+import ai.friday.assistant.model.storage.UniversalGgufImporter
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -425,6 +426,9 @@ class ModelManager(
         require(file.isFile && file.canRead() && file.path.startsWith(privateRoot.path + java.io.File.separator)) {
             "The selected model must be a readable file inside Friday's imported-model vault."
         }
+        val registered = UniversalGgufImporter(context).verifyRegistered(importedId, file)
+            ?: throw IllegalArgumentException("The imported GGUF is missing from Friday's registry or its SHA-256 no longer matches.")
+        require(registered.fileName == file.name) { "The imported model path does not match its registered file." }
         val handle = wake(
             role = role,
             task = "loadImportedModel",
@@ -508,7 +512,7 @@ class ModelManager(
                 OrganWakeRequest(organRole = role.name, tier = tier, essential = true)
             )) {
                 AdmissionDecision.ALLOW -> {
-                    val handle = loadOnce(tier, modelId = modelId ?: defaultModelId(tier), providerType = providerType)
+                    val handle = loadOnce(tier, modelId = requestedModelId, providerType = providerType, modelPath = requestedModelPath)
                     return WakeResult(handle = handle, requestedTier = role.tier, servedTier = tier)
                 }
                 AdmissionDecision.DENY ->
