@@ -30,6 +30,7 @@ import ai.friday.assistant.diagnostics.FridayInspectionRelayRuntime
 import ai.friday.assistant.diagnostics.LiveCapabilityInventory
 import ai.friday.assistant.ui.theme.FridayColors
 import ai.friday.assistant.ui.theme.FridayType
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -56,6 +57,22 @@ internal fun FridayInspectionSettingsSection(context: Context) {
     }
 
     LaunchedEffect(Unit) { refresh() }
+    LaunchedEffect(enabled) {
+        while (enabled) {
+            val startFailure = ai.friday.assistant.runtime.FridayRuntimeController
+                .lastStartFailure(appContext)
+            status = if (startFailure.isNotBlank()) {
+                "Background inspection service unavailable: $startFailure"
+            } else {
+                FridayInspectionRelayRuntime.status(appContext)
+            }
+            if (!FridayInspectionRelayRuntime.isEnabled(appContext)) {
+                enabled = false
+                taskIntakeEnabled = false
+            }
+            delay(1_000L)
+        }
+    }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) refresh()
@@ -99,7 +116,7 @@ internal fun FridayInspectionSettingsSection(context: Context) {
             Text("${liveInventory.records.size - 30} additional records are available in the structured inspection snapshot.", style = FridayType.Label)
         }
         Text(
-            "External inspection is OFF by default. Pairing alone does not start a connection. If you explicitly turn this on, Friday opens an encrypted outbound session with a short 15-minute lease. While Friday's relay runtime is active and this switch remains on, Friday renews that lease automatically. If Friday stops, renewals stop and the session expires within 15 minutes; after expiry, a fresh owner action is required. The authorised inspection service can request only the small technical snapshot described below.",
+            "External inspection is OFF by default. Pairing alone does not start a connection. When you explicitly enable it, Friday starts a microphone-free, user-visible foreground connection service and shows an ongoing notification, so the encrypted outbound session and its renewable 15-minute lease can remain active while you use other apps. Turning this switch off closes the session and releases the foreground service when no other owner-enabled connection needs it. Android force-stop, OEM restrictions, revocation or a failed foreground-service start can still interrupt it; an expired lease requires a fresh owner action.",
             style = FridayType.Label,
             color = FridayColors.TextPrimary
         )
@@ -160,12 +177,21 @@ internal fun FridayInspectionSettingsSection(context: Context) {
                 onCheckedChange = { next ->
                     if (next) {
                         FridayInspectionRelayRuntime.enable(appContext)
-                        status = "External inspection enabled by your action."
+                        val hosted = ai.friday.assistant.runtime.FridayRuntimeController
+                            .startForExternalConnection(appContext)
+                        status = if (hosted) {
+                            "External inspection enabled; foreground service is keeping the live session available."
+                        } else {
+                            "Inspection is enabled only while Friday is foregrounded. Background service start failed: " +
+                                ai.friday.assistant.runtime.FridayRuntimeController.lastStartFailure(appContext)
+                        }
                         refresh()
                     } else {
                         busy = true
                         scope.launch {
                             FridayInspectionRelayRuntime.disable(appContext)
+                            ai.friday.assistant.runtime.FridayRuntimeController
+                                .stopIfNoPersistentOwner(appContext)
                             refresh()
                             busy = false
                         }
@@ -210,6 +236,8 @@ internal fun FridayInspectionSettingsSection(context: Context) {
                 busy = true
                 scope.launch {
                     runCatching { FridayInspectionRelayRuntime.revoke(appContext) }
+                    ai.friday.assistant.runtime.FridayRuntimeController
+                        .stopIfNoPersistentOwner(appContext)
                     refresh()
                     busy = false
                 }

@@ -64,15 +64,24 @@ class FridayRuntimeService : Service() {
             }
         }
 
-        if (!FridayRuntimeController.isEnabled(this)) {
+        if (!FridayRuntimeController.shouldKeepServiceAlive(this)) {
             stopOwnedMicrophone()
             stopSelf(startId)
             return START_NOT_STICKY
         }
 
-        val wantsMicrophone = intent?.action == ACTION_START_WITH_MICROPHONE &&
+        val microphonePermissionGranted =
             ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
-            PackageManager.PERMISSION_GRANTED
+                PackageManager.PERMISSION_GRANTED
+        val wantsMicrophone = when (intent?.action) {
+            ACTION_START_WITH_MICROPHONE -> microphonePermissionGranted
+            ACTION_START_CORE -> FridayRuntimeController.shouldPreserveMicrophoneForCoreRequest(
+                ownerKeepAlive = FridayRuntimeController.isEnabled(this),
+                microphoneAlreadyOwned = FridayRuntimeController.isMicrophoneServiceActive(this),
+                microphonePermissionGranted = microphonePermissionGranted
+            )
+            else -> false
+        }
         if (!wantsMicrophone) {
             // A core-only start (boot, sticky restart or revoked microphone
             // permission) must never leave an earlier capture loop running.
@@ -200,14 +209,23 @@ class FridayRuntimeService : Service() {
             Intent(this, FridayRuntimeService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val baseStatus = if (microphone) "Persistent runtime active · microphone in use"
-            else "Persistent runtime active · voice resumes when Friday is opened"
-        val inspectionStatus = if (ai.friday.assistant.diagnostics.FridayInspectionRelayRuntime.isEnabled(this))
-            " · live read-only inspection enabled" else ""
+        val keepAlive = FridayRuntimeController.isEnabled(this)
+        val inspectionActive = ai.friday.assistant.diagnostics.FridayInspectionRelayRuntime.isEnabled(this)
+        val tunnelActive = ai.friday.assistant.tunnel.FridayTunnelRuntime.isEnabled(this)
+        val baseStatus = if (microphone) "Microphone in use"
+            else if (keepAlive) "Persistent Friday runtime active"
+            else "Owner-enabled connection service active"
+        val connections = buildList {
+            if (inspectionActive) add("live inspection")
+            if (tunnelActive) add("ChatGPT tunnel")
+        }.joinToString(" + ")
+        val content = listOf(baseStatus, connections.takeIf { it.isNotBlank() })
+            .filterNotNull()
+            .joinToString(" · ")
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("Friday is active")
-            .setContentText(baseStatus + inspectionStatus)
+            .setContentText(content.take(120))
             .setContentIntent(open)
             .setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
@@ -251,6 +269,40 @@ object FridayRuntimeController {
     fun isEnabled(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getBoolean(KEY_ENABLED, false)
+
+    /** External connections are individually owner-enabled and remain independent of microphone consent. */
+    fun isExternalConnectionEnabled(context: Context): Boolean =
+        ai.friday.assistant.diagnostics.FridayInspectionRelayRuntime.isEnabled(context) ||
+            ai.friday.assistant.tunnel.FridayTunnelRuntime.isEnabled(context)
+
+    fun shouldKeepServiceAlive(context: Context): Boolean =
+        shouldKeepServiceAlive(
+            ownerKeepAlive = isEnabled(context),
+            inspectionEnabled = ai.friday.assistant.diagnostics.FridayInspectionRelayRuntime.isEnabled(context),
+            tunnelEnabled = ai.friday.assistant.tunnel.FridayTunnelRuntime.isEnabled(context)
+        )
+
+    internal fun shouldKeepServiceAlive(
+        ownerKeepAlive: Boolean,
+        inspectionEnabled: Boolean,
+        tunnelEnabled: Boolean
+    ): Boolean = ownerKeepAlive || inspectionEnabled || tunnelEnabled
+
+    internal fun shouldPreserveMicrophoneForCoreRequest(
+        ownerKeepAlive: Boolean,
+        microphoneAlreadyOwned: Boolean,
+        microphonePermissionGranted: Boolean
+    ): Boolean = ownerKeepAlive && microphoneAlreadyOwned && microphonePermissionGranted
+
+    /** Starts a microphone-free foreground host after the owner explicitly enables an external connection in visible Settings. */
+    fun startForExternalConnection(context: Context): Boolean =
+        isExternalConnectionEnabled(context) && startCore(context)
+
+    /** Stop only when neither the owner's persistent runtime nor an external connection still requires the foreground host. */
+    fun stopIfNoPersistentOwner(context: Context) {
+        if (shouldKeepServiceAlive(context)) return
+        context.stopService(Intent(context, FridayRuntimeService::class.java))
+    }
 
     /** True only while Android reports this app's foreground service running. */
     @Suppress("DEPRECATION")
@@ -317,10 +369,13 @@ object FridayRuntimeController {
     fun disable(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putBoolean(KEY_ENABLED, false).apply()
-        context.startService(
-            Intent(context, FridayRuntimeService::class.java)
-                .setAction(FridayRuntimeService.ACTION_STOP)
-        )
+        if (isExternalConnectionEnabled(context)) {
+            // Keep the owner-enabled inspection/tunnel host, but downgrade it
+            // to the microphone-free core after Keep Friday Alive is disabled.
+            startCore(context)
+        } else {
+            stopIfNoPersistentOwner(context)
+        }
     }
 
     fun isMicrophoneServiceActive(context: Context): Boolean =
@@ -359,7 +414,7 @@ class FridayRuntimeBootReceiver : android.content.BroadcastReceiver() {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED &&
             intent.action != Intent.ACTION_MY_PACKAGE_REPLACED
         ) return
-        if (!FridayRuntimeController.isEnabled(context)) return
+        if (!FridayRuntimeController.shouldKeepServiceAlive(context)) return
 
         try {
             FridayRuntimeController.startCore(context)
