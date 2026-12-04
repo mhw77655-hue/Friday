@@ -117,20 +117,21 @@ class UniversalGgufImporter(context: Context) {
             opener.start()
         }
 
-    fun verifyRegistered(importedId: String, file: File): ImportedGguf? {
-        val record = installed().firstOrNull { it.id == importedId } ?: return null
-        if (!file.isFile || !file.canRead() || file.name != record.fileName || file.length() != record.bytes) return null
+    suspend fun verifyRegistered(importedId: String, file: File): ImportedGguf? = withContext(Dispatchers.IO) {
+        val record = installed().firstOrNull { it.id == importedId } ?: return@withContext null
+        if (!file.isFile || !file.canRead() || file.name != record.fileName || file.length() != record.bytes) return@withContext null
         val digest = MessageDigest.getInstance("SHA-256")
         file.inputStream().buffered().use { input ->
             val buffer = ByteArray(1024 * 1024)
             while (true) {
+                currentCoroutineContext().ensureActive()
                 val count = input.read(buffer)
                 if (count < 0) break
                 digest.update(buffer, 0, count)
             }
         }
         val actual = digest.digest().joinToString("") { "%02x".format(it) }
-        return record.takeIf { actual.equals(record.sha256, ignoreCase = true) }
+        record.takeIf { actual.equals(record.sha256, ignoreCase = true) }
     }
 
     suspend fun importFromUri(uri: Uri, displayName: String? = null): ImportedGguf = withContext(Dispatchers.IO) {
