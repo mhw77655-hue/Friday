@@ -314,6 +314,7 @@ class TurnPathAssembly private constructor(
                 mentalStateEstimator = mentalStateEstimator,
                 selfModel = selfModel,
                 personaTuner = personaTuner,
+                characterLedger = individual.character,
                 personRelationshipModel = personRelationshipModel,
                 confidentialityFirewall = confidentialityFirewall
             )
