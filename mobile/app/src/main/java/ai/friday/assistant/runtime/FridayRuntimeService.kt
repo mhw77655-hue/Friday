@@ -286,10 +286,7 @@ object FridayRuntimeController {
     /** Stop only when neither the owner's persistent runtime nor an external connection still requires the foreground host. */
     fun stopIfNoPersistentOwner(context: Context) {
         if (shouldKeepServiceAlive(context)) return
-        context.startService(
-            Intent(context, FridayRuntimeService::class.java)
-                .setAction(FridayRuntimeService.ACTION_STOP)
-        )
+        context.stopService(Intent(context, FridayRuntimeService::class.java))
     }
 
     /** True only while Android reports this app's foreground service running. */
