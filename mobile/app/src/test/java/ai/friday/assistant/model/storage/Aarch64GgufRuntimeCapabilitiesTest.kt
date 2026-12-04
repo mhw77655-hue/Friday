@@ -20,6 +20,39 @@ class Aarch64GgufRuntimeCapabilitiesTest {
         )
     }
 
+    @Test
+    fun acceptsEveryTensorTypeSupportedByThePinnedWorker() {
+        val supported = setOf(0L, 1L, 8L, 10L, 11L, 12L, 13L, 14L, 30L)
+        assertNull(Aarch64GgufRuntimeCapabilities.rejectionReason(inspection("qwen3").copy(tensorTypes = supported)))
+        assertNull(Aarch64GgufRuntimeCapabilities.rejectionReason(inspection("qwen35").copy(tensorTypes = supported)))
+    }
+
+    @Test
+    fun rejectsUnsupportedQuantizationBeforeLaunchingWorker() {
+        val reason = Aarch64GgufRuntimeCapabilities.rejectionReason(
+            inspection("qwen35").copy(tensorTypes = setOf(8L, 2L))
+        )
+        assertEquals(
+            "The packaged AArch64 runtime cannot load GGUF tensor type(s): Q4_0. " +
+                "Supported tensor types are: BF16, F16, F32, Q2_K, Q3_K, Q4_K, Q5_K, Q6_K, Q8_0. " +
+                "The imported file remains stored; no model substitution was attempted.",
+            reason
+        )
+    }
+
+    @Test
+    fun rejectsUnknownFutureTensorTypesRatherThanAssumingCompatibility() {
+        val reason = Aarch64GgufRuntimeCapabilities.rejectionReason(
+            inspection("qwen3").copy(tensorTypes = setOf(8L, 999L))
+        )
+        assertEquals(
+            "The packaged AArch64 runtime cannot load GGUF tensor type(s): unknown GGML type 999. " +
+                "Supported tensor types are: BF16, F16, F32, Q2_K, Q3_K, Q4_K, Q5_K, Q6_K, Q8_0. " +
+                "The imported file remains stored; no model substitution was attempted.",
+            reason
+        )
+    }
+
     private fun inspection(architecture: String) = GgufInspection(
         version = 3,
         architecture = architecture,

@@ -1,17 +1,83 @@
 package ai.friday.assistant.model.storage
 
 /**
- * Capability declaration for the exact AArch64 worker packaged by Friday.
- * This is architecture-level support, not a list of preferred model names.
- * The worker remains the final authority for tensor layout and GGUF details.
+ * Capability declaration for the exact pinned AArch64 llm.asm worker packaged
+ * by Friday. Architecture and tensor storage types are checked before the
+ * worker is launched; its own loader remains the final authority for shapes,
+ * tokenizer metadata and model-specific layout constraints.
  */
 object Aarch64GgufRuntimeCapabilities {
     const val adapterId = "llm.asm-aarch64"
+
     private val architectures = setOf("qwen3", "qwen35")
 
-    fun rejectionReason(inspection: GgufInspection): String? =
-        if (inspection.architecture in architectures) null
-        else "The packaged AArch64 runtime does not execute GGUF architecture '${inspection.architecture}'. " +
-            "Its declared architecture support is: ${architectures.sorted().joinToString(", ")}. " +
-            "The imported file remains stored; no model substitution was attempted."
+    // GGML tensor type IDs from GGUF. These are the types accepted by the
+    // pinned worker's GGUF loader; Q4_0, IQ types and unknown future types
+    // are deliberately not guessed or passed through as if compatible.
+    private val supportedTensorTypes = mapOf(
+        0L to "F32",
+        1L to "F16",
+        8L to "Q8_0",
+        10L to "Q2_K",
+        11L to "Q3_K",
+        12L to "Q4_K",
+        13L to "Q5_K",
+        14L to "Q6_K",
+        30L to "BF16"
+    )
+
+    fun rejectionReason(inspection: GgufInspection): String? {
+        if (inspection.architecture !in architectures) {
+            return "The packaged AArch64 runtime does not execute GGUF architecture '${inspection.architecture}'. " +
+                "Its declared architecture support is: ${architectures.sorted().joinToString(", ")}. " +
+                "The imported file remains stored; no model substitution was attempted."
+        }
+
+        val unsupported = inspection.tensorTypes - supportedTensorTypes.keys
+        if (unsupported.isNotEmpty()) {
+            val labels = unsupported.sorted().joinToString(", ") { type ->
+                GGML_TYPE_NAMES[type] ?: "unknown GGML type $type"
+            }
+            return "The packaged AArch64 runtime cannot load GGUF tensor type(s): $labels. " +
+                "Supported tensor types are: ${supportedTensorTypes.values.sorted().joinToString(", ")}. " +
+                "The imported file remains stored; no model substitution was attempted."
+        }
+
+        return null
+    }
+
+    private val GGML_TYPE_NAMES = mapOf(
+        2L to "Q4_0",
+        3L to "Q4_1",
+        4L to "Q4_2",
+        5L to "Q4_3",
+        6L to "Q5_0",
+        7L to "Q5_1",
+        9L to "Q8_1",
+        15L to "Q8_K",
+        16L to "IQ2_XXS",
+        17L to "IQ2_XS",
+        18L to "IQ3_XXS",
+        19L to "IQ1_S",
+        20L to "IQ4_NL",
+        21L to "IQ3_S",
+        22L to "IQ2_S",
+        23L to "IQ4_XS",
+        24L to "I8",
+        25L to "I16",
+        26L to "I32",
+        27L to "I64",
+        28L to "F64",
+        29L to "IQ1_M",
+        31L to "Q4_0_4_4 (removed)",
+        32L to "Q4_0_4_8 (removed)",
+        33L to "Q4_0_8_8 (removed)",
+        34L to "TQ1_0",
+        35L to "TQ2_0",
+        39L to "MXFP4",
+        40L to "NVFP4",
+        41L to "Q1_0",
+        42L to "Q2_0",
+        43L to "F8_E4M3"
+    )
 }
