@@ -49,6 +49,20 @@ class FridayInspectionRelayStore(context: Context) {
     fun remainingSessionMs(): Long =
         if (isEnabled()) (preferences.getLong(KEY_ENABLED_UNTIL, 0L) - System.currentTimeMillis()).coerceAtLeast(0L)
         else 0L
+
+    /**
+     * Renew the short inspection lease only while an unexpired owner opt-in is
+     * still active. This never creates consent, changes its timestamp, or
+     * changes the separately granted task-intake permission.
+     */
+    fun renewSession(): Boolean {
+        if (!isEnrolled() || !isEnabled()) return false
+        preferences.edit()
+            .putLong(KEY_ENABLED_UNTIL, System.currentTimeMillis() + SESSION_DURATION_MS)
+            .apply()
+        return true
+    }
+
     fun status(): String = preferences.getString(KEY_STATUS, "Not paired") ?: "Not paired"
 
     fun saveEnrollment(serverUrl: String) {
