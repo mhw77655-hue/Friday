@@ -594,6 +594,10 @@ class TurnPathAssemblyTest {
             sendBlock = { prompt -> generatedPrompt = prompt }
         )
 
+        assertEquals(
+            ai.friday.assistant.cognitive.CognitiveEngine.TurnDecision.DIRECT_REPLY,
+            result.decision
+        )
         assertTrue(result.identityContextSuffix.orEmpty().contains("Friday's evolving character"))
         assertTrue(result.identityContextSuffix.orEmpty().contains("Selected an evidence-checking approach"))
         assertTrue(result.identityContextSuffix.orEmpty().contains("verified-action:repair-17"))
