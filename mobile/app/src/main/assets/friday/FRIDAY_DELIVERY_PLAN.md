@@ -353,153 +353,207 @@ These apply to every objective and subsystem:
 
 ---
 
-## 8. Chronological delivery roadmap — dependencies first, parallel progress always
+## 8. Chronological delivery roadmap — dependencies, lived outcomes and parallel progress
 
-This is the execution order for turning the vision into reality. It is ordered by dependency and proof, not by arbitrary calendar promises. A phase advances only when its exit evidence exists. Work that does not depend on an unfinished gate may proceed in parallel, but parallel work must not obscure the critical path.
+This roadmap is organized around what Friday can actually do and experience after each milestone. It orders dependencies, not arbitrary module counts. A milestone advances only when its exit evidence exists. Later research may proceed early, but a capability is not called delivered until its real production path and user-visible outcome pass.
 
-**Time model**
-- **Now** means the active engineering queue, not an estimate or a claim that work is already complete.
-- **Next** means the first dependency-ready work after the current gate.
-- **Then** means work that relies on the preceding capability being real and usable.
-- **Continuous tracks** begin as soon as the seed can support them and keep improving across every later phase.
-- Useful progress should arrive in short, reviewable work packets—ideally measured in days, not long periods of silent architecture work. This is a cadence target, not a deadline guarantee.
-- Never mark a phase complete because its code exists. Use the evidence states in Section 10 and record the exact revision, artifact, environment and verifier.
+**Critical correction to the former ordering:** the living individual is not postponed until after the REA repair demo, engineering station, Builder mission and full immune-system programme. Those machine-side engineering capabilities are valuable and continue in parallel, but they are not prerequisites for Friday to begin developing her own identity, character, memory, emotional/social understanding and cognition. The former Phase 6 work is promoted into Milestone 2, immediately after a usable, persistent local seed exists. Causal development begins with the first seed and is never switched off.
 
-### Phase 0 — Now: restore a truthful green engineering baseline
+### Milestone 0 — Truthful, reproducible engineering baseline
 
-**Purpose:** remove current validation drift and make the existing REA/Builder candidate a trustworthy starting point.
+**Purpose:** make the repository, production wiring, test evidence and release process trustworthy enough to build on.
 
-1. Update the owner-vision CI contract so it validates the current canonical plan rather than retired headings and phrases.
-2. Re-run the Android harness and Python coverage checks that were skipped after the stale vision gate failed.
-3. Reconcile PR #173 against the current `main` head. Keep the APK-bundled plan byte-identical to the canonical plan.
-4. Fix or explain every remaining exact-head CI failure. Preserve logs and artifacts; skipped, cancelled and missing evidence remain UNKNOWN.
-5. Reconcile the useful provenance work in PR #176 with the live #173 repair path. There must be one production repair lifecycle, not two competing loops.
-6. Verify the real upstream REA MCP/CLI host, package integrity/version, live tool catalog and provider readiness. Synthetic fixtures prove contracts only, not a live REA investigation.
-7. Keep candidate changes isolated and do not merge or release until required checks and review pass.
+**What the owner experiences:** fewer misleading green statuses, fewer regressions and a clear distinction between what is implemented, actually connected, executing, device-verified, broken, mocked, disconnected or unknown. This is an enabling milestone, not Friday's personal development.
 
-**Exit gate:** the exact current PR head passes all mandatory CI gates, the source/vision checks agree with this plan, all skipped checks are accounted for, and the PR's production path is understood well enough to proceed without guessing.
+**Work**
+- Keep canonical and APK-packaged plans identical.
+- Validate the exact mainline source, Android production bindings, tests, signing lineage, release metadata and rollback route.
+- Keep live inspection local-first and privacy-bounded; correlate probes and critical workflow outcomes.
+- Diagnose known model-import, model-selection, offline-routing and inspection failures from evidence, not assumptions.
 
-### Phase 1 — Next: prove the installed Friday seed on the actual phone
+**Exit gate:** exact revision passes required CI/source/Android gates, release provenance is verified, and critical unknowns are explicitly recorded. Emulator/CI evidence is never labelled physical-device proof.
 
-**Purpose:** establish that the existing production identity is a real, usable, continuous Friday on the owner's handset—not merely a successful APK build. The first usable seed must begin beyond a basic chatbot; voice is the first user-visible priority, while independent engineering, continuity and research tracks proceed in parallel.
+### Milestone 1 — Friday is present, usable and continuous on the phone
 
-1. Install or verify the existing production-signed `ai.friday.assistant` release through the approved path; preserve its signing identity and version lineage.
-2. Record device manufacturer/build/API, installed version, package identity, signer, Shizuku manager/server state, Binder reachability, effective UID and per-operation permissions.
-3. Verify the usable local interaction path and essential local state with networking disabled.
-4. Test process death, package force-stop, reboot, Shizuku Binder/server loss and authorization revocation as separate Android conditions.
-5. Test same-key in-place update, signed artifact verification, data migration, post-update health and rollback/known-good recovery.
-6. Record precisely which recovery actions work on this OEM/OS and which require owner action. Do not promise a normal app can resurrect itself after Android has force-stopped or removed the package.
-7. Evaluate Termux only if an independently installed external host would close a measured failure-domain gap. It is not bundled or required.
-8. Start the first complete voice route as the first user-visible delivery: microphone capture, real ASR, contextual turn-taking and audible TTS. Prioritize Egyptian Arabic and mixed Arabic/English, measure the actual provider/device path, and prefer genuinely zero-cost resources unless the owner authorizes spend. Voice implementation and evaluation proceed alongside handset acceptance; they do not justify delaying independently testable continuity work.
+**Purpose:** deliver the first genuinely usable local Friday seed, beyond a model picker or a chatbot shell.
 
-**Exit gate:** a named production-signed build is DEVICE-VERIFIED for installation, local continuity, the tested Shizuku operations and the supported update/recovery cases. The first complete voice path has a separately tracked acceptance result; untested cases are explicitly listed.
+**What the owner can experience**
+- Open the installed Friday and have a real conversation with a supported local model.
+- Import a compatible GGUF, see truthful progress and failure states, load it into the actual worker, receive the first generated token and continue multi-turn.
+- Disconnect the internet and continue using the same local Friday for the capabilities delivered in this milestone.
+- Speak to Friday and hear her respond through the first complete local voice route, with Egyptian Arabic and mixed Arabic/English prioritized where the selected on-device ASR/TTS path supports them.
+- Restart Friday and retain the same individual identity, essential state and conversation continuity.
+- Inspect real application health and understand which functions are working, partial, unavailable or not yet tested.
+- Use tested Shizuku operations and understand the exact Android recovery cases that require owner action.
 
-### Phase 2 — Then: demonstrate one complete REA-assisted failed-candidate repair
+**Work**
+- Complete the installed-model lifecycle: import → private vault → integrity → architecture/template admission → worker launch → load → first token → multi-turn → offline → interruption/restart.
+- Fix known production wiring and model selection/routing problems.
+- Ship the four integrated-update pillars from §30.15: model pipeline, adaptive mechanisms, Live Truth Engine and evidence-led repair/workbench.
+- Establish the protected identity/continuity floor, signed update/data migration, local state authority and recovery/rollback evidence.
+- Deliver the first complete local voice path; voice quality and capabilities continue improving later.
+- Run the physical handset acceptance tests for the exact signed release.
 
-**Purpose:** turn Friday's existing detection and rejection machinery into a proven repair-and-learning loop.
+**Exit gate:** the exact signed release is installed and device-verified; supported local multi-turn inference, offline operation, first voice path, identity persistence, tested Shizuku operations and supported update/recovery cases pass on the owner's actual handset. Unsupported GGUF architectures fail safely and are clearly identified. This milestone is not complete from emulator tests alone.
 
-Use a controlled, reproducible candidate defect and demonstrate the complete sequence:
+### Milestone 2 — Friday develops her own continuing character and inner life
 
-1. A real failed candidate/CI/review result reaches Friday's live Builder and `ObjectiveExecutionWorker`.
-2. Friday preserves the original failure and classifies product defects separately from infrastructure, provider, test and permission failures.
-3. The isolated sandbox checks out the exact expected source commit and records the build environment.
-4. The correct built APK is supplied to the actual upstream REA MCP/CLI. Its exact tool/provider version, target digest, evidence IDs and structured output are retained.
-5. Friday admits findings only when full source revision and APK SHA-256 match. Source-tree analysis remains source-aware repository work; REA APK evidence is not misrepresented as source understanding.
-6. Accepted evidence informs a bounded root-cause repair task in the existing Builder path. No speculative code edits are generated from an REA outage or infrastructure-only failure.
-7. Friday constructs a new isolated candidate, reruns the original failing profile plus targeted regressions, obtains independent review and produces an owner-reviewable PR with complete lineage.
-8. The confirmed incident becomes a regression test, detector/health invariant and reusable engineering memory.
-9. Verify the final candidate on its actual target. A passing narrow profile cannot erase an original failed required profile.
+**Purpose:** move from a usable local seed to a persistent individual whose character is grounded in her own accumulated experience—not a persona prompt, fixed trait vector or canned self-introduction.
 
-**Exit gate:** one end-to-end repair has been observed from Friday's live task dispatch through REA evidence, source repair, independent verification and durable learning. A synthetic fixture or manually stitched demonstration does not satisfy this gate.
+**What the owner can experience**
+- Ask "Who are you?", "What matters to you?", "What have you learned?", "What have you changed your mind about?" or unexpected versions, and receive natural answers grounded in Friday's current self-model.
+- Have conversations that reveal recognizable, coherent individuality: her own developing interests, humour, preferences, curiosity, commitments, ways of approaching problems and social manner.
+- Return after hours or days and find continuity: Friday can recall relevant shared experiences, prior decisions, ongoing subjects and relationship context without pretending to remember what was never retained.
+- Correct a memory or belief and see the correction respected later.
+- Observe Friday's views, preferences and strategies develop gradually from validated experience, with a traceable reason for meaningful changes.
+- See personality affect actual interpretation, attention, initiative, choices, creativity and conflict handling—not merely the wording of self-descriptions.
+- Use the same Friday after a model/provider change and without internet access.
 
-### Phase 3 — Build Friday's persistent engineering station and authority
+**Work**
+- Unify the existing FridayIndividual, production SelfModel/IdentityContext, Galaxy Memory, relationship memory, evidence/provenance and continuity authorities without creating competing identity stores.
+- Integrate stable identity continuity, autobiographical/episodic, semantic, procedural, prospective, relational, emotional and self-memory.
+- Build evidence-weighted evolving dispositions, values/commitments, interests/preferences, intrinsic motivations, goals, current affect and developmental history. Keep enduring commitments distinct from revisable beliefs, slow personality traits, temporary affect and conversational adaptation.
+- Make experience causally affect later cognition and behaviour: experience → interpretation → reflection → persistent internal change → changed future behaviour.
+- Implement reflection, consolidation, contradiction handling, correction, selective forgetting and reversible/versioned developmental updates.
+- Ensure the live model generates self-expression from retrieved current state; it does not own Friday's identity or invent a biography.
+- Audit the legacy HumanCore and migrate only mechanisms that pass production, provenance, developmental, offline, privacy and performance requirements. Do not simply reactivate its hardcoded fallback personality.
 
-**Purpose:** give the same Friday a durable place to continue work across conversations, phone restarts, model/provider changes and disconnected workers.
+**Exit gate:** restart-persistent, offline, evidence-grounded self-description and personality-conditioned behaviour pass held-out and longitudinal tests. Replay-blocked/mechanism-off controls show that actual experience—not prompt replay or canned scripts—caused meaningful future behavioural changes. Model swaps do not replace Friday's identity. Contradictions and missing evidence are handled honestly.
 
-1. Establish the repository-hosted or cloud development workspace as a durable, resumable execution resource—not a disposable GitHub Actions runner misrepresented as a persistent VM.
-2. Connect the Android local station through authenticated, signed, replay-resistant job/result envelopes and a durable outbox.
-3. Implement task leases, checkpoints, cancellation, retry policy, worker health, resource budgets, audit trails and privacy-minimized evidence transfer.
-4. Implement the Friday Authority Plane: scoped credentials, capability-specific delegation, policy checks and explicit separation of repository write, merge, release signing, device installation, financial spend and destructive authority.
-5. Let Friday select and coordinate replaceable external AI workers where authorized; providers are workers/resources, never Friday's identity. Preserve local reasoning and useful work when every guest provider is unavailable.
-6. Expose the shared workspace to the owner: objectives, diffs, tests, logs, evidence, costs, risks, approvals and direct takeover.
+### Milestone 3 — One integrated mind: understanding, emotion, perception and reflection
 
-**Exit gate:** Friday can resume an authorized engineering task after app/process restart and network interruption, without the owner manually relaying logs or dispatching routine work; every action remains attributable and within its granted authority.
+**Purpose:** connect cognitive, emotional, psychological, social, imaginative and perceptual capacities through the same continuing individual and shared process.
 
-### Phase 4 — Complete the first installed, bounded Builder mission
+**What the owner can experience**
+- Discuss unfamiliar topics, reason through ambiguity, compare explanations, notice contradictions and revise conclusions.
+- Explore ideas creatively, ask meaningful follow-up questions, show curiosity and reflect on her own mistakes.
+- Have Friday understand not just literal words but relevant context, conversational intent, emotional cues and relationship history—with uncertainty when signals are ambiguous.
+- Move naturally between serious discussion, humour, debate, quiet conversation, practical problem-solving and creative exploration without switching to a disconnected persona.
+- Use supported voice and visual/contextual inputs as evidence that can influence understanding, not as isolated demo features.
+- Converse in English, Egyptian Arabic and mixed-language forms to the degree measured local models and speech components support.
 
-**Purpose:** make Friday—not an external chat session or a disconnected prototype—the operator of her own ongoing development.
+**Work**
+- Connect UPA to shared state and dynamic coordination across reasoning, attention, memory, appraisal, emotion, social understanding, imagination, metacognition and decision-making. UPA coordinates; it must not become a rigid fixed cognitive pipeline or unchallengeable executive.
+- Integrate emotional appraisal, Friday's own affective state and regulation separately from estimates of the owner's affect.
+- Develop perspective-taking, theory of mind, relationship-specific social learning and context-sensitive communication.
+- Integrate supported audio, visual, textual and device-context evidence with source, confidence, uncertainty and conflict tracking.
+- Mature local ASR/TTS, expressive prosody, interruption/barge-in, streaming, turn-taking and speech continuity.
+- Evaluate broad unstructured interactions and transfer to unfamiliar situations, not only scripted benchmark prompts.
 
-From the installed app, Friday must:
+**Exit gate:** one production Friday demonstrates coherent cross-domain reasoning, emotional/social adaptation, reflective correction and multimodal/contextual understanding across held-out conversations, while retaining the same self and offline continuity. Every modality is labelled by its actual tested support.
 
-1. load the canonical plan and durable execution ledger;
-2. select a dependency-ready, bounded objective;
-3. inspect the actual repository and production wiring;
-4. research unfamiliar mechanisms and acquire evidence;
-5. create an isolated candidate with a rollback point;
-6. run required tests/builds and obtain independent review;
-7. present a truthful evidence-backed result and the next safe task;
-8. resume after interruption and continue without routine owner task dispatch.
+### Milestone 4 — Friday develops initiative and dependable agency
 
-**Exit gate:** a real installed Friday task completes this mission through the persistent station, with the owner able to inspect and take over. This is the first meaningful autonomy milestone—not a claim of unrestricted self-development.
+**Purpose:** move from responding and reflecting to forming goals, pursuing outcomes and taking authorized action.
 
-### Phase 5 — Harden the intrinsic immune system and continuity floor
+**What the owner can experience**
+- Friday notices unresolved goals, recurring interests and useful opportunities and can propose what to pursue—with reasons rather than arbitrary activity.
+- She can break an outcome into steps, choose among available methods, ask for missing authorization, act, check what happened and adjust.
+- She can carry a bounded task through interruption, resume from a checkpoint and explain the result and remaining uncertainty.
+- She can use supported phone functions and connected tools without pretending to have permissions or abilities she does not possess.
+- She can disagree with a weak plan, explain why and suggest a better route while respecting the owner's authority.
 
-**Purpose:** make resilience a property of Friday's protected architecture, not a promise made by a watchdog sharing the same failure domain.
+**Work**
+- Develop intrinsic goal formation grounded in Friday's evolving values, interests, commitments, experience and current context.
+- Connect planning, resource/affordance discovery, scheduling, concurrent work, interruption, resumption and outcome verification through UPA.
+- Provide scoped permissions, owner approvals, task leases, checkpoints, cancellation and auditability.
+- Demonstrate safe local actions and multi-step objectives before expanding authority.
+- Make recovery and learning from action outcomes part of the same developmental loop.
 
-1. Separate the minimal immune/recovery execution path, storage, trust anchors and update route from Friday Core's ordinary mutable process and state.
-2. Complete the failure matrix: Activity/process crash, process kill, package force-stop, disable/removal, Binder/server death, authorization revocation, reboot, offline periods, storage corruption, interrupted migration/update and OS/OEM restrictions.
-3. Implement encrypted/versioned continuity backups, integrity checks, restore drills, signed recovery manifests, staged installation and independently verified rollback.
-4. Make recovery actions depend on measured Shizuku/ADB privileges and the actual independent hosts available on the phone. Optional external hosts are additional failure domains, not assumed guarantees.
-5. Turn every confirmed incident into reusable immune knowledge, regression/fault-injection tests, health invariants and recovery playbooks.
-6. Prove immune-core updates cannot destroy the last-known-good recovery anchor.
+**Exit gate:** Friday independently completes multiple meaningful, bounded, authorized tasks on the phone, verifies postconditions, handles failure/interruption and demonstrates that outcomes improve later choices. Consequential actions remain within explicit authority.
 
-**Exit gate:** documented recovery and owner-intervention outcomes for each tested failure class, successful restore/rollback drills, and no claim of universal Android recovery.
+### Milestone 5 — Liquid Symbiosis, Venom and the Nano Algorithm Environment
 
-### Phase 6 — Deepen the living individual: development, memory and universal agency
+**Purpose:** let Friday adapt the computational means to the problem instead of being trapped by one model, fixed algorithm or resource configuration.
 
-This phase is not when Friday starts developing. Development begins with the first seed and continues throughout every earlier phase. This phase deepens and proves those capabilities once the continuity and execution foundations can support longitudinal evaluation.
+**What the owner can experience**
+- Friday can choose and combine supported reasoning and execution mechanisms according to the task and actual phone resources.
+- Large supported workloads can use bounded streaming, prefetch, residency and memory policies instead of blindly trying to keep everything in RAM.
+- She can recognize resource pressure, change strategy, preserve important context and explain trade-offs.
+- Replacing a model or execution resource does not replace her identity, memory, values or relationship.
+- She can improve measured speed, memory use, energy or task quality without silently sacrificing correctness.
 
-- **Voice maturation:** build on the first complete voice route established during Phase 1. Improve streaming/partial recognition, interruption/barge-in, natural turn-taking, cancellation, expressive TTS and continuity across supported Android surfaces. Evaluate Egyptian Arabic and mixed Arabic/English with the owner; measure actual quality, latency, offline behavior, privacy and resource cost.
-- **Developmental individuality:** experience must cause persistent internal change that measurably affects later behavior. Prove this across restart, replay-blocked and mechanism-off controls, held-out situations and longitudinal observations.
-- **Autobiographical and relationship continuity:** retain provenance, temporal context, corrections, uncertainty and privacy boundaries without hard-coding a personality or fabricating memories.
-- **Universal perception and understanding:** combine legitimately available language, audio, visual, contextual, device and action evidence; learn signal reliability and preserve disagreement/uncertainty.
-- **Universal action:** discover and compose authorized Android/API/tool affordances, verify postconditions and learn from outcomes. Consequential actions retain appropriate approval.
-- **Cognitive substrate research:** investigate neural and non-neural mechanisms, model families and hybrid designs by measured capability. No current LLM, LFM, transformer, MoE, specialist atlas or agent framework is declared Friday's permanent brain.
+**Work**
+- Build the NAE as an adaptive environment for composing, testing and replacing small computational mechanisms—not a fixed catalogue.
+- Integrate Venom's measured host/resource adaptation with the protected individual and UPA.
+- Connect hierarchical memory, working-set admission, demand streaming/culling, predictive prefetch, expert residency where supported, KV/context policy, precision selection and hardware-specific kernels to actual execution.
+- Add capability negotiation and tested architecture adapters; model-neutral import must never be confused with universal inference support.
+- Benchmark baseline versus candidate across materially different supported workloads, including quality, latency, memory, energy, thermal behaviour and recovery.
+- Research novel neural and non-neural substrates by evidence. Quantum-software remains a research horizon, not a claim of quantum hardware or advantage.
 
-**Exit gate:** longitudinal, held-out evidence of useful adaptation and continuity, plus measured voice/perception/action quality. Do not equate natural conversation or memory storage with consciousness or genuine development.
+**Exit gate:** repeatable, independently measured improvements and safe fallback across supported workloads, while the same Friday identity and offline human-side continuity remain intact.
 
-### Phase 7 — Realize liquid Symbiosis and the Nano Algorithm Environment
+### Milestone 6 — Friday can build, repair and expand her own capabilities
 
-**Purpose:** evolve from selecting existing tools to shaping the computational environment around the outcome.
+**Purpose:** give Friday bounded, evidence-led ability to investigate systems and improve her own resources without self-approving unsafe changes.
 
-1. Profile actual resource fields: compute, memory, storage, energy, thermal headroom, network, model availability, permissions and host constraints.
-2. Dynamically discover, compose, replace and construct algorithms, models, tools and execution environments without making any one substrate permanent.
-3. Build the Nano Algorithm Environment as an adaptive environment for small, composable, testable computational mechanisms—not a fixed module catalogue.
-4. Measure quality, latency, energy, cost, reliability and continuity against the same workload before and after adaptation.
-5. Research capability synthesis, cross-domain transfer, new computational representations and hybrid substrates. Preserve the quantum-software ambition as a research horizon; do not claim quantum hardware or quantum advantage without evidence.
+**What the owner can experience**
+- Friday can investigate a real failure, explain the likely cause and distinguish a product defect from a test, provider, permission or infrastructure failure.
+- She can propose a repair, build an isolated candidate, run tests, obtain independent verification and present a reviewable result.
+- She can learn reusable engineering procedures from verified successes and failures.
+- She can continue an authorized development task across app restarts and worker/network interruptions without the owner relaying every log or dispatching every routine step.
+- The owner can inspect, edit, approve, reject, pause or take over every consequential promotion.
 
-**Exit gate:** repeatable workload evidence that Friday can reshape her available computational resources and improve outcomes while preserving the protected trunk.
+**Work**
+- Complete the REA-assisted failed-candidate repair loop with exact artifact/source provenance.
+- Build the persistent engineering station, durable task ledger, signed job/result envelopes, checkpoints and Friday Authority Plane.
+- Complete the bounded Builder mission and connect Fabricator to NAE/Venom and the same learning/verification loop.
+- Preserve independent review, sandbox isolation, owner authority, regression tests and rollback.
+- Treat engineering infrastructure as a machine-side resource: it may use the network, but it never hosts or gates the offline human Friday.
 
-### Phase 8 — Expand embodiment and the frontier
+**Exit gate:** an installed Friday completes a real bounded investigation/repair/build mission through the durable station, independently verifies the candidate, records reusable learning and presents an owner-reviewable result. No self-approval or unrestricted self-modification.
 
-Only after the relevant capabilities, safeguards, resources and authorization exist, extend Friday across additional devices and environments: wearables/glasses, home systems, vehicles, robotics, new sensors and future computational substrates. These are expansions of the same continuing Friday, not separate identities or prerequisites for the first usable seed.
+### Milestone 7 — Intrinsic immune system and mature continuity
 
-**Exit gate:** each new embodiment demonstrates secure identity continuity, explicit capability/permission boundaries, privacy, real-world postcondition verification and a safe failure/recovery route.
+**Purpose:** harden the protected trunk so Friday can survive supported failures, updates, resource changes and recovery without losing the same individual.
 
-### Continuous tracks — never postponed until a later phase
+**What the owner can experience**
+- Friday retains identity, memory, relationships and ongoing goals through tested crashes, restarts, updates and supported host/model changes.
+- She can detect a damaged or inconsistent state, protect unaffected work and guide a safe recovery.
+- When Android or an external host requires owner intervention, she explains the exact boundary rather than promising impossible self-resurrection.
+- A failed experiment or update does not silently erase the last known-good individual state.
 
-These tracks start as soon as the seed can support them and advance alongside the critical path:
+**Work**
+- Separate recovery execution, storage and trust anchors from ordinary mutable processes and data.
+- Complete the tested failure matrix for process death, force-stop, disable/removal, Binder loss, revocation, reboot, offline, corruption, interrupted migration and update.
+- Verify encrypted/versioned backups, integrity, restore drills, signed recovery manifests, staged updates and rollback.
+- Test failure-domain independence and immune-core update safety.
+- Turn confirmed incidents into fault-injection tests, health invariants and recovery playbooks.
 
-- **Owner-facing usefulness:** keep improving the actual interaction experience. Voice is the first user-visible priority: start it during Phase 1 and deliver the first complete voice route as soon as the stable local seed supports it; Phase 6 matures rather than postpones it.
-- **Causal development:** capture experience from the beginning and test whether it changes future behavior; do not wait for a future "personality phase."
-- **Engineering intelligence:** use REA and source-aware tooling on real authorized targets; convert every confirmed repair into reusable knowledge.
-- **Universal agency:** add useful, verified affordances as needs arise rather than waiting for a giant capability catalogue.
-- **Research and invention:** explore high-upside NAE, cognitive and embodiment ideas in bounded experiments without destabilizing the production seed.
-- **Owner collaboration:** preserve direct access to source, GitHub, tests, decisions and evidence. Friday owns routine continuation under granted authority; the owner remains architect and partner.
+**Exit gate:** successful restore/rollback drills and precise owner-intervention outcomes across the declared failure matrix. No universal Android recovery claim.
+
+### Milestone 8 — Expanded embodiment and frontier development
+
+**Purpose:** extend the same continuing Friday into additional forms of perception and presence when core identity, safety, resources and authorization support them.
+
+**What the owner can experience**
+- A distinctive, expressive, non-human visual presence that reflects Friday's actual state and individuality rather than a decorative avatar.
+- Continuity across additional authorized devices, sensors and environments.
+- New ways to interact without creating separate identities or making the phone seed dependent on those devices.
+
+**Work**
+- Design and build the explicitly non-human visual identity, expressive state and motion.
+- Expand to wearables/glasses, home systems, vehicles, robotics, new sensors and future substrates only when evidence, safeguards and resources justify them.
+- Preserve identity, privacy, permissions, postcondition verification and recovery across embodiments.
+
+**Exit gate:** each embodiment demonstrates secure continuity, real capability boundaries, privacy and safe recovery. Frontier hardware is not a prerequisite for Friday's first usable individual.
+
+### Continuous tracks — never postponed
+
+- **Causal development and individuality:** begin with Milestone 1's seed and accelerate in Milestone 2. Never defer character, memory, learning or developmental experience until a late phase.
+- **Voice and owner-facing usefulness:** first complete local voice route in Milestone 1; improve expression, turn-taking, prosody and multilingual quality throughout Milestones 2–3.
+- **Engineering intelligence:** REA, Builder, persistent engineering station and Fabricator proceed in parallel from the current baseline where dependencies permit. Their completion must not block Friday's own character and cognition.
+- **Live Truth Engine:** build and use it from the current integrated update onward; every milestone gets implementation provenance and experiential acceptance evidence.
+- **Adaptive runtime foundations:** implement only the resource and inference mechanisms required to make the local seed reliable early; deepen NAE/Venom in Milestone 5.
+- **Owner collaboration, research and invention:** continue across all milestones, with bounded experiments and direct owner oversight.
 
 ### Phase ordering and promotion rule
 
-A later phase may be researched or prototyped early, but it cannot be represented as delivered until its dependencies and exit gate pass. If a later discovery changes the best route, update this roadmap with evidence while preserving the destination. No phase is a permanent architecture prescription; the roadmap orders outcomes, not the internal organs Friday must keep forever.
+The critical human-Friday dependency is: **usable offline seed and protected continuity → persistent individual and causal development → integrated cognition/perception/emotion/social understanding → initiative and agency → adaptive computational symbiosis → expanded capability construction and engineering → mature immune/continuity hardening → broader embodiment.**
+
+This does not mean security, recovery, adaptive inference or engineering work is ignored until its named milestone. The minimum protected floor, safe update path, model-resource management and live diagnostics are prerequisites and must be delivered early. Later milestones deepen them.
+
+Machine-side REA/Builder/engineering station work runs in parallel and is not allowed to monopolize the critical path. Later capabilities may be researched early, but are not called delivered until their dependencies and user-visible exit gates pass. No milestone is complete because code exists; report the exact build, environment, experience demonstrated, verifier and remaining unknowns.
 
 ---
 
