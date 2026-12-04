@@ -729,3 +729,21 @@ This evidence changes the first experiment but not the production truth: Edge0 i
 **Routing correctness is a hard distinction.** Edge0's documented `predicted` mode uses predicted experts for computation and can differ from the model's original routing output. Friday's initial correctness-first mode must keep the trained model router authoritative: predictions may prefetch candidate weights, but execution uses the actual router-selected expert IDs and gate weights, loading any missing actual expert before use. Approximate predicted routing, if ever offered, is a separate mode with explicit quality/regression evidence and never silently substitutes for exact routing.
 
 The goal is to adapt the underlying principles—bounded residency, protected live experts, storage-aware loading, overlapping data movement with compute, model-aware tensor manifests and honest metrics—not to import a fixed third-party architecture wholesale. This remains one candidate method among alternatives Friday may later invent.
+
+
+### 13.10 Friday integration boundary and backend strategy
+
+Source audit of Friday main shows an existing replaceable `ModelBackend` contract for load/generate/unload, but production `InferenceService.onCreate()` directly constructs only `NanoAwareAarch64AsmBackend`. Friday's `mobile/app/src/main/cpp/CMakeLists.txt` intentionally builds no GGML inference engine. This is a useful separation point, not a reason to replace the current working backend.
+
+The first Edge0 integration should be an optional backend behind the same isolated inference boundary:
+- retain the current AArch64 assembly backend for model architectures it supports;
+- add a backend capability/asset-manifest resolver rather than selecting by filename or hard-coded family label alone;
+- build and pin Edge0's native engine as an optional arm64-v8a target only after NDK/CMake/CPU-feature compatibility is verified;
+- accept and validate Edge0's converted asset directory as a distinct model bundle; do not pass it through the raw-GGUF importer or pretend its converted assets are generic GGUF;
+- perform CPU i8mm capability preflight and expose a typed unavailable reason when unsupported;
+- keep native model/session handles inside the isolated inference process; a process death invalidates handles and permits clean reload;
+- preserve Friday's model-independent identity and continuity outside the backend; a backend switch changes only the execution resource.
+
+The existing `ModelBackend.generate(prompt)` contract returns a whole completion and does not expose a streaming callback/cancellation token. The initial adapter can prove correctness and benchmark one-shot/multi-turn behaviour, but streaming, fine-grained cancellation, runtime metrics and model lifecycle semantics may require a carefully versioned capability extension. Do not silently degrade the existing conversation path or make Edge0 the only backend.
+
+This integration should be measured as a disposable baseline first. Compare a thin adapter over Edge0's public native API with selective transfer of its expert-slot/data-movement ideas into Friday's worker. Avoid importing Edge0's entire app or model-specific pipeline into Friday's cognitive architecture.
