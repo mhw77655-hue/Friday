@@ -23,10 +23,10 @@ class Edge0AndroidHostCompatibilityTest {
     @Test
     fun `rejects incompatible ABI and old Android API`() {
         val result = Edge0AndroidHostCompatibility.assess(
-            compatibleFacts().copy(supportedAbis = listOf("armeabi-v7a"), sdkInt = 27)
+            compatibleFacts().copy(supportedAbis = listOf("armeabi-v7a"), sdkInt = 32)
         ) as Edge0AndroidHostAssessment.Incompatible
         assertTrue(result.reasons.any { it.contains("arm64-v8a") })
-        assertTrue(result.reasons.any { it.contains("API 28") })
+        assertTrue(result.reasons.any { it.contains("API 33") })
     }
 
     @Test
