@@ -8,6 +8,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.resume
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -34,6 +37,7 @@ object AckSpeech {
     private val rotation = AtomicInteger(0)
     private val prepareLock = Any()
     @Volatile private var preparedForVoiceKey: String? = null
+    @Volatile private var preparingForVoiceKey: String? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     fun init(context: Context) {
@@ -81,12 +85,44 @@ object AckSpeech {
             return
         }
         synchronized(prepareLock) {
-            if (preparedForVoiceKey == voiceKey) return
+            if (preparedForVoiceKey == voiceKey || preparingForVoiceKey != null) return
             // Voice changed (or first prepare): drop stale ack audio.
             File(ctx.cacheDir, CACHE_DIR_NAME).deleteRecursively()
-            preparedForVoiceKey = voiceKey
+            preparingForVoiceKey = voiceKey
         }
-        preloadPhrases.forEach { phrase -> TtsBridge.synthesizeToCache(phrase) { } }
+        scope.launch {
+            try {
+                // Do not enqueue the whole phrase pool against Android's TTS
+                // Binder at once. Wait for each file-completion callback before
+                // submitting the next phrase, and stop on failure/timeout.
+                val completed = runCatching {
+                    runSequentialPreloads(
+                        phrases = preloadPhrases,
+                        timeoutMs = PRELOAD_TIMEOUT_MS,
+                        spacingMs = PRELOAD_SPACING_MS
+                    ) { phrase ->
+                        suspendCancellableCoroutine { continuation ->
+                            TtsBridge.synthesizeToCache(phrase) { file ->
+                                if (continuation.isActive) {
+                                    continuation.resume(file?.isFile == true)
+                                }
+                            }
+                        }
+                    }
+                }.getOrDefault(false)
+                if (completed) {
+                    synchronized(prepareLock) { preparedForVoiceKey = voiceKey }
+                }
+            } finally {
+                synchronized(prepareLock) {
+                    if (preparingForVoiceKey == voiceKey) preparingForVoiceKey = null
+                }
+                // If the selected voice changed while the previous bounded
+                // queue was draining, prepare the new voice only after it ends.
+                val latestVoiceKey = voiceKeyOf(TtsBridge.status.value)
+                if (latestVoiceKey != null && latestVoiceKey != voiceKey) prepare()
+            }
+        }
     }
 
     private fun retryUntilReady(ctx: Context) {
@@ -118,6 +154,8 @@ object AckSpeech {
     /** Mirrors [ai.friday.assistant.FridayTts] cache naming so preload and lookup agree. */
     private fun fileFor(phrase: String): String = "${phrase.length}_${phrase.hashCode().toUInt()}.wav"
 
+    private const val PRELOAD_TIMEOUT_MS = 20_000L
+    private const val PRELOAD_SPACING_MS = 100L
     private const val PREPARE_RETRY_MS = 500L
     private const val PREPARE_MAX_RETRIES = 20
 }
