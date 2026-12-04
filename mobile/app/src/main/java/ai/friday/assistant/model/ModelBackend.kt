@@ -54,7 +54,7 @@ interface ModelBackend {
  */
 const val MODEL_SERVER_UNREACHABLE_REPLY: String =
     "My offline model runtime is unavailable or a supported resident model is not installed. I am still here; " +
-        "import a GGUF supported by Friday's bundled offline llama.cpp runtime and I can retry."
+        "import a GGUF supported by Friday's bundled offline inference runtime and I can retry."
 
 /**
  * Configuration for a model load. [modelPath] is the on-device model file the
