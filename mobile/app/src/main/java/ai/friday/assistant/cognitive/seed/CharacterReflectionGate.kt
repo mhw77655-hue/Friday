@@ -12,7 +12,9 @@ import java.security.MessageDigest
  */
 class CharacterReflectionGate(
     private val ledger: IndividualCharacterLedger,
-    private val individualId: String
+    private val individualId: String,
+    /** Trusted host callback; the model proposal itself must never authorize a write. */
+    private val authorizeReview: (ReviewDecision) -> Boolean = { false }
 ) {
     data class SourceQuote(
         val sourceRef: String,
@@ -127,6 +129,9 @@ class CharacterReflectionGate(
         decision: ReviewDecision
     ): IndividualCharacterLedger.Evidence? {
         if (!decision.approved) return null
+        require(authorizeReview(decision)) {
+            "The trusted host did not authenticate this reflection review decision."
+        }
         require(decision.decisionRef.isNotBlank() && decision.decisionRef.length <= MAX_REVIEW_REFERENCE) {
             "A review decision needs a bounded audit reference."
         }
