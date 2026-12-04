@@ -355,10 +355,9 @@ class TurnPathAssembly private constructor(
             // default, because there is no default — the host answers.
             val backend = stores.modelBackend()
             val resourceGovernor = ResourceGovernor(snapshotProvider = { ports.resourceSnapshot() })
-            // ModelManager's own `context` is unused by every adapter it builds
-            // (they derive their base URL from the configured model source at
-            // configure time) and it is nullable for exactly this reason; every
-            // real call funnels through the single [backend] above.
+            // ModelManager receives no Android Context. Imported-model vault
+            // access and selected-model persistence are supplied by the platform
+            // port below; all inference still funnels through this one backend.
             val modelManager = ModelManager(
                 context = null,
                 scope = ports.modelScope(),
