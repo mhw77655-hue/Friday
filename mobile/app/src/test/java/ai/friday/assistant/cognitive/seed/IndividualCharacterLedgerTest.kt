@@ -119,7 +119,7 @@ class IndividualCharacterLedgerTest {
             IndividualCharacterLedger.Origin.VERIFIED_ACTION, 0.75, "new:risk"
         )
 
-        val results = ledger.retrieve("distributed systems architecture", limit = 3, recentReserve = 1)
+        val results = ledger.retrieve("distributed systems architecture", limit = 3, recentReserve = 2)
         assertEquals("old:systems", results.first().sourceRef)
         assertTrue(results.any { it.sourceRef == "new:risk" })
         assertTrue(results.any { it.sourceRef == "recent:visual" })
