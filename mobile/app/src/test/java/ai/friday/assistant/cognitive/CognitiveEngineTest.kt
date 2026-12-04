@@ -141,16 +141,16 @@ class CognitiveEngineTest {
 
         awaitUntil {
             eventSnapshot(received).any { it is CognitiveEvent.GoalChanged } &&
-            received.any { it is CognitiveEvent.SubgoalUpdated } &&
-            received.any { it is CognitiveEvent.PlanUpdated } &&
-            received.any { it is CognitiveEvent.DecisionMade }
+            eventSnapshot(received).any { it is CognitiveEvent.SubgoalUpdated } &&
+            eventSnapshot(received).any { it is CognitiveEvent.PlanUpdated } &&
+            eventSnapshot(received).any { it is CognitiveEvent.DecisionMade }
         }
         job.cancel()
 
-        assertTrue(received.any { it is CognitiveEvent.GoalChanged })
-        assertTrue(received.any { it is CognitiveEvent.SubgoalUpdated })
-        assertTrue(received.any { it is CognitiveEvent.PlanUpdated })
-        assertTrue(received.any { it is CognitiveEvent.DecisionMade })
+        assertTrue(eventSnapshot(received).any { it is CognitiveEvent.GoalChanged })
+        assertTrue(eventSnapshot(received).any { it is CognitiveEvent.SubgoalUpdated })
+        assertTrue(eventSnapshot(received).any { it is CognitiveEvent.PlanUpdated })
+        assertTrue(eventSnapshot(received).any { it is CognitiveEvent.DecisionMade })
     }
 
     @Test
