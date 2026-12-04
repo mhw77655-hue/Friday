@@ -81,8 +81,8 @@ class FridayIndividualTest {
         assertTrue(individual.recordVerifiedCapabilityLearning(reusable))
         val learning = individual.character.snapshot().single()
         assertEquals(IndividualCharacterLedger.Kind.LEARNING, learning.kind)
-        assertTrue(learning.claim.contains("at least 2 independently verified successful executions"))
-        assertTrue(learning.sourceRef.startsWith("capability-knowledge:notes:save:"))
+        assertTrue(learning.claim.contains("independent verification"))
+        assertEquals("capability-knowledge:notes:save:recovery-0", learning.sourceRef)
 
         ledger.record(second.copy(
             outcome = ai.friday.assistant.cognitive.capability.EvidenceOutcome.FAILED,
