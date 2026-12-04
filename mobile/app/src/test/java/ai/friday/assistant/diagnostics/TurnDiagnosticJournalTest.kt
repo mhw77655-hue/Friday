@@ -22,10 +22,10 @@ class TurnDiagnosticJournalTest {
             componentId = "cognition.integrator")
 
         val recovered = TurnDiagnosticJournal(directory, maxEvents = 10, clock = { 200L }).snapshot()
-        assertEquals(3, recovered.size)
-        assertTrue(recovered.all { it.exchangeId == 7L })
+        assertEquals(4, recovered.size)
+        assertTrue(recovered.take(3).all { it.exchangeId == 7L })
         assertEquals(TurnDiagnosticJournal.Stage.INPUT_ACCEPTED, recovered.first().stage)
-        assertEquals(TurnDiagnosticJournal.Stage.MODEL_REQUEST_STARTED, recovered.last().stage)
+        assertEquals(TurnDiagnosticJournal.Stage.MODEL_REQUEST_STARTED, recovered[2].stage)
         assertEquals(TurnDiagnosticJournal.Stage.UPA_TRANSITION, recovered.last().stage)
         assertEquals(42L, recovered.last().exchangeId)
         assertEquals("cognition.integrator", recovered.last().componentId)
