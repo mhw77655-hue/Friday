@@ -421,12 +421,13 @@ class ModelManager(
         role: OrganRole = OrganRole.REASONING
     ): ModelHandle {
         require(importedId.isNotBlank()) { "Imported model ID is required." }
+        val appContext = context ?: throw IllegalStateException("Android model storage is unavailable.")
         val file = java.io.File(privateModelPath).canonicalFile
-        val privateRoot = java.io.File(context?.filesDir ?: throw IllegalStateException("Android model storage is unavailable."), "models/imported").canonicalFile
+        val privateRoot = java.io.File(appContext.filesDir, "models/imported").canonicalFile
         require(file.isFile && file.canRead() && file.path.startsWith(privateRoot.path + java.io.File.separator)) {
             "The selected model must be a readable file inside Friday's imported-model vault."
         }
-        val registered = UniversalGgufImporter(context).verifyRegistered(importedId, file)
+        val registered = UniversalGgufImporter(appContext).verifyRegistered(importedId, file)
             ?: throw IllegalArgumentException("The imported GGUF is missing from Friday's registry or its SHA-256 no longer matches.")
         require(registered.fileName == file.name) { "The imported model path does not match its registered file." }
         val handle = wake(
@@ -437,7 +438,7 @@ class ModelManager(
         ).handle
         if (modelBackend.isAvailable(handle)) {
             noteTurnServe(handle)
-            context?.getSharedPreferences("friday_model_selection", Context.MODE_PRIVATE)
+            appContext.getSharedPreferences("friday_model_selection", Context.MODE_PRIVATE)
                 ?.edit()
                 ?.putString("model_id_${role.tier.name}", "imported:$importedId")
                 ?.putString("model_path_${role.tier.name}", file.absolutePath)
