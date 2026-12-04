@@ -11,6 +11,7 @@ import java.nio.file.StandardCopyOption
 import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
 import java.util.UUID
+import ai.friday.assistant.cognitive.capability.CapabilityKnowledge
 
 /**
  * The app-local root of Friday's first independent individual.
@@ -91,6 +92,28 @@ class FridayIndividual private constructor(
             origin = IndividualCharacterLedger.Origin.VERIFIED_OUTCOME,
             confidence = 1.0,
             sourceRef = evidence.eventId
+        )
+        return true
+    }
+
+    /**
+     * Promote only the capability ledger's independently verified repeated
+     * successes into durable learning evidence. A single successful action
+     * is an experience, not proof of a reusable capability.
+     */
+    fun recordVerifiedCapabilityLearning(knowledge: CapabilityKnowledge): Boolean {
+        if (!knowledge.reusable || knowledge.verifiedSuccesses < 2 ||
+            knowledge.capabilityId.isBlank() || knowledge.operation.isBlank() ||
+            knowledge.lastObservedAtMs <= 0L
+        ) return false
+
+        character.record(
+            kind = IndividualCharacterLedger.Kind.LEARNING,
+            key = "capability:${knowledge.capabilityId}:${knowledge.operation}",
+            claim = "Friday has at least ${knowledge.verifiedSuccesses} independently verified successful executions of '${knowledge.operation}' through capability '${knowledge.capabilityId}' since its most recent failure; the capability evidence ledger currently marks this operation reusable.",
+            origin = IndividualCharacterLedger.Origin.VERIFIED_OUTCOME,
+            confidence = 1.0,
+            sourceRef = "capability-knowledge:${knowledge.capabilityId}:${knowledge.operation}:${knowledge.lastObservedAtMs}"
         )
         return true
     }
