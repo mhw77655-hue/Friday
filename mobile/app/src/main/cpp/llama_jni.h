@@ -112,9 +112,6 @@ typedef void (*LlamaProgressCallback)(float progress, void* user_data);
  */
 LlamaModel* llama_model_create(const LlamaModelConfig* config);
 
-/** Last model-creation error on the calling thread; valid until the next create. */
-const char* llama_model_last_create_error(void);
-
 /**
  * Get current model state.
  */
