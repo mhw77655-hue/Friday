@@ -45,6 +45,9 @@ interface PlatformPorts {
     /** The coroutine scope the long-lived organs (model manager, stores) run on. */
     fun modelScope(): CoroutineScope
 
+    /** Platform-owned durable selection and vault location for imported local models. */
+    fun modelSelectionStore(): ai.friday.assistant.model.ModelSelectionStore? = null
+
     /**
      * A LIVE reading of this device's resources at wake-admission time.
      * Injected, never defaulted to an all-clear inside the composition root: a

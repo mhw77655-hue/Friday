@@ -7,10 +7,9 @@ import kotlinx.coroutines.delay
  * FakeModelBackend — an IN-MEMORY TEST DOUBLE. It is never production
  * inference.
  *
- * Explicitly documented as the deliberate, disclosed placeholder for a real
- * llama.cpp-backed [ModelBackend] that arrives once a GGUF model exists
- * on-device (recorded as the immediate follow-up story after Stage 04 — this
- * stage is deliberately backend-agnostic).
+ * This is deliberately test-only. Production inference is provided by Friday's
+ * packaged, isolated AArch64 worker; this double validates lifecycle and
+ * configuration handoff without pretending to execute GGUF inference.
  *
  * It SIMULATES model load/unload/generate latency ([loadLatencyMs],
  * [unloadLatencyMs], [generateLatencyMs]) and reports an artificial memory
@@ -56,6 +55,10 @@ class FakeModelBackend(
     @Volatile var generateCount: Int = 0
         private set
 
+    /** Last load configuration, including the exact selected GGUF path. */
+    @Volatile var lastLoadConfig: ModelBackendConfig? = null
+        private set
+
     /** Last actual prompt sent through the test backend, for turn-path assertions. */
     @Volatile var lastPrompt: String? = null
         private set
@@ -65,6 +68,7 @@ class FakeModelBackend(
 
     override suspend fun loadModel(config: ModelBackendConfig): ModelHandle {
         delay(loadLatencyMs)
+        lastLoadConfig = config
         loadCount++
         val handle = ModelHandle(id = handleIds.incrementAndGet(), modelId = config.modelId)
         loadedHandles.add(handle)

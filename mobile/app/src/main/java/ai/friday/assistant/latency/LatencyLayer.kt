@@ -349,10 +349,10 @@ class LatencyPipeline(
                 _phase.value = LatencyLayer.Phase.THINKING
             }
 
-            // No language model is not a failed/empty Friday. When the selected
-            // provider is the placeholder heuristic, the persistent local
-            // individual handles the turn directly without invoking the model
-            // manager or waiting for the response timeout.
+            // No selected local neural model is not a failed/empty Friday.
+            // The persistent individual still receives the turn through UPA;
+            // the model-free expression path is used only when no imported or
+            // otherwise selected local model is available for the offline tier.
             if (!modelAvailable()) {
                 ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
                     id, ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.ROUTE_SELECTED,
