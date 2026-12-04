@@ -588,10 +588,8 @@ class TurnPathAssemblyTest {
             sourceRef = "verified-action:repair-17"
         )
 
-        var generatedPrompt: String? = null
         val result = assembly.engine.process(
-            userText = "Let's discuss a difficult design problem.",
-            modelCall = { prompt -> generatedPrompt = prompt; "I can describe myself from grounded evidence." }
+            userText = "Let's discuss a difficult design problem."
         )
 
         assertTrue(result.identityContextSuffix.orEmpty().contains("Friday's evolving character"))
