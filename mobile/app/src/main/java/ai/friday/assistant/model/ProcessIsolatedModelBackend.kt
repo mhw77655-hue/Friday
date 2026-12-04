@@ -31,6 +31,7 @@ class ProcessIsolatedModelBackend(context: Context) : ModelBackend {
     private val requestIds = AtomicInteger(1)
     private val pending = ConcurrentHashMap<Int, Continuation<Bundle>>()
     private val knownHandles = ConcurrentHashMap<ModelHandle, Boolean>()
+    private val unavailableReasons = ConcurrentHashMap<ModelHandle, String>()
 
     @Volatile private var remote: Messenger? = null
     @Volatile private var connection: ServiceConnection? = null
@@ -71,6 +72,7 @@ class ProcessIsolatedModelBackend(context: Context) : ModelBackend {
                         remote = null
                         connection = null
                         knownHandles.clear()
+                        unavailableReasons.clear()
                         val failure = IllegalStateException("Friday's isolated inference process stopped.")
                         pending.values.toList().forEach { it.resumeWithException(failure) }
                         pending.clear()
@@ -132,7 +134,11 @@ class ProcessIsolatedModelBackend(context: Context) : ModelBackend {
         }
         val response = request(InferenceService.MSG_LOAD, data)
         val handle = ModelHandle(response.getLong(InferenceService.KEY_HANDLE_ID), config.modelId)
-        knownHandles[handle] = response.getBoolean(InferenceService.KEY_AVAILABLE, false)
+        val available = response.getBoolean(InferenceService.KEY_AVAILABLE, false)
+        knownHandles[handle] = available
+        if (available) unavailableReasons.remove(handle)
+        else unavailableReasons[handle] = response.getString(InferenceService.KEY_UNAVAILABLE_REASON)
+            ?: "The isolated inference service did not make the selected model available."
         return handle
     }
 
@@ -150,9 +156,12 @@ class ProcessIsolatedModelBackend(context: Context) : ModelBackend {
             putLong(InferenceService.KEY_HANDLE_ID, handle.id)
         })
         knownHandles.remove(handle)
+        unavailableReasons.remove(handle)
     }
 
     override fun isLoaded(handle: ModelHandle): Boolean = knownHandles.containsKey(handle)
 
     override fun isAvailable(handle: ModelHandle): Boolean = knownHandles[handle] == true
+
+    override fun unavailableReason(handle: ModelHandle): String? = unavailableReasons[handle]
 }
