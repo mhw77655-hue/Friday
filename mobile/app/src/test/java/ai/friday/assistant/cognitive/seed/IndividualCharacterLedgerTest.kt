@@ -85,7 +85,7 @@ class IndividualCharacterLedgerTest {
         start.countDown()
         assertTrue("all ledger writes should finish", done.await(10, java.util.concurrent.TimeUnit.SECONDS))
         assertTrue("no ledger writer should fail: $failures", failures.isEmpty())
-        val restored = IndividualCharacterLedger(file, "individual-race").snapshot(20)
+        val restored = IndividualCharacterLedger(file, "individual-race") { 900L }.snapshot(20)
         assertEquals(8, restored.size)
         assertEquals((1L..8L).toList(), restored.map { it.id })
         directory.deleteRecursively()
