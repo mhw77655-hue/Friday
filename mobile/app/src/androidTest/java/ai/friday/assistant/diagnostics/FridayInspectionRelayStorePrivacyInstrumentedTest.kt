@@ -3,6 +3,7 @@ package ai.friday.assistant.diagnostics
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -43,6 +44,37 @@ class FridayInspectionRelayStorePrivacyInstrumentedTest {
     }
 
     @Test
+    fun activeOwnerConsentRenewsItsShortLeaseWithoutChangingConsentOrTaskIntake() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val preferences = context.getSharedPreferences("friday_live_inspection", Context.MODE_PRIVATE)
+        preferences.edit().clear().commit()
+        try {
+            val store = FridayInspectionRelayStore(context)
+            store.saveEnrollment("https://example.invalid")
+            store.setEnabled(true)
+            store.setTaskIntakeEnabled(true)
+
+            val consentedAt = preferences.getLong("consented_at_epoch_ms", 0L)
+            val oldExpiry = System.currentTimeMillis() + 60_000L
+            preferences.edit().putLong("enabled_until_epoch_ms", oldExpiry).commit()
+
+            assertTrue("an unexpired owner-enabled session can renew its lease", store.renewSession())
+            assertTrue(
+                "renewal must move the lease forward by the bounded session duration",
+                preferences.getLong("enabled_until_epoch_ms", 0L) > oldExpiry
+            )
+            assertEquals("renewal must not manufacture a new owner consent event", consentedAt, preferences.getLong("consented_at_epoch_ms", 0L))
+            assertTrue("renewal must not silently change the separate task-intake permission", store.isTaskIntakeEnabled())
+
+            store.setEnabled(false)
+            assertFalse("a paused session cannot renew itself", store.renewSession())
+            assertFalse("renewal cannot undo an explicit pause", store.isEnabled())
+        } finally {
+            preferences.edit().clear().commit()
+        }
+    }
+
+    @Test
     fun inspectionSessionExpiresWithoutAnotherOwnerAction() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val preferences = context.getSharedPreferences("friday_live_inspection", Context.MODE_PRIVATE)
@@ -53,6 +85,7 @@ class FridayInspectionRelayStorePrivacyInstrumentedTest {
             store.setEnabled(true)
             preferences.edit().putLong("enabled_until_epoch_ms", System.currentTimeMillis() - 1L).commit()
 
+            assertFalse("an expired session cannot renew itself", FridayInspectionRelayStore(context).renewSession())
             assertFalse("expired session must not reconnect after process restart", FridayInspectionRelayStore(context).isEnabled())
             assertFalse("expiry also disables task intake", FridayInspectionRelayStore(context).isTaskIntakeEnabled())
         } finally {

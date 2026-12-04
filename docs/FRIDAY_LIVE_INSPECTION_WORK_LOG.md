@@ -261,3 +261,21 @@ No new owner account, password, phone pairing, or APK update is required. Next a
 
 ### Truthful status
 PR #267 is merged and exact-head CI passed. The source change is not yet installed on the phone. Direct bridge is connected; separate Live Inspection relay is disconnected. Physical-device acceptance of the new read-only authorization behavior remains pending.
+
+
+## Session log — 2026-12-04 (renewable live-inspection lease repair)
+
+### Evidence and root cause
+- The production Live Inspection status endpoint became responsive after restarting the Railway `friday-openai-tunnel` service. Its latest device status is `connected=false`, `enrolled=true`, `revoked=false`. A live snapshot request is rejected because the phone is offline or inspection is not enabled. The `friday-inspection` Railway service is online with no reported deployment issues.
+- Source review found a deterministic phone-side disconnect: `FridayInspectionRelayStore` writes a 15-minute absolute expiry, and `FridayInspectionRelayClient.start()` scheduled `sessionExpiryJob` to call `disable()` when that timer elapsed. There was no renewal while Friday remained active. The server's 15-second timeout is only for completing device authentication; it does not impose a 15-minute connected-session limit.
+- The status endpoint cannot distinguish an owner switch that is OFF from an expired local lease. Therefore the exact local switch state is unknown; do not claim that expiry was observed directly on the handset.
+
+### Repair in PR #309
+- Added a 15-minute renewable lease. The client renews every five minutes only while the owner-enabled switch remains on and Friday's relay runtime is active.
+- If Friday backgrounds without its runtime service, the socket closes and renewals stop. The lease expires within 15 minutes; a later resume after expiry still requires a fresh owner action.
+- Explicit pause and revoke remain immediate. Pairing still does not enable inspection. Task intake remains a separate default-OFF permission. The exported snapshot allowlist is unchanged.
+- Added instrumented coverage for lease renewal, preservation of the original consent timestamp and separate task-intake permission, explicit pause, and rejection of expired leases.
+- The test-first RED run (#5319) reached Android instrumentation compilation and failed on the expected missing `renewSession` implementation. The current exact-head validation is run #5329 at commit `e05b715b4ce2beed38997be6ee2cdc964e50b2d7`; at log time four of six JVM shards have passed, with the APK build and disposable-phone instrumentation still running.
+
+### Truthful status
+PR #309 is open as a draft. The source repair is not yet validated by the complete exact-head run, merged, released or installed on the physical phone. The phone remains enrolled but disconnected. Do not repeat pairing or permission checks; once a release containing this fix is installed, only a fresh owner opt-in is needed if the old local lease has already expired.

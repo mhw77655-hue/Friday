@@ -40,7 +40,7 @@ class FridayInspectionRelayClient(context: Context) {
         .build()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @Volatile private var connectionJob: Job? = null
-    @Volatile private var sessionExpiryJob: Job? = null
+    @Volatile private var sessionRenewalJob: Job? = null
     @Volatile private var socket: WebSocket? = null
 
     suspend fun enroll(serverUrlInput: String, pairingCode: String) = withContext(Dispatchers.IO) {
@@ -88,12 +88,25 @@ class FridayInspectionRelayClient(context: Context) {
 
     fun start() {
         if (!store.isEnabled() || !store.isEnrolled()) return
-        if (connectionJob?.isActive == true) return
-        sessionExpiryJob?.cancel()
-        sessionExpiryJob = scope.launch {
-            delay(store.remainingSessionMs())
-            disable()
+
+        // Re-establish the short lease only if the prior owner opt-in has not
+        // expired. A process restart after expiry still requires a fresh toggle.
+        if (sessionRenewalJob?.isActive != true) {
+            if (!store.renewSession()) return
+            sessionRenewalJob = scope.launch {
+                while (isActive && store.isEnabled() && store.isEnrolled()) {
+                    delay(SESSION_RENEWAL_INTERVAL_MS)
+                    if (!store.renewSession()) {
+                        socket?.close(1000, "inspection consent lease expired")
+                        socket = null
+                        connectionJob?.cancel()
+                        return@launch
+                    }
+                }
+            }
         }
+
+        if (connectionJob?.isActive == true) return
         connectionJob = scope.launch {
             var retryDelayMs = 1_000L
             while (isActive && store.isEnabled() && store.isEnrolled()) {
@@ -254,8 +267,8 @@ class FridayInspectionRelayClient(context: Context) {
                             }
                         }
                         "revoked" -> {
-                            sessionExpiryJob?.cancel()
-                            sessionExpiryJob = null
+                            sessionRenewalJob?.cancel()
+                            sessionRenewalJob = null
                             store.clearEnrollment()
                             keys.revokeLocalKey()
                             finished.complete(Unit)
@@ -284,8 +297,8 @@ class FridayInspectionRelayClient(context: Context) {
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                 if (code == 4001) {
-                    sessionExpiryJob?.cancel()
-                    sessionExpiryJob = null
+                    sessionRenewalJob?.cancel()
+                    sessionRenewalJob = null
                     store.clearEnrollment()
                     keys.revokeLocalKey()
                     store.setStatus("Inspection access revoked")
@@ -308,8 +321,8 @@ class FridayInspectionRelayClient(context: Context) {
     fun stop() {
         connectionJob?.cancel()
         connectionJob = null
-        sessionExpiryJob?.cancel()
-        sessionExpiryJob = null
+        sessionRenewalJob?.cancel()
+        sessionRenewalJob = null
         socket?.close(1000, "Friday app backgrounded")
         socket = null
     }
@@ -337,8 +350,8 @@ class FridayInspectionRelayClient(context: Context) {
         socket = null
         connectionJob?.cancel()
         connectionJob = null
-        sessionExpiryJob?.cancel()
-        sessionExpiryJob = null
+        sessionRenewalJob?.cancel()
+        sessionRenewalJob = null
         keys.revokeLocalKey()
         store.clearEnrollment()
     }
@@ -360,6 +373,7 @@ class FridayInspectionRelayClient(context: Context) {
     }
 
     companion object {
+        private const val SESSION_RENEWAL_INTERVAL_MS = 5L * 60L * 1000L
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
     }
 }
