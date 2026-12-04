@@ -51,16 +51,21 @@ class InferenceService : Service() {
                                 params = params
                             )
                             val handle = backend.loadModel(config)
-                            handles[handle.id] = handle
                             response.putLong(KEY_HANDLE_ID, handle.id)
                             val available = backend.isAvailable(handle)
                             response.putBoolean(KEY_AVAILABLE, available)
-                            if (!available) {
+                            if (available) {
+                                handles[handle.id] = handle
+                            } else {
+                                // Typed unavailable handles carry diagnostics, not a live inference
+                                // session. Capture the reason before unloading so repeated failed
+                                // attempts cannot accumulate backend handles or native state.
                                 response.putString(
                                     KEY_UNAVAILABLE_REASON,
                                     backend.unavailableReason(handle)
                                         ?: "The offline inference backend did not make the selected model available."
                                 )
+                                backend.unloadModel(handle)
                             }
                         }
                         MSG_GENERATE -> {
