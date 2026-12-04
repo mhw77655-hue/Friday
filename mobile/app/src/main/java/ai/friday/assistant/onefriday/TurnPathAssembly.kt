@@ -150,6 +150,7 @@ class TurnPathAssembly private constructor(
         "selfModel" to selfModel.javaClass.name,
         "personaTuner" to personaTuner.javaClass.name,
         "identityContext" to identityContext.javaClass.name,
+        "characterLedger" to (identityContext.characterLedger?.javaClass?.name ?: "absent"),
         "humanCognitiveEmotionalArchitecture" to identityContext.humanCognition.javaClass.name,
         "personRelationshipModel" to personRelationshipModel.javaClass.name,
         "confidentialityFirewall" to confidentialityFirewall.javaClass.name,
@@ -314,6 +315,7 @@ class TurnPathAssembly private constructor(
                 mentalStateEstimator = mentalStateEstimator,
                 selfModel = selfModel,
                 personaTuner = personaTuner,
+                characterLedger = individual.character,
                 personRelationshipModel = personRelationshipModel,
                 confidentialityFirewall = confidentialityFirewall
             )
@@ -430,6 +432,10 @@ class TurnPathAssembly private constructor(
                 continuityGate = continuityGate,
                 capabilityFabric = capabilityFabric,
                 capabilityEvidenceLedger = capabilityEvidenceLedger,
+                verifiedCapabilityOutcomeObserver = { evidence ->
+                    individual.recordVerifiedCapabilityOutcome(evidence)
+                    Unit
+                },
                 dialectDetector = dialectDetector,
                 turnTraceStore = stores.turnTraceStore(),
                 threadTracker = stores.threadTracker(),

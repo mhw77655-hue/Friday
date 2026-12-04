@@ -113,6 +113,8 @@ class TurnPathAssemblyTest {
         assertNotNull("the real memory graph store", assembly.graphStore)
         assertNotNull("the real blended retriever", assembly.retriever)
         assertNotNull("the real identity context", assembly.identityContext)
+        assertEquals("the character ledger belongs to the same persistent individual", assembly.individual.character, assembly.identityContext.characterLedger)
+        assertTrue("the production fingerprint must expose the character evidence authority", assembly.componentFingerprint["characterLedger"]?.contains("IndividualCharacterLedger") == true)
         assertTrue("HCEA must be part of the production identity path", assembly.componentFingerprint["humanCognitiveEmotionalArchitecture"]?.contains("HumanCognitiveEmotionalArchitecture") == true)
         assertNotNull("the real emotion fusion tier", assembly.emotionFusion)
         assertNotNull("the real mental-state estimator", assembly.mentalStateEstimator)
@@ -572,6 +574,36 @@ class TurnPathAssemblyTest {
         override val batteryPercent = 100
         override val isCharging = true
     }
+    @Test
+    fun `grounded Friday character evidence reaches ordinary live generation not only identity questions`() = runBlocking {
+        val assembly = TurnPathAssembly.assemble(
+            Fixture().ports({ ResourceSnapshot.alwaysHealthy() }, { 1_000L })
+        )
+        assembly.individual.character.record(
+            kind = ai.friday.assistant.cognitive.seed.IndividualCharacterLedger.Kind.DISPOSITION,
+            key = "problem-solving",
+            claim = "Selected an evidence-checking approach after a failed hypothesis",
+            origin = ai.friday.assistant.cognitive.seed.IndividualCharacterLedger.Origin.VERIFIED_OUTCOME,
+            confidence = 0.91,
+            sourceRef = "verified-action:repair-17"
+        )
+
+        var generatedPrompt: String? = null
+        val result = assembly.engine.process(
+            userText = "What makes a good melody?",
+            sendBlock = { prompt -> generatedPrompt = prompt }
+        )
+
+        assertEquals(
+            ai.friday.assistant.cognitive.CognitiveEngine.TurnDecision.DIRECT_REPLY,
+            result.decision
+        )
+        assertTrue(result.identityContextSuffix.orEmpty().contains("Friday's evolving character"))
+        assertTrue(result.identityContextSuffix.orEmpty().contains("Selected an evidence-checking approach"))
+        assertTrue(result.identityContextSuffix.orEmpty().contains("verified-action:repair-17"))
+        assertTrue(generatedPrompt.orEmpty().contains("do not invent experiences", ignoreCase = true))
+    }
+
 }
 
 /**

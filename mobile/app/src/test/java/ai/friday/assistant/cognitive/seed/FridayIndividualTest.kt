@@ -2,6 +2,7 @@ package ai.friday.assistant.cognitive.seed
 
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -25,6 +26,39 @@ class FridayIndividualTest {
         assertEquals(firstIdentity.createdAtMs, restarted.identity.createdAtMs)
         assertEquals(firstIdentity.morphologySeed, restarted.identity.morphologySeed)
         assertEquals(1, restarted.experience.experienceCount())
+        directory.deleteRecursively()
+    }
+
+    @Test
+    fun `only independently verified capability outcomes enter Friday's own history`() {
+        val directory = File.createTempFile("friday-verified-history-", ".dir").apply { delete(); mkdirs() }
+        val individual = FridayIndividual(directory) { 500L }
+
+        val unverified = ai.friday.assistant.cognitive.capability.CapabilityEvidence(
+            capabilityId = "notes",
+            operation = "save",
+            outcome = ai.friday.assistant.cognitive.capability.EvidenceOutcome.SUCCEEDED,
+            observedAtMs = 500L,
+            source = "capability-executor",
+            verified = false,
+            eventId = "event-unverified"
+        )
+        val verified = unverified.copy(verified = true, eventId = "event-verified")
+
+        assertFalse(individual.recordVerifiedCapabilityOutcome(unverified))
+        assertTrue(individual.character.snapshot().isEmpty())
+        assertTrue(individual.recordVerifiedCapabilityOutcome(verified))
+        assertEquals("event-verified", individual.character.snapshot().single().sourceRef)
+        assertEquals(IndividualCharacterLedger.Kind.EXPERIENCE, individual.character.snapshot().single().kind)
+        assertTrue(individual.recordVerifiedCapabilityOutcome(verified))
+        assertEquals("one event is recorded once", 1, individual.character.snapshot().size)
+
+        val failed = verified.copy(
+            outcome = ai.friday.assistant.cognitive.capability.EvidenceOutcome.FAILED,
+            eventId = "event-failed"
+        )
+        assertFalse(individual.recordVerifiedCapabilityOutcome(failed))
+        assertEquals(1, individual.character.snapshot().size)
         directory.deleteRecursively()
     }
 

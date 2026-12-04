@@ -55,7 +55,9 @@ class CapabilityExecutor(
     private val evidenceSessionId: String = java.util.UUID.randomUUID().toString(),
     /** Independent postcondition check; an invocation's own success flag is not verification. */
     private val evidenceVerifier: suspend (ActionRequest, CapabilityInvocation) -> Boolean =
-        { request, invocation -> fabric.invoker.verifyPostcondition(request, invocation) }
+        { request, invocation -> fabric.invoker.verifyPostcondition(request, invocation) },
+    /** Receives only durable evidence that passed the independent postcondition verifier. */
+    private val verifiedOutcomeObserver: ((CapabilityEvidence) -> Unit)? = null
 ) {
 
     var state: ExecutionState = ExecutionState()
@@ -76,6 +78,9 @@ class CapabilityExecutor(
 
     /** Last persistence error; action execution remains independent of the evidence store. */
     var evidenceRecordingError: String? = null
+        private set
+    /** Separate failure surface for the optional autobiographical projection. */
+    var characterEvidenceRecordingError: String? = null
         private set
 
     val executedOutcomes: List<CapabilityStepOutcome> get() = outcomes.toList()
@@ -504,19 +509,29 @@ class CapabilityExecutor(
             next
         }
         try {
-            ledger.record(
-                CapabilityEvidence(
-                    capabilityId = capabilityId,
-                    operation = request.action.ifBlank { "step:${request.stepId}" },
-                    outcome = outcome,
-                    observedAtMs = nowMs().coerceAtLeast(0L),
-                    source = "capability-executor",
-                    verified = verified,
-                    detail = detail.take(1_000),
-                    eventId = "$evidenceSessionId:${evidenceKeyHash(requestKey)}#$attempt"
-                )
+            val evidence = CapabilityEvidence(
+                capabilityId = capabilityId,
+                operation = request.action.ifBlank { "step:${request.stepId}" },
+                outcome = outcome,
+                observedAtMs = nowMs().coerceAtLeast(0L),
+                source = "capability-executor",
+                verified = verified,
+                detail = detail.take(1_000),
+                eventId = "$evidenceSessionId:${evidenceKeyHash(requestKey)}#$attempt"
             )
+            ledger.record(evidence)
             evidenceRecordingError = null
+            if (outcome == EvidenceOutcome.SUCCEEDED && verified) {
+                try {
+                    verifiedOutcomeObserver?.invoke(evidence)
+                    characterEvidenceRecordingError = null
+                } catch (failure: Exception) {
+                    // The verified action remains complete even if the optional
+                    // autobiographical projection cannot be committed.
+                    characterEvidenceRecordingError =
+                        failure.message?.take(240) ?: "Verified character evidence could not be persisted."
+                }
+            }
         } catch (failure: Exception) {
             evidenceRecordingError = failure.message?.take(240) ?: "Capability evidence could not be persisted."
         }

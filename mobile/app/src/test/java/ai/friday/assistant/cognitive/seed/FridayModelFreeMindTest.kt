@@ -7,12 +7,13 @@ import org.junit.Test
 class FridayModelFreeMindTest {
 
     @Test
-    fun `identity response does not depend on a language model`() {
+    fun `model-free identity fallback does not invent a scripted character`() {
         val file = File.createTempFile("friday-mind-", ".bin").apply { delete() }
         val mind = FridayModelFreeMind(FridaySeedSubstrate(file))
         val reply = mind.respond("Who are you?")
-        assertTrue(reply.contains("I'm Friday"))
-        assertTrue(reply.contains("not what keeps my local runtime", ignoreCase = true))
+        assertTrue(reply.contains("no-model fallback", ignoreCase = true))
+        assertTrue(reply.contains("scripted personality", ignoreCase = true))
+        assertTrue(!reply.contains("I'm Friday", ignoreCase = true))
         file.delete()
     }
 

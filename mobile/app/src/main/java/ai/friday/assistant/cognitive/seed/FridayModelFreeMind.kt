@@ -104,7 +104,7 @@ class FridayModelFreeMind(
                 calculateArithmetic(input)!!
 
             IDENTITY.containsMatchIn(normalized) ->
-                "I'm $identityName. My identity and continuity live in this app, not inside a language model. Models can extend what I can understand or express, but they are not what keeps my local runtime and experiences alive."
+                "My local record identifies this individual as $identityName, but the no-model fallback cannot compose an open-ended self-description from a developed character history. I won't substitute a scripted personality for that missing capability."
 
             PROJECT_CONTINUITY.containsMatchIn(normalized) ->
                 "I can't reliably reconstruct our previous conversation or ongoing project from word associations alone. I don't currently have a grounded conversation summary available to this local response path, so I won't present loosely related words as memories."

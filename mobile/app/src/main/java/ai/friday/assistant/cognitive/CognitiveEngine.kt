@@ -219,7 +219,10 @@ class CognitiveEngine(
     /** Shared host clock for durable timestamps and time-dependent cognition. */
     private val nowMs: () -> Long = { System.currentTimeMillis() },
     /** Durable model-independent record of real capability execution outcomes. */
-    private val capabilityEvidenceLedger: ai.friday.assistant.cognitive.capability.CapabilityEvidenceLedger? = null
+    private val capabilityEvidenceLedger: ai.friday.assistant.cognitive.capability.CapabilityEvidenceLedger? = null,
+    /** Projects independently verified action outcomes into Friday's own experience ledger. */
+    private val verifiedCapabilityOutcomeObserver:
+        ((ai.friday.assistant.cognitive.capability.CapabilityEvidence) -> Unit)? = null
 ) : PlanDriver {
 
     private val intentInference = IntentInference(scope)
@@ -1417,7 +1420,8 @@ class CognitiveEngine(
             driver = this,
             goalPlanner = goalPlanner,
             nowMs = nowMs,
-            evidenceLedger = capabilityEvidenceLedger
+            evidenceLedger = capabilityEvidenceLedger,
+            verifiedOutcomeObserver = verifiedCapabilityOutcomeObserver
         )
         executor.load()
         val outcome = executor.executeNextStep()
