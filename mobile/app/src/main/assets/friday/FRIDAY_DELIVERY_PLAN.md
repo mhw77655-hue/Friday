@@ -2893,7 +2893,7 @@ Two owner-directed workstreams have now landed on main after exact-head CI passe
 **PR #310 — evidence-grounded Friday character foundation**
 - Merge commit: `7ccb8ad1df3368642d86f23fcb1a940a58024641`
 - Exact-head CI run: `47267265058` — success.
-- All six JVM shards passed; whole-repository source inventory/Kotlin vision audit passed; disposable Android phone-twin instrumentation passed; debug APK build and Android Lint passed.
+- All six JVM shards passed; the source inventory/Kotlin vision audit job completed successfully, but its heuristic report contained 314 candidate deviations and 556 observations. These are not 314 confirmed defects: many are fixed classification/state enums and direct dependency wires requiring human review. It did flag the character ledger's fixed `MAX_RECORDS=4096` cap as a real memory-development limitation; this remains follow-up work. Disposable Android phone-twin instrumentation passed; debug APK build and Android Lint passed.
 - Added a durable app-private `IndividualCharacterLedger` anchored to the stable `FridayIndividual` identity. Evidence carries kind, origin, confidence, timestamp and source reference; contradictions are retained rather than flattened into a fixed trait vector.
 - Independently verified successful capability outcomes enter autobiographical history as `EXPERIENCE`, not automatically as `LEARNING`.
 - Current character evidence reaches the real production `IdentityContext` and ordinary direct-reply prompt, not only self-referential questions.
@@ -2903,7 +2903,7 @@ Two owner-directed workstreams have now landed on main after exact-head CI passe
 **PR #311 — owner-enabled external connections remain hosted in the background**
 - Merge commit: `36aabd415e3296d71e1f8e4c853a1f165dc0b1fb`
 - Exact-head CI run: `47268430503` — success.
-- All six JVM shards passed; whole-repository source inventory/Kotlin vision audit passed; debug APK build and Android Lint passed; disposable Android phone-twin instrumentation passed.
+- All six JVM shards passed; source inventory/Kotlin vision audit job completed successfully (its heuristic findings require human triage, not automatic acceptance); debug APK build and Android Lint passed; disposable Android phone-twin instrumentation passed.
 - An explicitly enabled live-inspection relay or direct ChatGPT tunnel now starts the existing microphone-free foreground host with an ongoing notification. The host remains while any owner-enabled runtime/inspection/tunnel setting requires it.
 - Disabling Keep Friday Alive while an external connection remains enabled downgrades the host to core-only and stops microphone ownership; it does not silently continue recording.
 - Inspection's short consent lease can renew while the owner uses another app. Expired leases still require fresh owner action. The connection remains separately opt-in.
@@ -2922,4 +2922,20 @@ Two owner-directed workstreams have now landed on main after exact-head CI passe
 3. Build the next Milestone 2 increment: a model-generated, source-linked reflection candidate pipeline with independent evidence-reference/quote validation, explicit provisional-vs-confirmed interpretation, contradiction/correction handling and causal longitudinal tests. Do not turn the current evidence ledger into a hardcoded trait profile.
 4. Replace the foundation's fixed-count/recency-only character evidence projection with adaptive storage-aware consolidation and relevance-based retrieval through the canonical memory architecture before treating long-term character memory as complete.
 5. Do not merge the stale divergent PRs #292, #294, #297 or #279 wholesale. Their bases are substantially behind/diverged from main; UPA and NAE foundations are already present and wired on current main. Reuse only individually reviewed improvements that are still missing and compatible with the current production architecture.
+
+
+
+### 30.52 Final combined mainline validation for PR #310 and PR #311 — 2026-12-04
+
+The exact combined mainline commit `398ea06e88f43eeb798e81688c993147e672faff` passed workflow run `47269697210`:
+- All six JVM test shards: PASS.
+- Pinned ARMv8.0 AArch64 offline inference worker build: PASS.
+- Embedded Android tunnel bridge builds for supported ABIs: PASS.
+- Android debug APK build and Android Lint: PASS.
+- Disposable Android phone-twin instrumentation: PASS — 100 tests, zero failures, one skipped.
+- The owner-enabled inspection foreground-host lifecycle test passed on the combined mainline build (49.537 seconds): it enabled inspection from a visible activity, started the microphone-free foreground host, moved Friday to the background, and verified the host and consent state remained active.
+- Whole-repository source inventory/Kotlin vision audit job: completed successfully, but its report contains 314 candidate deviations and 556 observations. This is a heuristic inventory, not a clean bill of health or a list of 314 confirmed defects. Human triage is required. The character ledger's fixed 4,096-record cap is a real follow-up; other findings include closed operational enums and direct wiring that must be judged against their actual role and safety requirements.
+- This remains emulator/CI evidence. It does not prove physical-phone model loading, offline conversation, background lease renewal under OEM/process pressure, or actual installed-update recovery.
+
+**Release state:** no production-signed APK or public release has been produced for this combined commit yet. The next release action is a production-signed candidate build, withheld from public publication until the owner installs it and Phase 1 physical-device acceptance passes. A debug APK is not a substitute for the production signing identity.
 
