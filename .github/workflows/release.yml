@@ -1,10 +1,9 @@
 name: Friday signed release
 
 on:
-  workflow_run:
-    workflows: ["build"]
-    types: [completed]
-    branches: [main]
+  # Production APK publication is an explicit owner-approved action after the
+  # integrated milestone gate. Ordinary CI success must never auto-publish a
+  # narrow repair or documentation-only update.
   workflow_dispatch:
     inputs:
       force_release:
@@ -22,12 +21,9 @@ concurrency:
 jobs:
   signed-release:
     if: >-
-      (github.event_name == 'workflow_dispatch' &&
-       github.actor == github.repository_owner &&
-       github.ref == 'refs/heads/main') ||
-      (github.event_name == 'workflow_run' &&
-       github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.head_branch == 'main')
+      github.event_name == 'workflow_dispatch' &&
+      github.actor == github.repository_owner &&
+      github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
@@ -189,14 +185,15 @@ jobs:
             exit 0
           fi
           CHANGED_FILES="$(git diff --name-only "$PREVIOUS_RELEASE_SHA" "$TARGET_SHA")"
-          if grep -Eq '^(mobile/app/|mobile/tunnel-bridge/|gradle/|build.gradle.kts|settings.gradle.kts|gradle.properties|scripts/build_friday_asm_worker.sh|third_party/licenses/llm.asm-LICENSE.txt)' <<< "$CHANGED_FILES"; then
+          # Roadmap-only updates are packaged for in-app visibility but are not product releases.
+          PRODUCT_CHANGES="$(grep -Ev "^mobile/app/src/main/assets/friday/FRIDAY_DELIVERY_PLAN[.]md$" <<< "$CHANGED_FILES" || true)"
+          if grep -Eq '^(mobile/app/|mobile/tunnel-bridge/|gradle/|build.gradle.kts|settings.gradle.kts|gradle.properties|scripts/build_friday_asm_worker.sh|third_party/licenses/llm.asm-LICENSE.txt)' <<< "$PRODUCT_CHANGES"; then
             echo "Android product/build source changed."
             echo "release_needed=true" >> "$GITHUB_OUTPUT"
           else
             echo "No Android product/build source changed; no release needed."
             echo "release_needed=false" >> "$GITHUB_OUTPUT"
           fi
-
       - name: Set up Go for the embedded Android tunnel
         if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true'
         uses: actions/setup-go@v5

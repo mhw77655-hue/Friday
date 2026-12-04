@@ -2879,3 +2879,8 @@ The owner explicitly requires Friday's complete personality and character to be 
 - Demonstrate offline self-description and coherent personality-conditioned interaction with the network disabled. The GGUF supplies language/reasoning capacity; it does not supply or own Friday's identity.
 
 **Release rule:** This is a mandatory part of the same integrated application update and Phase 1 milestone delivery. A model that answers fluently but has no evidence-grounded, persistent and behaviorally causal character fails acceptance. A scripted character that sounds consistent but does not develop from actual experience also fails acceptance.
+
+
+### 30.51 Integrated-release discipline — documentation is not a product release — 2026-12-04
+
+The canonical and APK-packaged roadmap may change independently of Android functionality. Those roadmap-only changes must not trigger a signed APK release or be presented as a user-facing upgrade. The signed-release workflow excludes the packaged roadmap asset when deciding whether Android product code changed and no longer runs automatically after ordinary CI. Production APK publication requires an explicit owner-dispatched workflow after the integrated milestone gate passes; the force-release input remains an explicit override for a no-source-change rebuild. The integrated update still uses the full §30.49 and §30.50 acceptance gates; no isolated fix is relabelled as the promised major upgrade.
