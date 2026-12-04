@@ -588,14 +588,16 @@ class TurnPathAssemblyTest {
             sourceRef = "verified-action:repair-17"
         )
 
+        var generatedPrompt: String? = null
         val result = assembly.engine.process(
-            userText = "Let's discuss a difficult design problem."
+            userText = "Let's discuss a difficult design problem.",
+            sendBlock = { prompt -> generatedPrompt = prompt }
         )
 
         assertTrue(result.identityContextSuffix.orEmpty().contains("Friday's evolving character"))
         assertTrue(result.identityContextSuffix.orEmpty().contains("Selected an evidence-checking approach"))
         assertTrue(result.identityContextSuffix.orEmpty().contains("verified-action:repair-17"))
-        assertTrue(result.generationPayload.orEmpty().contains("Do not invent experiences"))
+        assertTrue(generatedPrompt.orEmpty().contains("Do not invent experiences"))
     }
 
 }
