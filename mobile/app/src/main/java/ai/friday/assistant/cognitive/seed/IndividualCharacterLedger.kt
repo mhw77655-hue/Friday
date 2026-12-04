@@ -21,7 +21,7 @@ class IndividualCharacterLedger(
     private val individualId: String,
     private val nowMs: () -> Long
 ) {
-    enum class Kind { VALUE, INTEREST, DISPOSITION, COMMITMENT, LEARNING, CREATIVE_PREFERENCE }
+    enum class Kind { VALUE, INTEREST, DISPOSITION, COMMITMENT, LEARNING, CREATIVE_PREFERENCE, EXPERIENCE }
     enum class Origin { VERIFIED_ACTION, VERIFIED_OUTCOME, EXPLICIT_SELF_COMMITMENT, REVIEWED_SELF_REFLECTION }
 
     data class Evidence(
