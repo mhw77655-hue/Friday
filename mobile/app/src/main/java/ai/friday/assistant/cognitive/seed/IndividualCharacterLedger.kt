@@ -19,7 +19,7 @@ import java.util.zip.CRC32
 class IndividualCharacterLedger(
     private val file: File,
     private val individualId: String,
-    private val nowMs: () -> Long = { System.currentTimeMillis() }
+    private val nowMs: () -> Long
 ) {
     enum class Kind { VALUE, INTEREST, DISPOSITION, COMMITMENT, LEARNING, CREATIVE_PREFERENCE }
     enum class Origin { VERIFIED_ACTION, VERIFIED_OUTCOME, EXPLICIT_SELF_COMMITMENT, REVIEWED_SELF_REFLECTION }
