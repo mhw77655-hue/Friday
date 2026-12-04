@@ -155,6 +155,28 @@ class ModelManagerTest {
         root.deleteRecursively()
     }
 
+    @Test
+    fun `stale non-imported selection cannot activate the neural conversation route`() = runBlocking {
+        val root = Files.createTempDirectory("friday-stale-model-selection").toFile()
+        val vault = File(root, "models/imported").apply { mkdirs() }
+        val model = File(vault, "stale.gguf").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        val store = TestModelSelectionStore(vault).apply {
+            writeSelection(
+                ModelTier.ON_DEMAND_REASONING,
+                ModelSelectionStore.Selection("legacy-provider-profile", model.absolutePath)
+            )
+        }
+        val manager = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = FakeModelBackend(),
+            modelSelectionStore = store,
+            autoSweep = false
+        )
+        assertFalse(manager.hasSelectedLocalModel())
+        root.deleteRecursively()
+    }
+
     private class TestModelSelectionStore(
         private val vault: File
     ) : ModelSelectionStore {
