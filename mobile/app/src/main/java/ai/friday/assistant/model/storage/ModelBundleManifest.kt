@@ -172,7 +172,6 @@ object ModelBundleManifestValidator {
         require(segments.none { ':' in it }) { "Bundle path contains a platform-specific separator: $path" }
     }
 
-    private fun sha256(bytes: ByteArray): String = sha256Digest(bytes)
 
     private fun sha256Digest(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
