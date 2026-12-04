@@ -670,13 +670,14 @@ class CapabilityExecutorTest {
             fabric,
             driver,
             goalPlanner = planner,
+            maxReplans = 0,
             evidenceVerifier = { _, _ -> false },
             verifiedOutcomeObserver = { observed += it }
         )
 
-        executor.executeNextStep()
+        val summary = executor.run()
 
         assertTrue(observed.isEmpty())
-        assertEquals(ExecutionStatus.FAILED, executor.state.status)
+        assertEquals(ExecutionStatus.FAILED, summary.status)
     }
 }
