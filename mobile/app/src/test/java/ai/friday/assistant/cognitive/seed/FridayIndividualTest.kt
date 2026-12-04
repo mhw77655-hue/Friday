@@ -49,6 +49,7 @@ class FridayIndividualTest {
         assertTrue(individual.character.snapshot().isEmpty())
         assertTrue(individual.recordVerifiedCapabilityOutcome(verified))
         assertEquals("event-verified", individual.character.snapshot().single().sourceRef)
+        assertEquals(IndividualCharacterLedger.Kind.EXPERIENCE, individual.character.snapshot().single().kind)
         assertTrue(individual.recordVerifiedCapabilityOutcome(verified))
         assertEquals("one event is recorded once", 1, individual.character.snapshot().size)
 
