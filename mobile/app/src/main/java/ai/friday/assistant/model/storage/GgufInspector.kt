@@ -1,6 +1,5 @@
 package ai.friday.assistant.model.storage
 
-import java.io.EOFException
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -122,8 +121,8 @@ object GgufInspector {
             val offsets = ArrayList<Long>(tensorCount.coerceAtMost(100_000L).toInt())
             repeat(tensorCount.toInt()) {
                 val tensorName = readString()
-                require(tensorName.isNotBlank() && tensorName.toByteArray(Charsets.UTF_8).size <= 64) {
-                    "GGUF contains an invalid tensor name."
+                require(tensorName.isNotBlank()) {
+                    "GGUF contains an empty tensor name."
                 }
                 val dimensions = readU32()
                 require(dimensions in 1..8) { "GGUF tensor dimensionality is invalid." }
@@ -140,7 +139,6 @@ object GgufInspector {
             require(dataStart <= input.length()) { "GGUF tensor data section is truncated." }
             val dataBytes = input.length() - dataStart
             require(offsets.all { it < dataBytes }) { "GGUF tensor offset points outside the tensor data section." }
-            require(offsets.distinct().size == offsets.size) { "GGUF contains duplicate tensor data offsets." }
 
             return GgufInspection(
                 version, architecture!!, name, tensorCount, metadataCount,
