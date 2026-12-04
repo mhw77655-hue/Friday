@@ -431,7 +431,14 @@ class ModelManager(
             modelId = "imported:$importedId",
             modelPath = file.absolutePath
         ).handle
-        if (modelBackend.isAvailable(handle)) noteTurnServe(handle)
+        if (modelBackend.isAvailable(handle)) {
+            noteTurnServe(handle)
+            context?.getSharedPreferences("friday_model_selection", Context.MODE_PRIVATE)
+                ?.edit()
+                ?.putString("model_id_${role.tier.name}", "imported:$importedId")
+                ?.putString("model_path_${role.tier.name}", file.absolutePath)
+                ?.apply()
+        }
         return handle
     }
 
@@ -455,7 +462,15 @@ class ModelManager(
         var tier = role.tier
         while (true) {
             val cached = synchronized(lifecycleLock) { cachedByTier[tier] }
-            val requestedModelId = modelId ?: defaultModelId(tier)
+            val savedSelection = if (modelId == null) {
+                context?.getSharedPreferences("friday_model_selection", Context.MODE_PRIVATE)?.let { prefs ->
+                    val savedId = prefs.getString("model_id_${tier.name}", null)
+                    val savedPath = prefs.getString("model_path_${tier.name}", null)
+                    if (savedId != null && savedPath != null) savedId to savedPath else null
+                }
+            } else null
+            val requestedModelId = modelId ?: savedSelection?.first ?: defaultModelId(tier)
+            val requestedModelPath = modelPath ?: savedSelection?.second
             if (cached != null && cached.modelId != requestedModelId) {
                 val replaced = synchronized(lifecycleLock) {
                     if (cachedByTier[tier] == cached) {
@@ -486,7 +501,7 @@ class ModelManager(
                 }
             }
             if (tier == ModelTier.RESIDENT) {
-                val handle = loadOnce(tier, modelId = modelId ?: defaultModelId(tier), providerType = providerType, modelPath = modelPath)
+                val handle = loadOnce(tier, modelId = modelId ?: defaultModelId(tier), providerType = providerType, modelPath = requestedModelPath)
                 return WakeResult(handle = handle, requestedTier = role.tier, servedTier = tier)
             }
             when (val decision = resourceGovernor.admit(
