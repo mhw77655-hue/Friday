@@ -123,6 +123,7 @@ class IndividualCharacterLedgerTest {
         assertEquals("old:systems", results.first().sourceRef)
         assertTrue(results.any { it.sourceRef == "new:risk" })
         assertTrue(results.any { it.sourceRef == "recent:visual" })
+        assertFalse(results.any { it.sourceRef == "old:risk" })
         directory.deleteRecursively()
     }
 
