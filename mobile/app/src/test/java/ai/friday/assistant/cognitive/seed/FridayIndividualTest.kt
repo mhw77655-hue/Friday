@@ -63,6 +63,37 @@ class FridayIndividualTest {
     }
 
     @Test
+    fun `only repeated independently verified capability knowledge is promoted to durable learning`() {
+        val directory = File.createTempFile("friday-capability-learning-", ".dir").apply { delete(); mkdirs() }
+        val individual = FridayIndividual(directory) { 10_000L }
+        val ledger = ai.friday.assistant.cognitive.capability.CapabilityEvidenceLedger(directory) { 10_000L }
+
+        val first = ai.friday.assistant.cognitive.capability.CapabilityEvidence(
+            capabilityId = "notes", operation = "save", outcome = ai.friday.assistant.cognitive.capability.EvidenceOutcome.SUCCEEDED,
+            observedAtMs = 1_000L, source = "capability-executor", verified = true, eventId = "event-1"
+        )
+        val second = first.copy(observedAtMs = 2_000L, eventId = "event-2")
+        ledger.record(first)
+        assertFalse(individual.recordVerifiedCapabilityLearning(ledger.knowledge().single()))
+        ledger.record(second)
+        val reusable = ledger.knowledge().single()
+        assertTrue(reusable.reusable)
+        assertTrue(individual.recordVerifiedCapabilityLearning(reusable))
+        val learning = individual.character.snapshot().single()
+        assertEquals(IndividualCharacterLedger.Kind.LEARNING, learning.kind)
+        assertTrue(learning.claim.contains("at least 2 independently verified successful executions"))
+        assertTrue(learning.sourceRef.startsWith("capability-knowledge:notes:save:"))
+
+        ledger.record(second.copy(
+            outcome = ai.friday.assistant.cognitive.capability.EvidenceOutcome.FAILED,
+            verified = false, observedAtMs = 3_000L, eventId = "event-3"
+        ))
+        assertFalse(individual.recordVerifiedCapabilityLearning(ledger.knowledge().single()))
+        assertEquals("a failure revokes the reusable-learning projection", 1, individual.character.snapshot().size)
+        directory.deleteRecursively()
+    }
+
+    @Test
     fun `each newly created individual receives a distinct persistent identity`() {
         val firstDir = File.createTempFile("friday-one-", ".dir").apply { delete(); mkdirs() }
         val secondDir = File.createTempFile("friday-two-", ".dir").apply { delete(); mkdirs() }
