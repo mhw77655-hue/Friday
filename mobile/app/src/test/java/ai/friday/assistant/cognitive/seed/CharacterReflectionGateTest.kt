@@ -56,7 +56,22 @@ class CharacterReflectionGateTest {
         assertTrue(ledger.snapshot().none { it.origin == IndividualCharacterLedger.Origin.REVIEWED_SELF_REFLECTION })
 
         val approvedReview = rejectedReview.copy(approved = true, decisionRef = "owner-review-2")
-        val recorded = gate.applyReview(accepted, approvedReview)!!
+        var unauthorizedWriteRejected = false
+        try {
+            gate.applyReview(accepted, approvedReview)
+        } catch (_: IllegalArgumentException) {
+            unauthorizedWriteRejected = true
+        }
+        assertTrue(unauthorizedWriteRejected)
+        assertTrue(ledger.snapshot().none { it.origin == IndividualCharacterLedger.Origin.REVIEWED_SELF_REFLECTION })
+
+        val trustedGate = CharacterReflectionGate(ledger, "friday-1") { decision ->
+            decision.authority == CharacterReflectionGate.ReviewAuthority.OWNER &&
+                decision.decisionRef == "owner-review-2"
+        }
+        val trustedValidation = trustedGate.validate(candidate, nowMs = 20_000L)
+        val trustedCandidate = (trustedValidation as CharacterReflectionGate.Validation.Accepted).candidate
+        val recorded = trustedGate.applyReview(trustedCandidate, approvedReview)!!
         assertEquals(IndividualCharacterLedger.Origin.REVIEWED_SELF_REFLECTION, recorded.origin)
         assertEquals(0.85, recorded.confidence, 0.0)
         assertTrue(recorded.sourceRef.contains("owner"))
