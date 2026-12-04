@@ -90,6 +90,14 @@ class FridayIndividualTest {
         ))
         assertFalse(individual.recordVerifiedCapabilityLearning(ledger.knowledge().single()))
         assertEquals("a failure revokes the reusable-learning projection", 1, individual.character.snapshot().size)
+
+        ledger.record(second.copy(observedAtMs = 4_000L, eventId = "event-4"))
+        ledger.record(second.copy(observedAtMs = 5_000L, eventId = "event-5"))
+        val recovered = ledger.knowledge().single()
+        assertTrue(recovered.reusable)
+        assertTrue(individual.recordVerifiedCapabilityLearning(recovered))
+        assertEquals("recovery creates a new, separately attributable learning epoch", 2, individual.character.snapshot().size)
+        assertTrue(individual.character.snapshot().last().sourceRef.endsWith("recovery-3000"))
         directory.deleteRecursively()
     }
 
