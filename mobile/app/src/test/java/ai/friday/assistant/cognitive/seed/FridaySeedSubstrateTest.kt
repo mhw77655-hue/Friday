@@ -45,6 +45,39 @@ class FridaySeedSubstrateTest {
     }
 
     @Test
+    fun `delivered response is stored as interaction not verified outcome`() {
+        val file = tempJournal()
+        val seed = FridaySeedSubstrate(file)
+        seed.observeResponse(
+            context = mapOf("signal:lever" to 1.0),
+            response = mapOf("word:panel" to 1.0, "word:opens" to 1.0)
+        )
+
+        val experience = seed.recentExperiences().single()
+        assertTrue(experience.features.containsKey("event:response_delivered"))
+        assertTrue(experience.outcomes.containsKey("response:word:panel"))
+        assertFalse(experience.outcomes.containsKey("action:success"))
+        val inferred = seed.infer(mapOf("signal:lever" to 1.0))
+        assertTrue(inferred.containsKey("response:word:panel"))
+        file.delete()
+    }
+
+    @Test
+    fun `independently observed outcomes remain distinct from delivered responses`() {
+        val file = tempJournal()
+        val seed = FridaySeedSubstrate(file)
+        seed.observeOutcome(
+            context = mapOf("signal:lever" to 1.0),
+            outcome = mapOf("action:panel_opened" to 1.0)
+        )
+
+        val experience = seed.recentExperiences().single()
+        assertFalse(experience.features.containsKey("event:response_delivered"))
+        assertTrue(experience.outcomes.containsKey("action:panel_opened"))
+        file.delete()
+    }
+
+    @Test
     fun `failed durable append does not mutate experience or association state`() {
         val blocker = File.createTempFile("friday-seed-blocker-", ".tmp")
         val journal = File(blocker, "experiences.bin")

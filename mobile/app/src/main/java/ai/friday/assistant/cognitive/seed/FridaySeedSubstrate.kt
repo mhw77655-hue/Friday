@@ -87,26 +87,50 @@ class FridaySeedSubstrate(
     }
 
     /**
-     * Record an observed outcome (not a predicted one). The resulting
-     * source→outcome relations can influence future inference.
+     * Record an independently observed outcome, such as a verified task result.
+     * Callers must not use this for a reply merely because it was generated or
+     * delivered; delivery is not evidence of correctness or usefulness.
      */
     @Synchronized
     fun observeOutcome(
         context: Map<String, Double>,
         outcome: Map<String, Double>
+    ): LearningReceipt = appendAssociationExperience(context, outcome)
+
+    /**
+     * Record that Friday emitted a response in a context. This captures an
+     * interaction association without teaching that the response succeeded.
+     * Response targets are namespaced so later inference can distinguish them
+     * from externally observed outcomes.
+     */
+    @Synchronized
+    fun observeResponse(
+        context: Map<String, Double>,
+        response: Map<String, Double>
+    ): LearningReceipt {
+        val responseFeatures = response.entries.associate { (key, value) ->
+            "response:$key" to value
+        }
+        val markedContext = context + ("event:response_delivered" to 1.0)
+        return appendAssociationExperience(markedContext, responseFeatures)
+    }
+
+    private fun appendAssociationExperience(
+        context: Map<String, Double>,
+        targets: Map<String, Double>
     ): LearningReceipt {
         val cleanContext = cleanFeatures(context)
-        val cleanOutcome = cleanFeatures(outcome)
-        // Persist first: a failed append must not teach Friday an outcome
+        val cleanTargets = cleanFeatures(targets)
+        // Persist first: a failed append must not teach Friday an association
         // that will disappear after restart.
-        val experience = Experience(nextId, nowMs(), cleanContext, cleanOutcome)
+        val experience = Experience(nextId, nowMs(), cleanContext, cleanTargets)
         append(experience)
-        val changed = associate(cleanContext, cleanOutcome)
+        val changed = associate(cleanContext, cleanTargets)
         experiences.add(experience)
         nextId++
         trimInMemory()
         previousFeatures = cleanContext
-        return LearningReceipt(experience.id, cleanContext.size + cleanOutcome.size, changed)
+        return LearningReceipt(experience.id, cleanContext.size + cleanTargets.size, changed)
     }
 
     /** Infer likely related/outcome features from a new context. */

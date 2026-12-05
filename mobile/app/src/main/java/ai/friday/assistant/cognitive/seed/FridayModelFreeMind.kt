@@ -30,7 +30,7 @@ class FridayModelFreeMind(
         if (!learningEnabled) return
         val context = features(input)
         val outcome = features(observedOutcome)
-        if (context.isNotEmpty() && outcome.isNotEmpty()) substrate.observeOutcome(context, outcome)
+        if (context.isNotEmpty() && outcome.isNotEmpty()) substrate.observeResponse(context, outcome)
     }
 
     fun respond(input: String): String {
@@ -39,8 +39,11 @@ class FridayModelFreeMind(
             substrate.infer(features(input), limit = 8)
         } else {
             emptyMap<String, Double>()
-        }).filterKeys { it.startsWith("word:") }
-            .keys.map { it.removePrefix("word:") }
+        }).filterKeys { it.startsWith("word:") || it.startsWith("response:word:") }
+            .keys.map { key ->
+                if (key.startsWith("response:word:")) key.removePrefix("response:word:")
+                else key.removePrefix("word:")
+            }
 
         MY_NAME.matchEntire(input.trim())?.groupValues?.getOrNull(1)?.let { rawName ->
             val name = rawName.trim().trimEnd('.', '!', '?').take(80)

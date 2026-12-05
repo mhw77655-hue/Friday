@@ -55,6 +55,18 @@ class FridayModelFreeMindTest {
     }
 
     @Test
+    fun `delivered model reply is recalled as a response association not a verified action`() {
+        val file = File.createTempFile("friday-response-learning-", ".bin").apply { delete() }
+        val first = FridayModelFreeMind(FridaySeedSubstrate(file))
+        first.observeOutcome("the unfamiliar lever", "the panel opens")
+        val restarted = FridayModelFreeMind(FridaySeedSubstrate(file))
+        val reply = restarted.respond("the unfamiliar lever")
+        assertTrue(reply.contains("panel") || reply.contains("opens"))
+        assertTrue(reply.contains("not verified meanings"))
+        file.delete()
+    }
+
+    @Test
     fun `common hay greeting is understood without a model`() {
         val file = File.createTempFile("friday-mind-", ".bin").apply { delete() }
         val mind = FridayModelFreeMind(FridaySeedSubstrate(file))
