@@ -3398,3 +3398,9 @@ The older §33.3 statement that streaming is absent from the inference backend i
 - The isolated `:voice` habitat provisions the model and returns its shared app-data path. `FridayMic` loads Sherpa's Kotlin `Vad` wrapper in the app process and uses 512-sample 16 kHz frames, 0.45 speech threshold, 0.45 s minimum silence, 0.20 s minimum speech and 10 s max segment duration.
 - Moonshine ASR remains isolated in `:voice`; only lightweight VAD/endpointing runs beside microphone capture. If model download, JNI initialization or VAD execution fails, FridayMic automatically returns to the previous RMS endpointing path rather than losing voice input.
 - This improves local speech segmentation but does not yet make ASR itself streaming: completed segments still use the WAV-to-`:voice` handoff. The next input milestone is streaming PCM/partial Moonshine recognition with interruption-safe session identity. Emulator and physical-device audio validation are required.
+
+
+### 41.9 Canonical production-path wiring for streamed speech
+- The first incremental-speech commit added the observer to the standalone `LatencyLayer` bridge, but the production Android runtime installs the pipeline built by `TurnPathAssembly`. A source-path audit found that this canonical bridge still called `ModelManager.send(text)` without the observer and that its full-speech callback bypassed the duplicate-suppression marker.
+- Corrected the actual production `TurnPathAssembly` bridge to request the shared per-generation `ModelGenerationListener` from `LatencyLayer`, and corrected its full-speech callback to consume the matching streamed-reply marker. The standalone bridge now uses the same listener factory. This is the wiring required for the UPA `sendBlock` → `CognitiveEngine` → `ModelManager` path to stream speech in the installed app rather than only in a secondary bridge.
+- Exact-head CI and emulator validation are required before treating this wiring as verified.

@@ -549,7 +549,11 @@ class TurnPathAssembly private constructor(
                 dispatch = { block -> ports.runTurnWork(block) },
                 scheduleDelayed = { ms, block -> ports.runLater(ms, block) },
                 ackSpeak = { text -> ports.speakFastAck(text) },
-                fullSpeak = { text -> ports.speakFullReply(text) },
+                fullSpeak = { text ->
+                    if (!ai.friday.assistant.latency.LatencyLayer.consumeStreamedReply(text)) {
+                        ports.speakFullReply(text)
+                    }
+                },
                 logTurn = { fromFriday, text -> ports.logTurn(fromFriday, text) },
                 warmPrime = { ports.warmModel() },
                 reactorSubmitted = { ports.onUserSubmitted() },
@@ -558,7 +562,8 @@ class TurnPathAssembly private constructor(
                 reactorUtteranceDone = { ports.onUtteranceCompleted() },
                 bridgeSend = { text ->
                     try {
-                        modelManager.send(text)
+                        val listener = ai.friday.assistant.latency.LatencyLayer.modelGenerationListener()
+                        if (listener != null) modelManager.send(text, listener) else modelManager.send(text)
                     } catch (t: Throwable) {
                         if (t is kotlinx.coroutines.CancellationException) throw t
                         ports.reportFailure(

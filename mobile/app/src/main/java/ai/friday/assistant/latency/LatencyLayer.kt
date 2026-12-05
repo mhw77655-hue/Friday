@@ -104,6 +104,50 @@ object LatencyLayer {
         streamingVoiceOutput = output
     }
 
+    /** Create the per-generation observer used by the canonical TurnPathAssembly send bridge. */
+    fun modelGenerationListener(): ModelGenerationListener? {
+        val output = streamingVoiceOutput ?: return null
+        return object : ModelGenerationListener {
+            override fun onAttemptStarted(generationId: Long, attempt: Int) {
+                streamedReplyText.set(null)
+                // beginStream interrupts the one active output session.
+                voiceStreamSessions.clear()
+                runCatching { voiceStreamSessions[generationId] = output.beginStream() }
+            }
+
+            override fun onTextDelta(generationId: Long, attempt: Int, text: String) {
+                voiceStreamSessions[generationId]?.let { session ->
+                    runCatching { output.appendStreamText(session, text) }
+                }
+            }
+
+            override fun onCompleted(generationId: Long, attempt: Int, fullText: String) {
+                val session = voiceStreamSessions.remove(generationId)
+                if (session != null) {
+                    runCatching { output.finishStream(session) }
+                        .onSuccess { streamedReplyText.set(fullText) }
+                }
+            }
+
+            override fun onCancelled(generationId: Long, attempt: Int) {
+                voiceStreamSessions.remove(generationId)?.let(output::cancelStream)
+                streamedReplyText.set(null)
+            }
+
+            override fun onFailed(generationId: Long, attempt: Int, message: String) {
+                voiceStreamSessions.remove(generationId)?.let(output::cancelStream)
+                streamedReplyText.set(null)
+            }
+        }
+    }
+
+    /** Consume the matching completion event so streamed audio is not spoken twice. */
+    fun consumeStreamedReply(text: String): Boolean {
+        if (text.isBlank()) return false
+        val streamed = streamedReplyText.get()
+        return streamed == text && streamedReplyText.compareAndSet(streamed, null)
+    }
+
     // ── ONE-2-COMPOSITION: the turn path's platform seam ──────────────────────
     // The composition root builds the ONE pipeline (ai.friday.assistant.onefriday.
     // TurnPathAssembly) and these four members are how the phone supplies the
@@ -135,12 +179,7 @@ object LatencyLayer {
     fun speakReplyText(text: String) = speakReply(text)
 
     private fun speakReply(text: String) {
-        if (text.isBlank()) return
-        // The live generation listener already streamed this exact reply into
-        // the voice queue. Consume the marker so the completion collector does
-        // not start a second, duplicate utterance.
-        val streamed = streamedReplyText.get()
-        if (streamed == text && streamedReplyText.compareAndSet(streamed, null)) return
+        if (text.isBlank() || consumeStreamedReply(text)) return
         // The fast acknowledgement may still be playing when the real answer
         // arrives. Flush BOTH cached-WAV and live-TTS playback before fallback.
         ai.friday.assistant.TtsBridge.stopSpeaking()
@@ -208,43 +247,9 @@ object LatencyLayer {
                 bridgeSend = { text ->
                     try {
                         val manager = modelManager
-                        val output = streamingVoiceOutput
-                        if (manager != null && output != null) {
-                            manager.send(text, object : ModelGenerationListener {
-                                override fun onAttemptStarted(generationId: Long, attempt: Int) {
-                                    streamedReplyText.set(null)
-                                    // beginStream interrupts the one active output session.
-                                    voiceStreamSessions.clear()
-                                    runCatching { voiceStreamSessions[generationId] = output.beginStream() }
-                                }
-
-                                override fun onTextDelta(generationId: Long, attempt: Int, text: String) {
-                                    voiceStreamSessions[generationId]?.let { session ->
-                                        runCatching { output.appendStreamText(session, text) }
-                                    }
-                                }
-
-                                override fun onCompleted(generationId: Long, attempt: Int, fullText: String) {
-                                    val session = voiceStreamSessions.remove(generationId)
-                                    if (session != null) {
-                                        runCatching { output.finishStream(session) }
-                                            .onSuccess { streamedReplyText.set(fullText) }
-                                    }
-                                }
-
-                                override fun onCancelled(generationId: Long, attempt: Int) {
-                                    voiceStreamSessions.remove(generationId)?.let(output::cancelStream)
-                                    streamedReplyText.set(null)
-                                }
-
-                                override fun onFailed(generationId: Long, attempt: Int, message: String) {
-                                    voiceStreamSessions.remove(generationId)?.let(output::cancelStream)
-                                    streamedReplyText.set(null)
-                                }
-                            })
-                        } else {
-                            manager?.send(text) ?: Unit
-                        }
+                        val listener = modelGenerationListener()
+                        if (manager != null && listener != null) manager.send(text, listener)
+                        else manager?.send(text) ?: Unit
                     } catch (t: Throwable) {
                         if (t is kotlinx.coroutines.CancellationException) throw t
                         failureSink?.invoke(
