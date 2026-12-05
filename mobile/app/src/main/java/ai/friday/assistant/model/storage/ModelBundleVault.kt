@@ -38,7 +38,7 @@ class ModelBundleVault(
     private val minimumFreeBytes: Long = 128L * 1024L * 1024L,
     private val clock: () -> Long = System::currentTimeMillis
 ) {
-    private val root = root.absoluteFile
+    private val root = root.canonicalFile
     private val registryFile = File(this.root, REGISTRY_NAME)
     private val mutex = Mutex()
 
@@ -186,7 +186,7 @@ class ModelBundleVault(
         if (!root.isDirectory && !root.mkdirs()) {
             throw IOException("Could not create the private model bundle vault.")
         }
-        require(root.isDirectory && root.canonicalFile == root.canonicalFile) {
+        require(root.isDirectory && root.canonicalFile.path == root.path) {
             "Model bundle vault root is unavailable."
         }
     }
