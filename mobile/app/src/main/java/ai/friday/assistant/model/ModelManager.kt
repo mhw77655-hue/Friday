@@ -110,6 +110,16 @@ class ModelManager(
     // All model loading/unloading in the app flows through this one backend.
     private val modelBackend: ModelBackend = backend ?: AdapterModelBackend(providersByType)
 
+    /**
+     * Read diagnostics from the process that owns the native inference handles.
+     * A missing or disconnected diagnostics capability is UNKNOWN, never
+     * inferred from the UI process' cached tier handles.
+     */
+    suspend fun runtimeDiagnosticsSnapshot(): ModelBackendRuntimeSnapshot? {
+        val diagnostics = modelBackend as? ModelBackendRuntimeDiagnostics ?: return null
+        return runCatching { diagnostics.runtimeSnapshot() }.getOrNull()
+    }
+
     // ---------------------------------------------------------------------
     // Tiered lifecycle state (Stage 04): one loaded handle per cached tier,
     // a last-used stamp per tier for the cooldown sweep, and a single-flight
