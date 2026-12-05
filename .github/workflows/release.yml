@@ -48,8 +48,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       REPOSITORY: ${{ github.repository }}
       TARGET_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
-      FORCE_RELEASE: ${{ github.event.inputs.force_release || 'false' }}
-      PUBLISH_RELEASE: ${{ github.event.inputs.publish_release || 'false' }}
+      FORCE_RELEASE: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.force_release || 'false' }}
+      PUBLISH_RELEASE: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.publish_release || 'false' }}
     steps:
       - name: Check all permanent signing secrets
         id: signing
