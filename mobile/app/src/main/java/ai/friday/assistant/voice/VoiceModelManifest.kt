@@ -168,9 +168,30 @@ object VoiceModelManifest {
         requiredFiles = listOf("decoder_model_merged.ort", "LICENSE")
     )
 
+    /** Language-agnostic Silero VAD v5 int8 front-end (official sherpa-onnx release asset). */
+    val sileroVadInt8 = VoiceModelEntry(
+        id = "silero-vad-v5-int8",
+        providerId = "sherpa-vad",
+        displayName = "Silero VAD v5 (int8)",
+        languages = emptySet(),
+        sizeMb = 1,
+        expectedRamMb = 16,
+        expectedCpuPercent = 2.0,
+        downloadUrl = "$ASR_BASE_URL/silero_vad.int8.onnx",
+        archiveFileName = "silero_vad.int8.onnx",
+        modelFile = "silero_vad.int8.onnx",
+        tokensFile = "",
+        voicesFile = "",
+        speakerCount = 0,
+        quality = ai.friday.assistant.voice.provider.VoiceQuality.HIGH,
+        startupCostMs = 250,
+        latencyMs = 20,
+        archiveSha256 = "c36d490aff5ab924ca6c7aeec4d8f6bd3d22db6fa17611b9c5b17eae58ac3a20"
+    )
+
     val ALL: List<VoiceModelEntry> = listOf(
         piperEnglishAmyLow, kokoroEnInt8, kokoroEnFp32, kokoroMultiLangInt8,
-        nabraArabicInt8, pocketTtsEnInt8, moonshineArabicV2, moonshineEnglishV2
+        nabraArabicInt8, pocketTtsEnInt8, moonshineArabicV2, moonshineEnglishV2, sileroVadInt8
     )
 
     fun byId(id: String): VoiceModelEntry? = ALL.firstOrNull { it.id == id }

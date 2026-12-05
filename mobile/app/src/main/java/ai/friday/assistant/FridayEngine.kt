@@ -788,6 +788,15 @@ object FridayEngine {
             )
             voiceHost.start()
             FridayEngine.voiceOrganismHost = voiceHost
+            scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                val vadPath = voiceHost.ensureVadModelPath()
+                if (vadPath != null) {
+                    val ready = FridayMic.configureVad(vadPath)
+                    android.util.Log.i("FridayEngine", "Silero VAD front-end ${if (ready) "ready" else "unavailable"}")
+                } else {
+                    android.util.Log.w("FridayEngine", "Silero VAD model unavailable; RMS endpointing remains active")
+                }
+            }
 
             // R2 voice organism: the capability-level wrapper and output path.
             // The output path speaks through the habitat per sentence (Kokoro),
@@ -833,9 +842,9 @@ object FridayEngine {
                     id = "voice_organism_stt_v1",
                     version = "1.0",
                     name = "Voice organism (local speech recognition)",
-                    function = "transcribe utterances locally with Moonshine v2 in the isolated :voice habitat",
+                    function = "endpoint speech with Silero VAD and transcribe locally with Moonshine v2 in the isolated :voice habitat",
                     category = ai.friday.assistant.capability.CapabilityRegistry.Category.STT,
-                    model = "sherpa-onnx/moonshine-v2-ar-en",
+                    model = "sherpa-onnx/silero-vad-int8 + moonshine-v2-ar-en",
                     ramEstimateMb = 512,
                     cpuEstimatePercent = 35.0,
                     startupCostMs = 2_000,

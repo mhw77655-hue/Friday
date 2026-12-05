@@ -4,6 +4,10 @@ import android.annotation.SuppressLint
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import com.k2fsa.sherpa.onnx.SileroVadModelConfig
+import com.k2fsa.sherpa.onnx.Vad
+import com.k2fsa.sherpa.onnx.VadModelConfig
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -57,6 +61,46 @@ object FridayMic {
     val speechEnded: SharedFlow<Unit> = _speechEnded.asSharedFlow()
     private val _completedUtterances = MutableSharedFlow<ShortArray>(extraBufferCapacity = 2)
     val completedUtterances: SharedFlow<ShortArray> = _completedUtterances.asSharedFlow()
+    @Volatile private var vad: Vad? = null
+    @Volatile private var vadModelPath: String? = null
+    private val vadLock = Any()
+
+    /** Load the checksum-verified Silero model; false keeps the RMS fallback active. */
+    fun configureVad(modelPath: String?): Boolean {
+        if (modelPath.isNullOrBlank()) return false
+        val file = runCatching { File(modelPath).canonicalFile }.getOrNull()
+            ?.takeIf { it.isFile && it.length() > 0L } ?: return false
+        if (vadModelPath == file.absolutePath && vad != null) return true
+        val candidate = runCatching {
+            Vad(
+                config = VadModelConfig(
+                    sileroVadModelConfig = SileroVadModelConfig(
+                        model = file.absolutePath,
+                        threshold = 0.45f,
+                        minSilenceDuration = 0.45f,
+                        minSpeechDuration = 0.20f,
+                        windowSize = 512,
+                        maxSpeechDuration = 10.0f
+                    ),
+                    sampleRate = SAMPLE_RATE,
+                    numThreads = 1,
+                    provider = "cpu",
+                    debug = false
+                )
+            )
+        }.getOrElse {
+            android.util.Log.w("FridayMic", "Silero VAD initialization failed; retaining RMS endpointing: ${it.message}")
+            return false
+        }
+        synchronized(vadLock) {
+            val previous = vad
+            vad = candidate
+            vadModelPath = file.absolutePath
+            runCatching { previous?.release() }
+        }
+        android.util.Log.i("FridayMic", "Silero VAD ready (${file.length()} bytes, 16 kHz)")
+        return true
+    }
 
     private var job: Job? = null
     private val releaseExecutor = Executors.newSingleThreadExecutor { runnable ->
@@ -133,7 +177,8 @@ object FridayMic {
 
         job = scope.launch(Dispatchers.Default, start = CoroutineStart.ATOMIC) {
             try {
-                val buffer = ShortArray(minBufSize)
+                // Sherpa Silero's recommended window is 512 samples at 16 kHz.
+                val buffer = ShortArray(512)
                 while (isActive) {
                     val read = try {
                         record.read(buffer, 0, buffer.size)
@@ -156,22 +201,62 @@ object FridayMic {
                     _lastLevel.value = rms.toInt()
 
                     val now = System.currentTimeMillis()
-                    synchronized(bufferLock) {
-                        if (rms > SPEECH_RMS_THRESHOLD) {
-                            if (speechStartPos == null) {
-                                speechStartPos = writePos
+                    val activeVad = synchronized(vadLock) { vad }
+                    var usedVad = false
+                    if (activeVad != null) {
+                        try {
+                            val normalized = FloatArray(read) { index -> buffer[index] / 32768.0f }
+                            synchronized(vadLock) {
+                                if (vad === activeVad) {
+                                    activeVad.acceptWaveform(normalized)
+                                    if (activeVad.isSpeechDetected()) {
+                                        synchronized(bufferLock) {
+                                            if (speechStartPos == null) speechStartPos = writePos
+                                            lastSpeechAtMs = now
+                                        }
+                                    }
+                                    while (!activeVad.empty()) {
+                                        val segment = activeVad.front()
+                                        val utterance = ShortArray(segment.samples.size) { index ->
+                                            (segment.samples[index].coerceIn(-1.0f, 1.0f) * Short.MAX_VALUE)
+                                                .toInt().toShort()
+                                        }
+                                        if (utterance.size >= SAMPLE_RATE / 5) {
+                                            _completedUtterances.tryEmit(utterance)
+                                            _speechEnded.tryEmit(Unit)
+                                        }
+                                        activeVad.pop()
+                                        synchronized(bufferLock) { speechStartPos = null }
+                                    }
+                                    usedVad = true
+                                }
                             }
-                            lastSpeechAtMs = now
-                        } else if (speechStartPos != null && now - lastSpeechAtMs > SILENCE_HANG_MS) {
-                            val start = speechStartPos!!
-                            val length = if (writePos >= start) writePos - start else ringBuffer.size - start + writePos
-                            val utterance = ShortArray(minOf(length, ringBuffer.size))
-                            for (i in utterance.indices) utterance[i] = ringBuffer[(start + i) % ringBuffer.size]
-                            if (utterance.size >= SAMPLE_RATE / 5) _completedUtterances.tryEmit(utterance)
-                            speechStartPos = null
-                            _speechEnded.tryEmit(Unit)
+                        } catch (failure: Throwable) {
+                            synchronized(vadLock) {
+                                if (vad === activeVad) {
+                                    vad = null
+                                    vadModelPath = null
+                                    runCatching { activeVad.release() }
+                                }
+                            }
+                            android.util.Log.w("FridayMic", "Silero VAD runtime failed; switching to RMS endpointing: ${failure.message}")
                         }
-
+                    }
+                    synchronized(bufferLock) {
+                        if (!usedVad) {
+                            if (rms > SPEECH_RMS_THRESHOLD) {
+                                if (speechStartPos == null) speechStartPos = writePos
+                                lastSpeechAtMs = now
+                            } else if (speechStartPos != null && now - lastSpeechAtMs > SILENCE_HANG_MS) {
+                                val start = speechStartPos!!
+                                val length = if (writePos >= start) writePos - start else ringBuffer.size - start + writePos
+                                val utterance = ShortArray(minOf(length, ringBuffer.size))
+                                for (i in utterance.indices) utterance[i] = ringBuffer[(start + i) % ringBuffer.size]
+                                if (utterance.size >= SAMPLE_RATE / 5) _completedUtterances.tryEmit(utterance)
+                                speechStartPos = null
+                                _speechEnded.tryEmit(Unit)
+                            }
+                        }
                         for (i in 0 until read) {
                             ringBuffer[writePos] = buffer[i]
                             writePos = (writePos + 1) % ringBuffer.size
@@ -247,6 +332,7 @@ object FridayMic {
             runCatching { record.release() }
         }
         _isRecording.value = false
+        synchronized(vadLock) { runCatching { vad?.reset() } }
         synchronized(bufferLock) {
             speechStartPos = null
             lastSpeechAtMs = 0L

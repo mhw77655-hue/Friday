@@ -276,6 +276,22 @@ class VoiceService : Service() {
             }
         }
 
+        override fun ensureVadModel(): String {
+            val entry = VoiceModelManifest.sileroVadInt8
+            val acquired = kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+                kotlinx.coroutines.withTimeoutOrNull(TimeUnit.SECONDS.toMillis(45)) {
+                    service.modelManager.acquire(entry)
+                }
+            } ?: return ""
+            val directory = acquired.getOrNull() ?: return ""
+            val modelFile = File(directory, entry.modelFile)
+            runCatching {
+                service.modelManager.release(entry)
+                service.modelManager.unload(entry)
+            }
+            return modelFile.takeIf { it.isFile }?.absolutePath ?: ""
+        }
+
         override fun getCapabilities(): String {
             val providersArr = JSONArray()
             service.registry.all().forEach { p ->

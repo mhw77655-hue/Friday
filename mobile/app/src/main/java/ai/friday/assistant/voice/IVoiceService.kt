@@ -37,8 +37,10 @@ interface IVoiceService : IInterface {
     fun cancel(): Boolean
     fun recognizeWav(localeTag: String, wavPath: String): String
 
-    /** Capability snapshot as JSON (providers, voices, languages, model state). */
-    fun getCapabilities(): String
+    /** Ensure the pinned local Silero VAD model is present; returns its shared app-data path. */
+    fun ensureVadModel(): String
+
+    /** Capability snapshot as JSON (providers, voices, languages, model state).    fun getCapabilities(): String
 
     fun getStatus(): String
 
@@ -89,6 +91,13 @@ interface IVoiceService : IInterface {
                     reply?.writeString(result)
                     return true
                 }
+                Stub.TRANSACTION_ensureVadModel -> {
+                    data.enforceInterface(Stub.DESCRIPTOR)
+                    val result = ensureVadModel()
+                    reply?.writeNoException()
+                    reply?.writeString(result)
+                    return true
+                }
                 Stub.TRANSACTION_getCapabilities -> {
                     data.enforceInterface(Stub.DESCRIPTOR)
                     val result = getCapabilities()
@@ -122,6 +131,7 @@ interface IVoiceService : IInterface {
             const val TRANSACTION_cancel = IBinder.FIRST_CALL_TRANSACTION + 4
             const val TRANSACTION_getCapabilities = IBinder.FIRST_CALL_TRANSACTION + 5
             const val TRANSACTION_recognizeWav = IBinder.FIRST_CALL_TRANSACTION + 6
+            const val TRANSACTION_ensureVadModel = IBinder.FIRST_CALL_TRANSACTION + 7
 
             @JvmStatic
             fun asInterface(binder: IBinder?): IVoiceService? {
@@ -192,6 +202,20 @@ interface IVoiceService : IInterface {
                     remote.transact(Stub.TRANSACTION_recognizeWav, data, reply, 0)
                     reply.readException()
                     reply.readString() ?: """{"success":false,"error":"empty response"}"""
+                } finally {
+                    data.recycle()
+                    reply.recycle()
+                }
+            }
+
+            override fun ensureVadModel(): String {
+                val data = Parcel.obtain()
+                val reply = Parcel.obtain()
+                return try {
+                    data.writeInterfaceToken(Stub.DESCRIPTOR)
+                    remote.transact(Stub.TRANSACTION_ensureVadModel, data, reply, 0)
+                    reply.readException()
+                    reply.readString() ?: ""
                 } finally {
                     data.recycle()
                     reply.recycle()

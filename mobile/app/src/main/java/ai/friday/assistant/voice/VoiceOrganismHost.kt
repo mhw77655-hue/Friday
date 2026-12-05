@@ -171,6 +171,17 @@ class VoiceOrganismHost(
         json.optString("text").trim().takeIf { it.isNotBlank() }
     }
 
+    /** Acquire the pinned VAD model inside :voice and return its shared app-data path. */
+    suspend fun ensureVadModelPath(timeoutMs: Long = 20_000): String? = withContext(Dispatchers.IO) {
+        val svc = service ?: withTimeoutOrNull(timeoutMs) {
+            state.first { it.state == State.BOUND }
+            service
+        } ?: return@withContext null
+        val path = runCatching { svc.ensureVadModel() }.getOrNull()?.takeIf { it.isNotBlank() }
+            ?: return@withContext null
+        File(path).takeIf { it.isFile }?.absolutePath
+    }
+
     /** Ask the habitat to stop the in-flight synthesis or invalidate active ASR results. */
     fun cancelVoice() {
         runCatching { service?.cancel() }

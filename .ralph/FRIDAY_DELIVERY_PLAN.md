@@ -3391,3 +3391,10 @@ The older §33.3 statement that streaming is absent from the inference backend i
 - Retry starts a fresh speech session and interrupts stale partial output; cancellation/barge-in cancels the active session; completion flushes the tail. The normal final-reply collector suppresses the duplicate full-reply speech only when the streamed session successfully finished. If the stream cannot start, the previous full-reply speech fallback remains.
 - Added pure JVM tests for English/Arabic boundaries, decimal preservation and long unpunctuated text.
 - This closes the backend-to-speech buffering gap for the UPA `sendBlock` path. It does not yet make ASR input streaming, and it does not establish physical-device latency or subjective human equivalence. CI and device validation remain required.
+
+
+### 41.8 Silero VAD front-end — local endpointing with RMS recovery
+- Added the official sherpa-onnx Silero VAD v5 int8 asset as a lazy voice-model manifest entry. The 212,860-byte model is downloaded from the official `asr-models` release and SHA-256 verified (`c36d490aff5ab924ca6c7aeec4d8f6bd3d22db6fa17611b9c5b17eae58ac3a20`). The existing model manager now supports checksum-verified raw ONNX assets as well as tar.bz2 packs.
+- The isolated `:voice` habitat provisions the model and returns its shared app-data path. `FridayMic` loads Sherpa's Kotlin `Vad` wrapper in the app process and uses 512-sample 16 kHz frames, 0.45 speech threshold, 0.45 s minimum silence, 0.20 s minimum speech and 10 s max segment duration.
+- Moonshine ASR remains isolated in `:voice`; only lightweight VAD/endpointing runs beside microphone capture. If model download, JNI initialization or VAD execution fails, FridayMic automatically returns to the previous RMS endpointing path rather than losing voice input.
+- This improves local speech segmentation but does not yet make ASR itself streaming: completed segments still use the WAV-to-`:voice` handoff. The next input milestone is streaming PCM/partial Moonshine recognition with interruption-safe session identity. Emulator and physical-device audio validation are required.

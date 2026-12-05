@@ -213,7 +213,7 @@ class VoiceModelManager(
         val tmpArchive = File(modelsDir, "${entry.id}.downloading")
         val tmpExtract = File(modelsDir, "${entry.id}.extracting")
         return try {
-            tmpArchive.delete(); tmpExtract.delete()
+            tmpArchive.delete(); tmpExtract.deleteRecursively()
             // Stream download (GitHub asset URL 302-redirects; HttpURLConnection follows).
             val conn = (URL(entry.downloadUrl).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 30_000
@@ -253,29 +253,33 @@ class VoiceModelManager(
                 }
             }
 
-            // Extract tar.bz2 into the extract dir, then rename atomically.
-            // The archive root is one top-level directory (e.g. "kokoro-int8-en-v0_19/")
-            // which may contain nested data (e.g. "espeak-ng-data/") — strip only the
-            // first path segment and preserve everything beneath it.
+            // Most voice packs are tar.bz2. Small standalone ONNX models
+            // (such as Silero VAD) use the same checksum-verified acquisition path.
             tmpExtract.mkdirs()
-            FileInputStream(tmpArchive).use { fis ->
-                BZip2CompressorInputStream(BufferedInputStream(fis)).use { bz ->
-                    TarArchiveInputStream(bz).use { tar ->
-                        var entryStream = tar.nextEntry
-                        while (entryStream != null) {
-                            val relative = entryStream.name.split('/').drop(1).joinToString("/")
-                            if (relative.isNotEmpty() && !relative.startsWith("test_wavs/")) {
-                                val outFile = File(tmpExtract, relative)
-                                if (entryStream.isDirectory) {
-                                    outFile.mkdirs()
-                                } else {
-                                    outFile.parentFile?.mkdirs()
-                                    FileOutputStream(outFile).use { out ->
-                                        tar.copyTo(out, 64 * 1024)
+            if (entry.archiveFileName.endsWith(".onnx") && entry.modelFile == entry.archiveFileName) {
+                tmpArchive.copyTo(File(tmpExtract, entry.modelFile), overwrite = true)
+            } else {
+                // Archive root is one top-level directory. Strip only that first
+                // segment and preserve nested provider data beneath it.
+                FileInputStream(tmpArchive).use { fis ->
+                    BZip2CompressorInputStream(BufferedInputStream(fis)).use { bz ->
+                        TarArchiveInputStream(bz).use { tar ->
+                            var entryStream = tar.nextEntry
+                            while (entryStream != null) {
+                                val relative = entryStream.name.split('/').drop(1).joinToString("/")
+                                if (relative.isNotEmpty() && !relative.startsWith("test_wavs/")) {
+                                    val outFile = File(tmpExtract, relative)
+                                    if (entryStream.isDirectory) {
+                                        outFile.mkdirs()
+                                    } else {
+                                        outFile.parentFile?.mkdirs()
+                                        FileOutputStream(outFile).use { out ->
+                                            tar.copyTo(out, 64 * 1024)
+                                        }
                                     }
                                 }
+                                entryStream = tar.nextEntry
                             }
-                            entryStream = tar.nextEntry
                         }
                     }
                 }
