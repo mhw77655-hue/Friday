@@ -3455,3 +3455,28 @@ The acceptance matrix and expanded 26-source register are in the research docume
 
 ### 43.4 Next implementation
 The next high-value build track is local partial ASR and predictive full-duplex turn management, followed by consent-scoped semantic visual evidence and multimodal episodic retrieval. Character development and active epistemic goal selection should be connected to existing individual/JEPA foundations, not implemented as duplicate fixed organs.
+
+
+### 42.2 Execution update — 2026-12-05 (research integration and live-device diagnosis)
+
+- The human-like individual research synthesis is already committed at `docs/FRIDAY_HUMAN_INDIVIDUAL_RESEARCH.md` (26-source expanded report per the current research record). Preserve it as the canonical architecture reference; do not fork a duplicate architecture.
+- The acoustic/prosodic integration described in the research has a reported successful validation baseline at commit `ded1fc75f7b33fb9fa8e6128be0171c2ec28fa19`: Android debug build, lint, six JVM shards, source/Kotlin audit, emulator instrumentation, installation and launch. Exact Actions run `47520920117` completed with conclusion `success`. This is emulator/CI evidence, not physical-handset acoustic-quality evidence.
+- The delivery plan now records the next speech work already in progress: local Moonshine v2 Arabic/English ASR, Silero VAD, and incremental generated-speech output. Important remaining gap: input recognition still waits for a complete utterance; partial local hypotheses and full-duplex interruption/turn coordination are not yet complete. Egyptian Arabic quality and physical-device latency/resource measurements remain unverified.
+- Live-device diagnosis in this session: the direct Android engineering bridge reports `ready`, `tunnel_transport_status=connected`, 21 capabilities, schema self-test PASS, and handset source revision `313c6a18908b653ef6075d48bfb08ac122aca477`. This is evidence that the phone-side bridge is reachable; do not keep describing every device path as simply offline.
+- The direct privacy-minimised inspection snapshot currently fails at the connector boundary with `Friday v2 model-import snapshot has an invalid shape`. This is the immediate actionable blocker to investigate in the snapshot projection/adapter contract. A separate legacy Live Inspection relay reports `connected=false, enrolled=true, revoked=false`; it is distinct from the connected direct bridge and must not be conflated with it.
+- No phone control was attempted. No pairing reset, app-data deletion, reinstall, or permission toggle was performed. The model-import shape failure must be traced to the exact source schema and corrected with contract tests, then verified through a fresh direct snapshot.
+- Next implementation sequence: (1) trace and fix the v2 model-import snapshot shape mismatch; (2) restore fresh live snapshot and diagnostics; (3) inspect model/provider and runtime readiness from the phone; (4) continue streaming local ASR/full-duplex conversation; (5) connect visual scene semantics and lived episodes into the existing cognitive/memory path; (6) add causal character-development and longitudinal social-cognition evaluations. Run independent CI and emulator checks while physical acceptance remains separate.
+
+
+### 42.3 Command-queue probe — 2026-12-05
+- The direct bridge remains reachable, but six read-only typed command submissions (`models.status`, `runtime.status`, `diagnostics.status`, `objectives.status`, `builder.status`, `diagnostics.process_exits`) were each rejected with `engineering command queue is full`. No command was executed and no device state was changed.
+- This is a second concrete blocker alongside the malformed v2 model-import snapshot: the device-side engineering command queue is saturated or its capacity accounting is stuck. Do not add retries or increase capacity blindly. First inspect existing pending/expired command records, idempotency state, acknowledgement/expiry cleanup and queue capacity invariants; then safely recover stale entries and add bounded-queue regression tests.
+
+
+### 42.4 Correction after canonical-plan cross-check — 2026-12-05
+
+The initial §42.2 diagnosis correctly identified the live snapshot error and full command queue, but its proposed source fix is superseded by the existing mainline record:
+- Delivery-plan §43.3 already records that main contains the v2 model-import snapshot schema fix in PR #321; the device bridge revision `313c6a18908b653ef6075d48bfb08ac122aca477` is 70 commits behind current main. The invalid snapshot is therefore consistent with a stale handset build, not proof that current main still needs another schema patch.
+- Delivery-plan §30.45 records that main also added capacity recovery for expired approval-only proposals before enforcing the 128-active-proposal cap. The old device's `engineering command queue is full` response must be retested after updating; do not duplicate that fix or clear pending owner approvals.
+- The validated current source baseline is `ded1fc75f7b33fb9fa8e6128be0171c2ec28fa19`, with Actions run `47520920117` successful. The release workflow is explicitly `workflow_dispatch` only and defaults to a signed candidate with `publish_release=false`; it also requires canonical/bundled plan parity.
+- Correct next action: synchronize the canonical delivery plan into the APK-bundled plan asset, run exact-main CI for that product-input change, build a production-signed candidate through the owner-only workflow, then update the handset in place and verify fresh snapshot, command queue, model import and offline inference. Do not claim a device fix until those physical checks pass.
