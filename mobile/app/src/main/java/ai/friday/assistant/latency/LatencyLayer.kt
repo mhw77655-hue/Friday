@@ -213,7 +213,7 @@ object LatencyLayer {
                             manager.send(text, object : ModelGenerationListener {
                                 override fun onAttemptStarted(generationId: Long, attempt: Int) {
                                     streamedReplyText.set(null)
-                                    voiceStreamSessions.values.toList().forEach(output::cancelStream)
+                                    // beginStream interrupts the one active output session.
                                     voiceStreamSessions.clear()
                                     runCatching { voiceStreamSessions[generationId] = output.beginStream() }
                                 }

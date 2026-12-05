@@ -9,6 +9,7 @@ import ai.friday.assistant.body.StreamingTts
 import ai.friday.assistant.body.VocabularyStore
 import ai.friday.assistant.voice.provider.VoiceSynthesisParams
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,7 +56,7 @@ class VoiceOutputPath(
     @Volatile private var nativePlaybackActive = false
     @Volatile private var activeUtteranceToken: Any? = null
     @Volatile private var activeStream: StreamSession? = null
-    private var job: Job? = null
+    @Volatile private var job: Job? = null
 
     class StreamSession internal constructor(
         internal val token: Any,
@@ -76,6 +77,7 @@ class VoiceOutputPath(
     }
 
     /** Speak [text] through the habitat, per sentence, with legacy fallback. */
+    @Synchronized
     fun speak(text: String, language: String? = null, voiceId: String? = null, vocabulary: VocabularyStore? = null) {
         if (text.isBlank()) return
         interrupt()
@@ -83,7 +85,7 @@ class VoiceOutputPath(
         val lang = language ?: profile.language
         val utteranceToken = Any()
         activeUtteranceToken = utteranceToken
-        val myJob = scope.launch {
+        val myJob = scope.launch(start = CoroutineStart.LAZY) {
             if (!isCurrentUtterance(utteranceToken)) return@launch
             _isSpeaking.value = true
             try {
@@ -115,6 +117,7 @@ class VoiceOutputPath(
             }
         }
         job = myJob
+        myJob.start()
     }
 
     /**
@@ -134,7 +137,7 @@ class VoiceOutputPath(
         val session = StreamSession(token, Channel(Channel.UNLIMITED), IncrementalSentenceSegmenter())
         activeStream = session
         activeUtteranceToken = token
-        val myJob = scope.launch {
+        val myJob = scope.launch(start = CoroutineStart.LAZY) {
             if (!isCurrentUtterance(token)) return@launch
             _isSpeaking.value = true
             try {
@@ -167,6 +170,7 @@ class VoiceOutputPath(
             }
         }
         job = myJob
+        myJob.start()
         return session
     }
 
