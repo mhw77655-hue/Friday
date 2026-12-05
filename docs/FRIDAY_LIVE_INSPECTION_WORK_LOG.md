@@ -352,3 +352,10 @@ PR #309 merged into main as `3de8befdcdbeea7e0d5ae93654731ba854672faa`. Exact PR
 
 ### Gate
 The immediate gate remains one real offline local-model turn on the current production-signed candidate, with input, output and outcome durably recorded. CI success does not satisfy it. The direct bridge offers no package-install operation; a production-signed candidate must be verified before any in-place update. If Android requires an on-device installer confirmation, that is a genuine owner-side boundary; do not claim remote installation or bypass it.
+
+
+### Release freshness correction — 2026-12-05
+- Signed-release run #1055 was dispatched against `1c57ecd` before the Fable architecture adjudication was synchronized into the APK-bundled plan. The bundled-plan update `57e30498562952742ba1eec3a1c1df31113f5c0c` landed after that target.
+- The release workflow's final freshness guard treats `mobile/` changes after the target as product changes and must withhold the stale candidate. Do not hand off or install an artifact from #1055 unless its metadata proves the expected source; expected result is freshness rejection.
+- Exact-main build #5525 was automatically triggered for `57e30498562952742ba1eec3a1c1df31113f5c0c` at https://github.com/mhw77655-hue/Friday/actions/runs/47530909089. It is in progress across source audit, Android/native build, emulator instrumentation and six JVM shards.
+- After #5525 succeeds, dispatch a new signed candidate against that exact verified commit with publication disabled.
