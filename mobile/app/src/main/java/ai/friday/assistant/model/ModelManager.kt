@@ -846,6 +846,38 @@ class ModelManager(
         }
     }
 
+    private suspend fun generateBackendContent(handle: ModelHandle, prompt: String): String {
+        val streaming = modelBackend as? StreamingModelBackend
+            ?: return modelBackend.generate(handle, prompt)
+        val generated = StringBuilder()
+        var expectedSequence = 0L
+        var completed = false
+        streaming.generateStream(handle, prompt).collect { event ->
+            require(event.sequence == expectedSequence) {
+                "Inference stream sequence gap: expected $expectedSequence, received \${event.sequence}."
+            }
+            expectedSequence++
+            when (event) {
+                is GenerationEvent.TextDelta -> generated.append(event.text)
+                is GenerationEvent.ReasoningDelta -> Unit
+                is GenerationEvent.ToolCall -> throw IllegalStateException(
+                    "Conversation stream returned an unhandled tool call."
+                )
+                is GenerationEvent.Completed -> {
+                    if (event.finishReason == "cancelled") {
+                        throw CancellationException("Local inference was cancelled.")
+                    }
+                    completed = true
+                }
+                is GenerationEvent.Failed -> throw IllegalStateException(
+                    "\${event.code}: \${event.message}"
+                )
+            }
+        }
+        check(completed) { "Inference stream ended without a terminal completion event." }
+        return generated.toString()
+    }
+
     private suspend fun attemptSend(
         message: String,
         attempt: Int,
@@ -859,7 +891,7 @@ class ModelManager(
             if (attempt == 0) "sending ($providerLabel)" else "retrying $providerLabel (attempt ${attempt + 1})"
         try {
             val result = if (pinnedHandle != null) {
-                val content = modelBackend.generate(pinnedHandle.handle, message)
+                val content = generateBackendContent(pinnedHandle.handle, message)
                 if (content.isNotBlank()) {
                     GenerateResult(content = content, finishReason = FinishReason.STOP)
                 } else {
@@ -934,37 +966,7 @@ class ModelManager(
             if (!modelBackend.isAvailable(pinned.handle)) {
                 MODEL_SERVER_UNREACHABLE_REPLY
             } else {
-                val content = if (modelBackend is StreamingModelBackend) {
-                    val generated = StringBuilder()
-                    var expectedSequence = 0L
-                    var completed = false
-                    modelBackend.generateStream(pinned.handle, fullMessage).collect { event ->
-                        require(event.sequence == expectedSequence) {
-                            "Inference stream sequence gap: expected $expectedSequence, received \${event.sequence}."
-                        }
-                        expectedSequence++
-                        when (event) {
-                            is GenerationEvent.TextDelta -> generated.append(event.text)
-                            is GenerationEvent.ReasoningDelta -> Unit
-                            is GenerationEvent.ToolCall -> throw IllegalStateException(
-                                "Conversation stream returned an unhandled tool call."
-                            )
-                            is GenerationEvent.Completed -> {
-                                if (event.finishReason == "cancelled") {
-                                    throw CancellationException("Local inference was cancelled.")
-                                }
-                                completed = true
-                            }
-                            is GenerationEvent.Failed -> throw IllegalStateException(
-                                "\${event.code}: \${event.message}"
-                            )
-                        }
-                    }
-                    if (!completed) throw IllegalStateException("Inference stream ended without a terminal completion event.")
-                    generated.toString()
-                } else {
-                    modelBackend.generate(pinned.handle, fullMessage)
-                }
+                val content = generateBackendContent(pinned.handle, fullMessage)
                 content.takeIf { it.isNotBlank() } ?: MODEL_SERVER_UNREACHABLE_REPLY
             }
         } catch (cancelled: CancellationException) {
