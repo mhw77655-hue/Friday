@@ -236,7 +236,7 @@ class AndroidPlatformPorts(
             LocalTurnJournal.logTurnDurably(fromFriday, text).get(2, TimeUnit.SECONDS)
             ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
                 exchangeId = exchangeId,
-                stage = ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.TURN_SETTLED,
+                stage = ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.DURABLE_RECORD_ACKNOWLEDGED,
                 route = ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Route.UNKNOWN,
                 outcome = ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.SUCCEEDED,
                 elapsedMs = (System.nanoTime() - startedAt).coerceAtLeast(0L) / 1_000_000L,
@@ -246,7 +246,7 @@ class AndroidPlatformPorts(
             Thread.currentThread().interrupt()
             ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
                 exchangeId = exchangeId,
-                stage = ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.TURN_SETTLED,
+                stage = ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.DURABLE_RECORD_FAILED,
                 outcome = ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.FAILED,
                 elapsedMs = (System.nanoTime() - startedAt).coerceAtLeast(0L) / 1_000_000L,
                 componentId = "local-turn-journal"
@@ -256,8 +256,8 @@ class AndroidPlatformPorts(
             val timedOut = error is TimeoutException
             ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
                 exchangeId = exchangeId,
-                stage = if (timedOut) ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.TURN_TIMED_OUT
-                    else ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.TURN_SETTLED,
+                stage = if (timedOut) ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.DURABLE_RECORD_TIMED_OUT
+                    else ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.DURABLE_RECORD_FAILED,
                 outcome = if (timedOut) ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.TIMED_OUT
                     else ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.FAILED,
                 elapsedMs = (System.nanoTime() - startedAt).coerceAtLeast(0L) / 1_000_000L,
