@@ -49,6 +49,46 @@ class Edge0AndroidHostCompatibilityTest {
         assertTrue(result.reasons.single().contains("need 101 bytes, have 100"))
     }
 
+    @Test
+    fun `maps Android ARM cpuinfo aliases to the normalized Edge0 feature set`() {
+        val cpuInfo = """
+            processor : 0
+            Features : fp asimd asimdhp asimddp i8mm aes
+            processor : 1
+            Features : fp asimd asimdhp asimddp i8mm aes
+        """.trimIndent()
+
+        assertEquals(
+            setOf("dotprod", "i8mm", "fp16"),
+            Edge0AndroidHostProbe.parseCpuInfo(cpuInfo)
+        )
+    }
+
+    @Test
+    fun `uses the intersection of processor features on heterogeneous hosts`() {
+        val cpuInfo = """
+            processor : 0
+            Features : fp asimd asimdhp asimddp i8mm
+            processor : 1
+            Features : fp asimd asimdhp asimddp
+        """.trimIndent()
+
+        assertEquals(
+            setOf("dotprod", "fp16"),
+            Edge0AndroidHostProbe.parseCpuInfo(cpuInfo)
+        )
+    }
+
+    @Test
+    fun `fails closed when cpuinfo is absent or incomplete`() {
+        assertTrue(Edge0AndroidHostProbe.parseCpuInfo("").isEmpty())
+        assertTrue(
+            Edge0AndroidHostProbe.parseCpuInfo(
+                "processor : 0\\nFeatures : fp asimd asimdhp asimddp i8mm\\nprocessor : 1"
+            ).isEmpty()
+        )
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun `rejects negative asset requirements`() {
         Edge0AndroidHostCompatibility.assess(compatibleFacts(), requiredAssetBytes = -1L)
