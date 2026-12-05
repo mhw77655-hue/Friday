@@ -205,6 +205,7 @@ class WallClockAllowlistTest {
         put("memory/provenance/ForgetTombstone.kt", 1)
 
         // ── model ─────────────────────────────────────────────────────────────
+        put("model/InferenceService.kt", 1)
         put("model/storage/ResidentModelBootstrapWorker.kt", 1)
         put("model/ModelManager.kt", 1)
         put("model/asm/NanoAwareAarch64AsmBackend.kt", 4)
@@ -304,6 +305,7 @@ class WallClockAllowlistTest {
         put("memory/provenance/AdapterManifest.kt", "registry-state read and the JSONL line's own timestamp")
         put("memory/provenance/ForgetTombstone.kt", "tombstone forgotten-at stamp")
 
+        put("model/InferenceService.kt", "isolated inference runtime snapshot capture timestamp; operational observation time, not cognitive decision time")
         put(
             "model/storage/ResidentModelBootstrapWorker.kt",
             "the persisted updatedAtEpochMs value timestamps bootstrap-state transitions for diagnostics and restart recovery"
