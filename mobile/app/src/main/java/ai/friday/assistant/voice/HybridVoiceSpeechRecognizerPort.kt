@@ -56,7 +56,15 @@ class HybridVoiceSpeechRecognizerPort(
                 val transcript = withContext(Dispatchers.IO) {
                     host.recognizeWav(locale.toLanguageTag(), wav!!.absolutePath)
                 }
-                onResult(transcript)
+                if (transcript != null) {
+                    onResult(transcript)
+                } else if (platformFallback.isRecognitionAvailable()) {
+                    // If local model admission/download/decode fails, retry with
+                    // Android's explicitly on-device recognizer. Never use network STT.
+                    platformFallback.recognize(locale, onPartial, onResult)
+                } else {
+                    onResult(null)
+                }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (_: Throwable) {

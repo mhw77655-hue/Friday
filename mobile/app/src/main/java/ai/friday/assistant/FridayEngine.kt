@@ -579,6 +579,25 @@ object FridayEngine {
                 "synthesize speech"
             )
 
+            capabilityMemoryIndex.indexCapability(
+                ai.friday.assistant.capability.CapabilityRegistry.Capability(
+                    id = "voice_organism_stt_v1",
+                    version = "1.0",
+                    name = "Voice organism (local speech recognition)",
+                    function = "transcribe speech locally through Moonshine v2 in the isolated :voice habitat",
+                    category = ai.friday.assistant.capability.CapabilityRegistry.Category.STT,
+                    model = "sherpa-onnx/moonshine-v2-ar-en",
+                    ramEstimateMb = 512,
+                    cpuEstimatePercent = 35.0,
+                    startupCostMs = 2_000,
+                    latencyMs = 400,
+                    languages = setOf("ar", "ar-EG", "en", "en-US", "en-GB"),
+                    quality = ai.friday.assistant.capability.CapabilityRegistry.QualityTier.HIGH,
+                    tags = setOf("r2", "habitat", "moonshine", "offline", "local")
+                ),
+                "transcribe speech"
+            )
+
             // ── Phase B: Universal Research Engine ───────────────────────────
             // Demand-driven (no autonomous loop): constructed with the real
             // CloudModelRouter as its cloud-reasoning channel and a real

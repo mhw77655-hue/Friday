@@ -3372,3 +3372,14 @@ Do not invent parallel-agent execution or count issue edits as code. Integrate o
 3. Add Silero VAD and streaming/partial local hypotheses only after the basic path is stable and measured.
 4. Add explicit Egyptian Arabic evaluation; Moonshine's Arabic model is language-specific and the existing Nabra TTS's MSA output does not prove Egyptian dialect quality.
 5. Tune model residency only against measured memory headroom. Keep the 512 MB admission estimate conservative until real PSS measurements justify changing it.
+
+
+### 41.6 Voice resource accounting and capability-discovery hardening — 5 December 2026
+- `VoiceModelManager.acquire` now serializes admission, model verification/download and refcount acquisition. Re-acquiring a model that is already resident increments its reference count without re-running adaptive admission or reserving the same model's RAM a second time.
+- `SherpaTtsVoiceProvider` retains one model-manager lease while its native `OfflineTts` object remains cached. Additional synthesis calls release only their temporary references. Provider shutdown releases the native instance, releases the resident lease and unloads the manager state together. This prevents the governor from forgetting RAM that is still occupied by a cached native TTS model.
+- The production `CapabilityMemoryIndex` now indexes local Moonshine v2 speech recognition as an STT capability with explicit Arabic/English language routes and a 512 MB estimated resident budget.
+- If isolated local ASR returns no transcript (for example, model admission, download or decode failure), the hybrid port retries through Android's explicitly on-device recognizer when available. No general network speech recognizer is used.
+- Added a JVM test for active model lease reuse and reference-count release. CI must verify the test; it is not yet marked passed.
+
+### 33.4 Streaming architecture clarification — backend versus live conversation
+The older §33.3 statement that streaming is absent from the inference backend is stale. The current backend already exposes `StreamingModelBackend`; `ProcessIsolatedModelBackend`, `InferenceService`, `NanoAwareAarch64AsmBackend` and `Aarch64AsmModelBackend` carry text-delta events and native cancellation. The remaining gap is downstream: `ModelManager.generateBackendContent` currently accumulates deltas into a complete string, and `LatencyLayer` starts its existing sentence-based speech path after the final reply is available. Therefore backend streaming/cancellation exists, but user-facing incremental text/audio while generation is still underway is not yet wired end-to-end. Next communication milestone: expose request-scoped generation events to the turn layer, feed completed sentence chunks into the existing streaming voice-output queue, preserve cancellation/turn identity, and avoid speaking the final full reply twice.

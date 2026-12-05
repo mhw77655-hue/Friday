@@ -112,65 +112,66 @@ class VoiceModelManager(
      */
     suspend fun acquire(entry: VoiceModelEntry): Result<File> = withContext(Dispatchers.IO) {
         val s = status(entry.id)
-        // Admission first: refuse to even start a download we can't afford to load.
-        val adaptiveDenial = admissionGate?.invoke(entry)
-        if (!adaptiveDenial.isNullOrBlank()) {
-            s.update { it.copy(state = ModelState.FAILED, error = adaptiveDenial) }
-            return@withContext Result.failure(IllegalStateException(adaptiveDenial))
-        }
-        val governor = governor
-        if (governor != null && !governor.canAdmit(entry.expectedRamMb, entry.expectedCpuPercent)) {
-            s.update { it.copy(state = ModelState.FAILED, error = "resource admission denied") }
-            return@withContext Result.failure(
-                IllegalStateException("voice model ${entry.id} denied by resource governor")
-            )
-        }
-
-        // Download/extract is single-flight per manager (a burst of requests
-        // for the same model must not download twice).
+        // Serialize admission, download and refcounting. A native model already
+        // resident in a provider cache owns its memory lease; subsequent uses
+        // only increment the reference count instead of reserving RAM twice.
         downloads.withLock {
-            if (!isPresent(entry.id)) {
-                s.update { it.copy(state = ModelState.DOWNLOADING) }
-                val dl = downloadAndExtract(entry)
-                if (dl.isFailure) {
-                    s.update { it.copy(state = ModelState.FAILED, error = dl.exceptionOrNull()?.message) }
-                    return@withContext Result.failure(dl.exceptionOrNull() ?: RuntimeException("download failed"))
+            val alreadyActive = s.value.activeRequests > 0
+            if (!alreadyActive) {
+                val adaptiveDenial = admissionGate?.invoke(entry)
+                if (!adaptiveDenial.isNullOrBlank()) {
+                    s.update { it.copy(state = ModelState.FAILED, error = adaptiveDenial) }
+                    return@withLock Result.failure(IllegalStateException(adaptiveDenial))
                 }
             }
-        }
 
-        val dir = modelDirFor(entry)
-        if (!containsRequiredFiles(dir, entry)) {
-            s.update { it.copy(state = ModelState.FAILED, error = "one or more required model files are missing after download") }
-            return@withContext Result.failure(RuntimeException("model files missing after download"))
-        }
+            val dir = modelDirFor(entry)
+            if (!isPresent(entry.id)) {
+                if (alreadyActive) {
+                    s.update { it.copy(state = ModelState.FAILED, error = "active model files disappeared") }
+                    return@withLock Result.failure(IllegalStateException("active voice model ${entry.id} is incomplete"))
+                }
+                s.update { it.copy(state = ModelState.DOWNLOADING, error = null) }
+                val downloaded = downloadAndExtract(entry)
+                if (downloaded.isFailure) {
+                    val failure = downloaded.exceptionOrNull() ?: IllegalStateException("voice model ${entry.id} download failed")
+                    s.update { it.copy(state = ModelState.FAILED, error = failure.message) }
+                    return@withLock Result.failure(failure)
+                }
+            }
 
-        // Register the resident model's cost with the shared governor.
-        governor?.requestAdmission(
-            Genome(
-                id = "voice_model_${entry.id}",
-                resourceBudget = ResourceBudget(
-                    maxMemoryMb = entry.expectedRamMb,
-                    maxCpuPercent = entry.expectedCpuPercent
+            if (!containsRequiredFiles(dir, entry)) {
+                s.update { it.copy(state = ModelState.FAILED, error = "one or more required model files are missing after download") }
+                return@withLock Result.failure(IllegalStateException("model files missing after download"))
+            }
+
+            if (!alreadyActive) {
+                governor?.requestAdmission(
+                    Genome(
+                        id = "voice_model_${entry.id}",
+                        resourceBudget = ResourceBudget(
+                            maxMemoryMb = entry.expectedRamMb,
+                            maxCpuPercent = entry.expectedCpuPercent
+                        )
+                    ),
+                    caller = admissionKey(entry.id)
                 )
-            ),
-            caller = admissionKey(entry.id)
-        )
+            }
 
-        val refs = refcounts.getOrPut(entry.id) { AtomicInteger(0) }
-        refs.incrementAndGet()
-        val now = System.currentTimeMillis()
-        s.update {
-            it.copy(
-                state = ModelState.ACTIVE,
-                present = true,
-                memoryMb = entry.expectedRamMb,
-                activeRequests = refs.get(),
-                lastUsedMs = now,
-                error = null
-            )
+            val refs = refcounts.getOrPut(entry.id) { AtomicInteger(0) }
+            val activeRequests = refs.incrementAndGet()
+            s.update {
+                it.copy(
+                    state = ModelState.ACTIVE,
+                    present = true,
+                    memoryMb = entry.expectedRamMb,
+                    activeRequests = activeRequests,
+                    lastUsedMs = System.currentTimeMillis(),
+                    error = null
+                )
+            }
+            Result.success(dir)
         }
-        Result.success(dir)
     }
 
     /** Decrement a request's hold on [entry]; drops to IDLE when no one holds it. */

@@ -49,6 +49,8 @@ class SherpaTtsVoiceProvider(
     }
 
     private val ttsCache = ConcurrentHashMap<String, OfflineTts>()
+    // One model-manager reference is retained while a native TTS instance is cached.
+    private val residentModelLeases = ConcurrentHashMap<String, VoiceModelEntry>()
     private val cancelled = AtomicBoolean(false)
 
     override fun capabilities(): VoiceCapabilities {
@@ -163,7 +165,15 @@ class SherpaTtsVoiceProvider(
             Log.w(TAG, "synthesis failed: ${e.message}")
             VoiceSynthesisResult(success = false, error = e.message)
         } finally {
-            modelManager.release(entry)
+            if (ttsCache.containsKey(entry.id)) {
+                // The first synthesis retains its acquired lease for the cached
+                // native model. Later syntheses release only their temporary ref.
+                if (residentModelLeases.putIfAbsent(entry.id, entry) != null) {
+                    modelManager.release(entry)
+                }
+            } else {
+                modelManager.release(entry)
+            }
         }
     }
 
@@ -183,6 +193,13 @@ class SherpaTtsVoiceProvider(
     override fun release() {
         ttsCache.forEach { (_, tts) -> runCatching { tts.release() } }
         ttsCache.clear()
+        residentModelLeases.values.forEach { entry ->
+            runCatching {
+                modelManager.release(entry)
+                modelManager.unload(entry)
+            }
+        }
+        residentModelLeases.clear()
     }
 
     // ───────────────────────────────────────────────── internal
