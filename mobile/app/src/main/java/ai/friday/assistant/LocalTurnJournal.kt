@@ -47,7 +47,7 @@ object LocalTurnJournal {
     }
 
     internal fun initialize(directory: File) {
-        journal = DurableTurnJournal(directory, journalExecutor)
+        journal = DurableTurnJournal(directory, journalExecutor, MAX_BYTES, MAX_ENTRIES, MAX_ENTRY_CHARS)
     }
 
     /**
@@ -68,7 +68,6 @@ object LocalTurnJournal {
     private fun <T> failedFuture(error: Throwable): CompletableFuture<T> =
         CompletableFuture<T>().also { it.completeExceptionally(error) }
 
-    private const val TAG = "LocalTurnJournal"
 }
 
 /** Result returned only after the append has been synced to storage. */
@@ -161,8 +160,8 @@ internal class DurableTurnJournal(
         }
         val retained = retainedText.lineSequence()
             .filter { it.isNotBlank() }
-            .takeLast(maxEntries)
             .toList()
+            .takeLast(maxEntries)
         val compacted = retained.joinToString(
             separator = "\n",
             postfix = if (retained.isEmpty()) "" else "\n"
