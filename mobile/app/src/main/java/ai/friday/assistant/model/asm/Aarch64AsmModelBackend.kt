@@ -212,7 +212,8 @@ class Aarch64AsmModelBackend(
     override fun generateStream(handle: ModelHandle, prompt: String): Flow<GenerationEvent> = flow {
         val session = sessions[handle]
             ?: throw IllegalStateException("Model handle \${handle.id} is not loaded.")
-        session.ioLock.withLock {
+        session.ioLock.lock()
+        try {
             currentCoroutineContext().ensureActive()
             check(session.process.isAlive) { "AArch64 inference worker exited unexpectedly." }
             val settings = session.settings
@@ -327,6 +328,8 @@ class Aarch64AsmModelBackend(
                     }
                 }
             }
+        } finally {
+            session.ioLock.unlock()
         }
     }.flowOn(Dispatchers.IO)
 
