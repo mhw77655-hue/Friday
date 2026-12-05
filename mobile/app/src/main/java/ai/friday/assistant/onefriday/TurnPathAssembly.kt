@@ -317,7 +317,8 @@ class TurnPathAssembly private constructor(
                 personaTuner = personaTuner,
                 characterLedger = individual.character,
                 personRelationshipModel = personRelationshipModel,
-                confidentialityFirewall = confidentialityFirewall
+                confidentialityFirewall = confidentialityFirewall,
+                voiceProsodyProvider = ports::voiceProsodyEvidence
             )
 
             // ── Capability fabric, routing, and fuzzy command resolution ───────

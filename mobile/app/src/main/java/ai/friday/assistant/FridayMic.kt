@@ -7,6 +7,8 @@ import android.media.MediaRecorder
 import com.k2fsa.sherpa.onnx.SileroVadModelConfig
 import com.k2fsa.sherpa.onnx.Vad
 import com.k2fsa.sherpa.onnx.VadModelConfig
+import ai.friday.assistant.voice.VoiceProsodyEvidence
+import ai.friday.assistant.voice.VoiceProsodyExtractor
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -61,6 +63,24 @@ object FridayMic {
     val speechEnded: SharedFlow<Unit> = _speechEnded.asSharedFlow()
     private val _completedUtterances = MutableSharedFlow<ShortArray>(extraBufferCapacity = 2)
     val completedUtterances: SharedFlow<ShortArray> = _completedUtterances.asSharedFlow()
+    private val _latestProsodyEvidence = MutableStateFlow<VoiceProsodyEvidence?>(null)
+
+    /** Latest ephemeral acoustic summary; raw PCM is never retained by this projection. */
+    fun latestProsodyEvidence(maxAgeMs: Long = 15_000L): VoiceProsodyEvidence? =
+        _latestProsodyEvidence.value?.takeIf { evidence ->
+            val age = System.currentTimeMillis() - evidence.capturedAtMs
+            age in 0..maxAgeMs
+        }
+
+    private fun emitCompletedUtterance(samples: ShortArray) {
+        _latestProsodyEvidence.value = VoiceProsodyExtractor.extract(
+            samples = samples,
+            sampleRateHz = SAMPLE_RATE,
+            capturedAtMs = System.currentTimeMillis()
+        )
+        _completedUtterances.tryEmit(samples)
+        _speechEnded.tryEmit(Unit)
+    }
     @Volatile private var vad: Vad? = null
     @Volatile private var vadModelPath: String? = null
     private val vadLock = Any()
@@ -222,8 +242,7 @@ object FridayMic {
                                                 .toInt().toShort()
                                         }
                                         if (utterance.size >= SAMPLE_RATE / 5) {
-                                            _completedUtterances.tryEmit(utterance)
-                                            _speechEnded.tryEmit(Unit)
+                                            emitCompletedUtterance(utterance)
                                         }
                                         activeVad.pop()
                                         synchronized(bufferLock) { speechStartPos = null }
@@ -252,9 +271,8 @@ object FridayMic {
                                 val length = if (writePos >= start) writePos - start else ringBuffer.size - start + writePos
                                 val utterance = ShortArray(minOf(length, ringBuffer.size))
                                 for (i in utterance.indices) utterance[i] = ringBuffer[(start + i) % ringBuffer.size]
-                                if (utterance.size >= SAMPLE_RATE / 5) _completedUtterances.tryEmit(utterance)
+                                if (utterance.size >= SAMPLE_RATE / 5) emitCompletedUtterance(utterance)
                                 speechStartPos = null
-                                _speechEnded.tryEmit(Unit)
                             }
                         }
                         for (i in 0 until read) {

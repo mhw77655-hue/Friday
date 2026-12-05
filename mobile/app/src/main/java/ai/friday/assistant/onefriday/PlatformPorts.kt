@@ -62,6 +62,9 @@ interface PlatformPorts {
     /** The turn clock. Injected so a host (or a harness) owns time. */
     fun nowMs(): Long
 
+    /** Recent ephemeral microphone prosody; null when unavailable or stale. Never persisted. */
+    fun voiceProsodyEvidence(): ai.friday.assistant.voice.VoiceProsodyEvidence? = null
+
     /** Run one unit of slow-path turn work (perception, generation hand-off, completion). */
     fun runTurnWork(block: () -> Unit)
 

@@ -51,7 +51,9 @@ class IdentityContext(
     /** Session id stamped on durable user-profile observations. */
     private val sessionId: String = "live",
     /** Pure per-turn HCEA assessment; reuses the gate's existing emotion signal. */
-    val humanCognition: HumanCognitiveEmotionalArchitecture = HumanCognitiveEmotionalArchitecture()
+    val humanCognition: HumanCognitiveEmotionalArchitecture = HumanCognitiveEmotionalArchitecture(),
+    /** Recent acoustic evidence from the active local microphone; never persisted or person-attributed. */
+    private val voiceProsodyProvider: () -> ai.friday.assistant.voice.VoiceProsodyEvidence? = { null }
 ) {
 
     /** The identity-relevant signal gathered for one live turn. */
@@ -67,13 +69,15 @@ class IdentityContext(
         /** Calibrated emotional/social assessment for this turn, never durable memory. */
         val humanAssessment: HumanCognitiveAssessment? = null,
         /** Evidence-backed observations of Friday's own development, not a canned persona. */
-        val characterEvidence: List<IndividualCharacterLedger.Evidence> = emptyList()
+        val characterEvidence: List<IndividualCharacterLedger.Evidence> = emptyList(),
+        /** Ephemeral acoustic measurements; speaker identity and emotion are not inferred from them. */
+        val voiceProsodyEvidence: ai.friday.assistant.voice.VoiceProsodyEvidence? = null
     ) {
         fun isEmpty(): Boolean =
             durablePreferences.isEmpty() && worldFacts.isEmpty() &&
                 selfSummary == null && personaAdjustments.isEmpty() && mentalState == null &&
                 dialectSignal == null && socialLines.isEmpty() && humanAssessment == null &&
-                characterEvidence.isEmpty()
+                characterEvidence.isEmpty() && voiceProsodyEvidence == null
     }
 
     /**
@@ -165,7 +169,8 @@ class IdentityContext(
             characterEvidence = characterLedger
                 ?.retrieve(userText)
                 ?.filter { it.individualId == selfModel.identity().persistentId }
-                ?: emptyList()
+                ?: emptyList(),
+            voiceProsodyEvidence = voiceProsodyProvider()
         )
     }
 
@@ -188,6 +193,9 @@ class IdentityContext(
         }
         if (ctx.selfSummary != null) {
             sb.appendLine("- self: ${ctx.selfSummary}")
+        }
+        ctx.voiceProsodyEvidence?.let { evidence ->
+            sb.appendLine(formatVoiceProsodyEvidence(evidence))
         }
         if (ctx.characterEvidence.isNotEmpty()) {
             sb.appendLine("[Friday's evolving character — evidence, not a persona script]:")
@@ -225,6 +233,25 @@ class IdentityContext(
          * reasoning model. The lexical reader is a hint, never a diagnosis:
          * the model must interpret the original message and wider context.
          */
+        /** Format acoustic observations without converting them into an emotion or identity claim. */
+        internal fun formatVoiceProsodyEvidence(
+            evidence: ai.friday.assistant.voice.VoiceProsodyEvidence
+        ): String = buildString {
+            appendLine(
+                "- recent local microphone acoustic evidence (speaker attribution unverified): " +
+                    "duration_ms=${evidence.durationMs}; rms=${"%.4f".format(java.util.Locale.ROOT, evidence.rms)}; " +
+                    "peak=${"%.4f".format(java.util.Locale.ROOT, evidence.peak)}; " +
+                    "voiced_fraction=${"%.2f".format(java.util.Locale.ROOT, evidence.voicedFraction)}; " +
+                    "pause_fraction=${"%.2f".format(java.util.Locale.ROOT, evidence.pauseFraction)}; " +
+                    "median_pitch_hz=${evidence.medianPitchHz?.let { "%.1f".format(java.util.Locale.ROOT, it) } ?: "unknown"}; " +
+                    "pitch_iqr_hz=${evidence.pitchInterquartileRangeHz?.let { "%.1f".format(java.util.Locale.ROOT, it) } ?: "unknown"}"
+            )
+            append(
+                "- These are transient microphone measurements, not an emotion label, speaker identity, diagnosis, or durable fact. " +
+                    "They are affected by microphone gain, distance, environment and individual variation; do not infer hidden feelings from them alone."
+            )
+        }
+
         /** Format HCEA for the live model prompt, preserving attribution and uncertainty. */
         internal fun formatHumanCognitiveAssessment(assessment: HumanCognitiveAssessment): String =
             buildString {
