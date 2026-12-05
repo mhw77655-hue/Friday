@@ -39,7 +39,7 @@ class VerifiedBundleModelActivationTest {
                 parentFile!!.mkdirs()
                 writeText("{\"tokenizer\":\"fixture\"}")
             }
-            val manifest = manifestFor(model, tokenizer)
+            val manifest = manifestFor(source, model, tokenizer)
             val digest = ModelBundleManifestValidator.sha256(
                 ModelBundleManifestValidator.canonicalBytes(manifest)
             )
@@ -114,7 +114,7 @@ class VerifiedBundleModelActivationTest {
         }
     }
 
-    private fun manifestFor(model: File, tokenizer: File): ModelBundleManifest {
+    private fun manifestFor(source: File, model: File, tokenizer: File): ModelBundleManifest {
         fun sha(file: File): String = MessageDigest.getInstance("SHA-256")
             .digest(file.readBytes()).joinToString("") { "%02x".format(it) }
         return ModelBundleManifest(
@@ -126,13 +126,13 @@ class VerifiedBundleModelActivationTest {
             license = "Apache-2.0",
             files = listOf(
                 ModelBundleFile(
-                    path = model.toPath().let { model.parentFile.parentFile.toPath().relativize(it).toString().replace(File.separatorChar, '/') },
+                    path = source.toPath().relativize(model.toPath()).toString().replace(File.separatorChar, '/'),
                     bytes = model.length(),
                     sha256 = sha(model),
                     role = "primary_model"
                 ),
                 ModelBundleFile(
-                    path = tokenizer.toPath().let { tokenizer.parentFile.parentFile.toPath().relativize(it).toString().replace(File.separatorChar, '/') },
+                    path = source.toPath().relativize(tokenizer.toPath()).toString().replace(File.separatorChar, '/'),
                     bytes = tokenizer.length(),
                     sha256 = sha(tokenizer),
                     role = "tokenizer"
