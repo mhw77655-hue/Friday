@@ -3480,3 +3480,64 @@ The initial §42.2 diagnosis correctly identified the live snapshot error and fu
 - Delivery-plan §30.45 records that main also added capacity recovery for expired approval-only proposals before enforcing the 128-active-proposal cap. The old device's `engineering command queue is full` response must be retested after updating; do not duplicate that fix or clear pending owner approvals.
 - The validated current source baseline is `ded1fc75f7b33fb9fa8e6128be0171c2ec28fa19`, with Actions run `47520920117` successful. The release workflow is explicitly `workflow_dispatch` only and defaults to a signed candidate with `publish_release=false`; it also requires canonical/bundled plan parity.
 - Correct next action: synchronize the canonical delivery plan into the APK-bundled plan asset, run exact-main CI for that product-input change, build a production-signed candidate through the owner-only workflow, then update the handset in place and verify fresh snapshot, command queue, model import and offline inference. Do not claim a device fix until those physical checks pass.
+
+
+## 44. Persistent-individual architecture adjudication — 2026-12-05
+
+Fable 5.2's proposal was reviewed against mainline source and the existing research. Adopt its central invariant, but do not rebuild existing foundations or treat its order as a greenfield sequence.
+
+### 44.1 Adopt: persistent state is Friday; models are replaceable resources
+Friday's identity and lived history must survive model swaps, process death, offline operation and supported updates. Models, voice providers and hardware are replaceable resources, not the identity authority.
+
+Use one authoritative, typed, append-oriented experience history for user/Friday turns, speech/prosody, visual observations, decisions, actions, outcomes, corrections and relevant system events. Each event needs stable ID, time, session/person attribution where known, source, confidence and evidence lineage. Uncertain observations remain hypotheses.
+
+Maintain five logical memory domains: episodic, semantic, procedural, social and self-model. These are logical views with distinct lifecycle/retrieval rules, not a mandate for five physical databases. Reuse existing graph, vector, identity and social stores where appropriate.
+
+### 44.2 Adopt: an auditable developmental lifecycle
+Target lifecycle: experience → appraisal → consolidation → changed future behaviour. Appraisal considers surprise, importance, explicit correction, outcome, recurrence and confidence. Consolidation creates attributable, reversible belief, skill, relationship and self-model updates. Future context combines relevant evidence with current self-state; transcript replay is not memory.
+
+Every learned change needs source-event lineage, version, confidence, correction/supersession links and safe reversal. The owner can inspect what changed and why. Consolidation is incremental, idempotent and resumable. Charging/idle is an opportunity for expensive work, not a correctness prerequisite: capture, correction and critical persistence happen immediately; heavier work is opportunistic and safely interruptible.
+
+### 44.3 Modify: drives and initiative
+Curiosity/uncertainty, social continuity/open threads, competence/unfinished work and self-upkeep are useful initial drive families, not an exhaustive fixed set. Drives propose goals with evidence, urgency, expected value, cost, expiry and confidence. An initiative budget arbitrates against owner instructions, safety, battery, thermal and memory pressure. Actions are visible; external, destructive, financial, privacy-sensitive or irreversible actions remain permission-gated.
+
+### 44.4 Correct: predictor semantics
+ExpectationStateEngine already learns person-scoped situation-to-successor-situation transitions, settles predictions and compares accuracy with a baseline. It is a sparse predictor, not a literal next-reply generator, full causal world model or complete active-inference system. Use calibrated errors to detect uncertainty; ask only when clarification is materially useful.
+
+### 44.5 Adopt with safeguards: compute tiers
+- Tier 0: durable identity, event capture, memory state, correction ledger, goals, scheduler, permissions and recovery; useful without an LLM or network.
+- Tier 1: local models loaded on demand in isolated processes, with memory admission, cancellation, unloading and restart recovery.
+- Tier 2: optional external compute for expensive reflection/research/engineering. Never a continuity dependency; private memory and raw sensory evidence are not sent externally by default.
+The reported 46 low-memory kills require confirmation against device telemetry, build and affected process before being treated as a current measured baseline. Android's low-memory killer can terminate background/cached processes under pressure; persist critical state outside model-process memory (https://developer.android.com/topic/performance/issues/lmk, https://source.android.com/docs/core/perf/lmkd).
+
+### 44.6 Modify: staged senses, not a vision ceiling
+Prioritize reliable text and local speech, then on-demand camera semantics and broader fusion. Reuse existing Moonshine Arabic/English ASR, Silero VAD, streamed TTS, acoustic evidence and camera/presence foundations. Defer advanced ambient sensing and full visual world understanding behind the physical offline-turn gate, but do not remove vision from the intended outcome. Sensory inputs are source-attributed, confidence-bearing evidence, not unquestionable truth.
+
+### 44.7 Existing implementation audit
+Mainline already contains ExperienceRecord, MemoryConsolidationLoop, MemoryCorrection, ProvenanceLedger, SelfModel, graph/vector memory, per-person social/relationship models, GoalPlanner, ExpectationStateEngine, local ASR/VAD and incremental TTS. Important distinctions:
+- ExperienceRecord is a typed candidate, not proof of a unified durable multimodal event stream.
+- LocalTurnJournal is a bounded text-turn journal, not the full experience substrate.
+- MemoryConsolidationLoop currently scans per-session user statements and feeds UserProfile's durability gate; it is not yet the general appraisal/consolidation lifecycle.
+- ProvenanceLedger tracks derived-memory lineage, not every experience event.
+- Social/self-model components are foundations, not proof of longitudinal relationship learning or experience-driven character change.
+- Local ASR waits for completed utterances; streamed TTS is not full duplex.
+- ExpectationStateEngine is a sparse transition baseline, not a full world model.
+
+Connect existing components into one tested lifecycle. Do not create parallel stores, duplicate drives, a second predictor or another persona layer.
+
+### 44.8 Build-SHA-bound acceptance battery
+1. Identity/continuity survives restart, supported update and model swap.
+2. A taught fact/skill changes held-out behaviour in a different context without replaying the original episode.
+3. Social answers use correct, current per-person history and open threads.
+4. Explicit corrections remain authoritative until validly corrected again.
+5. Friday asks useful clarifications when material uncertainty blocks progress, without asking gratuitously.
+6. Friday takes a relevant, visible, authorized initiative within budget.
+7. Stable character traits remain evidence-linked; changes trace to experiences and can be inspected/reversed.
+Record build SHA, model/runtime, fixture, expected/observed behaviour and evidence. Include transcript-only/mechanism-off controls where needed.
+
+Gate 1 remains immediate: one genuine offline model turn on the current production candidate, with input, output and outcome durably recorded. CI/emulator success does not satisfy the physical-device gate. Do not start distracting feature tracks before it passes. Then integrate existing event, memory, correction, social and self-model components; expand initiative and natural voice; defer advanced vision/world-model work without discarding it.
+
+### 44.9 Decision summary
+**Keep:** model-independent persistent state; unified typed experience history; five logical memory domains; reversible/provenanced development; model-free continuity floor; local-first compute; visible initiative; longitudinal acceptance tests.
+**Modify:** opportunistic rather than charging-only consolidation; extensible rather than exactly four drives; privacy/consent boundaries for Tier 2; staged rather than permanently excluded sensing; initiative gated by relevance and authorization.
+**Reject:** greenfield rebuild; describing the predictor as next-reply generation; transcript replay as memory; permanently freezing multimodal capability; feature expansion before the real offline-turn gate; treating CI/emulator success as physical-device proof.
