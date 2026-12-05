@@ -580,6 +580,11 @@ class CognitiveEngine(
         }
         val generateMs = (System.nanoTime() - generateStartNs) / 1_000_000L
 
+        // Clear only this turn's unconsumed booking. A completed bridge send or
+        // native stream already consumed it; compare-and-set cannot erase a
+        // different turn's concurrently selected model handle.
+        modelManager?.clearTurnServe(admissionOutcome?.servedHandle)
+
         // Stage 04: complete the request()/release() lifecycle in the live
         // conversation path. A high-doubt turn that woke the on-demand
         // reasoning organ (admissionOutcome.decision == REASONING) is released

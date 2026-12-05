@@ -831,8 +831,8 @@ class ModelManager(
     }
 
     /** Release the per-turn booking — send() already consumes it at call time. */
-    internal fun clearTurnServe() {
-        turnServeHandle.set(null)
+    internal fun clearTurnServe(handle: ModelHandle?) {
+        if (handle != null) turnServeHandle.compareAndSet(handle, null)
     }
 
     /** Fire-and-forget conversation send against the active provider. */
