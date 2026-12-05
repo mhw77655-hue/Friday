@@ -3183,3 +3183,44 @@ Main has a strict model-neutral manifest validator and staged-directory verifier
 ### 35.5 Physical-device truth
 
 The separate live-inspection session remains disconnected. The bridge health response is not sufficient to prove the latest mainline build is installed. Do not submit device tasks using its stale packaged source revision. Physical acceptance remains an explicit release gate.
+
+
+
+---
+## 36. Build continuation log — 2026-12-05
+
+### 36.1 First-version outcome
+December 31 is the first integrated usable version of Friday, not completion of the ultimate vision. It must be the same continuing individual across useful local intelligence, natural multimodal interaction, durable identity/relationship memory, experience-driven change, supported perception/agency and protected continuity. These capabilities must compose in the real app. A transcript, model-free heuristic, disconnected demo, cloud-only service or emulator-only result is not an acceptable substitute.
+
+Do not wait for every subsystem before allowing real use and developmental experience. Build the minimum integrated foundation, then iterate from observed experience while parallel engineering continues.
+
+### 36.2 Exact-head CI diagnosis and repair
+- Workflow 47472729374 on a2665606 failed all six JVM shards during shared Kotlin test compilation, not six independent runtime test failures.
+- The common error was in mobile/app/src/test/java/ai/friday/assistant/model/ModelManagerTest.kt: escaped backticks before Kotlin test function names caused "Syntax error: Expecting member declaration".
+- Corrected all eight escaped identifier delimiters and committed directly to main as 56a744ff7d10f88a2323e43674f80cd2637af266.
+- This is a test-source repair; exact-head CI is still required.
+
+### 36.3 Critical offline-intelligence blocker
+PR #297 remains open and documents that the production human runtime uses UnavailableModelBackend; the model-free seed is not a language model and cannot interpret arbitrary prose. This is the highest-impact first-version blocker. Strata remains machine-side expansion only. Do not route ordinary human conversation through cloud inference or introduce an unapproved inference stack.
+
+PR #297 is not accepted or merged. Its branch is non-mergeable and its offline-intelligence gate is unmet. First establish a compatible Android offline backend within the approved owner architecture, prove real model loading/generation, connect it to the production turn path, and test with network disabled.
+
+### 36.4 Parallel delivery tracks
+1. Offline human-side intelligence and model-vault acquisition/recovery.
+2. Streaming, interruption and cancellation through production interaction.
+3. Voice input/output and turn lifecycle, including Egyptian Arabic/mixed-language evaluation.
+4. Identity, autobiographical/relationship continuity and replay-blocked causal learning.
+5. Vision/perception and non-human visual embodiment driven by actual state.
+6. UPA/Nano coordination, bounded initiative and Builder/Fabricator capability construction.
+7. Shizuku/ADB app diagnosis and owner-approved package operations with verified postconditions.
+8. Physical-device inspection, install/update/recovery and signed first release.
+
+Do not invent parallel-agent execution or count issue edits as code. Integrate on canonical main and report source, CI, device and release evidence separately.
+
+### 36.5 Evidence at this checkpoint
+- Source correction committed: 56a744f.
+- Exact-head CI for 56a744f: pending.
+- Previous run 47472729374: debug APK, source audit and disposable instrumentation passed; JVM test compilation failed and artifact promotion was skipped.
+- Offline neural human-runtime backend: not implemented/verified; blocking.
+- Physical phone live inspection: disconnected; no current-build device acceptance claim.
+- Canonical and Android-packaged delivery-plan copies are byte-identical and must remain synchronized.
