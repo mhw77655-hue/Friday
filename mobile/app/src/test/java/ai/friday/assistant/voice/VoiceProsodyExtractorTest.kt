@@ -22,7 +22,10 @@ class VoiceProsodyExtractorTest {
         assertEquals(12_000L, evidence.capturedAtMs)
         assertTrue(evidence.rms > 0.05)
         assertTrue(evidence.voicedFraction > 0.70)
-        assertTrue(evidence.medianPitchHz != null && evidence.medianPitchHz in 160.0..200.0)
+        assertTrue(
+            "expected an approximately 180 Hz fundamental, got ${evidence.medianPitchHz}",
+            evidence.medianPitchHz != null && evidence.medianPitchHz in 160.0..200.0
+        )
         assertEquals(0.0, evidence.pauseFraction, 0.01)
     }
 

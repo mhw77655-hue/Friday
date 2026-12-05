@@ -228,11 +228,6 @@ class IdentityContext(
     }
 
     companion object {
-        /**
-         * Preserve the complete uncertainty-aware affect signal for the
-         * reasoning model. The lexical reader is a hint, never a diagnosis:
-         * the model must interpret the original message and wider context.
-         */
         /** Format acoustic observations without converting them into an emotion or identity claim. */
         internal fun formatVoiceProsodyEvidence(
             evidence: ai.friday.assistant.voice.VoiceProsodyEvidence

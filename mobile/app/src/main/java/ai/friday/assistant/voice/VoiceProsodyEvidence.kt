@@ -100,33 +100,59 @@ object VoiceProsodyExtractor {
         val minimumLag = (sampleRateHz / 350.0).toInt().coerceAtLeast(1)
         val maximumLag = (sampleRateHz / 70.0).toInt().coerceAtMost(frameSize / 2)
         if (maximumLag <= minimumLag) return null
+
         var mean = 0.0
         for (i in 0 until frameSize) mean += pcm[start + i]
         mean /= frameSize
 
-        var bestLag = -1
-        var bestCorrelation = 0.0
-        for (lag in minimumLag..maximumLag) {
-            var cross = 0.0
-            var leftEnergy = 0.0
-            var rightEnergy = 0.0
+        // YIN cumulative-mean normalized difference: choose the first credible
+        // periodicity minimum rather than the largest autocorrelation peak.
+        // The latter can prefer a later subharmonic and halve the estimated F0.
+        val difference = DoubleArray(maximumLag + 1)
+        for (lag in 1..maximumLag) {
+            var sum = 0.0
             val count = frameSize - lag
             for (i in 0 until count) {
-                val left = pcm[start + i] - mean
-                val right = pcm[start + i + lag] - mean
-                cross += left * right
-                leftEnergy += left * left
-                rightEnergy += right * right
+                val delta = (pcm[start + i] - mean) - (pcm[start + i + lag] - mean)
+                sum += delta * delta
             }
-            val denominator = sqrt(leftEnergy * rightEnergy)
-            val correlation = if (denominator <= 1e-12) 0.0 else cross / denominator
-            if (correlation > bestCorrelation) {
-                bestCorrelation = correlation
-                bestLag = lag
+            difference[lag] = sum
+        }
+
+        val normalized = DoubleArray(maximumLag + 1)
+        var cumulative = 0.0
+        for (lag in 1..maximumLag) {
+            cumulative += difference[lag]
+            normalized[lag] = if (cumulative <= 1e-12) 1.0
+            else difference[lag] * lag / cumulative
+        }
+
+        var selectedLag = -1
+        for (lag in minimumLag..maximumLag) {
+            if (normalized[lag] < 0.20) {
+                selectedLag = lag
+                while (selectedLag < maximumLag &&
+                    normalized[selectedLag + 1] < normalized[selectedLag]
+                ) {
+                    selectedLag++
+                }
+                break
             }
         }
-        if (bestLag < 0 || bestCorrelation < 0.45) return null
-        return (sampleRateHz.toDouble() / bestLag).takeIf { it in 50.0..500.0 }
+        if (selectedLag < 0) {
+            selectedLag = (minimumLag..maximumLag).minByOrNull { normalized[it] } ?: return null
+        }
+        if (normalized[selectedLag] > 0.35) return null
+
+        // Parabolic interpolation around the selected minimum reduces integer-lag bias.
+        val left = normalized.getOrNull(selectedLag - 1) ?: normalized[selectedLag]
+        val center = normalized[selectedLag]
+        val right = normalized.getOrNull(selectedLag + 1) ?: center
+        val denominator = left - 2.0 * center + right
+        val correction = if (kotlin.math.abs(denominator) < 1e-9) 0.0
+        else (0.5 * (left - right) / denominator).coerceIn(-0.5, 0.5)
+        val refinedLag = selectedLag + correction
+        return (sampleRateHz.toDouble() / refinedLag).takeIf { it in 50.0..500.0 }
     }
 
     private fun percentile(sorted: List<Double>, quantile: Double): Double {
