@@ -40,7 +40,8 @@ interface IVoiceService : IInterface {
     /** Ensure the pinned local Silero VAD model is present; returns its shared app-data path. */
     fun ensureVadModel(): String
 
-    /** Capability snapshot as JSON (providers, voices, languages, model state).    fun getCapabilities(): String
+    /** Capability snapshot as JSON (providers, voices, languages, model state). */
+    fun getCapabilities(): String
 
     fun getStatus(): String
 
