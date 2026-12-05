@@ -943,6 +943,7 @@ class ModelManager(
                 }
             }
         } catch (cancelled: CancellationException) {
+            _status.value = "cancelled"
             throw cancelled
         } catch (e: Exception) {
             if (attempt < maxRetries) {

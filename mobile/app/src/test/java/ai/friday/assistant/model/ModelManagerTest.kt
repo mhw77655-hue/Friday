@@ -4,6 +4,11 @@ import ai.friday.assistant.env.ModelProviderType
 import ai.friday.assistant.model.adapters.HeuristicAdapter
 import ai.friday.assistant.model.config.ProviderConfig
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -188,6 +193,64 @@ class ModelManagerTest {
         assertEquals("streamed:actual production bridge", manager.lastReply.value)
         assertEquals(1, backend.streamCalls)
         assertEquals(0, backend.unaryCalls)
+    }
+
+    @Test
+    fun \`owner interruption cancels the active streaming generation instead of merely stopping speech\`() = runBlocking {
+        val backend = CancellableStreamingBackend()
+        val scope = CoroutineScope(Dispatchers.Default)
+        val manager = ModelManager(
+            context = null,
+            scope = scope,
+            backend = backend,
+            autoSweep = false
+        )
+        val admitted = manager.request(OrganRole.RESIDENT, task = "interrupt-test")
+        manager.noteTurnServe(admitted)
+        manager.send("long request")
+
+        withTimeout(3_000) { backend.started.await() }
+        manager.cancelCurrentGeneration()
+        withTimeout(3_000) { backend.cancelled.await() }
+
+        assertEquals(1, backend.streamCalls)
+        assertEquals("", manager.lastReply.value)
+        assertEquals("cancelled", manager.status.value)
+        scope.cancel()
+    }
+
+    private class CancellableStreamingBackend : StreamingModelBackend {
+        val started = CompletableDeferred<Unit>()
+        val cancelled = CompletableDeferred<Unit>()
+        var streamCalls = 0
+        private var loaded: ModelHandle? = null
+
+        override suspend fun loadModel(config: ModelBackendConfig): ModelHandle =
+            ModelHandle(71L, config.modelId).also { loaded = it }
+
+        override suspend fun generate(handle: ModelHandle, prompt: String): String =
+            error("Cancelled streaming generation must not fall back to unary generation.")
+
+        override fun generateStream(handle: ModelHandle, prompt: String): Flow<GenerationEvent> = flow {
+            streamCalls++
+            emit(GenerationEvent.TextDelta(0, "partial"))
+            started.complete(Unit)
+            try {
+                awaitCancellation()
+            } finally {
+                cancelled.complete(Unit)
+            }
+        }
+
+        override fun capabilities(): ModelBackendCapabilities =
+            ModelBackendCapabilities(setOf(ModelBackendCapability.STREAMING, ModelBackendCapability.NATIVE_CANCELLATION))
+
+        override suspend fun unloadModel(handle: ModelHandle) {
+            if (loaded == handle) loaded = null
+        }
+
+        override fun isLoaded(handle: ModelHandle): Boolean = loaded == handle
+        override fun isAvailable(handle: ModelHandle): Boolean = loaded == handle
     }
 
     @Test
