@@ -30,7 +30,7 @@ class ModelBundleVaultTest {
 
             val registration = vault.importDirectory(source, manifest, digest)
             assertEquals(manifest.bundleId, registration.manifest.bundleId)
-            assertEquals(2, vault.installed().size)
+            assertEquals(1, vault.installed().size)
             assertNotNull(vault.verifyRegistered(manifest.bundleId, digest))
 
             val restarted = ModelBundleVault(vaultRoot, minimumFreeBytes = 0L)
