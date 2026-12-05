@@ -3201,9 +3201,11 @@ Do not wait for every subsystem before allowing real use and developmental exper
 - This is a test-source repair; exact-head CI is still required.
 
 ### 36.3 Critical offline-intelligence blocker
-PR #297 remains open and documents that the production human runtime uses UnavailableModelBackend; the model-free seed is not a language model and cannot interpret arbitrary prose. This is the highest-impact first-version blocker. Strata remains machine-side expansion only. Do not route ordinary human conversation through cloud inference or introduce an unapproved inference stack.
+PR #297 remains open, but its description is stale on one important implementation detail: current main's FridayEngine constructs and injects ProcessIsolatedModelBackend, and InferenceService.onCreate() constructs NanoAwareAarch64AsmBackend around the packaged llm.asm worker. UnavailableModelBackend is a test fixture, not the production composition. Do not repeat the PR description as current source truth.
 
-PR #297 is not accepted or merged. Its branch is non-mergeable and its offline-intelligence gate is unmet. First establish a compatible Android offline backend within the approved owner architecture, prove real model loading/generation, connect it to the production turn path, and test with network disabled.
+The real remaining gap is that the normal human-runtime provider catalogue and active provider remain the local heuristic; the legacy LLAMA_CPP/OLLAMA profile load/switch routes are explicitly disabled, while a separate imported-model path can load a private-vault GGUF through the isolated backend and persist its selection. The critical next work is to complete trusted model acquisition/import, make the imported model reliably selectable and active in the actual conversation/turn path, and prove the whole path on the target phone with networking disabled. A backend object and a model-loader test are not evidence that Friday is already conversing through a real installed model.
+
+PR #297 remains open and non-mergeable; do not merge it wholesale. Preserve the offline human-side boundary and the owner-selected llm.asm/Strata constraints. Strata remains machine-side expansion only; do not route ordinary human conversation through cloud inference or an unapproved engine.
 
 ### 36.4 Parallel delivery tracks
 1. Offline human-side intelligence and model-vault acquisition/recovery.
