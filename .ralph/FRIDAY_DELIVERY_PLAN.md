@@ -3404,3 +3404,27 @@ The older §33.3 statement that streaming is absent from the inference backend i
 - The first incremental-speech commit added the observer to the standalone `LatencyLayer` bridge, but the production Android runtime installs the pipeline built by `TurnPathAssembly`. A source-path audit found that this canonical bridge still called `ModelManager.send(text)` without the observer and that its full-speech callback bypassed the duplicate-suppression marker.
 - Corrected the actual production `TurnPathAssembly` bridge to request the shared per-generation `ModelGenerationListener` from `LatencyLayer`, and corrected its full-speech callback to consume the matching streamed-reply marker. The standalone bridge now uses the same listener factory. This is the wiring required for the UPA `sendBlock` → `CognitiveEngine` → `ModelManager` path to stream speech in the installed app rather than only in a secondary bridge.
 - Exact-head CI and emulator validation are required before treating this wiring as verified.
+
+---
+
+## 42. Human-like individual research synthesis and implementation direction — 2026-12-05
+
+The comprehensive research synthesis is maintained in [docs/FRIDAY_HUMAN_INDIVIDUAL_RESEARCH.md](../docs/FRIDAY_HUMAN_INDIVIDUAL_RESEARCH.md). It covers multimodal perception, natural full-duplex conversation, memory lifecycle, social understanding, evidence-backed character development, predictive world models, initiative, lifelong learning, adaptive computation and trajectory-level evaluation.
+
+### 42.1 Main conclusions
+- Human-like interaction is a coupled perception, timing, memory, social coordination, agency and developmental problem—not a persona prompt or a larger text model.
+- Memory must be a lifecycle spanning working, episodic, semantic, procedural, social/autobiographical and multimodal representations, with provenance, correction and forgetting.
+- Full-duplex turn-taking, partial ASR, interruption, backchannels, repair and prosody materially affect perceived naturalness. The current local Moonshine path still waits for complete utterances; streamed response TTS is not equivalent to full-duplex conversation.
+- Multimodal emotion recognition remains uncertain and dataset-sensitive. Treat audio/visual affect as fallible hypotheses; never infer hidden states as facts or let them override explicit words.
+- New 2026 candidates include ML Kit GenAI streaming speech recognition/TTS (alpha and device/bootloader/locale restricted), and EmbeddingGemma 2 (shared text/image/video/audio embedding space). They are optional candidates, not universal replacements.
+- Lifelong learning must protect previous competence from catastrophic forgetting. External provenance-rich memory and tested procedural learning come before any in-place weight updates.
+
+### 42.2 Repository audit
+Main at `072ca368418797ad11a163b47eff705470bede26` already contains a stable `FridayIndividual`, evidence-backed character ledger, persistent experience substrate, graph/vector memory, per-person social model, text-only emotion fusion, local Moonshine ASR, Silero VAD, streamed TTS, camera presence and goal/capability execution. These are real foundations, not proof of human-equivalent behaviour.
+
+The concrete gaps are: continuous partial local ASR and full-duplex floor management; live audio/visual evidence in the ordinary conversation path; multimodal episodic retrieval; experience-driven character development beyond verified tool actions; longitudinal social understanding; and real-handset acceptance.
+
+### 42.3 Implementation direction
+Develop the human conversation loop, multimodal perception/memory, individual development/social continuity, predictive agency, and adaptive resource selection concurrently. Preserve the liquid open-branch design and protected identity/security floor. Every developmental claim must survive restart, block replay of the original episode, include a mechanism-off control and change a later held-out behaviour. Every action must retain authorization, postcondition verification and independent evidence.
+
+The acceptance matrix and source register are in the research document. CI and emulator tests remain necessary but cannot replace physical-handset measurements or human interaction evaluation.
