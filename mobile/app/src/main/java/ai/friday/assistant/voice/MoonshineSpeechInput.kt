@@ -39,17 +39,17 @@ internal class MoonshineSpeechInput(private val modelManager: VoiceModelManager)
                             mergedDecoder = decoder.absolutePath
                         ),
                         tokens = tokens.absolutePath,
-                        modelType = "moonshine",
                         numThreads = 2,
                         provider = "cpu"
                     )
                 )
-                recognizer = OfflineRecognizer(config = config)
-                val stream = recognizer.createStream()
+                val activeRecognizer = OfflineRecognizer(config = config)
+                recognizer = activeRecognizer
+                val stream = activeRecognizer.createStream()
                 try {
                     stream.acceptWaveform(samples, Pcm16WavWriter.SAMPLE_RATE)
-                    recognizer.decode(stream)
-                    Result.success(recognizer.getResult(stream).text.trim())
+                    activeRecognizer.decode(stream)
+                    Result.success(activeRecognizer.getResult(stream).text.trim())
                 } finally {
                     runCatching { stream.release() }
                 }
