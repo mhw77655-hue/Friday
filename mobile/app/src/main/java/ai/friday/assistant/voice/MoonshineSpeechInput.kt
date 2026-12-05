@@ -16,7 +16,7 @@ internal class MoonshineSpeechInput(private val modelManager: VoiceModelManager)
             var recognizer: OfflineRecognizer? = null
             try {
                 require(entry == VoiceModelManifest.moonshineArabicV2 || entry == VoiceModelManifest.moonshineEnglishV2)
-                require(file.isFile && file.length() in 44..1_000_000)
+                require(file.isFile && file.length() in 44..VoiceCaptureLimits.MAX_WAV_BYTES)
                 val directory = modelManager.acquire(entry).getOrElse { throw it }
                 acquired = true
                 val encoder = File(directory, "encoder_model.ort")

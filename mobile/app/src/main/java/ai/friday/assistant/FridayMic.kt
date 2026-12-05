@@ -38,8 +38,8 @@ import java.util.concurrent.Executors
  * longer than ~3 seconds.
  */
 object FridayMic {
-    private const val SAMPLE_RATE = 16000
-    private const val BUFFER_SECONDS = 10 // ceiling for a full utterance, not the capture window itself
+    private const val SAMPLE_RATE = VoiceCaptureLimits.SAMPLE_RATE
+    private const val BUFFER_SECONDS = VoiceCaptureLimits.MAX_UTTERANCE_SECONDS // bounded full-utterance capture
     private val CHANNEL_CONFIG = AudioFormat.CHANNEL_IN_MONO
     private val AUDIO_FORMAT = AudioFormat.ENCODING_PCM_16BIT
 
@@ -102,7 +102,7 @@ object FridayMic {
                         minSilenceDuration = 0.45f,
                         minSpeechDuration = 0.20f,
                         windowSize = 512,
-                        maxSpeechDuration = 10.0f
+                        maxSpeechDuration = VoiceCaptureLimits.MAX_UTTERANCE_SECONDS.toFloat()
                     ),
                     sampleRate = SAMPLE_RATE,
                     numThreads = 1,
