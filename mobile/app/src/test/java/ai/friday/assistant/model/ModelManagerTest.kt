@@ -98,7 +98,7 @@ class ModelManagerTest {
     }
 
     @Test
-    fun \`production conversation consumes the selected model through its real stream\`() = runBlocking {
+    fun `production conversation consumes the selected model through its real stream`() = runBlocking {
         val backend = StreamingTestBackend()
         val manager = ModelManager(
             context = null,
@@ -149,7 +149,7 @@ class ModelManagerTest {
     }
 
     @Test
-    fun \`fire and forget production send uses the pinned native stream not unary generation\`() = runBlocking {
+    fun `fire and forget production send uses the pinned native stream not unary generation`() = runBlocking {
         val backend = StreamingTestBackend()
         val manager = ModelManager(
             context = null,
@@ -173,7 +173,7 @@ class ModelManagerTest {
     }
 
     @Test
-    fun \`actual bridge send consumes the admitted model through the streaming backend\`() = runBlocking {
+    fun `actual bridge send consumes the admitted model through the streaming backend`() = runBlocking {
         val backend = StreamingTestBackend()
         val manager = ModelManager(
             context = null,
@@ -197,7 +197,7 @@ class ModelManagerTest {
     }
 
     @Test
-    fun \`owner interruption cancels the active streaming generation instead of merely stopping speech\`() = runBlocking {
+    fun `owner interruption cancels the active streaming generation instead of merely stopping speech`() = runBlocking {
         val backend = CancellableStreamingBackend()
         val scope = CoroutineScope(Dispatchers.Default)
         val manager = ModelManager(
