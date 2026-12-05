@@ -69,8 +69,8 @@ class SocialIntelligence {
             magnitude = magnitude,
             significant = significant,
             confidence = affect.confidence,
-            valenceZ = zValence.coerceAtMost(6.0),
-            arousalZ = zArousal.coerceAtMost(6.0)
+            valenceZ = zValence.coerceIn(-6.0, 6.0),
+            arousalZ = zArousal.coerceIn(-6.0, 6.0)
         )
     }
 }
