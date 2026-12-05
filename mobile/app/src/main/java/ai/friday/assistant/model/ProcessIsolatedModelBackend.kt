@@ -28,7 +28,7 @@ import kotlin.coroutines.resumeWithException
  * JNI handles never enter the UI process. Process death invalidates all handles
  * and the next request can bind a fresh service instance.
  */
-class ProcessIsolatedModelBackend(context: Context) : StreamingModelBackend {
+class ProcessIsolatedModelBackend(context: Context) : StreamingModelBackend, ModelBackendRuntimeDiagnostics {
     private val appContext = context.applicationContext
     private val bindMutex = Mutex()
     private val requestIds = AtomicInteger(1)
@@ -178,9 +178,36 @@ class ProcessIsolatedModelBackend(context: Context) : StreamingModelBackend {
     override fun capabilities(): ModelBackendCapabilities = ModelBackendCapabilities(
         supported = setOf(
             ModelBackendCapability.STREAMING,
-            ModelBackendCapability.NATIVE_CANCELLATION
+            ModelBackendCapability.NATIVE_CANCELLATION,
+            ModelBackendCapability.RUNTIME_DIAGNOSTICS
         )
     )
+
+    override suspend fun runtimeSnapshot(): ModelBackendRuntimeSnapshot {
+        val response = request(InferenceService.MSG_INSPECT_RUNTIME, Bundle())
+        val advertised = response.getStringArray(InferenceService.KEY_RUNTIME_CAPABILITIES)
+            .orEmpty()
+            .mapNotNull { runCatching { ModelBackendCapability.valueOf(it) }.getOrNull() }
+            .toSet()
+        val descriptor = ModelBackendCapabilities(
+            contractVersion = response.getInt(
+                InferenceService.KEY_RUNTIME_CAPABILITY_VERSION,
+                ModelBackendCapabilities.CURRENT_CONTRACT_VERSION
+            ),
+            supported = advertised
+        )
+        return ModelBackendRuntimeSnapshot(
+            backendId = response.getString(InferenceService.KEY_RUNTIME_BACKEND_ID) ?: "unknown",
+            processEpoch = response.getString(InferenceService.KEY_RUNTIME_PROCESS_EPOCH) ?: "unknown",
+            activeModelCount = response.getInt(InferenceService.KEY_RUNTIME_ACTIVE_MODELS, 0),
+            activeGenerationCount = response.getInt(InferenceService.KEY_RUNTIME_ACTIVE_GENERATIONS, 0),
+            capabilities = descriptor,
+            state = runCatching {
+                ModelBackendRuntimeState.valueOf(response.getString(InferenceService.KEY_RUNTIME_STATE) ?: "UNKNOWN")
+            }.getOrDefault(ModelBackendRuntimeState.UNKNOWN),
+            capturedAtEpochMs = response.getLong(InferenceService.KEY_RUNTIME_CAPTURED_AT, 0L)
+        )
+    }
 
     override fun generateStream(handle: ModelHandle, prompt: String): Flow<GenerationEvent> = channelFlow {
         if (knownHandles[handle] != true) {

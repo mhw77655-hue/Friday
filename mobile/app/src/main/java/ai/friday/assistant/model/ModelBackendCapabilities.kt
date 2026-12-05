@@ -57,6 +57,35 @@ interface StreamingModelBackend : ModelBackend, ModelBackendCapabilityProvider {
     fun generateStream(handle: ModelHandle, prompt: String): Flow<GenerationEvent>
 }
 
+/** Runtime state reported by the isolated inference process, not inferred from UI state. */
+enum class ModelBackendRuntimeState { SERVICE_READY, SERVICE_DEGRADED, UNKNOWN }
+
+/**
+ * A point-in-time snapshot from the process that owns native handles.
+ * A new processEpoch invalidates every handle from the previous service instance.
+ */
+data class ModelBackendRuntimeSnapshot(
+    val backendId: String,
+    val processEpoch: String,
+    val activeModelCount: Int,
+    val activeGenerationCount: Int,
+    val capabilities: ModelBackendCapabilities,
+    val state: ModelBackendRuntimeState,
+    val capturedAtEpochMs: Long
+) {
+    init {
+        require(backendId.matches(Regex("[a-z][a-z0-9._-]{0,63}")))
+        require(processEpoch == "unknown" || processEpoch.matches(Regex("[A-Za-z0-9-]{16,64}")) )
+        require(activeModelCount >= 0 && activeGenerationCount >= 0)
+        require(capturedAtEpochMs >= 0L)
+    }
+}
+
+/** Optional diagnostics surface; callers must treat unavailable snapshots as UNKNOWN. */
+interface ModelBackendRuntimeDiagnostics {
+    suspend fun runtimeSnapshot(): ModelBackendRuntimeSnapshot
+}
+
 /**
  * Ordered events emitted by a streaming backend.
  *
