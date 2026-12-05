@@ -244,7 +244,7 @@ class ModelManagerTest {
         }
 
         override fun capabilities(): ModelBackendCapabilities =
-            ModelBackendCapabilities(setOf(ModelBackendCapability.STREAMING))
+            ModelBackendCapabilities(supported = setOf(ModelBackendCapability.STREAMING))
 
         override suspend fun unloadModel(handle: ModelHandle) {
             if (loaded == handle) loaded = null
