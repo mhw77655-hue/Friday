@@ -42,6 +42,17 @@ const validV2 = () => {
   return input;
 };
 
+const validV3 = () => {
+  const input = validV2();
+  input.schema = "friday-live-inspection-v3";
+  input.inference_runtime_state = "SERVICE_READY";
+  input.inference_backend_id = "aarch64.asm.nano";
+  input.inference_active_model_count = 1;
+  input.inference_active_generation_count = 0;
+  input.inference_capabilities = ["RUNTIME_DIAGNOSTICS", "STREAMING"];
+  return input;
+};
+
 const valid = () => ({
   schema: "friday-live-inspection-v1",
   captured_at_epoch_ms: now,
@@ -91,6 +102,28 @@ test("accepts the strict v2 model and voice operational projection", () => {
   assert.equal(result.model_bootstrap_state, "MODEL_READY");
   assert.equal(result.voice_state, "READY");
   assert.equal(result.privacy.model_import_error_text_included, false);
+});
+
+test("accepts strict v3 isolated inference runtime facts and rejects unapproved values", () => {
+  const result = validateInspectionSnapshot(validV3(), now);
+  assert.equal(result.schema, "friday-live-inspection-v3");
+  assert.equal(result.inference_runtime_state, "SERVICE_READY");
+  assert.equal(result.inference_backend_id, "aarch64.asm.nano");
+  assert.equal(result.inference_active_model_count, 1);
+  assert.equal(result.inference_active_generation_count, 0);
+  assert.deepEqual(result.inference_capabilities, ["RUNTIME_DIAGNOSTICS", "STREAMING"]);
+
+  const unknownCapability = validV3();
+  unknownCapability.inference_capabilities = ["PRIVATE_TRACE"];
+  assert.throws(() => validateInspectionSnapshot(unknownCapability, now), /inference runtime state/);
+
+  const privateBackend = validV3();
+  privateBackend.inference_backend_id = "/data/user/0/private";
+  assert.throws(() => validateInspectionSnapshot(privateBackend, now), /inference runtime state/);
+
+  const duplicateCapability = validV3();
+  duplicateCapability.inference_capabilities = ["STREAMING", "STREAMING"];
+  assert.throws(() => validateInspectionSnapshot(duplicateCapability, now), /inference runtime state/);
 });
 
 test("accepts only closed model-import error codes and failure phases", () => {

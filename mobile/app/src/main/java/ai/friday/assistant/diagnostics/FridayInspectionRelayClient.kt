@@ -275,14 +275,22 @@ class FridayInspectionRelayClient(context: Context) {
                         }
                         "snapshot_request" -> {
                             val requestId = message.getString("requestId")
-                            val snapshot = FridayInspectionSnapshotProvider.capture(app).toRemoteJson()
-                            webSocket.send(
-                                JSONObject()
-                                    .put("type", "snapshot")
-                                    .put("requestId", requestId)
-                                    .put("snapshot", snapshot)
-                                    .toString()
-                            )
+                            // IPC diagnostics are collected off the WebSocket callback.
+                            // A disconnected inference service remains UNKNOWN rather
+                            // than being inferred from stale UI-process handles.
+                            scope.launch {
+                                val runtime = runCatching {
+                                    FridayEngine.modelManager?.runtimeDiagnosticsSnapshot()
+                                }.getOrNull()
+                                val snapshot = FridayInspectionSnapshotProvider.capture(app, runtime).toRemoteJson()
+                                webSocket.send(
+                                    JSONObject()
+                                        .put("type", "snapshot")
+                                        .put("requestId", requestId)
+                                        .put("snapshot", snapshot)
+                                        .toString()
+                                )
+                            }
                         }
                     }
                 }.onFailure {

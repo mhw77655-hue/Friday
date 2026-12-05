@@ -11,7 +11,10 @@ import ai.friday.assistant.env.AndroidHostSnapshot
  * reduced to fixed enums and numeric timing/correlation fields.
  */
 object FridayInspectionSnapshotProvider {
-    fun capture(context: Context): FridayInspectionSnapshot {
+    fun capture(
+        context: Context,
+        inferenceRuntime: ai.friday.assistant.model.ModelBackendRuntimeSnapshot? = null
+    ): FridayInspectionSnapshot {
         val host = AndroidHostSnapshot.capture(context.applicationContext, BuildConfig.SOURCE_REVISION)
         val developmentDirectory = java.io.File(context.applicationContext.filesDir, "friday-development")
         val hostBootstrap = runCatching {
@@ -131,6 +134,11 @@ object FridayInspectionSnapshotProvider {
             modelImportErrorCode = modelImport.errorCode,
             modelImportFailurePhase = modelImport.failurePhase,
             modelBootstrapState = modelBootstrapState,
+            inferenceRuntimeState = inferenceRuntime?.state?.name ?: "UNKNOWN",
+            inferenceBackendId = inferenceRuntime?.backendId,
+            inferenceActiveModelCount = inferenceRuntime?.activeModelCount ?: 0,
+            inferenceActiveGenerationCount = inferenceRuntime?.activeGenerationCount ?: 0,
+            inferenceCapabilities = inferenceRuntime?.capabilities?.supported?.map { it.name }?.toSet().orEmpty(),
             availableMemoryBytes = host.availableRamBytes,
             availableStorageBytes = host.appStorageAvailableBytes,
             eventCount = counts.first,
