@@ -1,6 +1,7 @@
 package ai.friday.assistant.model.storage
 
 import java.io.File
+import kotlin.io.path.createTempDirectory
 import java.security.MessageDigest
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -12,7 +13,7 @@ import org.junit.Test
 class ModelBundleVaultTest {
     @Test
     fun `directory import is copied verified promoted and survives vault restart`() = runBlocking {
-        val temporary = createTempDir(prefix = "friday-bundle-vault-")
+        val temporary = createTempDirectory("friday-bundle-vault-").toFile()
         try {
             val source = File(temporary, "source").apply { mkdirs() }
             val modelJson = """{"format_version":1,"architecture":"fixture"}"""
@@ -43,7 +44,7 @@ class ModelBundleVaultTest {
 
     @Test
     fun `changed source digest is rejected without registering or promoting`() = runBlocking {
-        val temporary = createTempDir(prefix = "friday-bundle-reject-")
+        val temporary = createTempDirectory("friday-bundle-reject-").toFile()
         try {
             val source = File(temporary, "source").apply { mkdirs() }
             File(source, "model.json").writeText("""{"format_version":1,"architecture":"fixture"}""")
@@ -70,7 +71,7 @@ class ModelBundleVaultTest {
 
     @Test
     fun `registered bundle cannot be verified with a different trust anchor`() = runBlocking {
-        val temporary = createTempDir(prefix = "friday-bundle-anchor-")
+        val temporary = createTempDirectory("friday-bundle-anchor-").toFile()
         try {
             val source = File(temporary, "source").apply { mkdirs() }
             File(source, "model.json").writeText("""{"format_version":1,"architecture":"fixture"}""")
