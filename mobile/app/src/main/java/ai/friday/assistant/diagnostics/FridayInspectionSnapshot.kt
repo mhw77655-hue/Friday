@@ -48,6 +48,11 @@ data class FridayInspectionSnapshot(
     val modelImportErrorCode: String? = null,
     val modelImportFailurePhase: String? = null,
     val modelBootstrapState: String = "UNKNOWN",
+    val inferenceRuntimeState: String = "UNKNOWN",
+    val inferenceBackendId: String? = null,
+    val inferenceActiveModelCount: Int = 0,
+    val inferenceActiveGenerationCount: Int = 0,
+    val inferenceCapabilities: Set<String> = emptySet(),
     val voiceHostState: String = "UNKNOWN",
     val voiceState: String = "UNKNOWN",
     val voiceRestartCount: Int = 0,
@@ -70,6 +75,13 @@ data class FridayInspectionSnapshot(
         .put("speech_recognition", speechRecognition)
         .put("voice_runtime", voiceRuntime)
         .put("model_runtime", modelRuntime)
+        .put("inference_runtime_state", closedEnum(INFERENCE_RUNTIME_STATES, inferenceRuntimeState))
+        .put("inference_backend_id", inferenceBackendId?.takeIf { it.matches(Regex("[a-z][a-z0-9._-]{0,63}")) } ?: JSONObject.NULL)
+        .put("inference_active_model_count", inferenceActiveModelCount.coerceAtLeast(0))
+        .put("inference_active_generation_count", inferenceActiveGenerationCount.coerceAtLeast(0))
+        .put("inference_capabilities", JSONArray().apply {
+            inferenceCapabilities.filter { it in INFERENCE_CAPABILITIES }.sorted().forEach(::put)
+        })
         .put("native_inference_library_present", nativeInferenceLibraryPresent ?: JSONObject.NULL)
         .put("installed_gguf_count", installedGgufCount?.coerceAtLeast(0) ?: JSONObject.NULL)
         .put("model_import", JSONObject()
@@ -149,6 +161,13 @@ data class FridayInspectionSnapshot(
             .put("speech_recognition", speechRecognition)
             .put("voice_runtime", voiceRuntime)
             .put("model_runtime", modelRuntime)
+            .put("inference_runtime_state", closedEnum(INFERENCE_RUNTIME_STATES, inferenceRuntimeState))
+            .put("inference_backend_id", inferenceBackendId?.takeIf { it.matches(Regex("[a-z][a-z0-9._-]{0,63}")) } ?: JSONObject.NULL)
+            .put("inference_active_model_count", inferenceActiveModelCount.coerceAtLeast(0))
+            .put("inference_active_generation_count", inferenceActiveGenerationCount.coerceAtLeast(0))
+            .put("inference_capabilities", JSONArray().apply {
+                inferenceCapabilities.filter { it in INFERENCE_CAPABILITIES }.sorted().forEach(::put)
+            })
             .put("native_inference_library_present", nativeInferenceLibraryPresent ?: JSONObject.NULL)
             .put("installed_gguf_count", installedGgufCount?.coerceAtLeast(0) ?: JSONObject.NULL)
             .put("model_import", local.getJSONObject("model_import"))
@@ -173,8 +192,14 @@ data class FridayInspectionSnapshot(
 
     companion object {
         const val SCHEMA = "friday-live-inspection-v1"
-        const val REMOTE_SCHEMA = "friday-live-inspection-v2"
+        const val REMOTE_SCHEMA = "friday-live-inspection-v3"
+        const val REMOTE_SCHEMA_V2 = "friday-live-inspection-v2"
         const val MAX_REMOTE_TURN_EVENTS = 100
+        private val INFERENCE_RUNTIME_STATES = setOf("UNKNOWN", "SERVICE_READY", "SERVICE_DEGRADED")
+        private val INFERENCE_CAPABILITIES = setOf(
+            "STREAMING", "NATIVE_CANCELLATION", "SESSION_REUSE", "STRUCTURED_REASONING_EVENTS",
+            "TOOL_CALL_EVENTS", "MODEL_INTROSPECTION", "MEMORY_BUDGET_CONTROL", "RUNTIME_DIAGNOSTICS"
+        )
         private val VOICE_HOST_STATES = setOf("UNKNOWN", "OFFLINE", "BINDING", "BOUND", "REBINDING", "DISABLED")
         private val VOICE_STATES = setOf("UNKNOWN", "CREATED", "STARTING", "READY", "BUSY", "DEGRADED", "FAILED", "RESTARTING", "STOPPED")
         private val MODEL_IMPORT_PHASES = setOf("IDLE", "OPENING_SOURCE", "COPYING", "VERIFYING", "PROMOTING", "COMPLETE", "FAILED", "CANCELLED")
