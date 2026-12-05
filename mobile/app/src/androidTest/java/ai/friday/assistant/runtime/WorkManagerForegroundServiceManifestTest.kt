@@ -19,7 +19,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class WorkManagerForegroundServiceManifestTest {
     @Test
-    fun `merged manifest declares matching WorkManager data sync service and permission`() {
+    fun mergedManifestDeclaresMatchingWorkManagerDataSyncServiceAndPermission() {
         assumeTrue("Foreground service type contract applies on Android 14+", Build.VERSION.SDK_INT >= 34)
         val context = ApplicationProvider.getApplicationContext<Context>()
         val service = context.packageManager.getServiceInfo(
@@ -40,7 +40,7 @@ class WorkManagerForegroundServiceManifestTest {
     }
 
     @Test
-    fun `update worker foreground info uses declared data sync service type`() {
+    fun updateWorkerForegroundInfoUsesDeclaredDataSyncServiceType() {
         assumeTrue("Foreground service type contract applies on Android 14+", Build.VERSION.SDK_INT >= 34)
         val info = FridayUpdateForegroundInfo.create(
             notificationId = 1043,
@@ -51,7 +51,7 @@ class WorkManagerForegroundServiceManifestTest {
     }
 
     @Test
-    fun `legacy Android keeps the compatible two argument foreground info constructor`() {
+    fun legacyAndroidKeepsCompatibleTwoArgumentForegroundInfoConstructor() {
         val info = FridayUpdateForegroundInfo.create(
             notificationId = 1043,
             notification = android.app.Notification(),
