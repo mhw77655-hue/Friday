@@ -406,17 +406,35 @@ class MemoryConsolidator(
         return consolidatedMemories.values.filter { it.hasUnresolvedConflict() }.toList()
     }
 
-    /** Re-evaluate deferred candidates */
+    /**
+     * Re-evaluate deferred candidates against the CURRENT memory landscape.
+     *
+     * A deferred candidate's score is not immutable: recurrence, novelty and
+     * conflict context can change as other experiences are consolidated. The
+     * previous implementation called evaluateCandidate() with the old
+     * evaluated=true candidate, which returned ALREADY_EVALUATED and therefore
+     * never actually reconsidered it.
+     */
+    @Synchronized
     fun reevaluateDeferred(): Int {
         var count = 0
         val now = System.currentTimeMillis()
         for ((id, candidate) in candidateQueue) {
-            if (!candidate.evaluated ||
-                (candidate.evaluated && candidate.getPromotionDecision(config.promotionThreshold, config.rejectionThreshold) == PromotionDecision.DEFERRED &&
-                 now - candidate.evaluatedAt > config.reevaluationCooldownMs)) {
-                evaluateCandidate(id)
-                count++
-            }
+            val decision = candidate.getPromotionDecision(
+                config.promotionThreshold,
+                config.rejectionThreshold
+            )
+            val eligible = !candidate.evaluated ||
+                (decision == PromotionDecision.DEFERRED &&
+                    now - candidate.evaluatedAt >= config.reevaluationCooldownMs)
+            if (!eligible) continue
+
+            // Recompute factors as the consolidated-memory set may have changed.
+            // Replacing the evaluated snapshot resets its evaluation state and
+            // timestamp before the normal evaluator runs again.
+            candidateQueue[id] = evaluatePromotionFactors(candidate.experience)
+            evaluateCandidate(id)
+            count++
         }
         return count
     }

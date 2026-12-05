@@ -118,4 +118,57 @@ class MemoryConsolidatorTest {
         val count = consolidator.reevaluateDeferred()
         assertEquals(1, count)
     }
+
+    @Test
+    fun `deferred candidate is rescored and promoted after supporting memories arrive`() = runBlocking {
+        val reassessing = MemoryConsolidator(
+            scope,
+            config = MemoryConsolidator.Config(
+                autoEvaluate = false,
+                reevaluationCooldownMs = 0L
+            )
+        )
+        val waiting = ExperienceRecord(
+            experienceId = "exp_waiting_for_recurrence",
+            source = ExperienceSource.OBSERVATION,
+            action = ExperienceAction(
+                actionType = ActionType.OBSERVE,
+                description = "The user prefers concise direct answers"
+            ),
+            result = ExperienceResult(outcome = Outcome.SUCCESS),
+            confidence = 0.8f,
+            importance = 0.9f,
+            relatedGoalId = "goal_1",
+            candidateMemoryType = MemoryType.FACT
+        )
+
+        reassessing.submitExperience(waiting)
+        assertTrue(
+            reassessing.evaluateCandidate(waiting.experienceId) is
+                MemoryConsolidator.EvaluationResult.DEFERRED
+        )
+
+        // Five independently submitted confirmations raise recurrence enough
+        // to move the earlier candidate across the promotion threshold.
+        repeat(5) { index ->
+            val support = waiting.copy(
+                experienceId = "exp_support_$index",
+                source = ExperienceSource.USER_INTERACTION,
+                confidence = 0.95f,
+                importance = 0.95f
+            )
+            reassessing.submitExperience(support)
+            assertTrue(
+                reassessing.evaluateCandidate(support.experienceId) is
+                    MemoryConsolidator.EvaluationResult.PROMOTED
+            )
+        }
+
+        assertEquals(1, reassessing.reevaluateDeferred())
+        assertTrue(
+            reassessing.getAllConsolidated().any {
+                it.metadata["experienceId"] == waiting.experienceId
+            }
+        )
+    }
 }
