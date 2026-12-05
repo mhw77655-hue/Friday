@@ -3471,3 +3471,12 @@ The next high-value build track is local partial ASR and predictive full-duplex 
 ### 42.3 Command-queue probe — 2026-12-05
 - The direct bridge remains reachable, but six read-only typed command submissions (`models.status`, `runtime.status`, `diagnostics.status`, `objectives.status`, `builder.status`, `diagnostics.process_exits`) were each rejected with `engineering command queue is full`. No command was executed and no device state was changed.
 - This is a second concrete blocker alongside the malformed v2 model-import snapshot: the device-side engineering command queue is saturated or its capacity accounting is stuck. Do not add retries or increase capacity blindly. First inspect existing pending/expired command records, idempotency state, acknowledgement/expiry cleanup and queue capacity invariants; then safely recover stale entries and add bounded-queue regression tests.
+
+
+### 42.4 Correction after canonical-plan cross-check — 2026-12-05
+
+The initial §42.2 diagnosis correctly identified the live snapshot error and full command queue, but its proposed source fix is superseded by the existing mainline record:
+- Delivery-plan §43.3 already records that main contains the v2 model-import snapshot schema fix in PR #321; the device bridge revision `313c6a18908b653ef6075d48bfb08ac122aca477` is 70 commits behind current main. The invalid snapshot is therefore consistent with a stale handset build, not proof that current main still needs another schema patch.
+- Delivery-plan §30.45 records that main also added capacity recovery for expired approval-only proposals before enforcing the 128-active-proposal cap. The old device's `engineering command queue is full` response must be retested after updating; do not duplicate that fix or clear pending owner approvals.
+- The validated current source baseline is `ded1fc75f7b33fb9fa8e6128be0171c2ec28fa19`, with Actions run `47520920117` successful. The release workflow is explicitly `workflow_dispatch` only and defaults to a signed candidate with `publish_release=false`; it also requires canonical/bundled plan parity.
+- Correct next action: synchronize the canonical delivery plan into the APK-bundled plan asset, run exact-main CI for that product-input change, build a production-signed candidate through the owner-only workflow, then update the handset in place and verify fresh snapshot, command queue, model import and offline inference. Do not claim a device fix until those physical checks pass.
