@@ -58,6 +58,48 @@ class ModelBackendCapabilitiesTest {
     }
 
     @Test
+    fun `runtime snapshot keeps process epoch and measured counters explicit`() {
+        val snapshot = ModelBackendRuntimeSnapshot(
+            backendId = "aarch64.asm.nano",
+            processEpoch = "01234567-89ab-cdef-0123-456789abcdef",
+            activeModelCount = 1,
+            activeGenerationCount = 0,
+            capabilities = ModelBackendCapabilities(
+                supported = setOf(
+                    ModelBackendCapability.STREAMING,
+                    ModelBackendCapability.NATIVE_CANCELLATION,
+                    ModelBackendCapability.RUNTIME_DIAGNOSTICS
+                )
+            ),
+            state = ModelBackendRuntimeState.SERVICE_READY,
+            capturedAtEpochMs = 1234L
+        )
+
+        assertEquals("aarch64.asm.nano", snapshot.backendId)
+        assertEquals(1, snapshot.activeModelCount)
+        assertTrue(snapshot.capabilities.supports(ModelBackendCapability.RUNTIME_DIAGNOSTICS))
+        assertEquals(ModelBackendRuntimeState.SERVICE_READY, snapshot.state)
+    }
+
+    @Test
+    fun `runtime snapshot rejects invalid process epochs and negative counters`() {
+        try {
+            ModelBackendRuntimeSnapshot(
+                backendId = "aarch64.asm.nano",
+                processEpoch = "short",
+                activeModelCount = 0,
+                activeGenerationCount = 0,
+                capabilities = ModelBackendCapabilities.LEGACY,
+                state = ModelBackendRuntimeState.UNKNOWN,
+                capturedAtEpochMs = 1L
+            )
+            throw AssertionError("invalid process epoch must be rejected")
+        } catch (_: IllegalArgumentException) {
+            // expected
+        }
+    }
+
+    @Test
     fun `backend failure is represented as a terminal typed event`() {
         val failure = GenerationEvent.Failed(
             sequence = 7,

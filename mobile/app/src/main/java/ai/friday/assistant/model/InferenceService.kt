@@ -33,6 +33,7 @@ class InferenceService : Service() {
     private lateinit var symbiosis: NanoSymbioticController
     private val handles = ConcurrentHashMap<Long, ModelHandle>()
     private val activeGenerations = ConcurrentHashMap<Int, Job>()
+    private val processEpoch = java.util.UUID.randomUUID().toString()
 
     private val messenger by lazy {
         Messenger(Handler(Looper.getMainLooper()) { message ->
@@ -121,6 +122,24 @@ class InferenceService : Service() {
                             val handleId = request.data.getLong(KEY_HANDLE_ID, -1L)
                             val handle = handles.remove(handleId)
                             if (handle != null) backend.unloadModel(handle)
+                        }
+                        MSG_INSPECT_RUNTIME -> {
+                            val capabilities = (backend as? ai.friday.assistant.model.ModelBackendCapabilityProvider)
+                                ?.capabilities() ?: ModelBackendCapabilities.LEGACY
+                            response.putString(KEY_RUNTIME_BACKEND_ID, "aarch64.asm.nano")
+                            response.putString(KEY_RUNTIME_PROCESS_EPOCH, processEpoch)
+                            response.putInt(KEY_RUNTIME_ACTIVE_MODELS, handles.size)
+                            response.putInt(KEY_RUNTIME_ACTIVE_GENERATIONS, activeGenerations.size)
+                            response.putInt(KEY_RUNTIME_CAPABILITY_VERSION, capabilities.contractVersion)
+                            response.putStringArray(
+                                KEY_RUNTIME_CAPABILITIES,
+                                capabilities.supported.map { it.name }.sorted().toTypedArray()
+                            )
+                            response.putString(
+                                KEY_RUNTIME_STATE,
+                                ModelBackendRuntimeState.SERVICE_READY.name
+                            )
+                            response.putLong(KEY_RUNTIME_CAPTURED_AT, System.currentTimeMillis())
                         }
                         else -> error("Unknown inference service operation " + request.operation + " (request " + request.requestId + ").")
                     }
@@ -238,6 +257,15 @@ class InferenceService : Service() {
         const val MSG_STREAM_EVENT = 101
         const val MSG_GENERATE_STREAM = 4
         const val MSG_CANCEL_REQUEST = 5
+        const val MSG_INSPECT_RUNTIME = 6
+        const val KEY_RUNTIME_BACKEND_ID = "runtime_backend_id"
+        const val KEY_RUNTIME_PROCESS_EPOCH = "runtime_process_epoch"
+        const val KEY_RUNTIME_ACTIVE_MODELS = "runtime_active_models"
+        const val KEY_RUNTIME_ACTIVE_GENERATIONS = "runtime_active_generations"
+        const val KEY_RUNTIME_CAPABILITY_VERSION = "runtime_capability_version"
+        const val KEY_RUNTIME_CAPABILITIES = "runtime_capabilities"
+        const val KEY_RUNTIME_STATE = "runtime_state"
+        const val KEY_RUNTIME_CAPTURED_AT = "runtime_captured_at"
         const val KEY_OK = "ok"
         const val KEY_ERROR = "error"
         const val KEY_MODEL_ID = "model_id"
