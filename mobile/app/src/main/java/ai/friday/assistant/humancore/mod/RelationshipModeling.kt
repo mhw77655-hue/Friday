@@ -65,7 +65,7 @@ class RelationshipModeling(
     fun recordCommunicationPreference(dimension: String, summary: String, now: Long = clock()) {
         relationship.addEvent(
             RelationshipStore.CATEGORY_COMMUNICATION_PREFERENCE,
-            summary = "user explicitly stated a preference on $dimension",
+            summary = formatCommunicationPreferenceSummary(dimension, summary),
             salience = 0.65,
             now = now
         )
@@ -96,4 +96,27 @@ class RelationshipModeling(
             "i'm having a really tough time", "i need to get this off my chest"
         )
     }
+}
+
+/**
+ * Preserve the caller's curated preference meaning while keeping the
+ * relationship event compact and free of control characters. The caller is
+ * responsible for passing a summary, never a raw transcript.
+ */
+internal fun formatCommunicationPreferenceSummary(dimension: String, summary: String): String {
+    val safeDimension = dimension
+        .filterNot(Char::isISOControl)
+        .replace(Regex("\\s+"), " ")
+        .trim()
+        .ifBlank { "communication" }
+    val safeSummary = summary
+        .filterNot(Char::isISOControl)
+        .replace(Regex("\\s+"), " ")
+        .trim()
+    val formatted = if (safeSummary.isBlank()) {
+        "user explicitly stated a preference on $safeDimension"
+    } else {
+        "$safeDimension: $safeSummary"
+    }
+    return formatted.take(160)
 }
