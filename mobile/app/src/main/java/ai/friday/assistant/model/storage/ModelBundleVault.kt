@@ -38,7 +38,8 @@ class ModelBundleVault(
     private val minimumFreeBytes: Long = 128L * 1024L * 1024L,
     private val clock: () -> Long = System::currentTimeMillis
 ) {
-    private val root = root.canonicalFile
+    private val rootInput = root.absoluteFile
+    private val root = rootInput.canonicalFile
     private val registryFile = File(this.root, REGISTRY_NAME)
     private val mutex = Mutex()
 
@@ -87,7 +88,7 @@ class ModelBundleVault(
             val bundleRoot = File(root, BUNDLE_DIRECTORY)
             ensureChildDirectory(bundleRoot)
             val destination = File(bundleRoot, manifest.bundleId)
-            require(!destination.exists()) {
+            require(!Files.exists(destination.toPath(), LinkOption.NOFOLLOW_LINKS)) {
                 "An unregistered bundle directory already exists; refusing to overwrite it."
             }
             val staging = File(root, ".staging-${UUID.randomUUID()}")
@@ -182,7 +183,7 @@ class ModelBundleVault(
     }
 
     private fun ensurePrivateRoot() {
-        require(!Files.isSymbolicLink(root.toPath())) { "Model bundle vault root cannot be a symbolic link." }
+        require(!Files.isSymbolicLink(rootInput.toPath())) { "Model bundle vault root cannot be a symbolic link." }
         if (!root.isDirectory && !root.mkdirs()) {
             throw IOException("Could not create the private model bundle vault.")
         }
