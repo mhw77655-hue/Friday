@@ -3,9 +3,11 @@
 **Controlling task:** [Issue #184](https://github.com/mhw77655-hue/Friday/issues/184)
 **Forensic source of truth:** [FRIDAY_1.0.510_INSTALLED_APK_REPAIR_DOSSIER.md](FRIDAY_1.0.510_INSTALLED_APK_REPAIR_DOSSIER.md)
 **Full vision and chronological plan:** [`.ralph/FRIDAY_DELIVERY_PLAN.md`](../.ralph/FRIDAY_DELIVERY_PLAN.md)
-**Installed artifact:** [`friday-v1.0.510`](https://github.com/mhw77655-hue/Friday/releases/tag/friday-v1.0.510)
+**Current owner-reported installed version (2026-12-06): Friday 1.0.1054.** This supersedes every earlier installed-version assumption, including 1.0.510, 1.0.601, 1.0.747, 1.0.869 and 1.0.1062 where those were treated as current. It is not independently device-verified yet. Do not infer versionCode from the version name.
+**Historical forensic artifact:** [friday-v1.0.510](https://github.com/mhw77655-hue/Friday/releases/tag/friday-v1.0.510) — retained only for the original APK/source investigation; it is not the currently installed APK.
 
-This file is the handoff log. Every session must read this file, the dossier, and Issue #184 before asking the owner for anything. Do not ask for the v1.0.510 APK again by default; retrieve the exact release asset from GitHub and verify the recorded digest.
+
+This file is the handoff log. Every session must read this file, the dossier, and Issue #184 before asking the owner for anything. Do not treat the historical v1.0.510 artifact as the current install. The current owner-reported installed baseline is v1.0.1054; verify it from fresh device metadata before choosing an update target.
 
 ## 2026-11-27 — voice repair merged; main validation started
 
@@ -1355,3 +1357,12 @@ Physical-phone acceptance is still outstanding because the live phone connection
 - Exact-main validation for merge commit `5b82c571315b0cc1a82913400778f277c3e59728` is running as workflow #47580868798. Do not report it green until all jobs complete.
 - PR #350 remains open: automatic signed-but-unpublished candidate generation after successful main push CI. Its updated head is `395e7b6fcb162c54460da11192684c728995bfea`; exact-head workflow #47580769277 is running. The PR includes four Python contract tests enforcing main-push-only candidate generation, owner-only manual publication and explicit false publish/force flags for workflow_run events.
 - The existing production signer is verified and configured. Prior candidate #1062 is stale and must not be installed. Once #350 is green and merged, the successful main build will automatically trigger a fresh signed candidate; publication remains owner-controlled.
+
+
+## 53. 2026-12-06 — owner correction: current installed version is 1.0.1054
+
+- The owner explicitly corrected the current installed version: **Friday 1.0.1054**, not 1.0.510.
+- This is the authoritative owner-reported baseline for planning. It is not yet independently verified by a fresh handset snapshot.
+- v1.0.510 remains only the historical forensic APK/source comparison dossier. All prior references treating 1.0.510 (or later historical baselines 1.0.601, 1.0.747, 1.0.869, or candidate 1.0.1062) as the currently installed version are superseded for current-state decisions.
+- Do not assume versionCode 2054 from the name; obtain the actual installed versionCode, package, signer and app data state from device diagnostics before selecting/installing an update.
+- Preserve the existing app and data. Any update must be an in-place compatible-signature update; never uninstall or clear data.
