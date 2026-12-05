@@ -63,9 +63,20 @@ class ForgetPropagationTest {
 
         // The FILE must never carry the plaintext — only SHA-256 fingerprints
         // — so including the tombstone file in a byte scan is always safe.
-        val raw = f.readText()
-        assertTrue("no plaintext secret in the tombstone file", !raw.contains("4471"))
-        assertTrue("content is never stored raw", !raw.contains("Sara"))
+        // Inspect semantic payload fields, not the serialized byte stream:
+        // forgottenAt is an unconstrained decimal timestamp and can coincidentally
+        // contain a short secret such as "4471", creating a flaky false positive.
+        val record = org.json.JSONObject(f.readLines().single())
+        assertEquals("M1", record.getString("sourceId"))
+        assertEquals(64, record.getString("contentHash").length())
+        val hashes = record.getJSONArray("tokenHashes")
+        assertTrue(hashes.length() > 0)
+        for (index in 0 until hashes.length()) {
+            val hash = hashes.getString(index)
+            assertEquals(64, hash.length)
+            assertTrue(hash.all { it in "0123456789abcdef" })
+        }
+        assertFalse("content is never stored raw", f.readText().contains("Sara"))
 
         // A simulated restart over the same file reproduces the answer.
         val reloaded = JsonlTombstoneStore(f)
