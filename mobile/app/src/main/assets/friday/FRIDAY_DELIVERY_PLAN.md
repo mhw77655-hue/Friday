@@ -3416,20 +3416,42 @@ The comprehensive research synthesis is maintained in [docs/FRIDAY_HUMAN_INDIVID
 - Memory must be a lifecycle spanning working, episodic, semantic, procedural, social/autobiographical and multimodal representations, with provenance, correction and forgetting.
 - Full-duplex turn-taking, partial ASR, interruption, backchannels, repair and prosody materially affect perceived naturalness. The current local Moonshine path still waits for complete utterances; streamed response TTS is not equivalent to full-duplex conversation.
 - Multimodal emotion recognition remains uncertain and dataset-sensitive. Treat audio/visual affect as fallible hypotheses; never infer hidden states as facts or let them override explicit words.
-- New 2026 candidates include ML Kit GenAI streaming speech recognition/TTS (alpha and device/bootloader/locale restricted), and EmbeddingGemma 2 (shared text/image/video/audio embedding space). They are optional candidates, not universal replacements.
+- Active inference adds epistemic value: sometimes asking, observing, retrieving or experimenting is valuable because it reduces uncertainty, not merely because it directly completes a task.
+- Theory-of-mind and multi-turn social cognition need dedicated Arabic-English evaluation. Personality-style scores are not evidence of a persistent individual.
+- Optional native speech-to-speech and avatar rendering can improve expressive presence, but cloud voice and visual presentation must never become Friday's identity, memory or authority.
+- New 2026 candidates include ML Kit GenAI streaming speech recognition/TTS (alpha and device/bootloader/locale restricted), EmbeddingGemma 2, OpenAI Realtime speech-to-speech and SyncAnimation. They are optional candidates, not universal replacements.
 - Lifelong learning must protect previous competence from catastrophic forgetting. External provenance-rich memory and tested procedural learning come before any in-place weight updates.
 
 ### 42.2 Repository audit
-Main at `072ca368418797ad11a163b47eff705470bede26` already contains a stable `FridayIndividual`, evidence-backed character ledger, persistent experience substrate, graph/vector memory, per-person social model, text-only emotion fusion, local Moonshine ASR, Silero VAD, streamed TTS, camera presence and goal/capability execution. These are real foundations, not proof of human-equivalent behaviour.
+Main at `ded1fc75f7b33fb9fa8e6128be0171c2ec28fa19` contains a stable `FridayIndividual`, evidence-backed character ledger, persistent experience substrate, graph/vector memory, per-person social model, text-only emotion fusion, local Moonshine ASR, Silero VAD, streamed TTS, camera presence and goal/capability execution. It also contains an integrated `ExpectationStateEngine` successor-state baseline and the canonical JEPA/predictive cognition strategy. The new acoustic evidence path now carries ephemeral local microphone measurements into the live identity context. These are real foundations, not proof of human-equivalent behaviour.
 
-The concrete gaps are: continuous partial local ASR and full-duplex floor management; live audio/visual evidence in the ordinary conversation path; multimodal episodic retrieval; experience-driven character development beyond verified tool actions; longitudinal social understanding; and real-handset acceptance.
+The predictive engine currently learns coarse conversational situation transitions; it is not a full causal world model or active-inference system. The concrete gaps are: continuous partial local ASR and full-duplex floor management; live semantic audio/visual evidence in ordinary conversation; multimodal episodic retrieval; experience-driven character development beyond verified tool actions; longitudinal social understanding; epistemic initiative; and physical-handset acceptance.
 
 ### 42.3 Implementation direction
-Develop the human conversation loop, multimodal perception/memory, individual development/social continuity, predictive agency, and adaptive resource selection concurrently. Preserve the liquid open-branch design and protected identity/security floor. Every developmental claim must survive restart, block replay of the original episode, include a mechanism-off control and change a later held-out behaviour. Every action must retain authorization, postcondition verification and independent evidence.
+Develop the human conversation loop, multimodal perception/memory, individual development/social continuity, predictive agency, and adaptive resource selection concurrently. Evolve the existing JEPA/successor-state contract rather than creating a duplicate world model. Preserve the liquid open-branch design and protected identity/security floor. Every developmental claim must survive restart, block replay of the original episode, include a mechanism-off control and change a later held-out behaviour. Every action must retain authorization, postcondition verification and independent evidence.
 
-The acceptance matrix and source register are in the research document. CI and emulator tests remain necessary but cannot replace physical-handset measurements or human interaction evaluation.
+The acceptance matrix and expanded 26-source register are in the research document. CI and emulator tests remain necessary but cannot replace physical-handset measurements and human interaction evaluation.
 
+## 43. Ephemeral acoustic evidence in the live cognitive context — 2026-12-05
 
-### 43.1 Acoustic evidence lifecycle correction
-- The acoustic snapshot is now consumed once by the next live turn and cleared, preventing it from leaking into a later typed message.
-- Restored the previous RMS endpoint contract: even a too-short utterance that is discarded still emits the speech-ended event, so downstream listeners are not left waiting.
+### 43.1 Implementation
+- Added a bounded PCM16 feature extractor for utterance duration, normalized RMS/peak, voiced-frame fraction, pause fraction, median pitch and pitch IQR. Fundamental pitch uses a YIN cumulative-mean normalized-difference estimator with parabolic lag refinement.
+- FridayMic derives the snapshot when local VAD/RMS endpointing closes an utterance. Raw PCM is not retained by the evidence object.
+- The snapshot is timestamped, short-lived and consumed once by the next live turn; it cannot leak into a later typed turn.
+- AndroidPlatformPorts passes the evidence through PlatformPorts into IdentityContext and the actual live response context.
+- The prompt marks speaker attribution unverified and explicitly forbids treating these measurements as emotion, identity, diagnosis or durable fact.
+- The RMS fallback still emits the speech-ended event when a too-short utterance is discarded.
+
+### 43.2 Validation evidence
+- Corrected exact-head commit: `ded1fc75f7b33fb9fa8e6128be0171c2ec28fa19`.
+- GitHub Actions run [47520920117](https://github.com/mhw77655-hue/Friday/actions/runs/47520920117) passed: debug APK build, Android lint, all six JVM shards, aggregate JVM evidence, whole-repository source inventory/Kotlin vision audit, disposable API 35 emulator instrumentation, APK installation and MainActivity launch.
+- The first run caught a real subharmonic pitch-estimation defect; YIN replaced the autocorrelation peak selector and the corrected fundamental-pitch test passed in the final run.
+
+### 43.3 Device acceptance blocker
+- The Android-hosted engineering bridge is reachable, but it reports source revision `313c6a18908b653ef6075d48bfb08ac122aca477`, which is 70 commits behind current main.
+- Main already contains the v2 model-import snapshot schema fix (#321); the stale device's inspection snapshot fails with an invalid-shape error.
+- The separate Live Inspection channel reports disconnected. No claim is made that the current code is installed or acoustically validated on the target handset.
+- Before physical-device acceptance, update/install a current signed/debug candidate containing the schema fix and acoustic path, obtain a fresh inspection snapshot, then measure microphone pitch/energy/pause behaviour under real speech, distance, noise and device gain.
+
+### 43.4 Next implementation
+The next high-value build track is local partial ASR and predictive full-duplex turn management, followed by consent-scoped semantic visual evidence and multimodal episodic retrieval. Character development and active epistemic goal selection should be connected to existing individual/JEPA foundations, not implemented as duplicate fixed organs.

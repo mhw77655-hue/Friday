@@ -190,7 +190,7 @@ This applies to memory, preferences, strategies, skills, adapters, models and ar
 
 ## 3. Repository audit: what exists versus what it proves
 
-Source inspection of main at `072ca368418797ad11a163b47eff705470bede26` found meaningful foundations:
+Source inspection of main at `ded1fc75f7b33fb9fa8e6128be0171c2ec28fa19` found meaningful foundations:
 
 | Area | Existing foundation | What is still not proven |
 |---|---|---|
@@ -293,3 +293,47 @@ Use multiple test populations, accents, dialects, noisy environments, device tie
 17. Android ML Kit Analyzer / CameraX integration: https://developer.android.com/media/camera/camerax/mlkitanalyzer
 
 **Evidence caveat:** research papers and vendor documentation establish available methods and reported capabilities, not Friday's performance. Every candidate must be independently tested in Friday's actual production composition and on the target handset before promotion.
+
+
+## 8. Deeper cognition, social understanding, real-time voice and embodiment
+
+### 8.1 Active inference and functional metacognition
+
+A 2026 Nature Communications paper formalizes action selection using both expected information gain and expected value. An agent can choose an action because it resolves uncertainty about the world model, not only because it immediately completes a task. For Friday, epistemic affordances include asking a clarifying question, observing through an authorized sensor, retrieving an uncertain memory, searching a source, or running a bounded experiment. The choice must account for expected information gain, utility, latency, energy, privacy, risk and interruption cost.
+
+A 2026 neuro-symbolic agentic AI survey of 178 papers reports that meta-cognition represents only 5% of the reviewed integration dimension, despite a strong reported performance impact. Friday should monitor prediction error, uncertainty, source quality, capability gaps, resource state and whether an answer/action is justified. This is functional metacognition—not a claim of conscious introspection. It should decide whether to answer, ask, retrieve, observe, test, act or defer.
+
+### 8.2 Theory of Mind and personality are different evaluation problems
+
+CogToM (ACL 2026) contains 46 paradigms and more than 8,000 bilingual Chinese-English instances, evaluating 22 models. It covers a broader range of social cognition than simple false-belief tests and highlights context-perturbation weaknesses. It is not an Arabic-English dataset. Friday should adapt the task families—belief, desire, intention, knowledge, perception, emotion, non-literal language, faux pas and perspective shifts—to Egyptian Arabic and English, then test them in interactive multi-turn scenarios.
+
+SAGE (ACL 2026) offers a useful supplementary method for evaluating multi-turn social cognition and emotional trajectories. Its evaluator simulates a social counterpart; it is not ground truth and its use of “sentient” is explicitly metaphorical. Human ratings and observable interaction outcomes remain necessary.
+
+A 2025 Nature Machine Intelligence study shows that LLM output personality profiles can be psychometrically measured and shaped under prompting. This demonstrates controllable expressive style, not a persistent individual. Friday's character must be evaluated through cross-context behaviour, commitments, preferences, choices, correction and long-term development—not a Big Five score or static persona prompt.
+
+### 8.3 Native speech-to-speech and embodied expression
+
+The OpenAI Realtime API supports direct speech-to-speech sessions without a separate ASR→text model→TTS chain, with VAD-triggered interruption and truncation of unplayed audio. This is a strong optional online speech organ for lower latency and richer vocal input. It is not an offline solution. Friday's local identity, autobiographical memory, privacy policy, capability permissions and execution authority must remain canonical; cloud speech is an optional sensory/motor resource only with explicit consent and a network.
+
+SyncAnimation (IJCAI 2025) demonstrates real-time audio-driven synchronization of head pose, facial expression, upper body and lip motion. A talking avatar is an optional expressive renderer—not a second cognitive system, not a source of identity, and not a substitute for perception, memory or agency. It should be evaluated for lip-sync, latency, consistency, device cost and user preference before adoption.
+
+### 8.4 World models: upgrade the existing predictive line, do not duplicate it
+
+The project already has docs/PREDICTIVE_COGNITION_JEPA_VIDEO_AND_MODEL_STRATEGY.md and an integrated ExpectationStateEngine in CognitiveEngine. The engine is explicitly a cheap, replaceable successor-state baseline. It currently predicts coarse conversational situation transitions; it is not a learned JEPA, a causal world simulator or a full action-conditioned world model.
+
+A 2026 ACL survey distinguishes predictive representations from state dynamics that condition on actions and support causal/counterfactual evaluation. The next step is to evolve the existing successor-state contract with multimodal state, calibrated uncertainty and active information-seeking—not create a second world-model subsystem. The separate “World Model 2.0” taxonomy is a manuscript submitted to ACM, so it is a conceptual reference rather than peer-reviewed evidence.
+
+The existing project strategy also specifies that inner voice should be the same production response process in a covert/revisable mode, not a second narrator. Likewise, global improvement, mechanism recombination and REM-like cross-pairing should become one evidence-driven experimental loop rather than three duplicate permanent organs.
+
+### 8.5 Source register additions
+
+18. Active inference and artificial reasoning (Nature Communications, 8 Sep 2026): https://www.nature.com/articles/s41467-026-77209-5
+19. CogToM: comprehensive Theory of Mind benchmark (ACL 2026; 46 paradigms, 8,000+ Chinese-English instances): https://aclanthology.org/2026.acl-long.1448.pdf
+20. SAGE: multi-turn higher-order social cognition evaluation (ACL 2026): https://aclanthology.org/2026.findings-acl.1905.pdf
+21. Neuro-symbolic agentic AI survey (Computer Science Review, May 2026; meta-cognition underexplored): https://www.sciencedirect.com/science/article/pii/S1574013726000110
+22. Psychometric framework for evaluating and shaping LLM personality outputs (Nature Machine Intelligence, 18 Dec 2025): https://www.nature.com/articles/s42256-025-01115-6
+23. OpenAI Realtime conversations: direct speech-to-speech, interruption and truncation: https://developers.openai.com/api/docs/guides/realtime-conversations
+24. Large language and vision-language models as world models: a survey (ACL Findings 2026): https://aclanthology.org/2026.findings-aacl.80.pdf
+25. SyncAnimation: real-time audio-driven human pose and talking-head animation (IJCAI 2025): https://www.ijcai.org/proceedings/2025/185
+26. World Model 2.0 beyond prediction (2026 manuscript submitted to ACM; conceptual reference, not peer-reviewed): https://www3.ntu.edu.sg/home/dniyato/Paper_WORLD_model_CSUR_ACM_final.pdf
+
