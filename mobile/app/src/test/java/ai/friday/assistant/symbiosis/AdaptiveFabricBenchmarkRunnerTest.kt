@@ -1,7 +1,7 @@
 package ai.friday.assistant.symbiosis
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFailsWith
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -14,8 +14,8 @@ class AdaptiveFabricBenchmarkRunnerTest {
             { AdaptiveBenchmarkOutcome(true, 0.99, 100, 20) },
             { AdaptiveBenchmarkOutcome(true, 0.99, 90, 18) }
         )
-        assertFailsWith<IllegalArgumentException> { runner.runSuite(listOf(workload)) }
-        assertFailsWith<IllegalArgumentException> {
+        assertThrows(IllegalArgumentException::class.java) { runner.runSuite(listOf(workload)) }
+        assertThrows(IllegalArgumentException::class.java) {
             runner.runSuite(listOf(workload, workload.copy(id = "ssm", architectureClass = "dense-transformer")))
         }
     }
