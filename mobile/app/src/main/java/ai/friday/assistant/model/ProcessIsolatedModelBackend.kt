@@ -14,6 +14,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.Continuation
@@ -25,11 +28,12 @@ import kotlin.coroutines.resumeWithException
  * JNI handles never enter the UI process. Process death invalidates all handles
  * and the next request can bind a fresh service instance.
  */
-class ProcessIsolatedModelBackend(context: Context) : ModelBackend {
+class ProcessIsolatedModelBackend(context: Context) : StreamingModelBackend {
     private val appContext = context.applicationContext
     private val bindMutex = Mutex()
     private val requestIds = AtomicInteger(1)
     private val pending = ConcurrentHashMap<Int, Continuation<Bundle>>()
+    private val streamChannels = ConcurrentHashMap<Int, Channel<GenerationEvent>>()
     private val knownHandles = ConcurrentHashMap<ModelHandle, Boolean>()
     private val unavailableReasons = ConcurrentHashMap<ModelHandle, String>()
 
@@ -37,15 +41,29 @@ class ProcessIsolatedModelBackend(context: Context) : ModelBackend {
     @Volatile private var connection: ServiceConnection? = null
 
     private val clientMessenger = Messenger(Handler(Looper.getMainLooper()) { message ->
-        if (message.what == InferenceService.MSG_RESPONSE) {
-            pending.remove(message.arg1)?.let { continuation ->
-                val data = message.data ?: Bundle()
-                if (data.getBoolean(InferenceService.KEY_OK, false)) {
-                    continuation.resume(data)
-                } else {
-                    continuation.resumeWithException(
-                        IllegalStateException(data.getString(InferenceService.KEY_ERROR) ?: "Inference service failed.")
-                    )
+        when (message.what) {
+            InferenceService.MSG_RESPONSE -> {
+                pending.remove(message.arg1)?.let { continuation ->
+                    val data = message.data ?: Bundle()
+                    if (data.getBoolean(InferenceService.KEY_OK, false)) {
+                        continuation.resume(data)
+                    } else {
+                        continuation.resumeWithException(
+                            IllegalStateException(data.getString(InferenceService.KEY_ERROR) ?: "Inference service failed.")
+                        )
+                    }
+                }
+            }
+            InferenceService.MSG_STREAM_EVENT -> {
+                val channel = streamChannels[message.arg1]
+                if (channel != null) {
+                    val event = decodeGenerationEvent(message.data ?: Bundle())
+                    if (event != null) {
+                        channel.trySend(event)
+                        if (event is GenerationEvent.Completed || event is GenerationEvent.Failed) {
+                            channel.close()
+                        }
+                    }
                 }
             }
         }
@@ -76,6 +94,8 @@ class ProcessIsolatedModelBackend(context: Context) : ModelBackend {
                         val failure = IllegalStateException("Friday's isolated inference process stopped.")
                         pending.values.toList().forEach { it.resumeWithException(failure) }
                         pending.clear()
+                        streamChannels.values.forEach { it.close(failure) }
+                        streamChannels.clear()
                     }
 
                     override fun onBindingDied(name: ComponentName?) {
@@ -148,6 +168,83 @@ class ProcessIsolatedModelBackend(context: Context) : ModelBackend {
             putLong(InferenceService.KEY_HANDLE_ID, handle.id)
             putString(InferenceService.KEY_PROMPT, prompt)
         }).getString(InferenceService.KEY_TEXT).orEmpty()
+    }
+
+    override fun capabilities(): ModelBackendCapabilities = ModelBackendCapabilities(
+        supported = setOf(
+            ModelBackendCapability.STREAMING,
+            ModelBackendCapability.NATIVE_CANCELLATION
+        )
+    )
+
+    override fun generateStream(handle: ModelHandle, prompt: String): Flow<GenerationEvent> = channelFlow {
+        if (knownHandles[handle] != true) {
+            throw IllegalStateException("Inference handle is not available for streaming.")
+        }
+        val messenger = connect()
+        val requestId = requestIds.getAndIncrement()
+        val events = Channel<GenerationEvent>(Channel.BUFFERED)
+        streamChannels[requestId] = events
+        var terminalReceived = false
+        try {
+            messenger.send(Message.obtain(null, InferenceService.MSG_GENERATE_STREAM).apply {
+                arg1 = requestId
+                replyTo = clientMessenger
+                data = Bundle().apply {
+                    putLong(InferenceService.KEY_HANDLE_ID, handle.id)
+                    putString(InferenceService.KEY_PROMPT, prompt)
+                }
+            })
+            for (event in events) {
+                send(event)
+                if (event is GenerationEvent.Completed || event is GenerationEvent.Failed) {
+                    terminalReceived = true
+                    break
+                }
+            }
+        } finally {
+            streamChannels.remove(requestId)
+            events.close()
+            if (!terminalReceived) {
+                runCatching {
+                    messenger.send(Message.obtain(null, InferenceService.MSG_CANCEL_REQUEST).apply {
+                        arg1 = requestId
+                    })
+                }
+            }
+        }
+    }
+
+    private fun decodeGenerationEvent(data: Bundle): GenerationEvent? {
+        val sequence = data.getLong(InferenceService.KEY_EVENT_SEQUENCE, -1L)
+        if (sequence < 0L) return null
+        return when (data.getInt(InferenceService.KEY_EVENT_KIND, -1)) {
+            InferenceService.EVENT_TEXT -> GenerationEvent.TextDelta(
+                sequence,
+                data.getString(InferenceService.KEY_EVENT_TEXT).orEmpty()
+            )
+            InferenceService.EVENT_REASONING -> GenerationEvent.ReasoningDelta(
+                sequence,
+                data.getString(InferenceService.KEY_EVENT_TEXT).orEmpty()
+            )
+            InferenceService.EVENT_TOOL_CALL -> GenerationEvent.ToolCall(
+                sequence,
+                data.getString(InferenceService.KEY_EVENT_CALL_ID).orEmpty(),
+                data.getString(InferenceService.KEY_EVENT_NAME).orEmpty(),
+                data.getString(InferenceService.KEY_EVENT_ARGUMENTS).orEmpty()
+            )
+            InferenceService.EVENT_COMPLETED -> GenerationEvent.Completed(
+                sequence,
+                data.getString(InferenceService.KEY_EVENT_FINISH_REASON).orEmpty()
+            )
+            InferenceService.EVENT_FAILED -> GenerationEvent.Failed(
+                sequence,
+                data.getString(InferenceService.KEY_EVENT_CODE).orEmpty(),
+                data.getString(InferenceService.KEY_EVENT_MESSAGE).orEmpty(),
+                data.getBoolean(InferenceService.KEY_EVENT_RETRYABLE, false)
+            )
+            else -> null
+        }
     }
 
     override suspend fun unloadModel(handle: ModelHandle) {

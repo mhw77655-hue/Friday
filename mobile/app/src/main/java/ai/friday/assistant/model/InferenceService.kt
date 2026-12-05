@@ -10,6 +10,10 @@ import android.os.Message
 import android.os.Messenger
 import ai.friday.assistant.symbiosis.NanoSymbioticController
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -28,14 +32,50 @@ class InferenceService : Service() {
     private lateinit var backend: ai.friday.assistant.model.asm.NanoAwareAarch64AsmBackend
     private lateinit var symbiosis: NanoSymbioticController
     private val handles = ConcurrentHashMap<Long, ModelHandle>()
+    private val activeGenerations = ConcurrentHashMap<Int, Job>()
 
     private val messenger by lazy {
         Messenger(Handler(Looper.getMainLooper()) { message ->
-            // Android recycles the incoming Message as soon as this Handler
-            // callback returns. Never capture it in a coroutine: snapshot every
-            // field (including a defensive Bundle copy) before dispatching work.
             val request = snapshotMessage(message)
-            scope.launch {
+            if (request.operation == MSG_CANCEL_REQUEST) {
+                activeGenerations.remove(request.requestId)?.cancel()
+                return@Handler true
+            }
+
+            val task = scope.launch(start = CoroutineStart.LAZY) {
+                if (request.operation == MSG_GENERATE_STREAM) {
+                    var sequence = 0L
+                    try {
+                        val handleId = request.data.getLong(KEY_HANDLE_ID, -1L)
+                        val handle = handles[handleId]
+                            ?: error("Inference handle is no longer available.")
+                        val prompt = request.data.getString(KEY_PROMPT).orEmpty()
+                        require(prompt.length <= MAX_PROMPT_CHARS) {
+                            "Prompt exceeds the isolated inference IPC limit."
+                        }
+                        val streaming = backend as? StreamingModelBackend
+                            ?: error("The active offline backend does not expose native streaming.")
+                        streaming.generateStream(handle, prompt).collect { event ->
+                            sequence = maxOf(sequence, event.sequence + 1)
+                            sendGenerationEvent(request.replyTo, request.requestId, event)
+                        }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        sendGenerationEvent(
+                            request.replyTo,
+                            request.requestId,
+                            GenerationEvent.Failed(
+                                sequence,
+                                "INFERENCE_STREAM_FAILED",
+                                error.message ?: error.javaClass.simpleName,
+                                retryable = true
+                            )
+                        )
+                    }
+                    return@launch
+                }
+
                 val response = Bundle()
                 try {
                     when (request.operation) {
@@ -57,9 +97,6 @@ class InferenceService : Service() {
                             if (available) {
                                 handles[handle.id] = handle
                             } else {
-                                // Typed unavailable handles carry diagnostics, not a live inference
-                                // session. Capture the reason before unloading so repeated failed
-                                // attempts cannot accumulate backend handles or native state.
                                 response.putString(
                                     KEY_UNAVAILABLE_REASON,
                                     backend.unavailableReason(handle)
@@ -83,7 +120,7 @@ class InferenceService : Service() {
                             val handle = handles.remove(handleId)
                             if (handle != null) backend.unloadModel(handle)
                         }
-                        else -> error("Unknown inference service operation ${request.operation} (request ${request.requestId}).")
+                        else -> error("Unknown inference service operation " + request.operation + " (request " + request.requestId + ").")
                     }
                     response.putBoolean(KEY_OK, true)
                 } catch (error: Exception) {
@@ -100,8 +137,55 @@ class InferenceService : Service() {
                     })
                 }
             }
+
+            if (request.operation == MSG_GENERATE_STREAM) {
+                activeGenerations[request.requestId] = task
+                task.invokeOnCompletion { activeGenerations.remove(request.requestId, task) }
+            }
+            task.start()
             true
         })
+    }
+
+    private fun sendGenerationEvent(replyTo: Messenger?, requestId: Int, event: GenerationEvent) {
+        val bundle = Bundle()
+        when (event) {
+            is GenerationEvent.TextDelta -> {
+                bundle.putInt(KEY_EVENT_KIND, EVENT_TEXT)
+                bundle.putLong(KEY_EVENT_SEQUENCE, event.sequence)
+                bundle.putString(KEY_EVENT_TEXT, event.text)
+            }
+            is GenerationEvent.ReasoningDelta -> {
+                bundle.putInt(KEY_EVENT_KIND, EVENT_REASONING)
+                bundle.putLong(KEY_EVENT_SEQUENCE, event.sequence)
+                bundle.putString(KEY_EVENT_TEXT, event.text)
+            }
+            is GenerationEvent.ToolCall -> {
+                bundle.putInt(KEY_EVENT_KIND, EVENT_TOOL_CALL)
+                bundle.putLong(KEY_EVENT_SEQUENCE, event.sequence)
+                bundle.putString(KEY_EVENT_CALL_ID, event.callId)
+                bundle.putString(KEY_EVENT_NAME, event.name)
+                bundle.putString(KEY_EVENT_ARGUMENTS, event.argumentsJson)
+            }
+            is GenerationEvent.Completed -> {
+                bundle.putInt(KEY_EVENT_KIND, EVENT_COMPLETED)
+                bundle.putLong(KEY_EVENT_SEQUENCE, event.sequence)
+                bundle.putString(KEY_EVENT_FINISH_REASON, event.finishReason)
+            }
+            is GenerationEvent.Failed -> {
+                bundle.putInt(KEY_EVENT_KIND, EVENT_FAILED)
+                bundle.putLong(KEY_EVENT_SEQUENCE, event.sequence)
+                bundle.putString(KEY_EVENT_CODE, event.code)
+                bundle.putString(KEY_EVENT_MESSAGE, event.message)
+                bundle.putBoolean(KEY_EVENT_RETRYABLE, event.retryable)
+            }
+        }
+        runCatching {
+            replyTo?.send(Message.obtain(null, MSG_STREAM_EVENT).apply {
+                arg1 = requestId
+                data = bundle
+            })
+        }
     }
 
     override fun onCreate() {
@@ -121,6 +205,8 @@ class InferenceService : Service() {
     override fun onBind(intent: Intent?): IBinder = messenger.binder
 
     override fun onDestroy() {
+        activeGenerations.values.forEach { it.cancel() }
+        activeGenerations.clear()
         if (::backend.isInitialized) backend.closeAll()
         scope.cancel()
         super.onDestroy()
@@ -146,6 +232,9 @@ class InferenceService : Service() {
         const val MSG_GENERATE = 2
         const val MSG_UNLOAD = 3
         const val MSG_RESPONSE = 100
+        const val MSG_STREAM_EVENT = 101
+        const val MSG_GENERATE_STREAM = 4
+        const val MSG_CANCEL_REQUEST = 5
         const val KEY_OK = "ok"
         const val KEY_ERROR = "error"
         const val KEY_MODEL_ID = "model_id"
@@ -157,6 +246,21 @@ class InferenceService : Service() {
         const val KEY_UNAVAILABLE_REASON = "unavailable_reason"
         const val KEY_PROMPT = "prompt"
         const val KEY_TEXT = "text"
+        const val KEY_EVENT_KIND = "event_kind"
+        const val KEY_EVENT_SEQUENCE = "event_sequence"
+        const val KEY_EVENT_TEXT = "event_text"
+        const val KEY_EVENT_CALL_ID = "event_call_id"
+        const val KEY_EVENT_NAME = "event_name"
+        const val KEY_EVENT_ARGUMENTS = "event_arguments"
+        const val KEY_EVENT_FINISH_REASON = "event_finish_reason"
+        const val KEY_EVENT_CODE = "event_code"
+        const val KEY_EVENT_MESSAGE = "event_message"
+        const val KEY_EVENT_RETRYABLE = "event_retryable"
+        const val EVENT_TEXT = 1
+        const val EVENT_REASONING = 2
+        const val EVENT_TOOL_CALL = 3
+        const val EVENT_COMPLETED = 4
+        const val EVENT_FAILED = 5
         const val MAX_PROMPT_CHARS = 60_000
     }
 }
