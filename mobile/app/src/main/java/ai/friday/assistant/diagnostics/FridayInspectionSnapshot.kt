@@ -80,7 +80,7 @@ data class FridayInspectionSnapshot(
         .put("inference_active_model_count", inferenceActiveModelCount.coerceAtLeast(0))
         .put("inference_active_generation_count", inferenceActiveGenerationCount.coerceAtLeast(0))
         .put("inference_capabilities", JSONArray().apply {
-            inferenceCapabilities.filter { it in INFERENCE_CAPABILITIES }.sorted().forEach(::put)
+            inferenceCapabilities.filter { it in INFERENCE_CAPABILITIES }.sorted().forEach { put(it) }
         })
         .put("native_inference_library_present", nativeInferenceLibraryPresent ?: JSONObject.NULL)
         .put("installed_gguf_count", installedGgufCount?.coerceAtLeast(0) ?: JSONObject.NULL)
@@ -166,7 +166,7 @@ data class FridayInspectionSnapshot(
             .put("inference_active_model_count", inferenceActiveModelCount.coerceAtLeast(0))
             .put("inference_active_generation_count", inferenceActiveGenerationCount.coerceAtLeast(0))
             .put("inference_capabilities", JSONArray().apply {
-                inferenceCapabilities.filter { it in INFERENCE_CAPABILITIES }.sorted().forEach(::put)
+                inferenceCapabilities.filter { it in INFERENCE_CAPABILITIES }.sorted().forEach { put(it) }
             })
             .put("native_inference_library_present", nativeInferenceLibraryPresent ?: JSONObject.NULL)
             .put("installed_gguf_count", installedGgufCount?.coerceAtLeast(0) ?: JSONObject.NULL)
