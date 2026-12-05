@@ -9,6 +9,7 @@ import com.k2fsa.sherpa.onnx.Vad
 import com.k2fsa.sherpa.onnx.VadModelConfig
 import ai.friday.assistant.voice.VoiceProsodyEvidence
 import ai.friday.assistant.voice.VoiceProsodyExtractor
+import ai.friday.assistant.voice.VoiceCaptureLimits
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
