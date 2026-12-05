@@ -710,6 +710,9 @@ class BodyCoordinator(
 
     /** Handle interruption (barge-in). */
     private fun handleInterruption(trigger: BodyEvent) {
+        // Stop both sides of the response: output playback and the actual
+        // in-flight model generation, including the isolated worker's CANCEL.
+        modelManager.cancelCurrentGeneration()
         // Stop TTS immediately (habitat output path, ack/full path, streaming path)
         runCatching { ai.friday.assistant.FridayEngine.getVoiceOutputPath()?.interrupt() }
         tts?.interrupt()

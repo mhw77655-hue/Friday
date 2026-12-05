@@ -9,6 +9,8 @@ import ai.friday.assistant.model.config.ProviderConfig
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -122,6 +124,8 @@ class ModelManager(
     private val lifecycleLock = Any()
     /** The single worker session is serialized in the same order as conversation sends. */
     private val sendMutex = Mutex()
+    /** Only the generation currently holding the single-slot worker may be cancelled by barge-in. */
+    private val activeGenerationJob = java.util.concurrent.atomic.AtomicReference<Job?>(null)
 
     // Available provider profiles for the Model Manager UI
     private val _availableProviders = MutableStateFlow<List<ModelProvider>>(
@@ -842,14 +846,28 @@ class ModelManager(
         // in the gap between booking and the first inference instruction.
         val pinned = turnServeHandle.getAndSet(null)?.let(::pinBookedHandle)
         scope.launch {
+            val generationJob = currentCoroutineContext().job
+            var locked = false
             try {
-                sendMutex.withLock {
-                    attemptSend(message, attempt = 0, pinnedHandle = pinned)
-                }
+                sendMutex.lock()
+                locked = true
+                activeGenerationJob.set(generationJob)
+                attemptSend(message, attempt = 0, pinnedHandle = pinned)
             } finally {
+                if (locked) {
+                    activeGenerationJob.compareAndSet(generationJob, null)
+                    sendMutex.unlock()
+                }
                 pinned?.let { unpin(it.tier) }
             }
         }
+    }
+
+    /** Stop only the generation currently occupying the native single-slot worker. */
+    fun cancelCurrentGeneration() {
+        activeGenerationJob.get()?.cancel(
+            CancellationException("The owner interrupted Friday's current response.")
+        )
     }
 
     private suspend fun generateBackendContent(handle: ModelHandle, prompt: String): String {
