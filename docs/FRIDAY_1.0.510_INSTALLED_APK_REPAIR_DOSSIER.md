@@ -1,5 +1,7 @@
 # Friday 1.0.510 — Installed APK Repair Dossier and Continuity Handoff
 
+> **Owner correction — 2026-12-06:** The owner's current installed Friday version is **1.0.1054**, not 1.0.510. Treat 1.0.1054 as the current owner-reported handset baseline until a fresh device diagnostic independently verifies it. Version 1.0.510 below is a historical APK supplied for forensic/source comparison; it is **not** the current installed version and must not be used as the update base or described as such. Do not infer a versionCode from the version name without device/release metadata.
+
 **Last updated:** 2026-11-27  
 **Purpose:** preserve the exact installed-APK investigation, the work completed across 2026-11-23 through 2026-11-27, the verified facts, open hypotheses, current code changes and next actions. A future Friday engineering session must read this file and [Issue #184](https://github.com/mhw77655-hue/Friday/issues/184) before asking the owner to re-upload or re-explain the APK.
 
