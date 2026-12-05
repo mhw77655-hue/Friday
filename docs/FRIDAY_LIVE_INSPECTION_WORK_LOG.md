@@ -320,3 +320,35 @@ PR #309 merged into main as `3de8befdcdbeea7e0d5ae93654731ba854672faa`. Exact PR
 - The handset's reported source revision `313c6a18908b653ef6075d48bfb08ac122aca477` is recorded as 70 commits behind main. The observed invalid snapshot and full command queue therefore need to be retested on a current installed build before any further source repair is proposed.
 - Current source validation baseline: commit `ded1fc75f7b33fb9fa8e6128be0171c2ec28fa19`, Actions run `47520920117` success. The signed-release workflow is owner-only `workflow_dispatch`; it defaults to a signed candidate, not publication, and requires exact canonical/bundled delivery-plan parity.
 - Corrected next sequence: synchronize canonical and APK-bundled delivery plan; validate that exact product commit; build signed candidate; install/update in place; then recheck direct snapshot, read-only command queue, GGUF import, native load and offline token generation. No duplicate fix or queue-clearing action until current-build evidence demonstrates it is still needed.
+
+
+## 2026-12-05 — Fable architecture review, exact-main CI and signed candidate
+
+### Architecture decision
+- Reviewed the proposed persistent-individual architecture against the actual mainline tree. The adjudication is now canonical in delivery-plan §44.
+- Keep the central model-independent continuity invariant, unified typed experience history, five logical memory domains, reversible/provenanced developmental updates, model-free continuity floor, visible/budgeted initiative and longitudinal build-SHA-bound acceptance tests.
+- Modify the details: five stores are logical domains, not five mandatory databases; charging is an optimization window rather than a prerequisite; four drives are extensible initial categories; Tier 2 requires owner-controlled privacy boundaries; senses are staged, not abandoned.
+- Correct predictor description: ExpectationStateEngine models person-scoped situation-to-successor-situation transitions; it does not predict literal next replies.
+- Source audit found existing foundations: ExperienceRecord, MemoryConsolidationLoop, MemoryCorrection, ProvenanceLedger, SelfModel, graph/vector memory, social/relationship models, GoalPlanner, ExpectationStateEngine, local Moonshine ASR, Silero VAD and incremental TTS. Integration gaps remain: no demonstrated unified durable multimodal experience stream; LocalTurnJournal is text-only; MemoryConsolidationLoop processes per-session user statements through UserProfile's durability gate; ProvenanceLedger tracks derived artifacts; local ASR waits for completed utterances.
+- No parallel feature track should distract from the physical offline-turn gate. Do not rebuild or duplicate the existing organs.
+
+### CI validation
+- Exact-main run #5523: 47525996808, commit 1c57ecd1179a8a1197c7db0754a0224057f631f0, completed success on 2026-12-05.
+- All jobs passed, including six JVM shards, aggregate JUnit evidence, whole-repository audit, Android lint/debug build, authorization mutation sensitivity and disposable API 35 Android phone-twin instrumentation.
+- This is strong CI/emulator validation, not physical handset acceptance and not proof of a real offline model turn on the owner's phone.
+
+### Signed candidate
+- Owner-authorized signed-release workflow #1055 dispatched with force_release=true, publish_release=false.
+- Run ID 47530811927, target SHA 1c57ecd1179a8a1197c7db0754a0224057f631f0.
+- It is building a production-signed candidate only; no GitHub release is being published.
+- At last poll, the job was still building the Android tunnel client for both supported ABIs; no candidate artifact or signing verification result existed yet.
+
+### Current phone evidence
+- Direct bridge remains ready, tunnel transport connected, 21 capabilities, source revision 313c6a18908b653ef6075d48bfb08ac122aca477.
+- Direct inspection snapshot still fails with Friday v2 model-import snapshot has an invalid shape.
+- Legacy Live Inspection relay remains connected=false, enrolled=true, revoked=false.
+- Do not conflate the connected direct bridge with the disconnected legacy relay. No pairing reset, data wipe, reinstall, permission change or model operation was attempted.
+- The bridge advertises events.observe, but typed read-only command operations were previously rejected because the old device queue was full. Re-test only after a current compatible build is installed; do not enqueue more work on the saturated old build.
+
+### Gate
+The immediate gate remains one real offline local-model turn on the current production-signed candidate, with input, output and outcome durably recorded. CI success does not satisfy it. The direct bridge offers no package-install operation; a production-signed candidate must be verified before any in-place update. If Android requires an on-device installer confirmation, that is a genuine owner-side boundary; do not claim remote installation or bypass it.
