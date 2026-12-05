@@ -217,8 +217,11 @@ class ModelBundleVault(
     }
 
     private fun readRegistry(): Map<String, ModelBundleRegistration> {
+        require(!Files.isSymbolicLink(registryFile.toPath())) {
+            "Model bundle registry cannot be a symbolic link."
+        }
         if (!registryFile.exists()) return emptyMap()
-        require(registryFile.isFile && !Files.isSymbolicLink(registryFile.toPath())) {
+        require(registryFile.isFile) {
             "Model bundle registry is not a regular private file."
         }
         val rootJson = JSONObject(registryFile.readText(Charsets.UTF_8))
@@ -290,11 +293,23 @@ class ModelBundleVault(
                 }
             })
         val temporary = File(root, "$REGISTRY_NAME.tmp")
+        require(!Files.isSymbolicLink(temporary.toPath())) {
+            "Temporary model bundle registry cannot be a symbolic link."
+        }
+        if (temporary.exists()) {
+            require(temporary.isFile && temporary.delete()) {
+                "Could not safely replace the interrupted temporary registry."
+            }
+        }
+        check(temporary.createNewFile()) { "Could not create a temporary model bundle registry." }
         FileOutputStream(temporary, false).use { output ->
             output.write(json.toString().toByteArray(Charsets.UTF_8))
             output.fd.sync()
         }
         try {
+            require(!Files.isSymbolicLink(registryFile.toPath())) {
+                "Model bundle registry cannot be a symbolic link."
+            }
             Files.move(
                 temporary.toPath(),
                 registryFile.toPath(),
