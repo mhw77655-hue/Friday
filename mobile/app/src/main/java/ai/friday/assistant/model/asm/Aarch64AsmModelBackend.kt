@@ -3,6 +3,10 @@ package ai.friday.assistant.model.asm
 import ai.friday.assistant.model.ModelBackend
 import ai.friday.assistant.model.ModelBackendConfig
 import ai.friday.assistant.model.ModelHandle
+import ai.friday.assistant.model.ModelBackendCapability
+import ai.friday.assistant.model.ModelBackendCapabilities
+import ai.friday.assistant.model.GenerationEvent
+import ai.friday.assistant.model.StreamingModelBackend
 import java.io.ByteArrayOutputStream
 import java.io.EOFException
 import java.io.File
@@ -10,13 +14,24 @@ import java.io.FileInputStream
 import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.nio.CharBuffer
+import java.nio.charset.CodingErrorAction
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.withLock
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.InternalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.job
 import kotlinx.coroutines.withContext
 
 /**
@@ -32,7 +47,7 @@ class Aarch64AsmModelBackend(
     private val workerExecutable: File,
     private val startupTimeoutMs: Long = 90_000L,
     private val gracefulStopTimeoutMs: Long = 2_000L
-) : ModelBackend {
+) : StreamingModelBackend {
 
     private data class GenerationSettings(
         val maxTokens: Int,
@@ -167,29 +182,74 @@ class Aarch64AsmModelBackend(
             }
         }
 
-    override suspend fun generate(handle: ModelHandle, prompt: String): String =
-        withContext(Dispatchers.IO) {
-            val session = sessions[handle]
-                ?: throw IllegalStateException("Model handle ${handle.id} is not loaded.")
-            session.ioLock.withLock {
-                check(session.process.isAlive) { "AArch64 inference worker exited unexpectedly." }
-                val settings = session.settings
-                val request = AsmWorkerProtocol.encodeGenerate(
-                    prompt = prompt,
-                    maxTokens = settings.maxTokens,
-                    temperature = settings.temperature,
-                    topP = settings.topP,
-                    seed = settings.seed,
-                    resetContext = true,
-                    think = settings.think,
-                    useChatTemplate = settings.useChatTemplate
-                )
+    override fun capabilities(): ModelBackendCapabilities = ModelBackendCapabilities(
+        supported = setOf(
+            ModelBackendCapability.STREAMING,
+            ModelBackendCapability.NATIVE_CANCELLATION
+        )
+    )
+
+    override suspend fun generate(handle: ModelHandle, prompt: String): String {
+        val generated = StringBuilder()
+        generateStream(handle, prompt).collect { event ->
+            when (event) {
+                is GenerationEvent.TextDelta -> generated.append(event.text)
+                is GenerationEvent.Failed -> throw IllegalStateException("\${event.code}: \${event.message}")
+                else -> Unit
+            }
+        }
+        return generated.toString()
+    }
+
+    /**
+     * Stream complete UTF-8 text fragments from the pinned llm.asm worker.
+     * Cancellation uses the worker's documented CANCEL frame. The worker
+     * returns DONE(cancelled), preserving its KV state. If it fails to
+     * acknowledge cancellation, its process is killed and its handle invalidated.
+     */
+    @OptIn(InternalCoroutinesApi::class)
+    override fun generateStream(handle: ModelHandle, prompt: String): Flow<GenerationEvent> = flow {
+        val session = sessions[handle]
+            ?: throw IllegalStateException("Model handle \${handle.id} is not loaded.")
+        session.ioLock.withLock {
+            currentCoroutineContext().ensureActive()
+            check(session.process.isAlive) { "AArch64 inference worker exited unexpectedly." }
+            val settings = session.settings
+            val request = AsmWorkerProtocol.encodeGenerate(
+                prompt = prompt,
+                maxTokens = settings.maxTokens,
+                temperature = settings.temperature,
+                topP = settings.topP,
+                seed = settings.seed,
+                resetContext = true,
+                think = settings.think,
+                useChatTemplate = settings.useChatTemplate
+            )
+            synchronized(session.output) {
                 session.output.write(request)
                 session.output.flush()
+            }
 
-                val generated = ByteArrayOutputStream()
-                var tokenFrames = 0
-                var finished = false
+            var finished = false
+            var sequence = 0L
+            var emittedChars = 0
+            var tokenFrames = 0
+            val generated = ByteArrayOutputStream()
+            val cancellationRegistration = currentCoroutineContext().job.invokeOnCompletion(
+                onCancelling = true,
+                invokeImmediately = true
+            ) { cause ->
+                if (cause is CancellationException) {
+                    runCatching {
+                        synchronized(session.output) {
+                            session.output.write(AsmWorkerProtocol.encodeCancel())
+                            session.output.flush()
+                        }
+                    }
+                }
+            }
+
+            try {
                 while (!finished) {
                     val frame = AsmWorkerProtocol.readFrame(session.input)
                         ?: throw EOFException("AArch64 worker closed stdout before DONE.")
@@ -198,27 +258,92 @@ class Aarch64AsmModelBackend(
                             val (_, bytes) = AsmWorkerProtocol.parseToken(frame.payload)
                             generated.write(bytes)
                             tokenFrames++
+                            val completeText = decodeUtf8(generated.toByteArray(), endOfInput = false)
+                            if (completeText.length > emittedChars) {
+                                val delta = completeText.substring(emittedChars)
+                                emittedChars = completeText.length
+                                emit(GenerationEvent.TextDelta(sequence++, delta))
+                            }
                         }
                         AsmWorkerProtocol.Type.DONE -> {
                             val done = AsmWorkerProtocol.parseDone(frame.payload)
-                            if (done.stopReason == 5L) {
-                                throw IllegalStateException("AArch64 worker reported generation failure.")
-                            }
                             require(done.generatedTokens == tokenFrames.toLong()) {
-                                "Worker DONE token count ${done.generatedTokens} did not match $tokenFrames TOKEN frames."
+                                "Worker DONE token count \${done.generatedTokens} did not match $tokenFrames TOKEN frames."
                             }
                             finished = true
+                            if (done.stopReason == 5L) {
+                                emit(GenerationEvent.Failed(
+                                    sequence++,
+                                    "WORKER_GENERATION_FAILED",
+                                    "The AArch64 worker reported a generation failure."
+                                ))
+                            } else {
+                                val finalText = decodeUtf8(generated.toByteArray(), endOfInput = true)
+                                if (finalText.length > emittedChars) {
+                                    emit(GenerationEvent.TextDelta(sequence++, finalText.substring(emittedChars)))
+                                }
+                                val reason = when (done.stopReason) {
+                                    1L -> "eos"
+                                    2L -> "max_tokens"
+                                    3L -> "context_full"
+                                    4L -> "cancelled"
+                                    else -> "worker_stop_\${done.stopReason}"
+                                }
+                                emit(GenerationEvent.Completed(sequence, reason))
+                            }
                         }
                         AsmWorkerProtocol.Type.ERROR -> {
                             val error = AsmWorkerProtocol.parseError(frame.payload)
-                            throw IllegalStateException("AArch64 worker error (${error.code}): ${error.message}")
+                            throw IllegalStateException("AArch64 worker error (\${error.code}): \${error.message}")
                         }
-                        else -> throw IllegalStateException("Unexpected AArch64 worker frame type ${frame.type} during generation.")
+                        else -> throw IllegalStateException(
+                            "Unexpected AArch64 worker frame type \${frame.type} during generation."
+                        )
                     }
                 }
-                generated.toByteArray().toString(Charsets.UTF_8)
+            } finally {
+                cancellationRegistration.dispose()
+                if (!finished && session.process.isAlive) {
+                    // Drain terminal DONE before another request can use the
+                    // single-slot session after cancellation during prefill/decode.
+                    val drain = CompletableFuture.supplyAsync {
+                        var terminal = false
+                        while (!terminal) {
+                            val frame = AsmWorkerProtocol.readFrame(session.input)
+                                ?: throw EOFException("Worker exited before cancellation acknowledgement.")
+                            terminal = frame.type == AsmWorkerProtocol.Type.DONE ||
+                                frame.type == AsmWorkerProtocol.Type.ERROR
+                        }
+                        true
+                    }
+                    try {
+                        withContext(NonCancellable) {
+                            drain.get(5, TimeUnit.SECONDS)
+                        }
+                    } catch (_: Exception) {
+                        session.process.destroyForcibly()
+                        sessions.remove(handle, session)
+                    }
+                }
             }
         }
+    }.flowOn(Dispatchers.IO)
+
+    private fun decodeUtf8(bytes: ByteArray, endOfInput: Boolean): String {
+        val decoder = Charsets.UTF_8.newDecoder()
+            .onMalformedInput(CodingErrorAction.REPORT)
+            .onUnmappableCharacter(CodingErrorAction.REPORT)
+        val input = ByteBuffer.wrap(bytes)
+        val output = CharBuffer.allocate(bytes.size + 2)
+        val result = decoder.decode(input, output, endOfInput)
+        if (result.isError) result.throwException()
+        if (endOfInput) {
+            val flushed = decoder.flush(output)
+            if (flushed.isError) flushed.throwException()
+        }
+        output.flip()
+        return output.toString()
+    }
 
     override suspend fun unloadModel(handle: ModelHandle) {
         val session = sessions.remove(handle) ?: return
