@@ -151,7 +151,8 @@ class ModelManagerTest {
             backend = backend,
             autoSweep = false
         )
-        manager.request(OrganRole.RESIDENT, task = "bridge-send-stream")
+        val admitted = manager.request(OrganRole.RESIDENT, task = "bridge-send-stream")
+        manager.noteTurnServe(admitted)
         manager.send("from production bridge")
 
         val deadline = System.currentTimeMillis() + 5_000L
@@ -174,7 +175,8 @@ class ModelManagerTest {
             backend = backend,
             autoSweep = false
         )
-        manager.request(OrganRole.RESIDENT, task = "real-bridge-send")
+        val admitted = manager.request(OrganRole.RESIDENT, task = "real-bridge-send")
+        manager.noteTurnServe(admitted)
         manager.send("actual production bridge")
 
         val deadline = System.currentTimeMillis() + 5_000L

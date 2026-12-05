@@ -452,6 +452,11 @@ class CognitiveEngine(
                 null
             }
 
+        // The admission decision alone is not enough: hand the exact loaded
+        // model handle to the asynchronous bridge before sendBlock can run.
+        // ModelManager.send consumes and pins it synchronously at call time.
+        admissionOutcome?.servedHandle?.let { modelManager?.noteTurnServe(it) }
+
         // Book the exact available local handle selected above, regardless of
         // whether it is resident, reasoning, or a verified fallback. The
         // generation channel (sendBlock -> ModelManager.send) consumes it
