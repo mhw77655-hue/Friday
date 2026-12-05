@@ -926,6 +926,7 @@ class ModelManager(
             ""
         }
         val fullMessage = message + contextText
+        if (servingHandle != null) turnServeHandle.compareAndSet(servingHandle, null)
         val pinned = servingHandle?.let(::pinBookedHandle)
             ?: return sendWithContext(message, memoryItems)
 

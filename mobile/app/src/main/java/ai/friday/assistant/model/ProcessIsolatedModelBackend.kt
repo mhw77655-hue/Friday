@@ -59,8 +59,13 @@ class ProcessIsolatedModelBackend(context: Context) : StreamingModelBackend {
                 if (channel != null) {
                     val event = decodeGenerationEvent(message.data ?: Bundle())
                     if (event != null) {
-                        channel.trySend(event)
-                        if (event is GenerationEvent.Completed || event is GenerationEvent.Failed) {
+                        val delivery = channel.trySend(event)
+                        if (delivery.isFailure) {
+                            channel.close(
+                                delivery.exceptionOrNull()
+                                    ?: IllegalStateException("Inference stream exceeded its bounded IPC buffer.")
+                            )
+                        } else if (event is GenerationEvent.Completed || event is GenerationEvent.Failed) {
                             channel.close()
                         }
                     }

@@ -130,7 +130,7 @@ class ModelManagerTest {
             }
 
         override fun capabilities(): ModelBackendCapabilities = ModelBackendCapabilities(
-            supported = setOf(ModelBackendCapability.STREAMING, ModelBackendCapability.NATIVE_CANCELLATION)
+            supported = setOf(ModelBackendCapability.STREAMING)
         )
 
         override suspend fun unloadModel(handle: ModelHandle) {

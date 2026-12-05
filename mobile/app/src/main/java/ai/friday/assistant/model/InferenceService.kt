@@ -57,7 +57,9 @@ class InferenceService : Service() {
                             ?: error("The active offline backend does not expose native streaming.")
                         streaming.generateStream(handle, prompt).collect { event ->
                             sequence = maxOf(sequence, event.sequence + 1)
-                            sendGenerationEvent(request.replyTo, request.requestId, event)
+                            if (!sendGenerationEvent(request.replyTo, request.requestId, event)) {
+                                throw CancellationException("The inference stream receiver disconnected.")
+                            }
                         }
                     } catch (cancelled: CancellationException) {
                         throw cancelled
@@ -147,7 +149,8 @@ class InferenceService : Service() {
         })
     }
 
-    private fun sendGenerationEvent(replyTo: Messenger?, requestId: Int, event: GenerationEvent) {
+    private fun sendGenerationEvent(replyTo: Messenger?, requestId: Int, event: GenerationEvent): Boolean {
+        if (replyTo == null) return false
         val bundle = Bundle()
         when (event) {
             is GenerationEvent.TextDelta -> {
@@ -180,12 +183,12 @@ class InferenceService : Service() {
                 bundle.putBoolean(KEY_EVENT_RETRYABLE, event.retryable)
             }
         }
-        runCatching {
-            replyTo?.send(Message.obtain(null, MSG_STREAM_EVENT).apply {
+        return runCatching {
+            replyTo.send(Message.obtain(null, MSG_STREAM_EVENT).apply {
                 arg1 = requestId
                 data = bundle
             })
-        }
+        }.isSuccess
     }
 
     override fun onCreate() {
