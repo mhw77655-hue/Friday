@@ -31,6 +31,37 @@ class ModelManagerTest {
         )
 
     @Test
+    fun `runtime diagnostics are queried from the backend capability and missing capability stays unknown`() = runBlocking {
+        val snapshot = ModelBackendRuntimeSnapshot(
+            backendId = "aarch64.asm.nano",
+            processEpoch = "12345678-1234-1234-1234-123456789abc",
+            activeModelCount = 1,
+            activeGenerationCount = 2,
+            capabilities = ModelBackendCapabilities(
+                supported = setOf(
+                    ModelBackendCapability.STREAMING,
+                    ModelBackendCapability.RUNTIME_DIAGNOSTICS
+                )
+            ),
+            state = ModelBackendRuntimeState.SERVICE_READY,
+            capturedAtEpochMs = 1L
+        )
+        val backend = object : ModelBackend by FakeModelBackend(), ModelBackendRuntimeDiagnostics {
+            override suspend fun runtimeSnapshot(): ModelBackendRuntimeSnapshot = snapshot
+        }
+        val diagnosticsManager = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = backend,
+            autoSweep = false
+        )
+        assertEquals(snapshot, diagnosticsManager.runtimeDiagnosticsSnapshot())
+
+        val ordinaryManager = manager()
+        assertEquals(null, ordinaryManager.runtimeDiagnosticsSnapshot())
+    }
+
+    @Test
     fun `only the local heuristic is exposed to the human runtime`() {
         val m = manager()
         assertEquals(
