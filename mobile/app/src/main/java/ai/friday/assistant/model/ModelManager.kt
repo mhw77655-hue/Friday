@@ -467,6 +467,41 @@ class ModelManager(
     }
 
     /**
+     * Activate the primary model from an already-imported, independently trusted
+     * multi-file bundle. The vault re-verifies every manifest-listed file before
+     * the single existing ModelBackend load path is entered. Sidecar files remain
+     * beside the primary weights for runtimes that consume them.
+     *
+     * The caller must name the manifest role explicitly: bundle roles are
+     * metadata, not an implicit architecture convention. Exactly one file must
+     * carry that role. The existing imported-model path policy still verifies
+     * that the chosen file is inside Friday's app-private imported-model root,
+     * and selection is persisted only after the backend reports it usable.
+     */
+    suspend fun loadVerifiedBundleModel(
+        bundleVault: ai.friday.assistant.model.storage.ModelBundleVault,
+        bundleId: String,
+        trustedManifestSha256: String,
+        primaryModelRole: String,
+        role: OrganRole = OrganRole.REASONING
+    ): ModelHandle {
+        require(primaryModelRole.isNotBlank()) { "A primary model file role is required." }
+        val verified = bundleVault.verifyRegistered(bundleId, trustedManifestSha256)
+            ?: throw IllegalArgumentException("The requested model bundle is not registered in the private vault.")
+        val primaryEntries = verified.validated.manifest.files.filter { it.role == primaryModelRole }
+        require(primaryEntries.size == 1) {
+            "A verified model bundle must contain exactly one file with role '$primaryModelRole'."
+        }
+        val primary = verified.files[primaryEntries.single().path]
+            ?: throw IllegalStateException("The verified primary model file is missing from the bundle result.")
+        return loadImportedModel(
+            importedId = bundleId,
+            privateModelPath = primary.absolutePath,
+            role = role
+        )
+    }
+
+    /**
      * Wake an organ and report which tier actually served it. The decision
      * ladder: an already-cached handle is returned directly; otherwise the
      * [ResourceGovernor] admits the wake ([AdmissionDecision.ALLOW] loads at
