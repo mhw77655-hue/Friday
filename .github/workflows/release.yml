@@ -1,9 +1,13 @@
 name: Friday signed release
 
 on:
-  # Production APK publication is an explicit owner-approved action after the
-  # integrated milestone gate. Ordinary CI success must never auto-publish a
-  # narrow repair or documentation-only update.
+  # A successful push-to-main build automatically creates a signed,
+  # unpublished candidate. Only an explicit owner workflow_dispatch may
+  # publish a GitHub Release after physical-device acceptance.
+  workflow_run:
+    workflows: ["build"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       force_release:
@@ -26,9 +30,16 @@ concurrency:
 jobs:
   signed-release:
     if: >-
-      github.event_name == 'workflow_dispatch' &&
-      github.actor == github.repository_owner &&
-      github.ref == 'refs/heads/main'
+      (
+        github.event_name == 'workflow_dispatch' &&
+        github.actor == github.repository_owner &&
+        github.ref == 'refs/heads/main'
+      ) || (
+        github.event_name == 'workflow_run' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_branch == 'main'
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
