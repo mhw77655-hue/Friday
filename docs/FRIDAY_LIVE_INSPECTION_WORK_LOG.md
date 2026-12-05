@@ -279,3 +279,31 @@ PR #267 is merged and exact-head CI passed. The source change is not yet install
 
 ### Truthful status
 PR #309 merged into main as `3de8befdcdbeea7e0d5ae93654731ba854672faa`. Exact PR-head validation run #5331 and main validation run #5332 completed successfully. The main run included six green JVM shards, Android build/lint, source audit, and disposable-phone instrumentation (99 passed, 1 skipped, 0 failed). Production release `friday-v1.0.1043` was published on 2026-12-04 with the permanent signing key; the release workflow passed APK signature verification, metadata generation, source-freshness recheck, and publication. The release contains `app-release.apk`, `friday-release-metadata.json`, and `friday.apk.sha256`. The phone remains enrolled but disconnected, and no physical-handset update or reconnection has yet been verified. Do not repeat pairing or permission checks; after the update is installed, only a fresh owner opt-in is needed if the old local lease has already expired.
+
+
+## Session log — 2026-12-05 (human-like individual research integration and device diagnosis)
+
+### Research and architecture
+- Confirmed the canonical research report exists at `docs/FRIDAY_HUMAN_INDIVIDUAL_RESEARCH.md`; it contains the expanded 26-source synthesis and defines the integrated persistent-individual architecture across multimodal perception, social cognition, autobiographical memory, affective regulation, predictive models, agency, continuous development and adaptive computation.
+- Confirmed delivery-plan section 42 carries the research conclusions and section 41 tracks local speech implementation. No duplicate architecture or separate competing world-model is being introduced.
+- Acoustic/prosodic production-path work was validated at commit `ded1fc75f7b33fb9fa8e6128be0171c2ec28fa19`, Actions run `47520920117` (success). The recorded matrix includes debug APK, lint, six JVM shards, source audit, emulator instrumentation, installation and launch. This does not prove physical-device speech quality.
+- Current plan also records Moonshine v2 Arabic/English local ASR, Silero VAD and incremental TTS. The remaining major speech gap is input-side partial hypotheses/full duplex; current ASR waits for complete utterances.
+
+### Live-device checks performed in this session
+- Direct Android bridge health returned `bridge_status=ready`, `mcp_server_status=ready`, `tunnel_transport_status=connected`, 21 advertised capabilities, schema self-test PASS, and source revision `313c6a18908b653ef6075d48bfb08ac122aca477`.
+- Direct `friday_inspection_snapshot` call failed with the precise connector error: `Friday v2 model-import snapshot has an invalid shape`. This is now the immediate reproducible blocker; the bridge itself is reachable.
+- Separate legacy Live Inspection relay status returned `connected=false, enrolled=true, revoked=false`. This is a separate transport and does not negate the direct bridge's connected status.
+- GitHub issue #188 remains open. Its historical acceptance note says the phone was once successfully enrolled and a fresh 1.0.631 snapshot was retrieved; later offline observation was explicitly not proof of lost pairing. Do not ask the owner to pair again without new evidence.
+- No phone control, pairing reset, reinstall, data clear, permission change or model install was attempted.
+
+### Verified / not verified
+- VERIFIED: repository research report exists; CI run 47520920117 succeeded for the stated commit; direct bridge transport is ready/connected; manifest schema self-test passes.
+- BLOCKED: direct inspection snapshot rejected because v2 model-import data has an invalid shape.
+- NOT VERIFIED: current phone model/provider readiness, physical acoustic quality, local ASR latency, Egyptian Arabic accuracy, thermal/battery impact, fresh snapshot through the direct inspection surface, and end-to-end ChatGPT relay connectivity.
+
+### Next actions
+1. Trace the v2 model-import snapshot data contract from Android producer through bridge serialization and connector parser; identify the exact field/type mismatch rather than masking validation.
+2. Add producer/parser contract fixtures and malformed-shape regression tests; fix the real source.
+3. Rebuild and run exact-head CI, emulator instrumentation and schema audit.
+4. Retrieve a fresh direct phone snapshot and then inspect model/provider, runtime, microphone, speech and process-exit states.
+5. Continue local partial ASR/full-duplex work and multimodal episodic memory integration in parallel with source-only tasks.
