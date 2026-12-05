@@ -2,6 +2,10 @@ package ai.friday.assistant.model.asm
 
 import android.content.Context
 import ai.friday.assistant.model.ModelBackend
+import ai.friday.assistant.model.ModelBackendCapability
+import ai.friday.assistant.model.ModelBackendCapabilities
+import ai.friday.assistant.model.GenerationEvent
+import ai.friday.assistant.model.StreamingModelBackend
 import ai.friday.assistant.model.ModelBackendConfig
 import ai.friday.assistant.model.ModelHandle
 import ai.friday.assistant.model.storage.OfflineModelLibrary
@@ -15,6 +19,10 @@ import ai.friday.assistant.symbiosis.SymbioticMode
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.flow
 
 /**
  * Friday-owned offline model policy around the llm.asm AArch64 worker.
@@ -28,7 +36,7 @@ import java.util.concurrent.atomic.AtomicLong
 class NanoAwareAarch64AsmBackend(
     context: Context,
     workerExecutable: File
-) : ModelBackend {
+) : StreamingModelBackend {
     private data class ActiveModel(
         val innerHandle: ModelHandle,
         val file: File,
@@ -212,6 +220,98 @@ class NanoAwareAarch64AsmBackend(
         } catch (error: Exception) {
             controller.recordOutcome("model_inference:${model.selectedModelId}", false, elapsedMs(startedAt))
             throw error
+        }
+    }
+
+    override fun capabilities(): ModelBackendCapabilities = worker.capabilities()
+
+    /** Preserve Nano admission while exposing the worker's real token stream. */
+    override fun generateStream(handle: ModelHandle, prompt: String): Flow<GenerationEvent> = flow {
+        unavailable[handle]?.let { reason ->
+            emit(GenerationEvent.TextDelta(0, "I am still here, but my offline model is unavailable: $reason"))
+            emit(GenerationEvent.Completed(1, "model_unavailable"))
+            return@flow
+        }
+        var model = active[handle]
+            ?: throw IllegalStateException("The requested offline AArch64 model handle is not loaded.")
+        val controller = nano
+        if (controller == null) {
+            emit(GenerationEvent.TextDelta(0, "I paused local inference because Nano's phone resource governor is unavailable."))
+            emit(GenerationEvent.Completed(1, "resource_governor_unavailable"))
+            return@flow
+        }
+
+        val gate = controller.admitModel(model.file.length(), model.requestedContext)
+        if (!gate.allowed) {
+            worker.unloadModel(model.innerHandle)
+            active.remove(handle)
+            unavailable[handle] = "Paused to protect your phone. \${gate.reason}"
+            emit(GenerationEvent.TextDelta(0, "I paused local inference to protect your phone. \${gate.reason}"))
+            emit(GenerationEvent.Completed(1, "resource_admission_denied"))
+            return@flow
+        }
+
+        val revisedConfig = withAdmission(model.effectiveConfig, gate)
+        val runtimeBudgetChanged =
+            revisedConfig.params["context_window"] != model.effectiveConfig.params["context_window"] ||
+                revisedConfig.params["threads"] != model.effectiveConfig.params["threads"]
+        if (runtimeBudgetChanged) {
+            worker.unloadModel(model.innerHandle)
+            val reloaded = try {
+                worker.loadModel(revisedConfig)
+            } catch (error: Exception) {
+                active.remove(handle)
+                unavailable[handle] = error.message ?: "Could not reload under the updated Nano budget."
+                emit(GenerationEvent.TextDelta(0, "I paused local inference after Nano changed the safe runtime budget."))
+                emit(GenerationEvent.Completed(1, "resource_budget_reload_failed"))
+                return@flow
+            }
+            model = model.copy(
+                innerHandle = reloaded,
+                requestedContext = gate.contextTokens,
+                effectiveConfig = revisedConfig
+            )
+            active[handle] = model
+        }
+
+        val startedAt = System.nanoTime()
+        var sequence = 0L
+        var producedText = false
+        var successful = false
+        try {
+            worker.generateStream(model.innerHandle, prompt).collect { event ->
+                sequence = maxOf(sequence, event.sequence + 1)
+                when (event) {
+                    is GenerationEvent.TextDelta -> if (event.text.isNotEmpty()) producedText = true
+                    is GenerationEvent.Completed -> successful = producedText && event.finishReason != "cancelled"
+                    is GenerationEvent.Failed -> successful = false
+                    else -> Unit
+                }
+                emit(event)
+            }
+            controller.recordOutcome(
+                "model_inference:\${model.selectedModelId}",
+                successful,
+                elapsedMs(startedAt)
+            )
+        } catch (cancelled: CancellationException) {
+            controller.recordOutcome(
+                "model_inference:\${model.selectedModelId}",
+                false,
+                elapsedMs(startedAt)
+            )
+            throw cancelled
+        } catch (error: Exception) {
+            controller.recordOutcome(
+                "model_inference:\${model.selectedModelId}",
+                false,
+                elapsedMs(startedAt)
+            )
+            emit(GenerationEvent.Failed(
+                sequence,
+                "LOCAL_INFERENCE_FAILED",
+                error.message ?: "The local inference worker failed."
+            ))
         }
     }
 
