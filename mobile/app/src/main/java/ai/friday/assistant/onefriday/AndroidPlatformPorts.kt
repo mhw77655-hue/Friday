@@ -53,7 +53,7 @@ class AndroidPlatformPorts(
 
     // Numeric IDs are deliberately opaque and unique across process restarts.
     // They correlate privacy-bounded lifecycle records without storing message content.
-    private val diagnosticExchangeIds = AtomicLong(System.currentTimeMillis() * 1_000L)
+    private val diagnosticExchangeIds = AtomicLong(java.util.concurrent.ThreadLocalRandom.current().nextLong(1L, Long.MAX_VALUE / 2))
 
     private val modelOperationalStore by lazy {
         ai.friday.assistant.cloud.JsonModelOperationalMemoryStore(
