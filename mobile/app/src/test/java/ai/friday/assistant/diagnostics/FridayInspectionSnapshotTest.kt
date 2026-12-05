@@ -114,10 +114,20 @@ class FridayInspectionSnapshotTest {
             modelImportPhase = "COMPLETE",
             modelImportModelId = "qwen3.5-2b",
             modelImportBytesProcessed = 1200L,
-            modelImportExpectedBytes = 1200L
+            modelImportExpectedBytes = 1200L,
+            inferenceRuntimeState = "SERVICE_READY",
+            inferenceBackendId = "aarch64.asm.nano",
+            inferenceActiveModelCount = 1,
+            inferenceActiveGenerationCount = 2,
+            inferenceCapabilities = setOf("STREAMING", "RUNTIME_DIAGNOSTICS")
         )
         val remote = snapshot.toRemoteJson()
         assertEquals(FridayInspectionSnapshot.REMOTE_SCHEMA, remote.getString("schema"))
+        assertEquals("SERVICE_READY", remote.getString("inference_runtime_state"))
+        assertEquals("aarch64.asm.nano", remote.getString("inference_backend_id"))
+        assertEquals(1, remote.getInt("inference_active_model_count"))
+        assertEquals(2, remote.getInt("inference_active_generation_count"))
+        assertEquals(2, remote.getJSONArray("inference_capabilities").length())
         assertEquals(1, remote.getInt("installed_gguf_count"))
         assertEquals("COMPLETE", remote.getJSONObject("model_import").getString("phase"))
         assertFalse(remote.has("live_capability_inventory"))
