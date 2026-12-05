@@ -60,6 +60,18 @@ class ExperienceRecordTest {
     }
 
     @Test
+    fun `default experience identifiers are printable unique UUIDs`() {
+        val identifiers = List(256) { ExperienceRecord().experienceId }
+
+        assertEquals(identifiers.size, identifiers.toSet().size)
+        assertTrue(identifiers.all {
+            Regex("^exp_[0-9]+_[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$")
+                .matches(it)
+        })
+        assertTrue(identifiers.all { it.none(Char::isISOControl) })
+    }
+
+    @Test
     fun `experience record summary`() = runBlocking {
         val experience = ExperienceRecord(
             experienceId = "test_exp_2",
