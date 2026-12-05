@@ -11,7 +11,6 @@ import java.util.UUID
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.ExecutionException
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
@@ -27,7 +26,6 @@ object LocalTurnJournal {
     private const val MAX_BYTES = 1_048_576L
     private const val MAX_ENTRIES = 1_000
     private const val MAX_ENTRY_CHARS = 20_000
-    private const val FILE_NAME = "turns.jsonl"
 
     private val journalExecutor = ThreadPoolExecutor(
         1,
@@ -125,7 +123,7 @@ internal class DurableTurnJournal(
                         file.length()
                     }
                     completion.complete(JournalAppendResult(eventId, durableBytes))
-                } catch (error: Throwable) {
+                } catch (error: Exception) {
                     Log.e("LocalTurnJournal", "Could not durably append private turn journal entry", error)
                     completion.completeExceptionally(error)
                 }
