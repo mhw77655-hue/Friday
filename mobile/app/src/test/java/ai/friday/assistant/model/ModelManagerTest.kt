@@ -166,6 +166,29 @@ class ModelManagerTest {
     }
 
     @Test
+    fun \`actual bridge send consumes the admitted model through the streaming backend\`() = runBlocking {
+        val backend = StreamingTestBackend()
+        val manager = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = backend,
+            autoSweep = false
+        )
+        manager.request(OrganRole.RESIDENT, task = "real-bridge-send")
+        manager.send("actual production bridge")
+
+        val deadline = System.currentTimeMillis() + 5_000L
+        while (manager.lastReply.value != "streamed:actual production bridge" &&
+            System.currentTimeMillis() < deadline
+        ) {
+            kotlinx.coroutines.delay(10)
+        }
+        assertEquals("streamed:actual production bridge", manager.lastReply.value)
+        assertEquals(1, backend.streamCalls)
+        assertEquals(0, backend.unaryCalls)
+    }
+
+    @Test
     fun `offline unavailable backend preserves typed gap instead of claiming model availability`() = runBlocking {
         val backend = UnavailableModelBackend()
         val m = manager(backend)

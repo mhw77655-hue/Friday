@@ -18,6 +18,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.flow.collect
 
@@ -118,6 +120,8 @@ class ModelManager(
     /** Active backend generations pin their model handle against reclamation. */
     private val activeGenerations = mutableMapOf<ModelTier, Int>()
     private val lifecycleLock = Any()
+    /** The single worker session is serialized in the same order as conversation sends. */
+    private val sendMutex = Mutex()
 
     // Available provider profiles for the Model Manager UI
     private val _availableProviders = MutableStateFlow<List<ModelProvider>>(
@@ -839,7 +843,9 @@ class ModelManager(
         val pinned = turnServeHandle.getAndSet(null)?.let(::pinBookedHandle)
         scope.launch {
             try {
-                attemptSend(message, attempt = 0, pinnedHandle = pinned)
+                sendMutex.withLock {
+                    attemptSend(message, attempt = 0, pinnedHandle = pinned)
+                }
             } finally {
                 pinned?.let { unpin(it.tier) }
             }
@@ -918,6 +924,8 @@ class ModelManager(
                     _lastReply.value = MODEL_SERVER_UNREACHABLE_REPLY
                 }
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             if (attempt < maxRetries) {
                 delay(RETRY_DELAYS_MS.getOrElse(attempt) { RETRY_DELAYS_MS.last() })
