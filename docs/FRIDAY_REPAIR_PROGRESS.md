@@ -161,7 +161,7 @@ Re-opened the current main source after the 1.0.601 release and traced the Andro
 - BodyCoordinator's typed text and final STT transcript converge on the same serialized input queue and ordinary cognition route. Phone-action interception is upstream of the same normal response path. The previously fixed STT/WAV defects remain merged in PR #183.
 
 **What this does and does not establish**
-- It establishes a concrete reason Friday 1.0.510 may feel unintelligent even if the UI and transport are alive: the original APK manifest advertised no installed model and no configured cloud reasoning, and the current architecture still requires successful private model bootstrap for broad offline reasoning.
+- The historical 1.0.510 APK manifest establishes a concrete reason that original build could feel unintelligent even if its UI and transport were alive: the original APK manifest advertised no installed model and no configured cloud reasoning, and the current architecture still requires successful private model bootstrap for broad offline reasoning.
 - It does NOT prove the actual handset lacks a downloaded model today, that the bootstrap worker failed, or that this is the only reason the owner describes the app as dead. Only the device report can establish private storage, worker state, model load, permissions, process exits and actual turn failures.
 - No speculative cloud provider, fake model-ready state, or automatic credential collection was added. A cloud path must be a real provider with explicit user-controlled configuration and secure credentials; the local model path must be verified by digest, integrity, admission and live inference.
 
