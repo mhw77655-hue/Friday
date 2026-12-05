@@ -12,6 +12,7 @@ import ai.friday.assistant.voice.HotwordAvailabilityProbe
 import ai.friday.assistant.voice.FridaySpeechRecognizer
 import ai.friday.assistant.voice.PlatformHotwordSupportPort
 import ai.friday.assistant.voice.HybridVoiceSpeechRecognizerPort
+import ai.friday.assistant.voice.PlatformSpeechRecognizerPort
 import ai.friday.assistant.latency.LatencyLayer
 import ai.friday.assistant.companioncore.engine.FridayRuntimeIntegration
 import ai.friday.assistant.model.ModelManager

@@ -165,7 +165,7 @@ class VoiceOrganismHost(
         val response = runCatching { svc.recognizeWav(localeTag, wavPath) }.getOrNull() ?: return@withContext null
         val json = runCatching { org.json.JSONObject(response) }.getOrNull() ?: return@withContext null
         if (!json.optBoolean("success", false)) {
-            Log.w(TAG, "Local ASR failed: \${json.optString("error", "unknown error")}")
+            Log.w(TAG, "Local ASR failed: ${json.optString("error", "unknown error")}")
             return@withContext null
         }
         json.optString("text").trim().takeIf { it.isNotBlank() }
