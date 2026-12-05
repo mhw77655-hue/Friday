@@ -68,7 +68,7 @@ class ForgetPropagationTest {
         // contain a short secret such as "4471", creating a flaky false positive.
         val record = org.json.JSONObject(f.readLines().single())
         assertEquals("M1", record.getString("sourceId"))
-        assertEquals(64, record.getString("contentHash").length())
+        assertEquals(64, record.getString("contentHash").length)
         val hashes = record.getJSONArray("tokenHashes")
         assertTrue(hashes.length() > 0)
         for (index in 0 until hashes.length()) {
