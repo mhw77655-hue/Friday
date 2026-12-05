@@ -71,7 +71,13 @@ class PlatformSpeechRecognizerPort(
             return
         }
         val sr = try {
-            android.speech.SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                android.speech.SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+            } else {
+                throw IllegalStateException(
+                    "On-device speech recognition requires Android 12 or later."
+                )
+            }
         } catch (failure: Throwable) {
             onFailure(
                 ai.friday.assistant.failure.FailureReport(

@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -213,6 +214,9 @@ class ModelManagerTest {
         withTimeout(3_000) { backend.started.await() }
         manager.cancelCurrentGeneration()
         withTimeout(3_000) { backend.cancelled.await() }
+        // The backend's finally block completes before the cancellation
+        // exception reaches ModelManager.attemptSend and updates the status.
+        withTimeout(3_000) { manager.status.first { it == "cancelled" } }
 
         assertEquals(1, backend.streamCalls)
         assertEquals("", manager.lastReply.value)

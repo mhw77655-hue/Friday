@@ -3315,3 +3315,39 @@ Do not invent parallel-agent execution or count issue edits as code. Integrate o
 - When no valid operation can be formed from Friday's registered capability catalogue, the turn now falls back to the local conversation model with an explicit instruction to answer naturally and never claim the action was executed.
 - If the local model is unavailable, Friday returns an honest no-capability/no-execution response. A resource-constrained turn never wakes the planner model.
 - Added regression coverage for this fallback boundary.
+
+
+### 40.5 CI synchronization correction
+- The first exact-head validation caught a race in `ModelManagerTest`: the fake backend completed its cancellation deferred in the Flow `finally` block before the cancellation exception propagated to `attemptSend` and set the public status to `cancelled`.
+- The test now waits for the observable terminal status after backend cancellation, rather than asserting it in the same scheduling instant. Production cancellation semantics are unchanged; the regression test is now deterministic.
+
+---
+
+## 41. Local speech-recognition direction — 2026-12-05
+
+### 41.1 Why platform-only STT is insufficient
+- The Android platform recognizer is now fail-closed to on-device recognition, but its service may not exist on every device. Friday should not make voice input depend on an OEM-installed speech service.
+- The existing Sherpa-ONNX 1.13.2 Android AAR exposes the Moonshine v2 `OfflineRecognizer` configuration, including the merged decoder field. This fits the already-isolated `:voice` process and its existing `VoiceModelManager`; no new language-model runtime is required.
+
+### 41.2 Verified candidate model assets
+- Moonshine v2 Arabic model: 119,143,068-byte archive; 135 MB extracted; SHA-256 `4d3f16fe354d8536d3323d3eaf4c12fafb1976b5dc0a12862ab25934da94285b`.
+- Moonshine v2 English model: 111,266,225-byte archive; 135 MB extracted; SHA-256 `43232c1d13013d37317163baec3135bd771a186a4356f28c889bab453bb0e891`.
+- Official documentation demonstrates Android microphone recognition with VAD and describes the inference as local/offline. The Arabic and English models are language-specific; this does not yet establish code-switching accuracy or Egyptian-dialect quality.
+- Acquisition may download the model pack while connected; recognition itself must run locally after the pack is present. No remote transcription fallback will be introduced.
+
+### 41.3 Next implementation
+- Add the two model entries to the existing voice model manifest with archive digest verification and conservative resource admission.
+- Implement Moonshine recognition inside the existing `:voice` process and extend the current Binder contract with a file-path-based recognition call, keeping audio bytes out of Binder.
+- Add an app-side microphone/VAD capture port and compose it with the platform on-device recognizer as a local-only fallback.
+- Verify language routing, cancellation, interruption, memory/thermal impact and offline recognition on the physical phone before claiming speech input complete.
+
+
+### 40.6 Regression-test expectation correction
+- The first command test used "Build the new feature", which the current local intent inference classifies as DIRECT_REPLY rather than COMMAND. The regression test now uses the established "Friday turn on the lights" command fixture.
+- The no-capability fallback's actual user-facing wording is "I have not performed the action"; the assertion now checks that exact safety boundary.
+- The low-risk registered-capability execution test passed in JVM shard 2 before these two expectation corrections. The same shard also exposed the independent ModelManager cancellation-status race documented above.
+
+
+### 39.5 Android API-level lint correction
+- The debug APK compiled, but lint correctly flagged the API-31 on-device recognizer factory because the app minimum SDK is 26.
+- Added an explicit SDK-level guard at the call site. The earlier availability check remains; this additional branch makes the platform boundary statically visible to lint. No general/network recognizer fallback was restored.

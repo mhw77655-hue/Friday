@@ -220,7 +220,7 @@ class CognitiveEngineTest {
 
     @Test
     fun `command without a planner and without a model returns an honest blocked result`() = runBlocking {
-        val result = engine.process("Build the new feature")
+        val result = engine.process("Friday turn on the lights")
 
         assertEquals(CognitiveEngine.TurnDecision.PLAN, result.decision)
         assertEquals(IntentState.COMMAND, result.cognitiveResult.intentResult.finalIntent)
@@ -250,7 +250,7 @@ class CognitiveEngineTest {
         val result = conflictingEngine.process("Friday turn on the lights")
 
         assertEquals(CognitiveEngine.TurnDecision.PLAN, result.decision)
-        assertTrue(result.responseText.orEmpty().contains("I have not executed it"))
+        assertTrue(result.responseText.orEmpty().contains("I have not performed the action"))
     }
 
     @Test
