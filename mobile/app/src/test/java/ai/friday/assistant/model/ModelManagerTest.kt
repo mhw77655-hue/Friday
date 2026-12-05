@@ -92,6 +92,57 @@ class ModelManagerTest {
     }
 
     @Test
+    fun \`production conversation consumes the selected model through its real stream\`() = runBlocking {
+        val backend = StreamingTestBackend()
+        val manager = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = backend,
+            autoSweep = false
+        )
+        val handle = manager.request(OrganRole.RESIDENT, task = "conversation-stream")
+        val reply = manager.sendWithContextAsync("Hello Friday", emptyList(), handle)
+
+        assertEquals("streamed:Hello Friday", reply)
+        assertEquals(1, backend.streamCalls)
+        assertEquals(0, backend.unaryCalls)
+    }
+
+    private class StreamingTestBackend : StreamingModelBackend {
+        var streamCalls = 0
+        var unaryCalls = 0
+        private var handle: ModelHandle? = null
+
+        override suspend fun loadModel(config: ModelBackendConfig): ModelHandle =
+            ModelHandle(1L, config.modelId).also { handle = it }
+
+        override suspend fun generate(handle: ModelHandle, prompt: String): String {
+            unaryCalls++
+            error("The production conversation should use the native stream.")
+        }
+
+        override fun generateStream(handle: ModelHandle, prompt: String): kotlinx.coroutines.flow.Flow<GenerationEvent> =
+            kotlinx.coroutines.flow.flow {
+                streamCalls++
+                emit(GenerationEvent.TextDelta(0, "streamed:"))
+                emit(GenerationEvent.TextDelta(1, prompt))
+                emit(GenerationEvent.Completed(2, "eos"))
+            }
+
+        override fun capabilities(): ModelBackendCapabilities = ModelBackendCapabilities(
+            supported = setOf(ModelBackendCapability.STREAMING, ModelBackendCapability.NATIVE_CANCELLATION)
+        )
+
+        override suspend fun unloadModel(handle: ModelHandle) {
+            if (this.handle == handle) this.handle = null
+        }
+
+        override fun isLoaded(handle: ModelHandle): Boolean = this.handle == handle
+
+        override fun isAvailable(handle: ModelHandle): Boolean = this.handle == handle
+    }
+
+    @Test
     fun `offline unavailable backend preserves typed gap instead of claiming model availability`() = runBlocking {
         val backend = UnavailableModelBackend()
         val m = manager(backend)

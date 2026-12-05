@@ -457,13 +457,6 @@ class CognitiveEngine(
         // generation channel (sendBlock -> ModelManager.send) consumes it
         // synchronously for this turn; teardown below clears any unconsumed
         // booking so it can never leak into a later turn.
-        if (modelManager != null && admissionOutcome?.servedHandle != null) {
-            // Book whichever real local tier the admission policy selected:
-            // resident, reasoning, or a verified degradation/fallback. The
-            // manager independently rejects unavailable typed-gap handles.
-            modelManager.noteTurnServe(admissionOutcome.servedHandle)
-        }
-
         // CONTINUITY-GATE-ENFORCED-SEAM: build the single per-turn snapshot that
         // every generation-payload contribution flows through (AC1/AC3). The
         // dialect signal, the ephemeral mental-state hypothesis, the
@@ -576,7 +569,7 @@ class CognitiveEngine(
                 } else if (modelCall != null) {
                     modelCall(fullContextMessage)
                 } else if (modelManager != null) {
-                    modelManager.sendWithContext(fullContextMessage, memoryItems)
+                    modelManager.sendWithContextAsync(fullContextMessage, memoryItems, admissionOutcome?.servedHandle)
                 } else {
                     null
                 }
@@ -586,13 +579,6 @@ class CognitiveEngine(
             TurnDecision.NEEDS_CLARIFICATION -> null
         }
         val generateMs = (System.nanoTime() - generateStartNs) / 1_000_000L
-
-        // REASONING-TIER-MODEL-GROUND-TRUTH-AND-WIRE turn teardown: the booked
-        // reasoning handle was consumed by send() above when the generation went
-        // through the bridge; clear it here so a non-send generation path
-        // (sendBlock stub / modelCall / sendWithContext) never leaks the booking
-        // into a later turn's send().
-        modelManager?.clearTurnServe()
 
         // Stage 04: complete the request()/release() lifecycle in the live
         // conversation path. A high-doubt turn that woke the on-demand

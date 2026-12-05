@@ -7,6 +7,7 @@ import ai.friday.assistant.env.ModelSource
 import ai.friday.assistant.model.adapters.HeuristicAdapter
 import ai.friday.assistant.model.config.ProviderConfig
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.flow.collect
 
 /**
  * Production model admission must use live Android resource telemetry. The
@@ -907,6 +909,71 @@ class ModelManager(
         maxTokens: Int = 120,
         timeoutMs: Long = 5_000L
     ): String? = _activeProvider.value.requestChat(messages, maxTokens, timeoutMs)
+
+    /**
+     * Suspending production conversation path. It consumes the exact model
+     * handle selected for this turn and prefers the backend's real token stream.
+     * Legacy/non-streaming backends retain their unary compatibility path.
+     */
+    suspend fun sendWithContextAsync(
+        message: String,
+        memoryItems: List<ai.friday.assistant.body.MemoryItem>,
+        servingHandle: ModelHandle? = null
+    ): String {
+        val contextText = if (memoryItems.isNotEmpty()) {
+            "\n\n[Context from memory]:\n" + memoryItems.map { "- \${it.content}" }.joinToString("\n")
+        } else {
+            ""
+        }
+        val fullMessage = message + contextText
+        val pinned = servingHandle?.let(::pinBookedHandle)
+            ?: return sendWithContext(message, memoryItems)
+
+        return try {
+            if (!modelBackend.isAvailable(pinned.handle)) {
+                MODEL_SERVER_UNREACHABLE_REPLY
+            } else {
+                val content = if (modelBackend is StreamingModelBackend) {
+                    val generated = StringBuilder()
+                    var expectedSequence = 0L
+                    var completed = false
+                    modelBackend.generateStream(pinned.handle, fullMessage).collect { event ->
+                        require(event.sequence == expectedSequence) {
+                            "Inference stream sequence gap: expected $expectedSequence, received \${event.sequence}."
+                        }
+                        expectedSequence++
+                        when (event) {
+                            is GenerationEvent.TextDelta -> generated.append(event.text)
+                            is GenerationEvent.ReasoningDelta -> Unit
+                            is GenerationEvent.ToolCall -> throw IllegalStateException(
+                                "Conversation stream returned an unhandled tool call."
+                            )
+                            is GenerationEvent.Completed -> {
+                                if (event.finishReason == "cancelled") {
+                                    throw CancellationException("Local inference was cancelled.")
+                                }
+                                completed = true
+                            }
+                            is GenerationEvent.Failed -> throw IllegalStateException(
+                                "\${event.code}: \${event.message}"
+                            )
+                        }
+                    }
+                    if (!completed) throw IllegalStateException("Inference stream ended without a terminal completion event.")
+                    generated.toString()
+                } else {
+                    modelBackend.generate(pinned.handle, fullMessage)
+                }
+                content.takeIf { it.isNotBlank() } ?: MODEL_SERVER_UNREACHABLE_REPLY
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            MODEL_SERVER_UNREACHABLE_REPLY
+        } finally {
+            unpin(pinned.tier)
+        }
+    }
 
     /**
      * Synchronous generation with memory context for the BodyCoordinator.
