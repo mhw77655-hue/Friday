@@ -22,6 +22,8 @@ import java.io.FileOutputStream
 import java.security.MessageDigest
 import java.util.UUID
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.LinkOption
 import kotlin.coroutines.resume
 
 data class ImportedGguf(
@@ -75,7 +77,13 @@ class UniversalGgufImporter(context: Context) {
                         )
                     )
                 }
-            }.filter { File(directory, it.fileName).isFile }
+            }.filter { model ->
+                ImportedModelVaultPathPolicy.resolve(
+                    vaultRoot = directory,
+                    candidate = File(directory, model.fileName),
+                    expectedFileName = model.fileName
+                ) != null
+            }
         }.getOrDefault(emptyList())
     }
 
@@ -119,9 +127,14 @@ class UniversalGgufImporter(context: Context) {
 
     suspend fun verifyRegistered(importedId: String, file: File): ImportedGguf? = withContext(Dispatchers.IO) {
         val record = installed().firstOrNull { it.id == importedId } ?: return@withContext null
-        if (!file.isFile || !file.canRead() || file.name != record.fileName || file.length() != record.bytes) return@withContext null
+        val verifiedFile = ImportedModelVaultPathPolicy.resolve(
+            vaultRoot = directory,
+            candidate = file,
+            expectedFileName = record.fileName
+        ) ?: return@withContext null
+        if (!verifiedFile.canRead() || verifiedFile.length() != record.bytes) return@withContext null
         val digest = MessageDigest.getInstance("SHA-256")
-        file.inputStream().buffered().use { input ->
+        Files.newInputStream(verifiedFile.toPath(), LinkOption.NOFOLLOW_LINKS).buffered().use { input ->
             val buffer = ByteArray(1024 * 1024)
             while (true) {
                 currentCoroutineContext().ensureActive()

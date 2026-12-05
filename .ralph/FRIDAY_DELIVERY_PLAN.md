@@ -3226,3 +3226,29 @@ Do not invent parallel-agent execution or count issue edits as code. Integrate o
 - Offline neural human-runtime backend: not implemented/verified; blocking.
 - Physical phone live inspection: disconnected; no current-build device acceptance claim.
 - Canonical and Android-packaged delivery-plan copies are byte-identical and must remain synchronized.
+
+
+---
+
+## 37. Offline model activation hardening — 2026-12-05
+
+### 37.1 Corrected production-path audit
+- The current production TurnPathAssembly receives ProcessIsolatedModelBackend from FridayEngine; InferenceService owns NanoAwareAarch64AsmBackend and the packaged llm.asm worker.
+- ModelScreen already exposes universal local GGUF import and a "Load for reasoning" action. ModelManager.loadImportedModel validates the private-vault boundary, loads through the isolated backend, and persists a selection only after backend availability is confirmed.
+- CognitiveEngine's real turn path wakes the resident or reasoning tier, checks tier availability, and books the exact served handle with noteTurnServe before the conversation send consumes it. An imported selection is for the reasoning tier; it does not magically replace the resident path.
+- Therefore the previous broad claim that no local model route or importer existed was inaccurate. The remaining acceptance gap is real compatible model execution, ordinary-turn use, offline/restart continuity and physical-device proof.
+- The pinned worker's current declared GGUF support is qwen3/qwen35 plus its explicitly listed tensor types. Universal import means structurally valid files can be stored; it does not mean every architecture/quantization can execute.
+
+### 37.2 Implementation in this checkpoint
+- Added a shared private-vault path policy that rejects traversal names, symbolic links, non-regular files and same-named files outside Friday's private model directory.
+- Applied the path policy both when listing registered imports and immediately before digest verification.
+- Added a metadata-based runtime preflight using the same architecture/tensor support declaration as the installed AArch64 worker. Unsupported imports remain stored but cannot be presented as loadable.
+- The ModelScreen now verifies the registered file's SHA-256 before activation, then checks runtime compatibility before invoking ModelManager.loadImportedModel.
+- Added unit coverage for vault path confinement and the metadata preflight. Exact-head CI is required before calling these changes verified.
+
+### 37.3 Remaining first-version acceptance
+1. On the enrolled physical phone, import a known compatible Qwen3/Qwen35 GGUF and confirm the private-vault digest.
+2. Load it through the isolated worker, observe READY and a successful first-token stream, and confirm CognitiveEngine books that exact handle for a real owner conversation.
+3. Disable networking; repeat conversation, interrupt generation, restart Friday and repeat without changing the selected identity/model.
+4. Record first-token latency, decode tokens/second, peak memory, thermal state, battery and failure/recovery behaviour. Do not infer these values from emulator CI.
+5. Continue independent work on voice, perception, experience-driven development, Builder, recovery and signed release while the model/device gate is being closed.

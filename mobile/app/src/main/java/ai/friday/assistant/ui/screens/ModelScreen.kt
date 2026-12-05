@@ -548,23 +548,41 @@ private fun OfflineModelLibrary(modelManager: ModelManager) {
                 Text(it, color = FridayColors.CoreWarning, style = FridayType.Technical)
             }
             importedModels.forEach { model ->
+                val runtimeRejection = ai.friday.assistant.model.storage.Aarch64GgufRuntimeCapabilities
+                    .rejectionReason(model.architecture, model.quantizationTypes.toSet())
                 Text(
                     "${model.displayName} · ${model.architecture} · ${model.bytes / (1024L * 1024L)} MB",
                     style = FridayType.Technical.copy(fontSize = 11.sp, color = FridayColors.CoreSuccess)
                 )
                 Text(
-                    "${model.tensorCount} tensors · SHA-256 ${model.sha256.take(12)}… · native runtime compatibility is checked during load",
+                    "${model.tensorCount} tensors · SHA-256 ${model.sha256.take(12)}…",
                     style = FridayType.Technical.copy(fontSize = 10.sp, color = FridayColors.TextSecondary)
                 )
+                runtimeRejection?.let { reason ->
+                    Text(
+                        "Stored but not executable by this installed worker: $reason",
+                        color = FridayColors.CoreWarning,
+                        style = FridayType.Technical.copy(fontSize = 10.sp)
+                    )
+                }
                 Button(
-                    enabled = importedLoadMessages[model.id] != "LOADING",
+                    enabled = importedLoadMessages[model.id] != "LOADING" &&
+                        importedLoadMessages[model.id] != "VERIFYING PRIVATE MODEL" &&
+                        runtimeRejection == null,
                     onClick = {
-                        importedLoadMessages = importedLoadMessages + (model.id to "LOADING")
+                        importedLoadMessages = importedLoadMessages + (model.id to "VERIFYING PRIVATE MODEL")
                         scope.launch {
                             val result = runCatching {
+                                val modelFile = File(context.filesDir, "models/imported/${model.fileName}")
+                                val registered = universalImporter.verifyRegistered(model.id, modelFile)
+                                    ?: error("The model no longer matches its registered private-vault record. Re-import it before activation.")
+                                val rejection = ai.friday.assistant.model.storage.Aarch64GgufRuntimeCapabilities
+                                    .rejectionReason(registered.architecture, registered.quantizationTypes.toSet())
+                                if (rejection != null) error(rejection)
+                                importedLoadMessages = importedLoadMessages + (model.id to "LOADING VERIFIED MODEL")
                                 modelManager.loadImportedModel(
                                     importedId = model.id,
-                                    privateModelPath = File(context.filesDir, "models/imported/${model.fileName}").absolutePath
+                                    privateModelPath = modelFile.absolutePath
                                 )
                             }
                             importedLoadMessages = importedLoadMessages + (
@@ -575,7 +593,11 @@ private fun OfflineModelLibrary(modelManager: ModelManager) {
                             )
                         }
                     }
-                ) { Text(if (importedLoadMessages[model.id] == "LOADING") "Loading…" else "Load for reasoning") }
+                ) { Text(when (importedLoadMessages[model.id]) {
+                    "VERIFYING PRIVATE MODEL" -> "Verifying…"
+                    "LOADING VERIFIED MODEL" -> "Loading…"
+                    else -> "Load for reasoning"
+                }) }
                 importedLoadMessages[model.id]?.let { message ->
                     Text(message, style = FridayType.Technical.copy(fontSize = 10.sp, color = if (message.startsWith("LOAD FAILED")) FridayColors.CoreWarning else FridayColors.TextSecondary))
                 }

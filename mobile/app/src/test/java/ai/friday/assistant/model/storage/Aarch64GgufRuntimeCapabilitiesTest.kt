@@ -53,6 +53,18 @@ class Aarch64GgufRuntimeCapabilitiesTest {
         )
     }
 
+    @Test
+    fun preflightFromVerifiedVaultMetadataMatchesFullInspectionRules() {
+        assertNull(Aarch64GgufRuntimeCapabilities.rejectionReason("qwen35", setOf(8L, 12L)))
+        val reason = Aarch64GgufRuntimeCapabilities.rejectionReason("llama", setOf(8L))
+        assertEquals(
+            "The packaged AArch64 runtime does not execute GGUF architecture 'llama'. " +
+                "Its declared architecture support is: qwen3, qwen35. " +
+                "The imported file remains stored; no model substitution was attempted.",
+            reason
+        )
+    }
+
     private fun inspection(architecture: String) = GgufInspection(
         version = 3,
         architecture = architecture,

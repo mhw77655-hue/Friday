@@ -26,14 +26,18 @@ object Aarch64GgufRuntimeCapabilities {
         30L to "BF16"
     )
 
-    fun rejectionReason(inspection: GgufInspection): String? {
-        if (inspection.architecture !in architectures) {
-            return "The packaged AArch64 runtime does not execute GGUF architecture '${inspection.architecture}'. " +
+    fun rejectionReason(inspection: GgufInspection): String? =
+        rejectionReason(inspection.architecture, inspection.tensorTypes)
+
+    /** Fast preflight from the verified metadata already held by the vault registry. */
+    fun rejectionReason(architecture: String, tensorTypes: Set<Long>): String? {
+        if (architecture !in architectures) {
+            return "The packaged AArch64 runtime does not execute GGUF architecture '$architecture'. " +
                 "Its declared architecture support is: ${architectures.sorted().joinToString(", ")}. " +
                 "The imported file remains stored; no model substitution was attempted."
         }
 
-        val unsupported = inspection.tensorTypes - supportedTensorTypes.keys
+        val unsupported = tensorTypes - supportedTensorTypes.keys
         if (unsupported.isNotEmpty()) {
             val labels = unsupported.sorted().joinToString(", ") { type ->
                 GGML_TYPE_NAMES[type] ?: "unknown GGML type $type"
