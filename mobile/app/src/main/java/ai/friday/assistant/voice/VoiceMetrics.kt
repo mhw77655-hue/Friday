@@ -1,14 +1,13 @@
 package ai.friday.assistant.voice
 
-import java.util.concurrent.CopyOnWriteArrayList
+import java.util.ArrayDeque
 
 /**
  * R2 — lightweight benchmark hooks for the voice organism.
  *
- * Deliberately record-based (not a framework): each event appends one
- * [Metric], and a consumer can dump [snapshot] to the milestone report or a
- * future dashboard. The same hooks are what a future Termux/remote environment
- * will report through — the contract is the record, not the process.
+ * Metrics are a bounded rolling diagnostic window. Keeping this buffer bounded
+ * is important on long-lived mobile processes: CopyOnWriteArrayList made every
+ * append O(n) while retaining every metric forever.
  */
 object VoiceMetrics {
 
@@ -24,11 +23,18 @@ object VoiceMetrics {
         val timestampMs: Long = System.currentTimeMillis()
     )
 
-    private val records = CopyOnWriteArrayList<Metric>()
+    private const val MAX_RECORDS = 512
+    private val records = ArrayDeque<Metric>()
+
+    @Synchronized
+    private fun append(metric: Metric) {
+        records.addLast(metric)
+        while (records.size > MAX_RECORDS) records.removeFirst()
+    }
 
     /** [wallClockMs] is end-to-end synthesis time; [audioMs] the produced audio length. */
     fun recordSynthesis(provider: String, language: String, wallClockMs: Long, audioMs: Long, sampleRate: Int = 0) {
-        records.add(
+        append(
             Metric(
                 kind = Kind.SYNTHESIS,
                 provider = provider,
@@ -40,26 +46,28 @@ object VoiceMetrics {
     }
 
     fun recordModelLoad(model: String, durationMs: Long, ok: Boolean) {
-        records.add(Metric(Kind.MODEL_LOAD, model = model, durationMs = durationMs, note = if (ok) "loaded" else "failed"))
+        append(Metric(Kind.MODEL_LOAD, model = model, durationMs = durationMs, note = if (ok) "loaded" else "failed"))
     }
 
     fun recordCancel(durationMs: Long) {
-        records.add(Metric(Kind.CANCEL, durationMs = durationMs))
+        append(Metric(Kind.CANCEL, durationMs = durationMs))
     }
 
     fun recordRecovery(durationMs: Long, note: String) {
-        records.add(Metric(Kind.RECOVERY, durationMs = durationMs, note = note))
+        append(Metric(Kind.RECOVERY, durationMs = durationMs, note = note))
     }
 
     fun recordError(provider: String?, error: String) {
-        records.add(Metric(Kind.ERROR, provider = provider, durationMs = 0, note = error))
+        append(Metric(Kind.ERROR, provider = provider, durationMs = 0, note = error))
     }
 
+    @Synchronized
     fun snapshot(): List<Metric> = records.toList()
 
     /** Rolling RTF (synthesis wall-clock / audio duration) over the last [n] synthesis metrics. */
     fun rollingRtf(n: Int = 10): Double? {
-        val synths = records.filter { it.kind == Kind.SYNTHESIS }.takeLast(n)
+        if (n <= 0) return null
+        val synths = snapshot().filter { it.kind == Kind.SYNTHESIS }.takeLast(n)
         if (synths.isEmpty()) return null
         val values = synths.mapNotNull { m ->
             val audioMs = m.note?.substringAfter("audioMs=")?.substringBefore(",")?.toLongOrNull()
@@ -68,5 +76,8 @@ object VoiceMetrics {
         return values.takeIf { it.isNotEmpty() }?.average()
     }
 
+    @Synchronized
     fun clear() = records.clear()
+
+    internal const val RETENTION_CAPACITY_FOR_TESTS = MAX_RECORDS
 }
