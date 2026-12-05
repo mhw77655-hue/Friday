@@ -1,6 +1,7 @@
 package ai.friday.assistant.onefriday
 
 import android.content.Context
+import android.util.Log
 import ai.friday.assistant.LocalTurnJournal
 import ai.friday.assistant.cloud.AnthropicApiKeyStore
 import ai.friday.assistant.cloud.AnthropicMessagesProvider
@@ -18,6 +19,7 @@ import ai.friday.assistant.symbiosis.NanoSymbioticController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.util.Calendar
+import java.util.concurrent.TimeUnit
 
 /**
  * ONE-2-COMPOSITION: the phone's adapter.
@@ -218,7 +220,19 @@ class AndroidPlatformPorts(
      *  attached, platform TTS otherwise. */
     override fun speakFullReply(text: String) = LatencyLayer.speakReplyText(text)
 
-    override fun logTurn(fromFriday: Boolean, text: String) = LocalTurnJournal.logTurn(fromFriday, text)
+    override fun logTurn(fromFriday: Boolean, text: String) {
+        try {
+            // Turn work is dispatched to LatencyLayer's background executor.
+            // Do not let the turn advance as if persistence succeeded until the
+            // private journal has acknowledged its fsynced append.
+            LocalTurnJournal.logTurnDurably(fromFriday, text).get(2, TimeUnit.SECONDS)
+        } catch (interrupted: InterruptedException) {
+            Thread.currentThread().interrupt()
+            Log.e("FridayTurnJournal", "Interrupted while awaiting durable turn record", interrupted)
+        } catch (error: Exception) {
+            Log.e("FridayTurnJournal", "Turn record was not durably acknowledged", error)
+        }
+    }
 
     override fun warmModel() {
         WarmupEngine.start()
