@@ -46,7 +46,7 @@ object Edge0AssetCatalogAdapter {
             "Edge0 asset root must be a real directory."
         }
 
-        val modelBytes = readRegularFile(root, "model.json")
+        val modelBytes = readRegularFile(root, "model.json", MAX_MODEL_JSON_BYTES)
         val model = JSONObject(decodeUtf8(modelBytes))
         require(model.keys().asSequence().toSet() == setOf("format_version", "architecture")) {
             "Edge0 model.json contains unsupported or missing fields."
@@ -58,7 +58,7 @@ object Edge0AssetCatalogAdapter {
             "Only the registered $ARCHITECTURE asset architecture is supported."
         }
 
-        val catalogBytes = readRegularFile(root, "assets.tsv")
+        val catalogBytes = readRegularFile(root, "assets.tsv", MAX_ASSET_CATALOG_BYTES)
         val catalogText = decodeUtf8(catalogBytes)
         val lines = catalogText.split('\n')
         require(lines.firstOrNull() == "role\tbytes\tsha256\tfilename") {
@@ -113,13 +113,16 @@ object Edge0AssetCatalogAdapter {
         )
     }
 
-    private fun readRegularFile(root: File, name: String): ByteArray {
+    private fun readRegularFile(root: File, name: String, maximumBytes: Long): ByteArray {
         val file = File(root, name)
         require(Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS) &&
             !Files.isSymbolicLink(file.toPath())) {
             "Edge0 asset is missing or is not a regular file: $name."
         }
-        return Files.newInputStream(file.toPath(), LinkOption.NOFOLLOW_LINKS).use { it.readBytes() }
+        require(file.length() <= maximumBytes) { "Edge0 metadata file exceeds its size limit: $name." }
+        val bytes = Files.newInputStream(file.toPath(), LinkOption.NOFOLLOW_LINKS).use { it.readBytes() }
+        require(bytes.size.toLong() <= maximumBytes) { "Edge0 metadata file grew beyond its size limit: $name." }
+        return bytes
     }
 
     private fun decodeUtf8(bytes: ByteArray): String =
@@ -128,6 +131,9 @@ object Edge0AssetCatalogAdapter {
             .onUnmappableCharacter(CodingErrorAction.REPORT)
             .decode(java.nio.ByteBuffer.wrap(bytes))
             .toString()
+
+    private const val MAX_MODEL_JSON_BYTES = 16L * 1024L
+    private const val MAX_ASSET_CATALOG_BYTES = 64L * 1024L
 
     private fun sha256(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
