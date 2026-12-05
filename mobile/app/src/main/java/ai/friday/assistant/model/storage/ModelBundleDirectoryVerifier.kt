@@ -58,7 +58,7 @@ object ModelBundleDirectoryVerifier {
                         require(regularFiles.none { Files.isSameFile(it, path) }) {
                             "Bundle contains multiple paths to the same underlying file (hard link): $relative"
                         }
-                        regularFiles += path
+                        regularFiles.add(path)
                         BundleArchiveEntryType.REGULAR_FILE
                     }
                     Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS) ->
