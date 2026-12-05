@@ -3,11 +3,12 @@ package ai.friday.assistant
 import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.ArrayBlockingQueue
-import java.util.concurrent.ExecutionException
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -31,6 +32,7 @@ class LocalTurnJournalTest {
             assertTrue(content.contains("\"speaker\":\"user\""))
             assertTrue(content.contains("\"speaker\":\"friday\""))
             assertTrue(content.contains("hello\\nFriday"))
+            assertTrue(content.contains("Hello back"))
         } finally {
             executor.shutdownNow()
             directory.deleteRecursively()
@@ -60,14 +62,14 @@ class LocalTurnJournalTest {
             } catch (expected: ExecutionException) {
                 assertTrue(expected.cause is JournalQueueFullException)
             }
-            } finally {
+            assertFalse(File(directory, "turns.jsonl").exists())
+        } finally {
             releaseWorker.countDown()
             executor.shutdown()
             assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS))
             directory.deleteRecursively()
         }
         assertTrue("Previously accepted queued work must not be discarded", queuedWorkRan.get())
-        assertFalse(File(directory, "turns.jsonl").exists())
     }
 
     @Test
