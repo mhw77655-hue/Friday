@@ -71,7 +71,7 @@ object LocalTurnJournal {
 }
 
 /** Result returned only after the append has been synced to storage. */
-internal data class JournalAppendResult(
+data class JournalAppendResult(
     val eventId: String,
     val durableBytes: Long
 )
