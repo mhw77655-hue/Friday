@@ -3282,3 +3282,24 @@ Do not invent parallel-agent execution or count issue edits as code. Integrate o
 - Corrected the declared count from 3 to 4 and clarified that all four reads measure elapsed runtime, not cognitive wall-clock timestamps.
 - This keeps the allowlist exact rather than weakening or skipping the regression test.
 - The correction is now on main; exact-head CI is required to confirm the complete test matrix.
+
+
+---
+
+## 39. Offline TTS fallback hardening — 2026-12-05
+
+### 39.1 Source finding
+- Friday's voice habitat correctly prefers native offline Sherpa/Piper/Kokoro providers, but its last-resort Android system provider advertised `offline = true` unconditionally and exposed all system voices.
+- Android's own TTS contract identifies network-required voices via `Voice.isNetworkConnectionRequired()`; voices marked `KEY_FEATURE_NOT_INSTALLED` may trigger a data download when selected. Treating either as an offline fallback was incorrect.
+
+### 39.2 Correction
+- System TTS now exposes only installed voices that do not require a network connection.
+- The provider no longer invents an English capability when no installed offline voice exists; it advertises only languages it can actually serve locally.
+- Before synthesis, it explicitly selects a matching offline voice and verifies Android retained it. Missing offline language data becomes a structured failure rather than a remote fallback.
+- The legacy StreamingTts fallback applies the same installed/offline voice filter at initialization, language switches, immediate speech and synthesis.
+- Added pure policy tests for network-required and not-installed voices.
+
+### 39.3 Acceptance still required
+- Confirm on the physical phone which local voices are actually installed for English and Egyptian Arabic.
+- Run the full speech round trip with networking disabled, including interruption and restart.
+- This correction does not install language packs or claim Egyptian-dialect quality; the Nabra pack is a Modern Standard Arabic baseline, not a verified Egyptian dialect voice.

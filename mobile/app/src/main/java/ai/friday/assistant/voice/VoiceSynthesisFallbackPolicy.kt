@@ -9,3 +9,8 @@ internal fun shouldAttemptSystemTtsFallback(
     if (primaryProviderId.isBlank() || primaryProviderId == "system" || !referenceAudioPath.isNullOrBlank()) return false
     return !primarySucceeded
 }
+
+
+/** True only when Android reports a resident, non-network TTS voice. */
+internal fun isEligibleOfflineSystemVoice(networkRequired: Boolean, notInstalled: Boolean): Boolean =
+    !networkRequired && !notInstalled

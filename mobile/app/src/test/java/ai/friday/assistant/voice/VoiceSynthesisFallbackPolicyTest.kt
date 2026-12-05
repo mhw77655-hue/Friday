@@ -28,6 +28,12 @@ class VoiceSynthesisFallbackPolicyTest {
         )
     }
 
+    @Test fun systemTtsFallbackRejectsNetworkAndNotInstalledVoices() {
+        assertTrue(isEligibleOfflineSystemVoice(networkRequired = false, notInstalled = false))
+        assertFalse(isEligibleOfflineSystemVoice(networkRequired = true, notInstalled = false))
+        assertFalse(isEligibleOfflineSystemVoice(networkRequired = false, notInstalled = true))
+    }
+
     @Test fun missingPrimaryProviderDoesNotTriggerUnboundedFallback() {
         assertFalse(shouldAttemptSystemTtsFallback("", false, null))
     }

@@ -1,5 +1,7 @@
 package ai.friday.assistant.voice.provider
 
+import ai.friday.assistant.voice.isEligibleOfflineSystemVoice
+
 import android.content.Context
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
@@ -39,17 +41,17 @@ class SystemTtsVoiceProvider(
     @Volatile private var cancelledUtterance: String? = null
 
     override fun capabilities(): VoiceCapabilities {
-        val languages = systemVoices()
+        val offlineVoices = systemVoices()
+        val languages = offlineVoices
             .mapNotNull { it.locale?.language }
             .toSet()
-            .ifEmpty { setOf("en") }
         return VoiceCapabilities(
             providerId = id,
             languages = languages,
             voices = voices(),
             streaming = false,
             cloning = false,
-            offline = true,
+            offline = offlineVoices.isNotEmpty(),
             estimatedLatencyMs = 300,
             estimatedMemoryMb = 20,
             modelSizeMb = 0,
@@ -127,13 +129,25 @@ class SystemTtsVoiceProvider(
         }
         val engine = slot.value
         val locale = localeFor(language, voiceId)
-        val langResult = engine.setLanguage(locale)
-        if (langResult == TextToSpeech.LANG_MISSING_DATA || langResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+        val offlineVoices = systemVoices()
+        val selectedVoice = voiceId?.let { requested -> offlineVoices.firstOrNull { it.name == requested } }
+            ?: offlineVoices.firstOrNull {
+                it.locale?.language == locale.language &&
+                    (locale.country.isBlank() || it.locale?.country == locale.country)
+            }
+            ?: offlineVoices.firstOrNull { it.locale?.language == locale.language }
+        if (selectedVoice == null) {
             return@withContext VoiceSynthesisResult(
-                success = false, error = "language not supported by system TTS: $language")
+                success = false,
+                error = "no installed on-device TTS voice for language: $language"
+            )
         }
-        if (voiceId != null) {
-            systemVoices().firstOrNull { it.name == voiceId }?.let { engine.voice = it }
+        engine.voice = selectedVoice
+        if (engine.voice?.isNetworkConnectionRequired() != false) {
+            return@withContext VoiceSynthesisResult(
+                success = false,
+                error = "Android did not retain the selected on-device TTS voice"
+            )
         }
         engine.setSpeechRate(params.speechRate)
         engine.setPitch(params.pitch)
@@ -177,7 +191,7 @@ class SystemTtsVoiceProvider(
 
     override suspend fun healthCheck(): ProviderHealth {
         val engine = tts
-        val healthy = engine != null && engine.isLanguageAvailable(Locale.US) != TextToSpeech.LANG_MISSING_DATA
+        val healthy = engine != null && systemVoices().isNotEmpty()
         return ProviderHealth(healthy = healthy, providerId = id)
     }
 
@@ -194,7 +208,12 @@ class SystemTtsVoiceProvider(
     private fun systemVoices(): List<android.speech.tts.Voice> {
         val engine = tts ?: return emptyList()
         return voiceCache.ifEmpty {
-            engine.voices?.toList()?.also { voiceCache.addAll(it) } ?: emptyList()
+            engine.voices?.filter { voice ->
+                isEligibleOfflineSystemVoice(
+                    networkRequired = voice.isNetworkConnectionRequired(),
+                    notInstalled = voice.features.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)
+                )
+            }?.also { voiceCache.addAll(it) } ?: emptyList()
         }
     }
 

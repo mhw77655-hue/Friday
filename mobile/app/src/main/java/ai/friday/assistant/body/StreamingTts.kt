@@ -7,6 +7,7 @@ import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
 import android.util.Log
 import ai.friday.assistant.body.VocabularyStore
+import ai.friday.assistant.voice.isEligibleOfflineSystemVoice
 import ai.friday.assistant.failure.FailureReport
 import ai.friday.assistant.tts.CompletedAudioCache
 import ai.friday.assistant.tts.SynthesisCompletionGate
@@ -146,28 +147,27 @@ class StreamingTts(
                 return@OnInitListener
             }
 
-            // Set default language
-            val result = engine?.setLanguage(Locale.US)
-            if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
-                _status.value = "init failed: language unavailable"
+            // Never accept Android's default voice implicitly: it may be a
+            // network-required voice. Select an installed embedded voice first.
+            if (!selectBestVoiceForLanguage(languageRouter.currentLanguage.value)) {
+                _status.value = "init failed: no installed offline voice"
                 val report = ai.friday.assistant.failure.FailureReport(
                     subsystem = "STREAMING_TTS",
                     operation = "init",
                     severity = ai.friday.assistant.failure.FailureSeverity.DEGRADED,
                     category = ai.friday.assistant.failure.FailureCategory.TTS,
-                    message = "Streaming TTS language unavailable",
+                    message = "No installed on-device TTS voice is available",
                     source = "StreamingTts",
-                    cause = "language unavailable (en-US)",
-                    dependency = "en-US",
-                    recoverability = ai.friday.assistant.failure.Recoverability.PERMANENT,
+                    dependency = languageRouter.currentLanguage.value.code,
+                    recoverability = ai.friday.assistant.failure.Recoverability.USER_ACTION_REQUIRED,
                     recoveryAction = ai.friday.assistant.failure.RecoveryAction.USER_ACTION_REQUIRED
                 )
-                ai.friday.assistant.tts.ProcessTtsHolder.gate.markFailed(IllegalStateException("Streaming TTS language unavailable"))
+                ai.friday.assistant.tts.ProcessTtsHolder.gate.markFailed(
+                    IllegalStateException("No installed on-device TTS voice is available")
+                )
                 onFailure(report)
                 return@OnInitListener
             }
-
-            selectBestVoiceForLanguage(languageRouter.currentLanguage.value)
             _status.value = "ready"
             ai.friday.assistant.tts.ProcessTtsHolder.gate.markReady()
         }
@@ -332,20 +332,26 @@ class StreamingTts(
         }
     }
 
-    private fun selectBestVoiceForLanguage(language: LanguageRouter.Language) {
-        val eng = engine ?: return
-        val voices = try { eng.voices } catch (e: Exception) { return }
+    private fun selectBestVoiceForLanguage(language: LanguageRouter.Language): Boolean {
+        val eng = engine ?: return false
+        val voices = try { eng.voices } catch (e: Exception) { return false }
 
         val targetLang = language.locale.language
         val best = voices?.filter { it.locale.language == targetLang }
-            ?.filter { !it.features.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) }
+            ?.filter {
+                isEligibleOfflineSystemVoice(
+                    networkRequired = it.isNetworkConnectionRequired(),
+                    notInstalled = it.features.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)
+                )
+            }
             ?.maxByOrNull { it.quality }
+            ?: return false
 
-        if (best != null) {
-            eng.setVoice(best)
-            _currentLanguage.value = language
-            Log.i(TAG, "Selected voice for ${language.code}: ${best.name}")
-        }
+        eng.setVoice(best)
+        if (eng.voice?.isNetworkConnectionRequired() != false) return false
+        _currentLanguage.value = language
+        Log.i(TAG, "Selected installed on-device voice for ${language.code}: ${best.name}")
+        return true
     }
 
     /** Speak text with streaming - processes sentence by sentence. */
@@ -415,6 +421,22 @@ class StreamingTts(
                     source = "StreamingTts",
                     recoverability = ai.friday.assistant.failure.Recoverability.RECOVERABLE,
                     recoveryAction = ai.friday.assistant.failure.RecoveryAction.RETRY
+                )
+            )
+            return
+        }
+        if (!selectBestVoiceForLanguage(language)) {
+            onFailure(
+                ai.friday.assistant.failure.FailureReport(
+                    subsystem = "STREAMING_TTS",
+                    operation = "speak-immediate",
+                    severity = ai.friday.assistant.failure.FailureSeverity.RECOVERABLE,
+                    category = ai.friday.assistant.failure.FailureCategory.TTS,
+                    message = "No installed on-device TTS voice for the requested language",
+                    source = "StreamingTts",
+                    dependency = language.code,
+                    recoverability = ai.friday.assistant.failure.Recoverability.USER_ACTION_REQUIRED,
+                    recoveryAction = ai.friday.assistant.failure.RecoveryAction.USER_ACTION_REQUIRED
                 )
             )
             return
@@ -548,7 +570,22 @@ class StreamingTts(
         }
 
         val activeEng = slot.value
-        selectBestVoiceForLanguage(language)
+        if (!selectBestVoiceForLanguage(language)) {
+            onFailure(
+                FailureReport(
+                    subsystem = "STREAMING_TTS",
+                    operation = "synthesize",
+                    severity = ai.friday.assistant.failure.FailureSeverity.RECOVERABLE,
+                    category = ai.friday.assistant.failure.FailureCategory.TTS,
+                    message = "No installed on-device TTS voice for the requested language",
+                    source = "StreamingTts",
+                    dependency = language.code,
+                    recoverability = ai.friday.assistant.failure.Recoverability.USER_ACTION_REQUIRED,
+                    recoveryAction = ai.friday.assistant.failure.RecoveryAction.USER_ACTION_REQUIRED
+                )
+            )
+            return
+        }
 
         if (completedAudioCache.isComplete(cacheKey)) {
             val completeFile = completedAudioCache.completedFile(cacheKey)
