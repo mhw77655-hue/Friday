@@ -3428,3 +3428,8 @@ The concrete gaps are: continuous partial local ASR and full-duplex floor manage
 Develop the human conversation loop, multimodal perception/memory, individual development/social continuity, predictive agency, and adaptive resource selection concurrently. Preserve the liquid open-branch design and protected identity/security floor. Every developmental claim must survive restart, block replay of the original episode, include a mechanism-off control and change a later held-out behaviour. Every action must retain authorization, postcondition verification and independent evidence.
 
 The acceptance matrix and source register are in the research document. CI and emulator tests remain necessary but cannot replace physical-handset measurements or human interaction evaluation.
+
+
+### 43.1 Acoustic evidence lifecycle correction
+- The acoustic snapshot is now consumed once by the next live turn and cleared, preventing it from leaking into a later typed message.
+- Restored the previous RMS endpoint contract: even a too-short utterance that is discarded still emits the speech-ended event, so downstream listeners are not left waiting.

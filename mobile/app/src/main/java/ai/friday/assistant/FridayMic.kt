@@ -65,12 +65,14 @@ object FridayMic {
     val completedUtterances: SharedFlow<ShortArray> = _completedUtterances.asSharedFlow()
     private val _latestProsodyEvidence = MutableStateFlow<VoiceProsodyEvidence?>(null)
 
-    /** Latest ephemeral acoustic summary; raw PCM is never retained by this projection. */
-    fun latestProsodyEvidence(maxAgeMs: Long = 15_000L): VoiceProsodyEvidence? =
-        _latestProsodyEvidence.value?.takeIf { evidence ->
-            val age = System.currentTimeMillis() - evidence.capturedAtMs
-            age in 0..maxAgeMs
-        }
+    /** Consume one recent acoustic summary so it cannot leak into a later typed turn. */
+    @Synchronized
+    fun consumeLatestProsodyEvidence(maxAgeMs: Long = 15_000L): VoiceProsodyEvidence? {
+        val evidence = _latestProsodyEvidence.value ?: return null
+        _latestProsodyEvidence.value = null
+        val age = System.currentTimeMillis() - evidence.capturedAtMs
+        return evidence.takeIf { age in 0..maxAgeMs }
+    }
 
     private fun emitCompletedUtterance(samples: ShortArray) {
         _latestProsodyEvidence.value = VoiceProsodyExtractor.extract(
@@ -271,7 +273,12 @@ object FridayMic {
                                 val length = if (writePos >= start) writePos - start else ringBuffer.size - start + writePos
                                 val utterance = ShortArray(minOf(length, ringBuffer.size))
                                 for (i in utterance.indices) utterance[i] = ringBuffer[(start + i) % ringBuffer.size]
-                                if (utterance.size >= SAMPLE_RATE / 5) emitCompletedUtterance(utterance)
+                                if (utterance.size >= SAMPLE_RATE / 5) {
+                                    emitCompletedUtterance(utterance)
+                                } else {
+                                    // Preserve the endpoint event even when a very short utterance is discarded.
+                                    _speechEnded.tryEmit(Unit)
+                                }
                                 speechStartPos = null
                             }
                         }

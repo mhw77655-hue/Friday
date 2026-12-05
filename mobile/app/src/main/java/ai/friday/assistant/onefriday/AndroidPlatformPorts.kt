@@ -206,7 +206,7 @@ class AndroidPlatformPorts(
     override fun nowMs(): Long = clock()
 
     override fun voiceProsodyEvidence(): ai.friday.assistant.voice.VoiceProsodyEvidence? =
-        ai.friday.assistant.FridayMic.latestProsodyEvidence()
+        ai.friday.assistant.FridayMic.consumeLatestProsodyEvidence()
 
     override fun runTurnWork(block: () -> Unit) = LatencyLayer.dispatchTurnWork(block)
 
