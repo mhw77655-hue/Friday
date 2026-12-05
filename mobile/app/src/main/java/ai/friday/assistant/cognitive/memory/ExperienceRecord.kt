@@ -1,6 +1,7 @@
 package ai.friday.assistant.cognitive.memory
 
 import ai.friday.assistant.body.MemoryType
+import java.util.UUID
 
 /**
  * ExperienceRecord - Structured representation of an experience for memory consolidation.
@@ -13,7 +14,7 @@ import ai.friday.assistant.body.MemoryType
  */
 data class ExperienceRecord(
     /** Unique identifier for this experience */
-    val experienceId: String = "exp_${System.currentTimeMillis()}_${(0..9).map { (Math.random() * 36).toInt().toChar() }.joinToString("")}",
+    val experienceId: String = "exp_${System.currentTimeMillis()}_${UUID.randomUUID()}",
 
     /** When the experience occurred */
     val timestamp: Long = System.currentTimeMillis(),
