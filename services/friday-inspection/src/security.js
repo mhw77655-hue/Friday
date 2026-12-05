@@ -2,6 +2,7 @@ import { createPublicKey, timingSafeEqual, verify } from "node:crypto";
 
 export const SNAPSHOT_SCHEMA = "friday-live-inspection-v1";
 export const SNAPSHOT_SCHEMA_V2 = "friday-live-inspection-v2";
+export const SNAPSHOT_SCHEMA_V3 = "friday-live-inspection-v3";
 export const MAX_SNAPSHOT_AGE_MS = 90_000;
 export const ALLOWED_STATUSES = new Set([
   "ready", "starting", "idle", "permission_required", "unavailable", "unknown"
@@ -21,6 +22,13 @@ const SNAPSHOT_KEYS_V2 = [
   "native_inference_library_present", "installed_gguf_count", "model_import",
   "model_bootstrap_state", "voice_host_state", "voice_state",
   "voice_restart_count", "voice_ping_latency_ms", "privacy"
+].sort();
+
+const SNAPSHOT_KEYS_V3 = [
+  ...SNAPSHOT_KEYS_V2.filter(key => key !== "privacy"),
+  "inference_runtime_state", "inference_backend_id",
+  "inference_active_model_count", "inference_active_generation_count",
+  "inference_capabilities", "privacy"
 ].sort();
 
 const PRIVACY_KEYS_V1 = [
@@ -86,8 +94,9 @@ export function validateInspectionSnapshot(input, now = Date.now()) {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
     throw new TypeError("Inspection snapshot must be an object.");
   }
-  const isV2 = input.schema === SNAPSHOT_SCHEMA_V2;
-  const expectedKeys = isV2 ? SNAPSHOT_KEYS_V2 : SNAPSHOT_KEYS_V1;
+  const isV3 = input.schema === SNAPSHOT_SCHEMA_V3;
+  const isV2 = input.schema === SNAPSHOT_SCHEMA_V2 || isV3;
+  const expectedKeys = isV3 ? SNAPSHOT_KEYS_V3 : (isV2 ? SNAPSHOT_KEYS_V2 : SNAPSHOT_KEYS_V1);
   const privacyKeys = isV2 ? PRIVACY_KEYS_V2 : PRIVACY_KEYS_V1;
   const keys = Object.keys(input).sort();
   if (JSON.stringify(keys) !== JSON.stringify(expectedKeys)) {
@@ -182,6 +191,25 @@ export function validateInspectionSnapshot(input, now = Date.now()) {
     modelImport = Object.freeze({ ...value });
   }
 
+  if (isV3) {
+    const runtimeStates = new Set(["UNKNOWN", "SERVICE_READY", "SERVICE_DEGRADED"]);
+    const capabilities = new Set([
+      "STREAMING", "NATIVE_CANCELLATION", "SESSION_REUSE", "STRUCTURED_REASONING_EVENTS",
+      "TOOL_CALL_EVENTS", "MODEL_INTROSPECTION", "MEMORY_BUDGET_CONTROL", "RUNTIME_DIAGNOSTICS"
+    ]);
+    if (!runtimeStates.has(input.inference_runtime_state) ||
+        !(input.inference_backend_id === null ||
+          (typeof input.inference_backend_id === "string" &&
+            /^[a-z][a-z0-9._-]{0,63}$/.test(input.inference_backend_id))) ||
+        !Number.isSafeInteger(input.inference_active_model_count) || input.inference_active_model_count < 0 ||
+        !Number.isSafeInteger(input.inference_active_generation_count) || input.inference_active_generation_count < 0 ||
+        !Array.isArray(input.inference_capabilities) ||
+        new Set(input.inference_capabilities).size !== input.inference_capabilities.length ||
+        input.inference_capabilities.some(value => typeof value !== "string" || !capabilities.has(value))) {
+      throw new TypeError("Inspection inference runtime state is invalid.");
+    }
+  }
+
   const normalized = {
     schema: input.schema,
     captured_at_epoch_ms: timestamp,
@@ -212,6 +240,13 @@ export function validateInspectionSnapshot(input, now = Date.now()) {
     voice_state: input.voice_state,
     voice_restart_count: input.voice_restart_count,
     voice_ping_latency_ms: input.voice_ping_latency_ms
+  });
+  if (isV3) Object.assign(normalized, {
+    inference_runtime_state: input.inference_runtime_state,
+    inference_backend_id: input.inference_backend_id,
+    inference_active_model_count: input.inference_active_model_count,
+    inference_active_generation_count: input.inference_active_generation_count,
+    inference_capabilities: Object.freeze([...input.inference_capabilities])
   });
   return Object.freeze(normalized);
 }
