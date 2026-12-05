@@ -300,7 +300,7 @@ class ModelManager(
             if (!modelBackend.isAvailable(pinned.handle)) {
                 GenerateResult("", finishReason = FinishReason.ERROR, model = pinned.handle.modelId)
             } else {
-                val content = modelBackend.generate(pinned.handle, prompt)
+                val content = generateBackendContent(pinned.handle, prompt)
                 if (content.isNotBlank()) {
                     GenerateResult(content = content, finishReason = FinishReason.STOP, model = pinned.handle.modelId)
                 } else {
