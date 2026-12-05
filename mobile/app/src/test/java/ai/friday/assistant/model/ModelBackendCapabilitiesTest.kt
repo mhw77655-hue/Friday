@@ -82,6 +82,20 @@ class ModelBackendCapabilitiesTest {
     }
 
     @Test
+    fun `runtime snapshot can represent an unavailable process epoch`() {
+        val snapshot = ModelBackendRuntimeSnapshot(
+            backendId = "aarch64.asm.nano",
+            processEpoch = "unknown",
+            activeModelCount = 0,
+            activeGenerationCount = 0,
+            capabilities = ModelBackendCapabilities.LEGACY,
+            state = ModelBackendRuntimeState.UNKNOWN,
+            capturedAtEpochMs = 0L
+        )
+        assertEquals("unknown", snapshot.processEpoch)
+    }
+
+    @Test
     fun `runtime snapshot rejects invalid process epochs and negative counters`() {
         try {
             ModelBackendRuntimeSnapshot(
