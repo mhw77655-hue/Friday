@@ -20,6 +20,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * ONE-2-COMPOSITION: the phone's adapter.
@@ -48,6 +50,10 @@ class AndroidPlatformPorts(
     private val deviceControlRouterProvider: () -> ai.friday.assistant.android.DeviceControlRouter? = { null },
     private val riskGateProvider: () -> ai.friday.assistant.android.RiskGate? = { null }
 ) : PlatformPorts {
+
+    // Numeric IDs are deliberately opaque and unique across process restarts.
+    // They correlate privacy-bounded lifecycle records without storing message content.
+    private val diagnosticExchangeIds = AtomicLong(System.currentTimeMillis() * 1_000L)
 
     private val modelOperationalStore by lazy {
         ai.friday.assistant.cloud.JsonModelOperationalMemoryStore(
@@ -221,15 +227,42 @@ class AndroidPlatformPorts(
     override fun speakFullReply(text: String) = LatencyLayer.speakReplyText(text)
 
     override fun logTurn(fromFriday: Boolean, text: String) {
+        val exchangeId = diagnosticExchangeIds.incrementAndGet()
+        val startedAt = System.nanoTime()
         try {
             // Turn work is dispatched to LatencyLayer's background executor.
             // Do not let the turn advance as if persistence succeeded until the
             // private journal has acknowledged its fsynced append.
             LocalTurnJournal.logTurnDurably(fromFriday, text).get(2, TimeUnit.SECONDS)
+            ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
+                exchangeId = exchangeId,
+                stage = ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.TURN_SETTLED,
+                route = ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Route.UNKNOWN,
+                outcome = ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.SUCCEEDED,
+                elapsedMs = (System.nanoTime() - startedAt).coerceAtLeast(0L) / 1_000_000L,
+                componentId = "local-turn-journal"
+            )
         } catch (interrupted: InterruptedException) {
             Thread.currentThread().interrupt()
+            ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
+                exchangeId = exchangeId,
+                stage = ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.TURN_SETTLED,
+                outcome = ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.FAILED,
+                elapsedMs = (System.nanoTime() - startedAt).coerceAtLeast(0L) / 1_000_000L,
+                componentId = "local-turn-journal"
+            )
             Log.e("FridayTurnJournal", "Interrupted while awaiting durable turn record", interrupted)
         } catch (error: Exception) {
+            val timedOut = error is TimeoutException
+            ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
+                exchangeId = exchangeId,
+                stage = if (timedOut) ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.TURN_TIMED_OUT
+                    else ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.TURN_SETTLED,
+                outcome = if (timedOut) ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.TIMED_OUT
+                    else ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.FAILED,
+                elapsedMs = (System.nanoTime() - startedAt).coerceAtLeast(0L) / 1_000_000L,
+                componentId = "local-turn-journal"
+            )
             Log.e("FridayTurnJournal", "Turn record was not durably acknowledged", error)
         }
     }
