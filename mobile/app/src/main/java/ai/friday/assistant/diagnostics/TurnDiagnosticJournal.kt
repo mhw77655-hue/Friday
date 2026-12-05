@@ -49,6 +49,9 @@ class TurnDiagnosticJournal(
         SPEECH_HANDOFF,
         TURN_SETTLED,
         TURN_TIMED_OUT,
+        DURABLE_RECORD_ACKNOWLEDGED,
+        DURABLE_RECORD_FAILED,
+        DURABLE_RECORD_TIMED_OUT,
         UPA_TRANSITION
     }
 
