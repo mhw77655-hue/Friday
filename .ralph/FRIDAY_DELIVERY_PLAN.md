@@ -3148,3 +3148,38 @@ Run independent work concurrently while integrating on canonical `main` and vali
 7. Continue Builder, recovery, Shizuku/ADB operation, app/package management and update reliability as independent tracks, without bypassing owner approval or Android privilege boundaries.
 
 The end-of-year outcome remains the controlling target. Report each result as implemented, merged, CI-validated, device-tested or physically accepted; never collapse those states.
+
+
+## 35. Execution audit checkpoint — 2026-12-05
+
+### 35.1 Integrated-head verification
+
+The mainline commit `7cf197ec6caa21e2138ca32c37a18d96374bb55f` passed:
+- Build workflow `47461536012`: debug APK, all six JVM shards, disposable Android phone-twin instrumentation, whole-repository source inventory/Kotlin vision audit, aggregate test evidence and debug artifact promotion.
+- Formal workflow `47461535933`: Lean 4 formal contract build.
+
+This proves repository CI and a disposable instrumented device twin. It does not prove installation or acceptance on the owner's physical phone.
+
+### 35.2 Production streaming and cancellation audit
+
+The current source exposes the precise missing links:
+- `AsmWorkerProtocol.Type.CANCEL` exists, and the ASM worker emits individual `TOKEN` frames.
+- `Aarch64AsmModelBackend.generate()` reads token frames but buffers the complete answer in `ByteArrayOutputStream`; it emits no fragments and never sends the CANCEL frame.
+- `InferenceService.MSG_GENERATE` calls unary `backend.generate()` and replies with one complete `KEY_TEXT` bundle.
+- `ProcessIsolatedModelBackend` cancellation removes a pending continuation but sends no cancellation request to the service or worker. This abandons the response; it does not stop inference.
+
+Required implementation: request-scoped service registry; explicit cancel message keyed by request ID; event-framed IPC with bounded/back-pressured delivery; token-to-text decoding with UTF-8 boundary correctness; terminal event ordering; process/runtime epoch invalidation. Confirm the pinned worker's CANCEL semantics before advertising native cancellation. If only worker termination can stop generation, expose that as process-level cancellation and invalidate every handle in that epoch. Keep streaming and native cancellation as separate capabilities.
+
+### 35.3 Production sparse-model support audit
+
+The Android backend currently states that the packaged ASM worker executes only GGUF `qwen3` and `qwen35` architectures. The upstream `jpr5/llm.asm` model matrix currently lists dense Qwen3/Qwen3.5 and selected additional dense architectures, with MoE support listed as future work. Therefore the host-side expert fabric is not integrated into the production Android worker, and mapping an Edge0 asset manifest into the current loader cannot make a sparse model executable. The selected `llm.asm`/Strata architecture remains the production boundary; sparse support needs a real worker extension or a separately evaluated Friday-owned implementation, not an unapproved runtime substitution.
+
+External upstream status reference: https://github.com/jpr5/llm.asm
+
+### 35.4 Model-vault implementation boundary
+
+Main has a strict model-neutral manifest validator and staged-directory verifier. They validate an already-staged directory against an independently pinned digest, reject traversal/case collisions/links/special files/unexpected entries and verify file sizes and hashes. They do not implement the full acquisition lifecycle. Still required: space reservation, resumable and cancellable streaming, no-follow extraction, fsync, atomic promotion, crash recovery, immutable registry and concurrency/TOCTOU tests. Existing single-file GGUF import must remain unchanged.
+
+### 35.5 Physical-device truth
+
+The separate live-inspection session remains disconnected. The bridge health response is not sufficient to prove the latest mainline build is installed. Do not submit device tasks using its stale packaged source revision. Physical acceptance remains an explicit release gate.
