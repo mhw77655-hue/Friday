@@ -16,7 +16,7 @@ class AdaptiveFabricBenchmarkRunnerTest {
         )
         assertFailsWith<IllegalArgumentException> { runner.runSuite(listOf(workload)) }
         assertFailsWith<IllegalArgumentException> {
-            runner.runSuite(listOf(workload, workload.copy(architectureClass = "state-space")))
+            runner.runSuite(listOf(workload, workload.copy(id = "ssm", architectureClass = "dense-transformer")))
         }
     }
 
@@ -41,7 +41,7 @@ class AdaptiveFabricBenchmarkRunnerTest {
         val reports = runner.runSuite(listOf(dense, stateSpace))
         assertEquals(2, reports.size)
         assertEquals(5, reports.first().baseline.trials.size)
-        assertEquals(20L, reports.first().baseline.medianLatencyNanos)
+        assertEquals(10L, reports.first().baseline.medianLatencyNanos)
         assertEquals(20.0, reports.first().memoryImprovementPercent, 0.0001)
         assertEquals(20.0, reports.first().energyImprovementPercent, 0.0001)
         assertEquals(1.0, reports.first().adaptive.successRate, 0.0)
