@@ -270,6 +270,21 @@ Acceptance: demonstrate the same generalized method principle in at least two ma
 
 The objectives describe outcome ownership and acceptance, not permanent cognitive departments. Work proceeds in parallel wherever dependencies permit and converges on one production composition.
 
+### 6.0.1 Concurrent swarm execution — optimize completed outcomes, not agent count
+
+The owner has explicitly directed Friday's development to operate as a coordinated swarm of parallel work rather than a serial phase queue. This is the default execution model for the remaining end-of-year programme.
+
+- Decompose the destination into concurrently executable outcome lanes: Android/model runtime and vault; voice/perception; individual identity, memory and developmental learning; UPA/NAE and adaptive computation; Builder/REA/self-repair; immune-system/recovery; product integration, signing and device acceptance. This is an initial work decomposition, not a permanent architecture or a fixed list of cognitive organs.
+- Start every independent lane immediately. Do not wait for an entire phase or milestone when the work can proceed against a stable contract. Research, tests, prototypes, documentation, implementation and integration preparation can run simultaneously.
+- Each lane owns a bounded deliverable, explicit acceptance evidence, a branch/workspace and a stated file/interface boundary. Shared contracts have one accountable owner; dependent work may build against the published contract while upstream implementation continues.
+- The coordinator continuously reconciles results, reviews actual diffs, resolves cross-lane assumptions, integrates small changes and reruns exact-head validation. Work is not complete because an agent says it is complete or a PR exists.
+- Prioritize throughput to the integrated product: keep work-in-progress bounded by review and CI capacity, repair failed validation quickly, merge validated slices frequently, and stop or redirect tasks that only create branch backlog.
+- Run independent tests/builds concurrently where infrastructure permits. Keep generated artifacts, mutable environments and branch state isolated. Run integrated validation after convergence; never infer that separately green branches compose correctly.
+- Parallelism does not remove real dependencies or protected gates. Signing, owner authorization, privacy boundaries, native runtime compatibility, physical-device acceptance and rollback remain mandatory. Do not bypass them to create the appearance of speed.
+- No arbitrary fixed priority order is imposed across independent objectives. The coordinator chooses the next executable work based on expected contribution to the owner's final outcome, evidence, risk, dependencies and integration capacity, and may change that choice as new information arrives.
+- Report progress by verified behavior and integrated capability, not by number of agents, commits, branches or open PRs. Keep proposed, implemented, CI-validated, merged, device-tested and owner-accepted states distinct.
+
+
 ### Objective A — Install and establish the first Friday
 
 Deliver one coherent Android app with permanent identity, durable local state, local capability runtime, truthful host/resource discovery, first-launch contextual setup, recovery checkpoints and a usable interaction path.
