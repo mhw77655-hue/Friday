@@ -3274,3 +3274,11 @@ Do not invent parallel-agent execution or count issue edits as code. Integrate o
 - JVM shard 4 failed in the pre-existing `WallClockAllowlistTest` AC3 assertion; the model-vault code does not contain direct clock reads. The allowlist mismatch remains to be diagnosed; aggregate test evidence and APK promotion were consequently blocked.
 - The live phone inspection remains disconnected. No claim is made that local speech or model inference has been exercised on the owner's physical device.
 - Exact-head CI for this speech correction is pending.
+
+
+### 38.4 CI failure root cause and correction
+- The failed JVM shard was not caused by the model-vault change or by the speech correction.
+- The exact JUnit XML showed a single stale allowlist count: `NanoAwareAarch64AsmBackend.kt` contains three monotonic start-time reads and one shared elapsed-time end-time read, but the test declared three.
+- Corrected the declared count from 3 to 4 and clarified that all four reads measure elapsed runtime, not cognitive wall-clock timestamps.
+- This keeps the allowlist exact rather than weakening or skipping the regression test.
+- The correction is now on main; exact-head CI is required to confirm the complete test matrix.

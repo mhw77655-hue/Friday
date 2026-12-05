@@ -207,7 +207,7 @@ class WallClockAllowlistTest {
         // ── model ─────────────────────────────────────────────────────────────
         put("model/storage/ResidentModelBootstrapWorker.kt", 1)
         put("model/ModelManager.kt", 1)
-        put("model/asm/NanoAwareAarch64AsmBackend.kt", 3)
+        put("model/asm/NanoAwareAarch64AsmBackend.kt", 4)
         put("model/ShizukuMemoryTelemetry.kt", 2)
         put("model/InAppLlamaModelBackend.kt", 5)
         put("model/ModelProvider.kt", 1)
@@ -309,7 +309,7 @@ class WallClockAllowlistTest {
             "the persisted updatedAtEpochMs value timestamps bootstrap-state transitions for diagnostics and restart recovery"
         )
         put("model/ModelManager.kt", "the injected clock default; the ONE root passes the host clock, so the tier cooldown is host-time")
-        put("model/asm/NanoAwareAarch64AsmBackend.kt", "three System.nanoTime reads measure worker load/generation duration and never timestamp a cognitive decision")
+        put("model/asm/NanoAwareAarch64AsmBackend.kt", "three System.nanoTime start reads plus one shared elapsed-time end read measure worker load and generation duration; none timestamps a cognitive decision")
         put("model/ShizukuMemoryTelemetry.kt", "freshness validation for kernel-captured telemetry and its bounded snapshot age; the kernel timestamp and local wall clock must share epoch time")
         put("model/InAppLlamaModelBackend.kt", "monotonic elapsed-time measurements around native model load and generation; these are performance durations, not turn timestamps")
         put("model/ModelProvider.kt", "provider health check timestamp")
