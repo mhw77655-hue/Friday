@@ -73,6 +73,9 @@ object AsmWorkerProtocol {
 
     data class WorkerError(val code: Long, val message: String)
 
+    /** Encode the worker's documented empty CANCEL frame. */
+    fun encodeCancel(): ByteArray = encodeFrame(Type.CANCEL)
+
     /** Encode the 8-byte little-endian protocol header and its payload. */
     fun encodeFrame(type: Int, payload: ByteArray = byteArrayOf()): ByteArray {
         require(type in 0..255) { "Frame type must fit in one byte." }

@@ -28,6 +28,14 @@ class AsmWorkerProtocolTest {
     }
 
     @Test
+    fun `cancel is an empty version one worker frame`() {
+        val bytes = AsmWorkerProtocol.encodeCancel()
+        val frame = AsmWorkerProtocol.readFrame(ByteArrayInputStream(bytes))!!
+        assertEquals(AsmWorkerProtocol.Type.CANCEL, frame.type)
+        assertEquals(0, frame.payload.size)
+    }
+
+    @Test
     fun `generate encodes one raw text segment with reset and deterministic seed`() {
         val frameBytes = AsmWorkerProtocol.encodeGenerate(
             prompt = "Hello Friday",
