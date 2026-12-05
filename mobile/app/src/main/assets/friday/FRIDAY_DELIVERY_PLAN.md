@@ -3351,3 +3351,24 @@ Do not invent parallel-agent execution or count issue edits as code. Integrate o
 ### 39.5 Android API-level lint correction
 - The debug APK compiled, but lint correctly flagged the API-31 on-device recognizer factory because the app minimum SDK is 26.
 - Added an explicit SDK-level guard at the call site. The earlier availability check remains; this additional branch makes the platform boundary statically visible to lint. No general/network recognizer fallback was restored.
+
+
+### 41.4 First local ASR integration committed — 2026-12-05
+- Commit: `2fec8435241b2a8184e665df1b680846e18b2371` (`feat(voice): integrate local Moonshine v2 speech input`).
+- Added Arabic and English Moonshine v2 model-manifest entries with the verified archive SHA-256 values from §41.2, lazy acquisition through the existing `VoiceModelManager`, and 512 MB estimated resident-memory admission.
+- Added locale routing for `ar`/Arabic and `en`/English only. Unsupported languages do not silently map to another model. No code-switching guarantee is made.
+- Added Sherpa-ONNX `OfflineRecognizer` inference in the existing `:voice` process, CPU provider with two threads, per-utterance native recognizer teardown, and model release after decode.
+- Extended the existing Binder contract with a file-path recognition call. The service accepts only bounded WAV files inside the app's private cache directory; PCM audio is not copied into Binder parcels.
+- Reused Friday's existing 16 kHz microphone capture and energy/silence endpointing to produce a transient utterance buffer, then a private PCM16 WAV file. The file is deleted after recognition. The local path is primary; Android's explicit on-device recognizer is only the compatibility fallback. Network recognition is not introduced.
+- Added JVM coverage for Arabic/English locale routing and PCM16 WAV writer/reader round-tripping.
+- Corrected the voice-model admission input to use estimated resident RAM rather than archive size.
+- This is a first integrated implementation slice, not a completed voice-input release. It currently waits for a complete utterance (no partial local transcript streaming), uses the existing energy endpointing rather than Silero VAD, and has a 10-second utterance ceiling. Model loading is per utterance and may add startup latency.
+- CI run `47483660769` was triggered for this commit. At the time this entry was written, the build, JVM shards, and disposable emulator were still running; no result is recorded as passed yet.
+- Physical handset validation remains outstanding: verify model acquisition and digest, first and repeat decode latency, Arabic dialect accuracy, English accuracy, airplane-mode operation, cancellation, memory/thermal/battery impact, and interaction with TTS.
+
+### 41.5 Remaining voice-input gates
+1. Pass the full CI build, JVM test shards, Android lint and disposable-emulator instrumentation; fix every regression rather than weakening tests.
+2. Exercise the local ASR path on the enrolled physical phone in airplane mode after model acquisition; capture measured latency, peak PSS, CPU, thermal and battery impact.
+3. Add Silero VAD and streaming/partial local hypotheses only after the basic path is stable and measured.
+4. Add explicit Egyptian Arabic evaluation; Moonshine's Arabic model is language-specific and the existing Nabra TTS's MSA output does not prove Egyptian dialect quality.
+5. Tune model residency only against measured memory headroom. Keep the 512 MB admission estimate conservative until real PSS measurements justify changing it.
