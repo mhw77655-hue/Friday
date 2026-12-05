@@ -313,3 +313,10 @@ PR #309 merged into main as `3de8befdcdbeea7e0d5ae93654731ba854672faa`. Exact PR
 - Used the live bridge's documented typed-command transport for six read-only operations: `models.status`, `runtime.status`, `diagnostics.status`, `objectives.status`, `builder.status`, and `diagnostics.process_exits`.
 - All six were rejected with `engineering command queue is full`. No operation ran and no device state was modified.
 - This establishes a second actionable blocker: queue saturation or broken capacity/expiry accounting. Next source investigation must inspect pending-command enumeration, idempotency-key records, acknowledgement and expiry cleanup, queue bounds, and failure recovery. Do not clear unknown queued work or raise the limit without understanding what is pending.
+
+
+## Correction — current main already contains the device-side fixes (2026-12-05)
+- Cross-checking the canonical delivery plan's earlier sections corrected my initial diagnosis: PR #321's v2 model-import snapshot schema fix is already in main (§43.3), and main also contains the stale approval-proposal queue reclamation fix (§30.45).
+- The handset's reported source revision `313c6a18908b653ef6075d48bfb08ac122aca477` is recorded as 70 commits behind main. The observed invalid snapshot and full command queue therefore need to be retested on a current installed build before any further source repair is proposed.
+- Current source validation baseline: commit `ded1fc75f7b33fb9fa8e6128be0171c2ec28fa19`, Actions run `47520920117` success. The signed-release workflow is owner-only `workflow_dispatch`; it defaults to a signed candidate, not publication, and requires exact canonical/bundled delivery-plan parity.
+- Corrected next sequence: synchronize canonical and APK-bundled delivery plan; validate that exact product commit; build signed candidate; install/update in place; then recheck direct snapshot, read-only command queue, GGUF import, native load and offline token generation. No duplicate fix or queue-clearing action until current-build evidence demonstrates it is still needed.
