@@ -75,7 +75,7 @@ data class ModelBackendRuntimeSnapshot(
 ) {
     init {
         require(backendId.matches(Regex("[a-z][a-z0-9._-]{0,63}")))
-        require(processEpoch.matches(Regex("[A-Za-z0-9-]{16,64}")))
+        require(processEpoch == "unknown" || processEpoch.matches(Regex("[A-Za-z0-9-]{16,64}")) )
         require(activeModelCount >= 0 && activeGenerationCount >= 0)
         require(capturedAtEpochMs >= 0L)
     }
