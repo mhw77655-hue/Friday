@@ -8,7 +8,6 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -61,7 +60,7 @@ class LocalTurnJournalTest {
             } catch (expected: ExecutionException) {
                 assertTrue(expected.cause is JournalQueueFullException)
             }
-        } finally {
+            } finally {
             releaseWorker.countDown()
             executor.shutdown()
             assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS))
