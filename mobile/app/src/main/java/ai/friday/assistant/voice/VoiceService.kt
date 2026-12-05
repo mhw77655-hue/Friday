@@ -55,6 +55,7 @@ class VoiceService : Service() {
     private lateinit var registry: VoiceProviderRegistry
     private lateinit var selector: VoiceProviderSelector
     private lateinit var modelManager: VoiceModelManager
+    private lateinit var moonshineSpeechInput: MoonshineSpeechInput
     private lateinit var symbiosis: NanoSymbioticController
     private lateinit var failureController: VoiceFailureController
     private lateinit var providers: List<VoiceProvider>
@@ -73,13 +74,14 @@ class VoiceService : Service() {
             scope = scope,
             admissionGate = { entry ->
                 val admission = symbiosis.admitModel(
-                    modelBytes = entry.sizeMb * 1024L * 1024L,
+                    modelBytes = entry.expectedRamMb * 1024L * 1024L,
                     requestedContextTokens = 512
                 )
                 if (admission.allowed) null else admission.reason
             },
             onFailure = { report -> Log.w(TAG, report.message) }
         )
+        moonshineSpeechInput = MoonshineSpeechInput(modelManager)
         registry = VoiceProviderRegistry().apply {
             // Speed-first English default: compact Piper VITS Low model.
             register(
@@ -134,6 +136,7 @@ class VoiceService : Service() {
     ) : IVoiceService.Stub() {
 
         private val synthesisGeneration = AtomicLong(0)
+        private val recognitionGeneration = AtomicLong(0)
 
         override fun ping(): Long = SystemClock.elapsedRealtime()
 
@@ -218,12 +221,59 @@ class VoiceService : Service() {
         }
 
         override fun cancel(): Boolean {
+            recognitionGeneration.incrementAndGet()
             // Invalidate the current request before stopping providers. A failed
             // in-flight model must never start a fallback after the owner cancels.
             synthesisGeneration.incrementAndGet()
             var any = false
             service.providers.forEach { runCatching { it.cancel(); any = true } }
             return any
+        }
+
+        override fun recognizeWav(localeTag: String, wavPath: String): String {
+            val selected = MoonshineModelSelection.forLocale(localeTag)
+                ?: return JSONObject().put("success", false).put("error", "No local speech model is configured for $localeTag").toString()
+            val wav = runCatching { File(wavPath).canonicalFile }.getOrNull()
+                ?: return JSONObject().put("success", false).put("error", "Invalid audio path").toString()
+            val cacheRoot = runCatching { service.cacheDir.canonicalFile }.getOrNull()
+                ?: return JSONObject().put("success", false).put("error", "Audio cache unavailable").toString()
+            if (!wav.path.startsWith(cacheRoot.path + File.separator) || !wav.isFile || wav.length() !in 44..1_000_000) {
+                return JSONObject().put("success", false).put("error", "Audio file is outside the allowed cache or exceeds the size limit").toString()
+            }
+            val generation = recognitionGeneration.incrementAndGet()
+            val result = CompletableDeferred<String>()
+            val accepted = scheduler.submit {
+                if (recognitionGeneration.get() != generation) {
+                    result.complete(JSONObject().put("success", false).put("error", "recognition cancelled").toString())
+                    return@submit
+                }
+                val response = runCatching {
+                    kotlinx.coroutines.runBlocking {
+                        service.moonshineSpeechInput.transcribeWav(wav, selected).getOrThrow()
+                    }
+                }.fold(
+                    onSuccess = { text ->
+                        JSONObject().put("success", true).put("text", text)
+                            .put("provider", "sherpa-onnx-moonshine-v2")
+                            .put("offline", true).put("language", selected.languages.first()).toString()
+                    },
+                    onFailure = { failure ->
+                        JSONObject().put("success", false)
+                            .put("error", failure.message ?: "Local speech recognition failed")
+                            .put("provider", "sherpa-onnx-moonshine-v2")
+                            .put("offline", true).toString()
+                    }
+                )
+                result.complete(
+                    if (recognitionGeneration.get() == generation) response
+                    else JSONObject().put("success", false).put("error", "recognition cancelled").toString()
+                )
+            }
+            if (!accepted) return JSONObject().put("success", false).put("error", "voice scheduler closed").toString()
+            return kotlinx.coroutines.runBlocking {
+                kotlinx.coroutines.withTimeoutOrNull(TimeUnit.MINUTES.toMillis(6)) { result.await() }
+                    ?: JSONObject().put("success", false).put("error", "local recognition timed out").toString()
+            }
         }
 
         override fun getCapabilities(): String {
@@ -258,6 +308,7 @@ class VoiceService : Service() {
             }
             return JSONObject()
                 .put("providers", providersArr)
+                .put("speechRecognition", JSONObject().put("provider", "sherpa-onnx-moonshine-v2").put("offline", true).put("languages", JSONArray(listOf("ar", "en"))))
                 .put("models", modelsArr)
                 .put("schedulerCompleted", service.scheduler.completed)
                 .toString()

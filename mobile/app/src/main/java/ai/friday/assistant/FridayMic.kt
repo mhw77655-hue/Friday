@@ -55,6 +55,8 @@ object FridayMic {
      * end-of-speech signal (e.g. BodyCoordinator SpeechEnd → platform STT). */
     private val _speechEnded = MutableSharedFlow<Unit>(extraBufferCapacity = 2)
     val speechEnded: SharedFlow<Unit> = _speechEnded.asSharedFlow()
+    private val _completedUtterances = MutableSharedFlow<ShortArray>(extraBufferCapacity = 2)
+    val completedUtterances: SharedFlow<ShortArray> = _completedUtterances.asSharedFlow()
 
     private var job: Job? = null
     private val releaseExecutor = Executors.newSingleThreadExecutor { runnable ->
@@ -161,6 +163,11 @@ object FridayMic {
                             }
                             lastSpeechAtMs = now
                         } else if (speechStartPos != null && now - lastSpeechAtMs > SILENCE_HANG_MS) {
+                            val start = speechStartPos!!
+                            val length = if (writePos >= start) writePos - start else ringBuffer.size - start + writePos
+                            val utterance = ShortArray(minOf(length, ringBuffer.size))
+                            for (i in utterance.indices) utterance[i] = ringBuffer[(start + i) % ringBuffer.size]
+                            if (utterance.size >= SAMPLE_RATE / 5) _completedUtterances.tryEmit(utterance)
                             speechStartPos = null
                             _speechEnded.tryEmit(Unit)
                         }

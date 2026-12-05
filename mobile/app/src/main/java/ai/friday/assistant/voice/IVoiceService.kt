@@ -35,6 +35,7 @@ interface IVoiceService : IInterface {
 
     /** Stop the current synthesis. Returns true if anything was cancelled. */
     fun cancel(): Boolean
+    fun recognizeWav(localeTag: String, wavPath: String): String
 
     /** Capability snapshot as JSON (providers, voices, languages, model state). */
     fun getCapabilities(): String
@@ -79,6 +80,15 @@ interface IVoiceService : IInterface {
                     reply?.writeInt(if (result) 1 else 0)
                     return true
                 }
+                Stub.TRANSACTION_recognizeWav -> {
+                    data.enforceInterface(Stub.DESCRIPTOR)
+                    val localeTag = data.readString() ?: ""
+                    val wavPath = data.readString() ?: ""
+                    val result = recognizeWav(localeTag, wavPath)
+                    reply?.writeNoException()
+                    reply?.writeString(result)
+                    return true
+                }
                 Stub.TRANSACTION_getCapabilities -> {
                     data.enforceInterface(Stub.DESCRIPTOR)
                     val result = getCapabilities()
@@ -111,6 +121,7 @@ interface IVoiceService : IInterface {
             const val TRANSACTION_crashNow = IBinder.FIRST_CALL_TRANSACTION + 3
             const val TRANSACTION_cancel = IBinder.FIRST_CALL_TRANSACTION + 4
             const val TRANSACTION_getCapabilities = IBinder.FIRST_CALL_TRANSACTION + 5
+            const val TRANSACTION_recognizeWav = IBinder.FIRST_CALL_TRANSACTION + 6
 
             @JvmStatic
             fun asInterface(binder: IBinder?): IVoiceService? {
@@ -165,6 +176,22 @@ interface IVoiceService : IInterface {
                     remote.transact(Stub.TRANSACTION_cancel, data, reply, 0)
                     reply.readException()
                     reply.readInt() != 0
+                } finally {
+                    data.recycle()
+                    reply.recycle()
+                }
+            }
+
+            override fun recognizeWav(localeTag: String, wavPath: String): String {
+                val data = Parcel.obtain()
+                val reply = Parcel.obtain()
+                return try {
+                    data.writeInterfaceToken(Stub.DESCRIPTOR)
+                    data.writeString(localeTag)
+                    data.writeString(wavPath)
+                    remote.transact(Stub.TRANSACTION_recognizeWav, data, reply, 0)
+                    reply.readException()
+                    reply.readString() ?: """{"success":false,"error":"empty response"}"""
                 } finally {
                     data.recycle()
                     reply.recycle()

@@ -11,7 +11,7 @@ import ai.friday.assistant.voice.HotwordAvailability
 import ai.friday.assistant.voice.HotwordAvailabilityProbe
 import ai.friday.assistant.voice.FridaySpeechRecognizer
 import ai.friday.assistant.voice.PlatformHotwordSupportPort
-import ai.friday.assistant.voice.PlatformSpeechRecognizerPort
+import ai.friday.assistant.voice.HybridVoiceSpeechRecognizerPort
 import ai.friday.assistant.latency.LatencyLayer
 import ai.friday.assistant.companioncore.engine.FridayRuntimeIntegration
 import ai.friday.assistant.model.ModelManager
@@ -219,12 +219,15 @@ class BodyCoordinator(
         hotwordAvailability = HotwordAvailabilityProbe.queryAndLog(PlatformHotwordSupportPort(context))
         Log.i(TAG, "Hotword availability: $hotwordAvailability")
 
-        // Platform STT (android.speech.SpeechRecognizer) — this replaces the
-        // deleted Vosk + sherpa-onnx native STT stack. Pure platform service,
-        // no JNI, no native object lifecycle, so it cannot carry the
-        // "destroyed mutex" native-crash class that disabled voice at d9ca295.
+        // Local-first STT: FridayMic captures one bounded utterance; the isolated
+        // :voice habitat runs Moonshine v2. Android on-device STT is the only fallback.
         speechRecognizer = FridaySpeechRecognizer(
-            PlatformSpeechRecognizerPort(context) { r -> failureSurface.report(r) },
+            HybridVoiceSpeechRecognizerPort(
+                context = context,
+                scope = backgroundScope,
+                hostProvider = { runCatching { FridayEngine.getVoiceOrganismHost() }.getOrNull() },
+                platformFallback = PlatformSpeechRecognizerPort(context) { r -> failureSurface.report(r) }
+            ),
             onStatusChanged = { s -> SpeechBridge.updateStatus(s) }
         )
         val sttAvailable = speechRecognizer?.isAvailable() ?: false
@@ -636,9 +639,9 @@ class BodyCoordinator(
             return
         }
 
-        // One microphone owner at a time: the platform recognizer owns live
-        // capture and endpointing for this turn. FridayMic resumes on IDLE.
-        FridayMic.stop()
+        // The local habitat path consumes FridayMic's already captured utterance.
+        // Only the Android on-device fallback needs to take the microphone lease itself.
+        if (recognizer.requiresExclusiveMicrophone) FridayMic.stop()
 
         val locale = when (languageRouter.currentLanguage.value) {
             LanguageRouter.Language.EGYPTIAN_ARABIC -> java.util.Locale("ar", "EG")

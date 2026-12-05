@@ -160,7 +160,18 @@ class VoiceOrganismHost(
         decodeAudioResult(resultJson, path)
     }
 
-    /** Ask the habitat to stop the in-flight synthesis. */
+    suspend fun recognizeWav(localeTag: String, wavPath: String): String? = withContext(Dispatchers.IO) {
+        val svc = service ?: return@withContext null
+        val response = runCatching { svc.recognizeWav(localeTag, wavPath) }.getOrNull() ?: return@withContext null
+        val json = runCatching { org.json.JSONObject(response) }.getOrNull() ?: return@withContext null
+        if (!json.optBoolean("success", false)) {
+            Log.w(TAG, "Local ASR failed: \${json.optString("error", "unknown error")}")
+            return@withContext null
+        }
+        json.optString("text").trim().takeIf { it.isNotBlank() }
+    }
+
+    /** Ask the habitat to stop the in-flight synthesis or invalidate active ASR results. */
     fun cancelVoice() {
         runCatching { service?.cancel() }
     }

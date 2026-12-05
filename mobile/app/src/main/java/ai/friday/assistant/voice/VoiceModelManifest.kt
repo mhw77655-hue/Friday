@@ -13,6 +13,7 @@ package ai.friday.assistant.voice
 object VoiceModelManifest {
 
     const val BASE_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models"
+    const val ASR_BASE_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models"
 
     /** kokoro-en-v0_19 (int8) — the first production native model: English, 11 speakers, CPU-friendly. */
     val kokoroEnInt8 = VoiceModelEntry(
@@ -141,7 +142,36 @@ object VoiceModelManifest {
             "token_scores.json"
         )
     )
-    val ALL: List<VoiceModelEntry> = listOf(piperEnglishAmyLow, kokoroEnInt8, kokoroEnFp32, kokoroMultiLangInt8, nabraArabicInt8, pocketTtsEnInt8)
+    val moonshineArabicV2 = VoiceModelEntry(
+        id = "moonshine-base-ar-v2-2026-02-27", providerId = "sherpa-moonshine-ar",
+        displayName = "Moonshine v2 Arabic (int8)", languages = linkedSetOf("ar", "ar-EG"),
+        sizeMb = 135, expectedRamMb = 512, expectedCpuPercent = 35.0,
+        downloadUrl = "$ASR_BASE_URL/sherpa-onnx-moonshine-base-ar-quantized-2026-02-27.tar.bz2",
+        archiveFileName = "sherpa-onnx-moonshine-base-ar-quantized-2026-02-27.tar.bz2",
+        modelFile = "encoder_model.ort", tokensFile = "tokens.txt", voicesFile = "", speakerCount = 0,
+        quality = ai.friday.assistant.voice.provider.VoiceQuality.HIGH,
+        startupCostMs = 2_000, latencyMs = 400,
+        archiveSha256 = "4d3f16fe354d8536d3323d3eaf4c12fafb1976b5dc0a12862ab25934da94285b",
+        requiredFiles = listOf("decoder_model_merged.ort", "LICENSE")
+    )
+
+    val moonshineEnglishV2 = VoiceModelEntry(
+        id = "moonshine-base-en-v2-2026-02-27", providerId = "sherpa-moonshine-en",
+        displayName = "Moonshine v2 English (int8)", languages = linkedSetOf("en", "en-US", "en-GB"),
+        sizeMb = 135, expectedRamMb = 512, expectedCpuPercent = 35.0,
+        downloadUrl = "$ASR_BASE_URL/sherpa-onnx-moonshine-base-en-quantized-2026-02-27.tar.bz2",
+        archiveFileName = "sherpa-onnx-moonshine-base-en-quantized-2026-02-27.tar.bz2",
+        modelFile = "encoder_model.ort", tokensFile = "tokens.txt", voicesFile = "", speakerCount = 0,
+        quality = ai.friday.assistant.voice.provider.VoiceQuality.HIGH,
+        startupCostMs = 2_000, latencyMs = 350,
+        archiveSha256 = "43232c1d13013d37317163baec3135bd771a186a4356f28c889bab453bb0e891",
+        requiredFiles = listOf("decoder_model_merged.ort", "LICENSE")
+    )
+
+    val ALL: List<VoiceModelEntry> = listOf(
+        piperEnglishAmyLow, kokoroEnInt8, kokoroEnFp32, kokoroMultiLangInt8,
+        nabraArabicInt8, pocketTtsEnInt8, moonshineArabicV2, moonshineEnglishV2
+    )
 
     fun byId(id: String): VoiceModelEntry? = ALL.firstOrNull { it.id == id }
 }

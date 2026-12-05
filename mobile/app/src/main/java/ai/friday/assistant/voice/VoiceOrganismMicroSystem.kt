@@ -26,8 +26,7 @@ import kotlinx.coroutines.flow.first
  * the host itself. The host stays a pure process supervisor; this adapter is
  * the capability wrapper.
  *
- * Capabilities declared truthfully: this milestone's habitat synthesizes speech
- * (voice_synthesis) and manages voice profiles — nothing else is claimed.
+ * The habitat synthesizes speech, recognizes speech locally and manages voice profiles.
  */
 class VoiceOrganismMicroSystem(
     private val host: VoiceOrganismHost
@@ -37,8 +36,8 @@ class VoiceOrganismMicroSystem(
 
     override val genome = Genome(
         id = id,
-        capabilities = setOf("voice_synthesis", "voice_profile"),
-        resourceBudget = ResourceBudget(maxMemoryMb = 350, maxCpuPercent = 35.0)
+        capabilities = setOf("voice_synthesis", "speech_recognition", "voice_profile"),
+        resourceBudget = ResourceBudget(maxMemoryMb = 512, maxCpuPercent = 40.0)
     )
 
     override val capabilities: Set<String> = genome.capabilities
@@ -52,8 +51,8 @@ class VoiceOrganismMicroSystem(
     override val isReady: Boolean get() = host.state.value.state == VoiceOrganismHost.State.BOUND
 
     override val resourceRequirements = ResourceRequest(
-        expectedMemoryMb = 350,
-        expectedCpuPercent = 35.0,
+        expectedMemoryMb = 512,
+        expectedCpuPercent = 40.0,
         expectedRuntimeMs = 300,
         latencySensitive = true
     )

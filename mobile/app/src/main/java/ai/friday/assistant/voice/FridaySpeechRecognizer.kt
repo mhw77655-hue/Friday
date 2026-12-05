@@ -9,6 +9,7 @@ import java.util.concurrent.atomic.AtomicLong
  * pipeline. The platform adapter owns Android SpeechRecognizer lifecycle.
  */
 interface SpeechRecognizerPort {
+    val requiresExclusiveMicrophone: Boolean get() = true
     fun isRecognitionAvailable(): Boolean
 
     /** Optional local-only availability explanation for the UI. */
@@ -219,6 +220,7 @@ class FridaySpeechRecognizer(
     @Volatile private var clearPartial: (() -> Unit)? = null
     @Volatile private var activeLifecycleTurnId: String? = null
 
+    val requiresExclusiveMicrophone: Boolean get() = port.requiresExclusiveMicrophone
     fun isAvailable(): Boolean = port.isRecognitionAvailable()
 
     fun recognize(
