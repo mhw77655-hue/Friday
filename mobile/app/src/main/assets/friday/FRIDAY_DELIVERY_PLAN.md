@@ -1,6 +1,6 @@
 # FRIDAY — The Unified Vision and Delivery Plan
 
-**Plan revision:** 2026-12-02  
+**Plan revision:** 2026-12-05  
 **Status:** sole active delivery plan  
 **Product:** Friday — one continuing digital individual  
 **Android identity:** `ai.friday.assistant`  
@@ -3113,3 +3113,38 @@ This corrects the old PR #297 statement that no Friday-owned offline inference b
 7. Keep the canonical and APK-packaged plan byte-identical. Documentation-only changes are not an application release and must not be presented as one.
 
 The December 31, 2026 human-Friday outcome remains the controlling target. All proposed capabilities must be reported as proposed, implemented, merged, CI-validated, device-tested or physically accepted with those states kept distinct.
+
+
+## 34. Parallel integration checkpoint — 2026-12-05
+
+This checkpoint records verified repository changes and separates them from physical-device acceptance.
+
+### 34.1 Integrated increments
+
+- PR #336 merged to `main` as `f63010f44d1e1a92b02f689b73278cce6a0d4a72`. Its exact-head workflow `47457427551` passed all six JVM shards, debug APK, disposable Android phone-twin instrumentation, source inventory/Kotlin audit and artifact promotion. It adds a strict Edge0-35B asset-catalog adapter into Friday's independently trusted model-bundle manifest. It does **not** add archive acquisition/resume, the Edge0 native engine, tensor-level GGUF validation or a production backend. The Edge0 catalogue hashes are not a trust root.
+- PR #332 merged to `main` as `2a80d195eb6ebf442f0210624b3b5d3d6af03eef`. Its exact-head workflow `47457155856` passed the same required validation families. It adds an Android host-facts probe and a conservative Edge0 compatibility assessment for ABI, API level, CPU instruction evidence and disk capacity. It does **not** establish compatibility of the owner's physical phone, load a model or add an Edge0 runtime.
+- The two integrations preserve the owner-selected `llm.asm` / Strata architecture boundary. Edge0 remains a reference/asset format and optional future experiment, not a Friday production inference dependency.
+- The combined mainline workflow `47461447327` was pending when this checkpoint was written. Recheck its exact-head result; do not infer success from the two PR-head runs.
+
+### 34.2 Current production gaps confirmed from source
+
+- `ModelBackendCapabilities` now declares a versioned capability vocabulary and optional streaming interface, but the production `ProcessIsolatedModelBackend` still implements only `ModelBackend`. `InferenceService` still transports one complete generated string through a single request/response message. Streaming, native cancellation and capability negotiation are therefore **not yet wired end to end**.
+- The process-isolated `llm.asm` worker remains the selected offline runtime path. Its presence does not prove support for every GGUF architecture, sparse expert routing, weight paging, or models larger than available RAM. Measure load, first token, sustained decode, memory, storage I/O, cancellation and thermal behaviour on the target device.
+- The model-bundle manifest and directory verifier exist, and #336 adapts one model's metadata into that contract. The complete acquisition lifecycle in #325 remains unfinished: trusted provenance pinning, safe archive/tree ingestion, resumable transfer, free-space reservation, fsync/atomic promotion, interrupted-import recovery, immutable registry and Android restart acceptance.
+- Voice has separate recognizer, output, lifecycle and provider components, plus instrumentation. This is not yet proof of a complete, reliable STT → cognition → response → TTS conversation on the owner's phone, including interruption, cancellation, offline language packs and background/restart behaviour.
+- Cognitive identity, continuity, evidence retrieval and bounded operational learning are present in the production codebase. They do not yet establish open-ended human-like understanding, causal longitudinal development across held-out situations, or a verified Self-Constructing Brain capability-transfer/reconstruction cycle.
+- The live Friday bridge currently reports ready with a connected tunnel but packages source revision `313c6a18908b653ef6075d48bfb08ac122aca477`, not current main. The separate live-inspection session reports disconnected, and the inspection snapshot endpoint rejects its current payload shape. Do not submit device tasks against the stale bridge revision or claim current-build phone acceptance.
+
+### 34.3 Parallel execution tracks
+
+Run independent work concurrently while integrating on canonical `main` and validating each integrated head:
+
+1. Complete the model-bundle vault lifecycle and adversarial recovery tests; keep the existing single-file GGUF path intact.
+2. Wire the versioned inference capabilities through the isolated IPC boundary and the selected worker. Implement real streaming/backpressure/cancellation only where the backend can stop generation; advertise unsupported capabilities honestly.
+3. Audit and benchmark `llm.asm` model support and storage/RAM behaviour. Extend only measured, compatible paths; do not silently introduce GGML/Edge0 as a runtime.
+4. Continue causal character development and continuity tests: persistent internal change, restart, replay-blocked later behaviour, mechanism-off controls and independent evidence.
+5. Complete the voice turn lifecycle and interruption path across STT, cognition, response and TTS, with offline/online state and language-pack truth.
+6. Close Android inspection schema/session drift, then install and verify one exact signed candidate on the physical phone. Keep production signing and release separate from debug CI.
+7. Continue Builder, recovery, Shizuku/ADB operation, app/package management and update reliability as independent tracks, without bypassing owner approval or Android privilege boundaries.
+
+The end-of-year outcome remains the controlling target. Report each result as implemented, merged, CI-validated, device-tested or physically accepted; never collapse those states.
