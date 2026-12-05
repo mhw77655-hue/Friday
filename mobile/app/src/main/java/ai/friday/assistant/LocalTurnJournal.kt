@@ -52,7 +52,16 @@ object LocalTurnJournal {
      * Returns a future that completes only after the event is durably appended.
      * Callers that need a persistence guarantee must await this result.
      */
-    fun logTurn(fromFriday: Boolean, text: String): CompletableFuture<JournalAppendResult?> {
+    fun logTurn(fromFriday: Boolean, text: String) {
+        logTurnDurably(fromFriday, text).whenComplete { _, error ->
+            if (error != null) {
+                Log.e("LocalTurnJournal", "Turn event was not durably recorded", error)
+            }
+        }
+    }
+
+    /** Await this result at any turn boundary that requires a persistence guarantee. */
+    fun logTurnDurably(fromFriday: Boolean, text: String): CompletableFuture<JournalAppendResult?> {
         val current = journal ?: return failedFuture(
             IllegalStateException("LocalTurnJournal has not been initialized")
         )
@@ -124,14 +133,11 @@ internal class DurableTurnJournal(
                     }
                     completion.complete(JournalAppendResult(eventId, durableBytes))
                 } catch (error: Exception) {
-                    Log.e("LocalTurnJournal", "Could not durably append private turn journal entry", error)
                     completion.completeExceptionally(error)
                 }
             }
         } catch (rejected: RejectedExecutionException) {
-            val visibleFailure = JournalQueueFullException(rejected)
-            Log.e("LocalTurnJournal", "Turn journal rejected an event because its bounded queue is full", visibleFailure)
-            completion.completeExceptionally(visibleFailure)
+            completion.completeExceptionally(JournalQueueFullException(rejected))
         }
         return completion
     }
