@@ -166,7 +166,6 @@ class WallClockAllowlistTest {
         put("cognitive/memory/MemoryContinuityAdapter.kt", 1)
         put("cognitive/memory/MemoryProvenance.kt", 9)
         put("cognitive/memory/MemoryUpdateEngine.kt", 8)
-        put("diagnostics/TurnDiagnosticJournal.kt", 1)
 
         // ── cognitive model: self/user/world model records ────────────────────
         put("cognitive/model/ModelFact.kt", 5)
@@ -221,7 +220,7 @@ class WallClockAllowlistTest {
         put("resource/ResourceGovernor.kt", 1)
 
         // ── the Android composition root ─────────────────────────────────────
-        put("onefriday/AndroidPlatformPorts.kt", 4)
+        put("onefriday/AndroidPlatformPorts.kt", 6)
         put("resolution/FuzzyCommandResolver.kt", 1)
         put("threads/ThreadObjects.kt", 1)
     }
@@ -269,7 +268,6 @@ class WallClockAllowlistTest {
         put("cognitive/memory/MemoryContinuityAdapter.kt", "id suffix bridging a store item to an experience id")
         put("cognitive/memory/MemoryProvenance.kt", "provenance verification stamp, relationship/fact id suffixes and record created/updated/accessed stamps")
         put("cognitive/memory/MemoryUpdateEngine.kt", "updated-at stamps, experience timestamp and the monotonic createdAt fallback")
-        put("diagnostics/TurnDiagnosticJournal.kt", "the journal event timestamp; production supplies the shared composition-root clock")
 
         put("cognitive/model/ModelFact.kt", "fact id suffix, observed/updated/last-verified stamps and the verification-event timestamp")
         put("cognitive/model/ModelPersistence.kt", "the durable model store's own record timestamps (one per persisted field group)")
@@ -322,7 +320,7 @@ class WallClockAllowlistTest {
 
         put("resource/ResourceGovernor.kt", "the admission record's last-activity stamp — written and never read for a decision")
 
-        put("onefriday/AndroidPlatformPorts.kt", "two adapter constructor defaults (AndroidPlatformPorts and AndroidPlatformStores) plus monotonic start/end reads for durable turn-journal acknowledgement timing; Android root supplies the shared clock")
+        put("onefriday/AndroidPlatformPorts.kt", "two adapter constructor defaults (AndroidPlatformPorts and AndroidPlatformStores) plus monotonic start/end reads and the injected journal clock read for durable turn-journal acknowledgement timing; Android root supplies the shared clock")
         put("resolution/FuzzyCommandResolver.kt", "nowMs default on the recency-aware match")
         put("threads/ThreadObjects.kt", "the tracker's injected now default; a host that wants host-time decay passes it")
     }
