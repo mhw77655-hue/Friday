@@ -6,9 +6,9 @@ package ai.friday.assistant.voice
  * it costs (disk/RAM), and which provider speaks through it. Models are NOT
  * eagerly loaded — [VoiceModelManager] acquires on first use and can unload.
  *
- * Sources: sherpa-onnx public GitHub release `tts-models` (no HF auth needed).
- * Layout verified from sherpa-onnx docs: archive extracts to a directory
- * containing `model.onnx`, `tokens.txt`, `voices.bin`.
+ * Sources: sherpa-onnx public GitHub releases `tts-models` and `asr-models`.
+ * TTS packs use provider-specific model/tokens/voice files; Moonshine ASR packs
+ * use `encoder_model.ort`, `decoder_model_merged.ort`, and `tokens.txt`.
  */
 object VoiceModelManifest {
 

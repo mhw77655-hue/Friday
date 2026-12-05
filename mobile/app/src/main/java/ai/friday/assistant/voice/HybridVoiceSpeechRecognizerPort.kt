@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicLong
 
 class HybridVoiceSpeechRecognizerPort(
     private val context: Context,
@@ -19,6 +20,7 @@ class HybridVoiceSpeechRecognizerPort(
     private val platformFallback: SpeechRecognizerPort
 ) : SpeechRecognizerPort {
     @Volatile private var activeJob: Job? = null
+    private val requestGeneration = AtomicLong(0)
 
     private fun localHost(): VoiceOrganismHost? =
         runCatching { hostProvider() }.getOrNull()
@@ -30,11 +32,13 @@ class HybridVoiceSpeechRecognizerPort(
 
     override fun recognize(locale: Locale, onPartial: (String?) -> Unit, onResult: (String?) -> Unit) {
         val host = localHost()
+        val generation = requestGeneration.incrementAndGet()
+        activeJob?.cancel()
         if (host == null) {
+            FridayMic.stop()
             platformFallback.recognize(locale, onPartial, onResult)
             return
         }
-        activeJob?.cancel()
         FridayMic.start(scope)
         activeJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             var wav: java.io.File? = null
@@ -59,12 +63,13 @@ class HybridVoiceSpeechRecognizerPort(
                 onResult(null)
             } finally {
                 wav?.delete()
-                activeJob = null
+                if (requestGeneration.get() == generation) activeJob = null
             }
         }
     }
 
     override fun cancel() {
+        requestGeneration.incrementAndGet()
         activeJob?.cancel()
         activeJob = null
         FridayMic.stop()

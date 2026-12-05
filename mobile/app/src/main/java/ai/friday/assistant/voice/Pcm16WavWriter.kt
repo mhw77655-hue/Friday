@@ -13,7 +13,7 @@ internal object Pcm16WavWriter {
         require(samples.isNotEmpty()) { "Cannot write an empty utterance." }
         require(samples.size <= SAMPLE_RATE * MAX_SECONDS) { "Utterance exceeds the local ASR limit." }
         val dataBytes = samples.size * 2
-        val target = File(cacheDir, "friday-asr-\${UUID.randomUUID()}.wav")
+        val target = File(cacheDir, "friday-asr-${UUID.randomUUID()}.wav")
         BufferedOutputStream(FileOutputStream(target)).use { out ->
             out.writeAscii("RIFF")
             out.writeIntLe(36 + dataBytes)
