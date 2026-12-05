@@ -28,7 +28,7 @@ sealed interface Edge0AndroidHostAssessment {
  * runtime can sustain acceptable performance.
  */
 object Edge0AndroidHostCompatibility {
-    const val MINIMUM_ANDROID_API = 33
+    const val MINIMUM_ANDROID_API = 28
     const val REQUIRED_ABI = "arm64-v8a"
     const val MINIMUM_FREE_BYTES = 42L * 1024L * 1024L * 1024L
 
