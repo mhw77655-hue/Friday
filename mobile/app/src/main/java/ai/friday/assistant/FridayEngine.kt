@@ -827,6 +827,24 @@ object FridayEngine {
                 )
             )
 
+            ai.friday.assistant.capability.CapabilityRegistryHolder.get().register(
+                ai.friday.assistant.capability.CapabilityRegistry.Capability(
+                    id = "voice_organism_stt_v1",
+                    version = "1.0",
+                    name = "Voice organism (local speech recognition)",
+                    function = "transcribe utterances locally with Moonshine v2 in the isolated :voice habitat",
+                    category = ai.friday.assistant.capability.CapabilityRegistry.Category.STT,
+                    model = "sherpa-onnx/moonshine-v2-ar-en",
+                    ramEstimateMb = 512,
+                    cpuEstimatePercent = 35.0,
+                    startupCostMs = 2_000,
+                    latencyMs = 400,
+                    languages = setOf("ar", "ar-EG", "en", "en-US", "en-GB"),
+                    quality = ai.friday.assistant.capability.CapabilityRegistry.QualityTier.HIGH,
+                    tags = setOf("r2", "habitat", "moonshine", "offline", "local")
+                )
+            )
+
             // Friday speaks through her in-app :voice habitat. The habitat owns
             // sherpa-onnx and its downloaded model packs; the app process only
             // plays the resulting PCM through AudioTrack. No Termux Chatterbox
