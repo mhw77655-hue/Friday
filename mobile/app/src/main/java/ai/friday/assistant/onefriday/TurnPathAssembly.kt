@@ -425,6 +425,19 @@ class TurnPathAssembly private constructor(
                 scope = ports.modelScope(),
                 memoryStore = memoryStore,
                 modelManager = modelManager,
+                decompositionComplete = { prompt ->
+                    val wake = modelManager.wake(
+                        ai.friday.assistant.model.OrganRole.REASONING,
+                        task = "local-capability-plan"
+                    )
+                    try {
+                        modelManager.sendWithContextAsync(prompt, emptyList(), wake.handle)
+                    } finally {
+                        if (wake.servedTier == ai.friday.assistant.model.ModelTier.ON_DEMAND_REASONING) {
+                            modelManager.release(ai.friday.assistant.model.OrganRole.REASONING)
+                        }
+                    }
+                },
                 cognitiveAdmissionPolicy = cognitiveAdmissionPolicy,
                 blendedRetriever = retriever,
                 graphStore = graphStore,
@@ -498,14 +511,14 @@ class TurnPathAssembly private constructor(
             // One adaptive event/organ fabric coordinates experience, cognition,
             // local expression and outcome learning for the same Friday individual.
             val processAlgorithm = UnifiedProcessAlgorithm(
-                cognitiveProcess = { request ->
+                cognitiveReply = { request ->
                     engine.process(
                         userText = request.text,
                         sessionContext = request.sessionContext,
                         sendBlock = request.sendBlock,
                         interlocutor = request.interlocutor,
                         allowModelWake = request.allowLocalModelWake
-                    )
+                    ).responseText
                 },
                 experienceObserver = modelFreeMind::observe,
                 localExpression = modelFreeMind::respond,

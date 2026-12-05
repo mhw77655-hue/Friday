@@ -219,11 +219,24 @@ class CognitiveEngineTest {
 
 
     @Test
-    fun `model-free process routes a Friday command using local inference`() = runBlocking {
-        val result = engine.process("Friday turn on the lights")
+    fun `command without a planner and without a model returns an honest blocked result`() = runBlocking {
+        val result = engine.process("Build the new feature")
 
         assertEquals(CognitiveEngine.TurnDecision.PLAN, result.decision)
         assertEquals(IntentState.COMMAND, result.cognitiveResult.intentResult.finalIntent)
+        assertTrue(result.responseText.orEmpty().contains("no matching local capability"))
+        assertTrue(result.responseText.orEmpty().contains("I have not performed the action"))
+    }
+
+    @Test
+    fun `unmatched conversational imperative falls back to local conversation without claiming execution`() = runBlocking {
+        var sentPrompt: String? = null
+        val result = engine.process("Friday tell me a joke", sendBlock = { sentPrompt = it })
+
+        assertEquals(CognitiveEngine.TurnDecision.PLAN, result.decision)
+        assertEquals(null, result.responseText)
+        assertTrue(sentPrompt.orEmpty().contains("No registered local capability"))
+        assertTrue(sentPrompt.orEmpty().contains("have NOT executed it"))
     }
 
     @Test
@@ -237,6 +250,7 @@ class CognitiveEngineTest {
         val result = conflictingEngine.process("Friday turn on the lights")
 
         assertEquals(CognitiveEngine.TurnDecision.PLAN, result.decision)
+        assertTrue(result.responseText.orEmpty().contains("I have not executed it"))
     }
 
     @Test
@@ -257,6 +271,58 @@ class CognitiveEngineTest {
         assertEquals(CognitiveEngine.TurnDecision.DIRECT_REPLY, turnResult.decision)
         assertEquals("hello friday", sentMessage)
         assertEquals(1L, engine.getCurrentState().turnIndex)
+    }
+
+    @Test
+    fun `command executes only an operation registered in the local capability fabric`() = runBlocking {
+        var invocations = 0
+        val fabric = ai.friday.assistant.cognitive.capability.CapabilityFabric(
+            ai.friday.assistant.cognitive.immune.ImmuneSystem(
+                ai.friday.assistant.failure.FailureSurface()
+            )
+        )
+        val capability = object : ai.friday.assistant.cognitive.capability.Capability {
+            override val descriptor = ai.friday.assistant.cognitive.capability.CapabilityDescriptor(
+                id = "test.local-light",
+                name = "Test local light",
+                category = "test",
+                supportedOperations = setOf("turn_on_lights")
+            )
+
+            override suspend fun invoke(
+                request: ai.friday.assistant.cognitive.execution.ActionRequest
+            ) = ai.friday.assistant.cognitive.execution.ExecutionResult.ok(
+                output = mapOf("outcome" to "Test light is on")
+            ).also { invocations++ }
+
+            override suspend fun verifyPostcondition(
+                request: ai.friday.assistant.cognitive.execution.ActionRequest,
+                result: ai.friday.assistant.cognitive.execution.ExecutionResult
+            ): Boolean = result.output["outcome"] == "Test light is on"
+        }
+        fabric.register(capability)
+        fabric.registry.transitionTo(
+            "test.local-light",
+            ai.friday.assistant.cognitive.capability.CapabilityLifecycle.AVAILABLE
+        )
+
+        val executableEngine = CognitiveEngine(
+            scope = scope,
+            memoryStore = memoryStore,
+            capabilityFabric = fabric,
+            decompositionComplete = {
+                """{"subgoals":[{"description":"Turn on the test light","operation":"turn_on_lights","parameters":{}}]}"""
+            }
+        )
+        val result = executableEngine.process(
+            "Friday turn on the lights",
+            sendBlock = { throw AssertionError("an executable command must not be sent as ordinary chat") }
+        )
+
+        assertEquals(CognitiveEngine.TurnDecision.PLAN, result.decision)
+        assertEquals(1, invocations)
+        assertTrue(result.responseText.orEmpty().contains("Completed the requested task"))
+        assertTrue(result.responseText.orEmpty().contains("Test light is on"))
     }
 
     /** In-memory MemoryStorePort fake — no Android Context, no disk. */

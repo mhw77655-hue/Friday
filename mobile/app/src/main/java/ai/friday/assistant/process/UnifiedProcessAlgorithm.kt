@@ -23,7 +23,9 @@ import java.util.concurrent.atomic.AtomicLong
  * production composition.
  */
 class UnifiedProcessAlgorithm(
-    private val cognitiveProcess: suspend (TurnRequest) -> Unit,
+    private val cognitiveProcess: suspend (TurnRequest) -> Unit = {},
+    /** Optional cognitive path that can return an already-completed local action result. */
+    private val cognitiveReply: (suspend (TurnRequest) -> String?)? = null,
     private val experienceObserver: (String) -> Unit = {},
     private val localExpression: (String) -> String? = { null },
     private val outcomeObserver: (String, String) -> Unit = { _, _ -> },
@@ -134,7 +136,15 @@ class UnifiedProcessAlgorithm(
                 return if (isResourceConstrained(context.resources)) -80.0 else 10.0
             }
             override suspend fun execute(event: ProcessEvent, context: ProcessContext): OrganResult {
-                cognitiveProcess(context.request)
+                val reply = cognitiveReply?.invoke(context.request)?.takeIf { it.isNotBlank() }
+                if (cognitiveReply == null) cognitiveProcess(context.request)
+                if (reply != null) {
+                    context.replyText = reply
+                    return OrganResult(
+                        next = listOf(ProcessEvent(ProcessEvent.OUTCOME_OBSERVED)),
+                        evidence = mapOf("cognition" to "processed", "route" to "local_action_result")
+                    )
+                }
                 val next = if (context.request.allowLocalModelWake) emptyList()
                     else listOf(ProcessEvent(ProcessEvent.LOCAL_EXPRESSION_REQUIRED))
                 return OrganResult(
@@ -154,7 +164,16 @@ class UnifiedProcessAlgorithm(
             override suspend fun execute(event: ProcessEvent, context: ProcessContext): OrganResult {
                 // Under critical host pressure, keep Friday's cognition alive
                 // without waking the local neural backend on this turn.
-                cognitiveProcess(context.request.copy(allowLocalModelWake = false, sendBlock = {}))
+                val constrainedRequest = context.request.copy(allowLocalModelWake = false, sendBlock = {})
+                val reply = cognitiveReply?.invoke(constrainedRequest)?.takeIf { it.isNotBlank() }
+                if (cognitiveReply == null) cognitiveProcess(constrainedRequest)
+                if (reply != null) {
+                    context.replyText = reply
+                    return OrganResult(
+                        next = listOf(ProcessEvent(ProcessEvent.OUTCOME_OBSERVED)),
+                        evidence = mapOf("route" to "offline_cognitive_resource_result")
+                    )
+                }
                 return OrganResult(
                     next = listOf(ProcessEvent(ProcessEvent.LOCAL_EXPRESSION_REQUIRED)),
                     evidence = mapOf("route" to "offline_cognitive_resource_fallback")

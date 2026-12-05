@@ -82,6 +82,25 @@ class UnifiedProcessAlgorithmTest {
     }
 
     @Test
+    fun `completed local action result flows through the shared outcome path`() = runBlocking {
+        val events = mutableListOf<String>()
+        val algorithm = UnifiedProcessAlgorithm(
+            cognitiveReply = { "Action completed and verified." },
+            experienceObserver = { events += "experience" },
+            outcomeObserver = { input, output -> events += "outcome:$input:$output" }
+        )
+
+        val result = algorithm.processTurn(
+            UnifiedProcessAlgorithm.TurnRequest("Do the requested task", null, null, true, {})
+        )
+
+        assertTrue(result.success)
+        assertEquals("Action completed and verified.", result.replyText)
+        assertEquals(listOf("experience", "outcome:Do the requested task:Action completed and verified."), events)
+        assertTrue(result.transitions.any { it.organId == "cognition.integrator" })
+    }
+
+    @Test
     fun `organ registry supports replacement without changing the coordinator`() {
         val algorithm = UnifiedProcessAlgorithm(cognitiveProcess = {})
         val organ = object : UnifiedProcessAlgorithm.Organ {

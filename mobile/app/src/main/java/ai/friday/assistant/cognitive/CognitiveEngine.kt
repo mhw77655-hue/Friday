@@ -579,8 +579,26 @@ class CognitiveEngine(
                     null
                 }
             }
-            TurnDecision.CAPABILITY_CALL -> null
-            TurnDecision.PLAN -> null
+            TurnDecision.CAPABILITY_CALL, TurnDecision.PLAN -> {
+                val executionResult = executeGoalFromTurn(userText, allowModelWake)
+                if (executionResult != null) {
+                    executionResult
+                } else {
+                    val safeConversationPrompt = fullContextMessage +
+                        "\n\n[Execution boundary] No registered local capability produced a valid executable plan for this request. " +
+                        "Respond naturally if this is a conversational request. If it requires an action, clearly say you have NOT executed it. " +
+                        "Never imply that an action occurred or that a result was verified."
+                    when {
+                        sendBlock != null -> {
+                            sendBlock(safeConversationPrompt)
+                            null
+                        }
+                        modelCall != null -> modelCall(safeConversationPrompt)
+                        modelManager != null -> modelManager.sendWithContextAsync(safeConversationPrompt, memoryItems)
+                        else -> "I could not execute this request because no matching local capability is available. I have not performed the action."
+                    }
+                }
+            }
             TurnDecision.NEEDS_CLARIFICATION -> null
         }
         val generateMs = (System.nanoTime() - generateStartNs) / 1_000_000L
@@ -642,6 +660,64 @@ class CognitiveEngine(
      * enabled. Null/disabled ⇒ no-op — the trace file provably stays the same
      * size across the turn (AC5 negative control).
      */
+    /**
+     * Execute a command through Friday's local model and registered capability
+     * fabric. Missing planner/model/capability paths are reported honestly;
+     * they are never converted into pretend completion or cloud inference.
+     */
+    private suspend fun executeGoalFromTurn(goalText: String, allowModelWake: Boolean): String? {
+        if (!allowModelWake) {
+            return "I understood this as an action request, but local reasoning is currently unavailable under the device's resource limits. I have not executed it."
+        }
+        // A conversational imperative ("tell me a joke") is not necessarily an
+        // executable action. Let the local conversation model handle it when
+        // no registered operation can execute it.
+        if (decompositionComplete == null || capabilityFabric == null) return null
+
+        taskWorkingMemory.clear()
+        return try {
+            decompose(goalText)
+            val completed = mutableListOf<TaskWorkingMemory.ResultEntry>()
+            val stepBudget = 32 * (maxReplansPerTask + 1)
+            while (completed.size < stepBudget) {
+                val next = runNext() ?: break
+                completed += next
+            }
+            if (taskWorkingMemory.pendingSubgoalDescriptions().isNotEmpty()) {
+                taskWorkingMemory.recordResult(
+                    subgoal = "remaining plan steps",
+                    success = false,
+                    detail = "Execution stopped at the bounded per-turn step budget; remaining actions were not run.",
+                    status = TaskWorkingMemory.ResultStatus.BLOCKED
+                )
+            }
+            val results = taskWorkingMemory.getHistory()
+            val succeeded = results.count { it.status == TaskWorkingMemory.ResultStatus.SUCCEEDED }
+            val unresolved = results.filter { it.status != TaskWorkingMemory.ResultStatus.SUCCEEDED }
+            when {
+                results.isEmpty() ->
+                    "I could not create an executable plan for that request. No action was run."
+                unresolved.isEmpty() ->
+                    "Completed the requested task.\n" + results.joinToString("\n") { "- ${it.subgoal}: ${it.detail}" }
+                succeeded > 0 ->
+                    "I completed part of the task, but some actions remain unresolved.\n" +
+                        results.joinToString("\n") { "- ${it.subgoal}: ${it.detail}" }
+                else ->
+                    "I could not complete the task. No action was verified as successful.\n" +
+                        results.joinToString("\n") { "- ${it.subgoal}: ${it.detail}" }
+            }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: DecompositionException) {
+            // No valid operation was produced from the live capability
+            // registry. Fall back to natural local conversation below, with
+            // an explicit instruction never to claim the action was performed.
+            null
+        } catch (failure: Exception) {
+            "I could not safely execute that request: ${failure.message ?: failure.javaClass.simpleName}. No successful completion is being claimed."
+        }
+    }
+
     private fun buildSituationState(
         userText: String,
         context: TurnContext?

@@ -159,7 +159,7 @@ class StreamingTts(
                     message = "No installed on-device TTS voice is available",
                     source = "StreamingTts",
                     dependency = languageRouter.currentLanguage.value.code,
-                    recoverability = ai.friday.assistant.failure.Recoverability.USER_ACTION_REQUIRED,
+                    recoverability = ai.friday.assistant.failure.Recoverability.PERMANENT,
                     recoveryAction = ai.friday.assistant.failure.RecoveryAction.USER_ACTION_REQUIRED
                 )
                 ai.friday.assistant.tts.ProcessTtsHolder.gate.markFailed(
@@ -435,7 +435,7 @@ class StreamingTts(
                     message = "No installed on-device TTS voice for the requested language",
                     source = "StreamingTts",
                     dependency = language.code,
-                    recoverability = ai.friday.assistant.failure.Recoverability.USER_ACTION_REQUIRED,
+                    recoverability = ai.friday.assistant.failure.Recoverability.PERMANENT,
                     recoveryAction = ai.friday.assistant.failure.RecoveryAction.USER_ACTION_REQUIRED
                 )
             )
@@ -580,7 +580,7 @@ class StreamingTts(
                     message = "No installed on-device TTS voice for the requested language",
                     source = "StreamingTts",
                     dependency = language.code,
-                    recoverability = ai.friday.assistant.failure.Recoverability.USER_ACTION_REQUIRED,
+                    recoverability = ai.friday.assistant.failure.Recoverability.PERMANENT,
                     recoveryAction = ai.friday.assistant.failure.RecoveryAction.USER_ACTION_REQUIRED
                 )
             )

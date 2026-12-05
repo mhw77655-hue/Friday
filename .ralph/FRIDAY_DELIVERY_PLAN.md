@@ -3303,3 +3303,15 @@ Do not invent parallel-agent execution or count issue edits as code. Integrate o
 - Confirm on the physical phone which local voices are actually installed for English and Egyptian Arabic.
 - Run the full speech round trip with networking disabled, including interruption and restart.
 - This correction does not install language packs or claim Egyptian-dialect quality; the Nabra pack is a Modern Standard Arabic baseline, not a verified Egyptian dialect voice.
+
+
+### 39.4 Compile correction
+- Exact-head build `47480132525` caught an invalid enum reference in the new failure reports: `Recoverability.USER_ACTION_REQUIRED` does not exist. The correct recoverability is `PERMANENT`; `USER_ACTION_REQUIRED` belongs to `RecoveryAction`.
+- Corrected all four references in the speech-input and TTS paths. The failing build is not being counted as verified; the combined follow-up requires a fresh exact-head build.
+
+
+### 40.4 Conversational imperative fallback
+- Local intent inference can classify conversational imperatives such as "tell me a joke" as COMMAND. Treating every imperative as an executable action would break ordinary conversation.
+- When no valid operation can be formed from Friday's registered capability catalogue, the turn now falls back to the local conversation model with an explicit instruction to answer naturally and never claim the action was executed.
+- If the local model is unavailable, Friday returns an honest no-capability/no-execution response. A resource-constrained turn never wakes the planner model.
+- Added regression coverage for this fallback boundary.

@@ -62,7 +62,7 @@ class PlatformSpeechRecognizerPort(
                     message = unavailable,
                     source = "PlatformSpeechRecognizerPort",
                     dependency = locale.toLanguageTag(),
-                    recoverability = ai.friday.assistant.failure.Recoverability.USER_ACTION_REQUIRED,
+                    recoverability = ai.friday.assistant.failure.Recoverability.PERMANENT,
                     recoveryAction = ai.friday.assistant.failure.RecoveryAction.USER_ACTION_REQUIRED
                 )
             )
