@@ -8,6 +8,66 @@ import java.util.Locale
 
 class FridaySpeechRecognizerTest {
 
+    @Test
+    fun `speech recognizer emits privacy safe lifecycle evidence for a completed turn`() {
+        val recorder = VoiceTurnLifecycleRecorder()
+        val port = FakeRecognizerPort(transcript = "افتح الإعدادات")
+        val recognizer = FridaySpeechRecognizer(port, lifecycleRecorder = recorder)
+
+        recognizer.recognize(Locale("ar", "EG")) { }
+
+        val events = recorder.snapshot()
+        assertEquals(
+            listOf(
+                VoiceTurnStage.RECOGNIZER_CREATED,
+                VoiceTurnStage.SPEECH_SESSION_STARTED,
+                VoiceTurnStage.FINAL_TRANSCRIPT_RECEIVED
+            ),
+            events.map { it.stage }
+        )
+        assertTrue(events.all { it.localeTag == "ar-EG" })
+        assertTrue(events.all { it.component == "stt" })
+        assertTrue(events.all { it.turnId.isNotBlank() })
+    }
+
+    @Test
+    fun `unavailable recognizer records a failed stage without transcript content`() {
+        val recorder = VoiceTurnLifecycleRecorder()
+        val recognizer = FridaySpeechRecognizer(
+            FakeRecognizerPort(available = false),
+            lifecycleRecorder = recorder
+        )
+
+        recognizer.recognize(Locale.US) { }
+
+        assertEquals(
+            listOf(VoiceTurnStage.RECOGNIZER_CREATED, VoiceTurnStage.RECOGNIZER_FAILED),
+            recorder.snapshot().map { it.stage }
+        )
+        assertTrue(recorder.snapshot().none { it.component.contains("open") })
+    }
+
+    @Test
+    fun `cancellation is correlated and late platform callbacks remain excluded`() {
+        val recorder = VoiceTurnLifecycleRecorder()
+        val port = FakeRecognizerPort(transcript = null, completeImmediately = false)
+        val recognizer = FridaySpeechRecognizer(port, lifecycleRecorder = recorder)
+
+        recognizer.recognize(Locale.US) { }
+        recognizer.cancel()
+        port.resultCallback?.invoke("must not be captured")
+
+        assertEquals(
+            listOf(
+                VoiceTurnStage.RECOGNIZER_CREATED,
+                VoiceTurnStage.SPEECH_SESSION_STARTED,
+                VoiceTurnStage.TURN_CANCELLED
+            ),
+            recorder.snapshot().map { it.stage }
+        )
+        assertTrue(recorder.snapshot().none { it.component.contains("must not be captured") })
+    }
+
     private class FakeRecognizerPort(
         var available: Boolean = true,
         var transcript: String? = "open the door",

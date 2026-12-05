@@ -180,13 +180,15 @@ class PlatformSpeechRecognizerPort(
  */
 class FridaySpeechRecognizer(
     private val port: SpeechRecognizerPort,
-    private val onStatusChanged: (String) -> Unit = {}
+    private val onStatusChanged: (String) -> Unit = {},
+    private val lifecycleRecorder: VoiceTurnLifecycleRecorder? = null
 ) {
     @Volatile var status: String = "not started"
         private set
 
     private val generation = AtomicLong(0)
     @Volatile private var clearPartial: (() -> Unit)? = null
+    @Volatile private var activeLifecycleTurnId: String? = null
 
     fun isAvailable(): Boolean = port.isRecognitionAvailable()
 
@@ -195,9 +197,22 @@ class FridaySpeechRecognizer(
         onPartial: (String?) -> Unit = {},
         onResult: (String?) -> Unit
     ) {
+        val previousTurn = activeLifecycleTurnId
+        if (previousTurn != null) {
+            lifecycleRecorder?.record(previousTurn, VoiceTurnStage.TURN_CANCELLED, "stt")
+        }
         val session = generation.incrementAndGet()
+        val turnId = lifecycleRecorder?.newTurnId()
+        activeLifecycleTurnId = turnId
+        if (turnId != null) {
+            lifecycleRecorder.record(turnId, VoiceTurnStage.RECOGNIZER_CREATED, "stt", locale.toLanguageTag())
+        }
         clearPartial = { onPartial(null) }
         if (!isAvailable()) {
+            if (turnId != null) {
+                lifecycleRecorder?.record(turnId, VoiceTurnStage.RECOGNIZER_FAILED, "stt", locale.toLanguageTag())
+                activeLifecycleTurnId = null
+            }
             clearPartial?.invoke()
             clearPartial = null
             status = "unavailable"
@@ -207,6 +222,9 @@ class FridaySpeechRecognizer(
         }
         status = "listening"
         onStatusChanged(status)
+        if (turnId != null) {
+            lifecycleRecorder?.record(turnId, VoiceTurnStage.SPEECH_SESSION_STARTED, "stt", locale.toLanguageTag())
+        }
         var completed = false
         port.recognize(
             locale,
@@ -224,6 +242,16 @@ class FridaySpeechRecognizer(
                     onPartial(null)
                     clearPartial = null
                     val clean = text?.trim().orEmpty()
+                    if (turnId != null) {
+                        lifecycleRecorder?.record(
+                            turnId,
+                            if (clean.isNotBlank()) VoiceTurnStage.FINAL_TRANSCRIPT_RECEIVED
+                            else VoiceTurnStage.EMPTY_RECOGNITION_RESULT,
+                            "stt",
+                            locale.toLanguageTag()
+                        )
+                        activeLifecycleTurnId = null
+                    }
                     status = if (clean.isNotBlank()) "heard: $clean" else "no result"
                     onStatusChanged(status)
                     onResult(clean.ifBlank { null })
@@ -236,6 +264,10 @@ class FridaySpeechRecognizer(
         generation.incrementAndGet()
         clearPartial?.invoke()
         clearPartial = null
+        activeLifecycleTurnId?.let { turnId ->
+            lifecycleRecorder?.record(turnId, VoiceTurnStage.TURN_CANCELLED, "stt")
+        }
+        activeLifecycleTurnId = null
         port.cancel()
         status = "idle"
         onStatusChanged(status)
