@@ -221,7 +221,7 @@ class WallClockAllowlistTest {
         put("resource/ResourceGovernor.kt", 1)
 
         // ── the Android composition root ─────────────────────────────────────
-        put("onefriday/AndroidPlatformPorts.kt", 2)
+        put("onefriday/AndroidPlatformPorts.kt", 4)
         put("resolution/FuzzyCommandResolver.kt", 1)
         put("threads/ThreadObjects.kt", 1)
     }
@@ -322,7 +322,7 @@ class WallClockAllowlistTest {
 
         put("resource/ResourceGovernor.kt", "the admission record's last-activity stamp — written and never read for a decision")
 
-        put("onefriday/AndroidPlatformPorts.kt", "two adapter constructor defaults (AndroidPlatformPorts and AndroidPlatformStores); Android root supplies their shared clock")
+        put("onefriday/AndroidPlatformPorts.kt", "two adapter constructor defaults (AndroidPlatformPorts and AndroidPlatformStores) plus monotonic start/end reads for durable turn-journal acknowledgement timing; Android root supplies the shared clock")
         put("resolution/FuzzyCommandResolver.kt", "nowMs default on the recency-aware match")
         put("threads/ThreadObjects.kt", "the tracker's injected now default; a host that wants host-time decay passes it")
     }
