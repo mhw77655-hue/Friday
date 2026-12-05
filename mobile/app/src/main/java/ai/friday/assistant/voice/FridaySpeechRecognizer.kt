@@ -11,6 +11,9 @@ import java.util.concurrent.atomic.AtomicLong
 interface SpeechRecognizerPort {
     fun isRecognitionAvailable(): Boolean
 
+    /** Optional local-only availability explanation for the UI. */
+    fun availabilityMessage(): String? = null
+
     /** Begin one locale-specific session. A new call replaces the prior session. */
     fun recognize(
         locale: Locale,
@@ -29,8 +32,18 @@ class PlatformSpeechRecognizerPort(
 
     @Volatile private var activeRecognizer: android.speech.SpeechRecognizer? = null
 
-    override fun isRecognitionAvailable(): Boolean =
-        android.speech.SpeechRecognizer.isRecognitionAvailable(context)
+    override fun isRecognitionAvailable(): Boolean = availabilityMessage() == null
+
+    override fun availabilityMessage(): String? {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) {
+            return "On-device speech recognition requires Android 12 or later. Friday will not use network recognition."
+        }
+        return if (android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) {
+            null
+        } else {
+            "No on-device speech recognition service is available. Network recognition is disabled for Friday."
+        }
+    }
 
     override fun recognize(
         locale: Locale,
@@ -38,17 +51,27 @@ class PlatformSpeechRecognizerPort(
         onResult: (String?) -> Unit
     ) {
         cancel()
-        val useOnDeviceRecognizer =
-            android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S &&
-                android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+        val unavailable = availabilityMessage()
+        if (unavailable != null) {
+            onFailure(
+                ai.friday.assistant.failure.FailureReport(
+                    subsystem = "STT_PLATFORM",
+                    operation = "create_local_recognizer",
+                    severity = ai.friday.assistant.failure.FailureSeverity.RECOVERABLE,
+                    category = ai.friday.assistant.failure.FailureCategory.VOICE_INPUT,
+                    message = unavailable,
+                    source = "PlatformSpeechRecognizerPort",
+                    dependency = locale.toLanguageTag(),
+                    recoverability = ai.friday.assistant.failure.Recoverability.USER_ACTION_REQUIRED,
+                    recoveryAction = ai.friday.assistant.failure.RecoveryAction.USER_ACTION_REQUIRED
+                )
+            )
+            onPartial(null)
+            onResult(null)
+            return
+        }
         val sr = try {
-            if (useOnDeviceRecognizer) {
-                android.speech.SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
-            } else {
-                // Keep the system recognizer's network-capable path available
-                // when this device has no installed on-device language pack.
-                android.speech.SpeechRecognizer.createSpeechRecognizer(context)
-            }
+            android.speech.SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
         } catch (failure: Throwable) {
             onFailure(
                 ai.friday.assistant.failure.FailureReport(
@@ -132,7 +155,7 @@ class PlatformSpeechRecognizerPort(
             putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, locale.toLanguageTag())
             putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, locale.toLanguageTag())
             putExtra(android.speech.RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE, useOnDeviceRecognizer)
+            putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 3)
         }
 
@@ -215,7 +238,7 @@ class FridaySpeechRecognizer(
             }
             clearPartial?.invoke()
             clearPartial = null
-            status = "unavailable"
+            status = port.availabilityMessage() ?: "unavailable"
             onStatusChanged(status)
             onResult(null)
             return

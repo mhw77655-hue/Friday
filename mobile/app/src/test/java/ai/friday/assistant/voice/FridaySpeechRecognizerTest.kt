@@ -72,13 +72,16 @@ class FridaySpeechRecognizerTest {
         var available: Boolean = true,
         var transcript: String? = "open the door",
         var cancelled: Boolean = false,
-        var completeImmediately: Boolean = true
+        var completeImmediately: Boolean = true,
+        private val availabilityMessage: String? = null
     ) : SpeechRecognizerPort {
         var lastLocale: Locale? = null
         var partialCallback: ((String?) -> Unit)? = null
         var resultCallback: ((String?) -> Unit)? = null
 
         override fun isRecognitionAvailable(): Boolean = available
+
+        override fun availabilityMessage(): String? = availabilityMessage
 
         override fun recognize(
             locale: Locale,
@@ -104,6 +107,20 @@ class FridaySpeechRecognizerTest {
         recognizer.recognize(Locale.US) { delivered = it }
         assertNull(delivered)
         assertEquals("unavailable", recognizer.status)
+    }
+
+    @Test
+    fun `local recognizer unavailability is surfaced without invoking any recognizer`() {
+        val reason = "No on-device speech recognition service is available. Network recognition is disabled for Friday."
+        val port = FakeRecognizerPort(available = false, availabilityMessage = reason)
+        val recognizer = FridaySpeechRecognizer(port)
+        var delivered: String? = "sentinel"
+
+        recognizer.recognize(Locale.US) { delivered = it }
+
+        assertNull(delivered)
+        assertEquals(reason, recognizer.status)
+        assertNull(port.lastLocale)
     }
 
     @Test

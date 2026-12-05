@@ -3252,3 +3252,25 @@ Do not invent parallel-agent execution or count issue edits as code. Integrate o
 3. Disable networking; repeat conversation, interrupt generation, restart Friday and repeat without changing the selected identity/model.
 4. Record first-token latency, decode tokens/second, peak memory, thermal state, battery and failure/recovery behaviour. Do not infer these values from emulator CI.
 5. Continue independent work on voice, perception, experience-driven development, Builder, recovery and signed release while the model/device gate is being closed.
+
+
+---
+
+## 38. Offline speech recognition boundary — 2026-12-05
+
+### 38.1 Source finding
+- The Android STT adapter preferred the on-device recognizer when the service existed, but fell back to the general platform recognizer when it did not.
+- Android documents the general recognizer as potentially network-backed, while `createOnDeviceSpeechRecognizer` explicitly creates an on-device recognizer and fails if the on-device service is unavailable. Friday must not silently cross that boundary.
+
+### 38.2 Mainline correction
+- Removed the general/network-capable recognizer fallback.
+- The adapter now reports an explicit availability reason on Android versions without the on-device API or when the device has no on-device recognizer service.
+- Recognition creation always uses `createOnDeviceSpeechRecognizer`; offline preference is set explicitly.
+- Added a unit test proving an unavailable local recognizer is surfaced without starting a recognition session.
+- This does not guarantee a language pack is installed for every locale. The device must still be checked for the requested language, and a missing pack must not trigger a network fallback.
+
+### 38.3 Validation status
+- Model-vault commit `5c87e4f7e0ccc1f069bd9f77f5c71e22a1d87766` built a debug APK and passed source audit, disposable Android instrumentation, and five of six JVM shards.
+- JVM shard 4 failed in the pre-existing `WallClockAllowlistTest` AC3 assertion; the model-vault code does not contain direct clock reads. The allowlist mismatch remains to be diagnosed; aggregate test evidence and APK promotion were consequently blocked.
+- The live phone inspection remains disconnected. No claim is made that local speech or model inference has been exercised on the owner's physical device.
+- Exact-head CI for this speech correction is pending.
