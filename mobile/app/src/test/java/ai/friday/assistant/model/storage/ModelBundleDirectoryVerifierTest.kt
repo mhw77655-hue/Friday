@@ -84,6 +84,28 @@ class ModelBundleDirectoryVerifierTest {
     }
 
     @Test
+    fun `rejects hard links even when both paths appear in the manifest`() = runBlocking {
+        val root = Files.createTempDirectory("friday-bundle-hardlink").toFile()
+        try {
+            val manifest = createBundle(root)
+            val original = File(root, "weights/00001.gguf")
+            val alias = File(root, "weights/00002.gguf")
+            Files.createLink(alias.toPath(), original.toPath())
+            val originalRecord = manifest.files.first { it.path == "weights/00001.gguf" }
+            val withAlias = manifest.copy(
+                files = manifest.files + originalRecord.copy(path = "weights/00002.gguf")
+            )
+            assertRejected {
+                runBlocking {
+                    ModelBundleDirectoryVerifier.verify(root, withAlias, trusted(withAlias))
+                }
+            }
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `rejects symbolic links without following them`() = runBlocking {
         val root = Files.createTempDirectory("friday-bundle-link").toFile()
         try {

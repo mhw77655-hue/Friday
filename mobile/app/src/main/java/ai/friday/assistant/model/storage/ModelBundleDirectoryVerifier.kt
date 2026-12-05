@@ -35,6 +35,7 @@ object ModelBundleDirectoryVerifier {
         val canonicalRoot = root.canonicalFile
         val rootPrefix = canonicalRoot.path + File.separator
         val entries = ArrayList<BundleArchiveEntry>()
+        val regularFiles = ArrayList<java.nio.file.Path>()
 
         Files.walk(root.toPath()).use { paths ->
             val iterator = paths.iterator()
@@ -53,8 +54,13 @@ object ModelBundleDirectoryVerifier {
                     Files.isSymbolicLink(path) -> throw IllegalArgumentException(
                         "Bundle contains a symbolic link: $relative"
                     )
-                    Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) ->
+                    Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) -> {
+                        require(regularFiles.none { Files.isSameFile(it, path) }) {
+                            "Bundle contains multiple paths to the same underlying file (hard link): $relative"
+                        }
+                        regularFiles.add(path)
                         BundleArchiveEntryType.REGULAR_FILE
+                    }
                     Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS) ->
                         BundleArchiveEntryType.DIRECTORY
                     else -> BundleArchiveEntryType.SPECIAL
