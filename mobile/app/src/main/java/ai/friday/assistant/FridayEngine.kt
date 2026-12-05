@@ -802,6 +802,7 @@ object FridayEngine {
                 profileStore = voiceProfileStore
             )
             FridayEngine.voiceOutputPath = voiceOutputPath
+            ai.friday.assistant.latency.LatencyLayer.setStreamingVoiceOutput(voiceOutputPath)
             bodyCoordinator.attachVoiceOutput(voiceOutputPath)
 
             val voiceMicroSystem = ai.friday.assistant.voice.VoiceOrganismMicroSystem(voiceHost)

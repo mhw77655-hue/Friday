@@ -127,6 +127,7 @@ class ModelManager(
     private val sendMutex = Mutex()
     /** Only the generation currently holding the single-slot worker may be cancelled by barge-in. */
     private val activeGenerationJob = java.util.concurrent.atomic.AtomicReference<Job?>(null)
+    private val generationSequence = java.util.concurrent.atomic.AtomicLong(0L)
 
     // Available provider profiles for the Model Manager UI
     private val _availableProviders = MutableStateFlow<List<ModelProvider>>(
@@ -841,11 +842,12 @@ class ModelManager(
     }
 
     /** Fire-and-forget conversation send against the active provider. */
-    fun send(message: String) {
+    fun send(message: String, listener: ModelGenerationListener? = null) {
         // Consume and pin a turn-booked model synchronously, before the
         // coroutine is scheduled. Otherwise a pressure sweep could unload it
         // in the gap between booking and the first inference instruction.
         val pinned = turnServeHandle.getAndSet(null)?.let(::pinBookedHandle)
+        val generationId = generationSequence.incrementAndGet()
         scope.launch {
             val generationJob = currentCoroutineContext().job
             var locked = false
@@ -853,7 +855,13 @@ class ModelManager(
                 sendMutex.lock()
                 locked = true
                 activeGenerationJob.set(generationJob)
-                attemptSend(message, attempt = 0, pinnedHandle = pinned)
+                attemptSend(
+                    message,
+                    attempt = 0,
+                    pinnedHandle = pinned,
+                    generationId = generationId,
+                    listener = listener
+                )
             } finally {
                 if (locked) {
                     activeGenerationJob.compareAndSet(generationJob, null)
@@ -871,19 +879,28 @@ class ModelManager(
         )
     }
 
-    private suspend fun generateBackendContent(handle: ModelHandle, prompt: String): String {
+    private suspend fun generateBackendContent(
+        handle: ModelHandle,
+        prompt: String,
+        onTextDelta: ((String) -> Unit)? = null
+    ): String {
         val streaming = modelBackend as? StreamingModelBackend
-            ?: return modelBackend.generate(handle, prompt)
+            ?: return modelBackend.generate(handle, prompt).also { content ->
+                if (content.isNotEmpty()) onTextDelta?.invoke(content)
+            }
         val generated = StringBuilder()
         var expectedSequence = 0L
         var completed = false
         streaming.generateStream(handle, prompt).collect { event ->
             require(event.sequence == expectedSequence) {
-                "Inference stream sequence gap: expected $expectedSequence, received \${event.sequence}."
+                "Inference stream sequence gap: expected $expectedSequence, received ${event.sequence}."
             }
             expectedSequence++
             when (event) {
-                is GenerationEvent.TextDelta -> generated.append(event.text)
+                is GenerationEvent.TextDelta -> {
+                    generated.append(event.text)
+                    if (event.text.isNotEmpty()) onTextDelta?.invoke(event.text)
+                }
                 is GenerationEvent.ReasoningDelta -> Unit
                 is GenerationEvent.ToolCall -> throw IllegalStateException(
                     "Conversation stream returned an unhandled tool call."
@@ -895,7 +912,7 @@ class ModelManager(
                     completed = true
                 }
                 is GenerationEvent.Failed -> throw IllegalStateException(
-                    "\${event.code}: \${event.message}"
+                    "${event.code}: ${event.message}"
                 )
             }
         }
@@ -903,11 +920,19 @@ class ModelManager(
         return generated.toString()
     }
 
+    private inline fun notifyGeneration(block: () -> Unit) {
+        // Observer failures must never corrupt or cancel the model generation.
+        runCatching(block)
+    }
+
     private suspend fun attemptSend(
         message: String,
         attempt: Int,
-        pinnedHandle: PinnedHandle? = null
+        pinnedHandle: PinnedHandle? = null,
+        generationId: Long,
+        listener: ModelGenerationListener?
     ) {
+        notifyGeneration { listener?.onAttemptStarted(generationId, attempt) }
         val providerLabel = "offline"
         // This manager serves only the offline human runtime. Machine-side
         // cloud retries belong to CloudModelRouter and never pass through here.
@@ -916,7 +941,9 @@ class ModelManager(
             if (attempt == 0) "sending ($providerLabel)" else "retrying $providerLabel (attempt ${attempt + 1})"
         try {
             val result = if (pinnedHandle != null) {
-                val content = generateBackendContent(pinnedHandle.handle, message)
+                val content = generateBackendContent(pinnedHandle.handle, message) { delta ->
+                    notifyGeneration { listener?.onTextDelta(generationId, attempt, delta) }
+                }
                 if (content.isNotBlank()) {
                     GenerateResult(content = content, finishReason = FinishReason.STOP)
                 } else {
@@ -928,31 +955,43 @@ class ModelManager(
                         messages = listOf(Message(MessageRole.USER, message)),
                         maxTokens = 200
                     )
-                )
+                ).also { generated ->
+                    if (generated.content.isNotEmpty()) {
+                        notifyGeneration { listener?.onTextDelta(generationId, attempt, generated.content) }
+                    }
+                }
             }
             val content = result.content
             if (content.isNotBlank() && result.finishReason != FinishReason.ERROR) {
                 _status.value = "ok ($providerLabel)"
+                notifyGeneration { listener?.onCompleted(generationId, attempt, content) }
                 _lastReply.value = content
             } else {
                 if (attempt < maxRetries) {
                     delay(RETRY_DELAYS_MS.getOrElse(attempt) { RETRY_DELAYS_MS.last() })
-                    attemptSend(message, attempt + 1, pinnedHandle)
+                    attemptSend(message, attempt + 1, pinnedHandle, generationId, listener)
                 } else {
                     _status.value = "$providerLabel brain unreachable after ${attempt + 1} attempts"
+                    notifyGeneration {
+                        listener?.onFailed(generationId, attempt, MODEL_SERVER_UNREACHABLE_REPLY)
+                    }
                     _lastReply.value = MODEL_SERVER_UNREACHABLE_REPLY
                 }
             }
         } catch (cancelled: CancellationException) {
             _status.value = "cancelled"
+            notifyGeneration { listener?.onCancelled(generationId, attempt) }
             throw cancelled
         } catch (e: Exception) {
             if (attempt < maxRetries) {
                 delay(RETRY_DELAYS_MS.getOrElse(attempt) { RETRY_DELAYS_MS.last() })
-                attemptSend(message, attempt + 1, pinnedHandle)
+                attemptSend(message, attempt + 1, pinnedHandle, generationId, listener)
             } else {
                 _status.value =
                     "$providerLabel brain unreachable after ${attempt + 1} attempts (${e.message})"
+                notifyGeneration {
+                    listener?.onFailed(generationId, attempt, e.message ?: MODEL_SERVER_UNREACHABLE_REPLY)
+                }
                 _lastReply.value = MODEL_SERVER_UNREACHABLE_REPLY
             }
         }

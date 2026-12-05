@@ -6,6 +6,8 @@ import ai.friday.assistant.companioncore.engine.BridgePhase
 import ai.friday.assistant.companioncore.engine.BridgeStatusClassifier
 import ai.friday.assistant.companioncore.presence.CompanionCoreHolder
 import ai.friday.assistant.turn.TurnContext
+import ai.friday.assistant.model.ModelGenerationListener
+import ai.friday.assistant.voice.VoiceOutputPath
 import ai.friday.assistant.turn.FridayReplyDelivery
 import ai.friday.assistant.ui.viewmodel.Turn
 import kotlinx.coroutines.CoroutineScope
@@ -19,6 +21,8 @@ import kotlinx.coroutines.launch
 import java.util.Calendar
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Latency-first response layer.
@@ -75,6 +79,9 @@ object LatencyLayer {
      *  (English + Egyptian Arabic per-sentence routing). When unset, replies
      *  fall back to one-shot [SpeechEngine.fullSpeak]. */
     @Volatile private var streamingSpeak: ((String) -> Unit)? = null
+    @Volatile private var streamingVoiceOutput: VoiceOutputPath? = null
+    private val streamedReplyText = AtomicReference<String?>(null)
+    private val voiceStreamSessions = ConcurrentHashMap<Long, VoiceOutputPath.StreamSession>()
 
     /** App-scoped init — called from FridayEngine after the voice engines start. */
     fun init(context: Context, modelManager: ai.friday.assistant.model.ModelManager) {
@@ -90,6 +97,11 @@ object LatencyLayer {
     /** Bind the body's streaming TTS to the reply path (idempotent, late). */
     fun setStreamingSpeak(speak: (String) -> Unit) {
         streamingSpeak = speak
+    }
+
+    /** Bind the voice-output queue to model token deltas, not just completed replies. */
+    fun setStreamingVoiceOutput(output: VoiceOutputPath) {
+        streamingVoiceOutput = output
     }
 
     // ── ONE-2-COMPOSITION: the turn path's platform seam ──────────────────────
@@ -123,10 +135,14 @@ object LatencyLayer {
     fun speakReplyText(text: String) = speakReply(text)
 
     private fun speakReply(text: String) {
+        if (text.isBlank()) return
+        // The live generation listener already streamed this exact reply into
+        // the voice queue. Consume the marker so the completion collector does
+        // not start a second, duplicate utterance.
+        val streamed = streamedReplyText.get()
+        if (streamed == text && streamedReplyText.compareAndSet(streamed, null)) return
         // The fast acknowledgement may still be playing when the real answer
-        // arrives. Flush BOTH cached-WAV and live-TTS playback before choosing
-        // the streaming path: streamingSpeak bypasses SpeechEngine.fullSpeak,
-        // whose previous implementation was the only place that stopped acks.
+        // arrives. Flush BOTH cached-WAV and live-TTS playback before fallback.
         ai.friday.assistant.TtsBridge.stopSpeaking()
         val streaming = streamingSpeak
         if (streaming != null) streaming(text) else SpeechEngine.fullSpeak(text)
@@ -141,6 +157,7 @@ object LatencyLayer {
     /** Text input — the single entry point for the conversation loop. */
     fun onUserInput(text: String, ackOverride: String? = null, interlocutor: String? = null) {
         if (text.isBlank()) return
+        streamedReplyText.set(null)
         ensureStarted()
         pipeline().onUserInput(text, ackOverride, interlocutor)
     }
@@ -190,7 +207,44 @@ object LatencyLayer {
                 reactorUtteranceDone = { CompanionCoreHolder.instance()?.integration?.onUtteranceCompleted() },
                 bridgeSend = { text ->
                     try {
-                        modelManager?.send(text) ?: Unit
+                        val manager = modelManager
+                        val output = streamingVoiceOutput
+                        if (manager != null && output != null) {
+                            manager.send(text, object : ModelGenerationListener {
+                                override fun onAttemptStarted(generationId: Long, attempt: Int) {
+                                    streamedReplyText.set(null)
+                                    voiceStreamSessions.values.toList().forEach(output::cancelStream)
+                                    voiceStreamSessions.clear()
+                                    runCatching { voiceStreamSessions[generationId] = output.beginStream() }
+                                }
+
+                                override fun onTextDelta(generationId: Long, attempt: Int, text: String) {
+                                    voiceStreamSessions[generationId]?.let { session ->
+                                        runCatching { output.appendStreamText(session, text) }
+                                    }
+                                }
+
+                                override fun onCompleted(generationId: Long, attempt: Int, fullText: String) {
+                                    val session = voiceStreamSessions.remove(generationId)
+                                    if (session != null) {
+                                        runCatching { output.finishStream(session) }
+                                            .onSuccess { streamedReplyText.set(fullText) }
+                                    }
+                                }
+
+                                override fun onCancelled(generationId: Long, attempt: Int) {
+                                    voiceStreamSessions.remove(generationId)?.let(output::cancelStream)
+                                    streamedReplyText.set(null)
+                                }
+
+                                override fun onFailed(generationId: Long, attempt: Int, message: String) {
+                                    voiceStreamSessions.remove(generationId)?.let(output::cancelStream)
+                                    streamedReplyText.set(null)
+                                }
+                            })
+                        } else {
+                            manager?.send(text) ?: Unit
+                        }
                     } catch (t: Throwable) {
                         if (t is kotlinx.coroutines.CancellationException) throw t
                         failureSink?.invoke(

@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.sqrt
@@ -53,7 +54,14 @@ class VoiceOutputPath(
 
     @Volatile private var nativePlaybackActive = false
     @Volatile private var activeUtteranceToken: Any? = null
+    @Volatile private var activeStream: StreamSession? = null
     private var job: Job? = null
+
+    class StreamSession internal constructor(
+        internal val token: Any,
+        internal val channel: Channel<String>,
+        internal val segmenter: IncrementalSentenceSegmenter
+    )
 
     init {
         // The legacy fallback queues TTS asynchronously. Mirror its actual
@@ -109,8 +117,86 @@ class VoiceOutputPath(
         job = myJob
     }
 
+    /**
+     * Begin an incremental reply. Model token deltas are segmented into complete
+     * speech chunks and queued while inference continues in the other process.
+     */
+    @Synchronized
+    fun beginStream(
+        language: String? = null,
+        voiceId: String? = null,
+        vocabulary: VocabularyStore? = null
+    ): StreamSession {
+        interrupt()
+        val profile = profileStore.get(DefaultFridayVoiceProfile.id) ?: DefaultFridayVoiceProfile
+        val lang = language ?: profile.language
+        val token = Any()
+        val session = StreamSession(token, Channel(Channel.UNLIMITED), IncrementalSentenceSegmenter())
+        activeStream = session
+        activeUtteranceToken = token
+        val myJob = scope.launch {
+            if (!isCurrentUtterance(token)) return@launch
+            _isSpeaking.value = true
+            try {
+                for (segment in session.channel) {
+                    if (!isCurrentUtterance(token)) break
+                    val segmentLanguage = if (containsArabic(segment)) "ar-EG" else lang
+                    val spoken = habitatSpeak(
+                        segment, segmentLanguage, voiceId ?: profile.preferredVoice,
+                        profile, vocabulary, token
+                    )
+                    if (!isCurrentUtterance(token)) break
+                    if (!spoken && fallback != null && profile.referenceAudioPath.isNullOrBlank()) {
+                        fallback.speakStreaming(segment, vocabulary ?: emptyVocabulary())
+                    } else if (!spoken && !profile.referenceAudioPath.isNullOrBlank()) {
+                        Log.w(TAG, "Reference voice synthesis failed; refusing to substitute an unrelated voice")
+                    }
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (e: Throwable) {
+                Log.w(TAG, "streaming voice output failed: ${e.message}")
+            } finally {
+                if (isCurrentUtterance(token)) {
+                    activeUtteranceToken = null
+                    if (activeStream === session) activeStream = null
+                    job = null
+                    _isSpeaking.value = fallback?.isSpeaking?.value ?: false
+                    _audioLevel.value = 0f
+                }
+            }
+        }
+        job = myJob
+        return session
+    }
+
+    /** Append a model text delta; only complete sentences/clause chunks reach TTS. */
+    @Synchronized
+    fun appendStreamText(session: StreamSession, delta: String) {
+        if (activeStream !== session || delta.isEmpty()) return
+        session.segmenter.append(delta).forEach { session.channel.trySend(it) }
+    }
+
+    /** Flush the final incomplete sentence and let the speech queue drain. */
+    @Synchronized
+    fun finishStream(session: StreamSession) {
+        if (activeStream !== session) return
+        session.segmenter.finish()?.let { session.channel.trySend(it) }
+        session.channel.close()
+    }
+
+    /** Cancel only the currently active stream session. */
+    @Synchronized
+    fun cancelStream(session: StreamSession) {
+        if (activeStream === session) interrupt()
+        else session.channel.close()
+    }
+
     /** Stop playback and ask the habitat to cancel in-flight synthesis. */
+    @Synchronized
     fun interrupt() {
+        activeStream?.channel?.close()
+        activeStream = null
         activeUtteranceToken = null
         nativePlaybackActive = false
         _isSpeaking.value = false
