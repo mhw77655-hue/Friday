@@ -307,3 +307,9 @@ PR #309 merged into main as `3de8befdcdbeea7e0d5ae93654731ba854672faa`. Exact PR
 3. Rebuild and run exact-head CI, emulator instrumentation and schema audit.
 4. Retrieve a fresh direct phone snapshot and then inspect model/provider, runtime, microphone, speech and process-exit states.
 5. Continue local partial ASR/full-duplex work and multimodal episodic memory integration in parallel with source-only tasks.
+
+
+### Follow-up probe — engineering command queue
+- Used the live bridge's documented typed-command transport for six read-only operations: `models.status`, `runtime.status`, `diagnostics.status`, `objectives.status`, `builder.status`, and `diagnostics.process_exits`.
+- All six were rejected with `engineering command queue is full`. No operation ran and no device state was modified.
+- This establishes a second actionable blocker: queue saturation or broken capacity/expiry accounting. Next source investigation must inspect pending-command enumeration, idempotency-key records, acknowledgement and expiry cleanup, queue bounds, and failure recovery. Do not clear unknown queued work or raise the limit without understanding what is pending.
