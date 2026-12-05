@@ -1,4 +1,4 @@
-# Friday 1.0.510 — Installed APK Repair Dossier and Continuity Handoff
+# Friday 1.0.510 — Historical APK Forensics and Repair Dossier
 
 > **Owner correction — 2026-12-06:** The owner's current installed Friday version is **1.0.1054**, not 1.0.510. Treat 1.0.1054 as the current owner-reported handset baseline until a fresh device diagnostic independently verifies it. Version 1.0.510 below is a historical APK supplied for forensic/source comparison; it is **not** the current installed version and must not be used as the update base or described as such. Do not infer a versionCode from the version name without device/release metadata.
 
@@ -121,7 +121,7 @@ This section reconciles the work already in GitHub so future sessions continue r
 
 ### 2026-11-23 — exact installed release baseline and update trust
 
-- Published release `friday-v1.0.510`, now identified as the owner's installed APK.
+- Published historical release `friday-v1.0.510`, supplied for forensic comparison; it is not the owner's current installed-version baseline.
 - Permanent signing/update identity and signed release metadata are part of the release pipeline. Preserve package `ai.friday.assistant` and the certificate fingerprint in §1 for any in-place update.
 - PR/issue #126 identified canonical-vs-APK-bundled delivery-plan drift. The fix synchronizes the embedded plan and adds fail-closed parity checks in build CI and signed release, so the installed app cannot silently ship a stale plan.
 
@@ -164,7 +164,7 @@ These merged code changes improve foundations but must not be mistaken for proof
 
 | Reference | State | What it proves / contains |
 |---|---|---|
-| [Release v1.0.510](https://github.com/mhw77655-hue/Friday/releases/tag/friday-v1.0.510) | Published | Exact installed artifact and source commit |
+| [Release v1.0.510](https://github.com/mhw77655-hue/Friday/releases/tag/friday-v1.0.510) | Published | Historical forensic artifact and source commit |
 | [PR #126](https://github.com/mhw77655-hue/Friday/pull/126) | Closed/merged | Canonical and bundled plan parity; build + signed-release guard |
 | [PR #173](https://github.com/mhw77655-hue/Friday/pull/173) | Merged | REA/Shizuku/candidate verification foundations |
 | [PR #177](https://github.com/mhw77655-hue/Friday/pull/177) | Merged | Live partial STT UI; final transcript only enters turn |
