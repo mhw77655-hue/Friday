@@ -166,6 +166,7 @@ class WallClockAllowlistTest {
         put("cognitive/memory/MemoryContinuityAdapter.kt", 1)
         put("cognitive/memory/MemoryProvenance.kt", 9)
         put("cognitive/memory/MemoryUpdateEngine.kt", 8)
+        put("diagnostics/TurnDiagnosticJournal.kt", 1)
 
         // ── cognitive model: self/user/world model records ────────────────────
         put("cognitive/model/ModelFact.kt", 5)
@@ -268,6 +269,7 @@ class WallClockAllowlistTest {
         put("cognitive/memory/MemoryContinuityAdapter.kt", "id suffix bridging a store item to an experience id")
         put("cognitive/memory/MemoryProvenance.kt", "provenance verification stamp, relationship/fact id suffixes and record created/updated/accessed stamps")
         put("cognitive/memory/MemoryUpdateEngine.kt", "updated-at stamps, experience timestamp and the monotonic createdAt fallback")
+        put("diagnostics/TurnDiagnosticJournal.kt", "the journal event timestamp; production supplies the shared composition-root clock")
 
         put("cognitive/model/ModelFact.kt", "fact id suffix, observed/updated/last-verified stamps and the verification-event timestamp")
         put("cognitive/model/ModelPersistence.kt", "the durable model store's own record timestamps (one per persisted field group)")
