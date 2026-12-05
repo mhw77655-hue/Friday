@@ -84,7 +84,7 @@ class VerifiedBundleModelActivationTest {
             val source = File(temp, "source").apply { mkdirs() }
             val model = File(source, "model.gguf").apply { writeBytes(byteArrayOf(1, 2, 3, 4)) }
             val tokenizer = File(source, "tokenizer.json").apply { writeText("{}") }
-            val manifest = manifestFor(model, tokenizer)
+            val manifest = manifestFor(source, model, tokenizer)
             val digest = ModelBundleManifestValidator.sha256(
                 ModelBundleManifestValidator.canonicalBytes(manifest)
             )
