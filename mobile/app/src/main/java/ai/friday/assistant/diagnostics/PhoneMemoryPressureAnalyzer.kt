@@ -188,7 +188,7 @@ object PhoneMemoryPressureAnalyzer {
         val samples = linkedMapOf<String, MutableList<CpuProcessUsage>>()
         headers.forEachIndexed { index, header ->
             val end = headers.getOrNull(index + 1) ?: lines.size
-            parseTopCpuProcessesSingle(lines.subList(header, end).joinToString("\\n")).forEach { usage ->
+            parseTopCpuProcessesSingle(lines.subList(header, end).joinToString("\n")).forEach { usage ->
                 samples.getOrPut(usage.pid) { mutableListOf() } += usage
             }
         }
