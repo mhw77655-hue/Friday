@@ -359,6 +359,13 @@ function requestEngineeringCommandStatus(deviceId, commandId) {
   });
 }
 
+function engineeringAuthorization(operation) {
+  if (READ_ONLY_ENGINEERING_OPERATIONS.has(operation)) return "TUNNEL_SESSION";
+  if (operation === "ui.snapshot" || operation === "ui.act") return "ENGINEERING_CONTROL_AND_FRIDAY_PACKAGE_SCOPE";
+  if (operation === "builder.kick") return "ENGINEERING_CONTROL_AND_BUILDER_READINESS";
+  return "ENGINEERING_CONTROL";
+}
+
 function activeConnectedDeviceId() {
   return [...connectedDevices.keys()].find(id =>
     state.devices[id] && !state.devices[id].revoked &&
@@ -422,9 +429,7 @@ function createMcpServer() {
         runtime_availability_verified: false,
         operations: [...ENGINEERING_OPERATIONS].map(id => ({
           id,
-          authorization: READ_ONLY_ENGINEERING_OPERATIONS.has(id)
-            ? "TUNNEL_SESSION"
-            : "ENGINEERING_CONTROL"
+          authorization: engineeringAuthorization(id)
         }))
       }) }]
     };
@@ -512,7 +517,7 @@ function createMcpServer() {
 
 
   mcp.registerTool("friday_engineering_command", {
-    description: "Execute one allowlisted, typed operation against Friday over the new live-control channel. Use stable idempotency keys. The Android executor independently enforces its allowlist and standing engineering-control grant. Read-only operations can run with the existing owner-enabled connection; model changes, memory access/writes, UI actions, inventory refresh and Builder kick require the pre-existing Allow ChatGPT engineering control grant. Never attempt shell commands, arbitrary files or generic Android control.",
+    description: "Execute one allowlisted, typed operation against Friday over the new live-control channel. Use stable idempotency keys. The Android executor independently enforces its allowlist and standing engineering-control grant. Read-only operations can run with the existing owner-enabled connection; model changes, memory access/writes, UI inspection/actions, inventory refresh and Builder kick require the pre-existing Allow ChatGPT engineering control grant. Never attempt shell commands, arbitrary files or generic Android control.",
     inputSchema: {
       operation: z.enum([...ENGINEERING_OPERATIONS]),
       arguments: z.record(z.string(), z.unknown()).optional(),
