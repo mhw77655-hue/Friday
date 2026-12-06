@@ -2,7 +2,7 @@ name: Friday signed release
 
 on:
   # A successful push-to-main build automatically creates a signed candidate.
-  # Publication is owner-dispatched by default. PR #359 has a one-time,
+  # Publication is owner-dispatched by default. PR #361 has a one-time,
   # narrowly scoped auto-publish because the owner explicitly requested
   # zero-touch installation of the Live Control v2 bridge.
   workflow_run:
@@ -385,11 +385,11 @@ jobs:
           EXPECTED_CERT_SHA256: ${{ secrets.FRIDAY_RELEASE_CERT_SHA256 }}
         run: |
           set -euo pipefail
-          PR_JSON="$(gh api "repos/$REPOSITORY/pulls/359")"
+          PR_JSON="$(gh api "repos/$REPOSITORY/pulls/361")"
           MERGE_SHA="$(jq -r '.merge_commit_sha // empty' <<<"$PR_JSON")"
           MERGED_AT="$(jq -r '.merged_at // empty' <<<"$PR_JSON")"
           PR_HEAD="$(jq -r '.head.ref // empty' <<<"$PR_JSON")"
-          if [[ -z "$MERGED_AT" || "$PR_HEAD" != "fix/android-stale-engineering-inbox-recovery" ]] ||
+          if [[ -z "$MERGED_AT" || "$PR_HEAD" != "fix/engineering-queue-quarantine-and-telemetry" ]] ||
              ! git merge-base --is-ancestor "$MERGE_SHA" "$TARGET_SHA"; then
             echo "This build does not contain the exact merged Android queue-recovery change; the signed candidate remains unpublished."
             exit 0
@@ -429,7 +429,7 @@ jobs:
               --notes "One-time zero-touch deployment of the owner-requested complete Friday Live Control Android transport replacement. Signed APK, certificate fingerprint, source commit and SHA-256 were verified by CI. Commit: $TARGET_SHA." \
               --target "$TARGET_SHA"
           fi
-          echo "Published the exact owner-requested Live Control v2 signed update: $TAG" >> "$GITHUB_STEP_SUMMARY"
+          echo "Published the exact owner-requested engineering queue recovery and telemetry update: $TAG" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Explain stale CI build
         if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'false'
