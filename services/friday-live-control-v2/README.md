@@ -16,7 +16,7 @@ This is the replacement server implementation for the existing Friday Android li
 - Accepts the exact legacy v3 envelope shape emitted by early clients that had the v4 projection fields before the schema label was incremented.
 - Supports up to 128 KiB WebSocket frames for the bounded capability inventory while retaining strict field and nested-object allowlists.
 - Adds server-side WebSocket ping/pong liveness detection.
-- Retains OAuth owner validation, P-256 device proof, one-time pairing, revocation, audit events, bounded request timeouts, and task proposal approval semantics.
+- Retains OAuth owner validation, P-256 device proof, one-time pairing, revocation, audit events, bounded request timeouts, typed engineering command authorization, and privacy-minimised snapshots.
 
 ## Security boundary
 
