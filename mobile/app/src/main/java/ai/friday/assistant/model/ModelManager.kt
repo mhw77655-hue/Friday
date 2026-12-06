@@ -41,6 +41,10 @@ private fun defaultModelResourceGovernor(context: Context?): ResourceGovernor {
     return ResourceGovernor(snapshotProvider = { snapshot })
 }
 
+/** Explicit model selections fail closed rather than silently loading into a lower tier. */
+class ModelAdmissionRejectedException(val reason: String) :
+    IllegalStateException("model_admission_rejected")
+
 /**
  * ModelManager — owns the offline human-runtime model lifecycle.
  * Network inference is deliberately excluded; machine-side CloudModelRouter
@@ -443,7 +447,8 @@ class ModelManager(
     suspend fun loadImportedModel(
         importedId: String,
         privateModelPath: String,
-        role: OrganRole = OrganRole.REASONING
+        role: OrganRole = OrganRole.REASONING,
+        allowTierFallback: Boolean = true
     ): ModelHandle {
         require(importedId.isNotBlank()) { "Imported model ID is required." }
         val file = java.io.File(privateModelPath).canonicalFile
@@ -457,7 +462,8 @@ class ModelManager(
             role = role,
             task = "loadImportedModel",
             modelId = "imported:$importedId",
-            modelPath = file.absolutePath
+            modelPath = file.absolutePath,
+            allowTierFallback = allowTierFallback
         ).handle
         if (modelBackend.isAvailable(handle)) {
             noteTurnServe(handle)
@@ -526,7 +532,8 @@ class ModelManager(
         task: String,
         modelId: String? = null,
         providerType: ModelProviderType? = null,
-        modelPath: String? = null
+        modelPath: String? = null,
+        allowTierFallback: Boolean = true
     ): WakeResult {
         var tier = role.tier
         while (true) {
@@ -577,10 +584,15 @@ class ModelManager(
                     val handle = loadOnce(tier, modelId = requestedModelId, providerType = providerType, modelPath = requestedModelPath)
                     return WakeResult(handle = handle, requestedTier = role.tier, servedTier = tier)
                 }
-                AdmissionDecision.DENY ->
+                AdmissionDecision.DENY -> {
+                    if (!allowTierFallback) throw ModelAdmissionRejectedException(decision.reason)
                     tier = tier.lowerTier
                         ?: throw IllegalStateException("No lower tier available for ${role.name}")
-                is AdmissionDecision.DEGRADE_TO -> tier = decision.lowerTier
+                }
+                is AdmissionDecision.DEGRADE_TO -> {
+                    if (!allowTierFallback) throw ModelAdmissionRejectedException(decision.reason)
+                    tier = decision.lowerTier
+                }
             }
         }
     }
