@@ -29,6 +29,11 @@ const DEVICE_AUTH_WINDOW_MS = 60_000;
 const SNAPSHOT_TIMEOUT_MS = 10_000;
 const TASK_PROPOSAL_TIMEOUT_MS = 15_000;
 const ENGINEERING_COMMAND_TIMEOUT_MS = 15_000;
+const READ_ONLY_ENGINEERING_OPERATIONS = new Set([
+  "tasks.list", "models.status", "runtime.status", "diagnostics.status",
+  "diagnostics.failures", "diagnostics.process_exits", "events.observe",
+  "objectives.status", "builder.status", "system.graph"
+]);
 const ENGINEERING_STATUS_TIMEOUT_MS = 8_000;
 
 
@@ -391,6 +396,29 @@ function createMcpServer() {
         runtime_availability_verified: false,
         source_revision: connection.capabilityManifestSourceRevision,
         manifest
+      }) }]
+    };
+  });
+
+
+  mcp.registerTool("friday_engineering_capabilities", {
+    description: "List the exact typed operation IDs supported by the Live Control v2 Android executor, along with the manifest hash and the authorization class enforced on-device. This is a source declaration, not proof that every operation is currently available on the phone.",
+    inputSchema: {},
+    _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email"] }] }
+  }, async () => {
+    const deviceId = Object.keys(state.devices).find(id => !state.devices[id].revoked);
+    const connection = deviceId ? connectedDevices.get(deviceId) : null;
+    return {
+      content: [{ type: "text", text: JSON.stringify({
+        manifest_hash: ENGINEERING_MANIFEST_HASH,
+        source_revision: connection?.capabilityManifestSourceRevision ?? null,
+        runtime_availability_verified: false,
+        operations: [...ENGINEERING_OPERATIONS].map(id => ({
+          id,
+          authorization: READ_ONLY_ENGINEERING_OPERATIONS.has(id)
+            ? "TUNNEL_SESSION"
+            : "ENGINEERING_CONTROL"
+        }))
       }) }]
     };
   });
