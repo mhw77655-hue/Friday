@@ -126,6 +126,82 @@ test("accepts strict v3 isolated inference runtime facts and rejects unapproved 
   assert.throws(() => validateInspectionSnapshot(duplicateCapability, now), /inference runtime state/);
 });
 
+
+const validV4 = (legacySchema = false) => {
+  const input = validV3();
+  input.schema = legacySchema ? "friday-live-inspection-v3" : "friday-live-inspection-v4";
+  input.live_capability_inventory = {
+    schema: "friday-live-capability-inventory-v1",
+    captured_at_epoch_ms: now,
+    source_revision: "a".repeat(40),
+    engine_state: "READY",
+    registry_present: true,
+    build_attestation: {
+      build_variant: "RELEASE",
+      debuggable: false,
+      application_id: "ai.friday.assistant",
+      source_revision: "a".repeat(40),
+      evidence_source: "ANDROID_GRADLE_BUILD_CONFIG",
+      component_provenance_attested: false,
+      interpretation: "Build identity only; does not prove individual component provenance or workflow correctness"
+    },
+    record_count: 1,
+    records: [{
+      id: "model-manager",
+      implementation: "PRESENT",
+      wiring: "CONNECTED",
+      runtime: "DEGRADED",
+      provenance: "UNKNOWN",
+      verification: "NOT_TESTED",
+      offline: "OFFLINE_UNTESTED",
+      lifecycle: "AVAILABLE",
+      dependency_count: 2,
+      missing_dependency_count: 0,
+      operation_count: 1
+    }],
+    truth_policy: {
+      missing_telemetry_means_failure: false,
+      presence_means_workflow_verified: false,
+      unknown_provenance_means_fake: false
+    }
+  };
+  input.managed_operation = {
+    kind: null, operation_id: null, phase: "IDLE", detail: null,
+    completed_units: 0, total_units: null, error_code: null, active: false
+  };
+  input.privacy = {
+    structured_turn_lifecycle_events_included: true,
+    conversation_content_included: false,
+    transcripts_or_audio_included: false,
+    screen_or_notification_content_included: false,
+    personal_files_or_memory_included: false,
+    credentials_or_tokens_included: false,
+    model_import_error_text_included: false,
+    raw_events_or_failure_messages_included: false
+  };
+  return input;
+};
+
+test("accepts v4 live capability inventory and managed operation with strict nested allowlists", () => {
+  const result = validateInspectionSnapshot(validV4(), now);
+  assert.equal(result.schema, "friday-live-inspection-v4");
+  assert.equal(result.live_capability_inventory.record_count, 1);
+  assert.equal(result.live_capability_inventory.records[0].id, "model-manager");
+  assert.equal(result.managed_operation.phase, "IDLE");
+  assert.equal(result.privacy.structured_turn_lifecycle_events_included, true);
+
+  const mislabeledLegacy = validateInspectionSnapshot(validV4(true), now);
+  assert.equal(mislabeledLegacy.schema, "friday-live-inspection-v3");
+
+  const injected = validV4();
+  injected.live_capability_inventory.records[0].private_path = "/data/user/0";
+  assert.throws(() => validateInspectionSnapshot(injected, now), /capability record/);
+
+  const privacyLeak = validV4();
+  privacyLeak.privacy.conversation_content_included = true;
+  assert.throws(() => validateInspectionSnapshot(privacyLeak, now), /privacy declaration/);
+});
+
 test("accepts only closed model-import error codes and failure phases", () => {
   const failed = validV2();
   failed.model_import.phase = "FAILED";
