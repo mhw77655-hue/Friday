@@ -4,6 +4,7 @@ export const SNAPSHOT_SCHEMA = "friday-live-inspection-v1";
 export const SNAPSHOT_SCHEMA_V2 = "friday-live-inspection-v2";
 export const SNAPSHOT_SCHEMA_V3 = "friday-live-inspection-v3";
 export const SNAPSHOT_SCHEMA_V4 = "friday-live-inspection-v4";
+export const SNAPSHOT_SCHEMA_V5 = "friday-live-inspection-v5";
 export const MAX_SNAPSHOT_AGE_MS = 90_000;
 export const ALLOWED_STATUSES = new Set([
   "ready", "starting", "idle", "permission_required", "unavailable", "unknown"
@@ -35,6 +36,11 @@ const SNAPSHOT_KEYS_V3 = [
 const SNAPSHOT_KEYS_V4 = [
   ...SNAPSHOT_KEYS_V3.filter(key => key !== "privacy"),
   "live_capability_inventory", "managed_operation", "privacy"
+].sort();
+
+const SNAPSHOT_KEYS_V5 = [
+  ...SNAPSHOT_KEYS_V4.filter(key => key !== "privacy"),
+  "engineering_command_queue", "privacy"
 ].sort();
 
 const PRIVACY_KEYS_V1 = [
@@ -109,17 +115,18 @@ export function validateInspectionSnapshot(input, now = Date.now()) {
   // Early clients emitted the v4 field set while still labelling the envelope
   // v3. Accept only that exact allowlisted shape during migration.
   const hasV4Shape = JSON.stringify(keys) === JSON.stringify(SNAPSHOT_KEYS_V4);
-  const isV4 = input.schema === SNAPSHOT_SCHEMA_V4 ||
+  const isV5 = input.schema === SNAPSHOT_SCHEMA_V5;
+  const isV4 = input.schema === SNAPSHOT_SCHEMA_V4 || isV5 ||
     (input.schema === SNAPSHOT_SCHEMA_V3 && hasV4Shape);
   const isV3 = input.schema === SNAPSHOT_SCHEMA_V3 || isV4;
   const isV2 = input.schema === SNAPSHOT_SCHEMA_V2 || isV3;
-  const expectedKeys = isV4 ? SNAPSHOT_KEYS_V4 :
-    (isV3 ? SNAPSHOT_KEYS_V3 : (isV2 ? SNAPSHOT_KEYS_V2 : SNAPSHOT_KEYS_V1));
+  const expectedKeys = isV5 ? SNAPSHOT_KEYS_V5 : (isV4 ? SNAPSHOT_KEYS_V4 :
+    (isV3 ? SNAPSHOT_KEYS_V3 : (isV2 ? SNAPSHOT_KEYS_V2 : SNAPSHOT_KEYS_V1)));
   const privacyKeys = isV4 ? PRIVACY_KEYS_V4 : (isV2 ? PRIVACY_KEYS_V2 : PRIVACY_KEYS_V1);
   if (JSON.stringify(keys) !== JSON.stringify(expectedKeys)) {
     throw new TypeError("Inspection snapshot contains missing or unapproved fields.");
   }
-  if (![SNAPSHOT_SCHEMA, SNAPSHOT_SCHEMA_V2, SNAPSHOT_SCHEMA_V3, SNAPSHOT_SCHEMA_V4].includes(input.schema)) {
+  if (![SNAPSHOT_SCHEMA, SNAPSHOT_SCHEMA_V2, SNAPSHOT_SCHEMA_V3, SNAPSHOT_SCHEMA_V4, SNAPSHOT_SCHEMA_V5].includes(input.schema)) {
     throw new TypeError("Unsupported inspection snapshot schema.");
   }
 
@@ -163,6 +170,42 @@ export function validateInspectionSnapshot(input, now = Date.now()) {
             .some(key => input.privacy[key] !== false)
         : privacyKeys.some(key => input.privacy[key] !== false))) {
     throw new TypeError("Inspection privacy declaration is invalid.");
+  }
+
+  if (isV5) {
+    const queue = input.engineering_command_queue;
+    const queueKeys = [
+      "pending_count", "eligible_pending_count", "unusable_pending_count", "completed_count",
+      "quarantined_count", "expired_pending_count", "oldest_pending_age_ms",
+      "ledger_integrity", "ledger_event_count", "queue_capacity", "privacy"
+    ].sort();
+    const queuePrivacyKeys = [
+      "command_ids_included", "command_arguments_included", "command_results_included",
+      "raw_errors_included", "file_contents_included"
+    ].sort();
+    if (!queue || typeof queue !== "object" || Array.isArray(queue) ||
+        JSON.stringify(Object.keys(queue).sort()) !== JSON.stringify(queueKeys)) {
+      throw new TypeError("Inspection engineering queue shape is invalid.");
+    }
+    for (const field of ["pending_count", "eligible_pending_count", "unusable_pending_count", "completed_count", "quarantined_count", "expired_pending_count", "queue_capacity"]) {
+      if (!Number.isSafeInteger(queue[field]) || queue[field] < 0) {
+        throw new TypeError("Inspection engineering queue count is invalid.");
+      }
+    }
+    if (queue.queue_capacity !== 32 ||
+        queue.pending_count > 4096 ||
+        queue.eligible_pending_count + queue.unusable_pending_count !== queue.pending_count ||
+        queue.expired_pending_count > queue.eligible_pending_count ||
+        !(queue.oldest_pending_age_ms === null ||
+          (Number.isSafeInteger(queue.oldest_pending_age_ms) && queue.oldest_pending_age_ms >= 0)) ||
+        !["VERIFIED", "VERIFIED_EMPTY", "UNAVAILABLE"].includes(queue.ledger_integrity) ||
+        !(queue.ledger_event_count === null ||
+          (Number.isSafeInteger(queue.ledger_event_count) && queue.ledger_event_count >= 0)) ||
+        !queue.privacy || typeof queue.privacy !== "object" || Array.isArray(queue.privacy) ||
+        JSON.stringify(Object.keys(queue.privacy).sort()) !== JSON.stringify(queuePrivacyKeys) ||
+        queuePrivacyKeys.some(key => queue.privacy[key] !== false)) {
+      throw new TypeError("Inspection engineering queue state is invalid.");
+    }
   }
 
   let modelImport = null;
@@ -358,6 +401,12 @@ export function validateInspectionSnapshot(input, now = Date.now()) {
   if (isV4) Object.assign(normalized, {
     live_capability_inventory: liveCapabilityInventory,
     managed_operation: managedOperation
+  });
+  if (isV5) Object.assign(normalized, {
+    engineering_command_queue: Object.freeze({
+      ...input.engineering_command_queue,
+      privacy: Object.freeze({ ...input.engineering_command_queue.privacy })
+    })
   });
   return Object.freeze(normalized);
 }

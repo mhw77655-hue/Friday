@@ -58,7 +58,8 @@ data class FridayInspectionSnapshot(
     val voiceRestartCount: Int = 0,
     val voicePingLatencyMs: Long? = null,
     val liveCapabilityInventory: LiveCapabilityInventory? = null,
-    val managedOperation: ManagedOperationSnapshot? = null
+    val managedOperation: ManagedOperationSnapshot? = null,
+    val engineeringCommandQueue: JSONObject? = null
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("schema", SCHEMA)
@@ -99,6 +100,7 @@ data class FridayInspectionSnapshot(
         .put("voice_restart_count", voiceRestartCount.coerceAtLeast(0))
         .put("voice_ping_latency_ms", voicePingLatencyMs?.coerceAtLeast(0L) ?: JSONObject.NULL)
         .put("live_capability_inventory", liveCapabilityInventory?.toJson() ?: JSONObject.NULL)
+        .put("engineering_command_queue", engineeringCommandQueue?.let { JSONObject(it.toString()) } ?: JSONObject.NULL)
         .put("managed_operation", managedOperation?.let { operation ->
             JSONObject()
                 .put("kind", operation.kind?.takeIf { it.matches(Regex("[a-z][a-z0-9._-]{1,63}")) } ?: JSONObject.NULL)
@@ -180,6 +182,7 @@ data class FridayInspectionSnapshot(
             .put("available_storage_bytes", availableStorageBytes)
             .put("event_count", eventCount)
             .put("failure_count", failureCount)
+            .put("engineering_command_queue", engineeringCommandQueue?.let { JSONObject(it.toString()) } ?: JSONObject.NULL)
             .put("privacy", JSONObject()
                 .put("conversation_content_included", false)
                 .put("transcripts_or_audio_included", false)
@@ -192,7 +195,7 @@ data class FridayInspectionSnapshot(
 
     companion object {
         const val SCHEMA = "friday-live-inspection-v1"
-        const val REMOTE_SCHEMA = "friday-live-inspection-v3"
+        const val REMOTE_SCHEMA = "friday-live-inspection-v5"
         const val REMOTE_SCHEMA_V2 = "friday-live-inspection-v2"
         const val MAX_REMOTE_TURN_EVENTS = 100
         private val INFERENCE_RUNTIME_STATES = setOf("UNKNOWN", "SERVICE_READY", "SERVICE_DEGRADED")
