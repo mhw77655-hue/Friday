@@ -56,7 +56,8 @@ data class PhoneMemoryPressureReport(
         if (topCpuProcesses.isNotEmpty()) {
             append(" · highest current CPU consumers: ")
             append(topCpuProcesses.joinToString { usage ->
-                "${usage.processName} ${"%.1f".format(java.util.Locale.ROOT, usage.cpuPercent)}%"
+                "${usage.processName} ${"%.1f".format(java.util.Locale.ROOT, usage.cpuPercent)}% avg" +
+                    if (usage.sampleCount >= 2) " across ${usage.sampleCount} samples" else " (single sample)"
             })
         }
         append(". ")
@@ -178,6 +179,31 @@ object PhoneMemoryPressureAnalyzer {
      * the fallback below accounts for that layout without guessing CPU values.
      */
     private fun parseTopCpuProcesses(raw: String): List<CpuProcessUsage> {
+        val lines = raw.lineSequence().toList()
+        val headers = lines.indices.filter { index ->
+            val upper = lines[index].uppercase()
+            upper.contains("PID") && (upper.contains("%CPU") || upper.contains("CPU%"))
+        }
+        if (headers.isEmpty()) return emptyList()
+        val samples = linkedMapOf<String, MutableList<CpuProcessUsage>>()
+        headers.forEachIndexed { index, header ->
+            val end = headers.getOrNull(index + 1) ?: lines.size
+            parseTopCpuProcessesSingle(lines.subList(header, end).joinToString("\\n")).forEach { usage ->
+                samples.getOrPut(usage.pid) { mutableListOf() } += usage
+            }
+        }
+        return samples.map { (pid, values) ->
+            CpuProcessUsage(
+                pid = pid,
+                processName = values.last().processName,
+                cpuPercent = values.map { it.cpuPercent }.average(),
+                sampleCount = values.size,
+                peakCpuPercent = values.maxOf { it.cpuPercent }
+            )
+        }.sortedByDescending { it.cpuPercent }.take(8)
+    }
+
+    private fun parseTopCpuProcessesSingle(raw: String): List<CpuProcessUsage> {
         val lines = raw.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
         val headerIndex = lines.indexOfFirst { line ->
             val upper = line.uppercase()
@@ -257,5 +283,7 @@ data class PackageMemoryUsage(
 data class CpuProcessUsage(
     val pid: String,
     val processName: String,
-    val cpuPercent: Double
+    val cpuPercent: Double,
+    val sampleCount: Int = 1,
+    val peakCpuPercent: Double = cpuPercent
 )
