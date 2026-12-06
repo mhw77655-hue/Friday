@@ -1,0 +1,298 @@
+Runs as the uid Shizuku runs as (2000 over adb, 0 with root), so it reaches whatever that uid can: /sdcard, /system, and app data with root. It opens in /sdcard, one command at a time; with no tty behind it, programs that need a terminal (nano, an ssh prompt) will not run here.
+/sdcard $ ps -A | grep -i friday
+shell         1125     1    5401772  47040 do_epoll_wait       0 S ai.friday.assistant:device-capability
+shell         7186     1    5348216  46668 do_epoll_wait       0 S ai.friday.assistant:device-capability
+shell        14458     1    5474720  47248 do_epoll_wait       0 S ai.friday.assistant:device-capability
+shell        21145     1    5493744  46376 do_epoll_wait       0 S ai.friday.assistant:device-capability
+u0_a276      21804  1010    7119996  98552 0                   0 S ai.friday.assistant
+u0_a276      21984  1010    6442760  71616 0                   0 S ai.friday.assistant:inference
+u0_a276      22032  1010    6540752  73108 0                   0 S ai.friday.assistant:voice
+shell        30696     1    5376428  67448 do_epoll_wait       0 S ai.friday.assistant:device-capability
+/sdcard $ dumpsys meminfo ai.friday.assistant
+Applications Memory Usage (in Kilobytes):
+Uptime: 963506146 Realtime: 1068822842
+
+** MEMINFO in pid 21804 [ai.friday.assistant] **
+                   Pss  Private  Private  SwapPss      Rss     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty    Total     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------   ------
+  Native Heap     3169     3004      144     5433     4380    38912    12390    26521
+  Dalvik Heap     4104     3768      308      333     4852     6750     5063     1687
+ Dalvik Other     2810     1512      920      517     3516                           
+        Stack      744      624      120      800      752                           
+       Ashmem       11        0        0        0      388                           
+    Other dev        4        0        4        0      440                           
+     .so mmap      411       56       12      753    19548                           
+    .jar mmap      597        0        0        0    32756                           
+    .apk mmap        7        0        0        0      268                           
+    .dex mmap     2527        0     1760        0     4620                           
+    .oat mmap      188        0        0        0    14468                           
+    .art mmap     1160      664      156      297    15732                           
+   Other mmap       19        4        0        4     1068                           
+      Unknown      229       88      132      303      748                           
+        TOTAL    24420     9720     3556     8440   103536    45662    17453    28208
+ 
+ App Summary
+                       Pss(KB)                        Rss(KB)
+                        ------                         ------
+           Java Heap:     4588                          20584
+         Native Heap:     3004                           4380
+                Code:     2064                          72656
+               Stack:      624                            752
+            Graphics:        0                              0
+       Private Other:     2996
+              System:    11144
+             Unknown:                                    5164
+ 
+           TOTAL PSS:    24420            TOTAL RSS:   103536       TOTAL SWAP PSS:     8440
+ 
+ Objects
+               Views:        0         ViewRootImpl:        0
+         AppContexts:        5           Activities:        0
+              Assets:       40        AssetManagers:        0
+       Local Binders:       16        Proxy Binders:       58
+       Parcel memory:       17         Parcel count:       69
+    Death Recipients:        5             WebViews:        0
+ 
+ SQL
+         MEMORY_USED:      403
+  PAGECACHE_OVERFLOW:       42          MALLOC_SIZE:       46
+ 
+ DATABASES
+      pgsz     dbsz   Lookaside(b) cache hits cache misses cache size  Dbname
+PER CONNECTION STATS
+         4       44             44     9    23     4  /data/user/0/ai.friday.assistant/databases/galaxy_memory_graph.db
+         4      104            106   479   218    25  /data/user/0/ai.friday.assistant/no_backup/androidx.work.workdb
+         4        8                    0     0     0    (attached) temp
+         4      104            112    42    27     9  /data/user/0/ai.friday.assistant/no_backup/androidx.work.workdb (1)
+POOL STATS
+     cache hits  cache misses    cache size  Dbname
+              9            24            33  /data/user/0/ai.friday.assistant/databases/galaxy_memory_graph.db
+            521           249           770  /data/user/0/ai.friday.assistant/no_backup/androidx.work.workdb
+
+
+
+/sdcard $ cat /proc/meminfo
+cat /proc/pressure/memory
+MemTotal:        7575312 kB
+MemFree:          447244 kB
+MemAvailable:    1928120 kB
+Buffers:            3416 kB
+Cached:          1564356 kB
+SwapCached:       102308 kB
+Active:          1688692 kB
+Inactive:        1952544 kB
+Active(anon):    1110208 kB
+Inactive(anon):  1110068 kB
+Active(file):     578484 kB
+Inactive(file):   842476 kB
+Unevictable:      123900 kB
+Mlocked:          123896 kB
+SwapTotal:       7864316 kB
+SwapFree:        4172276 kB
+Dirty:              8180 kB
+Writeback:           104 kB
+AnonPages:       2192432 kB
+Mapped:           773520 kB
+Shmem:             33496 kB
+KReclaimable:     358188 kB
+Slab:             612504 kB
+SReclaimable:     165376 kB
+SUnreclaim:       447128 kB
+KernelStack:       94592 kB
+ShadowCallStack:   23660 kB
+PageTables:       146200 kB
+NFS_Unstable:          0 kB
+Bounce:                0 kB
+WritebackTmp:          0 kB
+CommitLimit:    11651972 kB
+Committed_AS:   148317928 kB
+VmallocTotal:   262930368 kB
+VmallocUsed:      252028 kB
+VmallocChunk:          0 kB
+Percpu:            20512 kB
+CmaTotal:         270336 kB
+CmaFree:               4 kB
+IonTotalCache:     146304 kB
+IonTotalUsed:     299220 kB
+GPUTotalUsed:     358892 kB
+cat: /proc/pressure/memory: Permission denied
+exit 1
+/sdcard $ cat /proc/loadavg
+cat /proc/stat
+0.00 0.00 0.00 8/5918 12466
+cpu  123501876 12451818 79939627 76472634 647771 18032265 3590677 0 0 0
+cpu0 13005546 1710154 11609376 60268840 488159 4815459 1052662 0 0 0
+cpu1 17906194 1544886 13170861 1828883 21161 4686185 969145 0 0 0
+cpu2 19762627 2073184 12528881 1892657 22797 2201188 337717 0 0 0
+cpu3 19973225 2280101 12504156 1879645 23117 2243710 348290 0 0 0
+cpu4 8894914 772638 7868336 2683374 19816 1242382 235111 0 0 0
+cpu5 8973933 806859 8038873 2663864 21107 1308641 254847 0 0 0
+cpu6 17278620 1573574 7084365 2639357 24592 758921 218458 0 0 0
+cpu7 17706813 1690419 7134775 2616012 27019 775775 174444 0 0 0
+intr 7830373554 0 1955370 0 0 1292406761 0 152802538 0 11 11 0 2488275 0 0 321169456 0 0 36814011 0 0 279965589 732295 27444 0 0 0 0 0 12279 628965 104931991 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 10965514 0 151 0 1952 39732 17974 0 34154 55464 423 69601 223 225 3013 127207 0 0 0 0 2583 0 0 0 0 0 0 20835111 0 0 0 0 0 0 0 0 0 7881244 16438 0 0 0 0 0 0 0 0 0 0 0 41318759 5980926 76436 39502158 0 0 0 0 238 26298707 11047383 844070 0 0 0 0 0 17027050 17264841 0 1856 1352 1100289 1073 0 0 0 51 13306590 687 166152351 13340 5 3 5838 0 0 1 0 1 0 1 0 1 0 1 0 0 1 5 0 567 342 2342 0 0 0 290912 0 2123 20634010 0 0 164053919 17643 5966 14702 0 0 0 0 0 0 0 0 0 0 0 2096129 1 21001 0 0 1104179
+ctxt 8712878596
+btime 1795520467
+processes 12801704
+procs_running 7
+procs_blocked 0
+softirq 2068104543 215264 718854405 2972451 60965364 256817092 0 12149785 484009780 1142350 530978052
+/sdcard $ dumpsys thermalservice
+IsStatusOverride: false
+ThermalEventListeners:
+	callbacks: 2
+	killed: false
+	broadcasts count: -1
+ThermalStatusListeners:
+	callbacks: 8
+	killed: false
+	broadcasts count: -1
+Thermal Status: 0
+Cached temperatures:
+	Temperature{mValue=26.5, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=43.0, mType=0, mName=CPU0, mStatus=0}
+	Temperature{mValue=43.8, mType=0, mName=CPU1, mStatus=0}
+	Temperature{mValue=41.9, mType=0, mName=CPU2, mStatus=0}
+	Temperature{mValue=43.0, mType=0, mName=CPU3, mStatus=0}
+	Temperature{mValue=42.3, mType=0, mName=CPU4, mStatus=0}
+	Temperature{mValue=43.0, mType=0, mName=CPU5, mStatus=0}
+	Temperature{mValue=46.1, mType=0, mName=CPU6, mStatus=0}
+	Temperature{mValue=46.9, mType=0, mName=CPU7, mStatus=0}
+	Temperature{mValue=39.9, mType=1, mName=gpu0, mStatus=0}
+	Temperature{mValue=39.2, mType=1, mName=gpu1, mStatus=0}
+	Temperature{mValue=34.943, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=0.0, mType=3, mName=shell_back, mStatus=0}
+	Temperature{mValue=0.0, mType=3, mName=shell_frame, mStatus=0}
+	Temperature{mValue=0.0, mType=3, mName=shell_front, mStatus=0}
+HAL Ready: true
+HAL connection:
+	ThermalHAL 2.0 connected: yes
+Current temperatures from HAL:
+	Temperature{mValue=26.669, mType=3, mName=shell_frame, mStatus=0}
+	Temperature{mValue=38.0, mType=1, mName=gpu0, mStatus=0}
+	Temperature{mValue=27.069, mType=3, mName=shell_front, mStatus=0}
+	Temperature{mValue=43.8, mType=0, mName=CPU7, mStatus=0}
+	Temperature{mValue=40.7, mType=0, mName=CPU5, mStatus=0}
+	Temperature{mValue=37.3, mType=1, mName=gpu1, mStatus=0}
+	Temperature{mValue=27.628, mType=3, mName=shell_back, mStatus=0}
+	Temperature{mValue=43.8, mType=0, mName=CPU6, mStatus=0}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=30.637, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=41.1, mType=0, mName=CPU0, mStatus=0}
+	Temperature{mValue=39.9, mType=0, mName=CPU4, mStatus=0}
+	Temperature{mValue=41.1, mType=0, mName=CPU1, mStatus=0}
+	Temperature{mValue=41.1, mType=0, mName=CPU3, mStatus=0}
+	Temperature{mValue=39.6, mType=0, mName=CPU2, mStatus=0}
+Current cooling devices from HAL:
+	CoolingDevice{mValue=0, mType=2, mName=cpu-isolate6}
+	CoolingDevice{mValue=0, mType=2, mName=cpu-isolate7}
+	CoolingDevice{mValue=0, mType=2, mName=cpu-isolate2}
+	CoolingDevice{mValue=0, mType=5, mName=cdsp}
+	CoolingDevice{mValue=0, mType=2, mName=cpu-isolate0}
+	CoolingDevice{mValue=0, mType=2, mName=thermal-cpufreq-0}
+	CoolingDevice{mValue=0, mType=3, mName=thermal-devfreq-0}
+	CoolingDevice{mValue=0, mType=2, mName=cpu-isolate4}
+	CoolingDevice{mValue=0, mType=2, mName=cpu-isolate5}
+	CoolingDevice{mValue=0, mType=2, mName=cpu-isolate3}
+	CoolingDevice{mValue=0, mType=2, mName=cpu-isolate1}
+	CoolingDevice{mValue=0, mType=5, mName=cdsp_hw}
+	CoolingDevice{mValue=0, mType=2, mName=thermal-cpufreq-6}
+Temperature static thresholds from HAL:
+	TemperatureThreshold{mType=3, mName=shell_frame, mHotThrottlingThresholds=[NaN, NaN, NaN, 45.0, NaN, NaN, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=1, mName=gpu0, mHotThrottlingThresholds=[NaN, NaN, NaN, 95.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=shell_front, mHotThrottlingThresholds=[NaN, NaN, NaN, 45.0, NaN, NaN, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=0, mName=CPU7, mHotThrottlingThresholds=[NaN, NaN, NaN, 95.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=0, mName=CPU5, mHotThrottlingThresholds=[NaN, NaN, NaN, 95.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=1, mName=gpu1, mHotThrottlingThresholds=[NaN, NaN, NaN, 95.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=shell_back, mHotThrottlingThresholds=[NaN, NaN, NaN, 45.0, NaN, NaN, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=0, mName=CPU6, mHotThrottlingThresholds=[NaN, NaN, NaN, 95.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, NaN, NaN, 40.0, NaN, NaN, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=0, mName=CPU0, mHotThrottlingThresholds=[NaN, NaN, NaN, 95.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=0, mName=CPU4, mHotThrottlingThresholds=[NaN, NaN, NaN, 95.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=0, mName=CPU1, mHotThrottlingThresholds=[NaN, NaN, NaN, 95.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=0, mName=CPU3, mHotThrottlingThresholds=[NaN, NaN, NaN, 95.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=0, mName=CPU2, mHotThrottlingThresholds=[NaN, NaN, NaN, 95.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+/sdcard $ logcat -d -t 3000 -v threadtime | grep -iE "friday|llama|gguf|inference|jni|oom|lowmemory|fatal|crash|alloc"
+12-06 22:36:12.432  1949  2393 D ActivityTaskManager: onStartingWindowDrawn: wasTaskVisible=true, mStartingData=com.android.server.wm.SnapshotStartingData@b7119a3, finishing=false,mLaunchedFromBubble=false, mVisibleRequested=true, mDisplayContent=Display{#0 state=ON size=1080x2412 ROTATION_0}, isZoomMode=false
+12-06 22:36:12.434  1949  2393 D ActivityTaskManager: onStartingWindowDrawn: wasTaskVisible=true, mStartingData=com.android.server.wm.SnapshotStartingData@b7119a3, finishing=false,mLaunchedFromBubble=false, mVisibleRequested=true, mDisplayContent=Display{#0 state=ON size=1080x2412 ROTATION_0}, isZoomMode=false
+12-06 22:36:12.467 25409 25409 I cr_A11yState: Enabled accessibility services list updated. [ai.friday.assistant/.voice.FridayAccessibilityService, com.jamworks.dynamicspot/.OverlayServiceSpot]
+12-06 22:36:12.660  1949  2393 D ActivityTaskManager: onStartingWindowDrawn: wasTaskVisible=true, mStartingData=null, finishing=false,mLaunchedFromBubble=false, mVisibleRequested=true, mDisplayContent=Display{#0 state=ON size=1080x2412 ROTATION_0}, isZoomMode=false
+12-06 22:36:12.708  1949  3293 E UAH_JNI : uah_event_acquire ! cmdId: 9 ,strPkg: OSENSE_SYSTEM_SCENE_BITMAP, strIdent: BitmapExtImpl, timeout: 5000
+12-06 22:36:12.731  3362  3471 D ZoomController: forAllRootTaskManagers  managerSize = 0
+12-06 22:36:12.764  1949  3293 E UAH_JNI : uah_release ! handle: 3297055
+12-06 22:36:12.779  1949  3293 E UAH_JNI : uah_event_acquire ! cmdId: 9 ,strPkg: OSENSE_SYSTEM_SCENE_BITMAP, strIdent: BitmapExtImpl, timeout: 5000
+12-06 22:36:12.813  1949  3293 E UAH_JNI : uah_release ! handle: 3297058
+12-06 22:36:13.280  3362  3471 D ZoomController: forAllRootTaskManagers  managerSize = 0
+12-06 22:36:14.492  1949  3725 E UAH_JNI : uah_event_acquire ! cmdId: 68 ,strPkg: , strIdent: OplusActivityManagerServiceEnhance, timeout: 0
+12-06 22:36:14.743  1949  3725 E UAH_JNI : uah_release ! handle: 3297076
+12-06 22:36:14.744  1949  3725 E UAH_JNI : uah_event_acquire ! cmdId: 6 ,strPkg: , strIdent: OplusActivityManagerServiceEnhance, timeout: 224
+12-06 22:36:16.581  1949  3725 W InputManager-JNI: Input channel object 'aa7ac78 ClipboardOverlay (client)' was disposed without first being removed with the input manager!
+12-06 22:36:16.589  1949  3725 W InputManager-JNI: Input channel object '[Gesture Monitor] clipboard overlay (client)' was disposed without first being removed with the input manager!
+12-06 22:36:16.656  1949  3725 D OplusZoomWindowManagerService: isSupportZoomMode callPkg = com.android.launcher ,caller = 11790
+12-06 22:36:16.656  1949  3725 D OplusZoomWindowRUSConfigManager: isSupportZoomModeWithPolicyLocked: target = com.android.chrome/com.google.android.apps.chrome.Main
+12-06 22:36:16.656  1949  3725 D OplusZoomWindowRUSConfigManager: targetPkg = com.android.chrome
+12-06 22:36:16.657  1949  3725 D OplusZoomWindowManagerService: isSupportZoomMode callPkg = com.android.launcher ,caller = 11790
+12-06 22:36:16.657  1949  3725 D OplusZoomWindowRUSConfigManager: isSupportZoomModeWithPolicyLocked: target = com.android.chrome/org.chromium.chrome.browser.ChromeTabbedActivity
+12-06 22:36:16.657  1949  3725 D OplusZoomWindowRUSConfigManager: targetPkg = com.android.chrome
+12-06 22:36:16.672  1949  3251 E UAH_JNI : uah_event_acquire ! cmdId: 0 ,strPkg: com.android.launcher, strIdent: com.android.server.wm, timeout: 100
+12-06 22:36:16.680  1949  3251 E UAH_JNI : uah_event_acquire ! cmdId: 0 ,strPkg: com.android.launcher, strIdent: com.android.server.wm, timeout: 600
+12-06 22:36:16.741  3362  3471 D ZoomController: onTaskMovedToFront, task id:3559
+12-06 22:36:16.741  3362  3471 I ZoomUiController: FloatHandle-isFloatHandleShow mPackageName = null
+12-06 22:36:16.776  1949  5478 D OplusZoomWindowManagerService: hideZoomWindow flag = 12 ,caller = 11790
+12-06 22:36:16.776  1949  5478 W OplusZoomTaskController: notifySystemEvent event = 1
+12-06 22:36:16.777  3362  3471 D ZoomController: onRecentHomeClicked
+12-06 22:36:16.777  3362  3471 D ZoomController: forAllRootTaskManagers  managerSize = 0
+12-06 22:36:16.799 11790 11790 E UAH_JNI : uah_event_acquire ! cmdId: 84 ,strPkg: , strIdent: GpuBoost, timeout: 20000
+12-06 22:36:16.812  1949  2388 V WindowManager:     startWCT=WindowContainerTransaction { changes = {} hops = [{PendingIntent: options=Bundle[{android.activity.splashScreenStyle=-1, android.activity.sourceInfo=android.app.ActivityOptions$SourceInfo@e583c3e, deviceintegration:remotetask.launchOption=-1, androidx.activity.extra=Bundle[EMPTY_PARCEL], android.activity.transientLaunch=true, android:activity.mZoomLaunchFlags=0}]}] errorCallbackToken=null taskFragmentOrganizer=null }
+12-06 22:36:16.992 11790 11794 I ndroid.launcher: NativeAlloc concurrent copying GC freed 8863KB AllocSpace bytes, 6(248KB) LOS objects, 44% free, 30MB/54MB, paused 81us,66us total 274.526ms
+12-06 22:36:16.992 11790 11814 I ndroid.launcher: WaitForGcToComplete blocked ProfileSaver on NativeAlloc for 77.571ms
+12-06 22:36:17.608  1949  3251 E UAH_JNI : uah_event_acquire ! cmdId: 0 ,strPkg: moe.shizuku.privileged.api, strIdent: com.android.server.wm, timeout: 100
+12-06 22:36:17.618  1949  3251 E UAH_JNI : uah_event_acquire ! cmdId: 0 ,strPkg: moe.shizuku.privileged.api, strIdent: com.android.server.wm, timeout: 600
+12-06 22:36:17.632  3362  3471 D ZoomController: onTaskMovedToFront, task id:3661
+12-06 22:36:17.632  3362  3471 I ZoomUiController: FloatHandle-isFloatHandleShow mPackageName = null
+12-06 22:36:17.683  1949  6440 D ActivityTaskManager: onStartingWindowDrawn: wasTaskVisible=true, mStartingData=com.android.server.wm.SnapshotStartingData@e519608, finishing=false,mLaunchedFromBubble=false, mVisibleRequested=true, mDisplayContent=Display{#0 state=ON size=1080x2412 ROTATION_0}, isZoomMode=false
+12-06 22:36:17.686  1949  6440 D ActivityTaskManager: onStartingWindowDrawn: wasTaskVisible=true, mStartingData=com.android.server.wm.SnapshotStartingData@e519608, finishing=false,mLaunchedFromBubble=false, mVisibleRequested=true, mDisplayContent=Display{#0 state=ON size=1080x2412 ROTATION_0}, isZoomMode=false
+12-06 22:36:17.831  1949  2393 D ActivityTaskManager: onStartingWindowDrawn: wasTaskVisible=true, mStartingData=null, finishing=false,mLaunchedFromBubble=false, mVisibleRequested=true, mDisplayContent=Display{#0 state=ON size=1080x2412 ROTATION_0}, isZoomMode=false
+12-06 22:36:17.847  1949  3667 E UAH_JNI : uah_event_acquire ! cmdId: 39 ,strPkg: , strIdent: InputMethodManagerServiceExtImpl, timeout: 400
+12-06 22:36:17.892  1949  3293 E UAH_JNI : uah_event_acquire ! cmdId: 9 ,strPkg: OSENSE_SYSTEM_SCENE_BITMAP, strIdent: BitmapExtImpl, timeout: 5000
+12-06 22:36:17.987  1949  2392 D DisplayManagerServiceExtImpl: scheduleTraversalLocked intraversal=false
+12-06 22:36:17.999  1949  3293 E UAH_JNI : uah_release ! handle: 3297164
+12-06 22:36:18.012  3362  3471 D ZoomController: forAllRootTaskManagers  managerSize = 0
+12-06 22:36:18.021  1949  3293 E UAH_JNI : uah_event_acquire ! cmdId: 9 ,strPkg: OSENSE_SYSTEM_SCENE_BITMAP, strIdent: BitmapExtImpl, timeout: 5000
+12-06 22:36:18.033  1949  3293 E UAH_JNI : uah_release ! handle: 3297168
+12-06 22:36:18.040  3362  3471 D ZoomController: forAllRootTaskManagers  managerSize = 0
+12-06 22:36:18.045  1949  2392 D DisplayManagerServiceExtImpl: scheduleTraversalLocked intraversal=false
+12-06 22:36:18.117 25409 25409 I cr_A11yState: Enabled accessibility services list updated. [ai.friday.assistant/.voice.FridayAccessibilityService, com.jamworks.dynamicspot/.OverlayServiceSpot]
+/sdcard $ logcat -d -t 3000 -v threadtime | grep -iE "friday|llama|gguf|inference|jni|oom|lowmemory|fatal|crash|alloc"
+12-06 22:36:43.853  1949  3293 E UAH_JNI : uah_event_acquire ! cmdId: 9 ,strPkg: OSENSE_SYSTEM_SCENE_BITMAP, strIdent: BitmapExtImpl, timeout: 5000
+12-06 22:36:43.881 13785 13785 D nativeloader: Load libframework-connectivity-tiramisu-jni.so using APEX ns com_android_tethering for caller /apex/com.android.tethering/javalib/framework-connectivity-t.jar: ok
+12-06 22:36:43.884  1949  3293 E UAH_JNI : uah_release ! handle: 3297339
+12-06 22:36:43.898  1949  3293 E UAH_JNI : uah_event_acquire ! cmdId: 9 ,strPkg: OSENSE_SYSTEM_SCENE_BITMAP, strIdent: BitmapExtImpl, timeout: 5000
+12-06 22:36:43.914 13785 13785 D nativeloader: Load libsigprotector_jni.so using system ns (caller=/system/framework/oplus-framework.jar): ok
+12-06 22:36:43.925  1949  3293 E UAH_JNI : uah_release ! handle: 3297341
+12-06 22:36:43.958 11790 11794 I ndroid.launcher: NativeAlloc concurrent copying GC freed 10MB AllocSpace bytes, 10(376KB) LOS objects, 44% free, 30MB/54MB, paused 132us,63us total 383.675ms
+12-06 22:36:43.958 13785 13785 D nativeloader: Extending system_exposed_libraries: libbinauralrenderer_wrapper.qti.so:libhoaeffects.qti.so:libSloganJni.oplus.so:libsuperNight.oplus.so:libAPSClient-cmd-jni-extension.oplus.so:libupdateprof.qti.so:libQOC.qti.so:libthermalclient.qti.so:libqape.qti.so:libqesdk_ndk_platform.qti.so:liblistenjni.qti.so
+12-06 22:36:43.963 13785 13785 D nativeloader: Extending system_exposed_libraries: libbinauralrenderer_wrapper.qti.so:libhoaeffects.qti.so:libSloganJni.oplus.so:libsuperNight.oplus.so:libAPSClient-cmd-jni-extension.oplus.so:libupdateprof.qti.so:libQOC.qti.so:libthermalclient.qti.so:libqape.qti.so:libqesdk_ndk_platform.qti.so:liblistenjni.qti.so
+12-06 22:36:43.974 13785 13785 D nativeloader: Load libframework-connectivity-jni.so using APEX ns com_android_tethering for caller /apex/com.android.tethering/javalib/framework-connectivity.jar: ok
+12-06 22:36:43.985 25409 25409 I cr_A11yState: Enabled accessibility services list updated. [ai.friday.assistant/.voice.FridayAccessibilityService, com.jamworks.dynamicspot/.OverlayServiceSpot]
+12-06 22:36:44.106  1949  3750 D OplusZoomWindowManagerService: hideZoomWindow flag = 12 ,caller = 11790
+12-06 22:36:44.106  1949  3750 W OplusZoomTaskController: notifySystemEvent event = 1
+12-06 22:36:44.108  3362  3471 D ZoomController: onRecentHomeClicked
+12-06 22:36:44.108  3362  3471 D ZoomController: forAllRootTaskManagers  managerSize = 0
+12-06 22:36:44.801  1949  3251 E UAH_JNI : uah_event_acquire ! cmdId: 0 ,strPkg: moe.shizuku.privileged.api, strIdent: com.android.server.wm, timeout: 100
+12-06 22:36:44.802  1949  3251 E UAH_JNI : uah_event_acquire ! cmdId: 0 ,strPkg: moe.shizuku.privileged.api, strIdent: com.android.server.wm, timeout: 600
+12-06 22:36:44.828  3362  3471 D ZoomController: onTaskMovedToFront, task id:3661
+12-06 22:36:44.828  3362  3471 I ZoomUiController: FloatHandle-isFloatHandleShow mPackageName = null
+12-06 22:36:44.860  1949  2393 D ActivityTaskManager: onStartingWindowDrawn: wasTaskVisible=true, mStartingData=com.android.server.wm.SnapshotStartingData@f3a8b0, finishing=false,mLaunchedFromBubble=false, mVisibleRequested=true, mDisplayContent=Display{#0 state=ON size=1080x2412 ROTATION_0}, isZoomMode=false
+12-06 22:36:44.863  1949  2393 D ActivityTaskManager: onStartingWindowDrawn: wasTaskVisible=true, mStartingData=com.android.server.wm.SnapshotStartingData@f3a8b0, finishing=false,mLaunchedFromBubble=false, mVisibleRequested=true, mDisplayContent=Display{#0 state=ON size=1080x2412 ROTATION_0}, isZoomMode=false
+12-06 22:36:44.887 11790 11790 E UAH_JNI : uah_event_acquire ! cmdId: 85 ,strPkg: moe.shizuku.privileged.api, strIdent: GpuBoost, timeout: 1000
+12-06 22:36:44.965  1949  2393 D ActivityTaskManager: onStartingWindowDrawn: wasTaskVisible=true, mStartingData=null, finishing=false,mLaunchedFromBubble=false, mVisibleRequested=true, mDisplayContent=Display{#0 state=ON size=1080x2412 ROTATION_0}, isZoomMode=false
+12-06 22:36:45.004  1949  3747 E UAH_JNI : uah_event_acquire ! cmdId: 39 ,strPkg: , strIdent: InputMethodManagerServiceExtImpl, timeout: 400
+12-06 22:36:45.087  3362  3471 D ZoomController: forAllRootTaskManagers  managerSize = 0
+12-06 22:36:45.111  3362  3471 D ZoomController: forAllRootTaskManagers  managerSize = 0
+12-06 22:36:45.138  1949  2392 D DisplayManagerServiceExtImpl: scheduleTraversalLocked intraversal=false
+12-06 22:36:45.155  1949  2392 D DisplayManagerServiceExtImpl: scheduleTraversalLocked intraversal=false
+12-06 22:36:50.293  1949  2871 W InputManager-JNI: Input channel object 'a6e1cbe Toast (client)' was disposed without first being removed with the input manager!
+12-06 22:36:57.268  1949  2091 I system_server: Background young concurrent copying GC freed 15MB AllocSpace bytes, 20(552KB) LOS objects, 11% free, 121MB/136MB, paused 175us,112us total 149.096ms
+12-06 22:36:58.487  1949  2871 W InputManager-JNI: Input channel object 'db9316e Pop-Up Window (client)' was disposed without first being removed with the input manager!
