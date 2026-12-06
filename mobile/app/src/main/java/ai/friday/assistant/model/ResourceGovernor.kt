@@ -128,12 +128,15 @@ open class ResourceGovernor(
                 maxThermalLevel = 1,
                 minBatteryPercent = 20
             ),
+            // This is a coarse wake gate, not the model's memory estimator.
+            // Nano performs the model-size/context admission immediately after
+            // this gate and moves to one thread / ECO context under high CPU.
             ModelTier.ON_DEMAND_REASONING to TierResourceBudget(
                 tier = ModelTier.ON_DEMAND_REASONING,
-                minAvailableMemoryMb = 1536,
-                maxCpuLoadPercent = 75.0,
+                minAvailableMemoryMb = 512,
+                maxCpuLoadPercent = 92.0,
                 maxThermalLevel = 1,
-                minBatteryPercent = 25
+                minBatteryPercent = 10
             )
         )
     }
