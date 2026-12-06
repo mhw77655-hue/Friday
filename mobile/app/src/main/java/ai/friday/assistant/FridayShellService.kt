@@ -290,7 +290,7 @@ class FridayShellService : IFridayShellService.Stub() {
             // A single bounded top sample attributes current CPU pressure to
             // processes. This is read-only and remains in the local diagnostics
             // response; it is not included in cloud inspection exports.
-            .put("cpuProcesses", runFixed("top", "-b", "-n", "1", "-m", "20"))
+            .put("cpuProcesses", runFixed("top", "-b", "-n", "3", "-d", "1", "-m", "20"))
             .put("dataFilesystem", runFixed("df", "-k", "/data"))
             .put("battery", runFixed("dumpsys", "battery"))
             .put("buildFingerprint", runFixed("getprop", "ro.build.fingerprint"))
