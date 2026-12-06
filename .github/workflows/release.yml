@@ -385,7 +385,7 @@ jobs:
           EXPECTED_CERT_SHA256: ${{ secrets.FRIDAY_RELEASE_CERT_SHA256 }}
         run: |
           set -euo pipefail
-          APPROVED_PRODUCT_SHA="52a1d152a706d390cff9dda173b7a37656ec9b04"
+          APPROVED_PRODUCT_SHA="ed68318c2fc875334e96cff6cb7832da474ec504"
           if ! git merge-base --is-ancestor "$APPROVED_PRODUCT_SHA" "$TARGET_SHA"; then
             echo "This build does not contain the approved Live Control recovery source; the signed candidate remains unpublished."
             exit 0
