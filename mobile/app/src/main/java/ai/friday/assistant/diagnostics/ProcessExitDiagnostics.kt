@@ -1,6 +1,7 @@
 package ai.friday.assistant.diagnostics
 
 import android.app.ActivityManager
+import android.app.Application
 import android.app.ApplicationExitInfo
 import android.content.Context
 import androidx.annotation.RequiresApi
@@ -11,6 +12,14 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.RandomAccessFile
 import java.nio.charset.StandardCharsets
+
+/**
+ * Only Friday's main application process may append the package-wide exit
+ * history. The inference and voice processes share app-private storage; letting
+ * each of them capture the same ActivityManager ring buffer duplicates events.
+ */
+internal fun shouldCaptureProcessExitHistory(currentProcessName: String?, packageName: String): Boolean =
+    currentProcessName == packageName
 
 /**
  * Captures Android's authoritative process-exit classifications on the next
@@ -33,10 +42,12 @@ object ProcessExitDiagnostics {
         else -> "UNSUPPORTED_DEVICE"
     }
 
+    @Synchronized
     fun capture(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        val app = context.applicationContext
+        if (!shouldCaptureProcessExitHistory(Application.getProcessName(), app.packageName)) return
         runCatching {
-            val app = context.applicationContext
             val manager = app.getSystemService(ActivityManager::class.java) ?: return
             val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val seen = prefs.getStringSet(KEY_SEEN_IDS, emptySet())?.toMutableSet() ?: mutableSetOf()
@@ -115,9 +126,16 @@ object ProcessExitDiagnostics {
         if (!file.isFile) return org.json.JSONArray()
         return runCatching {
             org.json.JSONArray().apply {
-                file.readLines(StandardCharsets.UTF_8).takeLast(MAX_HISTORY).forEach { line ->
+                val seen = HashSet<String>()
+                file.readLines(StandardCharsets.UTF_8).forEach { line ->
                     if (line.isNotBlank()) {
-                        runCatching { put(JSONObject(line)) }
+                        runCatching {
+                            val record = JSONObject(line)
+                            val id = record.optString("id").ifBlank {
+                                "${record.optLong("timestamp")}_${record.optInt("pid")}_${record.optString("reason")}"
+                            }
+                            if (seen.add(id)) put(record)
+                        }
                     }
                 }
             }
