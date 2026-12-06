@@ -185,14 +185,25 @@ object PhoneMemoryPressureAnalyzer {
         }
         if (headerIndex < 0) return emptyList()
         val header = lines[headerIndex].split(Regex("\\s+"))
-        val cpuIndex = header.indexOfFirst {
-            it.contains("%CPU", ignoreCase = true) || it.equals("CPU%", ignoreCase = true)
+        // Some Android top variants print the state and CPU labels as one
+        // header token ("S[%CPU]") but emit state and CPU as separate fields.
+        // Account for that extra output field when locating CPU and command.
+        val combinedStateCpuIndex = header.indexOfFirst {
+            it.contains("S[%CPU", ignoreCase = true)
         }
-        val commandIndex = header.indexOfLast {
+        val combinedStateCpuColumn = combinedStateCpuIndex >= 0
+        val cpuHeaderIndex = if (combinedStateCpuColumn) combinedStateCpuIndex else
+            header.indexOfFirst {
+                it.contains("%CPU", ignoreCase = true) || it.equals("CPU%", ignoreCase = true)
+            }
+        if (cpuHeaderIndex < 0) return emptyList()
+        val cpuIndex = cpuHeaderIndex + if (combinedStateCpuColumn) 1 else 0
+        val commandHeaderIndex = header.indexOfLast {
             it.equals("ARGS", true) || it.equals("COMMAND", true) || it.equals("CMD", true)
         }
-        val combinedStateCpuColumn = header.any { it.contains("S[%CPU", ignoreCase = true) }
-        if (cpuIndex < 0) return emptyList()
+        val commandIndex = if (commandHeaderIndex >= 0) {
+            commandHeaderIndex + if (combinedStateCpuColumn && commandHeaderIndex > combinedStateCpuIndex) 1 else 0
+        } else -1
         return lines.drop(headerIndex + 1).mapNotNull { line ->
             val fields = line.split(Regex("\\s+"))
             if (fields.size <= cpuIndex || fields.firstOrNull()?.toIntOrNull() == null) return@mapNotNull null
