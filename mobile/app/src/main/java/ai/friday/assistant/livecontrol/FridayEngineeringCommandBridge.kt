@@ -669,9 +669,9 @@ internal object FridayEngineeringCommandBridge {
         val modelId = requiredBoundedString(args, "model_id", 120)
         val manager = checkNotNull(FridayEngine.modelManager) { "model_manager_unavailable" }
         val catalogAsset = OfflineModelCatalog.all.firstOrNull { it.id == modelId }
-        val displayName: String
-        val architecture: String
-        val bytes: Long
+        var displayName = modelId
+        var architecture = "unknown"
+        var bytes = 0L
         var servedTier = ModelTier.ON_DEMAND_REASONING
         val handle = try {
             if (catalogAsset != null) {
