@@ -32,7 +32,7 @@ test("builds the exact Android-compatible command identity and stable command id
   assert.equal(command.schema, "friday-engineering-command-v2");
 });
 
-test("uses v3 manifest only for scoped local GGUF and self-test variants", () => {
+test("uses v3 manifest only for LOCAL_GGUF load and fixed health self-test variants", () => {
   const importedId = "123e4567-e89b-42d3-a456-426614174000";
   const localLoad = buildEngineeringCommand(
     "models.load_model",
@@ -80,6 +80,10 @@ test("uses v3 manifest only for scoped local GGUF and self-test variants", () =>
   assert.throws(() => buildEngineeringCommand(
     "models.refresh_health", { self_test: "yes" },
     "live-control-local-model-test-02", revision
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "models.status", { include_imported: true },
+    "live-control-status-args-01", revision
   ), /arguments_invalid/);
 });
 
