@@ -7,7 +7,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { ENGINEERING_MANIFEST_HASH, LEGACY_ENGINEERING_MANIFEST_HASH, ENGINEERING_OPERATIONS, ENGINEERING_READ_ONLY_OPERATIONS, buildEngineeringCommand, validateEngineeringCommandResult } from "./engineering-command.js";
+import { ENGINEERING_MANIFEST_HASH, LEGACY_ENGINEERING_MANIFEST_HASH, ENGINEERING_OPERATIONS, ENGINEERING_READ_ONLY_OPERATIONS, ENGINEERING_ARGUMENT_CONTRACTS, buildEngineeringCommand, validateEngineeringCommandResult } from "./engineering-command.js";
 import { validateCapabilityManifestEnvelope } from "./capability-manifest.js";
 import {
   constantTimeEqual,
@@ -379,6 +379,7 @@ function createMcpServer() {
         manifest_version: 3,
         manifest_hash: ENGINEERING_MANIFEST_HASH,
         legacy_manifest_hash: LEGACY_ENGINEERING_MANIFEST_HASH,
+        argument_contracts: ENGINEERING_ARGUMENT_CONTRACTS,
         source_revision: connection?.capabilityManifestSourceRevision ?? null,
         runtime_availability_verified: false,
         operations: [...ENGINEERING_OPERATIONS].map(id => ({
