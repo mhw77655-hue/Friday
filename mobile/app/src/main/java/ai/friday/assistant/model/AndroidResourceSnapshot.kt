@@ -38,6 +38,7 @@ class AndroidResourceSnapshot(private val context: Context) : ResourceSnapshot {
 
     override val recentOomKills: Long
         get() {
+            ProcessExitDiagnostics.capture(context)
             val cutoff = System.currentTimeMillis() - OOM_RECOVERY_WINDOW_MS
             val exits = ProcessExitDiagnostics.readSummary(context)
             var recent = 0L
