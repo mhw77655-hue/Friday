@@ -71,6 +71,21 @@ class PhoneMemoryPressureAnalyzerTest {
         assertTrue(report.summary().contains("com.example.heavy 24.5%"))
     }
 
+    @Test fun `averages repeated CPU samples instead of treating one spike as persistent load`() {
+        val sample = "PID USER PR NI VIRT RES SHR S[%CPU] %MEM TIME+ ARGS\\n" +
+            "123 shell 20 0 100M 20M 10M S 90.0 0.1 0:01.00 com.example.spiky\\n"
+        val report = PhoneMemoryPressureAnalyzer.analyze(
+            meminfo = "MemTotal: 8192000 kB\\nMemAvailable: 2048000 kB",
+            psi = "some avg10=0.10 avg60=0.10 avg300=0.10 total=10",
+            vmstat = "",
+            cpuProcesses = sample + sample.replace("90.0", "2.0") + sample.replace("90.0", "4.0")
+        )
+        val process = report.topCpuProcesses.single()
+        assertEquals(3, process.sampleCount)
+        assertEquals(32.0, process.cpuPercent, 0.001)
+        assertEquals(90.0, process.peakCpuPercent, 0.001)
+        assertTrue(report.summary().contains("across 3 samples"))
+    }
     @Test fun `missing PSI remains explicitly unknown`() {
         val report = PhoneMemoryPressureAnalyzer.analyze(
             meminfo = "MemTotal: 8192000 kB",
