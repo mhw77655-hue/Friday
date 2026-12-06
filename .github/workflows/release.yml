@@ -219,13 +219,6 @@ jobs:
           sudo apt-get install -y binutils-aarch64-linux-gnu qemu-user
           bash scripts/build_friday_asm_worker.sh
 
-      - name: Stage embedded tunnel libraries into the signed release
-        if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true'
-        run: |
-          set -euo pipefail
-          mkdir -p mobile/app/src/main/jniLibs
-          cp -a mobile/tunnel-bridge/build/jniLibs/. mobile/app/src/main/jniLibs/
-
       - name: Decode the permanent release keystore
         if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true'
         env:
