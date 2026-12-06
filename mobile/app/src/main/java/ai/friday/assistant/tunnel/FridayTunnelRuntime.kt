@@ -1,6 +1,7 @@
 package ai.friday.assistant.tunnel
 
 import android.content.Context
+import ai.friday.assistant.diagnostics.FridayInspectionRelayRuntime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -77,6 +78,10 @@ object FridayTunnelRuntime {
                 }
             }
         }
+        // The owner already enabled this direct tunnel. Reuse that authorization
+        // for the separately enrolled Live Control channel; no second pairing
+        // or expired inspection-consent toggle is required.
+        runCatching { FridayInspectionRelayRuntime.startFromExistingTunnelAuthorization(app) }
         if (supervisor?.isActive == true) return
         activeStore = store
         val pendingStop = nativeStopJob
@@ -160,6 +165,7 @@ object FridayTunnelRuntime {
 
     @Synchronized
     fun stop() {
+        FridayInspectionRelayRuntime.stopFromExistingTunnelAuthorization()
         supervisor?.cancel()
         supervisor = null
         taskBridgeJob?.cancel()
