@@ -130,6 +130,7 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
                     psi = root.optString("memoryPressure"),
                     vmstat = root.optString("vmstat"),
                     memoryProcesses = root.optString("memoryProcesses"),
+                    cpuProcesses = root.optString("cpuProcesses"),
                     deviceManufacturer = root.optString("deviceManufacturer"),
                     deviceModel = root.optString("deviceModel"),
                     socManufacturer = root.optString("socManufacturer"),
