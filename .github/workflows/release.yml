@@ -205,28 +205,13 @@ jobs:
           CHANGED_FILES="$(git diff --name-only "$PREVIOUS_RELEASE_SHA" "$TARGET_SHA")"
           # Roadmap-only updates are packaged for in-app visibility but are not product releases.
           PRODUCT_CHANGES="$(grep -Ev "^mobile/app/src/main/assets/friday/FRIDAY_DELIVERY_PLAN[.]md$" <<< "$CHANGED_FILES" || true)"
-          if grep -Eq '^(mobile/app/|mobile/tunnel-bridge/|gradle/|build.gradle.kts|settings.gradle.kts|gradle.properties|scripts/build_friday_asm_worker.sh|third_party/licenses/llm.asm-LICENSE.txt)' <<< "$PRODUCT_CHANGES"; then
+          if grep -Eq '^(mobile/app/|gradle/|build.gradle.kts|settings.gradle.kts|gradle.properties|scripts/build_friday_asm_worker.sh|third_party/licenses/llm.asm-LICENSE.txt)' <<< "$PRODUCT_CHANGES"; then
             echo "Android product/build source changed."
             echo "release_needed=true" >> "$GITHUB_OUTPUT"
           else
             echo "No Android product/build source changed; no release needed."
             echo "release_needed=false" >> "$GITHUB_OUTPUT"
           fi
-      - name: Set up Go for the embedded Android tunnel
-        if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true'
-        uses: actions/setup-go@v5
-        with:
-          go-version: "1.27.4"
-          cache: true
-          cache-dependency-path: mobile/tunnel-bridge/go.sum
-
-      - name: Build the Android tunnel client for both supported ABIs
-        if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true'
-        working-directory: mobile/tunnel-bridge
-        env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.3.13750724
-        run: bash build-android.sh
-
       - name: Build the pinned ARMv8.0 AArch64 offline inference worker
         if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true'
         run: |
@@ -269,7 +254,6 @@ jobs:
           ./gradlew :mobile:app:assembleRelease \
             -PfridayVersionCode="$VERSION_CODE" \
             -PfridayVersionName="$VERSION_NAME" \
-            -PfridayTunnelBridge=true
 
       - name: Verify APK signature and produce release metadata
         if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true'
@@ -343,7 +327,7 @@ jobs:
             echo "## Production-signed Friday candidate built — not published"
             echo
             echo "The signed APK, pinned certificate verification, commit metadata and SHA-256 checksum are preserved as a workflow artifact."
-            echo "Publication is normally owner-dispatched. The exact Live Control v2 merge has a one-time auto-publish after the signed candidate and source freshness checks pass."
+            echo "Publication is normally owner-dispatched. Publication requires an explicit owner-dispatched workflow run with publish_release enabled."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Select release publisher credential
@@ -400,52 +384,6 @@ jobs:
             echo "- Asset: friday.apk"
           } >> "$GITHUB_STEP_SUMMARY"
 
-
-      - name: One-time zero-touch publication for the owner-requested Live Control v2 update
-        if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true' && steps.final_freshness.outputs.current == 'true' && env.PUBLISH_RELEASE != 'true' && github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main'
-        env:
-          GH_TOKEN: ${{ secrets.FRIDAY_RELEASE_PUBLISH_TOKEN || github.token }}
-          EXPECTED_CERT_SHA256: ${{ secrets.FRIDAY_RELEASE_CERT_SHA256 }}
-        run: |
-          set -euo pipefail
-          PR_JSON="$(gh api "repos/$REPOSITORY/pulls/351")"
-          MERGE_SHA="$(jq -r '.merge_commit_sha // empty' <<<"$PR_JSON")"
-          MERGED_AT="$(jq -r '.merged_at // empty' <<<"$PR_JSON")"
-          PR_HEAD="$(jq -r '.head.ref // empty' <<<"$PR_JSON")"
-          if [[ -z "$MERGED_AT" || "$MERGE_SHA" != "$TARGET_SHA" || "$PR_HEAD" != "feat/friday-live-control-bridge-v2" ]]; then
-            echo "This is not the exact merged Live Control v2 commit; the signed candidate remains unpublished."
-            exit 0
-          fi
-
-          APK="mobile/app/build/outputs/apk/release/app-release.apk"
-          METADATA="$RUNNER_TEMP/friday-release-metadata.json"
-          CHECKSUM="$RUNNER_TEMP/friday.apk.sha256"
-          test -s "$APK"
-          test -s "$METADATA"
-          test -s "$CHECKSUM"
-          jq -e --arg sha "$TARGET_SHA" --arg cert "$EXPECTED_CERT_SHA256" '
-            .schema_version == 1 and
-            .application_id == "ai.friday.assistant" and
-            .commit_sha == $sha and
-            .certificate_sha256 == $cert and
-            .update_mode == "same-signature-in-place"
-          ' "$METADATA" >/dev/null
-          EXPECTED_APK_SHA="$(jq -r '.apk_sha256' "$METADATA")"
-          ACTUAL_APK_SHA="$(sha256sum "$APK" | awk '{print $1}')"
-          [[ "$EXPECTED_APK_SHA" == "$ACTUAL_APK_SHA" ]]
-
-          VERSION_NAME="$(jq -r '.version_name' "$METADATA")"
-          TAG="friday-v$VERSION_NAME"
-          if gh release view "$TAG" --repo "$REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK#friday.apk" "$METADATA" "$CHECKSUM" --clobber --repo "$REPOSITORY"
-          else
-            gh release create "$TAG" "$APK#friday.apk" "$METADATA" "$CHECKSUM" \
-              --repo "$REPOSITORY" \
-              --title "Friday $VERSION_NAME" \
-              --notes "One-time zero-touch deployment of the owner-requested Friday Live Control v2 bridge. Signed APK, certificate fingerprint, source commit and SHA-256 were verified by CI. Commit: $TARGET_SHA." \
-              --target "$TARGET_SHA"
-          fi
-          echo "Published the exact owner-requested Live Control v2 signed update: $TAG" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Explain stale CI build
         if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'false'
