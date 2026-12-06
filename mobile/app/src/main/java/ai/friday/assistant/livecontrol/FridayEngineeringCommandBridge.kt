@@ -265,74 +265,14 @@ internal object FridayEngineeringCommandBridge {
     internal fun engineeringStorageRoot(context: Context): File =
         engineeringStorageRoot(context.applicationContext.filesDir.canonicalFile)
 
+    /**
+     * Live Control owns a fresh, isolated storage namespace. Never import or
+     * inspect the retired tunnel's local inbox or ledger: the old bridge is
+     * out of scope and its data is not part of this transport.
+     */
     @Synchronized
     internal fun engineeringStorageRoot(filesDirectory: File): File {
-        val base = filesDirectory.canonicalFile
-        val legacy = File(base, LEGACY_STORAGE_DIRECTORY)
-        val current = File(base, STORAGE_DIRECTORY)
-        if (legacy.exists()) {
-            require(legacy.canonicalFile == legacy.absoluteFile &&
-                legacy.isDirectory && !Files.isSymbolicLink(legacy.toPath())) {
-                "engineering_storage_legacy_path_invalid"
-            }
-            if (current.exists() && current.isDirectory && current.listFiles().orEmpty().isEmpty()) {
-                require(current.delete()) { "engineering_storage_migration_conflict" }
-            }
-            if (!current.exists()) {
-                try {
-                    Files.move(legacy.toPath(), current.toPath(), StandardCopyOption.ATOMIC_MOVE)
-                } catch (_: AtomicMoveNotSupportedException) {
-                    Files.move(legacy.toPath(), current.toPath())
-                } catch (_: UnsupportedOperationException) {
-                    Files.move(legacy.toPath(), current.toPath())
-                }
-            } else {
-                require(current.isDirectory && current.canonicalFile == current.absoluteFile) {
-                    "engineering_storage_migration_conflict"
-                }
-                val legacyEntries = legacy.listFiles().orEmpty()
-                if (legacyEntries.isNotEmpty()) {
-                    // A previous Live Control build accidentally recreated only
-                    // the event ledger in the retired directory. Move that one
-                    // recognised, bounded regular file into the current namespace.
-                    // Never merge unknown files or follow links.
-                    require(legacyEntries.size == 1 &&
-                        legacyEntries.single().name == "engineering-ledger.jsonl") {
-                        "engineering_storage_migration_conflict"
-                    }
-                    val legacyLedger = legacyEntries.single()
-                    require(legacyLedger.isFile &&
-                        legacyLedger.canonicalFile.parentFile == legacy.canonicalFile &&
-                        !Files.isSymbolicLink(legacyLedger.toPath()) &&
-                        legacyLedger.length() <= FridayEngineeringEventLedger.MAX_BYTES) {
-                        "engineering_storage_migration_conflict"
-                    }
-                    val currentLedger = File(current, "engineering-ledger.jsonl")
-                    if (currentLedger.exists()) {
-                        require(currentLedger.isFile &&
-                            currentLedger.canonicalFile.parentFile == current.canonicalFile &&
-                            !Files.isSymbolicLink(currentLedger.toPath()) &&
-                            currentLedger.length() <= FridayEngineeringEventLedger.MAX_BYTES &&
-                            currentLedger.readBytes().contentEquals(legacyLedger.readBytes())) {
-                            "engineering_storage_migration_conflict"
-                        }
-                        require(legacyLedger.delete()) { "engineering_storage_migration_conflict" }
-                    } else {
-                        try {
-                            Files.move(legacyLedger.toPath(), currentLedger.toPath(), StandardCopyOption.ATOMIC_MOVE)
-                        } catch (_: AtomicMoveNotSupportedException) {
-                            Files.move(legacyLedger.toPath(), currentLedger.toPath())
-                        } catch (_: UnsupportedOperationException) {
-                            Files.move(legacyLedger.toPath(), currentLedger.toPath())
-                        }
-                    }
-                }
-                require(legacy.listFiles().orEmpty().isEmpty()) {
-                    "engineering_storage_migration_conflict"
-                }
-                require(legacy.delete()) { "engineering_storage_migration_conflict" }
-            }
-        }
+        val current = File(filesDirectory.canonicalFile, STORAGE_DIRECTORY)
         ensureDirectory(current)
         return current
     }
@@ -747,26 +687,50 @@ internal object FridayEngineeringCommandBridge {
 
     private fun diagnosticsStatus(args: JSONObject, context: Context): JSONObject {
         requireOnlyKeys(args, emptySet())
-        val recentFailures = checkNotNull(FridayEngine.getFailureStore()) { "failure_store_unavailable" }
-            .loadRecent(MAX_FAILURE_RESULTS)
+        // Remote diagnostics must stay bounded and non-blocking. The persisted
+        // failure and turn-trace stores are append-only; loadRecent() and
+        // TurnTraceStore.count() scan their complete files and can hold the
+        // single command executor for an unbounded period.
+        val recentFailures = checkNotNull(FridayEngine.getFailureSurface()) { "failure_surface_unavailable" }
+            .recentFailures.value
+        val boundedFailures = recentFailures.take(MAX_FAILURE_RESULTS)
         val turnTrace = FridayEngine.turnTraceStore
-        return JSONObject()
-            .put("recent_failure_count", recentFailures.size)
-            .put("recent_failures_truncated", recentFailures.size == MAX_FAILURE_RESULTS)
-            .put("phone_action_trace_event_count", ai.friday.assistant.diagnostics.PhoneActionDiagnostics.eventCount())
-            .put("turn_trace_enabled", turnTrace?.enabled == true)
-            .put("turn_trace_record_count", turnTrace?.count() ?: 0L)
-            .put("crash_record_count", ai.friday.assistant.diagnostics.CrashJournal.readAll(
+        return diagnosticsStatusProjection(
+            recentFailureCount = boundedFailures.size,
+            recentFailuresTruncated = recentFailures.size > boundedFailures.size,
+            phoneActionTraceEventCount = ai.friday.assistant.diagnostics.PhoneActionDiagnostics.eventCount(),
+            turnTraceEnabled = turnTrace?.enabled == true,
+            crashRecordCount = ai.friday.assistant.diagnostics.CrashJournal.readAll(
                 context.applicationContext as android.app.Application
-            ).length())
+            ).length()
+        )
     }
+
+    internal fun diagnosticsStatusProjection(
+        recentFailureCount: Int,
+        recentFailuresTruncated: Boolean,
+        phoneActionTraceEventCount: Int,
+        turnTraceEnabled: Boolean,
+        crashRecordCount: Int
+    ): JSONObject = JSONObject()
+        .put("recent_failure_count", recentFailureCount.coerceAtLeast(0))
+        .put("recent_failures_truncated", recentFailuresTruncated)
+        .put("phone_action_trace_event_count", phoneActionTraceEventCount.coerceAtLeast(0))
+        .put("turn_trace_enabled", turnTraceEnabled)
+        // Exact count is intentionally unavailable remotely: the backing
+        // append-only file has no bounded index and must not be scanned inline.
+        .put("turn_trace_record_count", JSONObject.NULL)
+        .put("turn_trace_count_available", false)
+        .put("crash_record_count", crashRecordCount.coerceAtLeast(0))
 
     private fun diagnosticsFailures(args: JSONObject): JSONObject {
         requireOnlyKeys(args, setOf("limit"))
         val limit = if (args.has("limit")) args.getInt("limit") else 20
         require(limit in 1..MAX_FAILURE_RESULTS) { "diagnostics_failure_limit_invalid" }
-        val failures = checkNotNull(FridayEngine.getFailureStore()) { "failure_store_unavailable" }
-            .loadRecent(limit)
+        // Use the FailureSurface's in-memory bounded ring. Do not scan the
+        // unbounded persisted failures.jsonl file on the command executor.
+        val failures = checkNotNull(FridayEngine.getFailureSurface()) { "failure_surface_unavailable" }
+            .recentFailures.value.take(limit)
         return JSONObject()
             .put("count", failures.size)
             .put("events", JSONArray().apply {
@@ -1100,7 +1064,6 @@ internal object FridayEngineeringCommandBridge {
         require(directory.canonicalFile == directory.absoluteFile)
     }
 
-    private const val LEGACY_STORAGE_DIRECTORY = "friday-tunnel"
     private const val STORAGE_DIRECTORY = "friday-live-control"
     private const val SCHEMA = "friday-engineering-command-v2"
     private const val RESPONSE_SCHEMA = "friday-engineering-command-result-v1"
