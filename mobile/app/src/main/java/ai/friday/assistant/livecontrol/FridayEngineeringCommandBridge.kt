@@ -265,6 +265,7 @@ internal object FridayEngineeringCommandBridge {
     internal fun engineeringStorageRoot(context: Context): File =
         engineeringStorageRoot(context.applicationContext.filesDir.canonicalFile)
 
+    @Synchronized
     internal fun engineeringStorageRoot(filesDirectory: File): File {
         val base = filesDirectory.canonicalFile
         val legacy = File(base, LEGACY_STORAGE_DIRECTORY)
