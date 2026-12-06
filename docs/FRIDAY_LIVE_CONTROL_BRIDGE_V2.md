@@ -1,6 +1,6 @@
 # Friday Live Control Bridge v2
 
-Status: implementation in PR #351; server tests have passed on the current implementation branch. Android build and physical-device acceptance are still pending. Production has not been switched.
+Status: PR #351 is merged. The replacement Railway service is deployed and healthy. The enrolled handset is still disconnected from V2; the Android build, signed release and end-to-end handset reconnection remain pending. The bridge is not yet accepted as operational.
 
 ## Actual migration design
 
@@ -34,16 +34,16 @@ Read-only operational commands use the existing owner-enabled connection. Memory
 
 ## Deployment plan
 
-After Android build validation and server tests pass, switch the existing Railway friday-inspection service root directory from /services/friday-inspection to /services/friday-live-control-v2. Preserve the existing hostname, environment variables, health check, and 500 MB /data volume. The old source directory remains available for rollback.
+Completed 2026-12-06: switched the existing Railway friday-inspection service root directory to /services/friday-live-control-v2 and deployed commit fd56a40fe0a8e9726753d3b018c993ef97d64f8b. Railway deployment bac2c914-4833-406a-a362-610cc217167c reached SUCCESS; /health passed. The existing friday-inspection-production.up.railway.app hostname, environment configuration, OAuth audience and live 500 MB /data volume remain attached. The old source directory remains available for rollback.
 
 For this exact owner-requested bridge update, the signed-release workflow includes a one-time auto-publish condition tied to PR #351's exact merge SHA. It still requires the main build, release signing, certificate verification, metadata/SHA verification and source-freshness checks to pass. Friday's existing periodic updater will install the published release through Shizuku when its grant is available; otherwise Android's existing updater stages it and surfaces its normal owner notification. Future releases retain the normal owner-dispatch gate.
 
-The Railway switch has not yet been applied. No production data, device pairing record, or existing connection has been changed.
+Post-deploy verification: V2 reports enrolled=true, revoked=false, connected=false. The persisted enrollment survived the switch, but the handset has not yet opened the V2 WebSocket. The separate existing direct tunnel reports connected. The main-branch Android build and signed-release workflow must finish before expecting the new package-replacement startup path to establish the V2 relay.
 
 ## Acceptance still required
 
-- CI passes for the Node service and Android build.
-- Existing enrolled phone reconnects to the replacement server without re-pairing.
+- PR #351 Node-service and Android validation passed; the production main build is still running.
+- Existing enrolled phone reconnects to the replacement server without re-pairing (not yet passed).
 - A fresh privacy-minimised snapshot is accepted.
 - A read-only typed command completes end-to-end and returns a correlated result.
 - Sensitive operations are rejected unless the existing owner grant is enabled.
