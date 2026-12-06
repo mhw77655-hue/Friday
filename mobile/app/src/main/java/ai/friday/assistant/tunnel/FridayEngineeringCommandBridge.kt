@@ -98,14 +98,14 @@ internal object FridayEngineeringCommandBridge {
         }
 
         processPending(app, pending, completed)
-        return withTimeoutOrNull(12_000L) {
-            while (true) {
-                readRemoteCommandResult(app, commandId)?.let { return@withTimeoutOrNull it }
-                delay(100L)
+        var completedResult: JSONObject? = null
+        withTimeoutOrNull(12_000L) {
+            while (completedResult == null) {
+                completedResult = readRemoteCommandResult(app, commandId)
+                if (completedResult == null) delay(100L)
             }
-            @Suppress("UNREACHABLE_CODE")
-            JSONObject()
-        } ?: JSONObject()
+        }
+        return completedResult ?: JSONObject()
             .put("schema", RESPONSE_SCHEMA)
             .put("command_id", commandId)
             .put("status", "pending")
