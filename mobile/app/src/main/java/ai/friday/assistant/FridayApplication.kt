@@ -108,8 +108,22 @@ class FridayApplication : Application() {
                     Lifecycle.Event.ON_STOP -> {
                         core?.onBackground()
                         if (!ai.friday.assistant.runtime.FridayRuntimeController.isServiceRunning(this@FridayApplication)) {
-                            ai.friday.assistant.diagnostics.FridayInspectionRelayRuntime.stop()
-                            ai.friday.assistant.tunnel.FridayTunnelRuntime.stop()
+                            // Keep an explicitly enabled direct tunnel alive when the launcher
+                            // activity backgrounds. The tunnel is the transport for the
+                            // owner's already-authorized Live Control session; stopping it
+                            // here made ChatGPT lose the handset every time Friday left the
+                            // foreground. Stop only optional inspection when neither the
+                            // direct tunnel nor the inspection lease is active.
+                            val directTunnelEnabled =
+                                ai.friday.assistant.tunnel.FridayTunnelRuntime.isEnabled(this@FridayApplication)
+                            val inspectionEnabled =
+                                ai.friday.assistant.diagnostics.FridayInspectionRelayRuntime.isEnabled(this@FridayApplication)
+                            if (!directTunnelEnabled) {
+                                ai.friday.assistant.tunnel.FridayTunnelRuntime.stop()
+                            }
+                            if (!directTunnelEnabled && !inspectionEnabled) {
+                                ai.friday.assistant.diagnostics.FridayInspectionRelayRuntime.stop()
+                            }
                         }
                     }
                     Lifecycle.Event.ON_START -> {
