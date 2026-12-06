@@ -284,7 +284,7 @@ function requestTaskStatus(deviceId, taskId) {
 }
 
 function createMcpServer() {
-  const mcp = new McpServer({ name: "friday-live-inspection", version: "1.0.0" });
+  const mcp = new McpServer({ name: "friday-live-control-v2", version: "2.0.0" });
 
   mcp.registerTool("friday_live_status", {
     description: "Read whether the enrolled Friday phone is currently connected and whether its last allowlisted snapshot is fresh. This tool never operates the phone.",
@@ -595,7 +595,7 @@ const httpServer = http.createServer(async (request, response) => {
   }
 });
 
-const websocketServer = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
+const websocketServer = new WebSocketServer({ noServer: true, maxPayload: 128 * 1024 });
 httpServer.on("upgrade", (request, socket, head) => {
   if (rateLimited(request, "device-ws", 20, 60_000) || !hostAllowed(request) || new URL(request.url || "/", "https://" + (request.headers.host || "localhost")).pathname !== "/device") {
     socket.destroy();
@@ -609,6 +609,15 @@ websocketServer.on("connection", socket => {
   socket.send(JSON.stringify({ type: "challenge", nonce, serverTime: Date.now() }));
   let authenticatedDeviceId = null;
   const authTimer = setTimeout(() => socket.close(4003, "authentication_timeout"), 15_000);
+
+  socket.on("pong", () => {
+    const connection = authenticatedDeviceId ? connectedDevices.get(authenticatedDeviceId) : null;
+    if (connection?.socket === socket) {
+      connection.alive = true;
+      connection.lastSeenAt = Date.now();
+    connection.alive = true;
+    }
+  });
 
   socket.on("message", async raw => {
     let message;
@@ -641,7 +650,7 @@ websocketServer.on("connection", socket => {
           }
         }
       }
-      connectedDevices.set(deviceId, { socket, lastSeenAt: Date.now(), latestSnapshot: null, latestCapabilityManifest: null, capabilityManifestSourceRevision: null, capabilityManifestReceivedAt: null });
+      connectedDevices.set(deviceId, { socket, alive: true, lastSeenAt: Date.now(), latestSnapshot: null, latestCapabilityManifest: null, capabilityManifestSourceRevision: null, capabilityManifestReceivedAt: null });
       rejectPendingTaskProposals(deviceId, "Friday inspection session was replaced.");
       rejectPendingTaskStatuses(deviceId, "Friday inspection session was replaced.");
       audit("device_connected", deviceId);
