@@ -1,6 +1,7 @@
 package ai.friday.assistant.livecontrol
 
 import org.json.JSONObject
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import java.io.File
@@ -97,6 +98,23 @@ class FridayEngineeringCommandExpiryPolicyTest {
         assertFalse(source.exists())
         assertTrue(destination.isFile)
         root.deleteRecursively()
+    }
+
+    @Test
+    fun migratesPrivateEngineeringDataOutOfTheRetiredTunnelDirectory() {
+        val filesDirectory = Files.createTempDirectory("friday-live-control-storage").toFile()
+        val legacy = File(filesDirectory, "friday-tunnel")
+        val pending = File(legacy, "engineering-commands/pending").apply { mkdirs() }
+        val command = File(pending, "cmd-0123456789abcdef0123456789abcdef.json").apply { writeText("{}") }
+        val ledger = File(legacy, "engineering-ledger.jsonl").apply { writeText("preserve-ledger") }
+
+        val current = FridayEngineeringCommandBridge.engineeringStorageRoot(filesDirectory)
+
+        assertEquals("friday-live-control", current.name)
+        assertFalse(legacy.exists())
+        assertTrue(File(current, "engineering-commands/pending/${command.name}").isFile)
+        assertEquals("preserve-ledger", File(current, "engineering-ledger.jsonl").readText())
+        filesDirectory.deleteRecursively()
     }
 
     @Test
