@@ -205,6 +205,18 @@ async function adminOnly(request, response) {
   return !!(await ownerOnly(request, response, { resource: "authenticated", requireClientId: false, challenge: false }));
 }
 
+function snapshotValidationErrorCode(error) {
+  const message = error instanceof Error ? error.message : "";
+  if (message.includes("missing or unapproved fields")) return "snapshot_fields_mismatch";
+  if (message.includes("privacy declaration")) return "snapshot_privacy_contract_invalid";
+  if (message.includes("snapshot is stale")) return "snapshot_stale";
+  if (message.includes("timestamp")) return "snapshot_timestamp_invalid";
+  if (message.includes("engineering queue")) return "snapshot_queue_contract_invalid";
+  if (message.includes("inference runtime")) return "snapshot_inference_contract_invalid";
+  if (message.includes("lifecycle state")) return "snapshot_lifecycle_contract_invalid";
+  return "snapshot_validation_failed";
+}
+
 function publicDeviceStatus(deviceId) {
   const registration = state.devices[deviceId];
   const connection = connectedDevices.get(deviceId);
@@ -838,10 +850,12 @@ websocketServer.on("connection", socket => {
         audit("snapshot_received", authenticatedDeviceId);
         pendingSnapshots.delete(message.requestId);
         pending.resolve(snapshot);
-      } catch {
+      } catch (error) {
         pendingSnapshots.delete(message.requestId);
-        connection.lastSnapshotErrorCode = "snapshot_invalid_or_stale";
-        pending.reject(new Error("Friday returned invalid or stale inspection evidence."));
+        const errorCode = snapshotValidationErrorCode(error);
+        connection.lastSnapshotErrorCode = errorCode;
+        audit("snapshot_rejected", authenticatedDeviceId);
+        pending.reject(new Error("Friday inspection snapshot rejected: " + errorCode + "."));
       }
     }
   });
