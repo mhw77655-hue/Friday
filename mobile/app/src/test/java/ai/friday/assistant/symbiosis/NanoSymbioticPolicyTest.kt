@@ -178,6 +178,24 @@ class NanoSymbioticPolicyTest {
 
 
     @Test
+    fun `elevated Shizuku PSI selects ECO instead of blocking work`() {
+        val host = HostResourceState(
+            availableMemoryMb = 4096,
+            cpuLoadPercent = 25.0,
+            thermalLevel = 0,
+            batteryPercent = 80,
+            isCharging = true,
+            availableStorageMb = 8192,
+            systemMemoryPressureLevel = 1
+        )
+        val admission = policy.admitModel(host, 700L * 1024L * 1024L, 2048)
+        assertTrue(admission.allowed)
+        assertEquals(SymbioticMode.ECO, admission.plan.mode)
+        assertEquals(1024, admission.contextTokens)
+        assertEquals(1, admission.plan.maxConcurrentExpensiveTasks)
+    }
+
+    @Test
     fun `severe Shizuku PSI or recent OOM kills blocks model admission`() {
         val pressureHost = HostResourceState(
             availableMemoryMb = 4096,
