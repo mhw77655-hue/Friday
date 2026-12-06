@@ -34,6 +34,7 @@ import java.util.concurrent.TimeUnit
  * or arbitrary execution interface.
  * It never exposes arbitrary paths, credentials, unrelated Android apps,
  * or generic reflection.
+ * The Live Control v2 relay enters through submitRemoteCommand and reuses this exact executor.
  */
 internal object FridayEngineeringCommandBridge {
     private val commandIdPattern = Regex("^cmd-[0-9a-f]{32}$")
