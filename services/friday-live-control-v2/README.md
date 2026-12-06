@@ -24,7 +24,7 @@ This is the sole production command-and-inspection server for the Friday Android
 
 ## Security boundary
 
-This service does not provide shell access, arbitrary code execution, unrestricted Android UI automation, or bypass Android owner-consent requirements. Mutating engineering commands, including imported-model activation and inference self-tests, remain behind Friday's separate standing engineering-control grant and the typed Android command allowlist. Imported model activation resolves only a registered private-vault ID and verifies the registered file before loading.
+This service does not provide shell access, arbitrary code execution, unrestricted Android UI automation, or bypass Android owner-consent requirements. Mutating engineering commands, including imported-model activation and inference self-tests, remain behind Friday's separate standing engineering-control grant and the typed Android command allowlist. Imported model activation resolves only an allowlisted pinned-catalog ID or registered private-vault UUID and verifies the file before loading. Explicit reasoning-model activation fails closed on a resource downgrade; it never silently loads a requested 2B model into the resident tier.
 
 ## Local checks
 
