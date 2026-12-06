@@ -24,6 +24,9 @@ import java.io.File
 import java.io.FileOutputStream
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
+import java.util.UUID
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /**
  * Schema v1: owner-authorized typed command surface for Friday memory, tasks,
@@ -119,14 +122,34 @@ internal object FridayEngineeringCommandBridge {
     }
 
     private suspend fun processPendingUnlocked(context: Context, pending: File, completed: File) {
+        val quarantine = File(pending.parentFile, "quarantine")
+        ensureDirectory(quarantine)
+        val entries = pending.listFiles().orEmpty().filter { it.name.endsWith(".json") }
+
+        // Invalid names, symlinks, directories and out-of-directory files used to
+        // occupy capacity forever. They were also included in the first-eight
+        // processing window, allowing a poisoned prefix to starve valid commands.
+        // Preserve the suspect entry locally in quarantine; never follow or delete it.
+        entries.filterNot { file ->
+            isEligiblePendingEntry(
+                file.name,
+                isPrivateRegularFile(file, pending, MAX_REQUEST_BYTES)
+            )
+        }.forEach { file ->
+            quarantinePendingEntry(file, pending, quarantine)
+        }
+
         pending.listFiles().orEmpty().asSequence()
-            .filter { it.name.endsWith(".json") }
+            .filter { file ->
+                isEligiblePendingEntry(
+                    file.name,
+                    isPrivateRegularFile(file, pending, MAX_REQUEST_BYTES)
+                )
+            }
+            .sortedWith(compareBy<File>({ it.lastModified() }, { it.name }))
             .take(MAX_COMMANDS_PER_CYCLE)
             .forEach { requestFile ->
                 val commandId = requestFile.name.removeSuffix(".json")
-                if (!commandIdPattern.matches(commandId) ||
-                    !isPrivateRegularFile(requestFile, pending, MAX_REQUEST_BYTES)
-                ) return@forEach
                 if (File(completed, "$commandId.json").exists()) {
                     requestFile.delete()
                     return@forEach
@@ -942,6 +965,20 @@ internal object FridayEngineeringCommandBridge {
             message.matches(Regex("^[a-z0-9_]{1,80}$")) -> message
             failure is IllegalArgumentException -> "command_rejected"
             else -> "command_failed"
+        }
+    }
+
+    internal fun isEligiblePendingEntry(fileName: String, isPrivateRegularFile: Boolean): Boolean =
+        fileName.endsWith(".json") &&
+            commandIdPattern.matches(fileName.removeSuffix(".json")) &&
+            isPrivateRegularFile
+
+    private fun quarantinePendingEntry(file: File, pending: File, quarantine: File) {
+        runCatching {
+            require(file.absoluteFile.parentFile == pending.absoluteFile)
+            require(quarantine.canonicalFile == quarantine.absoluteFile)
+            val destination = File(quarantine, "invalid-${UUID.randomUUID()}.quarantine.json")
+            Files.move(file.toPath(), destination.toPath(), StandardCopyOption.ATOMIC_MOVE)
         }
     }
 
