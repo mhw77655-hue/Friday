@@ -37,21 +37,10 @@ class AndroidResourceSnapshot(private val context: Context) : ResourceSnapshot {
     override val isLowMemory: Boolean get() = memoryInfo().lowMemory
 
     override val recentOomKills: Long
-        get() {
-            ProcessExitDiagnostics.capture(context)
-            val cutoff = System.currentTimeMillis() - OOM_RECOVERY_WINDOW_MS
-            val exits = ProcessExitDiagnostics.readSummary(context)
-            var recent = 0L
-            for (index in 0 until exits.length()) {
-                val record = exits.optJSONObject(index) ?: continue
-                if (record.optString("reason") == "LOW_MEMORY" &&
-                    record.optLong("timestamp") >= cutoff
-                ) {
-                    recent++
-                }
-            }
-            return recent
-        }
+        get() = ProcessExitDiagnostics.recentLowMemoryKillCount(
+            context,
+            OOM_RECOVERY_WINDOW_MS
+        )
 
     override val cpuLoadPercent: Double
         get() = readCpuLoad()
