@@ -14,7 +14,11 @@ data class HostResourceState(
     val isCharging: Boolean,
     val availableStorageMb: Long = -1L,
     /** Android's LMK pressure signal, stronger than a free-RAM estimate. */
-    val lowMemory: Boolean = false
+    val lowMemory: Boolean = false,
+    /** Fresh Shizuku PSI assessment: null unavailable, 0 normal, 1 elevated, 2 severe. */
+    val systemMemoryPressureLevel: Int? = null,
+    /** Kernel OOM-kill counter delta observed in the recent telemetry window. */
+    val recentOomKills: Long = 0L
 )
 
 enum class SymbioticMode { CRITICAL, ECO, BALANCED, PERFORMANCE }
@@ -108,10 +112,10 @@ class NanoSymbioticPolicy {
         val currentPlan = plan(host)
         val blockedReason = when {
             modelBytes <= 0L -> "Model file size is invalid."
-            host.lowMemory -> "Android reports system-wide low-memory pressure."
+            host.lowMemory || host.systemMemoryPressureLevel == 2 || host.recentOomKills > 0L ->
+                "Android reports severe system-wide memory pressure or recent OOM kills."
             host.thermalLevel >= 2 -> "Thermal pressure is high; wait for the phone to cool."
             host.availableMemoryMb < 650L -> "Available RAM is critically low."
-            host.cpuLoadPercent >= 92.0 -> "The phone is already under heavy CPU load."
             host.availableStorageMb in 0L..255L -> "Free storage is too low to preserve a safe reserve."
             else -> null
         }
@@ -135,6 +139,8 @@ class NanoSymbioticPolicy {
             else contexts.lastOrNull()?.let { required(it) } ?: Long.MAX_VALUE
         val reason = when {
             blockedReason != null -> blockedReason
+            selectedContext != null && host.cpuLoadPercent >= 92.0 ->
+                "Admitted in ECO despite high device CPU load; Friday will serialize expensive work and use a reduced context of $selectedContext tokens."
             selectedContext != null && selectedContext < requestedContextTokens ->
                 "Admitted with a reduced context of $selectedContext tokens to protect phone headroom."
             allowed -> "Admitted within NAE's current ${currentPlan.mode} resource envelope."
@@ -144,7 +150,7 @@ class NanoSymbioticPolicy {
             allowed = allowed,
             contextTokens = selectedContext ?: 0,
             requiredMemoryMb = requiredMb,
-            reason = reason,
+            reason = finalReason,
             plan = currentPlan
         )
     }
@@ -156,7 +162,8 @@ class NanoSymbioticPolicy {
             .coerceIn(192L, 768L)
 
         val mode = when {
-            host.lowMemory || host.thermalLevel >= 2 || host.availableMemoryMb < 650L -> SymbioticMode.CRITICAL
+            host.lowMemory || host.systemMemoryPressureLevel == 2 || host.recentOomKills > 0L ||
+                host.thermalLevel >= 2 || host.availableMemoryMb < 650L -> SymbioticMode.CRITICAL
             (!host.isCharging && host.batteryPercent in 0..19) ||
                 host.cpuLoadPercent >= 75.0 -> SymbioticMode.ECO
             host.isCharging && host.batteryPercent >= 60 &&
@@ -183,7 +190,12 @@ class NanoSymbioticPolicy {
             SymbioticMode.ECO -> "Reducing work to protect battery or CPU headroom."
             SymbioticMode.BALANCED -> "Balancing response quality with available phone resources."
             SymbioticMode.PERFORMANCE -> "The phone currently has headroom for deeper work."
-        } + if (reliabilityPenalty > 0) " Recent workload failures reduced the working context." else ""
+        }
+        val finalReason = reason +
+            if (host.cpuLoadPercent >= 92.0 && mode == SymbioticMode.ECO) {
+                " Device CPU is heavily loaded; Friday will use one expensive worker and avoid background consolidation."
+            } else "" +
+            if (reliabilityPenalty > 0) " Recent workload failures reduced the working context." else ""
 
         return SymbioticPlan(
             mode = mode,
