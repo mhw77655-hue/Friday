@@ -17,6 +17,16 @@ internal object FridayEngineeringQueueSnapshot {
         val pendingDirectory = File(commands, "pending")
         val pending = pendingDirectory.listFiles().orEmpty().filter { it.name.endsWith(".json") }
         val eligiblePending = pending.filter { isEligiblePendingFile(it, pendingDirectory) }
+        val pendingNameInvalid = pending.count { !it.name.matches(Regex("^cmd-[0-9a-f]{32}\\.json$")) }
+        val pendingSymlink = pending.count { Files.isSymbolicLink(it.toPath()) }
+        val pendingNonRegular = pending.count { !it.isFile }
+        val pendingPathMismatch = pending.count { file ->
+            runCatching {
+                file.absoluteFile != file.canonicalFile ||
+                    file.canonicalFile.parentFile != pendingDirectory.canonicalFile
+            }.getOrDefault(true)
+        }
+        val pendingSizeInvalid = pending.count { it.length() !in 1..(12 * 1024L) }
         val completed = jsonFiles(File(commands, "completed"))
         val quarantined = jsonFiles(File(commands, "quarantine"))
 
@@ -43,6 +53,11 @@ internal object FridayEngineeringQueueSnapshot {
             .put("pending_count", pending.size)
             .put("eligible_pending_count", eligiblePending.size)
             .put("unusable_pending_count", (pending.size - eligiblePending.size).coerceAtLeast(0))
+            .put("pending_name_invalid_count", pendingNameInvalid)
+            .put("pending_symlink_count", pendingSymlink)
+            .put("pending_non_regular_count", pendingNonRegular)
+            .put("pending_path_mismatch_count", pendingPathMismatch)
+            .put("pending_size_invalid_count", pendingSizeInvalid)
             .put("completed_count", completed.size)
             .put("quarantined_count", quarantined.size)
             .put("expired_pending_count", expired)
