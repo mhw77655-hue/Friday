@@ -38,8 +38,11 @@ const SNAPSHOT_KEYS_V4 = [
   "live_capability_inventory", "managed_operation", "privacy"
 ].sort();
 
+// The v5 Android remote projection intentionally omits the richer v4
+// capability inventory and managed-operation objects. It carries the v3
+// operational projection plus privacy-safe queue counters only.
 const SNAPSHOT_KEYS_V5 = [
-  ...SNAPSHOT_KEYS_V4.filter(key => key !== "privacy"),
+  ...SNAPSHOT_KEYS_V3.filter(key => key !== "privacy"),
   "engineering_command_queue", "privacy"
 ].sort();
 
@@ -116,9 +119,9 @@ export function validateInspectionSnapshot(input, now = Date.now()) {
   // v3. Accept only that exact allowlisted shape during migration.
   const hasV4Shape = JSON.stringify(keys) === JSON.stringify(SNAPSHOT_KEYS_V4);
   const isV5 = input.schema === SNAPSHOT_SCHEMA_V5;
-  const isV4 = input.schema === SNAPSHOT_SCHEMA_V4 || isV5 ||
+  const isV4 = input.schema === SNAPSHOT_SCHEMA_V4 ||
     (input.schema === SNAPSHOT_SCHEMA_V3 && hasV4Shape);
-  const isV3 = input.schema === SNAPSHOT_SCHEMA_V3 || isV4;
+  const isV3 = input.schema === SNAPSHOT_SCHEMA_V3 || isV4 || isV5;
   const isV2 = input.schema === SNAPSHOT_SCHEMA_V2 || isV3;
   const expectedKeys = isV5 ? SNAPSHOT_KEYS_V5 : (isV4 ? SNAPSHOT_KEYS_V4 :
     (isV3 ? SNAPSHOT_KEYS_V3 : (isV2 ? SNAPSHOT_KEYS_V2 : SNAPSHOT_KEYS_V1)));
