@@ -168,10 +168,35 @@ class NanoSymbioticPolicyTest {
                 batteryPercent = 80, isCharging = true, availableStorageMb = 4096),
             1_000L * 1024L * 1024L, 2048
         )
-        assertFalse(cpuHot.allowed)
-        assertTrue(cpuHot.reason.contains("CPU"))
+        assertTrue(cpuHot.allowed)
+        assertEquals(SymbioticMode.ECO, cpuHot.plan.mode)
+        assertEquals(1024, cpuHot.contextTokens)
+        assertTrue(cpuHot.reason.contains("high device CPU load"))
         assertFalse(thermalHot.allowed)
         assertTrue(thermalHot.reason.contains("Thermal"))
+    }
+
+
+    @Test
+    fun `severe Shizuku PSI or recent OOM kills blocks model admission`() {
+        val pressureHost = HostResourceState(
+            availableMemoryMb = 4096,
+            cpuLoadPercent = 35.0,
+            thermalLevel = 0,
+            batteryPercent = 80,
+            isCharging = true,
+            availableStorageMb = 8192,
+            systemMemoryPressureLevel = 2
+        )
+        val admission = policy.admitModel(pressureHost, 700L * 1024L * 1024L, 2048)
+        assertFalse(admission.allowed)
+        assertEquals(SymbioticMode.CRITICAL, admission.plan.mode)
+        assertTrue(admission.reason.contains("system-wide memory pressure"))
+
+        val oomHost = pressureHost.copy(systemMemoryPressureLevel = 0, recentOomKills = 1L)
+        val oomAdmission = policy.admitModel(oomHost, 700L * 1024L * 1024L, 2048)
+        assertFalse(oomAdmission.allowed)
+        assertTrue(oomAdmission.reason.contains("OOM kills"))
     }
 
     @Test
