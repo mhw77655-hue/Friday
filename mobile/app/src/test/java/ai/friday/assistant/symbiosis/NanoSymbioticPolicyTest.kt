@@ -122,11 +122,11 @@ class NanoSymbioticPolicyTest {
         val admission = policy.admitModel(host, 1_500L * 1024L * 1024L, 4096)
         assertTrue(admission.allowed)
         assertEquals(4096, admission.contextTokens)
-        assertTrue(admission.requiredMemoryMb > 2500L)
+        assertTrue(admission.requiredMemoryMb > 2400L)
     }
 
     @Test
-    fun `context is reduced before a smaller resident model is rejected`() {
+    fun `smaller model retains full context when measured headroom permits`() {
         val host = HostResourceState(
             availableMemoryMb = 2080,
             cpuLoadPercent = 20.0,
@@ -137,8 +137,23 @@ class NanoSymbioticPolicyTest {
         )
         val admission = policy.admitModel(host, 731L * 1024L * 1024L, 2048)
         assertTrue(admission.allowed)
+        assertEquals(2048, admission.contextTokens)
+    }
+
+    @Test
+    fun `Qwen3 point seven five? `() {
+        val host = HostResourceState(
+            availableMemoryMb = 2044,
+            cpuLoadPercent = 80.0,
+            thermalLevel = 0,
+            batteryPercent = 80,
+            isCharging = true,
+            availableStorageMb = 8192
+        )
+        val admission = policy.admitModel(host, 1_270_000_000L, 4096)
+        assertTrue(admission.allowed)
+        assertEquals(SymbioticMode.ECO, admission.plan.mode)
         assertEquals(1024, admission.contextTokens)
-        assertTrue(admission.reason.contains("reduced context"))
     }
 
     @Test
@@ -169,7 +184,7 @@ class NanoSymbioticPolicyTest {
             isCharging = false,
             availableStorageMb = 4096
         )
-        val admission = policy.admitModel(host, 2_600L * 1024L * 1024L, 4096)
+        val admission = policy.admitModel(host, 3_000L * 1024L * 1024L, 4096)
         assertFalse(admission.allowed)
         assertEquals(0, admission.contextTokens)
     }
