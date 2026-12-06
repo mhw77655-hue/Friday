@@ -1,26 +1,30 @@
 # Friday Live Control v2
 
-This is the replacement server implementation for the existing Friday Android live-inspection connection.
+This is the sole production command-and-inspection server for the Friday Android application. It communicates with the Android Live Control v2 client over the authenticated `/device` WebSocket and exposes the owner-authenticated MCP endpoint at `/mcp`.
 
-## Migration invariants
+## Production invariants
 
-- Keep the existing Railway service identity, public hostname, environment variables, OAuth resource URL, and mounted `/data` volume.
-- Keep `FRIDAY_STATE_PATH` pointed at the existing persisted state file. This preserves the enrolled device public key and pairing record; do not reset pairing.
-- Keep the Android `/device` WebSocket path and the signed challenge format compatible with the currently installed app.
+- Use the existing Railway service `friday-live-control-v2`, its public hostname, OAuth resource URL, and mounted `/data` volume.
+- Keep `FRIDAY_STATE_PATH` pointed at the existing persisted state file. This preserves the enrolled device public key and pairing record; never reset pairing as a connection-repair shortcut.
+- Keep the Android `/device` WebSocket path and signed challenge format compatible with the installed client.
 - Keep the MCP endpoint at `/mcp` so the authenticated ChatGPT connector does not need a new URL.
-- Deploy by changing the existing Railway service root directory to this folder only after CI passes. Rollback is changing the root directory back to `/services/friday-inspection`; the original folder and volume remain intact.
+- Preserve only variables used by this service: `PUBLIC_HOST`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `FRIDAY_OWNER_EMAIL`, `FRIDAY_STATE_PATH`, `PORT`, and `NODE_ENV`.
+- Do not copy or restore the retired bridge's `CONTROL_PLANE_API_KEY` or `CONTROL_PLANE_TUNNEL_ID`. The v2 server has no references to either variable.
+- Do not recreate `friday-openai-tunnel`, its tunnel client, or its command relay.
 
-## Improvements over the previous service
+## Live Control v2 capabilities
 
-- Strictly validates the current privacy-minimised operational snapshot, including v1-v4 contracts.
-- Accepts the exact legacy v3 envelope shape emitted by early clients that had the v4 projection fields before the schema label was incremented.
-- Supports up to 128 KiB WebSocket frames for the bounded capability inventory while retaining strict field and nested-object allowlists.
-- Adds server-side WebSocket ping/pong liveness detection.
-- Retains OAuth owner validation, P-256 device proof, one-time pairing, revocation, audit events, bounded request timeouts, typed engineering command authorization, and privacy-minimised snapshots.
+- Strictly validates the privacy-minimised operational snapshot and capability manifest.
+- Uses typed, allowlisted engineering commands with owner-grant enforcement and correlated execution evidence.
+- Keeps the legacy command manifest hash for existing operations during rollout while using a versioned v3 manifest for the new local-model operations.
+- Exposes a read-only imported-GGUF registry inventory without returning private file paths.
+- Loads a registered imported model by its internal registry ID only; callers cannot supply arbitrary paths.
+- Runs a fixed, bounded local inference self-test; callers cannot inject arbitrary prompts through this diagnostic operation.
+- Retains OAuth owner validation, P-256 device proof, one-time pairing, revocation, audit events, bounded request timeouts, WebSocket ping/pong liveness detection, and privacy-minimised snapshots.
 
 ## Security boundary
 
-This service does not provide shell access, arbitrary code execution, unrestricted Android UI automation, or bypass Android owner-consent requirements. Mutating engineering commands remain behind Friday's separate standing engineering-control grant and the existing typed command allowlist.
+This service does not provide shell access, arbitrary code execution, unrestricted Android UI automation, or bypass Android owner-consent requirements. Mutating engineering commands, including imported-model activation and inference self-tests, remain behind Friday's separate standing engineering-control grant and the typed Android command allowlist. Imported model activation resolves only a registered private-vault ID and verifies the registered file before loading.
 
 ## Local checks
 
@@ -32,4 +36,4 @@ npm test
 
 ## Deployment
 
-Use the existing Railway service `friday-inspection` rather than creating a second service. This preserves its public hostname and attached state volume. Set the service root directory to `/services/friday-live-control-v2`, retain `npm start`, health check `/health`, and all existing environment variables and volume mounts.
+The existing Railway service is `friday-live-control-v2`, with root directory `/services/friday-live-control-v2`, start command `npm start`, health check `/health`, and the existing `/data` volume. Deploy only after the service checks pass. Preserve the existing state volume and OAuth resource URL; do not create a second service or reset pairing.
