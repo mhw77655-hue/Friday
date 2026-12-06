@@ -420,7 +420,7 @@ function createMcpServer() {
     inputSchema: {},
     _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email"] }] }
   }, async () => {
-    const deviceId = Object.keys(state.devices).find(id => !state.devices[id].revoked);
+    const deviceId = activeConnectedDeviceId();
     const connection = deviceId ? connectedDevices.get(deviceId) : null;
     return {
       content: [{ type: "text", text: JSON.stringify({
@@ -446,7 +446,7 @@ function createMcpServer() {
     },
     _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email"] }] }
   }, async ({ task_key, goal, instructions, acceptance_criteria, expires_in_minutes }) => {
-    const deviceId = Object.keys(state.devices).find(id => !state.devices[id].revoked);
+    const deviceId = activeConnectedDeviceId();
     const connection = deviceId ? connectedDevices.get(deviceId) : null;
     if (!deviceId || !connection || connection.socket.readyState !== 1) {
       return { isError: true, content: [{ type: "text", text: "Friday is not connected. No task was submitted." }] };
@@ -500,7 +500,7 @@ function createMcpServer() {
     },
     _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email"] }] }
   }, async ({ task_id }) => {
-    const deviceId = Object.keys(state.devices).find(id => !state.devices[id].revoked);
+    const deviceId = activeConnectedDeviceId();
     if (!deviceId || !connectedDevices.has(deviceId)) {
       return { isError: true, content: [{ type: "text", text: "Friday is not connected. Task status is unavailable." }] };
     }
@@ -525,7 +525,7 @@ function createMcpServer() {
     },
     _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email"] }] }
   }, async ({ operation, arguments: commandArguments, idempotency_key }) => {
-    const deviceId = Object.keys(state.devices).find(id => !state.devices[id].revoked);
+    const deviceId = activeConnectedDeviceId();
     const connection = deviceId ? connectedDevices.get(deviceId) : null;
     if (!deviceId || !connection || connection.socket.readyState !== 1) {
       return { isError: true, content: [{ type: "text", text: "Friday is not connected to Live Control v2. No command was sent." }] };
@@ -569,7 +569,7 @@ function createMcpServer() {
     inputSchema: { command_id: z.string().regex(/^cmd-[0-9a-f]{32}$/) },
     _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email"] }] }
   }, async ({ command_id }) => {
-    const deviceId = Object.keys(state.devices).find(id => !state.devices[id].revoked);
+    const deviceId = activeConnectedDeviceId();
     if (!deviceId || !connectedDevices.has(deviceId)) {
       return { isError: true, content: [{ type: "text", text: "Friday is not connected. Command status is unavailable." }] };
     }
@@ -590,7 +590,7 @@ function createMcpServer() {
     inputSchema: {},
     _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email"] }] }
   }, async () => {
-    const deviceId = Object.keys(state.devices).find(id => !state.devices[id].revoked);
+    const deviceId = activeConnectedDeviceId();
     if (!deviceId) return {
       isError: true,
       content: [{ type: "text", text: "No enrolled Friday device is available." }]
