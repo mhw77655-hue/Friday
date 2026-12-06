@@ -359,6 +359,13 @@ function requestEngineeringCommandStatus(deviceId, commandId) {
   });
 }
 
+function activeConnectedDeviceId() {
+  return [...connectedDevices.keys()].find(id =>
+    state.devices[id] && !state.devices[id].revoked &&
+    connectedDevices.get(id)?.socket.readyState === 1
+  ) || null;
+}
+
 function createMcpServer() {
   const mcp = new McpServer({ name: "friday-live-control-v2", version: "2.0.0" });
 
@@ -367,7 +374,7 @@ function createMcpServer() {
     inputSchema: {},
     _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email"] }] }
   }, async () => {
-    const deviceId = Object.keys(state.devices).find(id => !state.devices[id].revoked) || Object.keys(state.devices)[0];
+    const deviceId = activeConnectedDeviceId() || Object.keys(state.devices).find(id => !state.devices[id].revoked) || Object.keys(state.devices)[0];
     const result = deviceId ? (state.devices[deviceId].revoked
       ? { connected: false, enrolled: false, revoked: true }
       : publicDeviceStatus(deviceId)) : {
@@ -381,7 +388,7 @@ function createMcpServer() {
     inputSchema: {},
     _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email"] }] }
   }, async () => {
-    const deviceId = Object.keys(state.devices).find(id => !state.devices[id].revoked);
+    const deviceId = activeConnectedDeviceId();
     const connection = deviceId ? connectedDevices.get(deviceId) : null;
     const manifest = connection?.latestCapabilityManifest;
     if (!manifest) return {
@@ -1004,5 +1011,5 @@ websocketServer.on("connection", socket => {
 });
 
 httpServer.listen(PORT, "0.0.0.0", () => {
-  console.log("Friday live-inspection service listening on port " + PORT);
+  console.log("Friday Live Control v2 listening on port " + PORT);
 });
