@@ -44,6 +44,11 @@ test("uses v3 manifest only for LOCAL_GGUF load and fixed health self-test varia
     { self_test: true },
     "live-control-local-model-test-01", revision, 1_800_000_000_000
   );
+  const catalogLoad = buildEngineeringCommand(
+    "models.load_model",
+    { provider_type: "LOCAL_GGUF", model_id: "qwen3.5-2b-uncensored" },
+    "live-control-catalog-model-load", revision, 1_800_000_000_000
+  );
   const legacyLoad = buildEngineeringCommand(
     "models.load_model",
     { provider_type: "HEURISTIC", model_id: "heuristic" },
@@ -58,6 +63,11 @@ test("uses v3 manifest only for LOCAL_GGUF load and fixed health self-test varia
 
   assert.equal(localLoad.manifest_hash, ENGINEERING_MANIFEST_HASH);
   assert.equal(selfTest.manifest_hash, ENGINEERING_MANIFEST_HASH);
+  assert.equal(catalogLoad.manifest_hash, ENGINEERING_MANIFEST_HASH);
+  assert.deepEqual(
+    ENGINEERING_ARGUMENT_CONTRACTS["models.load_model"].local_gguf_model_id.catalog_ids,
+    ["qwen3-0.6b", "qwen3.5-2b-uncensored"]
+  );
   assert.equal(legacyLoad.manifest_hash, LEGACY_ENGINEERING_MANIFEST_HASH);
   assert.equal(legacyStatus.manifest_hash, LEGACY_ENGINEERING_MANIFEST_HASH);
   assert.equal(legacyRefresh.manifest_hash, LEGACY_ENGINEERING_MANIFEST_HASH);
