@@ -1226,7 +1226,7 @@ internal object FridayEngineeringCommandBridge {
     private const val STORAGE_DIRECTORY = "friday-live-control"
     private const val SCHEMA = "friday-engineering-command-v2"
     private const val RESPONSE_SCHEMA = "friday-engineering-command-result-v1"
-    private const val CAPABILITY_MANIFEST_HASH = "fefeeb3c96530ba384762a72e8c8c1a9ee81ad8872df104231ee95b984324266"
+    private const val CAPABILITY_MANIFEST_HASH = "8bb997a28b818558eba5a9dda2c47c04452a731a29092443914b28048ad27725"
     private const val LEGACY_CAPABILITY_MANIFEST_HASH = "c3932dd281c52cf1fd39d18dfb5f54fc486adada830c56f3a4d8ecbb310504f5"
     private const val MAX_COMMANDS_PER_CYCLE = 8
     private const val MAX_REQUEST_BYTES = 12 * 1024L
