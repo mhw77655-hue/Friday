@@ -32,33 +32,54 @@ test("builds the exact Android-compatible command identity and stable command id
   assert.equal(command.schema, "friday-engineering-command-v2");
 });
 
-test("uses the new manifest only for scoped local GGUF operations", () => {
-  const inventory = buildEngineeringCommand(
-    "models.imported_inventory", {}, "live-control-model-inventory-01", revision, 1_800_000_000_000
-  );
+test("uses v3 manifest only for scoped local GGUF and self-test variants", () => {
   const importedId = "123e4567-e89b-42d3-a456-426614174000";
-  const load = buildEngineeringCommand(
-    "models.load_imported", { imported_id: importedId }, "live-control-model-load-0001", revision, 1_800_000_000_000
+  const localLoad = buildEngineeringCommand(
+    "models.load_model",
+    { provider_type: "LOCAL_GGUF", model_id: importedId },
+    "live-control-local-model-load-01", revision, 1_800_000_000_000
   );
   const selfTest = buildEngineeringCommand(
-    "models.self_test", {}, "live-control-model-test-0001", revision, 1_800_000_000_000
+    "models.refresh_health",
+    { self_test: true },
+    "live-control-local-model-test-01", revision, 1_800_000_000_000
   );
-  const legacy = buildEngineeringCommand(
-    "models.status", {}, "live-control-model-legacy-01", revision, 1_800_000_000_000
+  const legacyLoad = buildEngineeringCommand(
+    "models.load_model",
+    { provider_type: "HEURISTIC", model_id: "heuristic" },
+    "live-control-legacy-model-load", revision, 1_800_000_000_000
   );
-  assert.equal(inventory.manifest_hash, ENGINEERING_MANIFEST_HASH);
-  assert.equal(load.manifest_hash, ENGINEERING_MANIFEST_HASH);
+  const legacyStatus = buildEngineeringCommand(
+    "models.status", {}, "live-control-legacy-status-01", revision, 1_800_000_000_000
+  );
+  const legacyRefresh = buildEngineeringCommand(
+    "models.refresh_health", {}, "live-control-legacy-refresh", revision, 1_800_000_000_000
+  );
+
+  assert.equal(localLoad.manifest_hash, ENGINEERING_MANIFEST_HASH);
   assert.equal(selfTest.manifest_hash, ENGINEERING_MANIFEST_HASH);
-  assert.equal(legacy.manifest_hash, LEGACY_ENGINEERING_MANIFEST_HASH);
-  assert.ok(ENGINEERING_READ_ONLY_OPERATIONS.has("models.imported_inventory"));
-  assert.ok(!ENGINEERING_READ_ONLY_OPERATIONS.has("models.load_imported"));
-  assert.deepEqual(ENGINEERING_ARGUMENT_CONTRACTS["models.load_imported"], ["imported_id"]);
+  assert.equal(legacyLoad.manifest_hash, LEGACY_ENGINEERING_MANIFEST_HASH);
+  assert.equal(legacyStatus.manifest_hash, LEGACY_ENGINEERING_MANIFEST_HASH);
+  assert.equal(legacyRefresh.manifest_hash, LEGACY_ENGINEERING_MANIFEST_HASH);
+  assert.ok(ENGINEERING_READ_ONLY_OPERATIONS.has("models.status"));
+  assert.ok(!ENGINEERING_READ_ONLY_OPERATIONS.has("models.load_model"));
+  assert.ok(!ENGINEERING_READ_ONLY_OPERATIONS.has("models.refresh_health"));
+  assert.deepEqual(ENGINEERING_ARGUMENT_CONTRACTS["models.load_model"].required, ["provider_type", "model_id"]);
+  assert.deepEqual(ENGINEERING_ARGUMENT_CONTRACTS["models.refresh_health"].optional, ["self_test"]);
+
   assert.throws(() => buildEngineeringCommand(
-    "models.load_imported", { imported_id: importedId, model_path: "/data/private.gguf" },
-    "live-control-model-load-0002", revision
+    "models.load_model",
+    { provider_type: "LOCAL_GGUF", model_id: importedId, model_path: "/data/private.gguf" },
+    "live-control-local-model-load-02", revision
   ), /arguments_invalid/);
   assert.throws(() => buildEngineeringCommand(
-    "models.self_test", { prompt: "arbitrary" }, "live-control-model-test-0002", revision
+    "models.load_model",
+    { provider_type: "LOCAL_GGUF", model_id: "not-a-uuid" },
+    "live-control-local-model-load-03", revision
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "models.refresh_health", { self_test: "yes" },
+    "live-control-local-model-test-02", revision
   ), /arguments_invalid/);
 });
 
