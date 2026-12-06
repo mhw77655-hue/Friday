@@ -8,6 +8,7 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -38,6 +39,7 @@ class FridayLiveControlClientTest {
     private val executing = AtomicInteger()
     private val maxConcurrent = AtomicInteger()
     private val executed = ConcurrentLinkedQueue<String>()
+    private val snapshotFailure = AtomicReference<String?>(null)
 
     private val host = object : FridayLiveControlHost {
         override fun isAuthorized() = authorized.get()
@@ -58,7 +60,10 @@ class FridayLiveControlClientTest {
             return JSONObject().put("command_id", id).put("status", "completed")
         }
         override fun commandResult(commandId: String): JSONObject? = null
-        override suspend fun snapshot() = JSONObject().put("ok", true)
+        override suspend fun snapshot(): JSONObject {
+            snapshotFailure.get()?.let { throw IllegalStateException(it) }
+            return JSONObject().put("ok", true)
+        }
         override fun onStatus(status: FridayLiveControlStatus, detail: Int) { statuses += status to detail }
         override fun onRevokedByServer() { revoked.incrementAndGet() }
     }
@@ -112,6 +117,20 @@ class FridayLiveControlClientTest {
         val verifier = Signature.getInstance("SHA256withECDSA").apply { initVerify(keyPair.public); update(signed.toByteArray()) }
         assertTrue("server-side verification of the signed challenge", verifier.verify(Base64.getDecoder().decode(auth.getString("signature"))))
         assertTrue(script.received.any { it.getString("type") == "capability_manifest" && it.getString("source_revision") == "a".repeat(40) })
+    }
+
+    @Test
+    fun reportsSanitizedSnapshotCaptureFailuresInsteadOfSilentlyTimingOut() {
+        snapshotFailure.set("snapshot_storage_unavailable")
+        val script = Script(); server.enqueue(MockResponse().withWebSocketUpgrade(script.listener))
+        client().start()
+        waitFor { statuses.any { it.first == FridayLiveControlStatus.CONNECTED } }
+        val requestId = java.util.UUID.randomUUID().toString()
+        script.socket!!.send(JSONObject().put("type", "snapshot_request").put("requestId", requestId).toString())
+        waitFor { script.received.any { it.optString("type") == "snapshot_error" && it.optString("requestId") == requestId } }
+        val result = script.received.first { it.optString("type") == "snapshot_error" && it.optString("requestId") == requestId }
+        assertEquals("snapshot_storage_unavailable", result.getString("error_code"))
+        assertFalse("raw exception detail must never cross the device boundary", result.has("detail"))
     }
 
     @Test
