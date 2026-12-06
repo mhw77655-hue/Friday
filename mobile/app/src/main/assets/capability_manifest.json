@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "stage": 1,
-  "updated": "2026-11-29",
+  "updated": "2026-12-06",
   "evidence_semantics": "A true capability means a source-level production path is wired in this repository. It does not prove that a model/resource is installed, a provider is configured, a permission is granted, the host supports it, or the feature has passed physical-device acceptance. False means not currently verified as an available production capability; consult known_limitations.",
   "capabilities": {
     "android_application_identity": true,
@@ -12,15 +12,15 @@
     "application_self_study": true,
     "cloud_reasoning_provider_configured": false,
     "offline_model_installed_and_loaded": false,
-    "permanent_production_signing_configured": false,
+    "permanent_production_signing_configured": true,
     "physical_device_install_verified": false,
     "arbitrary_android_source_rebuild": false,
     "autonomous_native_apk_replacement": false,
     "developmental_learning_acceptance_proven": false,
     "egyptian_arabic_voice_quality_device_verified": false,
-    "chatgpt_mcp_task_proposal_ingress": true,
-    "chatgpt_mcp_task_status_query": true,
-    "owner_gated_external_task_intake": true,
+    "chatgpt_mcp_task_proposal_ingress": false,
+    "chatgpt_mcp_task_status_query": false,
+    "owner_gated_external_task_intake": false,
     "physical_device_task_ingress_verified": false
   },
   "known_limitations": {
@@ -35,6 +35,7 @@
     "signing_and_updates": "A production release requires the permanent signing keystore and all five FRIDAY_RELEASE_* repository secrets described in docs/FRIDAY_RELEASE_SIGNING_SETUP.md. CI debug artifacts and disposable CI signing are not production releases.",
     "physical_device": "GitHub emulator/instrumentation evidence is not evidence of installation, microphone behaviour, performance, or update continuity on the owner's physical phone.",
     "self_study": "The packaged source index contains structural metadata (paths, packages, declarations and imports), not source text or proof of semantic source comprehension.",
-    "task_ingress": "The source path exposes friday_submit_task and friday_task_status through the existing authenticated MCP relay. Android validates the bounded proposal against the exact packaged source revision and persists it in LocalTaskInbox as WAITING_APPROVAL. The phone requires a separate default-OFF owner task-intake permission during an active 15-minute inspection session. No proposal is automatically executed. Physical-phone end-to-end acceptance is not yet proven."
+    "task_ingress": "Remote task-proposal intake is retired and is not an available Android capability. Use the dedicated typed Live Control engineering operations only; they remain subject to on-device authorization.",
+    "live_control": "The production remote-control path is the dedicated Android Live Control client over one device-authenticated outbound WebSocket. Read-only inspection snapshots are allowlisted and privacy-minimised. Typed engineering operations are independently checked against the on-device operation allowlist and the owner's separate engineering-control grant. Connection authentication alone does not prove snapshot freshness or runtime availability."
   }
 }
