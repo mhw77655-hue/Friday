@@ -15,6 +15,8 @@ import ai.friday.assistant.env.ModelProviderType
 import ai.friday.assistant.model.ModelTier
 import ai.friday.assistant.model.FinishReason
 import ai.friday.assistant.model.storage.UniversalGgufImporter
+import ai.friday.assistant.model.storage.OfflineModelCatalog
+import ai.friday.assistant.model.storage.OfflineModelLibrary
 import androidx.work.WorkManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
@@ -538,6 +540,26 @@ internal object FridayEngineeringCommandBridge {
             })
             .put("tasks_truncated", tasks.length() > 20)
     }
+    private fun catalogModelInventory(context: Context): JSONArray {
+        val library = OfflineModelLibrary(context)
+        return JSONArray().apply {
+            OfflineModelCatalog.all.forEach { asset ->
+                val file = library.installedFile(asset)
+                val filePresent = file.isFile && file.canRead()
+                put(JSONObject()
+                    .put("id", asset.id)
+                    .put("display_name", asset.displayName.take(160))
+                    .put("file_name", asset.filename.take(180))
+                    .put("expected_minimum_bytes", asset.expectedMinimumBytes)
+                    .put("file_present", filePresent)
+                    .put("file_bytes", if (filePresent) file.length() else 0L)
+                    .put("verified_installed", library.isInstalled(asset))
+                    .put("sha256_prefix", asset.sha256?.take(12) ?: JSONObject.NULL)
+                )
+            }
+        }
+    }
+
     private fun importedModelsInventory(context: Context, args: JSONObject): JSONObject {
         requireOnlyKeys(args, emptySet())
         val records = UniversalGgufImporter(context).installed()
@@ -588,6 +610,7 @@ internal object FridayEngineeringCommandBridge {
                 voiceLoaded = manager.isTierLoaded(ModelTier.VOICE),
                 visionLoaded = manager.isTierLoaded(ModelTier.VISION)
             ))
+            .put("catalog_models", catalogModelInventory(context))
             .put("imported_models", importedModelsInventory(context, JSONObject()))
     }
 
