@@ -3562,3 +3562,35 @@ The physical phone remains on Friday `1.0.1095`, source revision `e70e02eb6e8f5d
 **Validation boundary:** Live Control server workflow run `86` passed `npm ci`, `npm run check`, and `npm test` after the final existing-operation variant and catalog-ID validation changes. The new Android command handlers and manifest changes are committed to main but have not yet passed a fresh Android build. The first mainline Android attempt (run `#5730`) exposed a Kotlin interface mismatch: `psiAvailable` exists on the Android sampler but not on the `ResourceSnapshot` interface. This was corrected in commit `b5819718` by deriving PSI availability from the nullable PSI samples. No new signed APK has been produced or installed for these latest changes. The earlier 2,321-test run validates the resource-governor repair only, not the subsequently added model-control operations.
 
 **Next acceptance sequence:** run the full Android mainline workflow against the current main HEAD; fix any compile/test failures; produce a production-signed candidate with public publication disabled; install it in place without clearing app data; call `models.imported_inventory`; load the already registered Qwen3.5 model by its registry ID; then run `models.self_test` and verify the reasoning tier remains loaded after a process restart. Do not declare the app fixed until the physical phone returns a successful real inference result.
+
+## 47. Whole-device resource adaptation and Canta-class diagnosis — 2026-12-06
+
+### 47.1 Owner correction and critical-path scope
+The owner reports that the Android phone is overloaded by unnecessary/background processes and requires Friday to operate reliably on that actual device, then diagnose the wider device and eventually repair it. Treat this as part of the local-model acceptance path, not a distracting side feature: Friday must first survive resource pressure so the existing Qwen3.5 activation work can proceed safely.
+
+Do not assume every cached process or installed app is unnecessary. Android may cache and restart processes as part of normal memory management. Identify sustained resource consumers using repeated CPU/PSS/pressure/exit evidence, not process counts or package names alone. Shizuku scope is broader than Friday's own memory: it must support Canta-class installed-app inspection, role/dependency assessment, owner-approved disable/uninstall/restore operations and verified outcomes. Canta is a capability reference, not the ceiling.
+
+### 47.2 Live-device evidence captured 2026-12-06
+- Live Control v2 reported the enrolled handset connected, unrevoked and returning a fresh snapshot. The installed app reported version `1.0.1095`, source revision `e70e02eb6e8f5d1cc2ebf2907780df1b4aaabb8a`, and Shizuku `ready`.
+- The snapshot reported 2,256,351,232 bytes available memory, zero installed GGUF models, and model runtime `unavailable`. Available memory is a point-in-time value, not proof that the phone has no recurring pressure.
+- The typed process-exit summary covers Friday application-package processes only: 100 retained records, 29 within the preceding 24 hours, including 2 `LOW_MEMORY`, 2 `EXCESSIVE_RESOURCE`, 1 `CRASH`, 21 `PACKAGE_UPDATED`, and 3 `USER_REQUESTED` exits. These counts are not a whole-device app inventory and do not identify which third-party package caused pressure.
+- No whole-device offender ranking or physical-device before/after resource-recovery result has yet been established. Do not claim that a factory service or any named package is responsible without that evidence.
+
+### 47.3 Mainline implementation now under validation
+Direct canonical-main commit: `c83f682a08d376d6c5e98bca64dabdb7c9e95d95`.
+- The existing bounded Shizuku diagnostics snapshot already captures Android process PSS and a read-only `top` CPU sample. The local phone-memory diagnosis now consumes both and reports top package PSS and current CPU consumers; this evidence remains local and is not added to cloud inspection.
+- Android's recent `LOW_MEMORY` process-exit history is combined with fresh kernel OOM deltas. A separate rolling 24-hour count of Friday `LOW_MEMORY` and `EXCESSIVE_RESOURCE` exits moves NAE into ECO after repeated events; recent low-memory exits, severe PSI, Android low-memory state and thermal-critical conditions retain the stricter protection path.
+- The model-admission policy continues to serialize expensive work and reduce context/concurrency under pressure rather than treating high CPU alone as an unconditional model-load rejection.
+- Added JVM coverage for CPU-process attribution and repeated-resource-exit ECO behavior. Exact-main GitHub Actions run `47706462497` is pending/in progress; none of these changes is yet CI-verified, installed or physically accepted.
+
+### 47.4 Staged device diagnosis and repair
+1. **Survive:** maintain whole-device RAM/PSI/OOM, CPU, thermal and storage-aware admission; reduce Friday's own concurrency/context and protect durable state.
+2. **Diagnose:** combine repeated process CPU/PSS samples with installed-package metadata, enabled state, AppOps, usage evidence, service activity, system-app status and dependency/role checks. Distinguish a current spike from a persistent consumer. Keep raw process and package evidence on-device by default.
+3. **Recommend:** identify resource-harming candidates with confidence, duration and evidence; explain consequences and protected dependencies. Do not label an app unnecessary merely because it is a system app, cached, unfamiliar or briefly active.
+4. **Repair:** add narrowly typed, allowlisted and reversible package operations. Require explicit owner approval per consequential package change; protect launcher, telephony, System UI, input methods, accessibility, security, device-management and other essential dependencies. Record pre-change state, apply one change, verify the postcondition, and provide a tested restore path. Uninstall is a separate, higher-risk approval from disable/restore.
+5. **Learn:** compare before/after CPU, PSS, PSI, battery and process-exit evidence over a suitable observation window. Retain only changes that demonstrably improve the device without breaking required behavior.
+
+No blanket process killing, silent package disabling, arbitrary shell execution, or automatic uninstall is authorized by this plan. Diagnosis is read-only until the later typed repair path and its approval/rollback tests are complete.
+
+### 47.5 Immediate continuation
+Finish exact-main CI for commit `c83f682a08d376d6c5e98bca64dabdb7c9e95d95`; fix real regressions without weakening tests. Then extend the existing Shizuku inventory/metadata/AppOps path into a local resource-consumer report and validate it on the enrolled handset. After the candidate is built and installed in place, measure the actual phone under ordinary use and while Friday loads Qwen3.5. Physical resource recovery and model inference remain separate acceptance claims.
