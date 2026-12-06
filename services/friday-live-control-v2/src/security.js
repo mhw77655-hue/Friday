@@ -186,7 +186,7 @@ export function validateInspectionSnapshot(input, now = Date.now()) {
         JSON.stringify(Object.keys(queue).sort()) !== JSON.stringify(queueKeys)) {
       throw new TypeError("Inspection engineering queue shape is invalid.");
     }
-    for (const field of ["pending_count", "completed_count", "quarantined_count", "expired_pending_count", "ledger_event_count", "queue_capacity"]) {
+    for (const field of ["pending_count", "completed_count", "quarantined_count", "expired_pending_count", "queue_capacity"]) {
       if (!Number.isSafeInteger(queue[field]) || queue[field] < 0) {
         throw new TypeError("Inspection engineering queue count is invalid.");
       }
