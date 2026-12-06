@@ -112,7 +112,7 @@ test("owner setup pages keep the owner allowlist private and enforce server-side
     assert.equal(mcp.status, 401);
     const challenge = mcp.headers.get("www-authenticate") || "";
     assert.match(challenge, /resource_metadata="https:\/\/example\.supabase\.co/);
-    assert.match(challenge, /scope="openid email"/);
+    assert.match(challenge, /scope="openid email offline_access"/);
     assert.match(challenge, /Bearer/);
   });
 });
