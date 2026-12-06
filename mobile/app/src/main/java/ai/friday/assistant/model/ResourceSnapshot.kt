@@ -25,6 +25,8 @@ interface ResourceSnapshot {
     /** Age of the supplemental Shizuku sample at snapshot capture time. */
     val shizukuMemoryTelemetryAgeMs: Long get() = Long.MAX_VALUE
     val recentOomKills: Long get() = 0L
+    /** LOW_MEMORY and EXCESSIVE_RESOURCE exits for Friday's processes in the adaptation window. */
+    val recentResourceExitCount: Long get() = 0L
     val psiSomeAvg10: Double? get() = null
     val psiFullAvg10: Double? get() = null
     val swapTotalMb: Long? get() = null
