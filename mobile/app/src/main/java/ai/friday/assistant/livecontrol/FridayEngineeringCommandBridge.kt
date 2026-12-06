@@ -596,6 +596,7 @@ internal object FridayEngineeringCommandBridge {
     private fun modelsStatus(context: Context, args: JSONObject): JSONObject {
         requireOnlyKeys(args, emptySet())
         val manager = checkNotNull(FridayEngine.modelManager) { "model_manager_unavailable" }
+        val resource = manager.currentResourceSnapshot()
         return JSONObject()
             .put("active_provider", manager.activeProvider.value.providerType.name)
             .put("available_providers", JSONArray(manager.availableProviders.value.map { it.providerType.name }))
@@ -614,6 +615,21 @@ internal object FridayEngineeringCommandBridge {
             ))
             .put("catalog_models", catalogModelInventory(context))
             .put("imported_models", importedModelsInventory(context, JSONObject()))
+            .put("resource_admission", JSONObject()
+                .put("available_memory_mb", resource.availableMemoryMb)
+                .put("total_memory_mb", resource.totalMemoryMb)
+                .put("memory_threshold_mb", resource.memoryThresholdMb)
+                .put("is_low_memory", resource.isLowMemory)
+                .put("cpu_load_percent", resource.cpuLoadPercent)
+                .put("thermal_level", resource.thermalLevel)
+                .put("battery_percent", resource.batteryPercent)
+                .put("is_charging", resource.isCharging)
+                .put("recent_oom_kills_15m", resource.recentOomKills)
+                .put("shizuku_memory_pressure_level", resource.shizukuMemoryPressureLevel ?: 0)
+                .put("psi_available", resource.psiAvailable)
+                .put("psi_some_avg10", resource.psiSomeAvg10 ?: JSONObject.NULL)
+                .put("psi_full_avg10", resource.psiFullAvg10 ?: JSONObject.NULL)
+            )
     }
 
     internal fun summarizeInAppModelTiers(
