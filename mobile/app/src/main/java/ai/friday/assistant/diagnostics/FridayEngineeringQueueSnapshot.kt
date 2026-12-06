@@ -1,0 +1,63 @@
+package ai.friday.assistant.diagnostics
+
+import android.content.Context
+import ai.friday.assistant.livecontrol.FridayEngineeringEventLedger
+import org.json.JSONObject
+import java.io.File
+import java.nio.file.Files
+
+/**
+ * Privacy-minimised health projection for the durable Live Control command inbox.
+ * Only counts, age, expiry totals and ledger integrity state leave the handset.
+ */
+internal object FridayEngineeringQueueSnapshot {
+    fun capture(context: Context, nowEpochMs: Long = System.currentTimeMillis()): JSONObject {
+        val root = File(context.applicationContext.filesDir, "friday-tunnel")
+        val commands = File(root, "engineering-commands")
+        val pending = jsonFiles(File(commands, "pending"))
+        val completed = jsonFiles(File(commands, "completed"))
+        val quarantined = jsonFiles(File(commands, "quarantine"))
+
+        val expired = pending.count { file ->
+            runCatching {
+                val envelope = JSONObject(file.readText(Charsets.UTF_8))
+                val expiry = envelope.optLong("expires_at_epoch_ms", 0L)
+                expiry > 0L && expiry <= nowEpochMs
+            }.getOrDefault(false)
+        }
+        val oldestModified = pending.map { it.lastModified() }.filter { it > 0L }.minOrNull()
+        val ledgerFile = File(root, "engineering-ledger.jsonl")
+        val ledger = runCatching {
+            FridayEngineeringEventLedger(ledgerFile).observe(0L, 1)
+        }
+        val ledgerIntegrity = when {
+            ledger.isFailure -> "UNAVAILABLE"
+            ledgerFile.exists() -> "VERIFIED"
+            else -> "VERIFIED_EMPTY"
+        }
+        val ledgerEventCount = ledger.getOrNull()?.optInt("head_sequence", 0)?.coerceAtLeast(0)
+
+        return JSONObject()
+            .put("pending_count", pending.size)
+            .put("completed_count", completed.size)
+            .put("quarantined_count", quarantined.size)
+            .put("expired_pending_count", expired)
+            .put("oldest_pending_age_ms", oldestModified?.let { (nowEpochMs - it).coerceAtLeast(0L) } ?: JSONObject.NULL)
+            .put("ledger_integrity", ledgerIntegrity)
+            .put("ledger_event_count", ledgerEventCount ?: JSONObject.NULL)
+            .put("queue_capacity", 32)
+            .put("privacy", JSONObject()
+                .put("command_ids_included", false)
+                .put("command_arguments_included", false)
+                .put("command_results_included", false)
+                .put("raw_errors_included", false)
+                .put("file_contents_included", false))
+    }
+
+    private fun jsonFiles(directory: File): List<File> =
+        directory.listFiles().orEmpty().filter { file ->
+            file.name.endsWith(".json") && file.isFile &&
+                !Files.isSymbolicLink(file.toPath()) &&
+                runCatching { file.canonicalFile.parentFile == directory.canonicalFile }.getOrDefault(false)
+        }
+}
