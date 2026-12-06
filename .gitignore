@@ -39,3 +39,13 @@ log.zip
 *.p12
 mobile/app/src/main/jniLibs/arm64-v8a/libfriday_asm_worker.so
 node_modules/
+
+# Root-level conversation exports and transient diagnostics must not be committed
+/Connect_REA_To_Repair__13_.txt
+/Continue_Friday_Project__1_.txt
+/Engineering_status_update__1_.txt
+/GitHub_File_Deletion*.txt
+/shell-*.txt
+/*.log
+/friday-incident-evidence.json
+/friday-fixes.zip
