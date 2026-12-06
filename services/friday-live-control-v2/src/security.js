@@ -400,6 +400,12 @@ export function validateInspectionSnapshot(input, now = Date.now()) {
     live_capability_inventory: liveCapabilityInventory,
     managed_operation: managedOperation
   });
+  if (isV5) Object.assign(normalized, {
+    engineering_command_queue: Object.freeze({
+      ...input.engineering_command_queue,
+      privacy: Object.freeze({ ...input.engineering_command_queue.privacy })
+    })
+  });
   return Object.freeze(normalized);
 }
 
