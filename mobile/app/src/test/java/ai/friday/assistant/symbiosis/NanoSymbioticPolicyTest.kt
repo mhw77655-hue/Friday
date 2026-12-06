@@ -150,7 +150,7 @@ class NanoSymbioticPolicyTest {
             isCharging = true,
             availableStorageMb = 8192
         )
-        val admission = policy.admitModel(host, 1_270_000_000L, 4096)
+        val admission = policy.admitModel(host, 1_270_000_000L, 4096, additionalReserveMb = 256L)
         assertTrue(admission.allowed)
         assertEquals(SymbioticMode.ECO, admission.plan.mode)
         assertEquals(1024, admission.contextTokens)
