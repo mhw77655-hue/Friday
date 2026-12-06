@@ -6,24 +6,24 @@ import org.junit.Test
 
 class FridayEngineeringCommandAuthorizationTest {
     @Test
-    fun importedModelInventoryIsReadOnly() {
+    fun modelStatusRemainsReadOnly() {
         assertFalse(
             FridayEngineeringCommandBridge.requiresStandingEngineeringAuthorization(
-                "models.imported_inventory"
+                "models.status"
             )
         )
     }
 
     @Test
-    fun importedModelActivationAndSelfTestRequireEngineeringGrant() {
+    fun localGgufLoadAndRefreshSelfTestRequireEngineeringGrant() {
         assertTrue(
             FridayEngineeringCommandBridge.requiresStandingEngineeringAuthorization(
-                "models.load_imported"
+                "models.load_model"
             )
         )
         assertTrue(
             FridayEngineeringCommandBridge.requiresStandingEngineeringAuthorization(
-                "models.self_test"
+                "models.refresh_health"
             )
         )
     }
@@ -32,7 +32,7 @@ class FridayEngineeringCommandAuthorizationTest {
     fun acceptsLegacyAndCurrentManifestDuringSafeRollout() {
         assertTrue(
             FridayEngineeringCommandBridge.isCurrentManifestHash(
-                "642636223b8970d54dbdb76be4990fbe6a35864f9079948ed93f6c06d69a2490"
+                "fefeeb3c96530ba384762a72e8c8c1a9ee81ad8872df104231ee95b984324266"
             )
         )
         assertTrue(
