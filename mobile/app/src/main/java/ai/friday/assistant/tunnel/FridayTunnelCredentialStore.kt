@@ -11,7 +11,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/** Platform runtime tunnel credentials encrypted with a non-exportable Android Keystore key. */
+/** Persists the owner grant for Live Control. Legacy direct-tunnel credentials remain encrypted for rollback only. */
 class FridayTunnelCredentialStore(context: Context) {
     data class Credentials(val tunnelId: String, val apiKey: String, val organizationId: String)
 
@@ -86,7 +86,7 @@ class FridayTunnelCredentialStore(context: Context) {
     fun isConfigured(): Boolean =
         read()?.organizationId?.let(ORGANIZATION_ID::matches) == true
 
-    fun isEnabled(): Boolean = prefs.getBoolean(KEY_ENABLED, false) && isConfigured() && workspaceId().isNotBlank()
+    fun isEnabled(): Boolean = prefs.getBoolean(KEY_ENABLED, false)
 
     /** Owner-granted standing scope for typed Friday-only engineering operations. */
     fun isEngineeringControlEnabled(): Boolean =
@@ -107,14 +107,17 @@ class FridayTunnelCredentialStore(context: Context) {
     }
 
     fun setEnabled(enabled: Boolean): Boolean {
-        val allowed = enabled && isConfigured() && workspaceId().isNotBlank()
+        // This is now the explicit owner grant for the replacement Live Control
+        // channel. It no longer depends on credentials for the retired direct
+        // OpenAI tunnel transport.
+        val allowed = enabled
         check(
             prefs.edit()
                 .putBoolean(KEY_ENABLED, allowed)
                 .putBoolean(KEY_ENGINEERING_CONTROL_ENABLED, allowed && prefs.getBoolean(KEY_ENGINEERING_CONTROL_ENABLED, false))
                 .putString(KEY_STATUS, if (allowed) "starting" else "disabled")
                 .commit()
-        ) { "Could not persist the direct tunnel setting." }
+        ) { "Could not persist the Live Control authorization." }
         return allowed
     }
 
