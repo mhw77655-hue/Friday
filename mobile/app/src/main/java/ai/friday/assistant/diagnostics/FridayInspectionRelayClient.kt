@@ -2,6 +2,7 @@ package ai.friday.assistant.diagnostics
 
 import ai.friday.assistant.BuildConfig
 import ai.friday.assistant.FridayEngine
+import ai.friday.assistant.tunnel.FridayEngineeringCommandBridge
 
 import android.content.Context
 import kotlinx.coroutines.CompletableDeferred
@@ -175,6 +176,67 @@ class FridayInspectionRelayClient(context: Context) {
                             store.setStatus("Live inspection connected; source capability manifest shared")
                         "capability_manifest_rejected" ->
                             store.setStatus("Connected; server rejected the source capability manifest")
+                        "engineering_command" -> {
+                            val requestId = message.optString("requestId")
+                            val command = message.optJSONObject("command")
+                            scope.launch {
+                                val response = JSONObject()
+                                try {
+                                    require(requestId.matches(Regex("^[0-9a-f-]{36}$"))) {
+                                        "engineering_command_request_id_invalid"
+                                    }
+                                    val envelope = requireNotNull(command) {
+                                        "engineering_command_missing"
+                                    }
+                                    val commandId = envelope.optString("command_id")
+                                    require(commandId.matches(Regex("^cmd-[0-9a-f]{32}$"))) {
+                                        "engineering_command_id_invalid"
+                                    }
+                                    val result = FridayEngineeringCommandBridge.submitRemoteCommand(app, envelope)
+                                    response.put("type", "engineering_command_result")
+                                        .put("requestId", requestId)
+                                        .put("command_id", commandId)
+                                        .put("result", result)
+                                } catch (failure: Throwable) {
+                                    val rawCode = failure.message.orEmpty()
+                                    val errorCode = rawCode.takeIf {
+                                        it.matches(Regex("^[a-z0-9_]{1,64}$"))
+                                    } ?: "engineering_command_rejected"
+                                    response.put("type", "engineering_command_result")
+                                        .put("requestId", requestId)
+                                        .put("accepted", false)
+                                        .put("error_code", errorCode)
+                                }
+                                webSocket.send(response.toString())
+                            }
+                        }
+                        "engineering_command_status_request" -> {
+                            val requestId = message.optString("requestId")
+                            val commandId = message.optString("command_id")
+                            scope.launch {
+                                val response = JSONObject()
+                                    .put("type", "engineering_command_status_result")
+                                    .put("requestId", requestId)
+                                    .put("command_id", commandId)
+                                runCatching {
+                                    require(requestId.matches(Regex("^[0-9a-f-]{36}$"))) {
+                                        "engineering_command_status_request_id_invalid"
+                                    }
+                                    require(commandId.matches(Regex("^cmd-[0-9a-f]{32}$"))) {
+                                        "engineering_command_id_invalid"
+                                    }
+                                    val result = FridayEngineeringCommandBridge.readRemoteCommandResult(app, commandId)
+                                    if (result == null) {
+                                        response.put("found", false).put("status", "PENDING")
+                                    } else {
+                                        response.put("found", true).put("result", result)
+                                    }
+                                }.onFailure {
+                                    response.put("found", false).put("status", "UNAVAILABLE")
+                                }
+                                webSocket.send(response.toString())
+                            }
+                        }
                         "task_status_request" -> {
                             val requestId = message.optString("requestId")
                             val taskId = message.optString("task_id")
