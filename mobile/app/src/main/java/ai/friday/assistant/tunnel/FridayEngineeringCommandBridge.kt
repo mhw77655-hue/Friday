@@ -122,7 +122,7 @@ internal object FridayEngineeringCommandBridge {
         val directory = File(context.applicationContext.filesDir, "friday-tunnel/engineering-commands/completed")
         if (!directory.isDirectory || directory.canonicalFile != directory.absoluteFile) return null
         val file = File(directory, "$commandId.json")
-        if (!isPrivateRegularFile(file, directory, MAX_RESPONSE_BYTES)) return null
+        if (!isPrivateRegularFile(file, directory, MAX_RESPONSE_BYTES.toLong())) return null
         val result = runCatching { JSONObject(String(file.readBytes(), Charsets.UTF_8)) }.getOrNull() ?: return null
         if (result.optString("schema") != RESPONSE_SCHEMA ||
             result.optString("command_id") != commandId ||
