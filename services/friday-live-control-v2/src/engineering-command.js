@@ -5,26 +5,27 @@ export const LEGACY_ENGINEERING_MANIFEST_HASH = "c3932dd281c52cf1fd39d18dfb5f54f
 export const ENGINEERING_OPERATIONS = new Set([
   "memory.query", "memory.history", "memory.add_fact", "tasks.list", "models.status",
   "models.set_active_provider", "models.load_model", "models.unload_model", "models.refresh_health",
-  "models.imported_inventory", "models.load_imported", "models.self_test",
   "runtime.status", "diagnostics.status", "diagnostics.process_exits", "diagnostics.failures",
   "events.observe", "ui.snapshot", "ui.act", "system.graph", "runtime.refresh_inventory",
   "objectives.status", "builder.status", "builder.kick"
 ]);
 
 export const ENGINEERING_READ_ONLY_OPERATIONS = new Set([
-  "tasks.list", "models.status", "models.imported_inventory", "runtime.status",
-  "diagnostics.status", "diagnostics.failures", "diagnostics.process_exits", "events.observe",
+  "tasks.list", "models.status", "runtime.status", "diagnostics.status",
+  "diagnostics.failures", "diagnostics.process_exits", "events.observe",
   "objectives.status", "builder.status", "system.graph"
 ]);
 
-export const NEW_MODEL_ENGINEERING_OPERATIONS = new Set([
-  "models.imported_inventory", "models.load_imported", "models.self_test"
-]);
-
 export const ENGINEERING_ARGUMENT_CONTRACTS = Object.freeze({
-  "models.imported_inventory": Object.freeze([]),
-  "models.load_imported": Object.freeze(["imported_id"]),
-  "models.self_test": Object.freeze([])
+  "models.status": Object.freeze({ required: Object.freeze([]), optional: Object.freeze([]) }),
+  "models.load_model": Object.freeze({
+    required: Object.freeze(["provider_type", "model_id"]),
+    optional: Object.freeze([])
+  }),
+  "models.refresh_health": Object.freeze({
+    required: Object.freeze([]),
+    optional: Object.freeze(["self_test"])
+  })
 });
 
 const engineeringManifestPayload = JSON.stringify({
@@ -37,6 +38,11 @@ const engineeringManifestPayload = JSON.stringify({
 export const ENGINEERING_MANIFEST_HASH = createHash("sha256")
   .update(engineeringManifestPayload)
   .digest("hex");
+
+function usesV3Manifest(operation, args) {
+  return (operation === "models.load_model" && args.provider_type === "LOCAL_GGUF") ||
+    (operation === "models.refresh_health" && args.self_test === true);
+}
 
 function quoteEngineeringJsonString(value) {
   return JSON.stringify(value)
@@ -72,19 +78,29 @@ export function buildEngineeringCommand(operation, argumentsValue, idempotencyKe
   const args = argumentsValue && typeof argumentsValue === "object" && !Array.isArray(argumentsValue)
     ? argumentsValue : {};
   const argumentKeys = Object.keys(args).sort();
-  if (operation === "models.imported_inventory" || operation === "models.self_test") {
-    if (argumentKeys.length !== 0) throw new Error("engineering_command_arguments_invalid");
+  if (operation === "models.status" && argumentKeys.length !== 0) {
+    throw new Error("engineering_command_arguments_invalid");
   }
-  if (operation === "models.load_imported" &&
-      (argumentKeys.length !== 1 || argumentKeys[0] !== "imported_id" ||
-       typeof args.imported_id !== "string" ||
-       !/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(args.imported_id))) {
+  if (operation === "models.load_model") {
+    if (argumentKeys.length !== 2 || argumentKeys[0] !== "model_id" ||
+        argumentKeys[1] !== "provider_type" ||
+        typeof args.provider_type !== "string" || typeof args.model_id !== "string") {
+      throw new Error("engineering_command_arguments_invalid");
+    }
+    if (args.provider_type === "LOCAL_GGUF" &&
+        !/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(args.model_id)) {
+      throw new Error("engineering_command_arguments_invalid");
+    }
+  }
+  if (operation === "models.refresh_health" &&
+      (argumentKeys.some(key => key !== "self_test") ||
+       (Object.hasOwn(args, "self_test") && typeof args.self_test !== "boolean"))) {
     throw new Error("engineering_command_arguments_invalid");
   }
   if (Buffer.byteLength(canonicalEngineeringJson(args), "utf8") > 8 * 1024) {
     throw new Error("engineering_command_arguments_too_large");
   }
-  const manifestHash = NEW_MODEL_ENGINEERING_OPERATIONS.has(operation)
+  const manifestHash = usesV3Manifest(operation, args)
     ? ENGINEERING_MANIFEST_HASH
     : LEGACY_ENGINEERING_MANIFEST_HASH;
   // This field order intentionally matches Android's commandIdentityPayload.
