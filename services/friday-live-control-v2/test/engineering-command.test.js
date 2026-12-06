@@ -18,10 +18,10 @@ test("builds the exact Android-compatible command identity and stable command id
     revision,
     1_800_000_000_000
   );
-  const identityPayload = "{\\"operation\\":\\"models.status\\",\\"arguments\\":{\\"a\\":{\\"x\\":\\"Friday\\",\\"y\\":true},\\"z\\":2},\\"manifest_hash\\":" +
+  const identityPayload = '{"operation":"models.status","arguments":{"a":{"x":"Friday","y":true},"z":2},"manifest_hash":' +
     JSON.stringify(ENGINEERING_MANIFEST_HASH) +
-    ",\\"source_revision\\":" + JSON.stringify(revision) +
-    ",\\"idempotency_key\\":\\"live-control-test-0001\\"}";
+    ',"source_revision":' + JSON.stringify(revision) +
+    ',"idempotency_key":"live-control-test-0001"}';
   assert.equal(command.identity_sha256, createHash("sha256").update(identityPayload).digest("hex"));
   assert.equal(command.command_id, "cmd-" + createHash("sha256").update("live-control-test-0001").digest("hex").slice(0, 32));
   assert.equal(command.created_at_epoch_ms, 1_800_000_000_000);
