@@ -147,6 +147,9 @@ class NanoSymbioticController(
         ensureStorageDirectory(storageDir, appContext.filesDir)
         loadEvidence()
         refresh()
+        // Subscribe immediately so a later Shizuku bind is observed even if
+        // the caller has not yet started the periodic NAE monitor.
+        ShizukuMemoryTelemetry.start()
     }
 
     /** Start low-frequency observation; safe to call more than once. */
