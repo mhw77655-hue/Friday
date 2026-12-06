@@ -26,6 +26,8 @@ import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import java.util.UUID
 import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.StandardCopyOption
 
 /**
@@ -974,11 +976,35 @@ internal object FridayEngineeringCommandBridge {
             isPrivateRegularFile
 
     private fun quarantinePendingEntry(file: File, pending: File, quarantine: File) {
-        runCatching {
-            require(file.absoluteFile.parentFile == pending.absoluteFile)
-            require(quarantine.canonicalFile == quarantine.absoluteFile)
-            val destination = File(quarantine, "invalid-${UUID.randomUUID()}.quarantine.json")
-            Files.move(file.toPath(), destination.toPath(), StandardCopyOption.ATOMIC_MOVE)
+        require(file.absoluteFile.parentFile == pending.absoluteFile) { "engineering_queue_entry_path_invalid" }
+        require(quarantine.canonicalFile == quarantine.absoluteFile) { "engineering_queue_quarantine_path_invalid" }
+        val destination = File(quarantine, "invalid-${UUID.randomUUID()}.quarantine.json")
+        runCatching { movePendingEntryToQuarantine(file, destination) }.getOrElse {
+            throw IllegalStateException("engineering_queue_quarantine_failed", it)
+        }
+    }
+
+    /**
+     * Atomic rename is preferred, but some Android filesystems/providers do not
+     * support ATOMIC_MOVE. Fall back to a same-volume move rather than silently
+     * leaving poisoned entries in the active inbox forever.
+     */
+    internal fun movePendingEntryToQuarantine(
+        source: File,
+        destination: File,
+        atomicMove: (Path, Path) -> Unit = { from, to ->
+            Files.move(from, to, StandardCopyOption.ATOMIC_MOVE)
+        },
+        fallbackMove: (Path, Path) -> Unit = { from, to ->
+            Files.move(from, to)
+        }
+    ) {
+        try {
+            atomicMove(source.toPath(), destination.toPath())
+        } catch (_: AtomicMoveNotSupportedException) {
+            fallbackMove(source.toPath(), destination.toPath())
+        } catch (_: UnsupportedOperationException) {
+            fallbackMove(source.toPath(), destination.toPath())
         }
     }
 
