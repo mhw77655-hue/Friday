@@ -163,7 +163,12 @@ class NanoSymbioticController(
     /** Live admission gate for large model loads and subsequent inference turns. */
     fun admitModel(modelBytes: Long, requestedContextTokens: Int): ModelAdmission {
         val host = readHost()
-        val admission = policy.admitModel(applyLearnedHostReserve(host), modelBytes, requestedContextTokens)
+        val admission = policy.admitModel(
+            host = host,
+            modelBytes = modelBytes,
+            requestedContextTokens = requestedContextTokens,
+            additionalReserveMb = hostStudy.snapshot().additionalMemoryReserveMb
+        )
         mutablePlan.value = admission.plan
         return admission
     }
