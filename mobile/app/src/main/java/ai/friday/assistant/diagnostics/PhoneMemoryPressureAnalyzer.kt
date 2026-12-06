@@ -191,6 +191,7 @@ object PhoneMemoryPressureAnalyzer {
         val commandIndex = header.indexOfLast {
             it.equals("ARGS", true) || it.equals("COMMAND", true) || it.equals("CMD", true)
         }
+        val combinedStateCpuColumn = header.any { it.contains("S[%CPU", ignoreCase = true) }
         if (cpuIndex < 0) return emptyList()
         return lines.drop(headerIndex + 1).mapNotNull { line ->
             val fields = line.split(Regex("\\s+"))
@@ -199,7 +200,9 @@ object PhoneMemoryPressureAnalyzer {
                 ?.toDoubleOrNull()
                 ?: fields.getOrNull(cpuIndex + 1)?.removeSuffix("%")?.toDoubleOrNull()
                 ?: return@mapNotNull null
-            val processStart = if (commandIndex >= 0) commandIndex else fields.lastIndex
+            val processStart = if (commandIndex >= 0) {
+                commandIndex + if (combinedStateCpuColumn) 1 else 0
+            } else fields.lastIndex
             val name = fields.drop(processStart).joinToString(" ").take(160)
             if (name.isBlank() || !cpuToken.isFinite() || cpuToken < 0.0) null
             else CpuProcessUsage(fields[0], name, cpuToken)
