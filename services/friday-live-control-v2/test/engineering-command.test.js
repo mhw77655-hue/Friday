@@ -34,6 +34,8 @@ test("canonicalizes nested objects and preserves array order", () => {
     canonicalEngineeringJson({ b: [2, 1], a: { z: 1, c: 2 } }),
     '{"a":{"c":2,"z":1},"b":[2,1]}'
   );
+  assert.equal(canonicalEngineeringJson("line\u2028separator"), '"line\\u2028separator"');
+  assert.throws(() => canonicalEngineeringJson(1.5), /number_invalid/);
 });
 
 test("rejects unapproved operations, malformed keys, revisions and oversized arguments", () => {
