@@ -16,6 +16,9 @@ import ai.friday.assistant.model.ModelTier
 import androidx.work.WorkManager
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.isActive
 import org.json.JSONArray
 import org.json.JSONObject
@@ -35,6 +38,7 @@ import java.util.concurrent.TimeUnit
 internal object FridayEngineeringCommandBridge {
     private val commandIdPattern = Regex("^cmd-[0-9a-f]{32}$")
     private val revisionPattern = Regex("^[0-9a-f]{40}$")
+    private val processingMutex = Mutex()
 
     suspend fun run(context: Context) {
         val app = context.applicationContext
@@ -50,7 +54,83 @@ internal object FridayEngineeringCommandBridge {
         }
     }
 
+
+    /**
+     * Entry point used by the independent Live Control relay. It writes the
+     * same typed envelope consumed by the normal command worker, then executes
+     * through the existing allowlist, authorization checks, event ledger and
+     * idempotent result store.
+     */
+    internal suspend fun submitRemoteCommand(context: Context, request: JSONObject): JSONObject {
+        val app = context.applicationContext
+        val root = File(app.filesDir.canonicalFile, "friday-tunnel/engineering-commands")
+        val pending = File(root, "pending")
+        val completed = File(root, "completed")
+        ensureDirectory(root)
+        ensureDirectory(pending)
+        ensureDirectory(completed)
+
+        val commandId = request.optString("command_id")
+        require(commandIdPattern.matches(commandId)) { "command_identity_invalid" }
+        val bytes = request.toString().toByteArray(Charsets.UTF_8)
+        require(bytes.isNotEmpty() && bytes.size <= MAX_REQUEST_BYTES) { "request_too_large" }
+
+        readRemoteCommandResult(app, commandId)?.let { return it }
+        val destination = File(pending, "$commandId.json")
+        if (destination.exists()) {
+            require(isPrivateRegularFile(destination, pending, MAX_REQUEST_BYTES) &&
+                destination.readBytes().contentEquals(bytes)) {
+                "command_idempotency_conflict"
+            }
+        } else {
+            require(pending.listFiles().orEmpty().count { it.name.endsWith(".json") } < 32) {
+                "engineering_command_queue_full"
+            }
+            val atomic = AtomicFile(destination)
+            val output = atomic.startWrite()
+            try {
+                output.write(bytes)
+                atomic.finishWrite(output)
+            } catch (failure: Throwable) {
+                atomic.failWrite(output)
+                throw failure
+            }
+        }
+
+        processPending(app, pending, completed)
+        return withTimeoutOrNull(12_000L) {
+            while (true) {
+                readRemoteCommandResult(app, commandId)?.let { return@withTimeoutOrNull it }
+                delay(100L)
+            }
+            @Suppress("UNREACHABLE_CODE")
+            JSONObject()
+        } ?: JSONObject()
+            .put("schema", RESPONSE_SCHEMA)
+            .put("command_id", commandId)
+            .put("status", "pending")
+            .put("identity_sha256", request.optString("identity_sha256"))
+    }
+
+    internal fun readRemoteCommandResult(context: Context, commandId: String): JSONObject? {
+        if (!commandIdPattern.matches(commandId)) return null
+        val directory = File(context.applicationContext.filesDir, "friday-tunnel/engineering-commands/completed")
+        if (!directory.isDirectory || directory.canonicalFile != directory.absoluteFile) return null
+        val file = File(directory, "$commandId.json")
+        if (!isPrivateRegularFile(file, directory, MAX_RESPONSE_BYTES)) return null
+        val result = runCatching { JSONObject(String(file.readBytes(), Charsets.UTF_8)) }.getOrNull() ?: return null
+        if (result.optString("schema") != RESPONSE_SCHEMA ||
+            result.optString("command_id") != commandId ||
+            !result.optString("identity_sha256").matches(Regex("^[0-9a-f]{64}$")) ||
+            result.optString("status") !in setOf("completed", "failed", "rejected")) return null
+        return result
+    }
+
     private suspend fun processPending(context: Context, pending: File, completed: File) {
+        processingMutex.withLock { processPendingUnlocked(context, pending, completed) }
+    }
+
+    private suspend fun processPendingUnlocked(context: Context, pending: File, completed: File) {
         pending.listFiles().orEmpty().asSequence()
             .filter { it.name.endsWith(".json") }
             .take(MAX_COMMANDS_PER_CYCLE)
