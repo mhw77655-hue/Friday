@@ -121,6 +121,21 @@ class ResourceGovernorTest {
     }
 
     @Test
+    fun `high but noncritical CPU is left to Nano for ECO admission`() {
+        val busy = FakeResourceSnapshot(
+            availableMemoryMb = 1400,
+            cpuLoadPercent = 82.0,
+            thermalLevel = 0,
+            batteryPercent = 60,
+            isCharging = false
+        )
+        assertEquals(
+            AdmissionDecision.ALLOW,
+            governor.admit(wake(ModelTier.ON_DEMAND_REASONING, essential = true), busy)
+        )
+    }
+
+    @Test
     fun `low battery and not charging denies a non-essential background wake even with plenty of RAM and CPU`() {
         val lowBattery = FakeResourceSnapshot(
             availableMemoryMb = 8192,
