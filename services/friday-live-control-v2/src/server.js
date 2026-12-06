@@ -545,13 +545,16 @@ function createMcpServer() {
       return { isError: true, content: [{ type: "text", text: error instanceof Error ? error.message : "Engineering command was invalid." }] };
     }
     try {
+      audit("engineering_command_submitted", deviceId);
       const result = await requestEngineeringCommand(deviceId, command);
       if (result.status === "PENDING") {
+        audit("engineering_command_pending", deviceId);
         return { content: [{ type: "text", text: JSON.stringify({
           command_id: command.command_id, status: "PENDING",
           message: "Friday has not returned the execution result yet. Query friday_engineering_command_status."
         }) }] };
       }
+      audit("engineering_command_result_received", deviceId);
       if (result.status === "rejected" || result.status === "failed") {
         return { isError: true, content: [{ type: "text", text: JSON.stringify(result) }] };
       }
@@ -572,6 +575,7 @@ function createMcpServer() {
     }
     try {
       const result = await requestEngineeringCommandStatus(deviceId, command_id);
+      audit("engineering_command_status_read", deviceId);
       if (!result.found) return { content: [{ type: "text", text: JSON.stringify({
         command_id, status: result.status || "PENDING"
       }) }] };
