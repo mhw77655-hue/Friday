@@ -118,6 +118,23 @@ class FridayEngineeringCommandExpiryPolicyTest {
     }
 
     @Test
+    fun migratesStrayLegacyLedgerIntoAnExistingLiveControlDirectory() {
+        val filesDirectory = Files.createTempDirectory("friday-live-control-ledger-migration").toFile()
+        val current = File(filesDirectory, "friday-live-control").apply { mkdirs() }
+        File(current, "engineering-commands/pending").apply { mkdirs() }
+        val legacy = File(filesDirectory, "friday-tunnel").apply { mkdirs() }
+        File(legacy, "engineering-ledger.jsonl").writeText("preserve-ledger")
+
+        val migrated = FridayEngineeringCommandBridge.engineeringStorageRoot(filesDirectory)
+
+        assertEquals("friday-live-control", migrated.name)
+        assertTrue(File(migrated, "engineering-commands/pending").isDirectory)
+        assertEquals("preserve-ledger", File(migrated, "engineering-ledger.jsonl").readText())
+        assertFalse(legacy.exists())
+        filesDirectory.deleteRecursively()
+    }
+
+    @Test
     fun invalidClockDoesNotExpireCommands() {
         assertFalse(
             FridayEngineeringCommandBridge.isExpiredEnvelope(
