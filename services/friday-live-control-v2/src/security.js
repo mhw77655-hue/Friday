@@ -157,7 +157,11 @@ export function validateInspectionSnapshot(input, now = Date.now()) {
 
   if (!input.privacy || typeof input.privacy !== "object" || Array.isArray(input.privacy) ||
       JSON.stringify(Object.keys(input.privacy).sort()) !== JSON.stringify(privacyKeys) ||
-      privacyKeys.some(key => input.privacy[key] !== false)) {
+      (isV4
+        ? input.privacy.structured_turn_lifecycle_events_included !== true ||
+          PRIVACY_KEYS_V4.filter(key => key !== "structured_turn_lifecycle_events_included")
+            .some(key => input.privacy[key] !== false)
+        : privacyKeys.some(key => input.privacy[key] !== false))) {
     throw new TypeError("Inspection privacy declaration is invalid.");
   }
 
@@ -332,7 +336,7 @@ export function validateInspectionSnapshot(input, now = Date.now()) {
     available_storage_bytes: numeric.available_storage_bytes,
     event_count: numeric.event_count,
     failure_count: numeric.failure_count,
-    privacy: Object.freeze(Object.fromEntries(privacyKeys.map(key => [key, false])))
+    privacy: Object.freeze(Object.fromEntries(privacyKeys.map(key => [key, key === "structured_turn_lifecycle_events_included"])))
   };
   if (isV2) Object.assign(normalized, {
     native_inference_library_present: input.native_inference_library_present,
