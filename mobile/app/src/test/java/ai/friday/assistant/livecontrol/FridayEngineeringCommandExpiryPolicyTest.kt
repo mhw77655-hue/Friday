@@ -4,7 +4,6 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Assert.assertThrows
 import java.io.File
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
@@ -102,53 +101,36 @@ class FridayEngineeringCommandExpiryPolicyTest {
     }
 
     @Test
-    fun migratesPrivateEngineeringDataOutOfTheRetiredTunnelDirectory() {
-        val filesDirectory = Files.createTempDirectory("friday-live-control-storage").toFile()
-        val legacy = File(filesDirectory, "friday-tunnel")
-        val pending = File(legacy, "engineering-commands/pending").apply { mkdirs() }
-        val command = File(pending, "cmd-0123456789abcdef0123456789abcdef.json").apply { writeText("{}") }
-        val ledger = File(legacy, "engineering-ledger.jsonl").apply { writeText("preserve-ledger") }
+    fun liveControlStorageDoesNotReadOrImportRetiredTunnelDirectory() {
+        val filesDirectory = Files.createTempDirectory("friday-live-control-isolation").toFile()
+        val legacy = File(filesDirectory, "friday-tunnel/engineering-commands/pending").apply { mkdirs() }
+        File(legacy, "cmd-0123456789abcdef0123456789abcdef.json").writeText("{}")
+        File(legacy.parentFile.parentFile, "engineering-ledger.jsonl").writeText("retired-data")
 
         val current = FridayEngineeringCommandBridge.engineeringStorageRoot(filesDirectory)
 
         assertEquals("friday-live-control", current.name)
-        assertFalse(legacy.exists())
-        assertTrue(File(current, "engineering-commands/pending/${command.name}").isFile)
-        assertEquals("preserve-ledger", File(current, "engineering-ledger.jsonl").readText())
+        assertTrue("retired storage remains untouched and isolated", legacy.isDirectory)
+        assertFalse(File(current, "engineering-commands/pending/cmd-0123456789abcdef0123456789abcdef.json").exists())
+        assertFalse(File(current, "engineering-ledger.jsonl").exists())
         filesDirectory.deleteRecursively()
     }
 
     @Test
-    fun migratesStrayLegacyLedgerIntoAnExistingLiveControlDirectory() {
-        val filesDirectory = Files.createTempDirectory("friday-live-control-ledger-migration").toFile()
-        val current = File(filesDirectory, "friday-live-control").apply { mkdirs() }
-        File(current, "engineering-commands/pending").apply { mkdirs() }
-        val legacy = File(filesDirectory, "friday-tunnel").apply { mkdirs() }
-        File(legacy, "engineering-ledger.jsonl").writeText("preserve-ledger")
+    fun remoteDiagnosticsMarksUnboundedTurnTraceCountUnavailable() {
+        val result = FridayEngineeringCommandBridge.diagnosticsStatusProjection(
+            recentFailureCount = 50,
+            recentFailuresTruncated = true,
+            phoneActionTraceEventCount = 12,
+            turnTraceEnabled = true,
+            crashRecordCount = 2
+        )
 
-        val migrated = FridayEngineeringCommandBridge.engineeringStorageRoot(filesDirectory)
-
-        assertEquals("friday-live-control", migrated.name)
-        assertTrue(File(migrated, "engineering-commands/pending").isDirectory)
-        assertEquals("preserve-ledger", File(migrated, "engineering-ledger.jsonl").readText())
-        assertFalse(legacy.exists())
-        filesDirectory.deleteRecursively()
-    }
-
-    @Test
-    fun refusesToOverwriteDifferentLiveControlLedgerDuringMigration() {
-        val filesDirectory = Files.createTempDirectory("friday-live-control-ledger-conflict").toFile()
-        val current = File(filesDirectory, "friday-live-control").apply { mkdirs() }
-        File(current, "engineering-ledger.jsonl").writeText("current-ledger")
-        val legacy = File(filesDirectory, "friday-tunnel").apply { mkdirs() }
-        File(legacy, "engineering-ledger.jsonl").writeText("legacy-ledger")
-
-        assertThrows(IllegalArgumentException::class.java) {
-            FridayEngineeringCommandBridge.engineeringStorageRoot(filesDirectory)
-        }
-        assertEquals("current-ledger", File(current, "engineering-ledger.jsonl").readText())
-        assertEquals("legacy-ledger", File(legacy, "engineering-ledger.jsonl").readText())
-        filesDirectory.deleteRecursively()
+        assertEquals(50, result.getInt("recent_failure_count"))
+        assertTrue(result.getBoolean("recent_failures_truncated"))
+        assertTrue(result.getBoolean("turn_trace_enabled"))
+        assertTrue(result.isNull("turn_trace_record_count"))
+        assertFalse(result.getBoolean("turn_trace_count_available"))
     }
 
     @Test
