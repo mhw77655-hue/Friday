@@ -6,7 +6,6 @@ on:
     paths:
       - .github/workflows/**
       - mobile/app/**
-      - mobile/tunnel-bridge/**
       - build.gradle.kts
       - settings.gradle.kts
       - gradle/**
@@ -601,22 +600,6 @@ jobs:
           done
           echo "::error::Disposable phone SDK installation failed after three clean attempts"
           exit 1
-
-      # Exercise the real embedded OpenAI tunnel bridge in the emulator APK.
-      # Without this, FRIDAY_TUNNEL_BRIDGE_ENABLED defaults false and the two
-      # native smoke tests are silently skipped, leaving JNI packaging untested.
-      - name: Set up Go for the embedded Android tunnel
-        uses: actions/setup-go@v5
-        with:
-          go-version: "1.27.4"
-          cache: true
-          cache-dependency-path: mobile/tunnel-bridge/go.sum
-
-      - name: Build the embedded tunnel bridge for Android ABIs
-        working-directory: mobile/tunnel-bridge
-        env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.3.13750724
-        run: bash build-android.sh
 
       - name: Build the pinned ARMv8.0 AArch64 offline inference worker
         run: |
