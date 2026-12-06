@@ -196,6 +196,27 @@ class NanoSymbioticPolicyTest {
     }
 
     @Test
+    fun `repeated Android resource exits select ECO without blocking useful work`() {
+        val host = HostResourceState(
+            availableMemoryMb = 4096,
+            cpuLoadPercent = 25.0,
+            thermalLevel = 0,
+            batteryPercent = 80,
+            isCharging = true,
+            availableStorageMb = 8192,
+            recentResourceExitCount = 4L
+        )
+        val plan = policy.plan(host)
+        assertEquals(SymbioticMode.ECO, plan.mode)
+        assertEquals(1024, plan.contextTokenBudget)
+        assertEquals(1, plan.maxConcurrentExpensiveTasks)
+        assertTrue(plan.reason.contains("repeated Android"))
+        val admission = policy.admitModel(host, 700L * 1024L * 1024L, 2048)
+        assertTrue(admission.allowed)
+        assertEquals(1024, admission.contextTokens)
+    }
+
+    @Test
     fun `severe Shizuku PSI or recent OOM kills blocks model admission`() {
         val pressureHost = HostResourceState(
             availableMemoryMb = 4096,
