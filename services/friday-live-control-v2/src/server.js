@@ -615,7 +615,6 @@ websocketServer.on("connection", socket => {
     if (connection?.socket === socket) {
       connection.alive = true;
       connection.lastSeenAt = Date.now();
-    connection.alive = true;
     }
   });
 
@@ -661,6 +660,7 @@ websocketServer.on("connection", socket => {
     const connection = connectedDevices.get(authenticatedDeviceId);
     if (!connection || connection.socket !== socket) return;
     connection.lastSeenAt = Date.now();
+    connection.alive = true;
 
     if (message.type === "revoke") {
       const registration = state.devices[authenticatedDeviceId];
