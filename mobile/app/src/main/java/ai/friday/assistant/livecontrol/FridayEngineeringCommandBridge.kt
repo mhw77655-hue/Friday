@@ -1064,7 +1064,6 @@ internal object FridayEngineeringCommandBridge {
         require(directory.canonicalFile == directory.absoluteFile)
     }
 
-    private const val LEGACY_STORAGE_DIRECTORY = "friday-tunnel"
     private const val STORAGE_DIRECTORY = "friday-live-control"
     private const val SCHEMA = "friday-engineering-command-v2"
     private const val RESPONSE_SCHEMA = "friday-engineering-command-result-v1"
