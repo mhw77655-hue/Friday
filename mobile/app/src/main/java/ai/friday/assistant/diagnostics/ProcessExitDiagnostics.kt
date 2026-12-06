@@ -61,6 +61,32 @@ object ProcessExitDiagnostics {
         }
     }
 
+    /**
+     * Count only authoritative LOW_MEMORY exits inside the recovery window.
+     * The epoch clock stays in this diagnostics boundary, outside the cognitive
+     * turn-path wall-clock allowlist.
+     */
+    fun recentLowMemoryKillCount(
+        context: Context,
+        windowMs: Long,
+        nowEpochMs: Long = System.currentTimeMillis()
+    ): Long {
+        require(windowMs >= 0L) { "windowMs must not be negative" }
+        capture(context)
+        val cutoff = nowEpochMs - windowMs
+        val records = readSummary(context)
+        var count = 0L
+        for (index in 0 until records.length()) {
+            val record = records.optJSONObject(index) ?: continue
+            if (record.optString("reason") == "LOW_MEMORY" &&
+                record.optLong("timestamp") >= cutoff
+            ) {
+                count++
+            }
+        }
+        return count
+    }
+
     fun readSummary(context: Context): org.json.JSONArray {
         val file = File(context.applicationContext.filesDir, "diagnostics/$FILE_NAME")
         if (!file.isFile) return org.json.JSONArray()
