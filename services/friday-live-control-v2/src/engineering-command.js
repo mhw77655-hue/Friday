@@ -10,11 +10,19 @@ export const ENGINEERING_OPERATIONS = new Set([
   "objectives.status", "builder.status", "builder.kick"
 ]);
 
+function quoteEngineeringJsonString(value) {
+  return JSON.stringify(value)
+    .replaceAll("\u2028", "\\u2028")
+    .replaceAll("\u2029", "\\u2029");
+}
+
 export function canonicalEngineeringJson(value) {
   if (value === null) return "null";
-  if (typeof value === "string" || typeof value === "boolean" || typeof value === "number") {
-    if (typeof value === "number" && !Number.isFinite(value)) throw new Error("engineering_argument_number_invalid");
-    return JSON.stringify(value);
+  if (typeof value === "string") return quoteEngineeringJsonString(value);
+  if (typeof value === "boolean") return value ? "true" : "false";
+  if (typeof value === "number") {
+    if (!Number.isSafeInteger(value)) throw new Error("engineering_argument_number_invalid");
+    return Object.is(value, -0) ? "0" : String(value);
   }
   if (Array.isArray(value)) return "[" + value.map(canonicalEngineeringJson).join(",") + "]";
   if (typeof value === "object") {
@@ -39,11 +47,11 @@ export function buildEngineeringCommand(operation, argumentsValue, idempotencyKe
     throw new Error("engineering_command_arguments_too_large");
   }
   // This field order intentionally matches Android's commandIdentityPayload.
-  const identityPayload = '{"operation":' + JSON.stringify(operation) +
+  const identityPayload = '{"operation":' + quoteEngineeringJsonString(operation) +
     ',"arguments":' + canonicalEngineeringJson(args) +
-    ',"manifest_hash":' + JSON.stringify(ENGINEERING_MANIFEST_HASH) +
-    ',"source_revision":' + JSON.stringify(sourceRevision.toLowerCase()) +
-    ',"idempotency_key":' + JSON.stringify(idempotencyKey) + '}';
+    ',"manifest_hash":' + quoteEngineeringJsonString(ENGINEERING_MANIFEST_HASH) +
+    ',"source_revision":' + quoteEngineeringJsonString(sourceRevision.toLowerCase()) +
+    ',"idempotency_key":' + quoteEngineeringJsonString(idempotencyKey) + '}';
   const identitySha256 = createHash("sha256").update(identityPayload).digest("hex");
   const commandId = "cmd-" + createHash("sha256").update(idempotencyKey).digest("hex").slice(0, 32);
   return {
