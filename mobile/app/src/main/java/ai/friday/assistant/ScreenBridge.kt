@@ -40,7 +40,7 @@ object ScreenBridge {
     internal fun isVerifiedShizukuStatus(status: String): Boolean =
         status.startsWith("bound · verified Shizuku uid=")
 
-    private const val USER_SERVICE_VERSION = 12
+    private const val USER_SERVICE_VERSION = 13
     private const val DAEMON_PROBE_PREFS = "friday_shizuku_daemon_probe"
     private const val KEY_LAST_DAEMON_IDENTITY = "last_verified_daemon_identity"
 
@@ -140,7 +140,7 @@ object ScreenBridge {
         userServiceArgs = args
         try {
             bindingInProgress = true
-            _status.value = "binding Shizuku daemon..."
+            _status.value = "binding Shizuku UserService..."
             Shizuku.bindUserService(args, connection)
         } catch (e: Exception) {
             bindingInProgress = false
@@ -148,10 +148,40 @@ object ScreenBridge {
         }
     }
 
+    /**
+     * Explicitly remove Friday's privileged UserService when no remote consumer
+     * remains. FridayShellService implements Shizuku's destroy transaction.
+     */
+    @Synchronized
+    fun unbind(context: Context) {
+        val args = userServiceArgs ?: createUserServiceArgs(context).also { userServiceArgs = it }
+        val result = runCatching { Shizuku.unbindUserService(args, connection, true) }
+        service = null
+        bindingInProgress = false
+        verifiedUid = null
+        verifiedIdentity = null
+        _status.value = if (result.isSuccess) {
+            "unbound"
+        } else {
+            "unbind failed: ${result.exceptionOrNull()?.javaClass?.simpleName ?: "unknown"}"
+        }
+    }
+
+    /** Refresh the verified identity, including the current helper-process inventory. */
+    fun currentIdentity(): String? {
+        val svc = service ?: return null
+        val identity = runCatching { svc.identity() }.getOrNull() ?: return null
+        val uid = Regex("(?:^|;)uid=(\\d+)(?:;|$)")
+            .find(identity)?.groupValues?.get(1)?.toIntOrNull()
+        if (uid != verifiedUid || (uid != 0 && uid != 2000)) return null
+        verifiedIdentity = identity
+        return identity
+    }
+
     private fun createUserServiceArgs(context: Context): Shizuku.UserServiceArgs =
         Shizuku.UserServiceArgs(ComponentName(context, FridayShellService::class.java))
             .processNameSuffix("device-capability")
-            .daemon(true)
+            .daemon(false)
             .tag("friday-device-capability-core")
             .version(USER_SERVICE_VERSION)
 

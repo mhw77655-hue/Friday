@@ -41,6 +41,9 @@ class FridayApplication : Application() {
         // Preserve a sanitized crash signature for the next user-exported report.
         // Install in every process so isolated voice/inference crashes are visible too.
         ai.friday.assistant.diagnostics.CrashJournal.install(this)
+        // All processes share this private file; only the main process writes
+        // Shizuku samples, while :inference reads fresh samples for model admission.
+        ai.friday.assistant.model.ShizukuMemoryTelemetry.initialize(filesDir)
         // Android creates a separate Application instance in every declared
         // process (:voice, :inference, assistant/session). CrashJournal is
         // process-aware and must observe all of them. The phone-action trace
@@ -117,11 +120,21 @@ class FridayApplication : Application() {
                         // If the owner's grant is off, make sure no socket lingers.
                         if (!ai.friday.assistant.livecontrol.FridayLiveControlRuntime.isEnabled(this@FridayApplication)) {
                             ai.friday.assistant.livecontrol.FridayLiveControlRuntime.stop(this@FridayApplication)
+                            // No remote consumer remains; explicitly destroy the privileged
+                            // helper instead of leaving a daemon resident after idle.
+                            shizukuExecutor.execute {
+                                startupTask("Shizuku idle release") {
+                                    ScreenBridge.unbind(this@FridayApplication)
+                                }
+                            }
                         }
                     }
                     Lifecycle.Event.ON_START -> {
                         core?.onForeground()
                         resumeLiveControlIfAuthorized()
+                        shizukuExecutor.execute {
+                            startupTask("Shizuku foreground rebind") { ShizukuBridge.refresh() }
+                        }
                     }
                     else -> Unit
                 }

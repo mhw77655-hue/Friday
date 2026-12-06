@@ -145,21 +145,17 @@ class NanoSymbioticController(
         // has ever been created. Create it before any StatFs inspection; never let
         // an absent optional model directory crash the isolated inference service.
         ensureStorageDirectory(storageDir, appContext.filesDir)
+        ShizukuMemoryTelemetry.initialize(appContext.filesDir)
         loadEvidence()
         refresh()
-        // Subscribe immediately so a later Shizuku bind is observed even if
-        // the caller has not yet started the periodic NAE monitor.
-        ShizukuMemoryTelemetry.start()
     }
 
     /** Start low-frequency observation; safe to call more than once. */
     fun start(scope: CoroutineScope) {
         if (monitor?.isActive == true) return
         workerScope = scope
-        // Supplement Android's ActivityManager view with fresh kernel-wide
-        // PSI/OOM evidence when the already-authorized Shizuku bridge is bound.
-        // Telemetry is read-only and remains optional when Shizuku is unavailable.
-        ShizukuMemoryTelemetry.start()
+        // The main process owns the Shizuku monitor and publishes a fresh
+        // private snapshot. This isolated process only reads that snapshot.
         monitor = scope.launch(Dispatchers.IO) {
             while (isActive) {
                 refresh()

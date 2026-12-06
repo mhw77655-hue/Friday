@@ -33,6 +33,32 @@ class ShizukuMemoryTelemetryTest {
         .toString()
 
     @Test
+    fun `isolated inference process can read fresh persisted Shizuku telemetry`() {
+        val directory = java.nio.file.Files.createTempDirectory("friday-shizuku-cross-process").toFile()
+        ShizukuMemoryTelemetry.clearForTest()
+        ShizukuMemoryTelemetry.initialize(directory)
+        try {
+            assertTrue(
+                ShizukuMemoryTelemetry.accept(
+                    raw(capturedAt = 10_000, someAvg10 = 0.70, fullAvg10 = 1.2, oomKills = 3),
+                    nowMs = 10_000
+                )
+            )
+            // Simulate a separate process: its AtomicReference starts empty,
+            // while the app-private snapshot file is shared by both processes.
+            ShizukuMemoryTelemetry.clearMemoryCacheForTest()
+            val restored = ShizukuMemoryTelemetry.current(nowMs = 10_000)
+            assertEquals(2_000L, restored?.availableMemoryMb)
+            assertEquals(0.70, restored?.psiSomeAvg10 ?: -1.0, 0.001)
+            assertEquals(3L, restored?.oomKills)
+            assertEquals(2, restored?.pressureLevel)
+        } finally {
+            ShizukuMemoryTelemetry.clearForTest()
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
     fun acceptsFreshVerifiedKernelTelemetryAndDerivesElevatedPressure() {
         ShizukuMemoryTelemetry.clearForTest()
         assertTrue(ShizukuMemoryTelemetry.accept(raw(capturedAt = 10_000, someAvg10 = 0.60), nowMs = 10_000))

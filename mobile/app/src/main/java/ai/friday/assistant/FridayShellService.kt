@@ -159,6 +159,49 @@ internal fun outputContainsExactToken(output: String, expected: String): Boolean
  * The Binder contract is intentionally capability-based. No arbitrary command,
  * script, path, or caller-controlled process execution crosses this boundary.
  */
+internal data class FridayUserServiceProcess(
+    val user: String,
+    val pid: Int,
+    val parentPid: Int,
+    val rssKb: Long,
+    val processName: String
+)
+
+/** Returns null when ps output has no usable header; an empty list is a valid empty inventory. */
+internal fun parseFridayUserServiceProcesses(
+    output: String,
+    expectedUser: String,
+    expectedProcessName: String
+): List<FridayUserServiceProcess>? {
+    val lines = output.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
+    val header = lines.firstOrNull()?.split(Regex("\\s+"))?.map(String::uppercase) ?: return null
+    val userIndex = header.indexOfFirst { it == "USER" || it == "UID" }
+    val pidIndex = header.indexOf("PID")
+    val parentIndex = header.indexOf("PPID")
+    val rssIndex = header.indexOf("RSS")
+    val nameIndex = header.indexOf("NAME")
+    val indexes = listOf(userIndex, pidIndex, parentIndex, rssIndex, nameIndex)
+    if (indexes.any { it < 0 }) return null
+    val maxIndex = indexes.maxOrNull() ?: return null
+    return lines.drop(1).mapNotNull { line ->
+        val fields = line.split(Regex("\\s+"))
+        if (fields.size <= maxIndex) return@mapNotNull null
+        val user = fields[userIndex]
+        val name = fields[nameIndex]
+        if (user != expectedUser || name != expectedProcessName) return@mapNotNull null
+        val pid = fields[pidIndex].toIntOrNull() ?: return@mapNotNull null
+        val parentPid = fields[parentIndex].toIntOrNull() ?: return@mapNotNull null
+        val rssKb = fields[rssIndex].filter(Char::isDigit).toLongOrNull() ?: return@mapNotNull null
+        FridayUserServiceProcess(user, pid, parentPid, rssKb, name)
+    }
+}
+
+internal fun staleFridayUserServiceCandidates(
+    processes: List<FridayUserServiceProcess>,
+    currentPid: Int
+): List<FridayUserServiceProcess> =
+    processes.filter { it.pid != currentPid && it.parentPid == 1 }
+
 class FridayShellService : IFridayShellService.Stub() {
     private data class ApkTransfer(val file: File, val output: RandomAccessFile, val expectedSize: Long, val expectedSha256: String, var written: Long = 0L)
     private val apkTransfers = ConcurrentHashMap<String, ApkTransfer>()
@@ -171,8 +214,25 @@ class FridayShellService : IFridayShellService.Stub() {
      * Shizuku.peekUserService() and compare the token without creating a new
      * service, proving whether the original daemon survived.
      */
-    override fun identity(): String =
-        "uid=${Process.myUid()};pid=${Process.myPid()};started_at=$daemonStartedAtEpochMs;instance=$daemonInstanceId"
+    override fun identity(): String {
+        val uid = Process.myUid()
+        val pid = Process.myPid()
+        val expectedUser = if (uid == 0) "root" else "shell"
+        val expectedName = BuildConfig.APPLICATION_ID + ":device-capability"
+        val primaryPs = runFixed("ps", "-A", "-o", "USER,PID,PPID,RSS,NAME")
+        val parsed = parseFridayUserServiceProcesses(primaryPs, expectedUser, expectedName)
+            ?: parseFridayUserServiceProcesses(runFixed("ps", "-A"), expectedUser, expectedName)
+        val stale = parsed?.let { staleFridayUserServiceCandidates(it, pid) }.orEmpty()
+        val scan = if (parsed == null) "unavailable" else "observed"
+        val helperCount = parsed?.size ?: -1
+        val staleRssMb = stale.sumOf { it.rssKb } / 1024L
+        val stalePids = stale.joinToString(",") { it.pid.toString() }
+        return "uid=$uid;pid=$pid;started_at=$daemonStartedAtEpochMs;instance=$daemonInstanceId" +
+            ";helper_scan=$scan;helper_process_count=$helperCount" +
+            ";helper_stale_candidate_count=${if (parsed == null) -1 else stale.size}" +
+            ";helper_stale_candidate_rss_mb=${if (parsed == null) -1 else staleRssMb}" +
+            ";helper_stale_candidate_pids=$stalePids"
+    }
 
     /**
      * Lightweight memory-pressure telemetry for model admission. Unlike the

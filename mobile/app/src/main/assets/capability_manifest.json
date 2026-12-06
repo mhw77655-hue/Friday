@@ -26,7 +26,10 @@
     "whole_device_installed_package_inventory": true,
     "whole_device_appops_audit": true,
     "owner_approved_package_repair": false,
-    "longitudinal_per_package_resource_history": false
+    "longitudinal_per_package_resource_history": false,
+    "shizuku_kernel_telemetry_cross_process": true,
+    "shizuku_helper_process_inventory": true,
+    "shizuku_helper_process_cleanup": false
   },
   "known_limitations": {
     "inference_path": "The Android production composition uses ProcessIsolatedModelBackend in the app process, Messenger IPC to InferenceService in :inference, and NanoAwareAarch64AsmBackend wrapping the packaged AArch64 llm.asm worker. The worker preflights imported GGUF architecture and tensor types, verifies the imported registry and SHA-256 under Friday's private vault, and applies NAE admission before loading and every turn. A compatible model must still be imported into Friday's private storage and fit the phone's live resource budget.",
@@ -42,6 +45,7 @@
     "self_study": "The packaged source index contains structural metadata (paths, packages, declarations and imports), not source text or proof of semantic source comprehension.",
     "task_ingress": "Remote task-proposal intake is retired and is not an available Android capability. Use the dedicated typed Live Control engineering operations only; they remain subject to on-device authorization.",
     "live_control": "The production remote-control path is the dedicated Android Live Control client over one device-authenticated outbound WebSocket. Read-only inspection snapshots are allowlisted and privacy-minimised. Typed engineering operations are independently checked against the on-device operation allowlist and the owner's separate engineering-control grant. Connection authentication alone does not prove snapshot freshness or runtime availability.",
-    "device_optimization": "Friday can take bounded whole-device CPU-process samples and inspect installed-package metadata and AppOps through Shizuku. It does not yet maintain longitudinal per-package resource histories or perform package disable, enable, restore, or uninstall operations. Diagnosis is read-only; no package changes are executed."
+    "device_optimization": "Friday can take bounded whole-device CPU-process samples and inspect installed-package metadata and AppOps through Shizuku. It now also reports Friday's own Shizuku helper-process instances. It does not yet maintain longitudinal per-package resource histories or perform package disable, enable, restore, uninstall, or stale-helper cleanup operations. Diagnosis is read-only; no package or process changes are executed without explicit approval.",
+    "shizuku_process_lifecycle": "The Shizuku UserService now runs non-daemon, has an explicit destroy/unbind path, and is released when the app backgrounds with Live Control disabled. Shizuku server issue #2603 documents that force-stop/server-restart cycles can still leave same-name shell processes reparented to PID 1. Friday reports exact helper-process stale candidates and their RSS, but does not terminate them without owner approval."
   }
 }

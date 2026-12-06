@@ -902,7 +902,7 @@ internal object FridayEngineeringCommandBridge {
             .recentFailures.value
         val boundedFailures = recentFailures.take(MAX_FAILURE_RESULTS)
         val turnTrace = FridayEngine.turnTraceStore
-        return diagnosticsStatusProjection(
+        val projection = diagnosticsStatusProjection(
             recentFailureCount = boundedFailures.size,
             recentFailuresTruncated = recentFailures.size > boundedFailures.size,
             phoneActionTraceEventCount = ai.friday.assistant.diagnostics.PhoneActionDiagnostics.eventCount(),
@@ -911,6 +911,25 @@ internal object FridayEngineeringCommandBridge {
                 context.applicationContext as android.app.Application
             ).length()
         )
+        val kernel = ai.friday.assistant.model.ShizukuMemoryTelemetry.current()
+        val identity = ai.friday.assistant.ScreenBridge.currentIdentity()
+        val identityFields = identity.orEmpty().split(';').mapNotNull { field ->
+            val separator = field.indexOf('=')
+            if (separator <= 0) null else field.substring(0, separator) to field.substring(separator + 1)
+        }.toMap()
+        return projection
+            .put("shizuku_telemetry_available", kernel != null)
+            .put("shizuku_telemetry_age_ms", kernel?.ageMs ?: JSONObject.NULL)
+            .put("shizuku_available_memory_mb", kernel?.availableMemoryMb ?: JSONObject.NULL)
+            .put("shizuku_pressure_level", kernel?.pressureLevel ?: JSONObject.NULL)
+            .put("shizuku_psi_some_avg10", kernel?.psiSomeAvg10 ?: JSONObject.NULL)
+            .put("shizuku_psi_full_avg10", kernel?.psiFullAvg10 ?: JSONObject.NULL)
+            .put("shizuku_recent_oom_kills", kernel?.recentOomKills ?: JSONObject.NULL)
+            .put("shizuku_helper_scan", identityFields["helper_scan"] ?: "unavailable")
+            .put("shizuku_helper_process_count", identityFields["helper_process_count"]?.toIntOrNull() ?: JSONObject.NULL)
+            .put("shizuku_helper_stale_candidate_count", identityFields["helper_stale_candidate_count"]?.toIntOrNull() ?: JSONObject.NULL)
+            .put("shizuku_helper_stale_candidate_rss_mb", identityFields["helper_stale_candidate_rss_mb"]?.toLongOrNull() ?: JSONObject.NULL)
+            .put("shizuku_helper_stale_candidate_pids", identityFields["helper_stale_candidate_pids"] ?: JSONObject.NULL)
     }
 
     internal fun diagnosticsStatusProjection(
