@@ -149,7 +149,7 @@ function oauthChallenge({ invalid = false } = {}) {
   const resourceHost = PUBLIC_HOST || "example.supabase.co";
   const parameters = [
     `resource_metadata="https://${resourceHost}/.well-known/oauth-protected-resource"`,
-    'scope="openid email"'
+    'scope="openid email offline_access"'
   ];
   if (invalid) {
     parameters.push('error="invalid_token"');
@@ -379,7 +379,7 @@ function createMcpServer() {
   mcp.registerTool("friday_live_status", {
     description: "Read whether the enrolled Friday phone is currently connected and whether its last allowlisted snapshot is fresh. This tool never operates the phone.",
     inputSchema: {},
-    _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email"] }] }
+    _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email", "offline_access"] }] }
   }, async () => {
     const deviceId = activeConnectedDeviceId() || Object.keys(state.devices).find(id => !state.devices[id].revoked) || Object.keys(state.devices)[0];
     const result = deviceId ? (state.devices[deviceId].revoked
@@ -393,7 +393,7 @@ function createMcpServer() {
   mcp.registerTool("friday_capabilities", {
     description: "Read Friday’s packaged source-level capability manifest reported by the enrolled Android app. This is a declaration of wired source paths, not proof of runtime availability, granted permissions, installed models or physical-device acceptance. No phone action is performed.",
     inputSchema: {},
-    _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email"] }] }
+    _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email", "offline_access"] }] }
   }, async () => {
     const deviceId = activeConnectedDeviceId();
     const connection = deviceId ? connectedDevices.get(deviceId) : null;
@@ -418,7 +418,7 @@ function createMcpServer() {
   mcp.registerTool("friday_engineering_capabilities", {
     description: "List the exact typed operation IDs supported by the Live Control v2 Android executor, along with the manifest hash and the authorization class enforced on-device. This is a source declaration, not proof that every operation is currently available on the phone.",
     inputSchema: {},
-    _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email"] }] }
+    _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email", "offline_access"] }] }
   }, async () => {
     const deviceId = activeConnectedDeviceId();
     const connection = deviceId ? connectedDevices.get(deviceId) : null;
@@ -444,7 +444,7 @@ function createMcpServer() {
       acceptance_criteria: z.array(z.string().min(1).max(500)).min(1).max(12),
       expires_in_minutes: z.number().int().min(5).max(1440).optional()
     },
-    _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email"] }] }
+    _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email", "offline_access"] }] }
   }, async ({ task_key, goal, instructions, acceptance_criteria, expires_in_minutes }) => {
     const deviceId = activeConnectedDeviceId();
     const connection = deviceId ? connectedDevices.get(deviceId) : null;
@@ -498,7 +498,7 @@ function createMcpServer() {
     inputSchema: {
       task_id: z.string().regex(/^chatgpt-[0-9a-f]{32}$/)
     },
-    _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email"] }] }
+    _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email", "offline_access"] }] }
   }, async ({ task_id }) => {
     const deviceId = activeConnectedDeviceId();
     if (!deviceId || !connectedDevices.has(deviceId)) {
@@ -523,7 +523,7 @@ function createMcpServer() {
       arguments: z.record(z.string(), z.unknown()).optional(),
       idempotency_key: z.string().min(8).max(128)
     },
-    _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email"] }] }
+    _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email", "offline_access"] }] }
   }, async ({ operation, arguments: commandArguments, idempotency_key }) => {
     const deviceId = activeConnectedDeviceId();
     const connection = deviceId ? connectedDevices.get(deviceId) : null;
@@ -567,7 +567,7 @@ function createMcpServer() {
   mcp.registerTool("friday_engineering_command_status", {
     description: "Retrieve the bounded result of a command previously submitted through Live Control v2.",
     inputSchema: { command_id: z.string().regex(/^cmd-[0-9a-f]{32}$/) },
-    _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email"] }] }
+    _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email", "offline_access"] }] }
   }, async ({ command_id }) => {
     const deviceId = activeConnectedDeviceId();
     if (!deviceId || !connectedDevices.has(deviceId)) {
@@ -588,7 +588,7 @@ function createMcpServer() {
   mcp.registerTool("friday_inspection_snapshot", {
     description: "Request a fresh, privacy-minimised, read-only snapshot from the currently enrolled Friday phone. Fails if the phone is offline, the session is revoked, or fresh evidence is unavailable.",
     inputSchema: {},
-    _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email"] }] }
+    _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email", "offline_access"] }] }
   }, async () => {
     const deviceId = activeConnectedDeviceId();
     if (!deviceId) return {
@@ -619,7 +619,7 @@ const httpServer = http.createServer(async (request, response) => {
       return sendJson(response, 200, {
         resource: "https://" + PUBLIC_HOST + "/mcp",
         authorization_servers: [SUPABASE_URL + "/auth/v1"],
-        scopes_supported: ["openid", "email"],
+        scopes_supported: ["openid", "email", "offline_access"],
         bearer_methods_supported: ["header"],
         resource_documentation: "https://" + PUBLIC_HOST + "/"
       });
