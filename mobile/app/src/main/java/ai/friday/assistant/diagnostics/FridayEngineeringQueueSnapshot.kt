@@ -14,11 +14,13 @@ internal object FridayEngineeringQueueSnapshot {
     fun capture(context: Context, nowEpochMs: Long = System.currentTimeMillis()): JSONObject {
         val root = File(context.applicationContext.filesDir, "friday-tunnel")
         val commands = File(root, "engineering-commands")
-        val pending = jsonFiles(File(commands, "pending"))
+        val pendingDirectory = File(commands, "pending")
+        val pending = pendingDirectory.listFiles().orEmpty().filter { it.name.endsWith(".json") }
+        val eligiblePending = pending.filter { isEligiblePendingFile(it, pendingDirectory) }
         val completed = jsonFiles(File(commands, "completed"))
         val quarantined = jsonFiles(File(commands, "quarantine"))
 
-        val expired = pending.count { file ->
+        val expired = eligiblePending.count { file ->
             runCatching {
                 val envelope = JSONObject(file.readText(Charsets.UTF_8))
                 val expiry = envelope.optLong("expires_at_epoch_ms", 0L)
@@ -39,6 +41,8 @@ internal object FridayEngineeringQueueSnapshot {
 
         return JSONObject()
             .put("pending_count", pending.size)
+            .put("eligible_pending_count", eligiblePending.size)
+            .put("unusable_pending_count", (pending.size - eligiblePending.size).coerceAtLeast(0))
             .put("completed_count", completed.size)
             .put("quarantined_count", quarantined.size)
             .put("expired_pending_count", expired)
@@ -53,6 +57,16 @@ internal object FridayEngineeringQueueSnapshot {
                 .put("raw_errors_included", false)
                 .put("file_contents_included", false))
     }
+
+    private fun isEligiblePendingFile(file: File, directory: File): Boolean = runCatching {
+        val canonical = file.canonicalFile
+        file.name.matches(Regex("^cmd-[0-9a-f]{32}\\.json$")) &&
+            file.absoluteFile == canonical &&
+            canonical.parentFile == directory.canonicalFile &&
+            file.isFile &&
+            !Files.isSymbolicLink(file.toPath()) &&
+            file.length() in 1..(12 * 1024)
+    }.getOrDefault(false)
 
     private fun jsonFiles(directory: File): List<File> =
         directory.listFiles().orEmpty().filter { file ->
