@@ -1,7 +1,18 @@
 # Retired: Android-hosted OpenAI Secure MCP Tunnel
 
-Status: retired. The embedded OpenAI tunnel-client is no longer started by the Android app and its credentials, workspace association, task bridge and snapshot store were removed from the app.
+Status: retired and removed from the active Android application build.
 
-The only active remote transport is Friday Live Control: one outbound WebSocket from the phone to `/device` on the Live Control v2 service, authenticated with the phone's enrolled Android Keystore key. See [Live Control bridge v2](FRIDAY_LIVE_CONTROL_BRIDGE_V2.md).
+Friday's sole remote engineering transport is the dedicated Live Control Android client. The phone initiates one authenticated outbound WebSocket to the `/device` endpoint of the Live Control v2 service. The device proves possession of its existing Android Keystore identity; owner connection consent and the separate engineering-control grant are enforced locally.
 
-Remaining cleanup (needs repository workflow permission): remove `mobile/tunnel-bridge`, its Go/JNI steps in `build.yml`, `release.yml` and `friday-android-tunnel-bridge.yml`, then decommission the old Railway `friday-openai-tunnel` service after Live Control is verified end to end.
+The embedded OpenAI tunnel client, its Go/JNI bridge, Android credential/association/task/snapshot components, and the dedicated feasibility workflow have been removed from the replacement branch. The Android build and release workflows no longer build or package that bridge.
+
+## Remaining acceptance gates
+
+- Merge the complete replacement after its exact-head CI checks pass.
+- Produce a production-signed APK with the existing pinned signing certificate and source-freshness checks.
+- Install the update through Friday's existing update channel.
+- Verify the enrolled physical handset reports `connected=true`.
+- Retrieve its current capability manifest and successfully execute a read-only `runtime.status` command through this ChatGPT connection.
+- Only after those checks pass, decommission the unused Railway `friday-openai-tunnel` service.
+
+A successful debug build, JVM suite, or emulator test is not physical-device acceptance. Until the handset returns a real command result, this replacement must be described as implemented and CI-verified, not operationally connected.
