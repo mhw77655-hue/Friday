@@ -164,7 +164,8 @@ class NanoSymbioticPolicy {
         val mode = when {
             host.lowMemory || host.systemMemoryPressureLevel == 2 || host.recentOomKills > 0L ||
                 host.thermalLevel >= 2 || host.availableMemoryMb < 650L -> SymbioticMode.CRITICAL
-            (!host.isCharging && host.batteryPercent in 0..19) ||
+            host.systemMemoryPressureLevel == 1 ||
+                (!host.isCharging && host.batteryPercent in 0..19) ||
                 host.cpuLoadPercent >= 75.0 -> SymbioticMode.ECO
             host.isCharging && host.batteryPercent >= 60 &&
                 host.availableMemoryMb >= 3000L && host.thermalLevel == 0 ->
