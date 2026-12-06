@@ -144,7 +144,22 @@ internal object FridayEngineeringCommandBridge {
                 // committed. Never replay an uncertain command: recover from the
                 // ledger and surface uncertainty instead of duplicating the action.
                 val priorState = runCatching { readEngineeringCommandState(context, commandId) }
-                    .getOrElse { return@forEach } // Corrupt/unavailable ledger: fail closed and retain the request.
+                    .getOrElse {
+                        // A corrupt/unavailable ledger must never cause a possibly executed command
+                        // to be replayed. But retaining an expired envelope forever can permanently
+                        // fill the bounded inbox. Once its signed TTL has elapsed, quarantine it as
+                        // an unknown outcome, publish a terminal failure record, and remove only the
+                        // pending envelope. This frees capacity without retrying or discarding a
+                        // potentially completed side effect silently.
+                        if (isExpiredEnvelope(envelope, System.currentTimeMillis())) {
+                            writeResponse(
+                                completed, commandId, identity,
+                                "failed", "command_outcome_unknown_after_interruption", null
+                            )
+                            requestFile.delete()
+                        }
+                        return@forEach
+                    }
                 if (priorState != null) {
                     val startedEvent = priorState.getJSONObject("started")
                     val finishedEvent = priorState.optJSONObject("finished")
@@ -217,6 +232,12 @@ internal object FridayEngineeringCommandBridge {
      * Keep this allowlist deliberately narrow: no memory contents, UI actions,
      * model changes, task creation, inventory refresh or Builder kick.
      */
+    internal fun isExpiredEnvelope(envelope: JSONObject?, nowEpochMs: Long): Boolean {
+        if (nowEpochMs <= 0L || envelope == null) return false
+        val expiresAt = envelope.optLong("expires_at_epoch_ms", 0L)
+        return expiresAt > 0L && expiresAt <= nowEpochMs
+    }
+
     internal fun requiresStandingEngineeringAuthorization(operation: String): Boolean =
         operation !in READ_ONLY_OPERATION_ALLOWLIST
 
