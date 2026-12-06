@@ -175,8 +175,9 @@ export function validateInspectionSnapshot(input, now = Date.now()) {
   if (isV5) {
     const queue = input.engineering_command_queue;
     const queueKeys = [
-      "pending_count", "completed_count", "quarantined_count", "expired_pending_count",
-      "oldest_pending_age_ms", "ledger_integrity", "ledger_event_count", "queue_capacity", "privacy"
+      "pending_count", "eligible_pending_count", "unusable_pending_count", "completed_count",
+      "quarantined_count", "expired_pending_count", "oldest_pending_age_ms",
+      "ledger_integrity", "ledger_event_count", "queue_capacity", "privacy"
     ].sort();
     const queuePrivacyKeys = [
       "command_ids_included", "command_arguments_included", "command_results_included",
@@ -186,14 +187,15 @@ export function validateInspectionSnapshot(input, now = Date.now()) {
         JSON.stringify(Object.keys(queue).sort()) !== JSON.stringify(queueKeys)) {
       throw new TypeError("Inspection engineering queue shape is invalid.");
     }
-    for (const field of ["pending_count", "completed_count", "quarantined_count", "expired_pending_count", "queue_capacity"]) {
+    for (const field of ["pending_count", "eligible_pending_count", "unusable_pending_count", "completed_count", "quarantined_count", "expired_pending_count", "queue_capacity"]) {
       if (!Number.isSafeInteger(queue[field]) || queue[field] < 0) {
         throw new TypeError("Inspection engineering queue count is invalid.");
       }
     }
     if (queue.queue_capacity !== 32 ||
-        queue.pending_count > queue.queue_capacity ||
-        queue.expired_pending_count > queue.pending_count ||
+        queue.pending_count > 4096 ||
+        queue.eligible_pending_count + queue.unusable_pending_count !== queue.pending_count ||
+        queue.expired_pending_count > queue.eligible_pending_count ||
         !(queue.oldest_pending_age_ms === null ||
           (Number.isSafeInteger(queue.oldest_pending_age_ms) && queue.oldest_pending_age_ms >= 0)) ||
         !["VERIFIED", "VERIFIED_EMPTY", "UNAVAILABLE"].includes(queue.ledger_integrity) ||
