@@ -141,7 +141,7 @@ class NanoSymbioticPolicyTest {
     }
 
     @Test
-    fun `Qwen3.5 2B is admitted in ECO mode when reduced context fits`() {
+    fun `Qwen three point five 2B is admitted in ECO mode when reduced context fits`() {
         val host = HostResourceState(
             availableMemoryMb = 2268,
             cpuLoadPercent = 80.0,
