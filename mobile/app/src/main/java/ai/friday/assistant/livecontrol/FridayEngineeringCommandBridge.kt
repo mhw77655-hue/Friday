@@ -13,6 +13,8 @@ import ai.friday.assistant.FridayEngine
 import ai.friday.assistant.memory.MemoryNode
 import ai.friday.assistant.env.ModelProviderType
 import ai.friday.assistant.model.ModelTier
+import ai.friday.assistant.model.FinishReason
+import ai.friday.assistant.model.storage.UniversalGgufImporter
 import androidx.work.WorkManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
@@ -289,6 +291,7 @@ internal object FridayEngineeringCommandBridge {
     private val READ_ONLY_OPERATION_ALLOWLIST = setOf(
         "tasks.list",
         "models.status",
+        "models.imported_inventory",
         "runtime.status",
         "diagnostics.status",
         "diagnostics.failures",
@@ -343,8 +346,11 @@ internal object FridayEngineeringCommandBridge {
             "memory.add_fact" -> addMemoryFact(args, commandId)
             "tasks.list" -> listTasks(args)
             "models.status" -> modelsStatus(args)
+            "models.imported_inventory" -> importedModelsInventory(context, args)
             "models.set_active_provider" -> setActiveProvider(args)
             "models.load_model" -> loadModel(args)
+            "models.load_imported" -> loadImportedModel(context, args)
+            "models.self_test" -> selfTestLocalModel(args)
             "models.unload_model" -> unloadModel(args)
             "models.refresh_health" -> refreshModelHealth(args)
             "runtime.status" -> runtimeStatus(args)
@@ -534,6 +540,37 @@ internal object FridayEngineeringCommandBridge {
             })
             .put("tasks_truncated", tasks.length() > 20)
     }
+    private fun importedModelsInventory(context: Context, args: JSONObject): JSONObject {
+        requireOnlyKeys(args, emptySet())
+        val records = UniversalGgufImporter(context).installed()
+        val root = File(context.filesDir, "models/imported").canonicalFile
+        val manager = FridayEngine.modelManager
+        return JSONObject()
+            .put("count", records.size)
+            .put("truncated", records.size > MAX_IMPORTED_MODEL_RESULTS)
+            .put("reasoning_tier_loaded", manager?.isTierLoaded(ModelTier.ON_DEMAND_REASONING) == true)
+            .put("reasoning_tier_available", manager?.isTierAvailable(ModelTier.ON_DEMAND_REASONING) == true)
+            .put("models", JSONArray().apply {
+                records.take(MAX_IMPORTED_MODEL_RESULTS).forEach { record ->
+                    val file = runCatching { File(root, record.fileName).canonicalFile }.getOrNull()
+                    val filePresent = file != null &&
+                        file.parentFile?.canonicalFile == root &&
+                        file.isFile && file.canRead()
+                    put(JSONObject()
+                        .put("id", record.id)
+                        .put("display_name", record.displayName.take(160))
+                        .put("architecture", record.architecture.take(80))
+                        .put("bytes", record.bytes)
+                        .put("tensor_count", record.tensorCount)
+                        .put("sha256_prefix", record.sha256.take(12))
+                        .put("file_present", filePresent)
+                        .put("size_matches", filePresent && file?.length() == record.bytes)
+                        .put("quantization_types", JSONArray(record.quantizationTypes))
+                    )
+                }
+            })
+    }
+
     private fun modelsStatus(args: JSONObject): JSONObject {
         requireOnlyKeys(args, emptySet())
         val manager = checkNotNull(FridayEngine.modelManager) { "model_manager_unavailable" }
@@ -598,6 +635,58 @@ internal object FridayEngineeringCommandBridge {
         manager.setActiveProvider(type).getOrThrow()
         return JSONObject().put("active_provider", manager.activeProvider.value.providerType.name)
             .put("changed", true)
+    }
+
+    private suspend fun loadImportedModel(context: Context, args: JSONObject): JSONObject {
+        requireOnlyKeys(args, setOf("imported_id"))
+        val importedId = requiredBoundedString(args, "imported_id", 36)
+        require(runCatching { UUID.fromString(importedId) }.isSuccess) {
+            "imported_model_id_invalid"
+        }
+        val record = UniversalGgufImporter(context).installed().firstOrNull { it.id == importedId }
+            ?: throw IllegalArgumentException("imported_model_not_registered")
+        require(record.fileName == "$importedId.gguf") { "imported_model_record_invalid" }
+        val root = File(context.filesDir, "models/imported").canonicalFile
+        val file = File(root, record.fileName).canonicalFile
+        require(file.parentFile?.canonicalFile == root && file.isFile && file.canRead() &&
+            file.length() == record.bytes
+        ) { "imported_model_file_unavailable" }
+        val manager = checkNotNull(FridayEngine.modelManager) { "model_manager_unavailable" }
+        val handle = manager.loadImportedModel(importedId, file.absolutePath)
+        val loaded = manager.isHandleAvailable(handle)
+        val unavailableReason = manager.unavailableReason(handle)
+        return JSONObject()
+            .put("imported_id", importedId)
+            .put("display_name", record.displayName.take(160))
+            .put("architecture", record.architecture.take(80))
+            .put("bytes", record.bytes)
+            .put("loaded", loaded)
+            .put("reasoning_tier_loaded", manager.isTierLoaded(ModelTier.ON_DEMAND_REASONING))
+            .put("reasoning_tier_available", manager.isTierAvailable(ModelTier.ON_DEMAND_REASONING))
+            .put("unavailable_reason", unavailableReason?.take(240) ?: JSONObject.NULL)
+    }
+
+    private suspend fun selfTestLocalModel(args: JSONObject): JSONObject {
+        requireOnlyKeys(args, emptySet())
+        val manager = checkNotNull(FridayEngine.modelManager) { "model_manager_unavailable" }
+        require(manager.isTierAvailable(ModelTier.ON_DEMAND_REASONING)) {
+            "reasoning_model_not_available"
+        }
+        val startedAt = System.currentTimeMillis()
+        val result = manager.generateOnTier(
+            ModelTier.ON_DEMAND_REASONING,
+            "Reply with exactly READY."
+        )
+        val elapsedMs = (System.currentTimeMillis() - startedAt).coerceAtLeast(0L)
+        val completed = result.finishReason != FinishReason.ERROR && result.content.isNotBlank()
+        return JSONObject()
+            .put("completed", completed)
+            .put("model", result.model?.take(120) ?: JSONObject.NULL)
+            .put("latency_ms", elapsedMs)
+            .put("finish_reason", result.finishReason.name)
+            .put("output_matches_ready", result.content.trim().equals("READY", ignoreCase = true))
+            .put("output_characters", result.content.length.coerceAtMost(4096))
+            .put("error_code", if (completed) JSONObject.NULL else "local_inference_failed")
     }
 
     private suspend fun loadModel(args: JSONObject): JSONObject {
@@ -1067,7 +1156,8 @@ internal object FridayEngineeringCommandBridge {
     private const val STORAGE_DIRECTORY = "friday-live-control"
     private const val SCHEMA = "friday-engineering-command-v2"
     private const val RESPONSE_SCHEMA = "friday-engineering-command-result-v1"
-    private const val CAPABILITY_MANIFEST_HASH = "c3932dd281c52cf1fd39d18dfb5f54fc486adada830c56f3a4d8ecbb310504f5"
+    private const val CAPABILITY_MANIFEST_HASH = "c746a257c75c557fa616d03a043092a9345a47952eb7a9185f6b43ec5957c95c"
+    private const val LEGACY_CAPABILITY_MANIFEST_HASH = "c3932dd281c52cf1fd39d18dfb5f54fc486adada830c56f3a4d8ecbb310504f5"
     private const val MAX_COMMANDS_PER_CYCLE = 8
     private const val MAX_REQUEST_BYTES = 12 * 1024L
     private const val MAX_RESPONSE_BYTES = 64 * 1024
@@ -1077,16 +1167,20 @@ internal object FridayEngineeringCommandBridge {
     private const val MAX_RUNTIME_RESULTS = 20
     private const val MAX_FAILURE_RESULTS = 50
     private const val MAX_INVENTORY_RESPONSE_BYTES = 48L * 1024L
+    private const val MAX_IMPORTED_MODEL_RESULTS = 16
     private const val MAX_SYSTEM_NODES = 50
     private const val MAX_SYSTEM_EDGES = 150
     private const val MAX_COMMAND_TTL_MS = 2 * 60 * 1000L
     private const val MAX_CLOCK_SKEW_MS = 30_000L
     internal fun isCurrentManifestHash(value: String): Boolean =
         value.matches(Regex("^[0-9a-f]{64}$")) &&
-            java.security.MessageDigest.isEqual(
+            (java.security.MessageDigest.isEqual(
                 value.toByteArray(Charsets.US_ASCII),
                 CAPABILITY_MANIFEST_HASH.toByteArray(Charsets.US_ASCII)
-            )
+            ) || java.security.MessageDigest.isEqual(
+                value.toByteArray(Charsets.US_ASCII),
+                LEGACY_CAPABILITY_MANIFEST_HASH.toByteArray(Charsets.US_ASCII)
+            ))
 
     private val EXPECTED_REQUEST_KEYS = setOf(
         "schema", "command_id", "operation", "arguments", "manifest_hash", "source_revision",
