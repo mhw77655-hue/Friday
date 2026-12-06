@@ -27,6 +27,16 @@ const MAX_BODY_BYTES = 32 * 1024;
 const DEVICE_AUTH_WINDOW_MS = 60_000;
 const SNAPSHOT_TIMEOUT_MS = 10_000;
 const TASK_PROPOSAL_TIMEOUT_MS = 15_000;
+const ENGINEERING_COMMAND_TIMEOUT_MS = 15_000;
+const ENGINEERING_STATUS_TIMEOUT_MS = 8_000;
+const ENGINEERING_MANIFEST_HASH = "c3932dd281c52cf1fd39d18dfb5f54fc486adada830c56f3a4d8ecbb310504f5";
+const ENGINEERING_OPERATIONS = new Set([
+  "memory.query", "memory.history", "memory.add_fact", "tasks.list", "models.status",
+  "models.set_active_provider", "models.load_model", "models.unload_model", "models.refresh_health",
+  "runtime.status", "diagnostics.status", "diagnostics.process_exits", "diagnostics.failures",
+  "events.observe", "ui.snapshot", "ui.act", "system.graph", "runtime.refresh_inventory",
+  "objectives.status", "builder.status", "builder.kick"
+]);
 
 if (process.env.NODE_ENV === "production") {
   if (!PUBLIC_HOST || !SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
@@ -43,6 +53,8 @@ const connectedDevices = new Map();
 const pendingSnapshots = new Map();
 const pendingTaskProposals = new Map();
 const pendingTaskStatuses = new Map();
+const pendingEngineeringCommands = new Map();
+const pendingEngineeringStatuses = new Map();
 const rateBuckets = new Map();
 
 function rateLimited(request, label, maximum, windowMs) {
@@ -74,6 +86,21 @@ function rejectPendingTaskProposals(deviceId, reason) {
   for (const [requestId, pending] of pendingTaskProposals) {
     if (pending.deviceId === deviceId) {
       pendingTaskProposals.delete(requestId);
+      pending.reject(new Error(reason));
+    }
+  }
+}
+
+function rejectPendingEngineeringCommands(deviceId, reason) {
+  for (const [requestId, pending] of pendingEngineeringCommands) {
+    if (pending.deviceId === deviceId) {
+      pendingEngineeringCommands.delete(requestId);
+      pending.reject(new Error(reason));
+    }
+  }
+  for (const [requestId, pending] of pendingEngineeringStatuses) {
+    if (pending.deviceId === deviceId) {
+      pendingEngineeringStatuses.delete(requestId);
       pending.reject(new Error(reason));
     }
   }
@@ -283,6 +310,118 @@ function requestTaskStatus(deviceId, taskId) {
   });
 }
 
+
+function requestEngineeringCommand(deviceId, command) {
+  const connection = connectedDevices.get(deviceId);
+  if (!connection || connection.socket.readyState !== 1) {
+    throw new Error("Friday device is offline or live control is not enabled.");
+  }
+  if ([...pendingEngineeringCommands.values()].some(item => item.deviceId === deviceId)) {
+    throw new Error("Friday already has an engineering command in flight; query its status before submitting another.");
+  }
+  const requestId = randomUUID();
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      pendingEngineeringCommands.delete(requestId);
+      resolve({ status: "PENDING", command_id: command.command_id, identity_sha256: command.identity_sha256 });
+    }, ENGINEERING_COMMAND_TIMEOUT_MS);
+    pendingEngineeringCommands.set(requestId, {
+      deviceId,
+      commandId: command.command_id,
+      identitySha256: command.identity_sha256,
+      resolve: result => { clearTimeout(timer); resolve(result); },
+      reject: error => { clearTimeout(timer); reject(error); }
+    });
+    connection.socket.send(JSON.stringify({ type: "engineering_command", requestId, command }));
+  });
+}
+
+function requestEngineeringCommandStatus(deviceId, commandId) {
+  const connection = connectedDevices.get(deviceId);
+  if (!connection || connection.socket.readyState !== 1) {
+    throw new Error("Friday device is offline; engineering command status is unavailable.");
+  }
+  const requestId = randomUUID();
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      pendingEngineeringStatuses.delete(requestId);
+      reject(new Error("Friday did not return engineering command status before timeout."));
+    }, ENGINEERING_STATUS_TIMEOUT_MS);
+    pendingEngineeringStatuses.set(requestId, {
+      deviceId,
+      commandId,
+      resolve: result => { clearTimeout(timer); resolve(result); },
+      reject: error => { clearTimeout(timer); reject(error); }
+    });
+    connection.socket.send(JSON.stringify({
+      type: "engineering_command_status_request", requestId, command_id: commandId
+    }));
+  });
+}
+
+function canonicalJson(value) {
+  if (value === null) return "null";
+  if (typeof value === "string" || typeof value === "boolean" || typeof value === "number") {
+    if (typeof value === "number" && !Number.isFinite(value)) throw new Error("engineering_argument_number_invalid");
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) return "[" + value.map(canonicalJson).join(",") + "]";
+  if (typeof value === "object") {
+    const keys = Object.keys(value).sort();
+    if (keys.some(key => /[^\x00-\x7F]/.test(key))) throw new Error("engineering_argument_key_invalid");
+    return "{" + keys.map(key => JSON.stringify(key) + ":" + canonicalJson(value[key])).join(",") + "}";
+  }
+  throw new Error("engineering_argument_type_invalid");
+}
+
+function buildEngineeringCommand(operation, argumentsValue, idempotencyKey, sourceRevision) {
+  if (!ENGINEERING_OPERATIONS.has(operation)) throw new Error("engineering_operation_not_allowlisted");
+  if (typeof idempotencyKey !== "string" || !/^[A-Za-z0-9._:-]{8,128}$/.test(idempotencyKey)) {
+    throw new Error("engineering_command_idempotency_invalid");
+  }
+  if (!/^[0-9a-f]{40}$/.test(String(sourceRevision || ""))) {
+    throw new Error("friday_source_revision_unavailable");
+  }
+  const args = argumentsValue && typeof argumentsValue === "object" && !Array.isArray(argumentsValue)
+    ? argumentsValue : {};
+  if (Buffer.byteLength(canonicalJson(args), "utf8") > 8 * 1024) throw new Error("engineering_command_arguments_too_large");
+  const identityPayload = "{\\"operation\\":" + JSON.stringify(operation) +
+    ",\\"arguments\\":" + canonicalJson(args) +
+    ",\\"manifest_hash\\":" + JSON.stringify(ENGINEERING_MANIFEST_HASH) +
+    ",\\"source_revision\\":" + JSON.stringify(sourceRevision.toLowerCase()) +
+    ",\\"idempotency_key\\":" + JSON.stringify(idempotencyKey) + "}";
+  const identitySha256 = createHash("sha256").update(identityPayload).digest("hex");
+  const commandId = "cmd-" + createHash("sha256").update(idempotencyKey).digest("hex").slice(0, 32);
+  const createdAt = Date.now();
+  return {
+    schema: "friday-engineering-command-v2",
+    command_id: commandId,
+    operation,
+    arguments: args,
+    manifest_hash: ENGINEERING_MANIFEST_HASH,
+    source_revision: sourceRevision.toLowerCase(),
+    idempotency_key: idempotencyKey,
+    identity_sha256: identitySha256,
+    created_at_epoch_ms: createdAt,
+    expires_at_epoch_ms: createdAt + 120_000
+  };
+}
+
+function validateEngineeringCommandResult(result, pending) {
+  if (!result || typeof result !== "object" || Array.isArray(result) ||
+      result.schema !== "friday-engineering-command-result-v1" ||
+      result.command_id !== pending.commandId ||
+      result.identity_sha256 !== pending.identitySha256 ||
+      !["completed", "failed", "rejected"].includes(result.status) ||
+      !Number.isSafeInteger(result.completed_at_epoch_ms) ||
+      (result.failure_code !== undefined && !/^[a-z][a-z0-9_]{1,63}$/.test(result.failure_code)) ||
+      (result.result !== undefined && (!result.result || typeof result.result !== "object" || Array.isArray(result.result))) ||
+      Buffer.byteLength(JSON.stringify(result), "utf8") > 64 * 1024) {
+    throw new Error("Friday returned invalid engineering command evidence.");
+  }
+  return result;
+}
+
 function createMcpServer() {
   const mcp = new McpServer({ name: "friday-live-control-v2", version: "2.0.0" });
 
@@ -401,6 +540,68 @@ function createMcpServer() {
       return { content: [{ type: "text", text: JSON.stringify(result) }] };
     } catch (error) {
       return { isError: true, content: [{ type: "text", text: error instanceof Error ? error.message : "Task status unavailable." }] };
+    }
+  });
+
+
+  mcp.registerTool("friday_engineering_command", {
+    description: "Execute one allowlisted, typed operation against Friday over the new live-control channel. Use stable idempotency keys. The Android executor independently enforces its allowlist and standing engineering-control grant. Read-only operations can run with the existing owner-enabled connection; model changes, memory access/writes, UI actions, inventory refresh and Builder kick require the pre-existing Allow ChatGPT engineering control grant. Never attempt shell commands, arbitrary files or generic Android control.",
+    inputSchema: {
+      operation: z.enum([...ENGINEERING_OPERATIONS]),
+      arguments: z.record(z.string(), z.unknown()).optional(),
+      idempotency_key: z.string().min(8).max(128)
+    },
+    _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email"] }] }
+  }, async ({ operation, arguments: commandArguments, idempotency_key }) => {
+    const deviceId = Object.keys(state.devices).find(id => !state.devices[id].revoked);
+    const connection = deviceId ? connectedDevices.get(deviceId) : null;
+    if (!deviceId || !connection || connection.socket.readyState !== 1) {
+      return { isError: true, content: [{ type: "text", text: "Friday is not connected to Live Control v2. No command was sent." }] };
+    }
+    const sourceRevision = connection.capabilityManifestSourceRevision;
+    if (!sourceRevision) {
+      return { isError: true, content: [{ type: "text", text: "Friday has not supplied a source revision in this live session. No command was sent." }] };
+    }
+    let command;
+    try {
+      command = buildEngineeringCommand(operation, commandArguments ?? {}, idempotency_key, sourceRevision);
+    } catch (error) {
+      return { isError: true, content: [{ type: "text", text: error instanceof Error ? error.message : "Engineering command was invalid." }] };
+    }
+    try {
+      const result = await requestEngineeringCommand(deviceId, command);
+      if (result.status === "PENDING") {
+        return { content: [{ type: "text", text: JSON.stringify({
+          command_id: command.command_id, status: "PENDING",
+          message: "Friday has not returned the execution result yet. Query friday_engineering_command_status."
+        }) }] };
+      }
+      if (result.status === "rejected" || result.status === "failed") {
+        return { isError: true, content: [{ type: "text", text: JSON.stringify(result) }] };
+      }
+      return { content: [{ type: "text", text: JSON.stringify(result) }] };
+    } catch (error) {
+      return { isError: true, content: [{ type: "text", text: error instanceof Error ? error.message : "Engineering command transport failed." }] };
+    }
+  });
+
+  mcp.registerTool("friday_engineering_command_status", {
+    description: "Retrieve the bounded result of a command previously submitted through Live Control v2.",
+    inputSchema: { command_id: z.string().regex(/^cmd-[0-9a-f]{32}$/) },
+    _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email"] }] }
+  }, async ({ command_id }) => {
+    const deviceId = Object.keys(state.devices).find(id => !state.devices[id].revoked);
+    if (!deviceId || !connectedDevices.has(deviceId)) {
+      return { isError: true, content: [{ type: "text", text: "Friday is not connected. Command status is unavailable." }] };
+    }
+    try {
+      const result = await requestEngineeringCommandStatus(deviceId, command_id);
+      if (!result.found) return { content: [{ type: "text", text: JSON.stringify({
+        command_id, status: result.status || "PENDING"
+      }) }] };
+      return { content: [{ type: "text", text: JSON.stringify(result.result) }] };
+    } catch (error) {
+      return { isError: true, content: [{ type: "text", text: error instanceof Error ? error.message : "Engineering command status unavailable." }] };
     }
   });
 
