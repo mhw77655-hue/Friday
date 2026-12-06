@@ -305,12 +305,30 @@ class FridayLiveControlClient(
     private fun handleSnapshot(ws: WebSocket, message: JSONObject) {
         val requestId = message.optString("requestId")
         scope.launch {
-            if (!REQUEST_ID.matches(requestId) || !host.isAuthorized()) return@launch
-            runCatching { host.snapshot() }.onSuccess {
+            if (!REQUEST_ID.matches(requestId)) return@launch
+            if (!host.isAuthorized()) {
                 ws.send(
-                    JSONObject().put("type", "snapshot").put("requestId", requestId).put("snapshot", it).toString()
+                    JSONObject().put("type", "snapshot_error").put("requestId", requestId)
+                        .put("error_code", "live_control_not_authorized").toString()
                 )
+                return@launch
             }
+            val snapshot = try {
+                host.snapshot()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Throwable) {
+                val errorCode = failure.message.orEmpty().takeIf(ERROR_CODE::matches)
+                    ?: "snapshot_capture_failed"
+                ws.send(
+                    JSONObject().put("type", "snapshot_error").put("requestId", requestId)
+                        .put("error_code", errorCode).toString()
+                )
+                return@launch
+            }
+            ws.send(
+                JSONObject().put("type", "snapshot").put("requestId", requestId).put("snapshot", snapshot).toString()
+            )
         }
     }
 
