@@ -897,7 +897,7 @@ internal object FridayEngineeringCommandBridge {
     }
 
     private fun readEngineeringCommandState(context: Context, commandId: String): JSONObject? {
-        val root = File(context.filesDir, "friday-tunnel")
+        val root = engineeringStorageRoot(context)
         ensureDirectory(root)
         return FridayEngineeringEventLedger(File(root, "engineering-ledger.jsonl"))
             .commandState(commandId)
@@ -913,7 +913,7 @@ internal object FridayEngineeringCommandBridge {
         sourceRevision: String,
         manifestHash: String
     ) {
-        val root = File(context.filesDir, "friday-tunnel")
+        val root = engineeringStorageRoot(context)
         ensureDirectory(root)
         FridayEngineeringEventLedger(File(root, "engineering-ledger.jsonl")).append(
             eventType = eventType,
