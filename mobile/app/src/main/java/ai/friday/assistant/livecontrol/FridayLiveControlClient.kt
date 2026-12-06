@@ -240,15 +240,7 @@ class FridayLiveControlClient(
             "engineering_command" -> if (session.authenticated) handleCommand(ws, message)
             "engineering_command_status_request" -> if (session.authenticated) handleCommandStatus(ws, message)
             "snapshot_request" -> if (session.authenticated) handleSnapshot(ws, message)
-            // The Task Inbox proposal path is retired; answer explicitly so the server does not wait.
-            "task_proposal" -> if (session.authenticated) ws.send(
-                JSONObject().put("type", "task_proposal_result").put("requestId", message.optString("requestId"))
-                    .put("accepted", false).put("error_code", "task_intake_retired").toString()
-            )
-            "task_status_request" -> if (session.authenticated) ws.send(
-                JSONObject().put("type", "task_status_result").put("requestId", message.optString("requestId"))
-                    .put("task_id", message.optString("task_id")).put("found", false).toString()
-            )
+
         }
     }
 
