@@ -66,7 +66,7 @@ internal object FridayEngineeringCommandBridge {
 
         readRemoteCommandResult(app, commandId)?.let { return it }
         // Drain/expire the existing bounded inbox before admitting another
-        // command. This is the recovery path for the legacy queue-full state.
+        // command. This drains unusable entries before admitting a new Live Control command.
         // The executor rejects expired envelopes and revalidates every live one.
         processPending(app, pending, completed)
         val destination = File(pending, "$commandId.json")
