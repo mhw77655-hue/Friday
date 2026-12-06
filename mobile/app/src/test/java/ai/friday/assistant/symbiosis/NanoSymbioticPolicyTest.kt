@@ -42,7 +42,7 @@ class NanoSymbioticPolicyTest {
         assertFalse(plan.allowBackgroundConsolidation)
         val admission = policy.admitModel(host, 700L * 1024L * 1024L, 2048)
         assertFalse(admission.allowed)
-        assertTrue(admission.reason.contains("system-wide low-memory"))
+        assertTrue(admission.reason.contains("severe system-wide memory pressure"))
     }
 
     @Test
@@ -168,10 +168,74 @@ class NanoSymbioticPolicyTest {
                 batteryPercent = 80, isCharging = true, availableStorageMb = 4096),
             1_000L * 1024L * 1024L, 2048
         )
-        assertFalse(cpuHot.allowed)
-        assertTrue(cpuHot.reason.contains("CPU"))
+        assertTrue(cpuHot.allowed)
+        assertEquals(SymbioticMode.ECO, cpuHot.plan.mode)
+        assertEquals(1024, cpuHot.contextTokens)
+        assertTrue(cpuHot.reason.contains("high device CPU load"))
         assertFalse(thermalHot.allowed)
         assertTrue(thermalHot.reason.contains("Thermal"))
+    }
+
+
+    @Test
+    fun `elevated Shizuku PSI selects ECO instead of blocking work`() {
+        val host = HostResourceState(
+            availableMemoryMb = 4096,
+            cpuLoadPercent = 25.0,
+            thermalLevel = 0,
+            batteryPercent = 80,
+            isCharging = true,
+            availableStorageMb = 8192,
+            systemMemoryPressureLevel = 1
+        )
+        val admission = policy.admitModel(host, 700L * 1024L * 1024L, 2048)
+        assertTrue(admission.allowed)
+        assertEquals(SymbioticMode.ECO, admission.plan.mode)
+        assertEquals(1024, admission.contextTokens)
+        assertEquals(1, admission.plan.maxConcurrentExpensiveTasks)
+    }
+
+    @Test
+    fun `repeated Android resource exits select ECO without blocking useful work`() {
+        val host = HostResourceState(
+            availableMemoryMb = 4096,
+            cpuLoadPercent = 25.0,
+            thermalLevel = 0,
+            batteryPercent = 80,
+            isCharging = true,
+            availableStorageMb = 8192,
+            recentResourceExitCount = 4L
+        )
+        val plan = policy.plan(host)
+        assertEquals(SymbioticMode.ECO, plan.mode)
+        assertEquals(1024, plan.contextTokenBudget)
+        assertEquals(1, plan.maxConcurrentExpensiveTasks)
+        assertTrue(plan.reason.contains("repeated Android"))
+        val admission = policy.admitModel(host, 700L * 1024L * 1024L, 2048)
+        assertTrue(admission.allowed)
+        assertEquals(1024, admission.contextTokens)
+    }
+
+    @Test
+    fun `severe Shizuku PSI or recent OOM kills blocks model admission`() {
+        val pressureHost = HostResourceState(
+            availableMemoryMb = 4096,
+            cpuLoadPercent = 35.0,
+            thermalLevel = 0,
+            batteryPercent = 80,
+            isCharging = true,
+            availableStorageMb = 8192,
+            systemMemoryPressureLevel = 2
+        )
+        val admission = policy.admitModel(pressureHost, 700L * 1024L * 1024L, 2048)
+        assertFalse(admission.allowed)
+        assertEquals(SymbioticMode.CRITICAL, admission.plan.mode)
+        assertTrue(admission.reason.contains("system-wide memory pressure"))
+
+        val oomHost = pressureHost.copy(systemMemoryPressureLevel = 0, recentOomKills = 1L)
+        val oomAdmission = policy.admitModel(oomHost, 700L * 1024L * 1024L, 2048)
+        assertFalse(oomAdmission.allowed)
+        assertTrue(oomAdmission.reason.contains("OOM kills"))
     }
 
     @Test

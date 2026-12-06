@@ -227,6 +227,10 @@ class FridayShellService : IFridayShellService.Stub() {
             // Friday's System screen; never included in the privacy-filtered
             // cloud inspection snapshot.
             .put("memoryProcesses", runFixed("dumpsys", "meminfo", "-c"))
+            // A single bounded top sample attributes current CPU pressure to
+            // processes. This is read-only and remains in the local diagnostics
+            // response; it is not included in cloud inspection exports.
+            .put("cpuProcesses", runFixed("top", "-b", "-n", "1", "-m", "20"))
             .put("dataFilesystem", runFixed("df", "-k", "/data"))
             .put("battery", runFixed("dumpsys", "battery"))
             .put("buildFingerprint", runFixed("getprop", "ro.build.fingerprint"))

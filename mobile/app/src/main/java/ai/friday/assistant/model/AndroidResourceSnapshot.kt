@@ -42,6 +42,12 @@ class AndroidResourceSnapshot(private val context: Context) : ResourceSnapshot {
             OOM_RECOVERY_WINDOW_MS
         )
 
+    override val recentResourceExitCount: Long
+        get() = ProcessExitDiagnostics.recentResourceExitCount(
+            context,
+            RESOURCE_ADAPTATION_WINDOW_MS
+        )
+
     override val cpuLoadPercent: Double
         get() = readCpuLoad()
 
@@ -95,6 +101,7 @@ class AndroidResourceSnapshot(private val context: Context) : ResourceSnapshot {
 
     companion object {
         private const val OOM_RECOVERY_WINDOW_MS = 15L * 60L * 1000L
+        private const val RESOURCE_ADAPTATION_WINDOW_MS = 24L * 60L * 60L * 1000L
     }
 
     private fun readProcStat(): ProcStat? = try {

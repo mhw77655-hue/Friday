@@ -20,6 +20,7 @@ data class PhoneMemoryPressureReport(
     val directPageScans: Long?,
     val topProcesses: List<Pair<String, Long>>,
     val topPackagesByPss: List<PackageMemoryUsage>,
+    val topCpuProcesses: List<CpuProcessUsage>,
     val assessment: String,
     val explanation: String
 ) {
@@ -52,6 +53,12 @@ data class PhoneMemoryPressureReport(
                 "${usage.packageName} ${usage.pssMb}MB (${usage.processCount} processes)"
             })
         }
+        if (topCpuProcesses.isNotEmpty()) {
+            append(" · highest current CPU consumers: ")
+            append(topCpuProcesses.joinToString { usage ->
+                "${usage.processName} ${"%.1f".format(java.util.Locale.ROOT, usage.cpuPercent)}%"
+            })
+        }
         append(". ")
         append(explanation)
         append(" Per-app CPU or battery attribution are not available from this process-memory snapshot.")
@@ -64,6 +71,7 @@ object PhoneMemoryPressureAnalyzer {
         psi: String,
         vmstat: String,
         memoryProcesses: String = "",
+        cpuProcesses: String = "",
         deviceManufacturer: String? = null,
         deviceModel: String? = null,
         socManufacturer: String? = null,
@@ -111,6 +119,7 @@ object PhoneMemoryPressureAnalyzer {
             directPageScans = directScans,
             topProcesses = parseTopProcesses(memoryProcesses),
             topPackagesByPss = parsePackageMemory(memoryProcesses),
+            topCpuProcesses = parseTopCpuProcesses(cpuProcesses),
             assessment = assessment,
             explanation = explanation
         )
@@ -163,6 +172,45 @@ object PhoneMemoryPressureAnalyzer {
             .take(8)
     }
 
+    /**
+     * Parses one bounded Android top sample. Android variants sometimes combine
+     * the state and CPU heading as S[%CPU] while emitting them as two columns;
+     * the fallback below accounts for that layout without guessing CPU values.
+     */
+    private fun parseTopCpuProcesses(raw: String): List<CpuProcessUsage> {
+        val lines = raw.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
+        val headerIndex = lines.indexOfFirst { line ->
+            val upper = line.uppercase()
+            upper.contains("PID") && (upper.contains("%CPU") || upper.contains("CPU%"))
+        }
+        if (headerIndex < 0) return emptyList()
+        val header = lines[headerIndex].split(Regex("\\s+"))
+        val cpuIndex = header.indexOfFirst {
+            it.contains("%CPU", ignoreCase = true) || it.equals("CPU%", ignoreCase = true)
+        }
+        val commandIndex = header.indexOfLast {
+            it.equals("ARGS", true) || it.equals("COMMAND", true) || it.equals("CMD", true)
+        }
+        val combinedStateCpuColumn = header.any { it.contains("S[%CPU", ignoreCase = true) }
+        if (cpuIndex < 0) return emptyList()
+        return lines.drop(headerIndex + 1).mapNotNull { line ->
+            val fields = line.split(Regex("\\s+"))
+            if (fields.size <= cpuIndex || fields.firstOrNull()?.toIntOrNull() == null) return@mapNotNull null
+            val cpuToken = fields.getOrNull(cpuIndex)?.removeSuffix("%")
+                ?.toDoubleOrNull()
+                ?: fields.getOrNull(cpuIndex + 1)?.removeSuffix("%")?.toDoubleOrNull()
+                ?: return@mapNotNull null
+            val processStart = if (commandIndex >= 0) {
+                commandIndex + if (combinedStateCpuColumn) 1 else 0
+            } else fields.lastIndex
+            val name = fields.drop(processStart).joinToString(" ").take(160)
+            if (name.isBlank() || !cpuToken.isFinite() || cpuToken < 0.0) null
+            else CpuProcessUsage(fields[0], name, cpuToken)
+        }.distinctBy { it.pid }
+            .sortedByDescending { it.cpuPercent }
+            .take(8)
+    }
+
     private fun parseKeyValues(raw: String): Map<String, Long> = buildMap {
         raw.lineSequence().forEach { line ->
             val parts = line.trim().split(Regex("\\s+"))
@@ -193,4 +241,11 @@ data class PackageMemoryUsage(
     val pssMb: Long,
     val processCount: Int,
     val processNames: List<String>
+)
+
+/** One process's CPU share from a single read-only top sample. */
+data class CpuProcessUsage(
+    val pid: String,
+    val processName: String,
+    val cpuPercent: Double
 )
