@@ -529,10 +529,12 @@ class ModelManager(
      */
     private fun resourceDowngradeReason(lowerTier: ModelTier?): String {
         val snapshot = resourceGovernor.currentSnapshot()
+        val pressureLevel = snapshot.shizukuMemoryPressureLevel ?: 0
         return when {
             snapshot.isLowMemory -> "Android reports system-wide low-memory pressure."
-            snapshot.shizukuMemoryPressureLevel >= 2 -> "System memory pressure is critical."
-            snapshot.shizukuMemoryPressureLevel == 1 -> "System memory pressure is elevated."
+            pressureLevel >= 2 -> "System memory pressure is critical."
+            pressureLevel == 1 -> "System memory pressure is elevated."
+            snapshot.recentOomKills > 0L -> "A recent low-memory process termination requires a recovery window."
             snapshot.availableMemoryMb < 512L -> "Available RAM is below the 512 MB wake reserve."
             snapshot.cpuLoadPercent > 92.0 -> "CPU load exceeds the 92% reasoning-tier ceiling."
             snapshot.thermalLevel > 1 -> "Thermal pressure exceeds the reasoning-tier limit."
