@@ -21,11 +21,18 @@ export const NEW_MODEL_ENGINEERING_OPERATIONS = new Set([
   "models.imported_inventory", "models.load_imported", "models.self_test"
 ]);
 
+export const ENGINEERING_ARGUMENT_CONTRACTS = Object.freeze({
+  "models.imported_inventory": Object.freeze([]),
+  "models.load_imported": Object.freeze(["imported_id"]),
+  "models.self_test": Object.freeze([])
+});
+
 const engineeringManifestPayload = JSON.stringify({
   manifest_version: 3,
   command_schema: "friday-engineering-command-v2",
   operations: [...ENGINEERING_OPERATIONS].sort(),
-  read_only: [...ENGINEERING_READ_ONLY_OPERATIONS].sort()
+  read_only: [...ENGINEERING_READ_ONLY_OPERATIONS].sort(),
+  argument_contracts: ENGINEERING_ARGUMENT_CONTRACTS
 });
 export const ENGINEERING_MANIFEST_HASH = createHash("sha256")
   .update(engineeringManifestPayload)
@@ -64,6 +71,16 @@ export function buildEngineeringCommand(operation, argumentsValue, idempotencyKe
   }
   const args = argumentsValue && typeof argumentsValue === "object" && !Array.isArray(argumentsValue)
     ? argumentsValue : {};
+  const argumentKeys = Object.keys(args).sort();
+  if (operation === "models.imported_inventory" || operation === "models.self_test") {
+    if (argumentKeys.length !== 0) throw new Error("engineering_command_arguments_invalid");
+  }
+  if (operation === "models.load_imported" &&
+      (argumentKeys.length !== 1 || argumentKeys[0] !== "imported_id" ||
+       typeof args.imported_id !== "string" ||
+       !/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(args.imported_id))) {
+    throw new Error("engineering_command_arguments_invalid");
+  }
   if (Buffer.byteLength(canonicalEngineeringJson(args), "utf8") > 8 * 1024) {
     throw new Error("engineering_command_arguments_too_large");
   }
