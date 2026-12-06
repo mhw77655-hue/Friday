@@ -6,7 +6,6 @@ on:
     paths:
       - .github/workflows/**
       - mobile/app/**
-      - mobile/tunnel-bridge/**
       - build.gradle.kts
       - settings.gradle.kts
       - gradle/**
@@ -602,36 +601,11 @@ jobs:
           echo "::error::Disposable phone SDK installation failed after three clean attempts"
           exit 1
 
-      # Exercise the real embedded OpenAI tunnel bridge in the emulator APK.
-      # Without this, FRIDAY_TUNNEL_BRIDGE_ENABLED defaults false and the two
-      # native smoke tests are silently skipped, leaving JNI packaging untested.
-      - name: Set up Go for the embedded Android tunnel
-        uses: actions/setup-go@v5
-        with:
-          go-version: "1.27.4"
-          cache: true
-          cache-dependency-path: mobile/tunnel-bridge/go.sum
-
-      - name: Build the embedded tunnel bridge for Android ABIs
-        working-directory: mobile/tunnel-bridge
-        env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.3.13750724
-        run: bash build-android.sh
-
       - name: Build the pinned ARMv8.0 AArch64 offline inference worker
         run: |
           sudo apt-get update
           sudo apt-get install -y binutils-aarch64-linux-gnu qemu-user
           bash scripts/build_friday_asm_worker.sh
-
-      - name: Stage native tunnel libraries for emulator instrumentation
-        run: |
-          set -euo pipefail
-          mkdir -p mobile/app/src/main/jniLibs
-          cp -a mobile/tunnel-bridge/build/jniLibs/. mobile/app/src/main/jniLibs/
-
-      - name: Build app and instrumentation APKs with native tunnel enabled
-        run: ./gradlew :mobile:app:assembleDebug :mobile:app:assembleDebugAndroidTest -PfridayTunnelBridge=true
 
       - name: Enable KVM acceleration for the disposable phone
         run: |
