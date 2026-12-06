@@ -607,15 +607,6 @@ jobs:
           sudo apt-get install -y binutils-aarch64-linux-gnu qemu-user
           bash scripts/build_friday_asm_worker.sh
 
-      - name: Stage native tunnel libraries for emulator instrumentation
-        run: |
-          set -euo pipefail
-          mkdir -p mobile/app/src/main/jniLibs
-          cp -a mobile/tunnel-bridge/build/jniLibs/. mobile/app/src/main/jniLibs/
-
-      - name: Build app and instrumentation APKs with native tunnel enabled
-        run: ./gradlew :mobile:app:assembleDebug :mobile:app:assembleDebugAndroidTest -PfridayTunnelBridge=true
-
       - name: Enable KVM acceleration for the disposable phone
         run: |
           set -euo pipefail
