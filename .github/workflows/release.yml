@@ -408,11 +408,11 @@ jobs:
           EXPECTED_CERT_SHA256: ${{ secrets.FRIDAY_RELEASE_CERT_SHA256 }}
         run: |
           set -euo pipefail
-          PR_JSON="$(gh api "repos/$REPOSITORY/pulls/351")"
+          PR_JSON="$(gh api "repos/$REPOSITORY/pulls/354")"
           MERGE_SHA="$(jq -r '.merge_commit_sha // empty' <<<"$PR_JSON")"
           MERGED_AT="$(jq -r '.merged_at // empty' <<<"$PR_JSON")"
           PR_HEAD="$(jq -r '.head.ref // empty' <<<"$PR_JSON")"
-          if [[ -z "$MERGED_AT" || "$MERGE_SHA" != "$TARGET_SHA" || "$PR_HEAD" != "feat/friday-live-control-bridge-v2" ]]; then
+          if [[ -z "$MERGED_AT" || "$MERGE_SHA" != "$TARGET_SHA" || "$PR_HEAD" != "fix/live-control-background-persistence" ]]; then
             echo "This is not the exact merged Live Control v2 commit; the signed candidate remains unpublished."
             exit 0
           fi
