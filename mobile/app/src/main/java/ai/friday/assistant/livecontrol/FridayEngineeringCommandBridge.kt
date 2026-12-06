@@ -144,7 +144,23 @@ internal object FridayEngineeringCommandBridge {
                 // committed. Never replay an uncertain command: recover from the
                 // ledger and surface uncertainty instead of duplicating the action.
                 val priorState = runCatching { readEngineeringCommandState(context, commandId) }
-                    .getOrElse { return@forEach } // Corrupt/unavailable ledger: fail closed and retain the request.
+                    .getOrElse {
+                        // A corrupt/unavailable ledger must never cause a possibly executed command
+                        // to be replayed. But retaining an expired envelope forever can permanently
+                        // fill the bounded inbox. Once its signed TTL has elapsed, quarantine it as
+                        // an unknown outcome, publish a terminal failure record, and remove only the
+                        // pending envelope. This frees capacity without retrying or discarding a
+                        // potentially completed side effect silently.
+                        val expiresAt = envelope?.optLong("expires_at_epoch_ms", 0L) ?: 0L
+                        if (expiresAt > 0L && expiresAt <= System.currentTimeMillis()) {
+                            writeResponse(
+                                completed, commandId, identity,
+                                "failed", "command_outcome_unknown_after_interruption", null
+                            )
+                            requestFile.delete()
+                        }
+                        return@forEach
+                    }
                 if (priorState != null) {
                     val startedEvent = priorState.getJSONObject("started")
                     val finishedEvent = priorState.optJSONObject("finished")
