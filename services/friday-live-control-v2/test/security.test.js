@@ -183,7 +183,7 @@ const validV4 = (legacySchema = false) => {
 };
 
 const validV5 = () => {
-  const input = validV3();
+  const input = validV4();
   input.schema = "friday-live-inspection-v5";
   input.engineering_command_queue = {
     pending_count: 4,
@@ -210,6 +210,8 @@ test("accepts strict v5 engineering queue telemetry and rejects private or inval
   assert.equal(result.schema, "friday-live-inspection-v5");
   assert.equal(result.engineering_command_queue.pending_count, 4);
   assert.equal(result.engineering_command_queue.ledger_integrity, "VERIFIED");
+  assert.equal(result.live_capability_inventory.record_count, 1);
+  assert.equal(result.managed_operation.phase, "IDLE");
 
   const privateCommandIds = validV5();
   privateCommandIds.engineering_command_queue.privacy.command_ids_included = true;
