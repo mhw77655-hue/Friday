@@ -200,6 +200,7 @@ class NanoSymbioticController(
             override val memoryThresholdMb: Long = device.memoryThresholdMb
             override val shizukuMemoryPressureLevel: Int? = raw.systemMemoryPressureLevel
             override val recentOomKills: Long = raw.recentOomKills
+            override val recentResourceExitCount: Long = raw.recentResourceExitCount
             override val shizukuMemoryTelemetryAgeMs: Long =
                 ShizukuMemoryTelemetry.current()?.ageMs ?: Long.MAX_VALUE
             override val psiSomeAvg10: Double? = ShizukuMemoryTelemetry.current()?.psiSomeAvg10
@@ -391,7 +392,8 @@ class NanoSymbioticController(
             lowMemory = device.isLowMemory || kernelMemory?.pressureLevel == 2 ||
                 recentOomKills > 0L,
             systemMemoryPressureLevel = kernelMemory?.pressureLevel,
-            recentOomKills = recentOomKills
+            recentOomKills = recentOomKills,
+            recentResourceExitCount = device.recentResourceExitCount
         )
     }
 
