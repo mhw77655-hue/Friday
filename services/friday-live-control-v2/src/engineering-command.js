@@ -1,14 +1,35 @@
 import { createHash } from "node:crypto";
 
-export const ENGINEERING_MANIFEST_HASH = "c3932dd281c52cf1fd39d18dfb5f54fc486adada830c56f3a4d8ecbb310504f5";
+export const LEGACY_ENGINEERING_MANIFEST_HASH = "c3932dd281c52cf1fd39d18dfb5f54fc486adada830c56f3a4d8ecbb310504f5";
 
 export const ENGINEERING_OPERATIONS = new Set([
   "memory.query", "memory.history", "memory.add_fact", "tasks.list", "models.status",
   "models.set_active_provider", "models.load_model", "models.unload_model", "models.refresh_health",
+  "models.imported_inventory", "models.load_imported", "models.self_test",
   "runtime.status", "diagnostics.status", "diagnostics.process_exits", "diagnostics.failures",
   "events.observe", "ui.snapshot", "ui.act", "system.graph", "runtime.refresh_inventory",
   "objectives.status", "builder.status", "builder.kick"
 ]);
+
+export const ENGINEERING_READ_ONLY_OPERATIONS = new Set([
+  "tasks.list", "models.status", "models.imported_inventory", "runtime.status",
+  "diagnostics.status", "diagnostics.failures", "diagnostics.process_exits", "events.observe",
+  "objectives.status", "builder.status", "system.graph"
+]);
+
+export const NEW_MODEL_ENGINEERING_OPERATIONS = new Set([
+  "models.imported_inventory", "models.load_imported", "models.self_test"
+]);
+
+const engineeringManifestPayload = JSON.stringify({
+  manifest_version: 3,
+  command_schema: "friday-engineering-command-v2",
+  operations: [...ENGINEERING_OPERATIONS].sort(),
+  read_only: [...ENGINEERING_READ_ONLY_OPERATIONS].sort()
+});
+export const ENGINEERING_MANIFEST_HASH = createHash("sha256")
+  .update(engineeringManifestPayload)
+  .digest("hex");
 
 function quoteEngineeringJsonString(value) {
   return JSON.stringify(value)
@@ -46,10 +67,13 @@ export function buildEngineeringCommand(operation, argumentsValue, idempotencyKe
   if (Buffer.byteLength(canonicalEngineeringJson(args), "utf8") > 8 * 1024) {
     throw new Error("engineering_command_arguments_too_large");
   }
+  const manifestHash = NEW_MODEL_ENGINEERING_OPERATIONS.has(operation)
+    ? ENGINEERING_MANIFEST_HASH
+    : LEGACY_ENGINEERING_MANIFEST_HASH;
   // This field order intentionally matches Android's commandIdentityPayload.
   const identityPayload = '{"operation":' + quoteEngineeringJsonString(operation) +
     ',"arguments":' + canonicalEngineeringJson(args) +
-    ',"manifest_hash":' + quoteEngineeringJsonString(ENGINEERING_MANIFEST_HASH) +
+    ',"manifest_hash":' + quoteEngineeringJsonString(manifestHash) +
     ',"source_revision":' + quoteEngineeringJsonString(sourceRevision.toLowerCase()) +
     ',"idempotency_key":' + quoteEngineeringJsonString(idempotencyKey) + '}';
   const identitySha256 = createHash("sha256").update(identityPayload).digest("hex");
@@ -59,7 +83,7 @@ export function buildEngineeringCommand(operation, argumentsValue, idempotencyKe
     command_id: commandId,
     operation,
     arguments: args,
-    manifest_hash: ENGINEERING_MANIFEST_HASH,
+    manifest_hash: manifestHash,
     source_revision: sourceRevision.toLowerCase(),
     idempotency_key: idempotencyKey,
     identity_sha256: identitySha256,
