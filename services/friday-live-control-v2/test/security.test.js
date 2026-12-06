@@ -223,6 +223,14 @@ test("accepts strict v5 engineering queue telemetry and rejects private or inval
   unknownLedgerState.engineering_command_queue.ledger_integrity = "CORRUPTED_WITH_RAW_DATA";
   assert.throws(() => validateInspectionSnapshot(unknownLedgerState, now), /engineering queue state/);
 
+  const unavailableLedger = validV5();
+  unavailableLedger.engineering_command_queue.ledger_integrity = "UNAVAILABLE";
+  unavailableLedger.engineering_command_queue.ledger_event_count = null;
+  assert.equal(
+    validateInspectionSnapshot(unavailableLedger, now).engineering_command_queue.ledger_event_count,
+    null
+  );
+
   const unapprovedField = validV5();
   unapprovedField.engineering_command_queue.command_ids = ["cmd-secret"];
   assert.throws(() => validateInspectionSnapshot(unapprovedField, now), /engineering queue shape/);
