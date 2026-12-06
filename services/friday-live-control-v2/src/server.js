@@ -55,6 +55,7 @@ const pendingTaskProposals = new Map();
 const pendingTaskStatuses = new Map();
 const pendingEngineeringCommands = new Map();
 const pendingEngineeringStatuses = new Map();
+const knownEngineeringCommands = new Map();
 const rateBuckets = new Map();
 
 function rateLimited(request, label, maximum, windowMs) {
@@ -411,7 +412,9 @@ function validateEngineeringCommandResult(result, pending) {
   if (!result || typeof result !== "object" || Array.isArray(result) ||
       result.schema !== "friday-engineering-command-result-v1" ||
       result.command_id !== pending.commandId ||
-      result.identity_sha256 !== pending.identitySha256 ||
+      (pending.identitySha256
+        ? result.identity_sha256 !== pending.identitySha256
+        : !/^[0-9a-f]{64}$/.test(String(result.identity_sha256 || ""))) ||
       !["completed", "failed", "rejected"].includes(result.status) ||
       !Number.isSafeInteger(result.completed_at_epoch_ms) ||
       (result.failure_code !== undefined && !/^[a-z][a-z0-9_]{1,63}$/.test(result.failure_code)) ||
@@ -565,6 +568,10 @@ function createMcpServer() {
     let command;
     try {
       command = buildEngineeringCommand(operation, commandArguments ?? {}, idempotency_key, sourceRevision);
+      knownEngineeringCommands.set(command.command_id, command.identity_sha256);
+      while (knownEngineeringCommands.size > 256) {
+        knownEngineeringCommands.delete(knownEngineeringCommands.keys().next().value);
+      }
     } catch (error) {
       return { isError: true, content: [{ type: "text", text: error instanceof Error ? error.message : "Engineering command was invalid." }] };
     }
@@ -853,6 +860,7 @@ websocketServer.on("connection", socket => {
       connectedDevices.set(deviceId, { socket, alive: true, lastSeenAt: Date.now(), latestSnapshot: null, latestCapabilityManifest: null, capabilityManifestSourceRevision: null, capabilityManifestReceivedAt: null });
       rejectPendingTaskProposals(deviceId, "Friday inspection session was replaced.");
       rejectPendingTaskStatuses(deviceId, "Friday inspection session was replaced.");
+      rejectPendingEngineeringCommands(deviceId, "Friday live-control session was replaced.");
       audit("device_connected", deviceId);
       socket.send(JSON.stringify({ type: "authenticated", deviceId }));
       return;
@@ -876,6 +884,7 @@ websocketServer.on("connection", socket => {
       rejectPendingSnapshots(authenticatedDeviceId, "Friday inspection access was revoked.");
       rejectPendingTaskProposals(authenticatedDeviceId, "Friday inspection access was revoked.");
       rejectPendingTaskStatuses(authenticatedDeviceId, "Friday inspection access was revoked.");
+      rejectPendingEngineeringCommands(authenticatedDeviceId, "Friday live-control access was revoked.");
       audit("device_revoked", authenticatedDeviceId);
       return;
     }
@@ -952,6 +961,58 @@ websocketServer.on("connection", socket => {
       return;
     }
 
+
+    if (message.type === "engineering_command_result" && typeof message.requestId === "string") {
+      const pending = pendingEngineeringCommands.get(message.requestId);
+      if (!pending || pending.deviceId !== authenticatedDeviceId) return;
+      pendingEngineeringCommands.delete(message.requestId);
+      if (message.accepted === false) {
+        const errorCode = String(message.error_code || "");
+        if (!/^[a-z0-9_]{1,64}$/.test(errorCode)) {
+          pending.reject(new Error("Friday returned an invalid engineering command rejection."));
+        } else {
+          pending.resolve({ status: "rejected", command_id: pending.commandId, error_code: errorCode });
+        }
+        return;
+      }
+      const result = message.result;
+      if (result?.status === "pending" &&
+          result.command_id === pending.commandId &&
+          result.identity_sha256 === pending.identitySha256) {
+        pending.resolve({ status: "PENDING", command_id: pending.commandId });
+        return;
+      }
+      try {
+        pending.resolve(validateEngineeringCommandResult(result, pending));
+      } catch (error) {
+        pending.reject(error);
+      }
+      return;
+    }
+
+    if (message.type === "engineering_command_status_result" && typeof message.requestId === "string") {
+      const pending = pendingEngineeringStatuses.get(message.requestId);
+      if (!pending || pending.deviceId !== authenticatedDeviceId) return;
+      pendingEngineeringStatuses.delete(message.requestId);
+      if (message.command_id !== pending.commandId || typeof message.found !== "boolean") {
+        pending.reject(new Error("Friday returned invalid engineering command status evidence."));
+      } else if (!message.found) {
+        pending.resolve({ found: false, status: String(message.status || "PENDING") });
+      } else {
+        try {
+          const identitySha256 = knownEngineeringCommands.get(pending.commandId) || null;
+          const result = validateEngineeringCommandResult(message.result, {
+            commandId: pending.commandId,
+            identitySha256
+          });
+          pending.resolve({ found: true, result });
+        } catch (error) {
+          pending.reject(error);
+        }
+      }
+      return;
+    }
+
     if (message.type === "snapshot" && typeof message.requestId === "string") {
       const pending = pendingSnapshots.get(message.requestId);
       if (!pending || pending.deviceId !== authenticatedDeviceId) return;
@@ -978,6 +1039,7 @@ websocketServer.on("connection", socket => {
         rejectPendingSnapshots(authenticatedDeviceId, "Friday inspection session disconnected.");
         rejectPendingTaskProposals(authenticatedDeviceId, "Friday inspection session disconnected.");
         rejectPendingTaskStatuses(authenticatedDeviceId, "Friday inspection session disconnected.");
+        rejectPendingEngineeringCommands(authenticatedDeviceId, "Friday live-control session disconnected.");
         audit("device_disconnected", authenticatedDeviceId);
       }
     }
