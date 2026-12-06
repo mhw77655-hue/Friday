@@ -195,7 +195,7 @@ data class FridayInspectionSnapshot(
 
     companion object {
         const val SCHEMA = "friday-live-inspection-v1"
-        const val REMOTE_SCHEMA = "friday-live-inspection-v3"
+        const val REMOTE_SCHEMA = "friday-live-inspection-v5"
         const val REMOTE_SCHEMA_V2 = "friday-live-inspection-v2"
         const val MAX_REMOTE_TURN_EVENTS = 100
         private val INFERENCE_RUNTIME_STATES = setOf("UNKNOWN", "SERVICE_READY", "SERVICE_DEGRADED")
