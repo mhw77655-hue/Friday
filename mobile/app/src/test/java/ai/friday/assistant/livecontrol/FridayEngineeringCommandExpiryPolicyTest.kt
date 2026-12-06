@@ -4,6 +4,7 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertThrows
 import java.io.File
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
@@ -114,6 +115,39 @@ class FridayEngineeringCommandExpiryPolicyTest {
         assertFalse(legacy.exists())
         assertTrue(File(current, "engineering-commands/pending/${command.name}").isFile)
         assertEquals("preserve-ledger", File(current, "engineering-ledger.jsonl").readText())
+        filesDirectory.deleteRecursively()
+    }
+
+    @Test
+    fun migratesStrayLegacyLedgerIntoAnExistingLiveControlDirectory() {
+        val filesDirectory = Files.createTempDirectory("friday-live-control-ledger-migration").toFile()
+        val current = File(filesDirectory, "friday-live-control").apply { mkdirs() }
+        File(current, "engineering-commands/pending").apply { mkdirs() }
+        val legacy = File(filesDirectory, "friday-tunnel").apply { mkdirs() }
+        File(legacy, "engineering-ledger.jsonl").writeText("preserve-ledger")
+
+        val migrated = FridayEngineeringCommandBridge.engineeringStorageRoot(filesDirectory)
+
+        assertEquals("friday-live-control", migrated.name)
+        assertTrue(File(migrated, "engineering-commands/pending").isDirectory)
+        assertEquals("preserve-ledger", File(migrated, "engineering-ledger.jsonl").readText())
+        assertFalse(legacy.exists())
+        filesDirectory.deleteRecursively()
+    }
+
+    @Test
+    fun refusesToOverwriteDifferentLiveControlLedgerDuringMigration() {
+        val filesDirectory = Files.createTempDirectory("friday-live-control-ledger-conflict").toFile()
+        val current = File(filesDirectory, "friday-live-control").apply { mkdirs() }
+        File(current, "engineering-ledger.jsonl").writeText("current-ledger")
+        val legacy = File(filesDirectory, "friday-tunnel").apply { mkdirs() }
+        File(legacy, "engineering-ledger.jsonl").writeText("legacy-ledger")
+
+        assertThrows(IllegalArgumentException::class.java) {
+            FridayEngineeringCommandBridge.engineeringStorageRoot(filesDirectory)
+        }
+        assertEquals("current-ledger", File(current, "engineering-ledger.jsonl").readText())
+        assertEquals("legacy-ledger", File(legacy, "engineering-ledger.jsonl").readText())
         filesDirectory.deleteRecursively()
     }
 
