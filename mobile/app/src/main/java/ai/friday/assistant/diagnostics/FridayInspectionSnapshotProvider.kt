@@ -152,7 +152,8 @@ object FridayInspectionSnapshotProvider {
                 capturedAtEpochMs = System.currentTimeMillis(),
                 sourceRevision = host.sourceRevision
             ),
-            managedOperation = modelLibrary.operationState.value
+            managedOperation = modelLibrary.operationState.value,
+            engineeringCommandQueue = FridayEngineeringQueueSnapshot.capture(context.applicationContext)
         )
     }
 
