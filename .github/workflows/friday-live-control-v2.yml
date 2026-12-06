@@ -31,5 +31,7 @@ jobs:
           cache: npm
           cache-dependency-path: services/friday-live-control-v2/package-lock.json
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm audit --audit-level=critical
+        name: Reject critical production dependency advisories
       - run: npm run check
       - run: npm test
