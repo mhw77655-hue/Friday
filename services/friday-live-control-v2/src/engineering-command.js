@@ -39,11 +39,11 @@ export function buildEngineeringCommand(operation, argumentsValue, idempotencyKe
     throw new Error("engineering_command_arguments_too_large");
   }
   // This field order intentionally matches Android's commandIdentityPayload.
-  const identityPayload = "{\\"operation\\":" + JSON.stringify(operation) +
-    ",\\"arguments\\":" + canonicalEngineeringJson(args) +
-    ",\\"manifest_hash\\":" + JSON.stringify(ENGINEERING_MANIFEST_HASH) +
-    ",\\"source_revision\\":" + JSON.stringify(sourceRevision.toLowerCase()) +
-    ",\\"idempotency_key\\":" + JSON.stringify(idempotencyKey) + "}";
+  const identityPayload = '{"operation":' + JSON.stringify(operation) +
+    ',"arguments":' + canonicalEngineeringJson(args) +
+    ',"manifest_hash":' + JSON.stringify(ENGINEERING_MANIFEST_HASH) +
+    ',"source_revision":' + JSON.stringify(sourceRevision.toLowerCase()) +
+    ',"idempotency_key":' + JSON.stringify(idempotencyKey) + '}';
   const identitySha256 = createHash("sha256").update(identityPayload).digest("hex");
   const commandId = "cmd-" + createHash("sha256").update(idempotencyKey).digest("hex").slice(0, 32);
   return {
