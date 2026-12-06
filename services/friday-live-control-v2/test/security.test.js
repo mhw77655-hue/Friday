@@ -198,6 +198,11 @@ const validV5 = () => {
     pending_count: 4,
     eligible_pending_count: 3,
     unusable_pending_count: 1,
+    pending_name_invalid_count: 1,
+    pending_symlink_count: 0,
+    pending_non_regular_count: 0,
+    pending_path_mismatch_count: 0,
+    pending_size_invalid_count: 0,
     completed_count: 12,
     quarantined_count: 2,
     expired_pending_count: 1,
@@ -222,10 +227,23 @@ test("accepts the privacy-minimised v5 Android projection with strict engineerin
   assert.equal(result.engineering_command_queue.pending_count, 4);
   assert.equal(result.engineering_command_queue.eligible_pending_count, 3);
   assert.equal(result.engineering_command_queue.unusable_pending_count, 1);
+  assert.equal(result.engineering_command_queue.pending_name_invalid_count, 1);
+  assert.equal(result.engineering_command_queue.pending_symlink_count, 0);
   assert.equal(result.engineering_command_queue.ledger_integrity, "VERIFIED");
   assert.equal(Object.hasOwn(result, "live_capability_inventory"), false);
   assert.equal(Object.hasOwn(result, "managed_operation"), false);
   assert.equal(Object.keys(result.privacy).length, 7);
+
+  const legacyV5 = validV5();
+  for (const key of [
+    "pending_name_invalid_count", "pending_symlink_count", "pending_non_regular_count",
+    "pending_path_mismatch_count", "pending_size_invalid_count"
+  ]) delete legacyV5.engineering_command_queue[key];
+  assert.equal(validateInspectionSnapshot(legacyV5, now).schema, "friday-live-inspection-v5");
+
+  const invalidQueueDiagnostic = validV5();
+  invalidQueueDiagnostic.engineering_command_queue.pending_symlink_count = 5;
+  assert.throws(() => validateInspectionSnapshot(invalidQueueDiagnostic, now), /engineering queue state/);
 
   const privateCommandIds = validV5();
   privateCommandIds.engineering_command_queue.privacy.command_ids_included = true;
