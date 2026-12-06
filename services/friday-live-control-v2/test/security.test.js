@@ -182,6 +182,52 @@ const validV4 = (legacySchema = false) => {
   return input;
 };
 
+const validV5 = () => {
+  const input = validV3();
+  input.schema = "friday-live-inspection-v5";
+  input.engineering_command_queue = {
+    pending_count: 4,
+    completed_count: 12,
+    quarantined_count: 2,
+    expired_pending_count: 1,
+    oldest_pending_age_ms: 45_000,
+    ledger_integrity: "VERIFIED",
+    ledger_event_count: 28,
+    queue_capacity: 32,
+    privacy: {
+      command_ids_included: false,
+      command_arguments_included: false,
+      command_results_included: false,
+      raw_errors_included: false,
+      file_contents_included: false
+    }
+  };
+  return input;
+};
+
+test("accepts strict v5 engineering queue telemetry and rejects private or invalid queue data", () => {
+  const result = validateInspectionSnapshot(validV5(), now);
+  assert.equal(result.schema, "friday-live-inspection-v5");
+  assert.equal(result.engineering_command_queue.pending_count, 4);
+  assert.equal(result.engineering_command_queue.ledger_integrity, "VERIFIED");
+
+  const privateCommandIds = validV5();
+  privateCommandIds.engineering_command_queue.privacy.command_ids_included = true;
+  assert.throws(() => validateInspectionSnapshot(privateCommandIds, now), /engineering queue state/);
+
+  const invalidCapacity = validV5();
+  invalidCapacity.engineering_command_queue.pending_count = 33;
+  assert.throws(() => validateInspectionSnapshot(invalidCapacity, now), /engineering queue state/);
+
+  const unknownLedgerState = validV5();
+  unknownLedgerState.engineering_command_queue.ledger_integrity = "CORRUPTED_WITH_RAW_DATA";
+  assert.throws(() => validateInspectionSnapshot(unknownLedgerState, now), /engineering queue state/);
+
+  const unapprovedField = validV5();
+  unapprovedField.engineering_command_queue.command_ids = ["cmd-secret"];
+  assert.throws(() => validateInspectionSnapshot(unapprovedField, now), /engineering queue shape/);
+});
+
 test("accepts v4 live capability inventory and managed operation with strict nested allowlists", () => {
   const result = validateInspectionSnapshot(validV4(), now);
   assert.equal(result.schema, "friday-live-inspection-v4");
