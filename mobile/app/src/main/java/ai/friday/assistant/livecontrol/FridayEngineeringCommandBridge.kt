@@ -626,7 +626,7 @@ internal object FridayEngineeringCommandBridge {
                 .put("is_charging", resource.isCharging)
                 .put("recent_oom_kills_15m", resource.recentOomKills)
                 .put("shizuku_memory_pressure_level", resource.shizukuMemoryPressureLevel ?: 0)
-                .put("psi_available", resource.psiAvailable)
+                .put("psi_available", resource.psiSomeAvg10 != null || resource.psiFullAvg10 != null)
                 .put("psi_some_avg10", resource.psiSomeAvg10 ?: JSONObject.NULL)
                 .put("psi_full_avg10", resource.psiFullAvg10 ?: JSONObject.NULL)
             )
