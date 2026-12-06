@@ -1,0 +1,86 @@
+import { createHash } from "node:crypto";
+
+export const ENGINEERING_MANIFEST_HASH = "c3932dd281c52cf1fd39d18dfb5f54fc486adada830c56f3a4d8ecbb310504f5";
+
+export const ENGINEERING_OPERATIONS = new Set([
+  "memory.query", "memory.history", "memory.add_fact", "tasks.list", "models.status",
+  "models.set_active_provider", "models.load_model", "models.unload_model", "models.refresh_health",
+  "runtime.status", "diagnostics.status", "diagnostics.process_exits", "diagnostics.failures",
+  "events.observe", "ui.snapshot", "ui.act", "system.graph", "runtime.refresh_inventory",
+  "objectives.status", "builder.status", "builder.kick"
+]);
+
+function quoteEngineeringJsonString(value) {
+  return JSON.stringify(value)
+    .replaceAll("\u2028", "\\u2028")
+    .replaceAll("\u2029", "\\u2029");
+}
+
+export function canonicalEngineeringJson(value) {
+  if (value === null) return "null";
+  if (typeof value === "string") return quoteEngineeringJsonString(value);
+  if (typeof value === "boolean") return value ? "true" : "false";
+  if (typeof value === "number") {
+    if (!Number.isSafeInteger(value)) throw new Error("engineering_argument_number_invalid");
+    return Object.is(value, -0) ? "0" : String(value);
+  }
+  if (Array.isArray(value)) return "[" + value.map(canonicalEngineeringJson).join(",") + "]";
+  if (typeof value === "object") {
+    const keys = Object.keys(value).sort();
+    if (keys.some(key => [...key].some(character => character.codePointAt(0) > 0x7f))) throw new Error("engineering_argument_key_invalid");
+    return "{" + keys.map(key => JSON.stringify(key) + ":" + canonicalEngineeringJson(value[key])).join(",") + "}";
+  }
+  throw new Error("engineering_argument_type_invalid");
+}
+
+export function buildEngineeringCommand(operation, argumentsValue, idempotencyKey, sourceRevision, now = Date.now()) {
+  if (!ENGINEERING_OPERATIONS.has(operation)) throw new Error("engineering_operation_not_allowlisted");
+  if (typeof idempotencyKey !== "string" || !/^[A-Za-z0-9._:-]{8,128}$/.test(idempotencyKey)) {
+    throw new Error("engineering_command_idempotency_invalid");
+  }
+  if (!/^[0-9a-f]{40}$/.test(String(sourceRevision || ""))) {
+    throw new Error("friday_source_revision_unavailable");
+  }
+  const args = argumentsValue && typeof argumentsValue === "object" && !Array.isArray(argumentsValue)
+    ? argumentsValue : {};
+  if (Buffer.byteLength(canonicalEngineeringJson(args), "utf8") > 8 * 1024) {
+    throw new Error("engineering_command_arguments_too_large");
+  }
+  // This field order intentionally matches Android's commandIdentityPayload.
+  const identityPayload = '{"operation":' + quoteEngineeringJsonString(operation) +
+    ',"arguments":' + canonicalEngineeringJson(args) +
+    ',"manifest_hash":' + quoteEngineeringJsonString(ENGINEERING_MANIFEST_HASH) +
+    ',"source_revision":' + quoteEngineeringJsonString(sourceRevision.toLowerCase()) +
+    ',"idempotency_key":' + quoteEngineeringJsonString(idempotencyKey) + '}';
+  const identitySha256 = createHash("sha256").update(identityPayload).digest("hex");
+  const commandId = "cmd-" + createHash("sha256").update(idempotencyKey).digest("hex").slice(0, 32);
+  return {
+    schema: "friday-engineering-command-v2",
+    command_id: commandId,
+    operation,
+    arguments: args,
+    manifest_hash: ENGINEERING_MANIFEST_HASH,
+    source_revision: sourceRevision.toLowerCase(),
+    idempotency_key: idempotencyKey,
+    identity_sha256: identitySha256,
+    created_at_epoch_ms: now,
+    expires_at_epoch_ms: now + 120_000
+  };
+}
+
+export function validateEngineeringCommandResult(result, pending) {
+  if (!result || typeof result !== "object" || Array.isArray(result) ||
+      result.schema !== "friday-engineering-command-result-v1" ||
+      result.command_id !== pending.commandId ||
+      (pending.identitySha256
+        ? result.identity_sha256 !== pending.identitySha256
+        : !/^[0-9a-f]{64}$/.test(String(result.identity_sha256 || ""))) ||
+      !["completed", "failed", "rejected"].includes(result.status) ||
+      !Number.isSafeInteger(result.completed_at_epoch_ms) ||
+      (result.failure_code !== undefined && !/^[a-z][a-z0-9_]{1,63}$/.test(result.failure_code)) ||
+      (result.result !== undefined && (!result.result || typeof result.result !== "object" || Array.isArray(result.result))) ||
+      Buffer.byteLength(JSON.stringify(result), "utf8") > 64 * 1024) {
+    throw new Error("Friday returned invalid engineering command evidence.");
+  }
+  return result;
+}

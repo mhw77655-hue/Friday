@@ -2,6 +2,8 @@ package ai.friday.assistant.diagnostics
 
 import ai.friday.assistant.BuildConfig
 import ai.friday.assistant.FridayEngine
+import ai.friday.assistant.tunnel.FridayEngineeringCommandBridge
+import ai.friday.assistant.tunnel.FridayTunnelRuntime
 
 import android.content.Context
 import kotlinx.coroutines.CompletableDeferred
@@ -42,6 +44,7 @@ class FridayInspectionRelayClient(context: Context) {
     @Volatile private var connectionJob: Job? = null
     @Volatile private var sessionRenewalJob: Job? = null
     @Volatile private var socket: WebSocket? = null
+    @Volatile private var directTunnelAuthorized = false
 
     suspend fun enroll(serverUrlInput: String, pairingCode: String) = withContext(Dispatchers.IO) {
         val serverUrl = validateServerUrl(serverUrlInput)
@@ -84,6 +87,48 @@ class FridayInspectionRelayClient(context: Context) {
     fun disable() {
         store.setEnabled(false)
         stop()
+    }
+
+    /**
+     * Starts the Live Control channel under the owner's already-enabled
+     * direct Friday tunnel authorization. No second pairing or consent toggle
+     * is needed, but the device must already be enrolled.
+     */
+    fun startFromExistingTunnelAuthorization() {
+        if (!store.isEnrolled() || !FridayTunnelRuntime.isEnabled(app)) return
+        if (store.isEnabled() && store.renewSession()) {
+            start()
+            return
+        }
+        directTunnelAuthorized = true
+        if (connectionJob?.isActive == true) return
+        connectionJob = scope.launch {
+            var retryDelayMs = 1_000L
+            while (isActive && directTunnelAuthorized && store.isEnrolled() &&
+                FridayTunnelRuntime.isEnabled(app)) {
+                runCatching { connectUntilClosed() }
+                socket = null
+                if (isActive && directTunnelAuthorized && store.isEnrolled() &&
+                    FridayTunnelRuntime.isEnabled(app)) {
+                    store.setStatus("Waiting to reconnect")
+                    delay(retryDelayMs)
+                    retryDelayMs = (retryDelayMs * 2).coerceAtMost(30_000L)
+                }
+            }
+        }
+    }
+
+    fun stopFromExistingTunnelAuthorization() {
+        directTunnelAuthorized = false
+        if (store.isEnabled() && store.renewSession()) {
+            socket?.close(1000, "direct tunnel authorization stopped; inspection consent remains")
+            socket = null
+            connectionJob?.cancel()
+            connectionJob = null
+            start()
+        } else {
+            stop()
+        }
     }
 
     fun start() {
@@ -175,6 +220,67 @@ class FridayInspectionRelayClient(context: Context) {
                             store.setStatus("Live inspection connected; source capability manifest shared")
                         "capability_manifest_rejected" ->
                             store.setStatus("Connected; server rejected the source capability manifest")
+                        "engineering_command" -> {
+                            val requestId = message.optString("requestId")
+                            val command = message.optJSONObject("command")
+                            scope.launch {
+                                val response = JSONObject()
+                                try {
+                                    require(requestId.matches(Regex("^[0-9a-f-]{36}$"))) {
+                                        "engineering_command_request_id_invalid"
+                                    }
+                                    val envelope = requireNotNull(command) {
+                                        "engineering_command_missing"
+                                    }
+                                    val commandId = envelope.optString("command_id")
+                                    require(commandId.matches(Regex("^cmd-[0-9a-f]{32}$"))) {
+                                        "engineering_command_id_invalid"
+                                    }
+                                    val result = FridayEngineeringCommandBridge.submitRemoteCommand(app, envelope)
+                                    response.put("type", "engineering_command_result")
+                                        .put("requestId", requestId)
+                                        .put("command_id", commandId)
+                                        .put("result", result)
+                                } catch (failure: Throwable) {
+                                    val rawCode = failure.message.orEmpty()
+                                    val errorCode = rawCode.takeIf {
+                                        it.matches(Regex("^[a-z0-9_]{1,64}$"))
+                                    } ?: "engineering_command_rejected"
+                                    response.put("type", "engineering_command_result")
+                                        .put("requestId", requestId)
+                                        .put("accepted", false)
+                                        .put("error_code", errorCode)
+                                }
+                                webSocket.send(response.toString())
+                            }
+                        }
+                        "engineering_command_status_request" -> {
+                            val requestId = message.optString("requestId")
+                            val commandId = message.optString("command_id")
+                            scope.launch {
+                                val response = JSONObject()
+                                    .put("type", "engineering_command_status_result")
+                                    .put("requestId", requestId)
+                                    .put("command_id", commandId)
+                                runCatching {
+                                    require(requestId.matches(Regex("^[0-9a-f-]{36}$"))) {
+                                        "engineering_command_status_request_id_invalid"
+                                    }
+                                    require(commandId.matches(Regex("^cmd-[0-9a-f]{32}$"))) {
+                                        "engineering_command_id_invalid"
+                                    }
+                                    val result = FridayEngineeringCommandBridge.readRemoteCommandResult(app, commandId)
+                                    if (result == null) {
+                                        response.put("found", false).put("status", "PENDING")
+                                    } else {
+                                        response.put("found", true).put("result", result)
+                                    }
+                                }.onFailure {
+                                    response.put("found", false).put("status", "UNAVAILABLE")
+                                }
+                                webSocket.send(response.toString())
+                            }
+                        }
                         "task_status_request" -> {
                             val requestId = message.optString("requestId")
                             val taskId = message.optString("task_id")
@@ -327,6 +433,8 @@ class FridayInspectionRelayClient(context: Context) {
     }
 
     fun stop() {
+        if (directTunnelAuthorized && store.isEnrolled() && FridayTunnelRuntime.isEnabled(app)) return
+        directTunnelAuthorized = false
         connectionJob?.cancel()
         connectionJob = null
         sessionRenewalJob?.cancel()
@@ -401,6 +509,11 @@ object FridayInspectionRelayRuntime {
     fun enable(context: Context) = get(context).enable()
     fun disable(context: Context) = get(context).disable()
     fun start(context: Context) = get(context).start()
+    fun startFromExistingTunnelAuthorization(context: Context) =
+        get(context).startFromExistingTunnelAuthorization()
+    fun stopFromExistingTunnelAuthorization() {
+        client?.stopFromExistingTunnelAuthorization()
+    }
     fun stop() { client?.stop() }
     suspend fun revoke(context: Context) = get(context).revoke()
     fun status(context: Context): String = get(context).status()
