@@ -96,11 +96,11 @@ class FridayInspectionRelayClient(context: Context) {
      */
     fun startFromExistingTunnelAuthorization() {
         if (!store.isEnrolled() || !FridayTunnelRuntime.isEnabled(app)) return
-        directTunnelAuthorized = true
-        if (store.isEnabled()) {
+        if (store.isEnabled() && store.renewSession()) {
             start()
             return
         }
+        directTunnelAuthorized = true
         if (connectionJob?.isActive == true) return
         connectionJob = scope.launch {
             var retryDelayMs = 1_000L
@@ -120,7 +120,15 @@ class FridayInspectionRelayClient(context: Context) {
 
     fun stopFromExistingTunnelAuthorization() {
         directTunnelAuthorized = false
-        if (!store.isEnabled()) stop()
+        if (store.isEnabled() && store.renewSession()) {
+            socket?.close(1000, "direct tunnel authorization stopped; inspection consent remains")
+            socket = null
+            connectionJob?.cancel()
+            connectionJob = null
+            start()
+        } else {
+            stop()
+        }
     }
 
     fun start() {
