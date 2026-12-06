@@ -726,8 +726,6 @@ websocketServer.on("connection", socket => {
         capabilityManifestSourceRevision: null, capabilityManifestReceivedAt: null,
         lastSnapshotRequestedAtEpochMs: null, lastSnapshotErrorCode: null
       });
-      rejectPendingTaskProposals(deviceId, "Friday inspection session was replaced.");
-      rejectPendingTaskStatuses(deviceId, "Friday inspection session was replaced.");
       rejectPendingEngineeringCommands(deviceId, "Friday live-control session was replaced.");
       audit("device_connected", deviceId);
       socket.send(JSON.stringify({ type: "authenticated", deviceId }));
