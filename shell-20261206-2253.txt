@@ -1,0 +1,126 @@
+Runs as the uid Shizuku runs as (2000 over adb, 0 with root), so it reaches whatever that uid can: /sdcard, /system, and app data with root. It opens in /sdcard, one command at a time; with no tty behind it, programs that need a terminal (nano, an ssh prompt) will not run here.
+/sdcard $ dumpsys meminfo 21984
+Applications Memory Usage (in Kilobytes):
+Uptime: 964555314 Realtime: 1069872010
+
+** MEMINFO in pid 21984 [ai.friday.assistant:inference] **
+                   Pss  Private  Private  SwapPss      Rss     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty    Total     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------   ------
+  Native Heap     1048      956       72     1561     2236    12288     8383     3904
+  Dalvik Heap     1886     1828       36      325     2624     4393     3295     1098
+ Dalvik Other      997      768      124      327     1472                           
+        Stack      200      152       48      180      208                           
+       Ashmem        8        0        0        0      368                           
+    Other dev        4        0        4        0      436                           
+     .so mmap      229       36        4      106    16580                           
+    .jar mmap      331        0        0        0    22560                           
+    .apk mmap        2        0        0        0       92                           
+    .dex mmap     1706        0       24        0     6528                           
+    .oat mmap      135        0        0        0    12100                           
+    .art mmap      663      316       76      374    14472                           
+   Other mmap       11        4        0        4      908                           
+      Unknown       89       44       36      263      604                           
+        TOTAL    10449     4104      424     3140    81188    16681    11678     5002
+ 
+ App Summary
+                       Pss(KB)                        Rss(KB)
+                        ------                         ------
+           Java Heap:     2220                          17096
+         Native Heap:      956                           2236
+                Code:      136                          58140
+               Stack:      152                            208
+            Graphics:        0                              0
+       Private Other:     1064
+              System:     5921
+             Unknown:                                    3508
+ 
+           TOTAL PSS:    10449            TOTAL RSS:    81188       TOTAL SWAP PSS:     3140
+ 
+ Objects
+               Views:        0         ViewRootImpl:        0
+         AppContexts:        4           Activities:        0
+              Assets:       40        AssetManagers:        0
+       Local Binders:        3        Proxy Binders:       42
+       Parcel memory:        3         Parcel count:       14
+    Death Recipients:        0             WebViews:        0
+ 
+ SQL
+         MEMORY_USED:        0
+  PAGECACHE_OVERFLOW:        0          MALLOC_SIZE:        0
+ 
+
+
+
+/sdcard $ logcat -d -v threadtime | grep -E ' (21804|21984|22032) '
+12-06 22:52:08.998 21804 21804 I BodyCoordinator: Reasoning organ released after quiet grace period; resident anchor remains loaded
+12-06 22:52:19.554 21984 22002 I stant:inference: Explicit concurrent copying GC freed 441KB AllocSpace bytes, 2(40KB) LOS objects, 24% free, 3295KB/4393KB, paused 204us,218us total 37.495ms
+/sdcard $ dumpsys activity exit-info ai.friday.assistant
+ACTIVITY MANAGER PROCESS EXIT INFO (dumpsys activity exit-info)
+Last Timestamp of Persistence Into Persistent Storage: 2026-12-06 22:50:01.132
+  package: ai.friday.assistant
+    Historical Process Exit for uid=10276
+        ApplicationExitInfo #0:
+          timestamp=2026-12-06 20:24:54.535 pid=8698 realUid=10276 packageUid=10276 definingUid=10276 user=0
+          process=ai.friday.assistant reason=16 (PACKAGE UPDATED) subreason=0 (UNKNOWN) status=0
+          importance=125 pss=28MB rss=104MB description=stop ai.friday.assistant due to installPackageLI state=empty trace=null
+        ApplicationExitInfo #1:
+          timestamp=2026-12-06 20:24:54.527 pid=9067 realUid=10276 packageUid=10276 definingUid=10276 user=0
+          process=ai.friday.assistant:voice reason=16 (PACKAGE UPDATED) subreason=0 (UNKNOWN) status=0
+          importance=125 pss=8.8MB rss=73MB description=stop ai.friday.assistant due to installPackageLI state=empty trace=null
+        ApplicationExitInfo #2:
+          timestamp=2026-12-06 20:24:53.757 pid=9013 realUid=10276 packageUid=10276 definingUid=10276 user=0
+          process=ai.friday.assistant:inference reason=16 (PACKAGE UPDATED) subreason=0 (UNKNOWN) status=0
+          importance=125 pss=8.4MB rss=73MB description=stop ai.friday.assistant due to installPackageLI state=empty trace=null
+        ApplicationExitInfo #3:
+          timestamp=2026-12-06 18:10:39.336 pid=10058 realUid=10276 packageUid=10276 definingUid=10276 user=0
+          process=ai.friday.assistant reason=16 (PACKAGE UPDATED) subreason=0 (UNKNOWN) status=0
+          importance=125 pss=43MB rss=132MB description=stop ai.friday.assistant due to installPackageLI state=empty trace=null
+        ApplicationExitInfo #4:
+          timestamp=2026-12-06 18:10:39.310 pid=4071 realUid=10276 packageUid=10276 definingUid=10276 user=0
+          process=ai.friday.assistant:voice reason=16 (PACKAGE UPDATED) subreason=0 (UNKNOWN) status=0
+          importance=125 pss=8.4MB rss=77MB description=stop ai.friday.assistant due to installPackageLI state=empty trace=null
+        ApplicationExitInfo #5:
+          timestamp=2026-12-06 18:10:39.288 pid=3981 realUid=10276 packageUid=10276 definingUid=10276 user=0
+          process=ai.friday.assistant:inference reason=16 (PACKAGE UPDATED) subreason=0 (UNKNOWN) status=0
+          importance=125 pss=7.9MB rss=76MB description=stop ai.friday.assistant due to installPackageLI state=empty trace=null
+        ApplicationExitInfo #6:
+          timestamp=2026-12-06 16:50:00.321 pid=3553 realUid=10276 packageUid=10276 definingUid=10276 user=0
+          process=ai.friday.assistant reason=4 (APP CRASH(EXCEPTION)) subreason=0 (UNKNOWN) status=0
+          importance=100 pss=34MB rss=131MB description=crash state=empty trace=null
+        ApplicationExitInfo #7:
+          timestamp=2026-12-06 16:47:35.942 pid=13265 realUid=10276 packageUid=10276 definingUid=10276 user=0
+          process=ai.friday.assistant reason=16 (PACKAGE UPDATED) subreason=0 (UNKNOWN) status=0
+          importance=125 pss=48MB rss=133MB description=stop ai.friday.assistant due to installPackageLI state=empty trace=null
+        ApplicationExitInfo #8:
+          timestamp=2026-12-06 16:47:35.937 pid=13584 realUid=10276 packageUid=10276 definingUid=10276 user=0
+          process=ai.friday.assistant:voice reason=16 (PACKAGE UPDATED) subreason=0 (UNKNOWN) status=0
+          importance=125 pss=9.3MB rss=71MB description=stop ai.friday.assistant due to installPackageLI state=empty trace=null
+        ApplicationExitInfo #9:
+          timestamp=2026-12-06 16:47:35.928 pid=13529 realUid=10276 packageUid=10276 definingUid=10276 user=0
+          process=ai.friday.assistant:inference reason=16 (PACKAGE UPDATED) subreason=0 (UNKNOWN) status=0
+          importance=125 pss=8.6MB rss=70MB description=stop ai.friday.assistant due to installPackageLI state=empty trace=null
+        ApplicationExitInfo #10:
+          timestamp=2026-12-06 13:59:26.358 pid=31172 realUid=10276 packageUid=10276 definingUid=10276 user=0
+          process=ai.friday.assistant reason=16 (PACKAGE UPDATED) subreason=0 (UNKNOWN) status=0
+          importance=125 pss=47MB rss=132MB description=stop ai.friday.assistant due to installPackageLI state=empty trace=null
+        ApplicationExitInfo #11:
+          timestamp=2026-12-06 13:59:26.346 pid=31440 realUid=10276 packageUid=10276 definingUid=10276 user=0
+          process=ai.friday.assistant:voice reason=16 (PACKAGE UPDATED) subreason=0 (UNKNOWN) status=0
+          importance=125 pss=9.1MB rss=75MB description=stop ai.friday.assistant due to installPackageLI state=empty trace=null
+        ApplicationExitInfo #12:
+          timestamp=2026-12-06 13:59:26.004 pid=31400 realUid=10276 packageUid=10276 definingUid=10276 user=0
+          process=ai.friday.assistant:inference reason=16 (PACKAGE UPDATED) subreason=0 (UNKNOWN) status=0
+          importance=125 pss=7.9MB rss=74MB description=stop ai.friday.assistant due to installPackageLI state=empty trace=null
+        ApplicationExitInfo #13:
+          timestamp=2026-12-06 12:34:25.468 pid=28364 realUid=10276 packageUid=10276 definingUid=10276 user=0
+          process=ai.friday.assistant reason=16 (PACKAGE UPDATED) subreason=0 (UNKNOWN) status=0
+          importance=125 pss=32MB rss=122MB description=stop ai.friday.assistant due to installPackageLI state=empty trace=null
+        ApplicationExitInfo #14:
+          timestamp=2026-12-06 12:34:25.464 pid=28653 realUid=10276 packageUid=10276 definingUid=10276 user=0
+          process=ai.friday.assistant:voice reason=16 (PACKAGE UPDATED) subreason=0 (UNKNOWN) status=0
+          importance=125 pss=11MB rss=85MB description=stop ai.friday.assistant due to installPackageLI state=empty trace=null
+        ApplicationExitInfo #15:
+          timestamp=2026-12-06 12:34:24.934 pid=28537 realUid=10276 packageUid=10276 definingUid=10276 user=0
+          process=ai.friday.assistant:inference reason=16 (PACKAGE UPDATED) subreason=0 (UNKNOWN) status=0
+          importance=125 pss=10MB rss=83MB description=stop ai.friday.assistant due to installPackageLI state=empty trace=null
