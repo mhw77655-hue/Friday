@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import {
   ENGINEERING_MANIFEST_HASH,
+  LEGACY_ENGINEERING_MANIFEST_HASH,
+  ENGINEERING_READ_ONLY_OPERATIONS,
+  ENGINEERING_ARGUMENT_CONTRACTS,
   buildEngineeringCommand,
   canonicalEngineeringJson,
   validateEngineeringCommandResult
@@ -19,7 +22,7 @@ test("builds the exact Android-compatible command identity and stable command id
     1_800_000_000_000
   );
   const identityPayload = '{"operation":"models.status","arguments":{"a":{"x":"Friday","y":true},"z":2},"manifest_hash":' +
-    JSON.stringify(ENGINEERING_MANIFEST_HASH) +
+    JSON.stringify(LEGACY_ENGINEERING_MANIFEST_HASH) +
     ',"source_revision":' + JSON.stringify(revision) +
     ',"idempotency_key":"live-control-test-0001"}';
   assert.equal(command.identity_sha256, createHash("sha256").update(identityPayload).digest("hex"));
@@ -27,6 +30,36 @@ test("builds the exact Android-compatible command identity and stable command id
   assert.equal(command.created_at_epoch_ms, 1_800_000_000_000);
   assert.equal(command.expires_at_epoch_ms, 1_800_000_120_000);
   assert.equal(command.schema, "friday-engineering-command-v2");
+});
+
+test("uses the new manifest only for scoped local GGUF operations", () => {
+  const inventory = buildEngineeringCommand(
+    "models.imported_inventory", {}, "live-control-model-inventory-01", revision, 1_800_000_000_000
+  );
+  const importedId = "123e4567-e89b-42d3-a456-426614174000";
+  const load = buildEngineeringCommand(
+    "models.load_imported", { imported_id: importedId }, "live-control-model-load-0001", revision, 1_800_000_000_000
+  );
+  const selfTest = buildEngineeringCommand(
+    "models.self_test", {}, "live-control-model-test-0001", revision, 1_800_000_000_000
+  );
+  const legacy = buildEngineeringCommand(
+    "models.status", {}, "live-control-model-legacy-01", revision, 1_800_000_000_000
+  );
+  assert.equal(inventory.manifest_hash, ENGINEERING_MANIFEST_HASH);
+  assert.equal(load.manifest_hash, ENGINEERING_MANIFEST_HASH);
+  assert.equal(selfTest.manifest_hash, ENGINEERING_MANIFEST_HASH);
+  assert.equal(legacy.manifest_hash, LEGACY_ENGINEERING_MANIFEST_HASH);
+  assert.ok(ENGINEERING_READ_ONLY_OPERATIONS.has("models.imported_inventory"));
+  assert.ok(!ENGINEERING_READ_ONLY_OPERATIONS.has("models.load_imported"));
+  assert.deepEqual(ENGINEERING_ARGUMENT_CONTRACTS["models.load_imported"], ["imported_id"]);
+  assert.throws(() => buildEngineeringCommand(
+    "models.load_imported", { imported_id: importedId, model_path: "/data/private.gguf" },
+    "live-control-model-load-0002", revision
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "models.self_test", { prompt: "arbitrary" }, "live-control-model-test-0002", revision
+  ), /arguments_invalid/);
 });
 
 test("canonicalizes nested objects and preserves array order", () => {
