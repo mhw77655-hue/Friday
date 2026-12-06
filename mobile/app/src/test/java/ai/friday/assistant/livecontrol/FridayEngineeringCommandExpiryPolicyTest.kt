@@ -44,6 +44,34 @@ class FridayEngineeringCommandExpiryPolicyTest {
     }
 
     @Test
+    fun onlyPrivateRegularCommandFilesAreEligibleForPendingProcessing() {
+        assertTrue(
+            FridayEngineeringCommandBridge.isEligiblePendingEntry(
+                "cmd-0123456789abcdef0123456789abcdef.json",
+                true
+            )
+        )
+        assertFalse(
+            FridayEngineeringCommandBridge.isEligiblePendingEntry(
+                "legacy-command.json",
+                true
+            )
+        )
+        assertFalse(
+            FridayEngineeringCommandBridge.isEligiblePendingEntry(
+                "cmd-0123456789abcdef0123456789abcdef.json",
+                false
+            )
+        )
+        assertFalse(
+            FridayEngineeringCommandBridge.isEligiblePendingEntry(
+                "cmd-0123456789abcdef0123456789abcdef.tmp",
+                true
+            )
+        )
+    }
+
+    @Test
     fun invalidClockDoesNotExpireCommands() {
         assertFalse(
             FridayEngineeringCommandBridge.isExpiredEnvelope(
