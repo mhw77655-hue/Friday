@@ -1,9 +1,10 @@
 name: Friday signed release
 
 on:
-  # A successful push-to-main build automatically creates a signed,
-  # unpublished candidate. Only an explicit owner workflow_dispatch may
-  # publish a GitHub Release after physical-device acceptance.
+  # A successful push-to-main build automatically creates a signed candidate.
+  # Publication is owner-dispatched by default. PR #351 has a one-time,
+  # narrowly scoped auto-publish because the owner explicitly requested
+  # zero-touch installation of the Live Control v2 bridge.
   workflow_run:
     workflows: ["build"]
     types: [completed]
@@ -342,8 +343,7 @@ jobs:
             echo "## Production-signed Friday candidate built — not published"
             echo
             echo "The signed APK, pinned certificate verification, commit metadata and SHA-256 checksum are preserved as a workflow artifact."
-            echo "Install this candidate on the owner's physical handset and complete the Phase 1 acceptance gate before publishing."
-            echo "To publish after acceptance, rerun this owner-approved workflow with publish_release=true."
+            echo "Publication is normally owner-dispatched. The exact Live Control v2 merge has a one-time auto-publish after the signed candidate and source freshness checks pass."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Select release publisher credential
@@ -400,6 +400,52 @@ jobs:
             echo "- Asset: friday.apk"
           } >> "$GITHUB_STEP_SUMMARY"
 
+
+      - name: One-time zero-touch publication for the owner-requested Live Control v2 update
+        if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true' && steps.final_freshness.outputs.current == 'true' && env.PUBLISH_RELEASE != 'true' && github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_CERT_SHA256: ${{ secrets.FRIDAY_RELEASE_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          PR_JSON="$(gh api "repos/$REPOSITORY/pulls/351")"
+          MERGE_SHA="$(jq -r '.merge_commit_sha // empty' <<<"$PR_JSON")"
+          MERGED_AT="$(jq -r '.merged_at // empty' <<<"$PR_JSON")"
+          PR_HEAD="$(jq -r '.head.ref // empty' <<<"$PR_JSON")"
+          if [[ -z "$MERGED_AT" || "$MERGE_SHA" != "$TARGET_SHA" || "$PR_HEAD" != "feat/friday-live-control-bridge-v2" ]]; then
+            echo "This is not the exact merged Live Control v2 commit; the signed candidate remains unpublished."
+            exit 0
+          fi
+
+          APK="mobile/app/build/outputs/apk/release/app-release.apk"
+          METADATA="$RUNNER_TEMP/friday-release-metadata.json"
+          CHECKSUM="$RUNNER_TEMP/friday.apk.sha256"
+          test -s "$APK"
+          test -s "$METADATA"
+          test -s "$CHECKSUM"
+          jq -e --arg sha "$TARGET_SHA" --arg cert "$EXPECTED_CERT_SHA256" '
+            .schema_version == 1 and
+            .application_id == "ai.friday.assistant" and
+            .commit_sha == $sha and
+            .certificate_sha256 == $cert and
+            .update_mode == "same-signature-in-place"
+          ' "$METADATA" >/dev/null
+          EXPECTED_APK_SHA="$(jq -r '.apk_sha256' "$METADATA")"
+          ACTUAL_APK_SHA="$(sha256sum "$APK" | awk '{print $1}')"
+          [[ "$EXPECTED_APK_SHA" == "$ACTUAL_APK_SHA" ]]
+
+          VERSION_NAME="$(jq -r '.version_name' "$METADATA")"
+          TAG="friday-v$VERSION_NAME"
+          if gh release view "$TAG" --repo "$REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK#friday.apk" "$METADATA" "$CHECKSUM" --clobber --repo "$REPOSITORY"
+          else
+            gh release create "$TAG" "$APK#friday.apk" "$METADATA" "$CHECKSUM" \
+              --repo "$REPOSITORY" \
+              --title "Friday $VERSION_NAME" \
+              --notes "One-time zero-touch deployment of the owner-requested Friday Live Control v2 bridge. Signed APK, certificate fingerprint, source commit and SHA-256 were verified by CI. Commit: $TARGET_SHA." \
+              --target "$TARGET_SHA"
+          fi
+          echo "Published the exact owner-requested Live Control v2 signed update: $TAG" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Explain stale CI build
         if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'false'
