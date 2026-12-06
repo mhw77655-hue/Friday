@@ -111,15 +111,9 @@ class FridayRuntimeService : Service() {
             return START_NOT_STICKY
         }
 
-        // External inspection is never part of ordinary runtime startup.
-        // Only an explicit, still-valid owner opt-in may start the outbound relay.
-        if (ai.friday.assistant.diagnostics.FridayInspectionRelayRuntime.isEnabled(applicationContext)) {
-            ai.friday.assistant.diagnostics.FridayInspectionRelayRuntime.start(applicationContext)
-        }
-        // Direct OpenAI tunnel is a separate explicit owner opt-in.
-        if (ai.friday.assistant.tunnel.FridayTunnelRuntime.isEnabled(applicationContext)) {
-            ai.friday.assistant.tunnel.FridayTunnelRuntime.start(applicationContext)
-        }
+        // Live Control starts only under the owner's explicit grant; the
+        // foreground service is the host that keeps it alive in the background.
+        ai.friday.assistant.livecontrol.FridayLiveControlRuntime.start(applicationContext)
 
         runtimeScope.launch {
             runCatching {
@@ -175,8 +169,9 @@ class FridayRuntimeService : Service() {
         val appVisible = ProcessLifecycleOwner.get().lifecycle.currentState
             .isAtLeast(Lifecycle.State.STARTED)
         if (!appVisible) {
-            ai.friday.assistant.diagnostics.FridayInspectionRelayRuntime.stop()
-            ai.friday.assistant.tunnel.FridayTunnelRuntime.stop()
+            // The host is gone and the app is not visible: close the socket. The
+            // owner's grant is unchanged, so the next host start reconnects.
+            ai.friday.assistant.livecontrol.FridayLiveControlRuntime.stop(applicationContext)
         }
         stopOwnedMicrophone()
         runtimeScope.cancel()
@@ -210,15 +205,11 @@ class FridayRuntimeService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val keepAlive = FridayRuntimeController.isEnabled(this)
-        val inspectionActive = ai.friday.assistant.diagnostics.FridayInspectionRelayRuntime.isEnabled(this)
-        val tunnelActive = ai.friday.assistant.tunnel.FridayTunnelRuntime.isEnabled(this)
+        val liveControlActive = ai.friday.assistant.livecontrol.FridayLiveControlRuntime.isEnabled(this)
         val baseStatus = if (microphone) "Microphone in use"
             else if (keepAlive) "Persistent Friday runtime active"
             else "Owner-enabled connection service active"
-        val connections = buildList {
-            if (inspectionActive) add("live inspection")
-            if (tunnelActive) add("ChatGPT tunnel")
-        }.joinToString(" + ")
+        val connections = if (liveControlActive) "Live Control" else ""
         val content = listOf(baseStatus, connections.takeIf { it.isNotBlank() })
             .filterNotNull()
             .joinToString(" · ")
@@ -272,21 +263,18 @@ object FridayRuntimeController {
 
     /** External connections are individually owner-enabled and remain independent of microphone consent. */
     fun isExternalConnectionEnabled(context: Context): Boolean =
-        ai.friday.assistant.diagnostics.FridayInspectionRelayRuntime.isEnabled(context) ||
-            ai.friday.assistant.tunnel.FridayTunnelRuntime.isEnabled(context)
+        ai.friday.assistant.livecontrol.FridayLiveControlRuntime.isEnabled(context)
 
     fun shouldKeepServiceAlive(context: Context): Boolean =
         shouldKeepServiceAlive(
             ownerKeepAlive = isEnabled(context),
-            inspectionEnabled = ai.friday.assistant.diagnostics.FridayInspectionRelayRuntime.isEnabled(context),
-            tunnelEnabled = ai.friday.assistant.tunnel.FridayTunnelRuntime.isEnabled(context)
+            liveControlEnabled = ai.friday.assistant.livecontrol.FridayLiveControlRuntime.isEnabled(context)
         )
 
     internal fun shouldKeepServiceAlive(
         ownerKeepAlive: Boolean,
-        inspectionEnabled: Boolean,
-        tunnelEnabled: Boolean
-    ): Boolean = ownerKeepAlive || inspectionEnabled || tunnelEnabled
+        liveControlEnabled: Boolean
+    ): Boolean = ownerKeepAlive || liveControlEnabled
 
     internal fun shouldPreserveMicrophoneForCoreRequest(
         ownerKeepAlive: Boolean,
@@ -370,7 +358,7 @@ object FridayRuntimeController {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putBoolean(KEY_ENABLED, false).apply()
         if (isExternalConnectionEnabled(context)) {
-            // Keep the owner-enabled inspection/tunnel host, but downgrade it
+            // Keep the owner-enabled Live Control host, but downgrade it
             // to the microphone-free core after Keep Friday Alive is disabled.
             startCore(context)
         } else {

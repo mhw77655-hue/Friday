@@ -139,7 +139,7 @@ fun SettingsScreen() {
     var anthropicTesting by remember { mutableStateOf(false) }
     var anthropicExpanded by remember { mutableStateOf(true) }
     var updatesExpanded by remember { mutableStateOf(false) }
-    var directTunnelExpanded by remember { mutableStateOf(false) }
+    var liveControlExpanded by remember { mutableStateOf(false) }
     var chatGptExpanded by remember { mutableStateOf(true) }
     var personalExpanded by remember { mutableStateOf(false) }
     var deviceExpanded by remember { mutableStateOf(false) }
@@ -666,12 +666,12 @@ fun SettingsScreen() {
 
         }
         SettingsGroup(
-            "Direct ChatGPT inspection tunnel",
-            "Android-hosted · OpenAI Secure MCP Tunnel",
-            directTunnelExpanded,
-            { directTunnelExpanded = !directTunnelExpanded }
+            "Live Control",
+            "One outbound, owner-controlled connection for ChatGPT inspection and typed engineering commands",
+            liveControlExpanded,
+            { liveControlExpanded = !liveControlExpanded }
         ) {
-            FridayDirectTunnelSettingsSection(context)
+            FridayLiveControlSettingsSection(context)
         }
         SettingsGroup("ChatGPT connection", when {
             chatGptConnected -> "Plan use enabled · " + chatGptAccountLabel
@@ -1236,7 +1236,6 @@ fun SettingsScreen() {
         SettingsGroup("GitHub and advanced development", "GitHub token, repository access, REA repair, memory and Builder controls", developmentExpanded, { developmentExpanded = !developmentExpanded }) {
             var repositoryExpanded by remember { mutableStateOf(false) }
             var agentRelayExpanded by remember { mutableStateOf(false) }
-            var liveInspectionExpanded by remember { mutableStateOf(false) }
             var reaExpanded by remember { mutableStateOf(false) }
             var memoryLabExpanded by remember { mutableStateOf(false) }
             SettingsGroup("GitHub repository and device reporting", "Fine-grained token, repository permissions and diagnostics", repositoryExpanded, { repositoryExpanded = !repositoryExpanded }) {
@@ -1244,9 +1243,6 @@ fun SettingsScreen() {
             }
             SettingsGroup("Friday agent collaboration", "Structured GPT task exchange and durable GitHub engineering records; private device data stays off GitHub", agentRelayExpanded, { agentRelayExpanded = !agentRelayExpanded }) {
                 FridayAgentRelaySettingsSection(context)
-            }
-            SettingsGroup("Live ChatGPT inspection", "Private read-only connection to Friday running on this phone", liveInspectionExpanded, { liveInspectionExpanded = !liveInspectionExpanded }) {
-                FridayInspectionSettingsSection(context)
             }
             SettingsGroup("Reverse engineering and repair", "REA investigations and controlled repair workflows", reaExpanded, { reaExpanded = !reaExpanded }) {
                 ReaEngineeringSection(context)

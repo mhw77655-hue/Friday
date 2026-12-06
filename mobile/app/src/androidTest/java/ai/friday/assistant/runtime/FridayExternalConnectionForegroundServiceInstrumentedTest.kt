@@ -6,8 +6,8 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import ai.friday.assistant.MainActivity
-import ai.friday.assistant.diagnostics.FridayInspectionRelayRuntime
-import ai.friday.assistant.diagnostics.FridayInspectionRelayStore
+import ai.friday.assistant.livecontrol.FridayLiveControlRuntime
+import ai.friday.assistant.livecontrol.FridayLiveControlStore
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -17,17 +17,17 @@ import org.junit.runner.RunWith
 class FridayExternalConnectionForegroundServiceInstrumentedTest {
 
     @Test
-    fun ownerEnabledInspectionKeepsMicrophoneFreeForegroundHostAliveAfterAppBackgrounds() {
+    fun ownerEnabledLiveControlKeepsMicrophoneFreeForegroundHostAliveAfterAppBackgrounds() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val preferences = context.getSharedPreferences("friday_live_inspection", Context.MODE_PRIVATE)
+        val preferences = context.getSharedPreferences("friday_live_control", Context.MODE_PRIVATE)
         preferences.edit().clear().commit()
         val scenario = ActivityScenario.launch(MainActivity::class.java)
 
         try {
             scenario.onActivity { activity ->
-                val store = FridayInspectionRelayStore(activity)
-                store.saveEnrollment("https://example.invalid")
-                FridayInspectionRelayRuntime.enable(activity)
+                val store = FridayLiveControlStore(activity)
+                store.saveEnrollment("https://example.invalid", "00000000-0000-4000-8000-000000000001")
+                assertTrue(store.setEnabled(true))
 
                 assertTrue(
                     "an explicit owner-enabled inspection session must start the foreground host",
@@ -55,10 +55,10 @@ class FridayExternalConnectionForegroundServiceInstrumentedTest {
             )
             assertTrue(
                 "the inspection consent lease remains active while the service owns the relay",
-                FridayInspectionRelayStore(context).isEnabled()
+                FridayLiveControlStore(context).isEnabled()
             )
         } finally {
-            runCatching { FridayInspectionRelayRuntime.disable(context) }
+            runCatching { FridayLiveControlRuntime.setEnabled(context, false) }
             runCatching { FridayRuntimeController.stopIfNoPersistentOwner(context) }
             waitUntil(5_000L) { !FridayRuntimeController.isServiceRunning(context) }
             scenario.close()

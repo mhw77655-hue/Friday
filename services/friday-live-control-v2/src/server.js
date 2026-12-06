@@ -785,6 +785,23 @@ httpServer.on("upgrade", (request, socket, head) => {
   websocketServer.handleUpgrade(request, socket, head, ws => websocketServer.emit("connection", ws, request));
 });
 
+// Heartbeat: ping every authenticated device socket; a socket that missed the
+// previous pong is terminated so a half-open phone connection cannot linger as
+// a stale "connected" session. The close handler rejects its pending requests.
+const DEVICE_HEARTBEAT_MS = 30_000;
+const heartbeatTimer = setInterval(() => {
+  for (const [deviceId, connection] of connectedDevices) {
+    if (connection.alive === false) {
+      audit("device_heartbeat_timeout", deviceId);
+      connection.socket.terminate();
+      continue;
+    }
+    connection.alive = false;
+    try { connection.socket.ping(); } catch { connection.socket.terminate(); }
+  }
+}, DEVICE_HEARTBEAT_MS);
+heartbeatTimer.unref();
+
 websocketServer.on("connection", socket => {
   const nonce = randomBytes(32).toString("base64url");
   socket.send(JSON.stringify({ type: "challenge", nonce, serverTime: Date.now() }));

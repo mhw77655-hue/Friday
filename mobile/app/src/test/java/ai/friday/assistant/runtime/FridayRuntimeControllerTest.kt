@@ -11,30 +11,17 @@ class FridayRuntimeControllerTest {
         assertTrue(
             FridayRuntimeController.shouldKeepServiceAlive(
                 ownerKeepAlive = true,
-                inspectionEnabled = false,
-                tunnelEnabled = false
+                liveControlEnabled = false
             )
         )
     }
 
     @Test
-    fun `owner enabled live inspection holds the foreground service without microphone consent`() {
+    fun `owner enabled live control holds the foreground service without microphone consent`() {
         assertTrue(
             FridayRuntimeController.shouldKeepServiceAlive(
                 ownerKeepAlive = false,
-                inspectionEnabled = true,
-                tunnelEnabled = false
-            )
-        )
-    }
-
-    @Test
-    fun `owner enabled direct tunnel holds the foreground service`() {
-        assertTrue(
-            FridayRuntimeController.shouldKeepServiceAlive(
-                ownerKeepAlive = false,
-                inspectionEnabled = false,
-                tunnelEnabled = true
+                liveControlEnabled = true
             )
         )
     }
@@ -44,8 +31,7 @@ class FridayRuntimeControllerTest {
         assertFalse(
             FridayRuntimeController.shouldKeepServiceAlive(
                 ownerKeepAlive = false,
-                inspectionEnabled = false,
-                tunnelEnabled = false
+                liveControlEnabled = false
             )
         )
     }

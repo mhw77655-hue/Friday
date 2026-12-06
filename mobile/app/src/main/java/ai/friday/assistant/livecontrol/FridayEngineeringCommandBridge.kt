@@ -1,0 +1,966 @@
+package ai.friday.assistant.livecontrol
+
+import android.content.Context
+import android.util.AtomicFile
+import ai.friday.assistant.BuildConfig
+import ai.friday.assistant.diagnostics.ProcessExitDiagnostics
+import ai.friday.assistant.bootstrap.plan.ObjectiveExecutionLedgerStore
+import ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker
+import ai.friday.assistant.aiworkforce.table.ChatGPTPlanAuth
+import ai.friday.assistant.aiworkforce.table.ChatGPTPlanBackgroundConsentStore
+import ai.friday.assistant.github.reporting.GitHubCredentialStore
+import ai.friday.assistant.FridayEngine
+import ai.friday.assistant.memory.MemoryNode
+import ai.friday.assistant.env.ModelProviderType
+import ai.friday.assistant.model.ModelTier
+import androidx.work.WorkManager
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
+
+/**
+ * Schema v1: owner-authorized typed command surface for Friday memory, tasks,
+ * models, runtime, diagnostics, architecture and Builder readiness. Builder
+ * kick only schedules Friday's existing constrained worker; it is not a shell
+ * or arbitrary execution interface.
+ * It never exposes arbitrary paths, credentials, unrelated Android apps,
+ * or generic reflection.
+ * The Live Control client enters through submitRemoteCommand and reuses this exact executor.
+ */
+internal object FridayEngineeringCommandBridge {
+    private val commandIdPattern = Regex("^cmd-[0-9a-f]{32}$")
+    private val revisionPattern = Regex("^[0-9a-f]{40}$")
+    private val processingMutex = Mutex()
+
+    /**
+     * Entry point used by the independent Live Control relay. It writes the
+     * same typed envelope consumed by the normal command worker, then executes
+     * through the existing allowlist, authorization checks, event ledger and
+     * idempotent result store.
+     */
+    internal suspend fun submitRemoteCommand(context: Context, request: JSONObject): JSONObject {
+        val app = context.applicationContext
+        val root = File(app.filesDir.canonicalFile, "friday-tunnel/engineering-commands")
+        val pending = File(root, "pending")
+        val completed = File(root, "completed")
+        ensureDirectory(root)
+        ensureDirectory(pending)
+        ensureDirectory(completed)
+
+        val commandId = request.optString("command_id")
+        require(commandIdPattern.matches(commandId)) { "command_identity_invalid" }
+        val bytes = request.toString().toByteArray(Charsets.UTF_8)
+        require(bytes.isNotEmpty() && bytes.size <= MAX_REQUEST_BYTES) { "request_too_large" }
+
+        readRemoteCommandResult(app, commandId)?.let { return it }
+        // Drain/expire the existing bounded inbox before admitting another
+        // command. This is the recovery path for the legacy queue-full state.
+        // The executor rejects expired envelopes and revalidates every live one.
+        processPending(app, pending, completed)
+        val destination = File(pending, "$commandId.json")
+        if (destination.exists()) {
+            require(isPrivateRegularFile(destination, pending, MAX_REQUEST_BYTES) &&
+                destination.readBytes().contentEquals(bytes)) {
+                "command_idempotency_conflict"
+            }
+        } else {
+            require(pending.listFiles().orEmpty().count { it.name.endsWith(".json") } < 32) {
+                "engineering_command_queue_full"
+            }
+            val atomic = AtomicFile(destination)
+            val output = atomic.startWrite()
+            try {
+                output.write(bytes)
+                atomic.finishWrite(output)
+            } catch (failure: Throwable) {
+                atomic.failWrite(output)
+                throw failure
+            }
+        }
+
+        processPending(app, pending, completed)
+        var completedResult: JSONObject? = null
+        withTimeoutOrNull(12_000L) {
+            while (completedResult == null) {
+                completedResult = readRemoteCommandResult(app, commandId)
+                if (completedResult == null) delay(100L)
+            }
+        }
+        return completedResult ?: JSONObject()
+            .put("schema", RESPONSE_SCHEMA)
+            .put("command_id", commandId)
+            .put("status", "pending")
+            .put("identity_sha256", request.optString("identity_sha256"))
+    }
+
+    internal fun readRemoteCommandResult(context: Context, commandId: String): JSONObject? {
+        if (!commandIdPattern.matches(commandId)) return null
+        val directory = File(context.applicationContext.filesDir, "friday-tunnel/engineering-commands/completed")
+        if (!directory.isDirectory || directory.canonicalFile != directory.absoluteFile) return null
+        val file = File(directory, "$commandId.json")
+        if (!isPrivateRegularFile(file, directory, MAX_RESPONSE_BYTES.toLong())) return null
+        val result = runCatching { JSONObject(String(file.readBytes(), Charsets.UTF_8)) }.getOrNull() ?: return null
+        if (result.optString("schema") != RESPONSE_SCHEMA ||
+            result.optString("command_id") != commandId ||
+            !result.optString("identity_sha256").matches(Regex("^[0-9a-f]{64}$")) ||
+            result.optString("status") !in setOf("completed", "failed", "rejected")) return null
+        return result
+    }
+
+    private suspend fun processPending(context: Context, pending: File, completed: File) {
+        processingMutex.withLock { processPendingUnlocked(context, pending, completed) }
+    }
+
+    private suspend fun processPendingUnlocked(context: Context, pending: File, completed: File) {
+        pending.listFiles().orEmpty().asSequence()
+            .filter { it.name.endsWith(".json") }
+            .take(MAX_COMMANDS_PER_CYCLE)
+            .forEach { requestFile ->
+                val commandId = requestFile.name.removeSuffix(".json")
+                if (!commandIdPattern.matches(commandId) ||
+                    !isPrivateRegularFile(requestFile, pending, MAX_REQUEST_BYTES)
+                ) return@forEach
+                if (File(completed, "$commandId.json").exists()) {
+                    requestFile.delete()
+                    return@forEach
+                }
+                val bytes = runCatching { requestFile.readBytes() }.getOrNull()
+                    ?: return@forEach
+                val envelope = runCatching { JSONObject(String(bytes, Charsets.UTF_8)) }.getOrNull()
+                val operation = envelope?.optString("operation")
+                    ?.takeIf { it.matches(Regex("^[a-z][a-z0-9_.]{1,63}$")) } ?: "unknown"
+                val manifestHash = envelope?.optString("manifest_hash")
+                    ?.takeIf { it.matches(Regex("^[0-9a-f]{64}$")) } ?: CAPABILITY_MANIFEST_HASH
+                val identity = envelope?.optString("identity_sha256")
+                    ?.takeIf { it.matches(Regex("^[0-9a-f]{64}$")) } ?: sha256Hex(bytes)
+                // A process may die after a side effect but before its response is
+                // committed. Never replay an uncertain command: recover from the
+                // ledger and surface uncertainty instead of duplicating the action.
+                val priorState = runCatching { readEngineeringCommandState(context, commandId) }
+                    .getOrElse { return@forEach } // Corrupt/unavailable ledger: fail closed and retain the request.
+                if (priorState != null) {
+                    val startedEvent = priorState.getJSONObject("started")
+                    val finishedEvent = priorState.optJSONObject("finished")
+                    val recoveredOutcome = if (finishedEvent == null) {
+                        val finishRecorded = runCatching {
+                            appendEngineeringEvent(
+                                context, "COMMAND_FINISHED", commandId,
+                                startedEvent.optString("operation"), "failed",
+                                "command_outcome_unknown_after_interruption",
+                                startedEvent.optString("source_revision"),
+                                startedEvent.optString("manifest_hash")
+                            )
+                        }.isSuccess
+                        if (finishRecorded) Triple("failed", "command_outcome_unknown_after_interruption", null)
+                        else Triple("failed", "event_ledger_finish_unavailable", null)
+                    } else if (finishedEvent.optString("status") == "completed") {
+                        Triple("failed", "command_result_lost_after_restart", null)
+                    } else {
+                        Triple(
+                            "failed",
+                            finishedEvent.optString("failure_code").takeIf { it.matches(Regex("^[a-z][a-z0-9_]{1,63}$")) }
+                                ?: "previous_attempt_failed",
+                            null
+                        )
+                    }
+                    writeResponse(
+                        completed, commandId, identity,
+                        recoveredOutcome.first, recoveredOutcome.second, recoveredOutcome.third
+                    )
+                    requestFile.delete()
+                    return@forEach
+                }
+                val started = runCatching {
+                    appendEngineeringEvent(context, "COMMAND_STARTED", commandId, operation,
+                        "STARTED", null, BuildConfig.SOURCE_REVISION, manifestHash)
+                }.isSuccess
+                val outcome = if (!started) {
+                    Triple("failed", "event_ledger_unavailable", null)
+                } else {
+                    runCatching { execute(context, commandId, bytes) }.fold(
+                        onSuccess = { result ->
+                            if (result.has("verified") && !result.optBoolean("verified")) {
+                                Triple("failed", "ui_postcondition_failed", result)
+                            } else {
+                                Triple("completed", null, result)
+                            }
+                        },
+                        onFailure = { failure -> Triple("failed", classifyFailure(failure), null) }
+                    )
+                }
+                val finalOutcome = if (started) {
+                    val finishRecorded = runCatching {
+                        appendEngineeringEvent(context, "COMMAND_FINISHED", commandId, operation,
+                            outcome.first, outcome.second, BuildConfig.SOURCE_REVISION, manifestHash)
+                    }.isSuccess
+                    if (finishRecorded) outcome else
+                        Triple("failed", "event_ledger_finish_unavailable", outcome.third)
+                } else outcome
+                writeResponse(completed, commandId, identity, finalOutcome.first, finalOutcome.second, finalOutcome.third)
+                requestFile.delete()
+            }
+    }
+
+    /**
+     * Read-only operational observability is covered by the owner's enabled
+     * Live Control connection and the signed, expiring, manifest-bound command
+     * envelope. Mutating or execution-capable commands still require the
+     * separate standing engineering-control grant.
+     *
+     * Keep this allowlist deliberately narrow: no memory contents, UI actions,
+     * model changes, task creation, inventory refresh or Builder kick.
+     */
+    internal fun requiresStandingEngineeringAuthorization(operation: String): Boolean =
+        operation !in READ_ONLY_OPERATION_ALLOWLIST
+
+    private val READ_ONLY_OPERATION_ALLOWLIST = setOf(
+        "tasks.list",
+        "models.status",
+        "runtime.status",
+        "diagnostics.status",
+        "diagnostics.failures",
+        "diagnostics.process_exits",
+        "events.observe",
+        "objectives.status",
+        "builder.status",
+        "system.graph"
+    )
+
+    private suspend fun execute(context: Context, commandId: String, bytes: ByteArray): JSONObject {
+        require(bytes.isNotEmpty() && bytes.size <= MAX_REQUEST_BYTES) { "request_too_large" }
+        val request = JSONObject(String(bytes, Charsets.UTF_8))
+        require(request.keys().asSequence().toSet() == EXPECTED_REQUEST_KEYS) { "command_envelope_invalid" }
+        require(request.optString("schema") == SCHEMA) { "command_schema_invalid" }
+        require(request.optString("command_id") == commandId) { "command_identity_invalid" }
+        val revision = request.optString("source_revision").lowercase()
+        require(revisionPattern.matches(revision) && revision == BuildConfig.SOURCE_REVISION.lowercase()) {
+            "command_source_revision_mismatch"
+        }
+        val now = System.currentTimeMillis()
+        val createdAt = request.getLong("created_at_epoch_ms")
+        val expiresAt = request.getLong("expires_at_epoch_ms")
+        require(createdAt > 0 && createdAt <= now + MAX_CLOCK_SKEW_MS &&
+            expiresAt > now && expiresAt <= createdAt + MAX_COMMAND_TTL_MS
+        ) { "command_expired_or_invalid" }
+        val idempotencyKey = request.optString("idempotency_key")
+        val manifestHash = request.optString("manifest_hash")
+        val args = request.optJSONObject("arguments") ?: JSONObject()
+        require(idempotencyKey.matches(Regex("^[A-Za-z0-9._:-]{8,128}$"))) {
+            "command_idempotency_invalid"
+        }
+        require(isCurrentManifestHash(manifestHash)) { "command_capability_manifest_stale" }
+        // Match Go encoding/json's deterministic object-key ordering and compact
+        // representation explicitly. JSONObject.toString() does not promise a
+        // cross-runtime canonical key order, which can otherwise make a valid
+        // command fail its integrity check on Android.
+        val identityPayload = commandIdentityPayload(
+            request.optString("operation"), args, manifestHash, revision, idempotencyKey
+        )
+        require(sha256Hex(identityPayload.toByteArray(Charsets.UTF_8)) ==
+            request.optString("identity_sha256")) { "command_identity_digest_invalid" }
+        val operation = request.optString("operation")
+        if (requiresStandingEngineeringAuthorization(operation)) {
+            require(FridayLiveControlStore(context).isEngineeringControlEnabled()) {
+                "owner_engineering_authorization_disabled"
+            }
+        }
+        return when (operation) {
+            "memory.query" -> queryMemory(args)
+            "memory.history" -> memoryHistory(args)
+            "memory.add_fact" -> addMemoryFact(args, commandId)
+            "tasks.list" -> listTasks(args)
+            "models.status" -> modelsStatus(args)
+            "models.set_active_provider" -> setActiveProvider(args)
+            "models.load_model" -> loadModel(args)
+            "models.unload_model" -> unloadModel(args)
+            "models.refresh_health" -> refreshModelHealth(args)
+            "runtime.status" -> runtimeStatus(args)
+            "diagnostics.status" -> diagnosticsStatus(args, context)
+            "diagnostics.failures" -> diagnosticsFailures(args)
+            "events.observe" -> observeEngineeringEvents(context, args)
+            "diagnostics.process_exits" -> {
+                requireOnlyKeys(args, emptySet())
+                FridayProcessExitSummary.fromRecords(
+                    ProcessExitDiagnostics.readSummary(context),
+                    ProcessExitDiagnostics.lowMemoryKillReportSupport()
+                )
+            }
+            "ui.snapshot" -> FridayEngineeringUiOperator.snapshot(context)
+            "ui.act" -> FridayEngineeringUiOperator.act(context, args)
+            "system.graph" -> systemGraph(args)
+            "objectives.status" -> objectivesStatus(context, args)
+            "builder.status" -> builderStatus(context, args)
+            "builder.kick" -> builderKick(context, args)
+            "runtime.refresh_inventory" -> {
+                val file = FridayEngineeringInventoryStore.refresh(context)
+                val inventoryBytes = file.length()
+                require(inventoryBytes > 0L && inventoryBytes <= MAX_INVENTORY_RESPONSE_BYTES) {
+                    "engineering_inventory_response_too_large"
+                }
+                val inventory = JSONObject(file.readText(Charsets.UTF_8))
+                JSONObject()
+                    .put("refreshed", true)
+                    .put("inventory_schema", FridayEngineeringInventoryStore.SCHEMA)
+                    .put("inventory_bytes", inventoryBytes)
+                    .put("inventory", inventory)
+            }
+            else -> throw IllegalArgumentException("operation_not_allowlisted")
+        }
+    }
+
+    private fun observeEngineeringEvents(context: Context, args: JSONObject): JSONObject {
+        requireOnlyKeys(args, setOf("after_sequence", "limit"))
+        val afterSequence = args.optLong("after_sequence", 0L)
+        val limit = args.optInt("limit", 50)
+        val root = File(context.filesDir, "friday-tunnel")
+        ensureDirectory(root)
+        return FridayEngineeringEventLedger(File(root, "engineering-ledger.jsonl"))
+            .observe(afterSequence, limit)
+    }
+
+    private fun objectivesStatus(context: Context, args: JSONObject): JSONObject {
+        requireOnlyKeys(args, emptySet())
+        return summarizeObjectiveLedger(ObjectiveExecutionLedgerStore(context).snapshot())
+    }
+
+    private fun builderStatus(context: Context, args: JSONObject): JSONObject {
+        requireOnlyKeys(args, emptySet())
+        val initialStates = runCatching {
+            WorkManager.getInstance(context).getWorkInfosForUniqueWork(
+                ObjectiveExecutionWorker.UNIQUE_INITIAL_WORK
+            ).get(5, TimeUnit.SECONDS).map { it.state.name }
+        }.getOrNull()
+        val periodicStates = runCatching {
+            WorkManager.getInstance(context).getWorkInfosForUniqueWork(
+                ObjectiveExecutionWorker.UNIQUE_PERIODIC_WORK
+            ).get(5, TimeUnit.SECONDS).map { it.state.name }
+        }.getOrNull()
+        val consentEnabled = ChatGPTPlanBackgroundConsentStore(context).isEnabled()
+        val chatGptConnected = ChatGPTPlanAuth(context).isConnected()
+        val githubConfigured = GitHubCredentialStore(context).isConfigured()
+        val residentAvailable = FridayEngine.modelManager
+            ?.isTierAvailable(ModelTier.RESIDENT) == true
+        val readiness = summarizeBuilderReadiness(
+            chatGptConsentEnabled = consentEnabled,
+            chatGptConnected = chatGptConnected,
+            githubCredentialConfigured = githubConfigured,
+            residentModelAvailable = residentAvailable,
+            initialWorkStates = initialStates.orEmpty(),
+            periodicWorkStates = periodicStates.orEmpty()
+        )
+        readiness.put("work_status_available", initialStates != null && periodicStates != null)
+        readiness.put("objective_ledger", objectivesStatus(context, JSONObject()))
+        return readiness
+    }
+
+    private fun builderKick(context: Context, args: JSONObject): JSONObject {
+        requireOnlyKeys(args, emptySet())
+        val before = builderStatus(context, JSONObject())
+        if (!before.optBoolean("execution_ready")) {
+            return before
+                .put("kick_requested", false)
+                .put("kick_blocked", "no_authorized_execution_model")
+        }
+        ObjectiveExecutionWorker.enqueue(context)
+        return builderStatus(context, JSONObject()).put("kick_requested", true)
+    }
+
+    internal fun summarizeBuilderReadiness(
+        chatGptConsentEnabled: Boolean,
+        chatGptConnected: Boolean,
+        githubCredentialConfigured: Boolean,
+        residentModelAvailable: Boolean,
+        initialWorkStates: List<String>,
+        periodicWorkStates: List<String>
+    ): JSONObject {
+        val cloudExecutionReady = chatGptConsentEnabled && chatGptConnected
+        val executionReady = residentModelAvailable || cloudExecutionReady
+        val blockers = JSONArray()
+        if (!executionReady) blockers.put("no_authorized_execution_model")
+        if (!residentModelAvailable && !chatGptConsentEnabled) blockers.put("chatgpt_background_consent_disabled")
+        if (!residentModelAvailable && chatGptConsentEnabled && !chatGptConnected) blockers.put("chatgpt_plan_not_connected")
+        if (!githubCredentialConfigured) blockers.put("github_repository_credential_missing")
+        val allStates = initialWorkStates + periodicWorkStates
+        val workerActive = allStates.any { it == "RUNNING" }
+        val workerScheduled = allStates.any { it == "ENQUEUED" || it == "BLOCKED" }
+        return JSONObject()
+            .put("chatgpt_background_consent_enabled", chatGptConsentEnabled)
+            .put("chatgpt_plan_connected", chatGptConnected)
+            .put("github_repository_credential_configured", githubCredentialConfigured)
+            .put("resident_model_available", residentModelAvailable)
+            .put("cloud_execution_authorized", cloudExecutionReady)
+            .put("local_execution_authorized", residentModelAvailable)
+            .put("execution_ready", executionReady)
+            .put("candidate_publication_ready", executionReady && githubCredentialConfigured)
+            .put("worker_active", workerActive)
+            .put("worker_scheduled", workerScheduled)
+            .put("initial_work_states", JSONArray(initialWorkStates))
+            .put("periodic_work_states", JSONArray(periodicWorkStates))
+            .put("blockers", blockers)
+    }
+
+    internal fun summarizeObjectiveLedger(ledger: JSONObject?): JSONObject {
+        if (ledger == null) {
+            return JSONObject().put("available", false).put("reason", "objective_ledger_not_initialized")
+        }
+        val objectives = ledger.optJSONArray("objectives") ?: JSONArray()
+        val phases = ledger.optJSONArray("phases") ?: JSONArray()
+        val tasks = ledger.optJSONArray("tasks") ?: JSONArray()
+        return JSONObject()
+            .put("available", true)
+            .put("schema_version", ledger.optInt("schema_version", 0))
+            .put("plan_sha256", ledger.optString("plan_sha256"))
+            .put("source_revision", ledger.optString("source_revision"))
+            .put("execution_state", ledger.optString("execution_state"))
+            .put("active_task_id", ledger.opt("active_task_id") ?: JSONObject.NULL)
+            .put("created_at_epoch_ms", ledger.optLong("created_at_epoch_ms"))
+            .put("updated_at_epoch_ms", ledger.optLong("updated_at_epoch_ms"))
+            .put("objective_count", objectives.length())
+            .put("objectives", JSONArray().apply {
+                for (index in 0 until minOf(objectives.length(), 7)) {
+                    val item = objectives.optJSONObject(index) ?: continue
+                    put(JSONObject()
+                        .put("id", item.optString("id"))
+                        .put("title", item.optString("title").take(180))
+                        .put("status", item.optString("status"))
+                        .put("previous_status", item.opt("previous_status") ?: JSONObject.NULL)
+                        .put("content_sha256", item.optString("content_sha256")))
+                }
+            })
+            .put("phase_count", phases.length())
+            .put("phases", JSONArray().apply {
+                for (index in 0 until minOf(phases.length(), 9)) {
+                    val item = phases.optJSONObject(index) ?: continue
+                    put(JSONObject()
+                        .put("id", item.optInt("id", -1))
+                        .put("title", item.optString("title").take(180))
+                        .put("status", item.optString("status"))
+                        .put("previous_status", item.opt("previous_status") ?: JSONObject.NULL)
+                        .put("content_sha256", item.optString("content_sha256"))
+                        .put("last_verified_at_epoch_ms", item.opt("last_verified_at_epoch_ms") ?: JSONObject.NULL)
+                        .put("evidence_ref_count", item.optJSONArray("evidence_refs")?.length() ?: 0))
+                }
+            })
+            .put("task_count", tasks.length())
+            .put("tasks", JSONArray().apply {
+                for (index in 0 until minOf(tasks.length(), 20)) {
+                    val item = tasks.optJSONObject(index) ?: continue
+                    put(JSONObject()
+                        .put("task_id", item.optString("task_id").take(160))
+                        .put("objective_id", item.optString("objective_id"))
+                        .put("phase_id", item.opt("phase_id") ?: JSONObject.NULL)
+                        .put("task_type", item.optString("task_type"))
+                        .put("goal", item.optString("goal").take(220))
+                        .put("status", item.optString("status"))
+                        .put("executor", item.optString("executor"))
+                        .put("dependency_state", item.optString("dependency_state"))
+                        .put("checkpoint_stage", item.optJSONObject("checkpoint")?.optString("stage") ?: "UNKNOWN")
+                        .put("created_at_epoch_ms", item.optLong("created_at_epoch_ms"))
+                        .put("updated_at_epoch_ms", item.optLong("updated_at_epoch_ms")))
+                }
+            })
+            .put("tasks_truncated", tasks.length() > 20)
+    }
+    private fun modelsStatus(args: JSONObject): JSONObject {
+        requireOnlyKeys(args, emptySet())
+        val manager = checkNotNull(FridayEngine.modelManager) { "model_manager_unavailable" }
+        return JSONObject()
+            .put("active_provider", manager.activeProvider.value.providerType.name)
+            .put("available_providers", JSONArray(manager.availableProviders.value.map { it.providerType.name }))
+            .put("is_loading", manager.isLoading.value)
+            .put("active_health", providerHealthJson(manager.providerHealth.value))
+            .put("provider_health", JSONObject().apply {
+                manager.providerHealths.value.toSortedMap(compareBy { it.name }).forEach { (type, health) ->
+                    put(type.name, providerHealthJson(health))
+                }
+            })
+            .put("in_app_tiers", summarizeInAppModelTiers(
+                residentLoaded = manager.isTierLoaded(ModelTier.RESIDENT),
+                reasoningLoaded = manager.isTierLoaded(ModelTier.ON_DEMAND_REASONING),
+                voiceLoaded = manager.isTierLoaded(ModelTier.VOICE),
+                visionLoaded = manager.isTierLoaded(ModelTier.VISION)
+            ))
+    }
+
+    internal fun summarizeInAppModelTiers(
+        residentLoaded: Boolean,
+        reasoningLoaded: Boolean,
+        voiceLoaded: Boolean,
+        visionLoaded: Boolean
+    ): JSONObject = JSONObject()
+        .put("resident_loaded", residentLoaded)
+        .put("reasoning_loaded", reasoningLoaded)
+        .put("voice_loaded", voiceLoaded)
+        .put("vision_loaded", visionLoaded)
+
+    internal fun modelLoadResult(
+        type: ModelProviderType,
+        modelId: String,
+        tier: ModelTier,
+        tierLoaded: Boolean
+    ): JSONObject {
+        val modelArtifactRequired = type != ModelProviderType.HEURISTIC && type != ModelProviderType.NONE
+        val loaded = !modelArtifactRequired || tierLoaded
+        return JSONObject()
+            .put("provider_type", type.name)
+            .put("model_id", modelId)
+            .put("tier", tier.name)
+            .put("model_artifact_required", modelArtifactRequired)
+            .put("loaded", loaded)
+            .put("error_code", if (loaded) JSONObject.NULL else "model_backend_unavailable")
+    }
+
+    private fun providerHealthJson(health: ai.friday.assistant.model.ProviderHealth): JSONObject =
+        JSONObject().put("healthy", health.isHealthy)
+            .put("latency_ms", health.latencyMs)
+            .put("model_loaded", health.modelLoaded)
+            .put("current_model", health.currentModel ?: JSONObject.NULL)
+            .put("checked_at_epoch_ms", health.checkedAt)
+            .put("error_present", !health.error.isNullOrBlank())
+
+    private suspend fun setActiveProvider(args: JSONObject): JSONObject {
+        requireOnlyKeys(args, setOf("provider_type"))
+        val type = providerType(args)
+        val manager = checkNotNull(FridayEngine.modelManager) { "model_manager_unavailable" }
+        manager.setActiveProvider(type).getOrThrow()
+        return JSONObject().put("active_provider", manager.activeProvider.value.providerType.name)
+            .put("changed", true)
+    }
+
+    private suspend fun loadModel(args: JSONObject): JSONObject {
+        requireOnlyKeys(args, setOf("provider_type", "model_id"))
+        val type = providerType(args)
+        val modelId = requiredBoundedString(args, "model_id", 240)
+        val manager = checkNotNull(FridayEngine.modelManager) { "model_manager_unavailable" }
+        manager.loadModel(type, modelId).getOrThrow()
+        val tier = when (type) {
+            ModelProviderType.HEURISTIC, ModelProviderType.NONE -> ModelTier.RESIDENT
+            else -> ModelTier.ON_DEMAND_REASONING
+        }
+        return modelLoadResult(
+            type = type,
+            modelId = modelId,
+            tier = tier,
+            tierLoaded = manager.isTierLoaded(tier)
+        )
+    }
+
+    private suspend fun unloadModel(args: JSONObject): JSONObject {
+        requireOnlyKeys(args, setOf("provider_type"))
+        val type = providerType(args)
+        val manager = checkNotNull(FridayEngine.modelManager) { "model_manager_unavailable" }
+        manager.unloadModel(type).getOrThrow()
+        return JSONObject().put("provider_type", type.name).put("unload_requested", true)
+    }
+
+    private fun refreshModelHealth(args: JSONObject): JSONObject {
+        requireOnlyKeys(args, emptySet())
+        val manager = checkNotNull(FridayEngine.modelManager) { "model_manager_unavailable" }
+        manager.refreshHealth()
+        return JSONObject().put("refresh_requested", true)
+    }
+
+    private fun providerType(args: JSONObject): ModelProviderType {
+        val value = requiredBoundedString(args, "provider_type", 40)
+        return runCatching { ModelProviderType.valueOf(value) }
+            .getOrElse { throw IllegalArgumentException("provider_type_invalid") }
+    }
+
+    private fun runtimeStatus(args: JSONObject): JSONObject {
+        requireOnlyKeys(args, emptySet())
+        val binder = checkNotNull(FridayEngine.runtimeBinder) { "runtime_binder_unavailable" }
+        val active = binder.activeConnection.value
+        return JSONObject()
+            .put("active_connection", active?.let { connection ->
+                val health = when (val state = connection.health) {
+                    ai.friday.assistant.runtime.RuntimeHealth.HEALTHY -> "healthy"
+                    is ai.friday.assistant.runtime.RuntimeHealth.DEGRADED -> "degraded"
+                    is ai.friday.assistant.runtime.RuntimeHealth.UNHEALTHY -> "unhealthy"
+                    ai.friday.assistant.runtime.RuntimeHealth.UNKNOWN -> "unknown"
+                }
+                JSONObject()
+                    .put("connection_type", connection.connectionType.name)
+                    .put("endpoint", safeEndpoint(connection.endpoint))
+                    .put("connected", connection.isConnected)
+                    .put("health", health)
+                    .put("capabilities", JSONArray(connection.capabilities.sorted()))
+            } ?: JSONObject.NULL)
+            .put("available_runtimes", JSONArray().apply {
+                binder.availableRuntimes.value.take(MAX_RUNTIME_RESULTS).forEach { runtime ->
+                    put(JSONObject()
+                        .put("id", runtime.id.take(120))
+                        .put("name", runtime.name.take(120))
+                        .put("endpoint", safeEndpoint(runtime.endpoint))
+                        .put("model", runtime.model.take(120))
+                        .put("capabilities", JSONArray(runtime.capabilities.take(16).map { it.take(80) }))
+                        .put("last_seen_epoch_ms", runtime.lastSeen)
+                        .put("is_local", runtime.isLocal)
+                        .put("provider_type", runtime.providerType.name))
+                }
+            })
+            .put("available_runtimes_truncated", binder.availableRuntimes.value.size > MAX_RUNTIME_RESULTS)
+    }
+
+    private fun safeEndpoint(value: String): String {
+        val parsed = android.net.Uri.parse(value)
+        val scheme = parsed.scheme?.takeIf { it.matches(Regex("^[A-Za-z][A-Za-z0-9+.-]{0,15}$")) }
+            ?: return "configured"
+        val host = parsed.host?.takeIf { it.length <= 253 && it.isNotBlank() }
+            ?: return "configured"
+        val port = parsed.port.takeIf { it in 1..65535 }?.let { ":$it" }.orEmpty()
+        // Never return user-info, paths, query strings or fragments from a configured endpoint.
+        return "$scheme://$host$port"
+    }
+
+    private fun diagnosticsStatus(args: JSONObject, context: Context): JSONObject {
+        requireOnlyKeys(args, emptySet())
+        val recentFailures = checkNotNull(FridayEngine.getFailureStore()) { "failure_store_unavailable" }
+            .loadRecent(MAX_FAILURE_RESULTS)
+        val turnTrace = FridayEngine.turnTraceStore
+        return JSONObject()
+            .put("recent_failure_count", recentFailures.size)
+            .put("recent_failures_truncated", recentFailures.size == MAX_FAILURE_RESULTS)
+            .put("phone_action_trace_event_count", ai.friday.assistant.diagnostics.PhoneActionDiagnostics.eventCount())
+            .put("turn_trace_enabled", turnTrace?.enabled == true)
+            .put("turn_trace_record_count", turnTrace?.count() ?: 0L)
+            .put("crash_record_count", ai.friday.assistant.diagnostics.CrashJournal.readAll(
+                context.applicationContext as android.app.Application
+            ).length())
+    }
+
+    private fun diagnosticsFailures(args: JSONObject): JSONObject {
+        requireOnlyKeys(args, setOf("limit"))
+        val limit = if (args.has("limit")) args.getInt("limit") else 20
+        require(limit in 1..MAX_FAILURE_RESULTS) { "diagnostics_failure_limit_invalid" }
+        val failures = checkNotNull(FridayEngine.getFailureStore()) { "failure_store_unavailable" }
+            .loadRecent(limit)
+        return JSONObject()
+            .put("count", failures.size)
+            .put("events", JSONArray().apply {
+                failures.forEach { event ->
+                    put(JSONObject()
+                        .put("id", event.id.take(80))
+                        .put("timestamp_epoch_ms", event.timestamp)
+                        .put("source", safeDiagnosticLabel(event.source))
+                        .put("subsystem", safeDiagnosticLabel(event.subsystem))
+                        .put("operation", safeDiagnosticLabel(event.operation))
+                        .put("severity", event.severity.name)
+                        .put("category", event.category.name)
+                        .put("failure_cause", event.failureCause?.name ?: JSONObject.NULL)
+                        .put("recoverability", event.recoverability.name)
+                        .put("attempt", event.attempt.coerceIn(1, 1_000))
+                        .put("recovery_action", event.recoveryAction.name))
+                }
+            })
+    }
+
+    private fun safeDiagnosticLabel(value: String): String =
+        value.replace(Regex("[^A-Za-z0-9_.:/-]"), "_").take(80)
+
+    private fun systemGraph(args: JSONObject): JSONObject {
+        requireOnlyKeys(args, emptySet())
+        val graph = checkNotNull(FridayEngine.systemGraph) { "system_graph_unavailable" }
+        val nodes = graph.allNodes().take(MAX_SYSTEM_NODES)
+        val edges = nodes.flatMap { graph.edgesFrom(it.id) }.distinct().take(MAX_SYSTEM_EDGES)
+        return JSONObject()
+            .put("node_count", graph.nodeCount())
+            .put("edge_count", graph.edgeCount())
+            .put("nodes_truncated", graph.nodeCount() > MAX_SYSTEM_NODES)
+            .put("edges_truncated", graph.edgeCount() > MAX_SYSTEM_EDGES)
+            .put("fixed_invariants", JSONArray(graph.fixedInvariants().map { it.id }.take(MAX_SYSTEM_NODES)))
+            .put("nodes", JSONArray().apply {
+                nodes.forEach { node ->
+                    put(JSONObject().put("id", node.id.take(120)).put("name", node.name.take(120))
+                        .put("organ_type", node.organType.name)
+                        .put("qualified_class_name", node.qualifiedClassName?.take(160) ?: JSONObject.NULL)
+                        .put("fixed_invariant", node.isFixedInvariant)
+                        .put("description", node.description.take(240)))
+                }
+            })
+            .put("edges", JSONArray().apply {
+                edges.forEach { edge ->
+                    put(JSONObject().put("from", edge.fromId).put("to", edge.toId).put("kind", edge.kind.name))
+                }
+            })
+    }
+
+    private fun listTasks(args: JSONObject): JSONObject {
+        requireOnlyKeys(args, emptySet())
+        val tasks = FridayEngine.taskInbox?.tasks?.value.orEmpty().takeLast(MAX_TASK_RESULTS)
+        return JSONObject().put("count", tasks.size)
+            .put("tasks", JSONArray().apply {
+                tasks.forEach { task ->
+                    put(JSONObject()
+                        .put("id", task.id)
+                        .put("source", task.source)
+                        .put("description_available", task.description.isNotBlank())
+                        .put("capability", task.capability.take(80))
+                        .put("status", task.status.name)
+                        .put("requires_approval", task.requiresApproval)
+                        .put("created_at_epoch_ms", task.createdAt)
+                        .put("started_at_epoch_ms", task.startedAt ?: JSONObject.NULL)
+                        .put("completed_at_epoch_ms", task.completedAt ?: JSONObject.NULL))
+                }
+            })
+    }
+
+    private fun queryMemory(args: JSONObject): JSONObject {
+        requireOnlyKeys(args, setOf("subject", "predicate"))
+        val subject = optionalBoundedString(args, "subject", 240)
+        val predicate = optionalBoundedString(args, "predicate", 160)
+        require(subject != null || predicate != null) { "memory_query_requires_filter" }
+        val store = checkNotNull(FridayEngine.graphStore) { "memory_graph_unavailable" }
+        val nodes = store.query(subject = subject, predicate = predicate).take(MAX_MEMORY_RESULTS)
+        return JSONObject().put("count", nodes.size).put("truncated", nodes.size == MAX_MEMORY_RESULTS)
+            .put("nodes", JSONArray().apply { nodes.forEach { put(nodeJson(it)) } })
+    }
+
+    private fun memoryHistory(args: JSONObject): JSONObject {
+        requireOnlyKeys(args, setOf("subject", "predicate"))
+        val subject = requiredBoundedString(args, "subject", 240)
+        val predicate = requiredBoundedString(args, "predicate", 160)
+        val store = checkNotNull(FridayEngine.graphStore) { "memory_graph_unavailable" }
+        val nodes = store.getHistory(subject, predicate).take(MAX_MEMORY_RESULTS)
+        return JSONObject().put("count", nodes.size).put("truncated", nodes.size == MAX_MEMORY_RESULTS)
+            .put("nodes", JSONArray().apply { nodes.forEach { put(nodeJson(it)) } })
+    }
+
+    private fun addMemoryFact(args: JSONObject, commandId: String): JSONObject {
+        requireOnlyKeys(args, setOf("subject", "predicate", "object"))
+        val subject = requiredBoundedString(args, "subject", 240)
+        val predicate = requiredBoundedString(args, "predicate", 160)
+        val value = requiredBoundedString(args, "object", 2_000)
+        val store = checkNotNull(FridayEngine.graphStore) { "memory_graph_unavailable" }
+        val source = "chatgpt-engineering:$commandId"
+        // If Android stops after the graph transaction commits but before the
+        // response file is written, replay finds the original source marker and
+        // returns the existing node instead of inserting a duplicate fact.
+        val existing = store.allNodes().firstOrNull { it.source == source }
+        val id = existing?.id ?: store.addFact(subject, predicate, value, source)
+        return JSONObject().put("node_id", id).put("subject", subject)
+            .put("predicate", predicate).put("stored", true).put("replayed", existing != null)
+    }
+
+    private fun nodeJson(node: MemoryNode): JSONObject {
+        val objectValue = node.`object`
+        return JSONObject()
+        .put("id", node.id.take(120))
+        .put("subject", node.subject.take(240))
+        .put("predicate", node.predicate.take(160))
+        .put("object", objectValue.take(MAX_MEMORY_OBJECT_CHARS))
+        .put("object_truncated", objectValue.length > MAX_MEMORY_OBJECT_CHARS)
+        .put("source", node.source.take(160))
+        .put("valid_from_epoch_ms", node.validFrom)
+        .put("valid_until_epoch_ms", node.validUntil ?: JSONObject.NULL)
+        .put("superseded_by", node.supersededBy ?: JSONObject.NULL)
+        .put("salience", node.salience.toDouble())
+        .put("access_count", node.accessCount)
+        .put("accessibility", node.accessibility?.toDouble() ?: JSONObject.NULL)
+        .put("relevance", node.relevance?.toDouble() ?: JSONObject.NULL)
+        .put("importance", node.importance?.toDouble() ?: JSONObject.NULL)
+        .put("uncertainty", node.uncertainty?.toDouble() ?: JSONObject.NULL)
+        .put("novelty", node.novelty?.toDouble() ?: JSONObject.NULL)
+        .put("consent", node.consent?.toDouble() ?: JSONObject.NULL)
+        .put("cost", node.cost?.toDouble() ?: JSONObject.NULL)
+    }
+
+    private fun requiredBoundedString(args: JSONObject, key: String, max: Int): String =
+        args.optString(key, "").trim().also {
+            require(it.isNotEmpty() && it.length <= max) { "command_argument_invalid" }
+        }
+
+    private fun optionalBoundedString(args: JSONObject, key: String, max: Int): String? =
+        if (!args.has(key) || args.isNull(key)) null else requiredBoundedString(args, key, max)
+
+    private fun requireOnlyKeys(args: JSONObject, allowed: Set<String>) {
+        require(args.keys().asSequence().all { it in allowed }) { "command_arguments_invalid" }
+    }
+
+    private fun writeResponse(
+        completed: File, commandId: String, identitySha256: String, status: String, failureCode: String?, result: JSONObject?
+    ) {
+        if (!commandIdPattern.matches(commandId)) return
+        val payload = JSONObject().put("schema", RESPONSE_SCHEMA).put("command_id", commandId)
+            .put("status", status).put("identity_sha256", identitySha256).put("completed_at_epoch_ms", System.currentTimeMillis())
+        failureCode?.let { payload.put("failure_code", it) }
+        result?.let { payload.put("result", it) }
+        var bytes = payload.toString().toByteArray(Charsets.UTF_8)
+        if (bytes.size > MAX_RESPONSE_BYTES) {
+            payload.remove("result")
+            payload.put("status", "failed")
+            payload.put("failure_code", "response_too_large")
+            bytes = payload.toString().toByteArray(Charsets.UTF_8)
+            if (bytes.size > MAX_RESPONSE_BYTES) return
+        }
+        val destination = File(completed, "$commandId.json")
+        if (destination.canonicalFile.parentFile != completed.canonicalFile) return
+        val atomic = AtomicFile(destination)
+        val output = atomic.startWrite()
+        try { output.write(bytes); atomic.finishWrite(output) }
+        catch (failure: Throwable) { atomic.failWrite(output); throw failure }
+    }
+
+    private fun readEngineeringCommandState(context: Context, commandId: String): JSONObject? {
+        val root = File(context.filesDir, "friday-tunnel")
+        ensureDirectory(root)
+        return FridayEngineeringEventLedger(File(root, "engineering-ledger.jsonl"))
+            .commandState(commandId)
+    }
+
+    private fun appendEngineeringEvent(
+        context: Context,
+        eventType: String,
+        commandId: String,
+        operation: String,
+        status: String,
+        failureCode: String?,
+        sourceRevision: String,
+        manifestHash: String
+    ) {
+        val root = File(context.filesDir, "friday-tunnel")
+        ensureDirectory(root)
+        FridayEngineeringEventLedger(File(root, "engineering-ledger.jsonl")).append(
+            eventType = eventType,
+            commandId = commandId,
+            operation = operation,
+            status = status,
+            failureCode = failureCode,
+            sourceRevision = sourceRevision,
+            manifestHash = manifestHash
+        )
+    }
+
+    internal fun commandIdentityPayload(
+        operation: String,
+        arguments: JSONObject,
+        manifestHash: String,
+        sourceRevision: String,
+        idempotencyKey: String
+    ): String = """{"operation":${JSONObject.quote(operation)},"arguments":${canonicalJson(arguments)},"manifest_hash":${JSONObject.quote(manifestHash)},"source_revision":${JSONObject.quote(sourceRevision.lowercase())},"idempotency_key":${JSONObject.quote(idempotencyKey)}}"""
+
+    internal fun commandIdentitySha256(
+        operation: String,
+        arguments: JSONObject,
+        manifestHash: String,
+        sourceRevision: String,
+        idempotencyKey: String
+    ): String = sha256Hex(
+        commandIdentityPayload(operation, arguments, manifestHash, sourceRevision, idempotencyKey)
+            .toByteArray(Charsets.UTF_8)
+    )
+
+    internal fun canonicalJson(value: Any?): String = when (value) {
+        null, JSONObject.NULL -> "null"
+        is JSONObject -> value.keys().asSequence().toList().sorted().joinToString(
+            prefix = "{", postfix = "}", separator = ","
+        ) { key ->
+            require(key.all { it.code <= 0x7f }) { "command_object_keys_must_be_ascii" }
+            "${quoteGoJsonString(key)}:${canonicalJson(value.get(key))}"
+        }
+        is JSONArray -> (0 until value.length()).joinToString(
+            prefix = "[", postfix = "]", separator = ","
+        ) { index -> canonicalJson(value.get(index)) }
+        is String -> quoteGoJsonString(value)
+        is Boolean -> value.toString()
+        is Number -> {
+            val number = value.toString()
+            require(number.matches(Regex("-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?"))) {
+                "command_argument_number_invalid"
+            }
+            val integer = java.math.BigDecimal(number).stripTrailingZeros()
+            require(integer.scale() <= 0 && integer.abs() <= java.math.BigDecimal("9007199254740991")) {
+                "command_argument_number_invalid"
+            }
+            if (integer.compareTo(java.math.BigDecimal.ZERO) == 0) "0" else integer.toPlainString()
+        }
+        else -> throw IllegalArgumentException("command_argument_type_invalid")
+    }
+
+    // Mirrors Go encoding/json with SetEscapeHTML(false).
+    private fun quoteGoJsonString(value: String): String = buildString {
+        append('"')
+        var index = 0
+        while (index < value.length) {
+            val ch = value[index]
+            when (ch) {
+                '"' -> append("\\\"")
+                '\\' -> append("\\\\")
+                '\b' -> append("\\b")
+                '\u000C' -> append("\\f")
+                '\n' -> append("\\n")
+                '\r' -> append("\\r")
+                '\t' -> append("\\t")
+                else -> when {
+                    ch.code < 0x20 || ch == '\u2028' || ch == '\u2029' -> append("\\u%04x".format(ch.code))
+                    ch.isHighSurrogate() -> {
+                        require(index + 1 < value.length && value[index + 1].isLowSurrogate()) { "command_string_unicode_invalid" }
+                        append(ch); index++; append(value[index])
+                    }
+                    ch.isLowSurrogate() -> throw IllegalArgumentException("command_string_unicode_invalid")
+                    else -> append(ch)
+                }
+            }
+            index++
+        }
+        append('"')
+    }
+
+    private fun sha256Hex(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+    private fun classifyFailure(failure: Throwable): String {
+        val message = failure.message.orEmpty()
+        return when {
+            message.matches(Regex("^[a-z0-9_]{1,80}$")) -> message
+            failure is IllegalArgumentException -> "command_rejected"
+            else -> "command_failed"
+        }
+    }
+
+    private fun isPrivateRegularFile(file: File, parent: File, maxBytes: Long): Boolean = runCatching {
+        val canonical = file.canonicalFile
+        canonical.parentFile == parent.canonicalFile && file.absoluteFile == canonical &&
+            file.isFile && !java.nio.file.Files.isSymbolicLink(file.toPath()) &&
+            file.length() in 1..maxBytes
+    }.getOrDefault(false)
+
+    private fun ensureDirectory(directory: File) {
+        require(directory.mkdirs() || directory.isDirectory)
+        require(directory.canonicalFile == directory.absoluteFile)
+    }
+
+    private const val SCHEMA = "friday-engineering-command-v2"
+    private const val RESPONSE_SCHEMA = "friday-engineering-command-result-v1"
+    private const val CAPABILITY_MANIFEST_HASH = "c3932dd281c52cf1fd39d18dfb5f54fc486adada830c56f3a4d8ecbb310504f5"
+    private const val MAX_COMMANDS_PER_CYCLE = 8
+    private const val MAX_REQUEST_BYTES = 12 * 1024L
+    private const val MAX_RESPONSE_BYTES = 64 * 1024
+    private const val MAX_MEMORY_RESULTS = 20
+    private const val MAX_MEMORY_OBJECT_CHARS = 1_200
+    private const val MAX_TASK_RESULTS = 20
+    private const val MAX_RUNTIME_RESULTS = 20
+    private const val MAX_FAILURE_RESULTS = 50
+    private const val MAX_INVENTORY_RESPONSE_BYTES = 48L * 1024L
+    private const val MAX_SYSTEM_NODES = 50
+    private const val MAX_SYSTEM_EDGES = 150
+    private const val MAX_COMMAND_TTL_MS = 2 * 60 * 1000L
+    private const val MAX_CLOCK_SKEW_MS = 30_000L
+    internal fun isCurrentManifestHash(value: String): Boolean =
+        value.matches(Regex("^[0-9a-f]{64}$")) &&
+            java.security.MessageDigest.isEqual(
+                value.toByteArray(Charsets.US_ASCII),
+                CAPABILITY_MANIFEST_HASH.toByteArray(Charsets.US_ASCII)
+            )
+
+    private val EXPECTED_REQUEST_KEYS = setOf(
+        "schema", "command_id", "operation", "arguments", "manifest_hash", "source_revision",
+        "idempotency_key", "identity_sha256", "created_at_epoch_ms", "expires_at_epoch_ms"
+    )
+}

@@ -6,13 +6,13 @@ Status: implementation in PR #351; server tests have passed on the current imple
 
 V2 replaces the existing Friday inspection MCP server implementation while preserving the live endpoint and the phone's existing enrollment identity. It does not introduce a second pairing ceremony or a second public hostname.
 
-It reuses the currently installed app's authenticated inspection device identity, but starts the new outbound WebSocket automatically from the already owner-enabled direct Friday tunnel lifecycle. It extends that Android relay client with a typed engineering-command message. This avoids requiring a second inspection-consent toggle, a second pairing ceremony, the old MCP task-proposal queue, or the old direct tunnel's command submission queue.
+The Android app uses a dedicated Live Control client (`ai.friday.assistant.livecontrol`): one outbound WebSocket to `/device`, authenticated with the phone's existing Android Keystore identity. It is gated by its own owner grant (`Enable Live Control`, default OFF, migrated once from the previous owner consent) and, separately, the engineering-control grant. It is hosted by the owner-visible foreground service and resumed on app start, boot and package replacement while authorized.
 
-This is a new backend and command protocol, not a brand-new Android network lifecycle. If the direct tunnel is disabled, the app is force-stopped, the device has no existing inspection enrollment, or Android/OEM policy prevents the service from running, V2 cannot silently bypass those restrictions.
+If Live Control is disabled, the app is force-stopped, the device has no enrollment, or Android/OEM policy prevents the service from running, the channel cannot silently bypass those restrictions. The phone records a redacted status code (for example `dns_failure`, `tls_failure`, `websocket_http_rejected`, `auth_rejected`, `manifest_rejected`, `connected`) instead of failing silently. The server pings device sockets every 30 seconds and terminates stale ones.
 
 ## Topology
 
-- Android Friday app: when its already owner-enabled direct tunnel starts, it also starts the enrolled Live Control WSS client. The new channel stops when that direct tunnel is disabled, unless the owner separately enabled inspection sharing. No inbound phone port, port forwarding, or public device address.
+- Android Friday app: when the owner enables Live Control, the dedicated client opens the enrolled WSS connection with bounded backoff and a 20 second heartbeat. No inbound phone port, port forwarding, or public device address.
 - Cloud service: the replacement server keeps the existing Railway service identity, hostname, OAuth audience, environment variables and mounted /data volume. It preserves enrolled device keys and pairing records.
 - ChatGPT: connects to the same /mcp endpoint through the existing authenticated MCP tunnel. No second ChatGPT connector URL is required.
 - Phone executor: V2 sends typed, versioned command envelopes into Friday's existing private engineering-command inbox. The existing Android executor verifies source revision, manifest hash, expiry, idempotency and operation allowlist, then enforces the standing engineering-control grant for sensitive operations.

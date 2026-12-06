@@ -1,0 +1,89 @@
+package ai.friday.assistant.livecontrol
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class FridayLiveControlStoreTest {
+    private val deviceId = "11111111-1111-4111-8111-111111111111"
+
+    private fun legacyRelay(enrolled: Boolean = true) = FakeSharedPreferences().apply {
+        values["server_url"] = "https://friday-inspection-production.up.railway.app"
+        values["device_id"] = deviceId
+        values["enrolled"] = enrolled
+        values["enabled"] = true // an old inspection lease must never carry over
+    }
+
+    private fun legacyTunnel(enabled: Boolean, engineering: Boolean) = FakeSharedPreferences().apply {
+        values["enabled"] = enabled
+        values["engineering_control_enabled"] = engineering
+    }
+
+    @Test
+    fun migrationPreservesDeviceIdServerAndOwnerConsent() {
+        var cleaned = 0
+        val store = FridayLiveControlStore(FakeSharedPreferences(), legacyRelay(), legacyTunnel(true, true), { cleaned++ })
+        assertTrue(store.isEnrolled())
+        assertEquals(deviceId, store.deviceId())
+        assertEquals("https://friday-inspection-production.up.railway.app", store.serverUrl())
+        assertTrue(store.isEnabled())
+        assertTrue(store.isEngineeringControlEnabled())
+        assertEquals(1, cleaned)
+    }
+
+    @Test
+    fun migrationDoesNotWidenConsent() {
+        val store = FridayLiveControlStore(FakeSharedPreferences(), legacyRelay(), legacyTunnel(true, false))
+        assertTrue(store.isEnabled())
+        assertFalse(store.isEngineeringControlEnabled())
+        val off = FridayLiveControlStore(FakeSharedPreferences(), legacyRelay(), legacyTunnel(false, true))
+        assertFalse(off.isEnabled())
+        assertFalse("engineering grant needs the connection grant", off.isEngineeringControlEnabled())
+        val unpaired = FridayLiveControlStore(FakeSharedPreferences(), legacyRelay(enrolled = false), legacyTunnel(true, true))
+        assertFalse(unpaired.isEnabled())
+        assertFalse(unpaired.isEnrolled())
+    }
+
+    @Test
+    fun migrationRunsOnceAndDoesNotOverwriteLaterOwnerChoices() {
+        val prefs = FakeSharedPreferences()
+        val relay = legacyRelay()
+        val tunnel = legacyTunnel(true, true)
+        FridayLiveControlStore(prefs, relay, tunnel).setEnabled(false)
+        val again = FridayLiveControlStore(prefs, relay, tunnel)
+        assertFalse(again.isEnabled())
+        assertEquals(deviceId, again.deviceId())
+    }
+
+    @Test
+    fun freshInstallDefaultsOffAndNeverInventsDeviceId() {
+        val store = FridayLiveControlStore(FakeSharedPreferences(), null, null)
+        assertFalse(store.isEnabled())
+        assertFalse(store.isEnrolled())
+        assertNull(store.deviceId())
+        assertFalse(store.setEnabled(true))
+        store.saveEnrollment("https://example.invalid", deviceId)
+        assertFalse("pairing alone does not authorize", store.isEnabled())
+        assertTrue(store.setEnabled(true))
+        assertEquals(FridayLiveControlStatus.NOT_STARTED, store.status())
+    }
+
+    @Test
+    fun serverRevocationKeepsIdentityButDropsGrants() {
+        val store = FridayLiveControlStore(FakeSharedPreferences(), legacyRelay(), legacyTunnel(true, true))
+        store.markRevokedByServer()
+        assertFalse(store.isEnabled())
+        assertFalse(store.isEnrolled())
+        assertEquals(deviceId, store.deviceId())
+        assertEquals(FridayLiveControlStatus.REVOKED, store.status())
+    }
+
+    @Test
+    fun statusLineIsRedactedCodeAndDetailOnly() {
+        val store = FridayLiveControlStore(FakeSharedPreferences(), null, null)
+        store.setStatus(FridayLiveControlStatus.HANDSHAKE_REJECTED, 403)
+        assertEquals("websocket_http_rejected(403): Live Control server rejected the WebSocket handshake", store.statusLine())
+    }
+}
