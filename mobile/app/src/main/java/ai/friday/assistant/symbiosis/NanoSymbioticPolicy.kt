@@ -17,7 +17,7 @@ data class HostResourceState(
     val lowMemory: Boolean = false,
     /** Fresh Shizuku PSI assessment: null unavailable, 0 normal, 1 elevated, 2 severe. */
     val systemMemoryPressureLevel: Int? = null,
-    /** Kernel OOM-kill counter delta observed in the recent telemetry window. */
+    /** Recent Android LOW_MEMORY exits and/or kernel OOM-kill delta; zero when neither source observes one. */
     val recentOomKills: Long = 0L
 )
 
