@@ -121,6 +121,18 @@ class ResourceGovernorTest {
     }
 
     @Test
+    fun `recent OOM kill degrades a non-resident wake even when PSI is clear`() {
+        val afterOom = object : ResourceSnapshot by healthy {
+            override val shizukuMemoryPressureLevel: Int = 0
+            override val recentOomKills: Long = 1
+        }
+        assertEquals(
+            AdmissionDecision.DEGRADE_TO(ModelTier.RESIDENT),
+            governor.admit(wake(ModelTier.ON_DEMAND_REASONING), afterOom)
+        )
+    }
+
+    @Test
     fun `high but noncritical CPU is left to Nano for ECO admission`() {
         val busy = FakeResourceSnapshot(
             availableMemoryMb = 1400,
