@@ -2,6 +2,7 @@ package ai.friday.assistant.diagnostics
 
 import android.content.Context
 import ai.friday.assistant.livecontrol.FridayEngineeringEventLedger
+import ai.friday.assistant.livecontrol.FridayEngineeringCommandBridge
 import org.json.JSONObject
 import java.io.File
 import java.nio.file.Files
@@ -12,7 +13,7 @@ import java.nio.file.Files
  */
 internal object FridayEngineeringQueueSnapshot {
     fun capture(context: Context, nowEpochMs: Long = System.currentTimeMillis()): JSONObject {
-        val root = File(context.applicationContext.filesDir, "friday-tunnel")
+        val root = FridayEngineeringCommandBridge.engineeringStorageRoot(context)
         val commands = File(root, "engineering-commands")
         val pendingDirectory = File(commands, "pending")
         val pending = pendingDirectory.listFiles().orEmpty().filter { it.name.endsWith(".json") }
