@@ -18,7 +18,9 @@ data class HostResourceState(
     /** Fresh Shizuku PSI assessment: null unavailable, 0 normal, 1 elevated, 2 severe. */
     val systemMemoryPressureLevel: Int? = null,
     /** Recent Android LOW_MEMORY exits and/or kernel OOM-kill delta; zero when neither source observes one. */
-    val recentOomKills: Long = 0L
+    val recentOomKills: Long = 0L,
+    /** LOW_MEMORY and EXCESSIVE_RESOURCE exits for Friday's processes in the rolling 24-hour window. */
+    val recentResourceExitCount: Long = 0L
 )
 
 enum class SymbioticMode { CRITICAL, ECO, BALANCED, PERFORMANCE }
@@ -164,7 +166,7 @@ class NanoSymbioticPolicy {
         val mode = when {
             host.lowMemory || host.systemMemoryPressureLevel == 2 || host.recentOomKills > 0L ||
                 host.thermalLevel >= 2 || host.availableMemoryMb < 650L -> SymbioticMode.CRITICAL
-            host.systemMemoryPressureLevel == 1 ||
+            host.systemMemoryPressureLevel == 1 || host.recentResourceExitCount >= 2L ||
                 (!host.isCharging && host.batteryPercent in 0..19) ||
                 host.cpuLoadPercent >= 75.0 -> SymbioticMode.ECO
             host.isCharging && host.batteryPercent >= 60 &&
@@ -188,7 +190,9 @@ class NanoSymbioticPolicy {
 
         val reason = when (mode) {
             SymbioticMode.CRITICAL -> "Protecting responsiveness: memory or thermal pressure is high."
-            SymbioticMode.ECO -> "Reducing work to protect battery or CPU headroom."
+            SymbioticMode.ECO -> if (host.recentResourceExitCount >= 2L) {
+                "Reducing work after repeated Android low-memory or excessive-resource process exits."
+            } else "Reducing work to protect battery or CPU headroom."
             SymbioticMode.BALANCED -> "Balancing response quality with available phone resources."
             SymbioticMode.PERFORMANCE -> "The phone currently has headroom for deeper work."
         }
