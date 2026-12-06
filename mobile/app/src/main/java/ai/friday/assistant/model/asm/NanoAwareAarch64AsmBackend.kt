@@ -183,8 +183,8 @@ class NanoAwareAarch64AsmBackend(
         if (!gate.allowed) {
             worker.unloadModel(model.innerHandle)
             active.remove(handle)
-            unavailable[handle] = "Paused to protect your phone. ${gate.reason}"
-            return "I paused local inference to protect your phone. ${gate.reason}"
+            unavailable[handle] = modelAdmissionPauseDetail(gate.reason)
+            return modelAdmissionPauseMessage(gate.reason)
         }
 
         // The worker's thread pool and KV allocation are fixed at process load.
@@ -214,11 +214,11 @@ class NanoAwareAarch64AsmBackend(
         val startedAt = System.nanoTime()
         return try {
             val text = worker.generate(model.innerHandle, prompt)
-            controller.recordOutcome("model_inference:${model.selectedModelId}", text.isNotBlank(), elapsedMs(startedAt))
+            controller.recordOutcome(modelInferenceOutcomeKey(model.selectedModelId), text.isNotBlank(), elapsedMs(startedAt))
             if (text.isBlank()) throw IllegalStateException("The local AArch64 worker returned an empty response.")
             text
         } catch (error: Exception) {
-            controller.recordOutcome("model_inference:${model.selectedModelId}", false, elapsedMs(startedAt))
+            controller.recordOutcome(modelInferenceOutcomeKey(model.selectedModelId), false, elapsedMs(startedAt))
             throw error
         }
     }
@@ -245,8 +245,8 @@ class NanoAwareAarch64AsmBackend(
         if (!gate.allowed) {
             worker.unloadModel(model.innerHandle)
             active.remove(handle)
-            unavailable[handle] = "Paused to protect your phone. \${gate.reason}"
-            emit(GenerationEvent.TextDelta(0, "I paused local inference to protect your phone. \${gate.reason}"))
+            unavailable[handle] = modelAdmissionPauseDetail(gate.reason)
+            emit(GenerationEvent.TextDelta(0, modelAdmissionPauseMessage(gate.reason)))
             emit(GenerationEvent.Completed(1, "resource_admission_denied"))
             return@flow
         }
@@ -290,20 +290,20 @@ class NanoAwareAarch64AsmBackend(
                 emit(event)
             }
             controller.recordOutcome(
-                "model_inference:\${model.selectedModelId}",
+                modelInferenceOutcomeKey(model.selectedModelId),
                 successful,
                 elapsedMs(startedAt)
             )
         } catch (cancelled: CancellationException) {
             controller.recordOutcome(
-                "model_inference:\${model.selectedModelId}",
+                modelInferenceOutcomeKey(model.selectedModelId),
                 false,
                 elapsedMs(startedAt)
             )
             throw cancelled
         } catch (error: Exception) {
             controller.recordOutcome(
-                "model_inference:\${model.selectedModelId}",
+                modelInferenceOutcomeKey(model.selectedModelId),
                 false,
                 elapsedMs(startedAt)
             )

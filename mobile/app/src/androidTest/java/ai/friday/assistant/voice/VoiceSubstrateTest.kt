@@ -67,20 +67,22 @@ class VoiceSubstrateTest {
             val caps = host.capabilitiesJson()
             assertNotNull("capabilities JSON crosses the boundary", caps)
             assertTrue("capabilities expose the kokoro model", caps!!.contains("kokoro-int8-en-v0_19"))
+            assertTrue("capabilities expose the Piper model", caps.contains("piper-en-us-amy-low"))
             assertTrue("capabilities expose the sherpa provider", caps.contains("\"sherpa\""))
 
-            // R2 synthesis: real WAV via the habitat. The Kokoro model is
-            // downloaded on first use (~103 MB, network-gated) — the assert is
-            // lenient when the model isn't present so CI without a download
-            // still proves the contract boundary.
-            val modelPresent = caps.contains("\"present\":true")
-            if (modelPresent) {
-                val audio = runBlocking { host.synthesizeText("hello from the voice habitat") }
-                assertNotNull("synthesis produced audio from the :voice process", audio)
-                assertTrue("audio is a WAV on disk", audio!!.audioFile.exists() && audio.audioFile.length() > 44)
-            } else {
-                android.util.Log.i("VoiceSubstrateTest", "kokoro model not present locally; skipping download-gated synthesis assert")
+            // R2 synthesis: exercise the production Sherpa/Piper JNI callback.
+            // The voice service acquires the pinned Piper model on first use;
+            // if acquisition is unavailable, its explicit system-TTS fallback
+            // still runs inside the same isolated :voice process.
+            val audio = runBlocking {
+                host.synthesizeText(
+                    text = "hello from the voice habitat",
+                    language = "en",
+                    params = VoiceSynthesisParams(preferredProvider = "sherpa")
+                )
             }
+            assertNotNull("synthesis produced audio from the :voice process", audio)
+            assertTrue("audio is a WAV on disk", audio!!.audioFile.exists() && audio.audioFile.length() > 44)
 
             // The offline system provider must produce a real WAV through the
             // same isolated production habitat without downloading a neural model.

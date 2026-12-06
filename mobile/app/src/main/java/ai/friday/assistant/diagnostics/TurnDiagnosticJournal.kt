@@ -33,7 +33,8 @@ class TurnDiagnosticJournal(
         val route: Route,
         val outcome: Outcome,
         val elapsedMs: Long?,
-        val componentId: String? = null
+        val componentId: String? = null,
+        val failureCode: String? = null
     )
 
     enum class Stage {
@@ -64,7 +65,8 @@ class TurnDiagnosticJournal(
         route: Route = Route.UNKNOWN,
         outcome: Outcome = Outcome.OBSERVED,
         elapsedMs: Long? = null,
-        componentId: String? = null
+        componentId: String? = null,
+        failureCode: String? = null
     ) = synchronized(lock) {
         require(exchangeId >= 0L)
         val root = readRoot()
@@ -78,6 +80,7 @@ class TurnDiagnosticJournal(
                 .put("outcome", outcome.name)
                 .put("elapsed_ms", elapsedMs?.coerceAtLeast(0L) ?: JSONObject.NULL)
                 .put("component_id", componentId?.takeIf { COMPONENT_ID.matches(it) } ?: JSONObject.NULL)
+                .put("failure_code", failureCode?.takeIf { it in FAILURE_CODES } ?: JSONObject.NULL)
         )
         val bounded = JSONArray()
         val first = (events.length() - maxEvents).coerceAtLeast(0)
@@ -101,6 +104,7 @@ class TurnDiagnosticJournal(
                 val outcome = runCatching { Outcome.valueOf(item.optString("outcome")) }.getOrDefault(Outcome.OBSERVED)
                 val elapsed = if (item.isNull("elapsed_ms")) null else item.optLong("elapsed_ms")
                 val componentId = if (item.isNull("component_id")) null else item.optString("component_id").takeIf { COMPONENT_ID.matches(it) }
+                val failureCode = if (item.isNull("failure_code")) null else item.optString("failure_code").takeIf { it in FAILURE_CODES }
                 add(Event(
                     atEpochMs = item.optLong("at_epoch_ms"),
                     exchangeId = item.optLong("exchange_id"),
@@ -108,7 +112,8 @@ class TurnDiagnosticJournal(
                     route = route,
                     outcome = outcome,
                     elapsedMs = elapsed,
-                    componentId = componentId
+                    componentId = componentId,
+                    failureCode = failureCode
                 ))
             }
         }
@@ -129,7 +134,8 @@ class TurnDiagnosticJournal(
                     .put("route", event.route.name)
                     .put("outcome", event.outcome.name)
                     .put("elapsed_ms", event.elapsedMs ?: JSONObject.NULL)
-                    .put("component_id", event.componentId ?: JSONObject.NULL))
+                    .put("component_id", event.componentId ?: JSONObject.NULL)
+                    .put("failure_code", event.failureCode ?: JSONObject.NULL))
             }
         }
         JSONObject()
@@ -162,6 +168,10 @@ class TurnDiagnosticJournal(
         const val FILE_NAME = "turn-lifecycle.json"
         const val MAX_EVENTS = 2_000
         private val COMPONENT_ID = Regex("^[a-zA-Z0-9_.-]{1,96}$")
+        private val FAILURE_CODES = setOf(
+            "ILLEGAL_STATE", "ILLEGAL_ARGUMENT", "SECURITY", "IO",
+            "DATABASE", "NULL_POINTER", "TIMEOUT", "REMOTE", "OTHER"
+        )
     }
 }
 
@@ -179,9 +189,10 @@ object FridayTurnDiagnostics {
         route: TurnDiagnosticJournal.Route = TurnDiagnosticJournal.Route.UNKNOWN,
         outcome: TurnDiagnosticJournal.Outcome = TurnDiagnosticJournal.Outcome.OBSERVED,
         elapsedMs: Long? = null,
-        componentId: String? = null
+        componentId: String? = null,
+        failureCode: String? = null
     ) {
-        runCatching { journal?.record(exchangeId, stage, route, outcome, elapsedMs, componentId) }
+        runCatching { journal?.record(exchangeId, stage, route, outcome, elapsedMs, componentId, failureCode) }
     }
 
     fun exportJson(appVersion: String, sourceRevision: String, androidApi: Int): String =

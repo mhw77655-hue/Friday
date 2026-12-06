@@ -537,7 +537,8 @@ class TurnPathAssembly private constructor(
                         outcome = if (transition.success) ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.SUCCEEDED
                             else ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.FAILED,
                         elapsedMs = transition.durationMs,
-                        componentId = transition.organId
+                        componentId = transition.organId,
+                        failureCode = transition.evidence["failure_code"]
                     )
                 }
             )

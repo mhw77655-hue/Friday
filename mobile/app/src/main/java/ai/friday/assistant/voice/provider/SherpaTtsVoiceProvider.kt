@@ -120,6 +120,10 @@ class SherpaTtsVoiceProvider(
         try {
             val tts = ttsFor(entry)
             val sid = speakerIdFor(voiceId)
+            // sherpa-onnx invokes Function1.invoke(FloatArray): Integer from JNI.
+            // A Kotlin lambda is desugared to an ExternalSyntheticLambda without
+            // that concrete method signature on Android; use a kept named class.
+            val callback = SherpaSynthesisCancellationCallback(cancelled)
             val generated = if (id == "pocket") {
                 val referencePath = params.referenceAudioPath
                     ?: return@withContext VoiceSynthesisResult(
@@ -134,17 +138,13 @@ class SherpaTtsVoiceProvider(
                     numSteps = 5,
                     extra = mapOf("max_reference_audio_len" to "12.0")
                 )
-                tts.generateWithConfigAndCallback(text, generation) { _ ->
-                    if (cancelled.get()) 0 else 1
-                }
+                tts.generateWithConfigAndCallback(text, generation, callback)
             } else {
                 tts.generateWithCallback(
                     text = text,
                     sid = sid,
                     speed = params.speechRate,
-                    callback = { _ ->
-                        if (cancelled.get()) 0 else 1
-                    }
+                    callback = callback
                 )
             }
             if (cancelled.get() || generated.samples.isEmpty()) {

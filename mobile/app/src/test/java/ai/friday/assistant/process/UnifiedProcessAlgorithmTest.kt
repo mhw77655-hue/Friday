@@ -101,6 +101,35 @@ class UnifiedProcessAlgorithmTest {
     }
 
     @Test
+    fun `cognitive integrator failure falls back to local expression with safe evidence`() = runBlocking {
+        val algorithm = UnifiedProcessAlgorithm(
+            cognitiveReply = { throw IllegalStateException("private exception text must not be recorded") },
+            localExpression = { "Safe local fallback." }
+        )
+        val result = algorithm.processTurn(
+            UnifiedProcessAlgorithm.TurnRequest(
+                text = "Continue safely",
+                sessionContext = null,
+                interlocutor = null,
+                allowLocalModelWake = true,
+                sendBlock = {}
+            )
+        )
+
+        assertTrue(result.success)
+        assertEquals("Safe local fallback.", result.replyText)
+        assertEquals(null, result.failure)
+        val failed = result.transitions.first { it.organId == "cognition.integrator" }
+        assertFalse(failed.success)
+        assertEquals("ILLEGAL_STATE", failed.evidence["failure_code"])
+        assertEquals(UnifiedProcessAlgorithm.ProcessEvent.LOCAL_EXPRESSION_REQUIRED, failed.evidence["fallback"])
+        assertTrue(result.transitions.any { it.organId == "expression.local" && it.success })
+        assertFalse(result.transitions.any { transition ->
+            transition.evidence.values.any { it.contains("private exception text") }
+        })
+    }
+
+    @Test
     fun `organ registry supports replacement without changing the coordinator`() {
         val algorithm = UnifiedProcessAlgorithm(cognitiveProcess = {})
         val organ = object : UnifiedProcessAlgorithm.Organ {

@@ -19,7 +19,8 @@ class TurnDiagnosticJournalTest {
             route = TurnDiagnosticJournal.Route.UNKNOWN,
             outcome = TurnDiagnosticJournal.Outcome.FAILED,
             elapsedMs = 17,
-            componentId = "cognition.integrator")
+            componentId = "cognition.integrator",
+            failureCode = "ILLEGAL_STATE")
 
         val recovered = TurnDiagnosticJournal(directory, maxEvents = 10, clock = { 200L }).snapshot()
         assertEquals(4, recovered.size)
@@ -30,6 +31,7 @@ class TurnDiagnosticJournalTest {
         assertEquals(42L, recovered.last().exchangeId)
         assertEquals("cognition.integrator", recovered.last().componentId)
         assertEquals(17L, recovered.last().elapsedMs)
+        assertEquals("ILLEGAL_STATE", recovered.last().failureCode)
     }
 
     @Test
@@ -49,6 +51,20 @@ class TurnDiagnosticJournalTest {
         assertFalse(exported.contains("transcript text"))
         assertFalse(json.getJSONObject("privacy").getBoolean("message_bodies_included"))
         assertFalse(json.getJSONObject("privacy").getBoolean("transcripts_included"))
+    }
+
+    @Test
+    fun `free form exception text is excluded from failure code field`() {
+        val directory = Files.createTempDirectory("friday-turn-failure-code").toFile()
+        val journal = TurnDiagnosticJournal(directory)
+        journal.record(
+            exchangeId = 11,
+            stage = TurnDiagnosticJournal.Stage.UPA_TRANSITION,
+            outcome = TurnDiagnosticJournal.Outcome.FAILED,
+            componentId = "cognition.integrator",
+            failureCode = "do not persist exception text"
+        )
+        assertEquals(null, journal.snapshot().single().failureCode)
     }
 
     @Test

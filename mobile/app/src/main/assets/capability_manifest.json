@@ -21,10 +21,15 @@
     "chatgpt_mcp_task_proposal_ingress": false,
     "chatgpt_mcp_task_status_query": false,
     "owner_gated_external_task_intake": false,
-    "physical_device_task_ingress_verified": false
+    "physical_device_task_ingress_verified": false,
+    "whole_device_cpu_process_sampling": true,
+    "whole_device_installed_package_inventory": true,
+    "whole_device_appops_audit": true,
+    "owner_approved_package_repair": false,
+    "longitudinal_per_package_resource_history": false
   },
   "known_limitations": {
-    "inference_path": "The Android production composition uses ProcessIsolatedModelBackend in the app process, Messenger IPC to InferenceService in :inference, and InAppLlamaModelBackend with LocalInferenceEngine. The process boundary is wired; successful inference still requires a supported GGUF model in Friday private storage and sufficient live host resources.",
+    "inference_path": "The Android production composition uses ProcessIsolatedModelBackend in the app process, Messenger IPC to InferenceService in :inference, and NanoAwareAarch64AsmBackend wrapping the packaged AArch64 llm.asm worker. The worker preflights imported GGUF architecture and tensor types, verifies the imported registry and SHA-256 under Friday's private vault, and applies NAE admission before loading and every turn. A compatible model must still be imported into Friday's private storage and fit the phone's live resource budget.",
     "ollama_backend": "OllamaModelBackend and OllamaAdapter remain in the repository for legacy/test/provider purposes. They are not the Android production inference backend. Do not infer a running Ollama server or localhost:11434/8080 dependency from their presence.",
     "llama_cpp_adapter": "LlamaCppAdapter is an optional provider adapter with loopback defaults. Its existence does not prove a llama-server process is installed, started, healthy, or used by the production turn path.",
     "cloud_reasoning": "TurnPathAssembly currently constructs CloudModelRouter with an empty provider list. No cloud reasoning provider is configured by this composition.",
@@ -36,6 +41,7 @@
     "physical_device": "GitHub emulator/instrumentation evidence is not evidence of installation, microphone behaviour, performance, or update continuity on the owner's physical phone.",
     "self_study": "The packaged source index contains structural metadata (paths, packages, declarations and imports), not source text or proof of semantic source comprehension.",
     "task_ingress": "Remote task-proposal intake is retired and is not an available Android capability. Use the dedicated typed Live Control engineering operations only; they remain subject to on-device authorization.",
-    "live_control": "The production remote-control path is the dedicated Android Live Control client over one device-authenticated outbound WebSocket. Read-only inspection snapshots are allowlisted and privacy-minimised. Typed engineering operations are independently checked against the on-device operation allowlist and the owner's separate engineering-control grant. Connection authentication alone does not prove snapshot freshness or runtime availability."
+    "live_control": "The production remote-control path is the dedicated Android Live Control client over one device-authenticated outbound WebSocket. Read-only inspection snapshots are allowlisted and privacy-minimised. Typed engineering operations are independently checked against the on-device operation allowlist and the owner's separate engineering-control grant. Connection authentication alone does not prove snapshot freshness or runtime availability.",
+    "device_optimization": "Friday can take bounded whole-device CPU-process samples and inspect installed-package metadata and AppOps through Shizuku. It does not yet maintain longitudinal per-package resource histories or perform package disable, enable, restore, or uninstall operations. Diagnosis is read-only; no package changes are executed."
   }
 }

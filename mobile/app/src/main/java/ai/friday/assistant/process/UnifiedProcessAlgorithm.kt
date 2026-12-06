@@ -78,6 +78,8 @@ class UnifiedProcessAlgorithm(
         val priority: Double
         fun accepts(event: ProcessEvent, context: ProcessContext): Boolean
         fun suitability(event: ProcessEvent, context: ProcessContext): Double = 0.0
+        /** Events to enqueue when this organ fails; empty means terminal failure. */
+        fun fallbackEventsOnFailure(event: ProcessEvent, context: ProcessContext): List<ProcessEvent> = emptyList()
         suspend fun execute(event: ProcessEvent, context: ProcessContext): OrganResult
     }
 
@@ -135,6 +137,8 @@ class UnifiedProcessAlgorithm(
                 if (!context.request.allowLocalModelWake) return 0.0
                 return if (isResourceConstrained(context.resources)) -80.0 else 10.0
             }
+            override fun fallbackEventsOnFailure(event: ProcessEvent, context: ProcessContext) =
+                listOf(ProcessEvent(ProcessEvent.LOCAL_EXPRESSION_REQUIRED))
             override suspend fun execute(event: ProcessEvent, context: ProcessContext): OrganResult {
                 val reply = cognitiveReply?.invoke(context.request)?.takeIf { it.isNotBlank() }
                 if (cognitiveReply == null) cognitiveProcess(context.request)
@@ -161,6 +165,8 @@ class UnifiedProcessAlgorithm(
                 event.type == ProcessEvent.COGNITION_REQUIRED &&
                     context.request.allowLocalModelWake && isResourceConstrained(context.resources)
             override fun suitability(event: ProcessEvent, context: ProcessContext) = 120.0
+            override fun fallbackEventsOnFailure(event: ProcessEvent, context: ProcessContext) =
+                listOf(ProcessEvent(ProcessEvent.LOCAL_EXPRESSION_REQUIRED))
             override suspend fun execute(event: ProcessEvent, context: ProcessContext): OrganResult {
                 // Under critical host pressure, keep Friday's cognition alive
                 // without waking the local neural backend on this turn.
@@ -206,6 +212,19 @@ class UnifiedProcessAlgorithm(
             }
         })
     }
+
+    private fun safeFailureCode(problem: Throwable): String =
+        when (problem.javaClass.simpleName) {
+            "IllegalStateException" -> "ILLEGAL_STATE"
+            "IllegalArgumentException" -> "ILLEGAL_ARGUMENT"
+            "SecurityException" -> "SECURITY"
+            "IOException" -> "IO"
+            "SQLiteException" -> "DATABASE"
+            "NullPointerException" -> "NULL_POINTER"
+            "TimeoutCancellationException" -> "TIMEOUT"
+            "RemoteException" -> "REMOTE"
+            else -> "OTHER"
+        }
 
     private fun isResourceConstrained(resources: ResourceSnapshot?): Boolean =
         resources?.let {
@@ -293,11 +312,30 @@ class UnifiedProcessAlgorithm(
                     }
                 }
                 val durationMs = duration / 1_000_000L
-                transitions += Transition(event.type, selected.id, durationMs, false, processId = context.processId)
+                val fallbackEvents = runCatching {
+                    selected.fallbackEventsOnFailure(event, context)
+                }.getOrDefault(emptyList())
+                val evidence = linkedMapOf("failure_code" to safeFailureCode(problem))
+                if (fallbackEvents.isNotEmpty()) {
+                    evidence["fallback"] = fallbackEvents.joinToString(",") { it.type }
+                    context.evidence.putAll(evidence)
+                }
+                transitions += Transition(
+                    event = event.type,
+                    organId = selected.id,
+                    durationMs = durationMs,
+                    success = false,
+                    evidence = evidence,
+                    processId = context.processId
+                )
                 runCatching { transitionObserver(transitions.last()) }
                 runCatching { workloadOutcomeRecorder(selected.id, false, durationMs) }
-                failure = "${selected.id} failed during $event: ${problem.message ?: problem.javaClass.simpleName}"
-                break
+                if (fallbackEvents.isNotEmpty()) {
+                    fallbackEvents.asReversed().forEach(queue::addFirst)
+                } else {
+                    failure = "${selected.id} failed during $event: ${problem.message ?: problem.javaClass.simpleName}"
+                    break
+                }
             }
         }
 
