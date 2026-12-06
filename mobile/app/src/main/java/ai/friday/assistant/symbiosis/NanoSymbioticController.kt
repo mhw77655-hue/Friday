@@ -369,6 +369,14 @@ class NanoSymbioticController(
         }.getOrDefault(0L)
         val kernelMemory = ShizukuMemoryTelemetry.current()
         val kernelAvailableMb = kernelMemory?.availableMemoryMb
+        // Android's own LOW_MEMORY exit history covers Friday's recent process
+        // deaths even when Shizuku is unavailable or its kernel counter is stale.
+        // The kernel counter is whole-device evidence; max avoids double-counting
+        // the same event when both sources observe it.
+        val recentOomKills = maxOf(
+            device.recentOomKills,
+            kernelMemory?.recentOomKills ?: 0L
+        )
         return HostResourceState(
             // Use the more conservative fresh reading; Shizuku's /proc view
             // covers whole-device pressure rather than Friday's own process.
@@ -381,9 +389,9 @@ class NanoSymbioticController(
             isCharging = device.isCharging,
             availableStorageMb = storage,
             lowMemory = device.isLowMemory || kernelMemory?.pressureLevel == 2 ||
-                (kernelMemory?.recentOomKills ?: 0L) > 0L,
+                recentOomKills > 0L,
             systemMemoryPressureLevel = kernelMemory?.pressureLevel,
-            recentOomKills = kernelMemory?.recentOomKills ?: 0L
+            recentOomKills = recentOomKills
         )
     }
 
