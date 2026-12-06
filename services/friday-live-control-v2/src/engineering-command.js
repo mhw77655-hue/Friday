@@ -19,7 +19,7 @@ export function canonicalEngineeringJson(value) {
   if (Array.isArray(value)) return "[" + value.map(canonicalEngineeringJson).join(",") + "]";
   if (typeof value === "object") {
     const keys = Object.keys(value).sort();
-    if (keys.some(key => /[^\\x00-\\x7F]/.test(key))) throw new Error("engineering_argument_key_invalid");
+    if (keys.some(key => [...key].some(character => character.codePointAt(0) > 0x7f))) throw new Error("engineering_argument_key_invalid");
     return "{" + keys.map(key => JSON.stringify(key) + ":" + canonicalEngineeringJson(value[key])).join(",") + "}";
   }
   throw new Error("engineering_argument_type_invalid");
