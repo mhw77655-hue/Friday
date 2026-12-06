@@ -270,6 +270,13 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
 
+      - name: Build the debug APK for the disposable phone
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          ./gradlew --no-configuration-cache :mobile:app:assembleDebug
+          test -s mobile/app/build/outputs/apk/debug/app-debug.apk
+
       - name: Build the pinned ARMv8.0 AArch64 offline inference worker
         run: |
           sudo apt-get update
