@@ -1,0 +1,35 @@
+name: Friday Live Control v2
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - services/friday-live-control-v2/**
+      - .github/workflows/friday-live-control-v2.yml
+  pull_request:
+    paths:
+      - services/friday-live-control-v2/**
+      - .github/workflows/friday-live-control-v2.yml
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: services/friday-live-control-v2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: services/friday-live-control-v2/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run check
+      - run: npm test
