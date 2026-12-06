@@ -651,6 +651,9 @@ class ModelManager(
      * an isolated inference process may die while the main-process handle
      * remains cached. Use [isTierAvailable] for runtime readiness.
      */
+    /** Current live resource telemetry used by the same admission governor as model loads. */
+    fun currentResourceSnapshot(): ResourceSnapshot = resourceGovernor.currentSnapshot()
+
     fun isTierLoaded(tier: ModelTier): Boolean =
         synchronized(lifecycleLock) { cachedByTier.containsKey(tier) }
 
