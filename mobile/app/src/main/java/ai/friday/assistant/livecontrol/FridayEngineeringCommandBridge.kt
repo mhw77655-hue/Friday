@@ -151,8 +151,7 @@ internal object FridayEngineeringCommandBridge {
                         // an unknown outcome, publish a terminal failure record, and remove only the
                         // pending envelope. This frees capacity without retrying or discarding a
                         // potentially completed side effect silently.
-                        val expiresAt = envelope?.optLong("expires_at_epoch_ms", 0L) ?: 0L
-                        if (expiresAt > 0L && expiresAt <= System.currentTimeMillis()) {
+                        if (isExpiredEnvelope(envelope, System.currentTimeMillis())) {
                             writeResponse(
                                 completed, commandId, identity,
                                 "failed", "command_outcome_unknown_after_interruption", null
@@ -233,6 +232,12 @@ internal object FridayEngineeringCommandBridge {
      * Keep this allowlist deliberately narrow: no memory contents, UI actions,
      * model changes, task creation, inventory refresh or Builder kick.
      */
+    internal fun isExpiredEnvelope(envelope: JSONObject?, nowEpochMs: Long): Boolean {
+        if (nowEpochMs <= 0L || envelope == null) return false
+        val expiresAt = envelope.optLong("expires_at_epoch_ms", 0L)
+        return expiresAt > 0L && expiresAt <= nowEpochMs
+    }
+
     internal fun requiresStandingEngineeringAuthorization(operation: String): Boolean =
         operation !in READ_ONLY_OPERATION_ALLOWLIST
 
