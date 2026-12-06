@@ -2,9 +2,9 @@ name: Friday signed release
 
 on:
   # A successful push-to-main build automatically creates a signed candidate.
-  # Publication is owner-dispatched by default. PR #361 has a one-time,
-  # narrowly scoped auto-publish because the owner explicitly requested
-  # zero-touch installation of the Live Control v2 bridge.
+  # Publication is owner-dispatched by default. One exact, owner-requested
+  # Live Control recovery commit is allowed to auto-publish only after all
+  # Android validation, production signing, and source-freshness checks pass.
   workflow_run:
     workflows: ["build"]
     types: [completed]
@@ -320,7 +320,7 @@ jobs:
             echo "## Production-signed Friday candidate built — not published"
             echo
             echo "The signed APK, pinned certificate verification, commit metadata and SHA-256 checksum are preserved as a workflow artifact."
-            echo "Publication is normally owner-dispatched. The exact Android queue-recovery merge has a one-time auto-publish after the signed candidate and source freshness checks pass."
+            echo "Publication is owner-dispatched by default. Only the exact approved Live Control recovery commit can auto-publish."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Select release publisher credential
@@ -378,26 +378,16 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
 
-      - name: One-time zero-touch publication for the Android engineering command queue recovery update
-        if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true' && steps.final_freshness.outputs.current == 'true' && env.PUBLISH_RELEASE != 'true' && github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main'
+      - name: One-time zero-touch publication for the Live Control queue and snapshot recovery update
+        if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true' && steps.final_freshness.outputs.current == 'true' && env.PUBLISH_RELEASE != 'true' && github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_sha == '479ab52b2ee4f94403c5a91e30c69f591575176a'
         env:
           GH_TOKEN: ${{ secrets.FRIDAY_RELEASE_PUBLISH_TOKEN || github.token }}
           EXPECTED_CERT_SHA256: ${{ secrets.FRIDAY_RELEASE_CERT_SHA256 }}
         run: |
           set -euo pipefail
-          PR_JSON="$(gh api "repos/$REPOSITORY/pulls/361")"
-          MERGE_SHA="$(jq -r '.merge_commit_sha // empty' <<<"$PR_JSON")"
-          MERGED_AT="$(jq -r '.merged_at // empty' <<<"$PR_JSON")"
-          PR_HEAD="$(jq -r '.head.ref // empty' <<<"$PR_JSON")"
-          if [[ -z "$MERGED_AT" || "$PR_HEAD" != "fix/engineering-queue-quarantine-and-telemetry" ]] ||
-             ! git merge-base --is-ancestor "$MERGE_SHA" "$TARGET_SHA"; then
-            echo "This build does not contain the exact merged Android queue-recovery change; the signed candidate remains unpublished."
-            exit 0
-          fi
-          PRODUCT_CHANGES="$(git diff --name-only "$MERGE_SHA" "$TARGET_SHA" -- mobile/ gradle/ build.gradle.kts settings.gradle.kts gradle.properties jniLibs/ local-repo/ scripts/build_friday_asm_worker.sh third_party/licenses/llm.asm-LICENSE.txt)"
-          if [[ -n "$PRODUCT_CHANGES" ]]; then
-            echo "Android product source changed after the queue-recovery merge; refusing one-time publication."
-            printf '%s\n' "$PRODUCT_CHANGES"
+          EXPECTED_TARGET_SHA="479ab52b2ee4f94403c5a91e30c69f591575176a"
+          if [[ "$TARGET_SHA" != "$EXPECTED_TARGET_SHA" ]]; then
+            echo "This is not the exact approved Live Control recovery commit; the signed candidate remains unpublished."
             exit 0
           fi
 
@@ -426,10 +416,10 @@ jobs:
             gh release create "$TAG" "$APK#friday.apk" "$METADATA" "$CHECKSUM" \
               --repo "$REPOSITORY" \
               --title "Friday $VERSION_NAME" \
-              --notes "One-time zero-touch deployment of the owner-requested complete Friday Live Control Android transport replacement. Signed APK, certificate fingerprint, source commit and SHA-256 were verified by CI. Commit: $TARGET_SHA." \
+              --notes "Owner-requested Live Control recovery update: safe snapshot failure reporting, privacy-compatible v5 snapshot validation, queue eligibility diagnostics, and Android queue quarantine fallback. Production signature, certificate fingerprint, source commit and SHA-256 were verified by CI. Commit: $TARGET_SHA." \
               --target "$TARGET_SHA"
           fi
-          echo "Published the exact owner-requested engineering queue recovery and telemetry update: $TAG" >> "$GITHUB_STEP_SUMMARY"
+          echo "Published the exact owner-requested Live Control queue and snapshot recovery update: $TAG" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Explain stale CI build
         if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'false'
