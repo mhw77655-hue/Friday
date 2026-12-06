@@ -13,6 +13,7 @@ import ai.friday.assistant.FridayEngine
 import ai.friday.assistant.memory.MemoryNode
 import ai.friday.assistant.env.ModelProviderType
 import ai.friday.assistant.model.ModelTier
+import ai.friday.assistant.model.ModelAdmissionRejectedException
 import ai.friday.assistant.model.OrganRole
 import ai.friday.assistant.model.FinishReason
 import ai.friday.assistant.model.storage.UniversalGgufImporter
@@ -671,32 +672,60 @@ internal object FridayEngineeringCommandBridge {
         val displayName: String
         val architecture: String
         val bytes: Long
-        val handle = if (catalogAsset != null) {
-            val file = OfflineModelLibrary(context).installedFile(catalogAsset)
-            displayName = catalogAsset.displayName.take(160)
-            architecture = if (catalogAsset.id.contains("qwen3.5")) "qwen35" else "qwen3"
-            bytes = if (file.isFile) file.length() else 0L
-            manager.wake(
-                role = OrganRole.REASONING,
-                task = "loadLocalCatalogModel",
-                modelId = catalogAsset.id
-            ).handle
-        } else {
-            require(runCatching { UUID.fromString(modelId) }.isSuccess) {
-                "imported_model_id_invalid"
+        var servedTier = ModelTier.ON_DEMAND_REASONING
+        val handle = try {
+            if (catalogAsset != null) {
+                val file = OfflineModelLibrary(context).installedFile(catalogAsset)
+                displayName = catalogAsset.displayName.take(160)
+                architecture = if (catalogAsset.id.contains("qwen3.5")) "qwen35" else "qwen3"
+                bytes = if (file.isFile) file.length() else 0L
+                val wake = manager.wake(
+                    role = OrganRole.REASONING,
+                    task = "loadLocalCatalogModel",
+                    modelId = catalogAsset.id,
+                    allowTierFallback = false
+                )
+                servedTier = wake.servedTier
+                wake.handle
+            } else {
+                require(runCatching { UUID.fromString(modelId) }.isSuccess) {
+                    "imported_model_id_invalid"
+                }
+                val record = UniversalGgufImporter(context).installed().firstOrNull { it.id == modelId }
+                    ?: throw IllegalArgumentException("imported_model_not_registered")
+                require(record.fileName == "$modelId.gguf") { "imported_model_record_invalid" }
+                val root = File(context.filesDir, "models/imported").canonicalFile
+                val file = File(root, record.fileName).canonicalFile
+                require(file.parentFile?.canonicalFile == root && file.isFile && file.canRead() &&
+                    file.length() == record.bytes
+                ) { "imported_model_file_unavailable" }
+                displayName = record.displayName.take(160)
+                architecture = record.architecture.take(80)
+                bytes = record.bytes
+                manager.loadImportedModel(
+                    modelId,
+                    file.absolutePath,
+                    allowTierFallback = false
+                )
             }
-            val record = UniversalGgufImporter(context).installed().firstOrNull { it.id == modelId }
-                ?: throw IllegalArgumentException("imported_model_not_registered")
-            require(record.fileName == "$modelId.gguf") { "imported_model_record_invalid" }
-            val root = File(context.filesDir, "models/imported").canonicalFile
-            val file = File(root, record.fileName).canonicalFile
-            require(file.parentFile?.canonicalFile == root && file.isFile && file.canRead() &&
-                file.length() == record.bytes
-            ) { "imported_model_file_unavailable" }
-            displayName = record.displayName.take(160)
-            architecture = record.architecture.take(80)
-            bytes = record.bytes
-            manager.loadImportedModel(modelId, file.absolutePath)
+        } catch (rejected: ModelAdmissionRejectedException) {
+            val reason = rejected.reason
+                .replace(Regex("""(?i)/(?:data|storage)/[^\s]+"""), "<private-path>")
+                .take(240)
+            return JSONObject()
+                .put("provider_type", "LOCAL_GGUF")
+                .put("model_id", modelId)
+                .put("display_name", displayName.take(160))
+                .put("architecture", architecture.take(80))
+                .put("bytes", bytes)
+                .put("loaded", false)
+                .put("requested_tier", ModelTier.ON_DEMAND_REASONING.name)
+                .put("served_tier", JSONObject.NULL)
+                .put("degraded", false)
+                .put("reasoning_tier_loaded", manager.isTierLoaded(ModelTier.ON_DEMAND_REASONING))
+                .put("reasoning_tier_available", manager.isTierAvailable(ModelTier.ON_DEMAND_REASONING))
+                .put("unavailable_reason_code", "resource_governor_denied")
+                .put("unavailable_reason", reason)
         }
         val loaded = manager.isHandleAvailable(handle)
         val unavailableReason = manager.unavailableReason(handle)
@@ -721,6 +750,9 @@ internal object FridayEngineeringCommandBridge {
             .put("architecture", architecture)
             .put("bytes", bytes)
             .put("loaded", loaded)
+            .put("requested_tier", ModelTier.ON_DEMAND_REASONING.name)
+            .put("served_tier", servedTier.name)
+            .put("degraded", servedTier != ModelTier.ON_DEMAND_REASONING)
             .put("reasoning_tier_loaded", manager.isTierLoaded(ModelTier.ON_DEMAND_REASONING))
             .put("reasoning_tier_available", manager.isTierAvailable(ModelTier.ON_DEMAND_REASONING))
             .put("unavailable_reason_code", unavailableReasonCode ?: JSONObject.NULL)
