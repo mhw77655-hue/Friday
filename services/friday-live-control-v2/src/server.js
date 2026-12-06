@@ -26,6 +26,8 @@ const STATE_PATH = process.env.FRIDAY_STATE_PATH || "/data/state.json";
 const MAX_BODY_BYTES = 32 * 1024;
 const DEVICE_AUTH_WINDOW_MS = 60_000;
 const SNAPSHOT_TIMEOUT_MS = 10_000;
+const SNAPSHOT_REFRESH_INTERVAL_MS = 60_000;
+const SNAPSHOT_REFRESH_TICK_MS = 15_000;
 const ENGINEERING_COMMAND_TIMEOUT_MS = 15_000;
 const READ_ONLY_ENGINEERING_OPERATIONS = new Set([
   "tasks.list", "models.status", "runtime.status", "diagnostics.status",
@@ -876,3 +878,18 @@ websocketServer.on("connection", socket => {
 httpServer.listen(PORT, "0.0.0.0", () => {
   console.log("Friday Live Control v2 listening on port " + PORT);
 });
+
+// Keep the allowlisted operational snapshot fresh without requiring a manual
+// inspection call. The 60-second cadence stays inside the 90-second evidence
+// freshness window; each request is bounded by SNAPSHOT_TIMEOUT_MS.
+const snapshotRefreshTimer = setInterval(() => {
+  const now = Date.now();
+  for (const [deviceId, connection] of connectedDevices.entries()) {
+    if (!connection.alive || !connection.latestCapabilityManifest) continue;
+    const lastRequested = connection.lastSnapshotRequestedAtEpochMs ?? 0;
+    if (now - lastRequested >= SNAPSHOT_REFRESH_INTERVAL_MS) {
+      void requestSnapshot(deviceId).catch(() => {});
+    }
+  }
+}, SNAPSHOT_REFRESH_TICK_MS);
+snapshotRefreshTimer.unref?.();
