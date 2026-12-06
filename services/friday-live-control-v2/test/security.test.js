@@ -183,8 +183,17 @@ const validV4 = (legacySchema = false) => {
 };
 
 const validV5 = () => {
-  const input = validV4();
+  const input = validV3();
   input.schema = "friday-live-inspection-v5";
+  input.privacy = {
+    conversation_content_included: false,
+    transcripts_or_audio_included: false,
+    screen_or_notification_content_included: false,
+    personal_files_or_memory_included: false,
+    credentials_or_tokens_included: false,
+    model_import_error_text_included: false,
+    raw_events_or_failure_messages_included: false
+  };
   input.engineering_command_queue = {
     pending_count: 4,
     eligible_pending_count: 3,
@@ -205,17 +214,18 @@ const validV5 = () => {
     }
   };
   return input;
-};
+}
 
-test("accepts strict v5 engineering queue telemetry and rejects private or invalid queue data", () => {
+test("accepts the privacy-minimised v5 Android projection with strict engineering queue telemetry", () => {
   const result = validateInspectionSnapshot(validV5(), now);
   assert.equal(result.schema, "friday-live-inspection-v5");
   assert.equal(result.engineering_command_queue.pending_count, 4);
   assert.equal(result.engineering_command_queue.eligible_pending_count, 3);
   assert.equal(result.engineering_command_queue.unusable_pending_count, 1);
   assert.equal(result.engineering_command_queue.ledger_integrity, "VERIFIED");
-  assert.equal(result.live_capability_inventory.record_count, 1);
-  assert.equal(result.managed_operation.phase, "IDLE");
+  assert.equal(Object.hasOwn(result, "live_capability_inventory"), false);
+  assert.equal(Object.hasOwn(result, "managed_operation"), false);
+  assert.equal(Object.keys(result.privacy).length, 7);
 
   const privateCommandIds = validV5();
   privateCommandIds.engineering_command_queue.privacy.command_ids_included = true;
