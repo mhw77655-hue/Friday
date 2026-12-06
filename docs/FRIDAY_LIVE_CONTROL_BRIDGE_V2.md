@@ -1,59 +1,49 @@
 # Friday Live Control Bridge v2
 
-Status: implementation branch; not connected or device-accepted.
+Status: implementation in PR #351; server tests have passed on the current implementation branch. Android build and physical-device acceptance are still pending. Production has not been switched.
 
-This is a new transport path. It does not depend on the legacy Friday Inspection relay, its task-proposal queue, its snapshot schema, or the existing Android-hosted OpenAI tunnel.
+## Actual migration design
+
+V2 replaces the existing Friday inspection MCP server implementation while preserving the live endpoint and the phone's existing enrollment identity. It does not introduce a second pairing ceremony or a second public hostname.
+
+It reuses the currently installed app's owner-enabled outbound inspection WebSocket lifecycle and authenticated device identity, and extends that Android relay client with a typed engineering-command message. This avoids requiring the old MCP task-proposal queue or the old direct tunnel's command submission queue.
+
+This is a new backend and command protocol, not a brand-new Android network lifecycle. If the existing owner-enabled inspection relay is disabled, the app is force-stopped, or Android/OEM policy prevents the service from running, V2 cannot silently bypass those restrictions.
 
 ## Topology
 
-- Android Friday app: an owner-enabled, lifecycle-supervised foreground agent maintains an outbound authenticated WebSocket to the control service. No inbound phone port, port forwarding, or public device address.
-- Cloud control service: a separately deployed service owns device pairing, connection leases, bounded request correlation, durable command receipts, rate limits, audit events, and the remote MCP endpoint.
-- ChatGPT: connects to the cloud service using MCP Streamable HTTP over HTTPS and owner authentication.
-- Phone-side executor: receives only versioned, typed operations implemented by Friday itself. It does not expose a shell, arbitrary file access, generic RPC, or unrestricted Android control.
+- Android Friday app: the existing owner-enabled foreground runtime maintains the outbound authenticated WSS session. No inbound phone port, port forwarding, or public device address.
+- Cloud service: the replacement server keeps the existing Railway service identity, hostname, OAuth audience, environment variables and mounted /data volume. It preserves enrolled device keys and pairing records.
+- ChatGPT: connects to the same /mcp endpoint through the existing authenticated MCP tunnel. No second ChatGPT connector URL is required.
+- Phone executor: V2 sends typed, versioned command envelopes into Friday's existing private engineering-command inbox. The existing Android executor verifies source revision, manifest hash, expiry, idempotency and operation allowlist, then enforces the standing engineering-control grant for sensitive operations.
 
-## Why this is separate
+## Implemented in this branch
 
-The existing live paths have independent failures (inspection relay disconnected, direct tunnel not currently connected, and legacy queue/snapshot incompatibilities). V2 must not call into those transports or reuse their queues and parsers. The old path remains available for rollback until V2 passes device acceptance.
+1. Replacement Node/MCP service under services/friday-live-control-v2.
+2. Backward-compatible /device handshake and /mcp endpoint; same state file contract.
+3. Snapshot validation for v1-v4, including strict nested allowlists and compatibility for the early v3-labelled extended payload.
+4. Bounded 128 KiB WSS frames and server ping/pong liveness tracking.
+5. MCP tools for live status, capability declaration, typed engineering commands and command status.
+6. Android WSS handlers for command dispatch/status.
+7. Android adapter that reuses the existing FridayEngineeringCommandBridge executor and result ledger, serialized by a mutex to avoid duplicate concurrent processing.
+8. Command IDs, identity hashes, source binding, expiry, idempotency, bounded result validation and audit events. Command arguments are not written to the cloud audit log.
 
-## Required protocol properties
+## Authorization boundary
 
-1. Device-initiated WSS connection with per-install identity, challenge-response authentication, rotation and revocation.
-2. Heartbeats, reconnect with bounded exponential backoff, foreground-service lifecycle ownership and explicit owner enable/disable.
-3. MCP Streamable HTTP endpoint at `POST /mcp`; strict Origin validation, HTTPS-only production, owner authentication and request-size limits.
-4. Typed operation envelope: protocol version, operation ID, request ID, source revision, expiry, idempotency key, bounded arguments and expected result schema.
-5. Server-side bounded concurrency and queue depth with backpressure. Never silently drop a command or report it accepted before the phone acknowledges durable receipt.
-6. Phone-side operation allowlist, owner-controlled scopes, confirmation for sensitive mutations, audit trail, timeout and cancellation semantics.
-7. End-to-end evidence: ChatGPT tool call -> cloud request -> Android receipt -> Friday operation -> correlated result -> ChatGPT response.
-8. No transcript, audio, personal files, credentials, arbitrary memory contents or unrelated-app screen data exported by default.
+Read-only operational commands use the existing owner-enabled connection. Memory reads/writes, model changes, inventory refresh, UI inspection/actions and Builder kick remain subject to the existing on-device engineering-control and package-scope checks. V2 does not expose shell access, arbitrary file paths, arbitrary code execution, generic reflection, unrelated-app control, or approval bypass.
 
-## Initial operation families
+## Deployment plan
 
-Read-only first:
-- connection.health
-- app.identity
-- runtime.status
-- models.status
-- diagnostics.summary
-- ui.snapshot (Friday app only)
+After Android build validation and server tests pass, switch the existing Railway friday-inspection service root directory from /services/friday-inspection to /services/friday-live-control-v2. Preserve the existing hostname, environment variables, health check, and 500 MB /data volume. The old source directory remains available for rollback.
 
-Owner-authorized bounded actions after read-only acceptance:
-- models.load / models.unload / models.select
-- voice.restart
-- app.restart
-- Friday-owned UI actions with expected-state checks
+The switch has not yet been applied. No production data, device pairing record, or existing connection has been changed.
 
-No shell, arbitrary file paths, arbitrary code execution, generic method invocation, or remote approval bypass.
+## Acceptance still required
 
-## Release gates
-
-- Cloud unit and security tests pass.
-- Android protocol and lifecycle instrumentation tests pass.
-- Pairing, key rotation, revoke and reconnect pass.
-- Queue saturation returns explicit backpressure and never corrupts results.
-- A physical Android device remains connected over Wi-Fi and mobile data with screen off under the owner-enabled foreground service.
-- A real ChatGPT MCP call is observed end-to-end against the installed build revision.
-- Existing bridge and app data remain untouched until V2 is proven.
-
-## Current state
-
-Only the isolated Git branch and this contract have been created. No new service has been deployed, no Android build has been produced, and no ChatGPT connection has been attached yet.
+- CI passes for the Node service and Android build.
+- Existing enrolled phone reconnects to the replacement server without re-pairing.
+- A fresh privacy-minimised snapshot is accepted.
+- A read-only typed command completes end-to-end and returns a correlated result.
+- Sensitive operations are rejected unless the existing owner grant is enabled.
+- Reconnect, queue saturation, timeout and command-result recovery are verified.
+- Physical-device acceptance is required before claiming the bridge is fully operational.
