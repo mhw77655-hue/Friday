@@ -3,6 +3,7 @@ import { createPublicKey, timingSafeEqual, verify } from "node:crypto";
 export const SNAPSHOT_SCHEMA = "friday-live-inspection-v1";
 export const SNAPSHOT_SCHEMA_V2 = "friday-live-inspection-v2";
 export const SNAPSHOT_SCHEMA_V3 = "friday-live-inspection-v3";
+export const SNAPSHOT_SCHEMA_V4 = "friday-live-inspection-v4";
 export const MAX_SNAPSHOT_AGE_MS = 90_000;
 export const ALLOWED_STATUSES = new Set([
   "ready", "starting", "idle", "permission_required", "unavailable", "unknown"
@@ -31,6 +32,11 @@ const SNAPSHOT_KEYS_V3 = [
   "inference_capabilities", "privacy"
 ].sort();
 
+const SNAPSHOT_KEYS_V4 = [
+  ...SNAPSHOT_KEYS_V3.filter(key => key !== "privacy"),
+  "live_capability_inventory", "managed_operation", "privacy"
+].sort();
+
 const PRIVACY_KEYS_V1 = [
   "conversation_content_included", "transcripts_or_audio_included",
   "screen_or_notification_content_included", "personal_files_or_memory_included",
@@ -40,6 +46,11 @@ const PRIVACY_KEYS_V1 = [
 const PRIVACY_KEYS_V2 = [
   ...PRIVACY_KEYS_V1.filter(key => key !== "raw_events_or_failure_messages_included"),
   "model_import_error_text_included", "raw_events_or_failure_messages_included"
+].sort();
+
+const PRIVACY_KEYS_V4 = [
+  "structured_turn_lifecycle_events_included",
+  ...PRIVACY_KEYS_V2
 ].sort();
 
 const MODEL_IMPORT_PHASES = new Set([
@@ -94,15 +105,21 @@ export function validateInspectionSnapshot(input, now = Date.now()) {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
     throw new TypeError("Inspection snapshot must be an object.");
   }
-  const isV3 = input.schema === SNAPSHOT_SCHEMA_V3;
-  const isV2 = input.schema === SNAPSHOT_SCHEMA_V2 || isV3;
-  const expectedKeys = isV3 ? SNAPSHOT_KEYS_V3 : (isV2 ? SNAPSHOT_KEYS_V2 : SNAPSHOT_KEYS_V1);
-  const privacyKeys = isV2 ? PRIVACY_KEYS_V2 : PRIVACY_KEYS_V1;
   const keys = Object.keys(input).sort();
+  // Early clients emitted the v4 field set while still labelling the envelope
+  // v3. Accept only that exact allowlisted shape during migration.
+  const hasV4Shape = JSON.stringify(keys) === JSON.stringify(SNAPSHOT_KEYS_V4);
+  const isV4 = input.schema === SNAPSHOT_SCHEMA_V4 ||
+    (input.schema === SNAPSHOT_SCHEMA_V3 && hasV4Shape);
+  const isV3 = input.schema === SNAPSHOT_SCHEMA_V3 || isV4;
+  const isV2 = input.schema === SNAPSHOT_SCHEMA_V2 || isV3;
+  const expectedKeys = isV4 ? SNAPSHOT_KEYS_V4 :
+    (isV3 ? SNAPSHOT_KEYS_V3 : (isV2 ? SNAPSHOT_KEYS_V2 : SNAPSHOT_KEYS_V1));
+  const privacyKeys = isV4 ? PRIVACY_KEYS_V4 : (isV2 ? PRIVACY_KEYS_V2 : PRIVACY_KEYS_V1);
   if (JSON.stringify(keys) !== JSON.stringify(expectedKeys)) {
     throw new TypeError("Inspection snapshot contains missing or unapproved fields.");
   }
-  if (input.schema !== SNAPSHOT_SCHEMA && !isV2) {
+  if (![SNAPSHOT_SCHEMA, SNAPSHOT_SCHEMA_V2, SNAPSHOT_SCHEMA_V3, SNAPSHOT_SCHEMA_V4].includes(input.schema)) {
     throw new TypeError("Unsupported inspection snapshot schema.");
   }
 
@@ -210,6 +227,92 @@ export function validateInspectionSnapshot(input, now = Date.now()) {
     }
   }
 
+
+  let liveCapabilityInventory = null;
+  let managedOperation = null;
+  if (isV4) {
+    const inventory = input.live_capability_inventory;
+    const inventoryKeys = ["schema", "captured_at_epoch_ms", "source_revision", "engine_state", "registry_present", "build_attestation", "record_count", "records", "truth_policy"].sort();
+    if (!inventory || typeof inventory !== "object" || Array.isArray(inventory) ||
+        JSON.stringify(Object.keys(inventory).sort()) !== JSON.stringify(inventoryKeys) ||
+        inventory.schema !== "friday-live-capability-inventory-v1" ||
+        !Number.isSafeInteger(inventory.captured_at_epoch_ms) || inventory.captured_at_epoch_ms <= 0 ||
+        !isSafeRevision(inventory.source_revision) ||
+        !["NOT_STARTED", "WAKING", "READY", "FAILED_TO_WAKE", "UNKNOWN"].includes(inventory.engine_state) ||
+        typeof inventory.registry_present !== "boolean" ||
+        !Number.isSafeInteger(inventory.record_count) || inventory.record_count < 0 ||
+        inventory.record_count > 200 || !Array.isArray(inventory.records) ||
+        inventory.records.length !== inventory.record_count || inventory.records.length > 200) {
+      throw new TypeError("Inspection live capability inventory is invalid.");
+    }
+    const attestation = inventory.build_attestation;
+    const attestationKeys = ["build_variant", "debuggable", "application_id", "source_revision", "evidence_source", "component_provenance_attested", "interpretation"].sort();
+    if (!attestation || typeof attestation !== "object" || Array.isArray(attestation) ||
+        JSON.stringify(Object.keys(attestation).sort()) !== JSON.stringify(attestationKeys) ||
+        !["DEBUG", "RELEASE"].includes(attestation.build_variant) ||
+        typeof attestation.debuggable !== "boolean" ||
+        typeof attestation.application_id !== "string" || !/^[A-Za-z0-9._]{1,128}$/.test(attestation.application_id) ||
+        !isSafeRevision(attestation.source_revision) ||
+        attestation.evidence_source !== "ANDROID_GRADLE_BUILD_CONFIG" ||
+        typeof attestation.component_provenance_attested !== "boolean" ||
+        attestation.interpretation !== "Build identity only; does not prove individual component provenance or workflow correctness") {
+      throw new TypeError("Inspection build attestation is invalid.");
+    }
+    const sets = {
+      implementation: new Set(["PRESENT", "ABSENT", "UNKNOWN"]),
+      wiring: new Set(["CONNECTED", "PARTIAL", "DISCONNECTED", "UNKNOWN"]),
+      runtime: new Set(["ACTIVE", "IDLE", "DEGRADED", "FAILED", "NOT_OBSERVED"]),
+      provenance: new Set(["PRODUCTION", "FALLBACK", "MOCK", "FAKE", "DEMO", "TEST_ONLY", "UNKNOWN"]),
+      verification: new Set(["VERIFIED", "PARTIALLY_VERIFIED", "FAILED", "NOT_TESTED", "STALE"]),
+      offline: new Set(["OFFLINE_VERIFIED", "NETWORK_REQUIRED", "OFFLINE_UNTESTED", "UNKNOWN"]),
+      lifecycle: new Set(["REGISTERED", "AVAILABLE", "RUNNING", "DEGRADED", "ISOLATED", "UNAVAILABLE", "FAILED", "PAUSED", "DISABLED", "UNKNOWN"])
+    };
+    const recordKeys = ["id", "implementation", "wiring", "runtime", "provenance", "verification", "offline", "lifecycle", "dependency_count", "missing_dependency_count", "operation_count"].sort();
+    const records = inventory.records.map(record => {
+      if (!record || typeof record !== "object" || Array.isArray(record) ||
+          JSON.stringify(Object.keys(record).sort()) !== JSON.stringify(recordKeys) ||
+          typeof record.id !== "string" || !/^[A-Za-z0-9._:-]{1,96}$/.test(record.id) ||
+          Object.entries(sets).some(([key, allowed]) => !allowed.has(record[key])) ||
+          ["dependency_count", "missing_dependency_count", "operation_count"].some(key =>
+            !Number.isSafeInteger(record[key]) || record[key] < 0 || record[key] > 10_000)) {
+        throw new TypeError("Inspection capability record is invalid.");
+      }
+      return Object.freeze({ ...record });
+    });
+    const policy = inventory.truth_policy;
+    const policyKeys = ["missing_telemetry_means_failure", "presence_means_workflow_verified", "unknown_provenance_means_fake"].sort();
+    if (!policy || typeof policy !== "object" || Array.isArray(policy) ||
+        JSON.stringify(Object.keys(policy).sort()) !== JSON.stringify(policyKeys) ||
+        policy.missing_telemetry_means_failure !== false ||
+        policy.presence_means_workflow_verified !== false ||
+        policy.unknown_provenance_means_fake !== false) {
+      throw new TypeError("Inspection capability truth policy is invalid.");
+    }
+    liveCapabilityInventory = Object.freeze({
+      schema: inventory.schema, captured_at_epoch_ms: inventory.captured_at_epoch_ms,
+      source_revision: inventory.source_revision, engine_state: inventory.engine_state,
+      registry_present: inventory.registry_present, build_attestation: Object.freeze({ ...attestation }),
+      record_count: inventory.record_count, records: Object.freeze(records), truth_policy: Object.freeze({ ...policy })
+    });
+
+    const operation = input.managed_operation;
+    const operationKeys = ["kind", "operation_id", "phase", "detail", "completed_units", "total_units", "error_code", "active"].sort();
+    const phases = new Set(["IDLE", "STARTING", "RUNNING", "VERIFYING", "COMMITTING", "SUCCEEDED", "FAILED", "CANCELLED"]);
+    if (!operation || typeof operation !== "object" || Array.isArray(operation) ||
+        JSON.stringify(Object.keys(operation).sort()) !== JSON.stringify(operationKeys) ||
+        !(operation.kind === null || (typeof operation.kind === "string" && /^[a-z][a-z0-9._-]{1,63}$/.test(operation.kind))) ||
+        !(operation.operation_id === null || (typeof operation.operation_id === "string" && /^[A-Za-z0-9._:-]{1,96}$/.test(operation.operation_id))) ||
+        !phases.has(operation.phase) ||
+        !(operation.detail === null || (typeof operation.detail === "string" && /^[A-Z][A-Z0-9_]{0,47}$/.test(operation.detail))) ||
+        !Number.isSafeInteger(operation.completed_units) || operation.completed_units < 0 ||
+        !(operation.total_units === null || (Number.isSafeInteger(operation.total_units) && operation.total_units >= operation.completed_units)) ||
+        !(operation.error_code === null || (typeof operation.error_code === "string" && /^[A-Za-z0-9_]{1,64}$/.test(operation.error_code))) ||
+        typeof operation.active !== "boolean") {
+      throw new TypeError("Inspection managed operation state is invalid.");
+    }
+    managedOperation = Object.freeze({ ...operation });
+  }
+
   const normalized = {
     schema: input.schema,
     captured_at_epoch_ms: timestamp,
@@ -248,7 +351,15 @@ export function validateInspectionSnapshot(input, now = Date.now()) {
     inference_active_generation_count: input.inference_active_generation_count,
     inference_capabilities: Object.freeze([...input.inference_capabilities])
   });
+  if (isV4) Object.assign(normalized, {
+    live_capability_inventory: liveCapabilityInventory,
+    managed_operation: managedOperation
+  });
   return Object.freeze(normalized);
+}
+
+function isSafeRevision(value) {
+  return typeof value === "string" && (value === "unknown" || /^[0-9a-f]{40}$/.test(value));
 }
 
 function finiteInteger(value, field) {
