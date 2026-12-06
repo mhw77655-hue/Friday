@@ -293,7 +293,6 @@ internal object FridayEngineeringCommandBridge {
     private val READ_ONLY_OPERATION_ALLOWLIST = setOf(
         "tasks.list",
         "models.status",
-        "models.imported_inventory",
         "runtime.status",
         "diagnostics.status",
         "diagnostics.failures",
@@ -347,12 +346,9 @@ internal object FridayEngineeringCommandBridge {
             "memory.history" -> memoryHistory(args)
             "memory.add_fact" -> addMemoryFact(args, commandId)
             "tasks.list" -> listTasks(args)
-            "models.status" -> modelsStatus(args)
-            "models.imported_inventory" -> importedModelsInventory(context, args)
+            "models.status" -> modelsStatus(context, args)
             "models.set_active_provider" -> setActiveProvider(args)
-            "models.load_model" -> loadModel(args)
-            "models.load_imported" -> loadImportedModel(context, args)
-            "models.self_test" -> selfTestLocalModel(args)
+            "models.load_model" -> loadModel(context, args)
             "models.unload_model" -> unloadModel(args)
             "models.refresh_health" -> refreshModelHealth(args)
             "runtime.status" -> runtimeStatus(args)
@@ -573,7 +569,7 @@ internal object FridayEngineeringCommandBridge {
             })
     }
 
-    private fun modelsStatus(args: JSONObject): JSONObject {
+    private fun modelsStatus(context: Context, args: JSONObject): JSONObject {
         requireOnlyKeys(args, emptySet())
         val manager = checkNotNull(FridayEngine.modelManager) { "model_manager_unavailable" }
         return JSONObject()
@@ -592,6 +588,7 @@ internal object FridayEngineeringCommandBridge {
                 voiceLoaded = manager.isTierLoaded(ModelTier.VOICE),
                 visionLoaded = manager.isTierLoaded(ModelTier.VISION)
             ))
+            .put("imported_models", importedModelsInventory(context, JSONObject()))
     }
 
     internal fun summarizeInAppModelTiers(
@@ -640,8 +637,11 @@ internal object FridayEngineeringCommandBridge {
     }
 
     private suspend fun loadImportedModel(context: Context, args: JSONObject): JSONObject {
-        requireOnlyKeys(args, setOf("imported_id"))
-        val importedId = requiredBoundedString(args, "imported_id", 36)
+        requireOnlyKeys(args, setOf("provider_type", "model_id"))
+        require(requiredBoundedString(args, "provider_type", 40) == "LOCAL_GGUF") {
+            "provider_type_invalid"
+        }
+        val importedId = requiredBoundedString(args, "model_id", 36)
         require(runCatching { UUID.fromString(importedId) }.isSuccess) {
             "imported_model_id_invalid"
         }
@@ -705,8 +705,11 @@ internal object FridayEngineeringCommandBridge {
             .put("error_code", if (completed) JSONObject.NULL else "local_inference_failed")
     }
 
-    private suspend fun loadModel(args: JSONObject): JSONObject {
+    private suspend fun loadModel(context: Context, args: JSONObject): JSONObject {
         requireOnlyKeys(args, setOf("provider_type", "model_id"))
+        if (requiredBoundedString(args, "provider_type", 40) == "LOCAL_GGUF") {
+            return loadImportedModel(context, args)
+        }
         val type = providerType(args)
         val modelId = requiredBoundedString(args, "model_id", 240)
         val manager = checkNotNull(FridayEngine.modelManager) { "model_manager_unavailable" }
@@ -731,11 +734,18 @@ internal object FridayEngineeringCommandBridge {
         return JSONObject().put("provider_type", type.name).put("unload_requested", true)
     }
 
-    private fun refreshModelHealth(args: JSONObject): JSONObject {
-        requireOnlyKeys(args, emptySet())
+    private suspend fun refreshModelHealth(args: JSONObject): JSONObject {
+        requireOnlyKeys(args, setOf("self_test"))
+        if (args.has("self_test")) require(args.opt("self_test") is Boolean) {
+            "self_test_flag_invalid"
+        }
         val manager = checkNotNull(FridayEngine.modelManager) { "model_manager_unavailable" }
         manager.refreshHealth()
-        return JSONObject().put("refresh_requested", true)
+        val response = JSONObject().put("refresh_requested", true)
+        if (args.optBoolean("self_test", false)) {
+            response.put("self_test", selfTestLocalModel(JSONObject()))
+        }
+        return response
     }
 
     private fun providerType(args: JSONObject): ModelProviderType {
@@ -1172,7 +1182,7 @@ internal object FridayEngineeringCommandBridge {
     private const val STORAGE_DIRECTORY = "friday-live-control"
     private const val SCHEMA = "friday-engineering-command-v2"
     private const val RESPONSE_SCHEMA = "friday-engineering-command-result-v1"
-    private const val CAPABILITY_MANIFEST_HASH = "642636223b8970d54dbdb76be4990fbe6a35864f9079948ed93f6c06d69a2490"
+    private const val CAPABILITY_MANIFEST_HASH = "fefeeb3c96530ba384762a72e8c8c1a9ee81ad8872df104231ee95b984324266"
     private const val LEGACY_CAPABILITY_MANIFEST_HASH = "c3932dd281c52cf1fd39d18dfb5f54fc486adada830c56f3a4d8ecbb310504f5"
     private const val MAX_COMMANDS_PER_CYCLE = 8
     private const val MAX_REQUEST_BYTES = 12 * 1024L
