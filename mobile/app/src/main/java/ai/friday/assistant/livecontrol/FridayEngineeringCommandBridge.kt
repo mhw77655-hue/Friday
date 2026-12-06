@@ -655,6 +655,20 @@ internal object FridayEngineeringCommandBridge {
         val handle = manager.loadImportedModel(importedId, file.absolutePath)
         val loaded = manager.isHandleAvailable(handle)
         val unavailableReason = manager.unavailableReason(handle)
+        val safeUnavailableReason = unavailableReason
+            ?.replace(Regex("""(?i)/(?:data|storage)/[^\\s]+"""), "<private-path>")
+            ?.take(240)
+        val unavailableReasonCode = when {
+            unavailableReason.isNullOrBlank() -> null
+            unavailableReason.contains("cpu", ignoreCase = true) -> "cpu_pressure"
+            unavailableReason.contains("thermal", ignoreCase = true) -> "thermal_pressure"
+            unavailableReason.contains("memory", ignoreCase = true) ||
+                unavailableReason.contains("ram", ignoreCase = true) -> "memory_pressure"
+            unavailableReason.contains("storage", ignoreCase = true) -> "storage_pressure"
+            unavailableReason.contains("gguf", ignoreCase = true) ||
+                unavailableReason.contains("sha", ignoreCase = true) -> "model_validation_failed"
+            else -> "model_unavailable"
+        }
         return JSONObject()
             .put("imported_id", importedId)
             .put("display_name", record.displayName.take(160))
@@ -663,7 +677,8 @@ internal object FridayEngineeringCommandBridge {
             .put("loaded", loaded)
             .put("reasoning_tier_loaded", manager.isTierLoaded(ModelTier.ON_DEMAND_REASONING))
             .put("reasoning_tier_available", manager.isTierAvailable(ModelTier.ON_DEMAND_REASONING))
-            .put("unavailable_reason", unavailableReason?.take(240) ?: JSONObject.NULL)
+            .put("unavailable_reason_code", unavailableReasonCode ?: JSONObject.NULL)
+            .put("unavailable_reason", safeUnavailableReason ?: JSONObject.NULL)
     }
 
     private suspend fun selfTestLocalModel(args: JSONObject): JSONObject {
@@ -681,7 +696,6 @@ internal object FridayEngineeringCommandBridge {
         val completed = result.finishReason != FinishReason.ERROR && result.content.isNotBlank()
         return JSONObject()
             .put("completed", completed)
-            .put("model", result.model?.take(120) ?: JSONObject.NULL)
             .put("latency_ms", elapsedMs)
             .put("finish_reason", result.finishReason.name)
             .put("output_matches_ready", result.content.trim().equals("READY", ignoreCase = true))
