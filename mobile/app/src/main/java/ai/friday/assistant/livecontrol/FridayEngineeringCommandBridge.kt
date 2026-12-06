@@ -656,7 +656,7 @@ internal object FridayEngineeringCommandBridge {
         val loaded = manager.isHandleAvailable(handle)
         val unavailableReason = manager.unavailableReason(handle)
         val safeUnavailableReason = unavailableReason
-            ?.replace(Regex("""(?i)/(?:data|storage)/[^\\s]+"""), "<private-path>")
+            ?.replace(Regex("""(?i)/(?:data|storage)/[^\s]+"""), "<private-path>")
             ?.take(240)
         val unavailableReasonCode = when {
             unavailableReason.isNullOrBlank() -> null
