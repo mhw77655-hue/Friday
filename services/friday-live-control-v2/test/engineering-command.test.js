@@ -15,13 +15,13 @@ const revision = "166b3ecfb4609005446e7476cee5062d3adf7dac";
 
 test("builds the exact Android-compatible command identity and stable command id", () => {
   const command = buildEngineeringCommand(
-    "models.status",
+    "memory.query",
     { z: 2, a: { y: true, x: "Friday" } },
     "live-control-test-0001",
     revision,
     1_800_000_000_000
   );
-  const identityPayload = '{"operation":"models.status","arguments":{"a":{"x":"Friday","y":true},"z":2},"manifest_hash":' +
+  const identityPayload = '{"operation":"memory.query","arguments":{"a":{"x":"Friday","y":true},"z":2},"manifest_hash":' +
     JSON.stringify(LEGACY_ENGINEERING_MANIFEST_HASH) +
     ',"source_revision":' + JSON.stringify(revision) +
     ',"idempotency_key":"live-control-test-0001"}';
@@ -110,7 +110,7 @@ test("rejects unapproved operations, malformed keys, revisions and oversized arg
   assert.throws(() => buildEngineeringCommand("shell.exec", {}, "live-control-test-0001", revision), /not_allowlisted/);
   assert.throws(() => buildEngineeringCommand("models.status", {}, "short", revision), /idempotency_invalid/);
   assert.throws(() => buildEngineeringCommand("models.status", {}, "live-control-test-0001", "main"), /revision_unavailable/);
-  assert.throws(() => buildEngineeringCommand("models.status", { text: "x".repeat(9000) }, "live-control-test-0001", revision), /too_large/);
+  assert.throws(() => buildEngineeringCommand("memory.query", { text: "x".repeat(9000) }, "live-control-test-0001", revision), /too_large/);
   assert.throws(() => canonicalEngineeringJson({ "é": "value" }), /key_invalid/);
 });
 
