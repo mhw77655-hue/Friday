@@ -187,6 +187,8 @@ const validV5 = () => {
   input.schema = "friday-live-inspection-v5";
   input.engineering_command_queue = {
     pending_count: 4,
+    eligible_pending_count: 3,
+    unusable_pending_count: 1,
     completed_count: 12,
     quarantined_count: 2,
     expired_pending_count: 1,
@@ -209,6 +211,8 @@ test("accepts strict v5 engineering queue telemetry and rejects private or inval
   const result = validateInspectionSnapshot(validV5(), now);
   assert.equal(result.schema, "friday-live-inspection-v5");
   assert.equal(result.engineering_command_queue.pending_count, 4);
+  assert.equal(result.engineering_command_queue.eligible_pending_count, 3);
+  assert.equal(result.engineering_command_queue.unusable_pending_count, 1);
   assert.equal(result.engineering_command_queue.ledger_integrity, "VERIFIED");
   assert.equal(result.live_capability_inventory.record_count, 1);
   assert.equal(result.managed_operation.phase, "IDLE");
@@ -218,8 +222,12 @@ test("accepts strict v5 engineering queue telemetry and rejects private or inval
   assert.throws(() => validateInspectionSnapshot(privateCommandIds, now), /engineering queue state/);
 
   const invalidCapacity = validV5();
-  invalidCapacity.engineering_command_queue.pending_count = 33;
+  invalidCapacity.engineering_command_queue.pending_count = 4097;
   assert.throws(() => validateInspectionSnapshot(invalidCapacity, now), /engineering queue state/);
+
+  const inconsistentOccupancy = validV5();
+  inconsistentOccupancy.engineering_command_queue.unusable_pending_count = 0;
+  assert.throws(() => validateInspectionSnapshot(inconsistentOccupancy, now), /engineering queue state/);
 
   const unknownLedgerState = validV5();
   unknownLedgerState.engineering_command_queue.ledger_integrity = "CORRUPTED_WITH_RAW_DATA";
