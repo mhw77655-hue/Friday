@@ -13,6 +13,7 @@ import ai.friday.assistant.FridayEngine
 import ai.friday.assistant.memory.MemoryNode
 import ai.friday.assistant.env.ModelProviderType
 import ai.friday.assistant.model.ModelTier
+import ai.friday.assistant.model.OrganRole
 import ai.friday.assistant.model.FinishReason
 import ai.friday.assistant.model.storage.UniversalGgufImporter
 import ai.friday.assistant.model.storage.OfflineModelCatalog
@@ -659,25 +660,44 @@ internal object FridayEngineeringCommandBridge {
             .put("changed", true)
     }
 
-    private suspend fun loadImportedModel(context: Context, args: JSONObject): JSONObject {
+    private suspend fun loadLocalGgufModel(context: Context, args: JSONObject): JSONObject {
         requireOnlyKeys(args, setOf("provider_type", "model_id"))
         require(requiredBoundedString(args, "provider_type", 40) == "LOCAL_GGUF") {
             "provider_type_invalid"
         }
-        val importedId = requiredBoundedString(args, "model_id", 36)
-        require(runCatching { UUID.fromString(importedId) }.isSuccess) {
-            "imported_model_id_invalid"
-        }
-        val record = UniversalGgufImporter(context).installed().firstOrNull { it.id == importedId }
-            ?: throw IllegalArgumentException("imported_model_not_registered")
-        require(record.fileName == "$importedId.gguf") { "imported_model_record_invalid" }
-        val root = File(context.filesDir, "models/imported").canonicalFile
-        val file = File(root, record.fileName).canonicalFile
-        require(file.parentFile?.canonicalFile == root && file.isFile && file.canRead() &&
-            file.length() == record.bytes
-        ) { "imported_model_file_unavailable" }
+        val modelId = requiredBoundedString(args, "model_id", 120)
         val manager = checkNotNull(FridayEngine.modelManager) { "model_manager_unavailable" }
-        val handle = manager.loadImportedModel(importedId, file.absolutePath)
+        val catalogAsset = OfflineModelCatalog.all.firstOrNull { it.id == modelId }
+        val displayName: String
+        val architecture: String
+        val bytes: Long
+        val handle = if (catalogAsset != null) {
+            val file = OfflineModelLibrary(context).installedFile(catalogAsset)
+            displayName = catalogAsset.displayName.take(160)
+            architecture = if (catalogAsset.id.contains("qwen3.5")) "qwen35" else "qwen3"
+            bytes = if (file.isFile) file.length() else 0L
+            manager.wake(
+                role = OrganRole.REASONING,
+                task = "loadLocalCatalogModel",
+                modelId = catalogAsset.id
+            ).handle
+        } else {
+            require(runCatching { UUID.fromString(modelId) }.isSuccess) {
+                "imported_model_id_invalid"
+            }
+            val record = UniversalGgufImporter(context).installed().firstOrNull { it.id == modelId }
+                ?: throw IllegalArgumentException("imported_model_not_registered")
+            require(record.fileName == "$modelId.gguf") { "imported_model_record_invalid" }
+            val root = File(context.filesDir, "models/imported").canonicalFile
+            val file = File(root, record.fileName).canonicalFile
+            require(file.parentFile?.canonicalFile == root && file.isFile && file.canRead() &&
+                file.length() == record.bytes
+            ) { "imported_model_file_unavailable" }
+            displayName = record.displayName.take(160)
+            architecture = record.architecture.take(80)
+            bytes = record.bytes
+            manager.loadImportedModel(modelId, file.absolutePath)
+        }
         val loaded = manager.isHandleAvailable(handle)
         val unavailableReason = manager.unavailableReason(handle)
         val safeUnavailableReason = unavailableReason
@@ -695,10 +715,11 @@ internal object FridayEngineeringCommandBridge {
             else -> "model_unavailable"
         }
         return JSONObject()
-            .put("imported_id", importedId)
-            .put("display_name", record.displayName.take(160))
-            .put("architecture", record.architecture.take(80))
-            .put("bytes", record.bytes)
+            .put("provider_type", "LOCAL_GGUF")
+            .put("model_id", modelId)
+            .put("display_name", displayName)
+            .put("architecture", architecture)
+            .put("bytes", bytes)
             .put("loaded", loaded)
             .put("reasoning_tier_loaded", manager.isTierLoaded(ModelTier.ON_DEMAND_REASONING))
             .put("reasoning_tier_available", manager.isTierAvailable(ModelTier.ON_DEMAND_REASONING))
@@ -731,7 +752,7 @@ internal object FridayEngineeringCommandBridge {
     private suspend fun loadModel(context: Context, args: JSONObject): JSONObject {
         requireOnlyKeys(args, setOf("provider_type", "model_id"))
         if (requiredBoundedString(args, "provider_type", 40) == "LOCAL_GGUF") {
-            return loadImportedModel(context, args)
+            return loadLocalGgufModel(context, args)
         }
         val type = providerType(args)
         val modelId = requiredBoundedString(args, "model_id", 240)
