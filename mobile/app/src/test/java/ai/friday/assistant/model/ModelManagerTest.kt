@@ -405,6 +405,32 @@ class ModelManagerTest {
         Unit
     }
 
+    @Test
+    fun `explicit local model load fails closed instead of degrading the selected model into resident tier`() = runBlocking {
+        val governor = object : ResourceGovernor() {
+            override fun admit(request: OrganWakeRequest): AdmissionDecision =
+                AdmissionDecision.DEGRADE_TO(ModelTier.RESIDENT)
+        }
+        val manager = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = FakeModelBackend(),
+            resourceGovernor = governor,
+            autoSweep = false
+        )
+        val failure = runCatching {
+            manager.wake(
+                role = OrganRole.REASONING,
+                task = "strict-local-model-load-test",
+                modelId = "qwen3.5-2b-uncensored",
+                allowTierFallback = false
+            )
+        }.exceptionOrNull()
+        assertTrue(failure is ModelAdmissionRejectedException)
+        assertFalse(manager.isTierLoaded(ModelTier.ON_DEMAND_REASONING))
+        assertFalse(manager.isTierLoaded(ModelTier.RESIDENT))
+    }
+
     private class TestModelSelectionStore(
         private val vault: File
     ) : ModelSelectionStore {
