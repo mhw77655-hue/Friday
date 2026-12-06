@@ -3,6 +3,7 @@ package ai.friday.assistant.diagnostics
 import ai.friday.assistant.BuildConfig
 import ai.friday.assistant.FridayEngine
 import ai.friday.assistant.tunnel.FridayEngineeringCommandBridge
+import ai.friday.assistant.tunnel.FridayTunnelRuntime
 
 import android.content.Context
 import kotlinx.coroutines.CompletableDeferred
@@ -43,6 +44,7 @@ class FridayInspectionRelayClient(context: Context) {
     @Volatile private var connectionJob: Job? = null
     @Volatile private var sessionRenewalJob: Job? = null
     @Volatile private var socket: WebSocket? = null
+    @Volatile private var directTunnelAuthorized = false
 
     suspend fun enroll(serverUrlInput: String, pairingCode: String) = withContext(Dispatchers.IO) {
         val serverUrl = validateServerUrl(serverUrlInput)
@@ -85,6 +87,40 @@ class FridayInspectionRelayClient(context: Context) {
     fun disable() {
         store.setEnabled(false)
         stop()
+    }
+
+    /**
+     * Starts the Live Control channel under the owner's already-enabled
+     * direct Friday tunnel authorization. No second pairing or consent toggle
+     * is needed, but the device must already be enrolled.
+     */
+    fun startFromExistingTunnelAuthorization() {
+        if (!store.isEnrolled() || !FridayTunnelRuntime.isEnabled(app)) return
+        directTunnelAuthorized = true
+        if (store.isEnabled()) {
+            start()
+            return
+        }
+        if (connectionJob?.isActive == true) return
+        connectionJob = scope.launch {
+            var retryDelayMs = 1_000L
+            while (isActive && directTunnelAuthorized && store.isEnrolled() &&
+                FridayTunnelRuntime.isEnabled(app)) {
+                runCatching { connectUntilClosed() }
+                socket = null
+                if (isActive && directTunnelAuthorized && store.isEnrolled() &&
+                    FridayTunnelRuntime.isEnabled(app)) {
+                    store.setStatus("Waiting to reconnect")
+                    delay(retryDelayMs)
+                    retryDelayMs = (retryDelayMs * 2).coerceAtMost(30_000L)
+                }
+            }
+        }
+    }
+
+    fun stopFromExistingTunnelAuthorization() {
+        directTunnelAuthorized = false
+        if (!store.isEnabled()) stop()
     }
 
     fun start() {
@@ -389,6 +425,8 @@ class FridayInspectionRelayClient(context: Context) {
     }
 
     fun stop() {
+        if (directTunnelAuthorized && store.isEnrolled() && FridayTunnelRuntime.isEnabled(app)) return
+        directTunnelAuthorized = false
         connectionJob?.cancel()
         connectionJob = null
         sessionRenewalJob?.cancel()
@@ -463,6 +501,11 @@ object FridayInspectionRelayRuntime {
     fun enable(context: Context) = get(context).enable()
     fun disable(context: Context) = get(context).disable()
     fun start(context: Context) = get(context).start()
+    fun startFromExistingTunnelAuthorization(context: Context) =
+        get(context).startFromExistingTunnelAuthorization()
+    fun stopFromExistingTunnelAuthorization() {
+        client?.stopFromExistingTunnelAuthorization()
+    }
     fun stop() { client?.stop() }
     suspend fun revoke(context: Context) = get(context).revoke()
     fun status(context: Context): String = get(context).status()
