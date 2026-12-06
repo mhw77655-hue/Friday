@@ -14,7 +14,7 @@ If Live Control is disabled, the app is force-stopped, the device has no enrollm
 
 - Android Friday app: when the owner enables Live Control, the dedicated client opens the enrolled WSS connection with bounded backoff and a 20 second heartbeat. No inbound phone port, port forwarding, or public device address.
 - Cloud service: the replacement server keeps the existing Railway service identity, hostname, OAuth audience, environment variables and mounted /data volume. It preserves enrolled device keys and pairing records.
-- ChatGPT: connects to the same /mcp endpoint through the existing authenticated MCP tunnel. No second ChatGPT connector URL is required.
+- ChatGPT: connects to the dedicated authenticated Live Control MCP endpoint. No legacy tunnel service or connector is involved.
 - Phone executor: V2 sends typed, versioned command envelopes into Friday's existing private engineering-command inbox. The existing Android executor verifies source revision, manifest hash, expiry, idempotency and operation allowlist, then enforces the standing engineering-control grant for sensitive operations.
 
 ## Implemented in this branch
