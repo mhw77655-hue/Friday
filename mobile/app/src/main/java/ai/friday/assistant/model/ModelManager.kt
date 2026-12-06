@@ -527,6 +527,20 @@ class ModelManager(
      * [WakeResult.servedTier] instead of throwing or hanging. The resident
      * tier is always allowed.
      */
+    private fun resourceDowngradeReason(lowerTier: ModelTier?): String {
+        val snapshot = resourceGovernor.currentSnapshot()
+        return when {
+            snapshot.isLowMemory -> "Android reports system-wide low-memory pressure."
+            snapshot.shizukuMemoryPressureLevel >= 2 -> "System memory pressure is critical."
+            snapshot.shizukuMemoryPressureLevel == 1 -> "System memory pressure is elevated."
+            snapshot.availableMemoryMb < 512L -> "Available RAM is below the 512 MB wake reserve."
+            snapshot.cpuLoadPercent > 92.0 -> "CPU load exceeds the 92% reasoning-tier ceiling."
+            snapshot.thermalLevel > 1 -> "Thermal pressure exceeds the reasoning-tier limit."
+            snapshot.batteryPercent < 10 && !snapshot.isCharging -> "Battery is below 10% while the phone is not charging."
+            else -> "Resource governor requires ${lowerTier?.name ?: "a lower tier"}; explicit model loads do not downgrade."
+        }
+    }
+
     suspend fun wake(
         role: OrganRole,
         task: String,
@@ -585,12 +599,16 @@ class ModelManager(
                     return WakeResult(handle = handle, requestedTier = role.tier, servedTier = tier)
                 }
                 AdmissionDecision.DENY -> {
-                    if (!allowTierFallback) throw ModelAdmissionRejectedException(decision.reason)
+                    if (!allowTierFallback) {
+                        throw ModelAdmissionRejectedException(resourceDowngradeReason(null))
+                    }
                     tier = tier.lowerTier
                         ?: throw IllegalStateException("No lower tier available for ${role.name}")
                 }
                 is AdmissionDecision.DEGRADE_TO -> {
-                    if (!allowTierFallback) throw ModelAdmissionRejectedException(decision.reason)
+                    if (!allowTierFallback) {
+                        throw ModelAdmissionRejectedException(resourceDowngradeReason(decision.lowerTier))
+                    }
                     tier = decision.lowerTier
                 }
             }
