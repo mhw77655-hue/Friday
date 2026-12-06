@@ -58,11 +58,11 @@ class PhoneMemoryPressureAnalyzerTest {
 
     @Test fun `attributes current CPU consumers from bounded Android top output`() {
         val report = PhoneMemoryPressureAnalyzer.analyze(
-            meminfo = "MemTotal: 8192000 kB\\nMemAvailable: 2048000 kB",
+            meminfo = "MemTotal: 8192000 kB\nMemAvailable: 2048000 kB",
             psi = "some avg10=0.10 avg60=0.10 avg300=0.10 total=10",
             vmstat = "",
-            cpuProcesses = "PID USER PR NI VIRT RES SHR S[%CPU] %MEM TIME+ ARGS\\n" +
-                "123 shell 20 0 100M 20M 10M S 24.5 0.1 0:01.00 com.example.heavy\\n" +
+            cpuProcesses = "PID USER PR NI VIRT RES SHR S[%CPU] %MEM TIME+ ARGS\n" +
+                "123 shell 20 0 100M 20M 10M S 24.5 0.1 0:01.00 com.example.heavy\n" +
                 "456 u0_a12 20 0 100M 20M 10M S 3.0 0.1 0:00.10 com.example.light"
         )
         assertEquals("123", report.topCpuProcesses.first().pid)
