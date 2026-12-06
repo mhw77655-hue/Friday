@@ -2,7 +2,6 @@ package ai.friday.assistant.voice.provider
 
 import androidx.annotation.Keep
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.jvm.functions.Function1
 
 /**
  * sherpa-onnx invokes Function1<FloatArray, Int> directly from JNI.
@@ -12,7 +11,7 @@ import kotlin.jvm.functions.Function1
 @Keep
 internal class SherpaSynthesisCancellationCallback(
     private val cancelled: AtomicBoolean
-) : Function1<FloatArray, Int> {
+) : (FloatArray) -> Int {
     @Keep
     override fun invoke(pcm: FloatArray): Int = if (cancelled.get()) 0 else 1
 }
