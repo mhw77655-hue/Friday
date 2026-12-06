@@ -177,17 +177,27 @@ export function validateInspectionSnapshot(input, now = Date.now()) {
 
   if (isV5) {
     const queue = input.engineering_command_queue;
-    const queueKeys = [
+    const baseQueueKeys = [
       "pending_count", "eligible_pending_count", "unusable_pending_count", "completed_count",
       "quarantined_count", "expired_pending_count", "oldest_pending_age_ms",
       "ledger_integrity", "ledger_event_count", "queue_capacity", "privacy"
+    ];
+    const queueDiagnosticKeys = [
+      "pending_name_invalid_count", "pending_symlink_count", "pending_non_regular_count",
+      "pending_path_mismatch_count", "pending_size_invalid_count"
+    ];
+    const queueKeys = Object.keys(queue || {}).sort();
+    const hasQueueDiagnostics = queueDiagnosticKeys.every(key => queueKeys.includes(key));
+    const expectedQueueKeys = [
+      ...baseQueueKeys,
+      ...(hasQueueDiagnostics ? queueDiagnosticKeys : [])
     ].sort();
     const queuePrivacyKeys = [
       "command_ids_included", "command_arguments_included", "command_results_included",
       "raw_errors_included", "file_contents_included"
     ].sort();
     if (!queue || typeof queue !== "object" || Array.isArray(queue) ||
-        JSON.stringify(Object.keys(queue).sort()) !== JSON.stringify(queueKeys)) {
+        JSON.stringify(queueKeys) !== JSON.stringify(expectedQueueKeys)) {
       throw new TypeError("Inspection engineering queue shape is invalid.");
     }
     for (const field of ["pending_count", "eligible_pending_count", "unusable_pending_count", "completed_count", "quarantined_count", "expired_pending_count", "queue_capacity"]) {
@@ -197,6 +207,8 @@ export function validateInspectionSnapshot(input, now = Date.now()) {
     }
     if (queue.queue_capacity !== 32 ||
         queue.pending_count > 4096 ||
+        (hasQueueDiagnostics && queueDiagnosticKeys.some(key =>
+          !Number.isSafeInteger(queue[key]) || queue[key] < 0 || queue[key] > queue.pending_count)) ||
         queue.eligible_pending_count + queue.unusable_pending_count !== queue.pending_count ||
         queue.expired_pending_count > queue.eligible_pending_count ||
         !(queue.oldest_pending_age_ms === null ||
