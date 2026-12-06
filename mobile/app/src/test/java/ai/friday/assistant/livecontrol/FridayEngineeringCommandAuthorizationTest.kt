@@ -32,7 +32,7 @@ class FridayEngineeringCommandAuthorizationTest {
     fun acceptsLegacyAndCurrentManifestDuringSafeRollout() {
         assertTrue(
             FridayEngineeringCommandBridge.isCurrentManifestHash(
-                "fefeeb3c96530ba384762a72e8c8c1a9ee81ad8872df104231ee95b984324266"
+                "8bb997a28b818558eba5a9dda2c47c04452a731a29092443914b28048ad27725"
             )
         )
         assertTrue(
