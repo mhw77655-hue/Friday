@@ -123,7 +123,7 @@ class NanoSymbioticPolicy {
         // that reserve from available RAM AND add it again to the model budget.
         // Keep a bounded OS margin, while allowing Nano to reduce context/threads
         // before refusing a dense model that can fit on a constrained phone.
-        val reserveMb = max(384L, max(currentPlan.memoryReserveMb, additionalReserveMb.coerceAtLeast(0L)))
+        val reserveMb = max(512L, max(currentPlan.memoryReserveMb, additionalReserveMb.coerceAtLeast(0L)))
         fun required(context: Int): Long =
             weightWorkingSetMb + ceil(context * 0.06).toLong() + 192L + reserveMb
 
