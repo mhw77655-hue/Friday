@@ -36,7 +36,9 @@ Read-only operational commands use the existing owner-enabled connection. Memory
 
 After Android build validation and server tests pass, switch the existing Railway friday-inspection service root directory from /services/friday-inspection to /services/friday-live-control-v2. Preserve the existing hostname, environment variables, health check, and 500 MB /data volume. The old source directory remains available for rollback.
 
-The switch has not yet been applied. No production data, device pairing record, or existing connection has been changed.
+For this exact owner-requested bridge update, the signed-release workflow includes a one-time auto-publish condition tied to PR #351's exact merge SHA. It still requires the main build, release signing, certificate verification, metadata/SHA verification and source-freshness checks to pass. Friday's existing periodic updater will install the published release through Shizuku when its grant is available; otherwise Android's existing updater stages it and surfaces its normal owner notification. Future releases retain the normal owner-dispatch gate.
+
+The Railway switch has not yet been applied. No production data, device pairing record, or existing connection has been changed.
 
 ## Acceptance still required
 
