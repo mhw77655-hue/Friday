@@ -385,7 +385,7 @@ jobs:
           EXPECTED_CERT_SHA256: ${{ secrets.FRIDAY_RELEASE_CERT_SHA256 }}
         run: |
           set -euo pipefail
-          APPROVED_PRODUCT_SHA="ed68318c2fc875334e96cff6cb7832da474ec504"
+          APPROVED_PRODUCT_SHA="6f8b69db61d236f83d0fa468138d5bc4876ed6a6"
           if ! git merge-base --is-ancestor "$APPROVED_PRODUCT_SHA" "$TARGET_SHA"; then
             echo "This build does not contain the approved Live Control recovery source; the signed candidate remains unpublished."
             exit 0
@@ -422,7 +422,7 @@ jobs:
             gh release create "$TAG" "$APK#friday.apk" "$METADATA" "$CHECKSUM" \
               --repo "$REPOSITORY" \
               --title "Friday $VERSION_NAME" \
-              --notes "Owner-requested Live Control recovery update: safe snapshot failure reporting, privacy-compatible v5 snapshot validation, queue eligibility diagnostics, Android queue quarantine fallback, and private storage migration away from the retired tunnel namespace. Production signature, certificate fingerprint, source commit and SHA-256 were verified by CI. Commit: $TARGET_SHA." \
+              --notes "Owner-requested Live Control recovery update: safe snapshot failure reporting, privacy-compatible v5 snapshot validation, queue eligibility diagnostics, Android queue quarantine fallback, and conflict-safe migration of the engineering event ledger into the Live Control namespace. The approved product source is pinned to the exact CI-validated commit. Production signature, certificate fingerprint, source commit and SHA-256 were verified by CI. Commit: $TARGET_SHA." \
               --target "$TARGET_SHA"
           fi
           echo "Published the exact owner-requested Live Control queue and snapshot recovery update: $TAG" >> "$GITHUB_STEP_SUMMARY"
