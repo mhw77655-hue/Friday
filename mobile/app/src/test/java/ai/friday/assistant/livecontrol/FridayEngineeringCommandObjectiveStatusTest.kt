@@ -1,4 +1,4 @@
-package ai.friday.assistant.tunnel
+package ai.friday.assistant.livecontrol
 
 import org.json.JSONArray
 import org.json.JSONObject
@@ -209,7 +209,7 @@ class FridayEngineeringCommandObjectiveStatusTest {
         )
         readOnly.forEach { operation ->
             assertFalse(
-                "$operation should be available through the enabled, signed read-only tunnel scope",
+                "$operation should be available through the enabled, signed read-only Live Control scope",
                 FridayEngineeringCommandBridge.requiresStandingEngineeringAuthorization(operation)
             )
         }

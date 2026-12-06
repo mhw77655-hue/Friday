@@ -1,4 +1,4 @@
-package ai.friday.assistant.tunnel
+package ai.friday.assistant.livecontrol
 
 import android.content.Context
 import android.util.AtomicFile
@@ -92,11 +92,11 @@ object FridayEngineeringInventoryStore {
                 .put("graph_node_count", memoryCount)
                 .put("memory_content_exported", false))
             .put("tasks", taskCounts)
-            .put("tunnel", JSONObject()
-                .put("enabled", FridayTunnelCredentialStore(app).isEnabled())
-                .put("status", FridayTunnelRuntime.status(app)))
+            .put("live_control", JSONObject()
+                .put("enabled", FridayLiveControlStore(app).isEnabled())
+                .put("status", FridayLiveControlRuntime.statusCode(app)))
             .put("engineering_control", JSONObject()
-                .put("enabled", FridayTunnelCredentialStore(app).isEngineeringControlEnabled())
+                .put("enabled", FridayLiveControlStore(app).isEngineeringControlEnabled())
                 .put("authorization_required", true))
             .put("runtime_service", JSONObject()
                 .put("keep_alive_enabled", ai.friday.assistant.runtime.FridayRuntimeController.isEnabled(app))
@@ -112,7 +112,7 @@ object FridayEngineeringInventoryStore {
 
         val bytes = payload.toString().toByteArray(Charsets.UTF_8)
         require(bytes.isNotEmpty() && bytes.size <= MAX_INVENTORY_BYTES) {
-            "Friday engineering inventory exceeds its private tunnel size limit."
+            "Friday engineering inventory exceeds its private size limit."
         }
         val atomic = AtomicFile(destination)
         val output = atomic.startWrite()

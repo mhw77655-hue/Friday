@@ -1,4 +1,4 @@
-package ai.friday.assistant.tunnel
+package ai.friday.assistant.livecontrol
 
 import ai.friday.assistant.env.ModelProviderType
 import ai.friday.assistant.model.ModelTier

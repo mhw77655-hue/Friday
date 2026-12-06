@@ -1,4 +1,4 @@
-package ai.friday.assistant.tunnel
+package ai.friday.assistant.livecontrol
 
 import android.content.Context
 import android.util.AtomicFile
@@ -14,12 +14,10 @@ import ai.friday.assistant.memory.MemoryNode
 import ai.friday.assistant.env.ModelProviderType
 import ai.friday.assistant.model.ModelTier
 import androidx.work.WorkManager
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.isActive
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -34,27 +32,12 @@ import java.util.concurrent.TimeUnit
  * or arbitrary execution interface.
  * It never exposes arbitrary paths, credentials, unrelated Android apps,
  * or generic reflection.
- * The Live Control v2 relay enters through submitRemoteCommand and reuses this exact executor.
+ * The Live Control client enters through submitRemoteCommand and reuses this exact executor.
  */
 internal object FridayEngineeringCommandBridge {
     private val commandIdPattern = Regex("^cmd-[0-9a-f]{32}$")
     private val revisionPattern = Regex("^[0-9a-f]{40}$")
     private val processingMutex = Mutex()
-
-    suspend fun run(context: Context) {
-        val app = context.applicationContext
-        val root = File(app.filesDir.canonicalFile, "friday-tunnel/engineering-commands")
-        val pending = File(root, "pending")
-        val completed = File(root, "completed")
-        ensureDirectory(root)
-        ensureDirectory(pending)
-        ensureDirectory(completed)
-        while (currentCoroutineContext().isActive) {
-            processPending(app, pending, completed)
-            delay(POLL_INTERVAL_MS)
-        }
-    }
-
 
     /**
      * Entry point used by the independent Live Control relay. It writes the
@@ -227,7 +210,7 @@ internal object FridayEngineeringCommandBridge {
 
     /**
      * Read-only operational observability is covered by the owner's enabled
-     * tunnel connection and the signed, expiring, manifest-bound command
+     * Live Control connection and the signed, expiring, manifest-bound command
      * envelope. Mutating or execution-capable commands still require the
      * separate standing engineering-control grant.
      *
@@ -284,7 +267,7 @@ internal object FridayEngineeringCommandBridge {
             request.optString("identity_sha256")) { "command_identity_digest_invalid" }
         val operation = request.optString("operation")
         if (requiresStandingEngineeringAuthorization(operation)) {
-            require(FridayTunnelCredentialStore(context).isEngineeringControlEnabled()) {
+            require(FridayLiveControlStore(context).isEngineeringControlEnabled()) {
                 "owner_engineering_authorization_disabled"
             }
         }
@@ -956,7 +939,6 @@ internal object FridayEngineeringCommandBridge {
     private const val SCHEMA = "friday-engineering-command-v2"
     private const val RESPONSE_SCHEMA = "friday-engineering-command-result-v1"
     private const val CAPABILITY_MANIFEST_HASH = "c3932dd281c52cf1fd39d18dfb5f54fc486adada830c56f3a4d8ecbb310504f5"
-    private const val POLL_INTERVAL_MS = 250L
     private const val MAX_COMMANDS_PER_CYCLE = 8
     private const val MAX_REQUEST_BYTES = 12 * 1024L
     private const val MAX_RESPONSE_BYTES = 64 * 1024

@@ -68,6 +68,10 @@ class FridayApplication : Application() {
             }
         }
         startupExecutor.execute {
+            // Every main-process start (launcher, update/restart, WorkManager,
+            // boot or package replacement) resumes Live Control when the owner
+            // has authorized it. This is process-scoped, not activity-scoped.
+            startupTask("Live Control resume") { resumeLiveControlIfAuthorized() }
             startupTask("update scheduling") { scheduleFridayUpdates() }
             // Unique work keeps retries/resumes idempotent across launches.
             startupTask("host bootstrap scheduling") {
@@ -107,29 +111,17 @@ class FridayApplication : Application() {
                 when (event) {
                     Lifecycle.Event.ON_STOP -> {
                         core?.onBackground()
-                        if (!ai.friday.assistant.runtime.FridayRuntimeController.isServiceRunning(this@FridayApplication)) {
-                            // Keep an explicitly enabled direct tunnel alive when the launcher
-                            // activity backgrounds. The tunnel is the transport for the
-                            // owner's already-authorized Live Control session; stopping it
-                            // here made ChatGPT lose the handset every time Friday left the
-                            // foreground. Stop only optional inspection when neither the
-                            // direct tunnel nor the inspection lease is active.
-                            val directTunnelEnabled =
-                                ai.friday.assistant.tunnel.FridayTunnelRuntime.isEnabled(this@FridayApplication)
-                            val inspectionEnabled =
-                                ai.friday.assistant.diagnostics.FridayInspectionRelayRuntime.isEnabled(this@FridayApplication)
-                            if (!directTunnelEnabled) {
-                                ai.friday.assistant.tunnel.FridayTunnelRuntime.stop()
-                            }
-                            if (!directTunnelEnabled && !inspectionEnabled) {
-                                ai.friday.assistant.diagnostics.FridayInspectionRelayRuntime.stop()
-                            }
+                        // Live Control is hosted by the owner-visible foreground
+                        // service and is deliberately NOT stopped when the activity
+                        // backgrounds: that is exactly when ChatGPT needs the phone.
+                        // If the owner's grant is off, make sure no socket lingers.
+                        if (!ai.friday.assistant.livecontrol.FridayLiveControlRuntime.isEnabled(this@FridayApplication)) {
+                            ai.friday.assistant.livecontrol.FridayLiveControlRuntime.stop(this@FridayApplication)
                         }
                     }
                     Lifecycle.Event.ON_START -> {
                         core?.onForeground()
-                        ai.friday.assistant.diagnostics.FridayInspectionRelayRuntime.start(this@FridayApplication)
-                        ai.friday.assistant.tunnel.FridayTunnelRuntime.start(this@FridayApplication)
+                        resumeLiveControlIfAuthorized()
                     }
                     else -> Unit
                 }
@@ -137,6 +129,19 @@ class FridayApplication : Application() {
         })
     }
 
+
+    /**
+     * Start the single Live Control socket in this process when the owner's
+     * grant is on, and ask for the visible foreground host so it survives
+     * backgrounding. Android may refuse a background foreground-service start;
+     * that is recorded as a status code and the in-process socket still runs
+     * until Android reclaims the process.
+     */
+    private fun resumeLiveControlIfAuthorized() {
+        if (!ai.friday.assistant.livecontrol.FridayLiveControlRuntime.start(this)) return
+        val hosted = ai.friday.assistant.runtime.FridayRuntimeController.startForExternalConnection(this)
+        if (!hosted) ai.friday.assistant.livecontrol.FridayLiveControlRuntime.recordForegroundServiceBlocked(this)
+    }
 
     private fun startupTask(name: String, action: () -> Unit) {
         runCatching(action).onFailure { failure ->

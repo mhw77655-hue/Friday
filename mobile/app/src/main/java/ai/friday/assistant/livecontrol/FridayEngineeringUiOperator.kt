@@ -1,4 +1,4 @@
-package ai.friday.assistant.tunnel
+package ai.friday.assistant.livecontrol
 
 import android.content.Context
 import ai.friday.assistant.voice.FridayAccessibilityService

@@ -1,4 +1,4 @@
-package ai.friday.assistant.tunnel
+package ai.friday.assistant.livecontrol
 
 import ai.friday.assistant.voice.FridayEngineeringUiPolicy
 import ai.friday.assistant.voice.PhoneCommandInterpreter
