@@ -201,9 +201,8 @@ object PhoneMemoryPressureAnalyzer {
         val commandHeaderIndex = header.indexOfLast {
             it.equals("ARGS", true) || it.equals("COMMAND", true) || it.equals("CMD", true)
         }
-        val commandIndex = if (commandHeaderIndex >= 0) {
-            commandHeaderIndex + if (combinedStateCpuColumn && commandHeaderIndex > combinedStateCpuIndex) 1 else 0
-        } else -1
+        // Keep the header index here; the row offset is applied once below.
+        val commandIndex = commandHeaderIndex
         return lines.drop(headerIndex + 1).mapNotNull { line ->
             val fields = line.split(Regex("\\s+"))
             if (fields.size <= cpuIndex || fields.firstOrNull()?.toIntOrNull() == null) return@mapNotNull null
