@@ -102,7 +102,8 @@ class NanoSymbioticPolicy {
     fun admitModel(
         host: HostResourceState,
         modelBytes: Long,
-        requestedContextTokens: Int
+        requestedContextTokens: Int,
+        additionalReserveMb: Long = 0L
     ): ModelAdmission {
         val currentPlan = plan(host)
         val blockedReason = when {
@@ -117,10 +118,14 @@ class NanoSymbioticPolicy {
         val baseContext = min(requestedContextTokens.coerceAtLeast(512), currentPlan.contextTokenBudget)
         val contexts = listOf(baseContext, min(baseContext, 2048), min(baseContext, 1024), min(baseContext, 768), 512)
             .distinct().filter { it > 0 }.sortedDescending()
-        val weightWorkingSetMb = ceil(modelBytes.toDouble() / (1024.0 * 1024.0) * 1.12).toLong()
-        val reserveMb = max(900L, currentPlan.memoryReserveMb)
+        val weightWorkingSetMb = ceil(modelBytes.toDouble() / (1024.0 * 1024.0) * 1.08).toLong()
+        // The controller supplies its learned host reserve here. Do not subtract
+        // that reserve from available RAM AND add it again to the model budget.
+        // Keep a bounded OS margin, while allowing Nano to reduce context/threads
+        // before refusing a dense model that can fit on a constrained phone.
+        val reserveMb = max(384L, max(currentPlan.memoryReserveMb, additionalReserveMb.coerceAtLeast(0L)))
         fun required(context: Int): Long =
-            weightWorkingSetMb + ceil(context * 0.06).toLong() + 256L + reserveMb
+            weightWorkingSetMb + ceil(context * 0.06).toLong() + 192L + reserveMb
 
         val selectedContext = if (blockedReason == null) {
             contexts.firstOrNull { host.availableMemoryMb >= required(it) }
@@ -153,7 +158,7 @@ class NanoSymbioticPolicy {
         val mode = when {
             host.lowMemory || host.thermalLevel >= 2 || host.availableMemoryMb < 650L -> SymbioticMode.CRITICAL
             (!host.isCharging && host.batteryPercent in 0..19) ||
-                host.cpuLoadPercent >= 85.0 -> SymbioticMode.ECO
+                host.cpuLoadPercent >= 75.0 -> SymbioticMode.ECO
             host.isCharging && host.batteryPercent >= 60 &&
                 host.availableMemoryMb >= 3000L && host.thermalLevel == 0 ->
                 SymbioticMode.PERFORMANCE
