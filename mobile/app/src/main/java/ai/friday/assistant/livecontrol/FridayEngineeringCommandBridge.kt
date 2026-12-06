@@ -52,7 +52,7 @@ internal object FridayEngineeringCommandBridge {
      */
     internal suspend fun submitRemoteCommand(context: Context, request: JSONObject): JSONObject {
         val app = context.applicationContext
-        val root = File(app.filesDir.canonicalFile, "friday-tunnel/engineering-commands")
+        val root = File(engineeringStorageRoot(app), "engineering-commands")
         val pending = File(root, "pending")
         val completed = File(root, "completed")
         ensureDirectory(root)
@@ -107,7 +107,7 @@ internal object FridayEngineeringCommandBridge {
 
     internal fun readRemoteCommandResult(context: Context, commandId: String): JSONObject? {
         if (!commandIdPattern.matches(commandId)) return null
-        val directory = File(context.applicationContext.filesDir, "friday-tunnel/engineering-commands/completed")
+        val directory = File(engineeringStorageRoot(context), "engineering-commands/completed")
         if (!directory.isDirectory || directory.canonicalFile != directory.absoluteFile) return null
         val file = File(directory, "$commandId.json")
         if (!isPrivateRegularFile(file, directory, MAX_RESPONSE_BYTES.toLong())) return null
@@ -257,6 +257,48 @@ internal object FridayEngineeringCommandBridge {
      * Keep this allowlist deliberately narrow: no memory contents, UI actions,
      * model changes, task creation, inventory refresh or Builder kick.
      */
+    /**
+     * Move the existing private command ledger/inbox into the Live Control
+     * namespace once. This is a data-directory migration only; it does not
+     * retain or invoke the retired network bridge.
+     */
+    internal fun engineeringStorageRoot(context: Context): File =
+        engineeringStorageRoot(context.applicationContext.filesDir.canonicalFile)
+
+    internal fun engineeringStorageRoot(filesDirectory: File): File {
+        val base = filesDirectory.canonicalFile
+        val legacy = File(base, LEGACY_STORAGE_DIRECTORY)
+        val current = File(base, STORAGE_DIRECTORY)
+        if (legacy.exists()) {
+            require(legacy.canonicalFile == legacy.absoluteFile &&
+                legacy.isDirectory && !Files.isSymbolicLink(legacy.toPath())) {
+                "engineering_storage_legacy_path_invalid"
+            }
+            if (current.exists() && current.isDirectory && current.listFiles().orEmpty().isEmpty()) {
+                require(current.delete()) { "engineering_storage_migration_conflict" }
+            }
+            if (!current.exists()) {
+                try {
+                    Files.move(legacy.toPath(), current.toPath(), StandardCopyOption.ATOMIC_MOVE)
+                } catch (_: AtomicMoveNotSupportedException) {
+                    Files.move(legacy.toPath(), current.toPath())
+                } catch (_: UnsupportedOperationException) {
+                    Files.move(legacy.toPath(), current.toPath())
+                }
+            } else {
+                require(current.isDirectory && current.canonicalFile == current.absoluteFile) {
+                    "engineering_storage_migration_conflict"
+                }
+                require(legacy.listFiles().orEmpty().isEmpty()) {
+                    "engineering_storage_migration_conflict"
+                }
+                require(legacy.delete()) { "engineering_storage_migration_conflict" }
+            }
+        }
+        ensureDirectory(current)
+        return current
+    }
+
     internal fun isExpiredEnvelope(envelope: JSONObject?, nowEpochMs: Long): Boolean {
         if (nowEpochMs <= 0L || envelope == null) return false
         val expiresAt = envelope.optLong("expires_at_epoch_ms", 0L)
@@ -365,7 +407,7 @@ internal object FridayEngineeringCommandBridge {
         requireOnlyKeys(args, setOf("after_sequence", "limit"))
         val afterSequence = args.optLong("after_sequence", 0L)
         val limit = args.optInt("limit", 50)
-        val root = File(context.filesDir, "friday-tunnel")
+        val root = engineeringStorageRoot(context)
         ensureDirectory(root)
         return FridayEngineeringEventLedger(File(root, "engineering-ledger.jsonl"))
             .observe(afterSequence, limit)
@@ -1020,6 +1062,8 @@ internal object FridayEngineeringCommandBridge {
         require(directory.canonicalFile == directory.absoluteFile)
     }
 
+    private const val LEGACY_STORAGE_DIRECTORY = "friday-tunnel"
+    private const val STORAGE_DIRECTORY = "friday-live-control"
     private const val SCHEMA = "friday-engineering-command-v2"
     private const val RESPONSE_SCHEMA = "friday-engineering-command-result-v1"
     private const val CAPABILITY_MANIFEST_HASH = "c3932dd281c52cf1fd39d18dfb5f54fc486adada830c56f3a4d8ecbb310504f5"
