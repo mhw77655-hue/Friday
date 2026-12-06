@@ -7,6 +7,7 @@ import android.content.IntentFilter
 import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
+import ai.friday.assistant.diagnostics.ProcessExitDiagnostics
 import java.io.File
 
 /**
@@ -34,6 +35,22 @@ class AndroidResourceSnapshot(private val context: Context) : ResourceSnapshot {
     override val totalMemoryMb: Long get() = memoryInfo().totalMem / (1024 * 1024)
     override val memoryThresholdMb: Long get() = memoryInfo().threshold / (1024 * 1024)
     override val isLowMemory: Boolean get() = memoryInfo().lowMemory
+
+    override val recentOomKills: Long
+        get() {
+            val cutoff = System.currentTimeMillis() - OOM_RECOVERY_WINDOW_MS
+            val exits = ProcessExitDiagnostics.readSummary(context)
+            var recent = 0L
+            for (index in 0 until exits.length()) {
+                val record = exits.optJSONObject(index) ?: continue
+                if (record.optString("reason") == "LOW_MEMORY" &&
+                    record.optLong("timestamp") >= cutoff
+                ) {
+                    recent++
+                }
+            }
+            return recent
+        }
 
     override val cpuLoadPercent: Double
         get() = readCpuLoad()
@@ -85,6 +102,10 @@ class AndroidResourceSnapshot(private val context: Context) : ResourceSnapshot {
     }
 
     private data class ProcStat(val idle: Long, val total: Long)
+
+    companion object {
+        private const val OOM_RECOVERY_WINDOW_MS = 15L * 60L * 1000L
+    }
 
     private fun readProcStat(): ProcStat? = try {
         val tokens = File("/proc/stat").readLines().first().split(Regex("\\s+"))
