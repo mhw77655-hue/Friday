@@ -42,7 +42,7 @@ class NanoSymbioticPolicyTest {
         assertFalse(plan.allowBackgroundConsolidation)
         val admission = policy.admitModel(host, 700L * 1024L * 1024L, 2048)
         assertFalse(admission.allowed)
-        assertTrue(admission.reason.contains("system-wide low-memory"))
+        assertTrue(admission.reason.contains("severe system-wide memory pressure"))
     }
 
     @Test
