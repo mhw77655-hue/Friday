@@ -87,8 +87,13 @@ open class ResourceGovernor(
         }
 
         // Fresh PSI/OOM evidence is stronger than a low free-memory number.
+        // A recent process kill requires a recovery window before another model
+        // load, even when the instantaneous free-RAM reading looks acceptable.
+        if (snapshot.recentOomKills > 0L) {
+            return AdmissionDecision.DEGRADE_TO(requireNotNull(tier.lowerTier) { "no lower tier" })
+        }
         // Elevated stalls skip optional wakes and degrade essential work; severe
-        // stalls or a new OOM kill degrade every non-resident wake.
+        // stalls degrade every non-resident wake.
         when (snapshot.shizukuMemoryPressureLevel) {
             2 -> return AdmissionDecision.DEGRADE_TO(requireNotNull(tier.lowerTier) { "no lower tier" })
             1 -> return if (request.essential) {
