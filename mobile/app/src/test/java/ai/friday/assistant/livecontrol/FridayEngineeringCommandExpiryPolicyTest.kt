@@ -3,6 +3,9 @@ package ai.friday.assistant.livecontrol
 import org.json.JSONObject
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import java.io.File
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
 import org.junit.Test
 
 class FridayEngineeringCommandExpiryPolicyTest {
@@ -69,6 +72,31 @@ class FridayEngineeringCommandExpiryPolicyTest {
                 true
             )
         )
+    }
+
+    @Test
+    fun quarantineFallsBackWhenAtomicMoveIsUnsupported() {
+        val root = Files.createTempDirectory("friday-queue-quarantine").toFile()
+        val pending = File(root, "pending").apply { mkdirs() }
+        val quarantine = File(root, "quarantine").apply { mkdirs() }
+        val source = File(pending, "legacy-command.json").apply { writeText("{}") }
+        val destination = File(quarantine, "invalid-test.quarantine.json")
+        var fallbackUsed = false
+
+        FridayEngineeringCommandBridge.movePendingEntryToQuarantine(
+            source,
+            destination,
+            atomicMove = { _, _ -> throw AtomicMoveNotSupportedException("source", "target", "test") },
+            fallbackMove = { from, to ->
+                fallbackUsed = true
+                Files.move(from, to)
+            }
+        )
+
+        assertTrue(fallbackUsed)
+        assertFalse(source.exists())
+        assertTrue(destination.isFile)
+        root.deleteRecursively()
     }
 
     @Test
