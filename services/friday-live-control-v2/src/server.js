@@ -242,7 +242,11 @@ function publicDeviceStatus(deviceId) {
     snapshot_fresh: !!snapshot && isFresh(snapshot.captured_at_epoch_ms),
     source_revision: snapshot?.source_revision ?? null,
     app_version_name: snapshot?.app_version_name ?? null,
-    snapshot_age_ms: snapshot ? Math.max(0, Date.now() - snapshot.captured_at_epoch_ms) : null
+    snapshot_age_ms: snapshot ? Math.max(0, Date.now() - snapshot.captured_at_epoch_ms) : null,
+    capability_manifest_source_revision: connection.capabilityManifestSourceRevision ?? null,
+    capability_manifest_received_at_epoch_ms: connection.capabilityManifestReceivedAt ?? null,
+    last_snapshot_requested_at_epoch_ms: connection.lastSnapshotRequestedAtEpochMs ?? null,
+    last_snapshot_error_code: connection.lastSnapshotErrorCode ?? null
   };
 }
 
@@ -252,9 +256,14 @@ function requestSnapshot(deviceId) {
     throw new Error("Friday device is offline or inspection is not enabled.");
   }
   const requestId = randomUUID();
+  connection.lastSnapshotRequestedAtEpochMs = Date.now();
+  connection.lastSnapshotErrorCode = null;
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       pendingSnapshots.delete(requestId);
+      if (connectedDevices.get(deviceId) === connection) {
+        connection.lastSnapshotErrorCode = "snapshot_response_timeout";
+      }
       reject(new Error("Friday did not return a live snapshot before timeout."));
     }, SNAPSHOT_TIMEOUT_MS);
     pendingSnapshots.set(requestId, {
@@ -360,7 +369,7 @@ function requestEngineeringCommandStatus(deviceId, commandId) {
 }
 
 function engineeringAuthorization(operation) {
-  if (READ_ONLY_ENGINEERING_OPERATIONS.has(operation)) return "TUNNEL_SESSION";
+  if (READ_ONLY_ENGINEERING_OPERATIONS.has(operation)) return "LIVE_CONTROL_SESSION";
   if (operation === "ui.snapshot" || operation === "ui.act") return "ENGINEERING_CONTROL_AND_FRIDAY_PACKAGE_SCOPE";
   if (operation === "builder.kick") return "ENGINEERING_CONTROL_AND_BUILDER_READINESS";
   return "ENGINEERING_CONTROL";
@@ -847,7 +856,12 @@ websocketServer.on("connection", socket => {
           }
         }
       }
-      connectedDevices.set(deviceId, { socket, alive: true, lastSeenAt: Date.now(), latestSnapshot: null, latestCapabilityManifest: null, capabilityManifestSourceRevision: null, capabilityManifestReceivedAt: null });
+      connectedDevices.set(deviceId, {
+        socket, alive: true, lastSeenAt: Date.now(),
+        latestSnapshot: null, latestCapabilityManifest: null,
+        capabilityManifestSourceRevision: null, capabilityManifestReceivedAt: null,
+        lastSnapshotRequestedAtEpochMs: null, lastSnapshotErrorCode: null
+      });
       rejectPendingTaskProposals(deviceId, "Friday inspection session was replaced.");
       rejectPendingTaskStatuses(deviceId, "Friday inspection session was replaced.");
       rejectPendingEngineeringCommands(deviceId, "Friday live-control session was replaced.");
@@ -887,6 +901,10 @@ websocketServer.on("connection", socket => {
         connection.capabilityManifestReceivedAt = Date.now();
         audit("capability_manifest_received", authenticatedDeviceId);
         socket.send(JSON.stringify({ type: "capability_manifest_ack", schema_version: envelope.manifest.schema_version }));
+        // Capture one initial allowlisted snapshot as soon as the device has
+        // proved its source revision. This makes status useful without a
+        // separate manual inspection call.
+        void requestSnapshot(authenticatedDeviceId).catch(() => {});
       } catch {
         connection.latestCapabilityManifest = null;
         connection.capabilityManifestSourceRevision = null;
@@ -1003,17 +1021,31 @@ websocketServer.on("connection", socket => {
       return;
     }
 
+    if (message.type === "snapshot_error" && typeof message.requestId === "string") {
+      const pending = pendingSnapshots.get(message.requestId);
+      if (!pending || pending.deviceId !== authenticatedDeviceId) return;
+      pendingSnapshots.delete(message.requestId);
+      const errorCode = typeof message.error_code === "string" && /^[a-z0-9_]{1,64}$/.test(message.error_code)
+        ? message.error_code : "snapshot_capture_failed";
+      connection.lastSnapshotErrorCode = errorCode;
+      audit("snapshot_capture_failed", authenticatedDeviceId);
+      pending.reject(new Error("Friday snapshot capture failed: " + errorCode + "."));
+      return;
+    }
+
     if (message.type === "snapshot" && typeof message.requestId === "string") {
       const pending = pendingSnapshots.get(message.requestId);
       if (!pending || pending.deviceId !== authenticatedDeviceId) return;
       try {
         const snapshot = validateInspectionSnapshot(message.snapshot);
         connection.latestSnapshot = snapshot;
+        connection.lastSnapshotErrorCode = null;
         audit("snapshot_received", authenticatedDeviceId);
         pendingSnapshots.delete(message.requestId);
         pending.resolve(snapshot);
       } catch {
         pendingSnapshots.delete(message.requestId);
+        connection.lastSnapshotErrorCode = "snapshot_invalid_or_stale";
         pending.reject(new Error("Friday returned invalid or stale inspection evidence."));
       }
     }
