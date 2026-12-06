@@ -20,7 +20,11 @@ export const ENGINEERING_ARGUMENT_CONTRACTS = Object.freeze({
   "models.status": Object.freeze({ required: Object.freeze([]), optional: Object.freeze([]) }),
   "models.load_model": Object.freeze({
     required: Object.freeze(["provider_type", "model_id"]),
-    optional: Object.freeze([])
+    optional: Object.freeze([]),
+    local_gguf_model_id: Object.freeze({
+      catalog_ids: Object.freeze(["qwen3-0.6b", "qwen3.5-2b-uncensored"]),
+      imported_id_format: "uuid"
+    })
   }),
   "models.refresh_health": Object.freeze({
     required: Object.freeze([]),
@@ -87,9 +91,12 @@ export function buildEngineeringCommand(operation, argumentsValue, idempotencyKe
         typeof args.provider_type !== "string" || typeof args.model_id !== "string") {
       throw new Error("engineering_command_arguments_invalid");
     }
-    if (args.provider_type === "LOCAL_GGUF" &&
-        !/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(args.model_id)) {
-      throw new Error("engineering_command_arguments_invalid");
+    if (args.provider_type === "LOCAL_GGUF") {
+      const allowedCatalogIds = new Set(["qwen3-0.6b", "qwen3.5-2b-uncensored"]);
+      const importedId = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(args.model_id);
+      if (!importedId && !allowedCatalogIds.has(args.model_id)) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
     }
   }
   if (operation === "models.refresh_health" &&
