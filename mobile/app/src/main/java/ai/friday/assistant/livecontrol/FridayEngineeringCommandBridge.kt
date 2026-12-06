@@ -33,12 +33,14 @@ import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.StandardCopyOption
 
 /**
- * Schema v1: owner-authorized typed command surface for Friday memory, tasks,
- * models, runtime, diagnostics, architecture and Builder readiness. Builder
- * kick only schedules Friday's existing constrained worker; it is not a shell
- * or arbitrary execution interface.
- * It never exposes arbitrary paths, credentials, unrelated Android apps,
- * or generic reflection.
+ * Schema v2: owner-authorized typed command surface for Friday memory, tasks,
+ * provider state, registered local GGUF inventory and activation, runtime,
+ * diagnostics, architecture, and Builder readiness. Local model activation
+ * resolves a registry ID inside Friday's private vault; it never accepts a
+ * caller-supplied path. The local inference self-test uses a fixed prompt.
+ * Builder kick only schedules Friday's existing constrained worker; this is
+ * not a shell or arbitrary execution interface.
+ * It never exposes credentials, unrelated Android apps, or generic reflection.
  * The Live Control client enters through submitRemoteCommand and reuses this exact executor.
  */
 internal object FridayEngineeringCommandBridge {
