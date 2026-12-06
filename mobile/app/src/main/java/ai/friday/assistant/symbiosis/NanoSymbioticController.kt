@@ -7,6 +7,7 @@ import android.net.ConnectivityManager
 import ai.friday.assistant.BuildConfig
 import ai.friday.assistant.model.AndroidResourceSnapshot
 import ai.friday.assistant.model.ResourceSnapshot
+import ai.friday.assistant.model.ShizukuMemoryTelemetry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -152,6 +153,10 @@ class NanoSymbioticController(
     fun start(scope: CoroutineScope) {
         if (monitor?.isActive == true) return
         workerScope = scope
+        // Supplement Android's ActivityManager view with fresh kernel-wide
+        // PSI/OOM evidence when the already-authorized Shizuku bridge is bound.
+        // Telemetry is read-only and remains optional when Shizuku is unavailable.
+        ShizukuMemoryTelemetry.start()
         monitor = scope.launch(Dispatchers.IO) {
             while (isActive) {
                 refresh()
@@ -190,6 +195,15 @@ class NanoSymbioticController(
             override val isLowMemory: Boolean = raw.lowMemory
             override val totalMemoryMb: Long = device.totalMemoryMb
             override val memoryThresholdMb: Long = device.memoryThresholdMb
+            override val shizukuMemoryPressureLevel: Int? = raw.systemMemoryPressureLevel
+            override val recentOomKills: Long = raw.recentOomKills
+            override val shizukuMemoryTelemetryAgeMs: Long =
+                ShizukuMemoryTelemetry.current()?.ageMs ?: Long.MAX_VALUE
+            override val psiSomeAvg10: Double? = ShizukuMemoryTelemetry.current()?.psiSomeAvg10
+            override val psiFullAvg10: Double? = ShizukuMemoryTelemetry.current()?.psiFullAvg10
+            override val swapTotalMb: Long? = ShizukuMemoryTelemetry.current()?.swapTotalMb
+            override val swapFreeMb: Long? = ShizukuMemoryTelemetry.current()?.swapFreeMb
+            override val oomKillCount: Long? = ShizukuMemoryTelemetry.current()?.oomKills
         }
     }
 
@@ -350,14 +364,23 @@ class NanoSymbioticController(
         val storage = runCatching {
             android.os.StatFs(storageLocation.absolutePath).availableBytes / (1024L * 1024L)
         }.getOrDefault(0L)
+        val kernelMemory = ShizukuMemoryTelemetry.current()
+        val kernelAvailableMb = kernelMemory?.availableMemoryMb
         return HostResourceState(
-            availableMemoryMb = device.availableMemoryMb,
+            // Use the more conservative fresh reading; Shizuku's /proc view
+            // covers whole-device pressure rather than Friday's own process.
+            availableMemoryMb = if (kernelAvailableMb != null) {
+                minOf(device.availableMemoryMb, kernelAvailableMb)
+            } else device.availableMemoryMb,
             cpuLoadPercent = device.cpuLoadPercent,
             thermalLevel = device.thermalLevel,
             batteryPercent = device.batteryPercent,
             isCharging = device.isCharging,
             availableStorageMb = storage,
-            lowMemory = device.isLowMemory
+            lowMemory = device.isLowMemory || kernelMemory?.pressureLevel == 2 ||
+                (kernelMemory?.recentOomKills ?: 0L) > 0L,
+            systemMemoryPressureLevel = kernelMemory?.pressureLevel,
+            recentOomKills = kernelMemory?.recentOomKills ?: 0L
         )
     }
 
