@@ -150,7 +150,7 @@ class NanoSymbioticPolicy {
             allowed = allowed,
             contextTokens = selectedContext ?: 0,
             requiredMemoryMb = requiredMb,
-            reason = finalReason,
+            reason = reason,
             plan = currentPlan
         )
     }
@@ -192,10 +192,10 @@ class NanoSymbioticPolicy {
             SymbioticMode.PERFORMANCE -> "The phone currently has headroom for deeper work."
         }
         val finalReason = reason +
-            if (host.cpuLoadPercent >= 92.0 && mode == SymbioticMode.ECO) {
+            (if (host.cpuLoadPercent >= 92.0 && mode == SymbioticMode.ECO) {
                 " Device CPU is heavily loaded; Friday will use one expensive worker and avoid background consolidation."
-            } else "" +
-            if (reliabilityPenalty > 0) " Recent workload failures reduced the working context." else ""
+            } else "") +
+            (if (reliabilityPenalty > 0) " Recent workload failures reduced the working context." else "")
 
         return SymbioticPlan(
             mode = mode,
@@ -203,7 +203,7 @@ class NanoSymbioticPolicy {
             maxConcurrentExpensiveTasks = if (mode == SymbioticMode.PERFORMANCE) 2 else 1,
             allowBackgroundConsolidation = backgroundAllowed,
             memoryReserveMb = reserve,
-            reason = reason
+            reason = finalReason
         )
     }
 }
