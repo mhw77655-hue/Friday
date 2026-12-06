@@ -2,7 +2,7 @@ name: Friday signed release
 
 on:
   # A successful push-to-main build automatically creates a signed candidate.
-  # Publication is owner-dispatched by default. PR #351 has a one-time,
+  # Publication is owner-dispatched by default. PR #358 has a one-time,
   # narrowly scoped auto-publish because the owner explicitly requested
   # zero-touch installation of the Live Control v2 bridge.
   workflow_run:
@@ -378,18 +378,18 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
 
-      - name: One-time zero-touch publication for the owner-requested Live Control v2 update
+      - name: One-time zero-touch publication for the complete Live Control Android transport replacement
         if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true' && steps.final_freshness.outputs.current == 'true' && env.PUBLISH_RELEASE != 'true' && github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main'
         env:
           GH_TOKEN: ${{ secrets.FRIDAY_RELEASE_PUBLISH_TOKEN || github.token }}
           EXPECTED_CERT_SHA256: ${{ secrets.FRIDAY_RELEASE_CERT_SHA256 }}
         run: |
           set -euo pipefail
-          PR_JSON="$(gh api "repos/$REPOSITORY/pulls/351")"
+          PR_JSON="$(gh api "repos/$REPOSITORY/pulls/358")"
           MERGE_SHA="$(jq -r '.merge_commit_sha // empty' <<<"$PR_JSON")"
           MERGED_AT="$(jq -r '.merged_at // empty' <<<"$PR_JSON")"
           PR_HEAD="$(jq -r '.head.ref // empty' <<<"$PR_JSON")"
-          if [[ -z "$MERGED_AT" || "$MERGE_SHA" != "$TARGET_SHA" || "$PR_HEAD" != "feat/friday-live-control-bridge-v2" ]]; then
+          if [[ -z "$MERGED_AT" || "$MERGE_SHA" != "$TARGET_SHA" || "$PR_HEAD" != "feat/live-control-end-to-end-cleanup" ]]; then
             echo "This is not the exact merged Live Control v2 commit; the signed candidate remains unpublished."
             exit 0
           fi
@@ -419,7 +419,7 @@ jobs:
             gh release create "$TAG" "$APK#friday.apk" "$METADATA" "$CHECKSUM" \
               --repo "$REPOSITORY" \
               --title "Friday $VERSION_NAME" \
-              --notes "One-time zero-touch deployment of the owner-requested Friday Live Control v2 bridge. Signed APK, certificate fingerprint, source commit and SHA-256 were verified by CI. Commit: $TARGET_SHA." \
+              --notes "One-time zero-touch deployment of the owner-requested complete Friday Live Control Android transport replacement. Signed APK, certificate fingerprint, source commit and SHA-256 were verified by CI. Commit: $TARGET_SHA." \
               --target "$TARGET_SHA"
           fi
           echo "Published the exact owner-requested Live Control v2 signed update: $TAG" >> "$GITHUB_STEP_SUMMARY"
