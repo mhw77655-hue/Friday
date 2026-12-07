@@ -1,0 +1,130 @@
+package ai.friday.assistant.livecontrol
+
+import android.content.Context
+import android.util.AtomicFile
+import ai.friday.assistant.ScreenBridge
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.security.MessageDigest
+
+/**
+ * Background, Shizuku-backed installed-package inventory.
+ *
+ * This path deliberately does not use AccessibilityService or rootInActiveWindow:
+ * package metadata is obtained from the verified PackageManager Binder and can
+ * therefore be collected while Friday is not the foreground application.
+ */
+internal object FridayDevicePackageInventory {
+    private const val SCHEMA = "friday-device-package-inventory-v1"
+    private const val MAX_PACKAGES = 1_000
+    private const val MAX_FILE_BYTES = 2 * 1024 * 1024L
+    private const val MAX_PAGE_SIZE = 30
+    private val PACKAGE_NAME = Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")
+
+    suspend fun scan(context: Context): JSONObject = withContext(Dispatchers.IO) {
+        require(ScreenBridge.isVerifiedBound) { "shizuku_not_verified" }
+        val raw = ScreenBridge.queryInstalledPackageMetadata(includeSystemApps = true)
+            ?: throw IllegalStateException("package_manager_inventory_unavailable")
+        val response = JSONObject(raw)
+        require(response.optString("status") == "verified") { "package_inventory_unverified" }
+        require(response.optString("backend") == "ipackage_manager_binder") {
+            "package_inventory_backend_untrusted"
+        }
+        require(response.optString("evidence_scope") == "installed_package_metadata") {
+            "package_inventory_scope_invalid"
+        }
+        val uid = response.optInt("uid", -1)
+        require(uid == 0 || uid == 2000) { "package_inventory_identity_untrusted" }
+        val metadata = response.optJSONArray("metadata")
+            ?: throw IllegalStateException("package_inventory_metadata_missing")
+        val count = response.optInt("count", -1)
+        require(count in 1..MAX_PACKAGES && metadata.length() == count) {
+            "package_inventory_count_mismatch"
+        }
+        val seen = HashSet<String>(count)
+        var systemCount = 0
+        var userCount = 0
+        for (index in 0 until metadata.length()) {
+            val item = metadata.optJSONObject(index) ?: throw IllegalStateException("package_inventory_row_invalid")
+            val name = item.optString("package_name")
+            require(PACKAGE_NAME.matches(name) && seen.add(name)) { "package_inventory_identity_invalid" }
+            if (item.optBoolean("system_app")) systemCount++ else userCount++
+        }
+        val capturedAt = System.currentTimeMillis()
+        val truncated = response.optBoolean("truncated")
+        val payload = JSONObject()
+            .put("schema", SCHEMA)
+            .put("captured_at_epoch_ms", capturedAt)
+            .put("backend", "ipackage_manager_binder")
+            .put("uid", uid)
+            .put("count", count)
+            .put("system_count", systemCount)
+            .put("user_count", userCount)
+            .put("truncated", truncated)
+            .put("inventory_sha256", sha256(metadata.toString()))
+            .put("metadata", metadata)
+        val bytes = payload.toString().toByteArray(Charsets.UTF_8)
+        require(bytes.isNotEmpty() && bytes.size <= MAX_FILE_BYTES) { "package_inventory_too_large" }
+        val destination = inventoryFile(context)
+        val atomic = AtomicFile(destination)
+        val output = atomic.startWrite()
+        try {
+            output.write(bytes)
+            atomic.finishWrite(output)
+        } catch (failure: Throwable) {
+            atomic.failWrite(output)
+            throw failure
+        }
+        JSONObject()
+            .put("schema", SCHEMA)
+            .put("captured_at_epoch_ms", capturedAt)
+            .put("backend", "ipackage_manager_binder")
+            .put("uid", uid)
+            .put("count", count)
+            .put("system_count", systemCount)
+            .put("user_count", userCount)
+            .put("truncated", truncated)
+            .put("inventory_sha256", sha256(metadata.toString()))
+            .put("pages", (count + MAX_PAGE_SIZE - 1) / MAX_PAGE_SIZE)
+            .put("stored_locally", true)
+    }
+
+    fun page(context: Context, offset: Int, requestedLimit: Int): JSONObject {
+        require(offset >= 0) { "package_inventory_offset_invalid" }
+        require(requestedLimit in 1..MAX_PAGE_SIZE) { "package_inventory_limit_invalid" }
+        val file = inventoryFile(context)
+        require(file.isFile && file.length() in 1..MAX_FILE_BYTES) { "package_inventory_not_scanned" }
+        val root = JSONObject(file.readText(Charsets.UTF_8))
+        require(root.optString("schema") == SCHEMA) { "package_inventory_schema_invalid" }
+        val metadata = root.optJSONArray("metadata") ?: throw IllegalStateException("package_inventory_metadata_missing")
+        require(offset <= metadata.length()) { "package_inventory_offset_out_of_range" }
+        val end = minOf(metadata.length(), offset + requestedLimit)
+        val page = JSONArray()
+        for (index in offset until end) page.put(metadata.getJSONObject(index))
+        return JSONObject()
+            .put("schema", SCHEMA)
+            .put("captured_at_epoch_ms", root.optLong("captured_at_epoch_ms"))
+            .put("inventory_sha256", root.optString("inventory_sha256"))
+            .put("total_count", root.optInt("count"))
+            .put("offset", offset)
+            .put("returned_count", page.length())
+            .put("next_offset", if (end < metadata.length()) end else JSONObject.NULL)
+            .put("truncated", root.optBoolean("truncated"))
+            .put("packages", page)
+    }
+
+    private fun inventoryFile(context: Context): File {
+        val directory = File(context.applicationContext.filesDir, "friday-live-control")
+        require(directory.mkdirs() || directory.isDirectory) { "package_inventory_storage_unavailable" }
+        require(directory.canonicalFile == directory.absoluteFile) { "package_inventory_storage_invalid" }
+        return File(directory, "device-package-inventory.json")
+    }
+
+    private fun sha256(value: String): String =
+        MessageDigest.getInstance("SHA-256")
+            .digest(value.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+}
