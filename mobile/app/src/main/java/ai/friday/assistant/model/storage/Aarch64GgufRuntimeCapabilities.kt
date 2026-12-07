@@ -26,14 +26,25 @@ object Aarch64GgufRuntimeCapabilities {
         30L to "BF16"
     )
 
-    fun rejectionReason(inspection: GgufInspection): String? =
-        rejectionReason(inspection.architecture, inspection.tensorTypes)
+    fun rejectionReason(
+        inspection: GgufInspection,
+        workerSupportsQ4K: Boolean = true
+    ): String? = rejectionReason(inspection.architecture, inspection.tensorTypes, workerSupportsQ4K)
 
     /** Fast preflight from the verified metadata already held by the vault registry. */
-    fun rejectionReason(architecture: String, tensorTypes: Set<Long>): String? {
+    fun rejectionReason(
+        architecture: String,
+        tensorTypes: Set<Long>,
+        workerSupportsQ4K: Boolean = true
+    ): String? {
         if (architecture !in architectures) {
             return "The packaged AArch64 runtime does not execute GGUF architecture '$architecture'. " +
                 "Its declared architecture support is: ${architectures.sorted().joinToString(", ")}. " +
+                "The imported file remains stored; no model substitution was attempted."
+        }
+
+        if (12L in tensorTypes && !workerSupportsQ4K) {
+            return "The selected portable ARMv8.0 worker cannot execute Q4_K tensors; Q4_K requires the dot-product optimized worker. " +
                 "The imported file remains stored; no model substitution was attempted."
         }
 
