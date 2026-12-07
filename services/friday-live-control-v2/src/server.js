@@ -9,7 +9,7 @@ import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { ENGINEERING_MANIFEST_HASH, LEGACY_ENGINEERING_MANIFEST_HASH, ENGINEERING_OPERATIONS, ENGINEERING_READ_ONLY_OPERATIONS, ENGINEERING_ARGUMENT_CONTRACTS, buildEngineeringCommand, validateEngineeringCommandResult } from "./engineering-command.js";
 import { validateCapabilityManifestEnvelope } from "./capability-manifest.js";
-import { collectDeviceIntelligence } from "./device-intelligence-workflow.js";
+import { collectDeviceIntelligence, legacyDevicePackageRequest } from "./device-intelligence-workflow.js";
 import {
   constantTimeEqual,
   isFresh,
@@ -479,12 +479,43 @@ function createMcpServer() {
     let command;
     try {
       command = buildEngineeringCommand(operation, commandArguments ?? {}, idempotency_key, sourceRevision);
-      knownEngineeringCommands.set(command.command_id, command.identity_sha256);
-      while (knownEngineeringCommands.size > 256) {
-        knownEngineeringCommands.delete(knownEngineeringCommands.keys().next().value);
-      }
     } catch (error) {
       return { isError: true, content: [{ type: "text", text: error instanceof Error ? error.message : "Engineering command was invalid." }] };
+    }
+
+    // Older ChatGPT connector schemas expose runtime.refresh_inventory but do
+    // not yet expose the new dedicated package operations. Route the already
+    // published argument shape through the cloud workflow, which sends the
+    // phone's supported device.packages.scan/page operations directly. This
+    // avoids sending new arguments to an older runtime.refresh_inventory
+    // implementation that would silently ignore them.
+    const legacyPackageRequest = legacyDevicePackageRequest(operation, commandArguments ?? {});
+    if (legacyPackageRequest) {
+      try {
+        if (legacyPackageRequest.action === "scan") {
+          audit("device_intelligence_scan_submitted", deviceId);
+          const report = await collectDeviceIntelligence(
+            (workflowOperation, workflowArguments) =>
+              executeWorkflowEngineeringCommand(deviceId, workflowOperation, workflowArguments)
+          );
+          audit("device_intelligence_scan_completed", deviceId);
+          return { content: [{ type: "text", text: JSON.stringify(report) }] };
+        }
+        const page = await executeWorkflowEngineeringCommand(
+          deviceId,
+          "device.packages.page",
+          { offset: legacyPackageRequest.offset, limit: legacyPackageRequest.limit }
+        );
+        return { content: [{ type: "text", text: JSON.stringify(page) }] };
+      } catch (error) {
+        audit("device_intelligence_scan_failed", deviceId);
+        return { isError: true, content: [{ type: "text", text: error instanceof Error ? error.message : "Device package workflow failed." }] };
+      }
+    }
+
+    knownEngineeringCommands.set(command.command_id, command.identity_sha256);
+    while (knownEngineeringCommands.size > 256) {
+      knownEngineeringCommands.delete(knownEngineeringCommands.keys().next().value);
     }
     try {
       audit("engineering_command_submitted", deviceId);

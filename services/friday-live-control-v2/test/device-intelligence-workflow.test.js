@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { collectDeviceIntelligence } from "../src/device-intelligence-workflow.js";
+import { collectDeviceIntelligence, legacyDevicePackageRequest } from "../src/device-intelligence-workflow.js";
 
 const digest = "c".repeat(64);
 
@@ -120,4 +120,28 @@ test("continues when optional telemetry fails but records unavailable sources", 
   });
   assert.deepEqual(report.telemetry_unavailable_operations, ["models.status"]);
   assert.equal(report.complete, true);
+});
+
+test("maps the legacy published inventory command to the dedicated scan workflow", () => {
+  assert.deepEqual(
+    legacyDevicePackageRequest("runtime.refresh_inventory", { device_packages_action: "scan" }),
+    { action: "scan" }
+  );
+  assert.deepEqual(
+    legacyDevicePackageRequest("runtime.refresh_inventory", {
+      device_packages_action: "page", offset: 30, limit: 30
+    }),
+    { action: "page", offset: 30, limit: 30 }
+  );
+  assert.equal(legacyDevicePackageRequest("runtime.refresh_inventory", {}), null);
+  assert.equal(legacyDevicePackageRequest("models.status", { device_packages_action: "scan" }), null);
+  assert.equal(legacyDevicePackageRequest("runtime.refresh_inventory", {
+    device_packages_action: "scan", arbitrary: true
+  }), null);
+  assert.equal(legacyDevicePackageRequest("runtime.refresh_inventory", {
+    device_packages_action: "page", offset: -1, limit: 30
+  }), null);
+  assert.equal(legacyDevicePackageRequest("runtime.refresh_inventory", {
+    device_packages_action: "page", offset: 0, limit: 31
+  }), null);
 });
