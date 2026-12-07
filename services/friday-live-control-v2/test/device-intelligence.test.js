@@ -38,16 +38,34 @@ function fixture(rows) {
 
 test("classifies protected Android and Google packages without proposing removal", () => {
   const { scan, pages } = fixture([
-    { package_name: "com.android.systemui", system_app: true, enabled: true },
-    { package_name: "com.google.android.gms", system_app: true, enabled: true },
-    { package_name: "com.samsung.android.app.telephonyui", system_app: true, enabled: true },
-    { package_name: "com.example.notes", system_app: false, enabled: true }
+    { package_name: "com.android.systemui", system_app: true, enabled: true, uid: 1000 },
+    { package_name: "com.android.settings", system_app: true, enabled: true, uid: 1000 },
+    { package_name: "com.google.android.gms", system_app: true, enabled: true, uid: 10123 },
+    { package_name: "com.samsung.android.app.telephonyui", system_app: true, enabled: true, uid: 10124, updated_system_app: true },
+    {
+      package_name: "com.example.notes", system_app: false, enabled: true, uid: 10190,
+      version_code: 12, version_name: "2.4.1", target_sdk: 34,
+      first_install_time: 1_700_000_000_000, last_update_time: 1_750_000_000_000,
+      requested_permission_count: 8, granted_permission_count: 3,
+      activities_count: 2, services_count: 1, receivers_count: 0, providers_count: 1
+    }
   ]);
   const report = analyzePackageInventory(scan, pages);
   assert.equal(report.complete, true);
-  assert.equal(report.summary.total, 4);
-  assert.equal(report.summary.protected_platform, 2);
+  assert.equal(report.summary.total, 5);
+  assert.equal(report.summary.protected_platform, 3);
   assert.equal(report.summary.manufacturer_or_platform, 1);
+  const notes = report.packages.find(item => item.package_name === "com.example.notes");
+  assert.equal(notes.version_name, "2.4.1");
+  assert.equal(notes.requested_permission_count, 8);
+  assert.equal(notes.granted_permission_count, 3);
+  assert.equal(notes.activities_count, 2);
+  assert.equal(notes.target_sdk, 34);
+  assert.equal(report.packages.find(item => item.package_name === "com.samsung.android.app.telephonyui").classification, "updated_system");
+  assert.deepEqual(report.shared_uid_groups, [{
+    app_uid: 1000,
+    package_names: ["com.android.settings", "com.android.systemui"]
+  }]);
   assert.equal(report.summary.user_installed, 1);
   assert.equal(report.safety.removal_candidates, 0);
   assert.ok(report.packages.every(item => item.removal_candidate === false));
@@ -136,7 +154,9 @@ test("projects only bounded resource evidence and never invents per-app attribut
       }
     }
   );
-  assert.equal(evidence.resource_admission.available_memory_mb, 622);
+  assert.equal(evidence.resource_admission.admission_headroom_after_reserves_mb, 622);
+  assert.match(evidence.resource_admission.memory_semantics, /after NanoSymbiotic/);
+  assert.equal(evidence.shizuku.raw_mem_available_mb, 1902);
   assert.equal(evidence.shizuku.stale_candidate_rss_mb, 24);
   assert.equal(evidence.shizuku.stale_candidate_pids, "1234");
   assert.deepEqual(evidence.runtime.capabilities, ["text", "tools"]);
@@ -151,7 +171,7 @@ test("drops malformed telemetry values rather than trusting them", () => {
     { shizuku_helper_stale_candidate_pids: "1234; rm -rf" },
     { active_connection: { connected: "yes", capabilities: ["ok", 1, "tools"] } }
   );
-  assert.equal(evidence.resource_admission.available_memory_mb, null);
+  assert.equal(evidence.resource_admission.admission_headroom_after_reserves_mb, null);
   assert.equal(evidence.resource_admission.cpu_load_percent, null);
   assert.equal(evidence.shizuku.stale_candidate_pids, null);
   assert.equal(evidence.runtime.connected, null);
