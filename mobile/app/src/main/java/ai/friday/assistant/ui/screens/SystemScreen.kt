@@ -128,6 +128,7 @@ fun SystemScreen() {
             .background(FridayColors.SurfaceBase)
             .padding(16.dp)
     ) {
+        DeviceIntelligencePanel()
         Button(
             onClick = { incidentReportLauncher.launch("friday-incident-evidence.json") },
             modifier = Modifier.fillMaxWidth()
