@@ -111,10 +111,46 @@ com.android.systemui""", "ai.friday.assistant"))
         assertFalse(thirdParty.getJSONArray("metadata").getJSONObject(0).getBoolean("system_app"))
 
         val allPackages = org.json.JSONObject(
-            buildInstalledPackageMetadataJson(2000, 35, true, records, truncated = false)
+            buildInstalledPackageMetadataJson(
+                uid = 2000,
+                sdk = 35,
+                includeSystemApps = true,
+                packages = records + InstalledPackageMetadata(
+                    packageName = "com.android.updated",
+                    versionCode = 14L,
+                    versionName = "14",
+                    systemApp = true,
+                    enabled = true,
+                    updatedSystemApp = true,
+                    uid = 10_014,
+                    targetSdkVersion = 35,
+                    firstInstallTime = 100L,
+                    lastUpdateTime = 200L,
+                    requestedPermissionCount = 9,
+                    grantedPermissionCount = 4,
+                    activityCount = 2,
+                    serviceCount = 3,
+                    receiverCount = 1,
+                    providerCount = 1
+                ),
+                truncated = false
+            )
         )
-        assertEquals(2, allPackages.getInt("count"))
+        assertEquals(3, allPackages.getInt("count"))
         assertEquals("com.android.settings", allPackages.getJSONArray("packages").getString(0))
+        val updated = (0 until allPackages.getJSONArray("metadata").length())
+            .map { allPackages.getJSONArray("metadata").getJSONObject(it) }
+            .first { it.getString("package_name") == "com.android.updated" }
+        assertEquals("updated_system", updated.getString("classification"))
+        assertEquals(35, updated.getInt("target_sdk"))
+        assertEquals(9, updated.getInt("requested_permission_count"))
+        assertEquals(4, updated.getInt("granted_permission_count"))
+        assertEquals(3, updated.getInt("services_count"))
+        assertEquals(2, updated.getInt("activities_count"))
+        assertEquals(1, updated.getInt("receivers_count"))
+        assertEquals(1, updated.getInt("providers_count"))
+        assertEquals(100L, updated.getLong("first_install_time"))
+        assertEquals(200L, updated.getLong("last_update_time"))
     }
 
     @Test
