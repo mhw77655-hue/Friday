@@ -136,7 +136,9 @@ test("projects only bounded resource evidence and never invents per-app attribut
       }
     }
   );
-  assert.equal(evidence.resource_admission.available_memory_mb, 622);
+  assert.equal(evidence.resource_admission.admission_headroom_after_reserves_mb, 622);
+  assert.match(evidence.resource_admission.memory_semantics, /after NanoSymbiotic/);
+  assert.equal(evidence.shizuku.raw_mem_available_mb, 1902);
   assert.equal(evidence.shizuku.stale_candidate_rss_mb, 24);
   assert.equal(evidence.shizuku.stale_candidate_pids, "1234");
   assert.deepEqual(evidence.runtime.capabilities, ["text", "tools"]);
@@ -151,7 +153,7 @@ test("drops malformed telemetry values rather than trusting them", () => {
     { shizuku_helper_stale_candidate_pids: "1234; rm -rf" },
     { active_connection: { connected: "yes", capabilities: ["ok", 1, "tools"] } }
   );
-  assert.equal(evidence.resource_admission.available_memory_mb, null);
+  assert.equal(evidence.resource_admission.admission_headroom_after_reserves_mb, null);
   assert.equal(evidence.resource_admission.cpu_load_percent, null);
   assert.equal(evidence.shizuku.stale_candidate_pids, null);
   assert.equal(evidence.runtime.connected, null);
