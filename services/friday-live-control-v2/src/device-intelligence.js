@@ -32,17 +32,39 @@ function vendorFor(packageName) {
   return "unknown";
 }
 
+function safeNonnegativeInteger(value) {
+  return Number.isSafeInteger(value) && value >= 0 ? value : null;
+}
+
 function classifyPackage(row) {
   const packageName = row.package_name;
   const systemApp = row.system_app;
+  const updatedSystemApp = typeof row.updated_system_app === "boolean" ? row.updated_system_app : null;
   const protectedPackage = PROTECTED_PATTERNS.some(pattern => pattern.test(packageName));
   const vendor = vendorFor(packageName);
+  const common = {
+    package_name: packageName,
+    vendor,
+    enabled: typeof row.enabled === "boolean" ? row.enabled : null,
+    classification: !systemApp ? "user" : updatedSystemApp === true ? "updated_system" : "system",
+    updated_system_app: updatedSystemApp,
+    app_uid: safeNonnegativeInteger(row.uid),
+    version_code: safeNonnegativeInteger(row.version_code),
+    version_name: typeof row.version_name === "string" ? row.version_name.slice(0, 128) : null,
+    target_sdk: safeNonnegativeInteger(row.target_sdk),
+    first_install_time_ms: safeNonnegativeInteger(row.first_install_time),
+    last_update_time_ms: safeNonnegativeInteger(row.last_update_time),
+    requested_permission_count: safeNonnegativeInteger(row.requested_permission_count),
+    granted_permission_count: safeNonnegativeInteger(row.granted_permission_count),
+    activities_count: safeNonnegativeInteger(row.activities_count),
+    services_count: safeNonnegativeInteger(row.services_count),
+    receivers_count: safeNonnegativeInteger(row.receivers_count),
+    providers_count: safeNonnegativeInteger(row.providers_count)
+  };
   if (!systemApp) {
     return {
-      package_name: packageName,
+      ...common,
       class: "user_installed",
-      vendor,
-      enabled: typeof row.enabled === "boolean" ? row.enabled : null,
       dependency_risk: "not_assessed",
       recommendation: "not_a_system_cleanup_candidate",
       removal_candidate: false
@@ -50,20 +72,16 @@ function classifyPackage(row) {
   }
   if (protectedPackage) {
     return {
-      package_name: packageName,
+      ...common,
       class: "protected_platform_component",
-      vendor,
-      enabled: typeof row.enabled === "boolean" ? row.enabled : null,
       dependency_risk: "critical",
       recommendation: "retain_protected",
       removal_candidate: false
     };
   }
   return {
-    package_name: packageName,
+    ...common,
     class: vendor === "unknown" ? "unclassified_system_component" : "manufacturer_or_platform_component",
-    vendor,
-    enabled: typeof row.enabled === "boolean" ? row.enabled : null,
     dependency_risk: "unknown_until_dependency_audit",
     recommendation: "manual_dependency_review_only",
     removal_candidate: false
@@ -142,10 +160,21 @@ export function analyzePackageInventory(scan, pages) {
     enabled_state_unknown: packages.filter(item => item.enabled === null).length
   };
   const byVendor = {};
+  const packagesByUid = new Map();
   for (const item of packages) {
-    if (item.class === "user_installed") continue;
-    byVendor[item.vendor] = (byVendor[item.vendor] || 0) + 1;
+    if (item.class !== "user_installed") {
+      byVendor[item.vendor] = (byVendor[item.vendor] || 0) + 1;
+    }
+    if (item.app_uid !== null) {
+      const group = packagesByUid.get(item.app_uid) || [];
+      group.push(item.package_name);
+      packagesByUid.set(item.app_uid, group);
+    }
   }
+  const sharedUidGroups = [...packagesByUid.entries()]
+    .filter(([, names]) => names.length > 1)
+    .sort((a, b) => a[0] - b[0])
+    .map(([appUid, names]) => ({ app_uid: appUid, package_names: names.sort() }));
 
   return {
     schema: "friday-device-intelligence-report-v1",
@@ -158,6 +187,7 @@ export function analyzePackageInventory(scan, pages) {
     complete: scan.truncated !== true && packages.length === scan.count,
     summary,
     system_packages_by_vendor: byVendor,
+    shared_uid_groups: sharedUidGroups,
     safety: {
       automatic_disable_or_uninstall_recommendations: 0,
       removal_candidates: 0,
