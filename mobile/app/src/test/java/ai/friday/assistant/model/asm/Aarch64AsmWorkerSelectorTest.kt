@@ -3,7 +3,7 @@ package ai.friday.assistant.model.asm
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
-import java.io.File
+import java.nio.file.Files
 import org.junit.Test
 
 class Aarch64AsmWorkerSelectorTest {
@@ -59,7 +59,7 @@ class Aarch64AsmWorkerSelectorTest {
     }
     @Test
     fun `refuses to select an ARM64 worker for an x86 process`() {
-        val directory = createTempDir(prefix = "friday-non-arm-abi-")
+        val directory = Files.createTempDirectory("friday-non-arm-abi-").toFile()
         try {
             try {
                 Aarch64AsmWorkerSelector.select(
