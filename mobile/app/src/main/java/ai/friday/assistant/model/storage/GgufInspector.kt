@@ -5,9 +5,24 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * Bounded structural GGUF reader. It inspects metadata and tensor descriptors without
- * loading tensor payloads into memory. It deliberately does not claim that a runtime
- * can execute the discovered architecture or quantization.
+ * Conservative resident-memory profile for the pinned AArch64 GGUF loader.
+ * Direct-format Q8_0/Q4_K matrices are read into the model arena; formats
+ * without a native matrix kernel are converted into Q8_0 allocations. The
+ * loader does not demand-map the model matrices.
+ */
+data class GgufRuntimeMemoryProfile(
+    val directWeightBytes: Long = 0L,
+    val convertedWeightBytes: Long = 0L,
+    val auxiliaryBytes: Long = 0L,
+    val unknownTensorCount: Int = 0
+) {
+    val hasCompleteEstimate: Boolean get() = unknownTensorCount == 0
+}
+
+/**
+ * Bounded structural GGUF reader. It inspects metadata and tensor descriptors
+ * without loading tensor payloads into memory. Runtime compatibility is checked
+ * separately by the selected backend.
  */
 data class GgufInspection(
     val version: Int,
@@ -17,7 +32,9 @@ data class GgufInspection(
     val metadataCount: Long,
     val alignment: Long,
     val fileBytes: Long,
-    val tensorTypes: Set<Long>
+    val tensorTypes: Set<Long>,
+    val runtimeMemoryProfile: GgufRuntimeMemoryProfile = GgufRuntimeMemoryProfile(),
+    val q4kEmbeddingUnsupported: Boolean = false
 )
 
 object GgufInspector {
@@ -25,6 +42,30 @@ object GgufInspector {
     private const val MAX_TENSORS = 2_000_000L
     private const val MAX_STRING_BYTES = 16L * 1024L * 1024L
     private const val MAX_ARRAY_ITEMS = 10_000_000L
+    private const val EMBEDDING_EXTRA_ROWS = 64L
+
+    private data class TensorDescriptor(
+        val name: String,
+        val dimensions: List<Long>,
+        val type: Long,
+        val offset: Long,
+        val storageBytes: Long?
+    )
+
+    private data class BlockFormat(val elements: Long, val bytes: Long)
+
+    // GGML tensor block layouts used by the pinned AArch64 worker.
+    private val blockFormats = mapOf(
+        0L to BlockFormat(1L, 4L),      // F32
+        1L to BlockFormat(1L, 2L),      // F16
+        8L to BlockFormat(32L, 34L),    // Q8_0
+        10L to BlockFormat(256L, 84L),  // Q2_K
+        11L to BlockFormat(256L, 110L), // Q3_K
+        12L to BlockFormat(256L, 144L), // Q4_K
+        13L to BlockFormat(256L, 176L), // Q5_K
+        14L to BlockFormat(256L, 210L), // Q6_K
+        30L to BlockFormat(1L, 2L)      // BF16
+    )
 
     fun inspect(file: java.io.File): GgufInspection {
         require(file.isFile && file.length() >= 24L) { "GGUF file is missing or truncated." }
@@ -62,7 +103,7 @@ object GgufInspector {
                     0L, 1L, 7L -> skipFully(1)
                     2L, 3L -> skipFully(2)
                     4L, 5L, 6L -> skipFully(4)
-                    8L -> { readString() }
+                    8L -> readString()
                     9L -> {
                         val elementType = readU32()
                         val count = readU64()
@@ -118,32 +159,180 @@ object GgufInspector {
             require(alignment >= 8 && alignment % 8L == 0L) { "GGUF alignment is invalid." }
 
             val tensorTypes = linkedSetOf<Long>()
-            val offsets = ArrayList<Long>(tensorCount.coerceAtMost(100_000L).toInt())
+            val tensors = ArrayList<TensorDescriptor>(tensorCount.coerceAtMost(100_000L).toInt())
             repeat(tensorCount.toInt()) {
                 val tensorName = readString()
-                require(tensorName.isNotBlank()) {
-                    "GGUF contains an empty tensor name."
-                }
-                val dimensions = readU32()
-                require(dimensions in 1..8) { "GGUF tensor dimensionality is invalid." }
-                repeat(dimensions.toInt()) {
-                    require(readU64() > 0) { "GGUF tensor has a zero dimension." }
+                require(tensorName.isNotBlank()) { "GGUF contains an empty tensor name." }
+                val dimensionCount = readU32()
+                require(dimensionCount in 1..8) { "GGUF tensor dimensionality is invalid." }
+                val dimensions = List(dimensionCount.toInt()) {
+                    readU64().also { dimension -> require(dimension > 0) { "GGUF tensor has a zero dimension." } }
                 }
                 val tensorType = readU32()
                 val offset = readU64()
                 require(offset % alignment == 0L) { "GGUF tensor offset is not correctly aligned." }
                 tensorTypes += tensorType
-                offsets += offset
+                tensors += TensorDescriptor(
+                    name = tensorName,
+                    dimensions = dimensions,
+                    type = tensorType,
+                    offset = offset,
+                    storageBytes = tensorStorageBytes(tensorType, dimensions)
+                )
             }
+
             val dataStart = ((input.filePointer + alignment - 1L) / alignment) * alignment
             require(dataStart <= input.length()) { "GGUF tensor data section is truncated." }
             val dataBytes = input.length() - dataStart
-            require(offsets.all { it < dataBytes }) { "GGUF tensor offset points outside the tensor data section." }
+            require(tensors.all { it.offset < dataBytes }) {
+                "GGUF tensor offset points outside the tensor data section."
+            }
+            tensors.forEach { tensor ->
+                tensor.storageBytes?.let { bytes ->
+                    require(bytes <= dataBytes - tensor.offset) {
+                        "GGUF tensor '${tensor.name}' extends beyond the tensor data section."
+                    }
+                }
+            }
 
+            val memoryProfile = buildRuntimeMemoryProfile(
+                architecture = architecture!!,
+                tensors = tensors,
+                headerAndTokenizerBytes = dataStart,
+                dataBytes = dataBytes
+            )
             return GgufInspection(
-                version, architecture!!, name, tensorCount, metadataCount,
-                alignment, input.length(), tensorTypes
+                version = version,
+                architecture = architecture!!,
+                name = name,
+                tensorCount = tensorCount,
+                metadataCount = metadataCount,
+                alignment = alignment,
+                fileBytes = input.length(),
+                tensorTypes = tensorTypes,
+                runtimeMemoryProfile = memoryProfile,
+                q4kEmbeddingUnsupported = architecture in setOf("qwen3", "qwen35") &&
+                    tensors.any { it.name == "token_embd.weight" && it.type == 12L }
             )
         }
+    }
+
+    private fun tensorStorageBytes(type: Long, dimensions: List<Long>): Long? {
+        val format = blockFormats[type] ?: return null
+        val rowWidth = dimensions.first()
+        require(rowWidth % format.elements == 0L) {
+            "GGUF tensor row width is not aligned to the block size for tensor type $type."
+        }
+        val rows = dimensions.drop(1).fold(1L) { acc, value -> Math.multiplyExact(acc, value) }
+        return Math.multiplyExact(Math.multiplyExact(rows, rowWidth / format.elements), format.bytes)
+    }
+
+    private fun buildRuntimeMemoryProfile(
+        architecture: String,
+        tensors: List<TensorDescriptor>,
+        headerAndTokenizerBytes: Long,
+        dataBytes: Long
+    ): GgufRuntimeMemoryProfile {
+        val byName = tensors.associateBy { it.name }
+        val q4kToConvert = linkedSetOf<String>()
+        if (architecture == "qwen35") {
+            val layerNumbers = tensors.mapNotNull { descriptor ->
+                Regex("^blk\\.(\\d+)\\.ffn_(?:gate|up)\\.weight$")
+                    .matchEntire(descriptor.name)?.groupValues?.get(1)
+            }.toSet()
+            layerNumbers.forEach { layer ->
+                val gate = byName["blk.$layer.ffn_gate.weight"]
+                val up = byName["blk.$layer.ffn_up.weight"]
+                if (gate != null && up != null && gate.type != up.type) {
+                    if (gate.type == 12L) q4kToConvert += gate.name
+                    if (up.type == 12L) q4kToConvert += up.name
+                }
+            }
+        }
+
+        var directBytes = 0L
+        var convertedBytes = 0L
+        var auxiliaryBytes = headerAndTokenizerBytes.coerceAtLeast(0L)
+        var unknown = 0
+
+        tensors.forEach { tensor ->
+            val storageBytes = tensor.storageBytes
+            if (storageBytes == null) {
+                unknown++
+                return@forEach
+            }
+            val elements = tensor.dimensions.fold(1L) { acc, value -> Math.multiplyExact(acc, value) }
+            val isFloatItem = tensor.name.endsWith(".ssm_beta") ||
+                tensor.name.endsWith(".ssm_alpha") ||
+                tensor.name.endsWith(".ssm_conv1d.weight")
+            if (isFloatItem) {
+                // Qwen3.5 PLAN_FMAT/PLAN_CITEM tensors are decoded as FP32
+                // items, not Q8_0 matrix weights, even when their GGUF shape
+                // has two dimensions.
+                auxiliaryBytes = Math.addExact(auxiliaryBytes, Math.multiplyExact(elements, 4L))
+                return@forEach
+            }
+            if (tensor.dimensions.size != 2) {
+                // Vectors and architecture-specific small tensors are retained
+                // as decoded values; FP32 is the conservative representation.
+                auxiliaryBytes = Math.addExact(
+                    auxiliaryBytes,
+                    maxOf(storageBytes, Math.multiplyExact(elements, 4L))
+                )
+                return@forEach
+            }
+
+            val convertsToQ8 = tensor.type in setOf(0L, 1L, 10L, 11L, 13L, 14L, 30L) ||
+                (tensor.type == 12L && tensor.name in q4kToConvert)
+            if (convertsToQ8) {
+                val rowWidth = tensor.dimensions.first()
+                require(rowWidth % 32L == 0L) {
+                    "GGUF tensor row width cannot be represented by the AArch64 Q8_0 conversion path."
+                }
+                val q8Bytes = Math.multiplyExact(
+                    Math.multiplyExact(tensor.dimensions[1], rowWidth / 32L),
+                    34L
+                )
+                convertedBytes = Math.addExact(convertedBytes, q8Bytes)
+            } else {
+                directBytes = Math.addExact(directBytes, storageBytes)
+            }
+        }
+
+        // The pinned loader reserves up to LD_EMB_EXTRA (64) rows beyond
+        // the vocabulary in the tied embedding matrix. Those rows overlap the
+        // following file bytes but are copied into a separate resident matrix
+        // allocation, so they must be counted a second time.
+        val embedding = byName["token_embd.weight"]
+        if (embedding != null && embedding.storageBytes != null && embedding.dimensions.size == 2) {
+            val fileRowBytes = embedding.storageBytes / embedding.dimensions[1]
+            if (fileRowBytes > 0L) {
+                val rowsAvailableAfterOffset = (dataBytes - embedding.offset).coerceAtLeast(0L) / fileRowBytes
+                val extraRows = (rowsAvailableAfterOffset - embedding.dimensions[1])
+                    .coerceIn(0L, EMBEDDING_EXTRA_ROWS)
+                if (extraRows > 0L) {
+                    val rowWidth = embedding.dimensions.first()
+                    val convertsEmbeddingToQ8 = embedding.type in setOf(0L, 1L, 10L, 11L, 13L, 14L, 30L) ||
+                        (embedding.type == 12L && embedding.name in q4kToConvert)
+                    val extraBytes = if (convertsEmbeddingToQ8) {
+                        require(rowWidth % 32L == 0L) {
+                            "GGUF embedding row width cannot be represented by the AArch64 Q8_0 conversion path."
+                        }
+                        Math.multiplyExact(extraRows, Math.multiplyExact(rowWidth / 32L, 34L))
+                    } else {
+                        Math.multiplyExact(extraRows, fileRowBytes)
+                    }
+                    if (convertsEmbeddingToQ8) convertedBytes = Math.addExact(convertedBytes, extraBytes)
+                    else directBytes = Math.addExact(directBytes, extraBytes)
+                }
+            }
+        }
+
+        return GgufRuntimeMemoryProfile(
+            directWeightBytes = directBytes,
+            convertedWeightBytes = convertedBytes,
+            auxiliaryBytes = auxiliaryBytes,
+            unknownTensorCount = unknown
+        )
     }
 }
