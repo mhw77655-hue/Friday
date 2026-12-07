@@ -38,16 +38,34 @@ function fixture(rows) {
 
 test("classifies protected Android and Google packages without proposing removal", () => {
   const { scan, pages } = fixture([
-    { package_name: "com.android.systemui", system_app: true, enabled: true },
-    { package_name: "com.google.android.gms", system_app: true, enabled: true },
-    { package_name: "com.samsung.android.app.telephonyui", system_app: true, enabled: true },
-    { package_name: "com.example.notes", system_app: false, enabled: true }
+    { package_name: "com.android.systemui", system_app: true, enabled: true, uid: 1000 },
+    { package_name: "com.android.settings", system_app: true, enabled: true, uid: 1000 },
+    { package_name: "com.google.android.gms", system_app: true, enabled: true, uid: 10123 },
+    { package_name: "com.samsung.android.app.telephonyui", system_app: true, enabled: true, uid: 10124, updated_system_app: true },
+    {
+      package_name: "com.example.notes", system_app: false, enabled: true, uid: 10190,
+      version_code: 12, version_name: "2.4.1", target_sdk: 34,
+      first_install_time: 1_700_000_000_000, last_update_time: 1_750_000_000_000,
+      requested_permission_count: 8, granted_permission_count: 3,
+      activities_count: 2, services_count: 1, receivers_count: 0, providers_count: 1
+    }
   ]);
   const report = analyzePackageInventory(scan, pages);
   assert.equal(report.complete, true);
-  assert.equal(report.summary.total, 4);
-  assert.equal(report.summary.protected_platform, 2);
+  assert.equal(report.summary.total, 5);
+  assert.equal(report.summary.protected_platform, 3);
   assert.equal(report.summary.manufacturer_or_platform, 1);
+  const notes = report.packages.find(item => item.package_name === "com.example.notes");
+  assert.equal(notes.version_name, "2.4.1");
+  assert.equal(notes.requested_permission_count, 8);
+  assert.equal(notes.granted_permission_count, 3);
+  assert.equal(notes.activities_count, 2);
+  assert.equal(notes.target_sdk, 34);
+  assert.equal(report.packages.find(item => item.package_name === "com.samsung.android.app.telephonyui").classification, "updated_system");
+  assert.deepEqual(report.shared_uid_groups, [{
+    app_uid: 1000,
+    package_names: ["com.android.settings", "com.android.systemui"]
+  }]);
   assert.equal(report.summary.user_installed, 1);
   assert.equal(report.safety.removal_candidates, 0);
   assert.ok(report.packages.every(item => item.removal_candidate === false));
