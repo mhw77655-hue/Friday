@@ -2,6 +2,8 @@ package ai.friday.assistant.model.asm
 
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import java.io.File
 import org.junit.Test
 
 class Aarch64AsmWorkerSelectorTest {
@@ -55,4 +57,23 @@ class Aarch64AsmWorkerSelectorTest {
     fun `fails closed when cpu feature data is unavailable`() {
         assertFalse(Aarch64AsmWorkerSelector.supportsOptimizedWorker("arm64-v8a", ""))
     }
+    @Test
+    fun `refuses to select an ARM64 worker for an x86 process`() {
+        val directory = createTempDir(prefix = "friday-non-arm-abi-")
+        try {
+            try {
+                Aarch64AsmWorkerSelector.select(
+                    nativeLibraryDir = directory,
+                    supportedAbis = listOf("x86_64", "x86"),
+                    cpuInfo = "Features : fp asimd atomics asimddp"
+                )
+                fail("An ARM64 worker must never be selected for an x86 process.")
+            } catch (expected: IllegalStateException) {
+                assertTrue(expected.message.orEmpty().contains("arm64-v8a"))
+            }
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
 }
