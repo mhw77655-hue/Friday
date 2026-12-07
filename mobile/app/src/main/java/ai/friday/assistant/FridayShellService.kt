@@ -565,7 +565,10 @@ class FridayShellService : IFridayShellService.Stub() {
                 val updatedSystemApp = appInfo.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP != 0
                 val systemApp = appInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0 || updatedSystemApp
                 if (!includeSystemApps && systemApp) return@mapNotNull null
-                val requestedPermissions = info.requestedPermissionsFlags.orEmpty()
+                val requestedPermissionFlags = info.requestedPermissionsFlags
+                    ?.map { permissionFlag -> permissionFlag.toInt() }
+                    .orEmpty()
+                val grantedPermissionMask = PackageInfo.REQUESTED_PERMISSION_GRANTED.toInt()
                 InstalledPackageMetadata(
                     packageName = packageName,
                     versionCode = PackageInfoCompat.getLongVersionCode(info),
@@ -578,8 +581,8 @@ class FridayShellService : IFridayShellService.Stub() {
                     firstInstallTime = info.firstInstallTime,
                     lastUpdateTime = info.lastUpdateTime,
                     requestedPermissionCount = info.requestedPermissions?.size ?: 0,
-                    grantedPermissionCount = requestedPermissions.count {
-                        it and PackageInfo.REQUESTED_PERMISSION_GRANTED != 0
+                    grantedPermissionCount = requestedPermissionFlags.count { permissionFlag ->
+                        (permissionFlag and grantedPermissionMask) != 0
                     },
                     activityCount = info.activities?.size ?: 0,
                     serviceCount = info.services?.size ?: 0,
