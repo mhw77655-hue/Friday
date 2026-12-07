@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { analyzePackageInventory } from "../src/device-intelligence.js";
+import { analyzePackageInventory, projectDeviceResourceEvidence } from "../src/device-intelligence.js";
 
 const digest = "a".repeat(64);
 function fixture(rows) {
@@ -96,4 +96,64 @@ test("refuses incomplete, malformed, or unverified inventories", () => {
     packages: [{ package_name: "bad", system_app: true }],
     returned_count: 1
   }]), /row_invalid/);
+});
+
+
+test("projects only bounded resource evidence and never invents per-app attribution", () => {
+  const evidence = projectDeviceResourceEvidence(
+    {
+      active_provider: "LOCAL_GGUF",
+      in_app_tiers: { resident_loaded: true, reasoning_loaded: false, voice_loaded: true, vision_loaded: false },
+      resource_admission: {
+        available_memory_mb: 622,
+        total_memory_mb: 7397,
+        cpu_load_percent: 84,
+        thermal_level: 0,
+        battery_percent: 52,
+        is_charging: true,
+        recent_oom_kills_15m: 0,
+        psi_available: true,
+        psi_some_avg10: 0.12,
+        psi_full_avg10: 0.01
+      }
+    },
+    {
+      shizuku_telemetry_available: true,
+      shizuku_available_memory_mb: 1902,
+      shizuku_pressure_level: 1,
+      shizuku_helper_process_count: 3,
+      shizuku_helper_stale_candidate_count: 1,
+      shizuku_helper_stale_candidate_rss_mb: 24,
+      shizuku_helper_stale_candidate_pids: "1234"
+    },
+    {
+      active_connection: {
+        connected: true,
+        connection_type: "LOCAL",
+        health: "healthy",
+        capabilities: ["text", "tools"],
+        endpoint: "https://private.example/path?token=secret"
+      }
+    }
+  );
+  assert.equal(evidence.resource_admission.available_memory_mb, 622);
+  assert.equal(evidence.shizuku.stale_candidate_rss_mb, 24);
+  assert.equal(evidence.shizuku.stale_candidate_pids, "1234");
+  assert.deepEqual(evidence.runtime.capabilities, ["text", "tools"]);
+  assert.equal(JSON.stringify(evidence).includes("private.example"), false);
+  assert.equal(evidence.resource_attribution.per_package_cpu_ram_verified, false);
+  assert.equal(evidence.resource_attribution.scope, "device_level_only");
+});
+
+test("drops malformed telemetry values rather than trusting them", () => {
+  const evidence = projectDeviceResourceEvidence(
+    { resource_admission: { available_memory_mb: "622", cpu_load_percent: Infinity } },
+    { shizuku_helper_stale_candidate_pids: "1234; rm -rf" },
+    { active_connection: { connected: "yes", capabilities: ["ok", 1, "tools"] } }
+  );
+  assert.equal(evidence.resource_admission.available_memory_mb, null);
+  assert.equal(evidence.resource_admission.cpu_load_percent, null);
+  assert.equal(evidence.shizuku.stale_candidate_pids, null);
+  assert.equal(evidence.runtime.connected, null);
+  assert.deepEqual(evidence.runtime.capabilities, ["ok", "tools"]);
 });
