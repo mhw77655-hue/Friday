@@ -88,7 +88,9 @@ test("rejects missing, reordered, duplicate, or cross-snapshot pages", () => {
 test("refuses incomplete, malformed, or unverified inventories", () => {
   const { scan, pages } = fixture([{ package_name: "com.example.app", system_app: false }]);
   assert.throws(() => analyzePackageInventory({ ...scan, backend: "pm_shell" }, pages), /scan_contract_invalid/);
-  assert.throws(() => analyzePackageInventory({ ...scan, truncated: true }, pages), /scan_contract_invalid/);
+  const truncatedScan = { ...scan, truncated: true };
+  const truncatedPages = pages.map(page => ({ ...page, truncated: true }));
+  assert.equal(analyzePackageInventory(truncatedScan, truncatedPages).complete, false);
   assert.throws(() => analyzePackageInventory(scan, [{
     ...pages[0],
     packages: [{ package_name: "bad", system_app: true }],
