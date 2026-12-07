@@ -8,7 +8,7 @@ DEST_DIR="$ROOT/mobile/app/src/main/jniLibs/arm64-v8a"
 PORTABLE_DEST="$DEST_DIR/libfriday_asm_worker.so"
 FAST_DEST="$DEST_DIR/libfriday_asm_worker_fast.so"
 
-for tool in git make aarch64-linux-gnu-as aarch64-linux-gnu-ld readelf file qemu-aarch64; do
+for tool in git make aarch64-linux-gnu-as aarch64-linux-gnu-ld readelf file qemu-aarch64 python3; do
   command -v "$tool" >/dev/null || {
     echo "Missing required AArch64 worker build tool: $tool" >&2
     exit 2
@@ -82,5 +82,23 @@ set -e
 grep -q "asm-llm" "$WORK/portable-help.txt"
 grep -q "asm-llm" "$WORK/fast-help.txt"
 
-echo "Built portable + optimized workers from jpr5/llm.asm@$PIN"
+# Go beyond --help: exercise the optimized worker's actual Qwen3.5 GGUF
+# loader, mixed Q4_K/Q5_K/Q6_K conversion path and forward pass under QEMU.
+# The upstream reference uses NumPy; isolate and pin that build-only dependency.
+python3 -m venv "$WORK/test-venv"
+"$WORK/test-venv/bin/python" -m pip install --disable-pip-version-check "numpy==2.2.3"
+PYTHON="$WORK/test-venv/bin/python"
+GGUF_FIXTURES="$WORK/build-friday-gguf-fixtures"
+"$PYTHON" "$WORK/aarch64/tests/gen_gguf.py" --out "$GGUF_FIXTURES"
+
+for model in synth-q3-q4km.gguf synth-q7-pieces.gguf; do
+  "$PYTHON" "$WORK/scripts/gguf_ref.py" \
+    --gguf "$GGUF_FIXTURES/$model" \
+    --bin "$FAST_DEST" \
+    --run "qemu-aarch64 -cpu max" \
+    --threads 2 --act-quant --tol 0.05 --tight 1e-5 --min-tight 1 \
+    --tokens 17 --tokens 42,7 --tokens 900,33,5
+done
+
+echo "Built and exercised portable + optimized workers from jpr5/llm.asm@$PIN"
 sha256sum "$PORTABLE_DEST" "$FAST_DEST"
