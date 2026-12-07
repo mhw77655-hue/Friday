@@ -29,7 +29,8 @@ import java.util.concurrent.ConcurrentHashMap
  */
 class InferenceService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private lateinit var backend: ai.friday.assistant.model.asm.NanoAwareAarch64AsmBackend
+    @Volatile private var backend: ai.friday.assistant.model.asm.NanoAwareAarch64AsmBackend? = null
+    @Volatile private var runtimeUnavailableReason: String? = null
     private lateinit var symbiosis: NanoSymbioticController
     private val handles = ConcurrentHashMap<Long, ModelHandle>()
     private val activeGenerations = ConcurrentHashMap<Int, Job>()
@@ -54,7 +55,7 @@ class InferenceService : Service() {
                         require(prompt.length <= MAX_PROMPT_CHARS) {
                             "Prompt exceeds the isolated inference IPC limit."
                         }
-                        val streaming = backend as? StreamingModelBackend
+                        val streaming = requireBackend() as? StreamingModelBackend
                             ?: error("The active offline backend does not expose native streaming.")
                         streaming.generateStream(handle, prompt).collect { event ->
                             sequence = maxOf(sequence, event.sequence + 1)
@@ -93,19 +94,20 @@ class InferenceService : Service() {
                                 modelPath = request.data.getString(KEY_MODEL_PATH),
                                 params = params
                             )
-                            val handle = backend.loadModel(config)
+                            val activeBackend = requireBackend()
+                            val handle = activeBackend.loadModel(config)
                             response.putLong(KEY_HANDLE_ID, handle.id)
-                            val available = backend.isAvailable(handle)
+                            val available = activeBackend.isAvailable(handle)
                             response.putBoolean(KEY_AVAILABLE, available)
                             if (available) {
                                 handles[handle.id] = handle
                             } else {
                                 response.putString(
                                     KEY_UNAVAILABLE_REASON,
-                                    backend.unavailableReason(handle)
+                                    activeBackend.unavailableReason(handle)
                                         ?: "The offline inference backend did not make the selected model available."
                                 )
-                                backend.unloadModel(handle)
+                                activeBackend.unloadModel(handle)
                             }
                         }
                         MSG_GENERATE -> {
@@ -116,12 +118,12 @@ class InferenceService : Service() {
                             require(prompt.length <= MAX_PROMPT_CHARS) {
                                 "Prompt exceeds the isolated inference IPC limit."
                             }
-                            response.putString(KEY_TEXT, backend.generate(handle, prompt))
+                            response.putString(KEY_TEXT, requireBackend().generate(handle, prompt))
                         }
                         MSG_UNLOAD -> {
                             val handleId = request.data.getLong(KEY_HANDLE_ID, -1L)
                             val handle = handles.remove(handleId)
-                            if (handle != null) backend.unloadModel(handle)
+                            if (handle != null) requireBackend().unloadModel(handle)
                         }
                         MSG_INSPECT_RUNTIME -> {
                             val capabilities = (backend as? ai.friday.assistant.model.ModelBackendCapabilityProvider)
@@ -137,9 +139,11 @@ class InferenceService : Service() {
                             )
                             response.putString(
                                 KEY_RUNTIME_STATE,
-                                ModelBackendRuntimeState.SERVICE_READY.name
+                                if (activeBackend != null) ModelBackendRuntimeState.SERVICE_READY.name
+                                else ModelBackendRuntimeState.SERVICE_DEGRADED.name
                             )
                             response.putLong(KEY_RUNTIME_CAPTURED_AT, System.currentTimeMillis())
+                            runtimeUnavailableReason?.let { response.putString(KEY_ERROR, it) }
                         }
                         else -> error("Unknown inference service operation " + request.operation + " (request " + request.requestId + ").")
                     }
@@ -212,31 +216,45 @@ class InferenceService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        val supportedAbis = android.os.Build.SUPPORTED_ABIS.toList()
         val nativeLibraryDir = File(applicationInfo.nativeLibraryDir)
         val cpuInfo = runCatching { File("/proc/cpuinfo").readText() }.getOrDefault("")
-        val workerExecutable = ai.friday.assistant.model.asm.Aarch64AsmWorkerSelector.select(
-            nativeLibraryDir = nativeLibraryDir,
-            supportedAbis = android.os.Build.SUPPORTED_ABIS.toList(),
-            cpuInfo = cpuInfo
-        )
-        backend = ai.friday.assistant.model.asm.NanoAwareAarch64AsmBackend(
-            context = applicationContext,
-            workerExecutable = workerExecutable
-        )
+        val workerExecutable = runCatching {
+            ai.friday.assistant.model.asm.Aarch64AsmWorkerSelector.select(
+                nativeLibraryDir = nativeLibraryDir,
+                supportedAbis = supportedAbis,
+                cpuInfo = cpuInfo
+            )
+        }.getOrElse { error ->
+            runtimeUnavailableReason = error.message
+                ?: "The packaged AArch64 inference worker is unavailable for this Android ABI."
+            null
+        }
+        if (workerExecutable != null) {
+            backend = ai.friday.assistant.model.asm.NanoAwareAarch64AsmBackend(
+                context = applicationContext,
+                workerExecutable = workerExecutable
+            ).also { it.attachNanoSymbiosis(symbiosis) }
+        }
         symbiosis = NanoSymbioticController(
             context = applicationContext,
             storageDir = File(applicationContext.filesDir, "inference")
         )
         symbiosis.start(scope)
-        backend.attachNanoSymbiosis(symbiosis)
     }
 
     override fun onBind(intent: Intent?): IBinder = messenger.binder
 
+    private fun requireBackend(): ai.friday.assistant.model.asm.NanoAwareAarch64AsmBackend =
+        backend ?: throw IllegalStateException(
+            runtimeUnavailableReason
+                ?: "Friday's offline inference runtime is unavailable on this device ABI."
+        )
+
     override fun onDestroy() {
         activeGenerations.values.forEach { it.cancel() }
         activeGenerations.clear()
-        if (::backend.isInitialized) backend.closeAll()
+        backend?.closeAll()
         scope.cancel()
         super.onDestroy()
     }
