@@ -280,7 +280,7 @@ jobs:
       - name: Build the pinned ARMv8.0 AArch64 offline inference worker
         run: |
           sudo apt-get update
-          sudo apt-get install -y binutils-aarch64-linux-gnu qemu-user
+          sudo apt-get install -y binutils-aarch64-linux-gnu qemu-user python3-venv
           bash scripts/build_friday_asm_worker.sh
 
       - name: Build debug APK
@@ -618,7 +618,7 @@ jobs:
       - name: Build the pinned ARMv8.0 AArch64 offline inference worker
         run: |
           sudo apt-get update
-          sudo apt-get install -y binutils-aarch64-linux-gnu qemu-user
+          sudo apt-get install -y binutils-aarch64-linux-gnu qemu-user python3-venv
           bash scripts/build_friday_asm_worker.sh
 
       - name: Enable KVM acceleration for the disposable phone
