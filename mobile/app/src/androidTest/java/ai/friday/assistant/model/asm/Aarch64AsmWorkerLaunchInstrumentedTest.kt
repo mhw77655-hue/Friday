@@ -9,6 +9,7 @@ import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -20,7 +21,7 @@ class Aarch64AsmWorkerLaunchInstrumentedTest {
         val context = ApplicationProvider.getApplicationContext<FridayApplication>()
         // Android's x86_64 emulator may advertise ARM64 as a secondary
         // translated ABI. Only the primary ABI determines nativeLibraryDir.
-        if (Build.SUPPORTED_ABIS.firstOrNull() != "arm64-v8a") return
+        assumeTrue("The packaged AArch64 worker can only execute on an ARM64 device.", Build.SUPPORTED_ABIS.firstOrNull() == "arm64-v8a")
 
         val nativeDir = File(context.applicationInfo.nativeLibraryDir)
         val portable = File(nativeDir, Aarch64AsmWorkerSelector.PORTABLE_WORKER)
