@@ -28,6 +28,13 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
+private data class DeviceScanResult(
+    val packages: List<DevicePackageRow>,
+    val capturedAt: Long,
+    val historyCount: Int,
+    val truncated: Boolean
+)
+
 private data class DevicePackageRow(
     val packageName: String,
     val versionName: String,
@@ -128,16 +135,15 @@ fun DeviceIntelligencePanel() {
                         .putString(KEY_LATEST_INVENTORY, latest.toString())
                         .putString(KEY_INVENTORY_HISTORY, nextHistory.toString())
                         .apply()
-                    arrayOf(parsed, capturedAt, nextHistory.length(), if (truncated) 1 else 0)
+                    DeviceScanResult(parsed, capturedAt, nextHistory.length(), truncated)
                 }
             }
             result.onSuccess { value ->
-                @Suppress("UNCHECKED_CAST")
-                rows = value[0] as List<DevicePackageRow>
-                historyCount = value[2] as Int
-                inventoryTruncated = value[3] as Int == 1
+                rows = value.packages
+                historyCount = value.historyCount
+                inventoryTruncated = value.truncated
                 status = "Verified " + rows.size + " packages at " +
-                    java.text.DateFormat.getDateTimeInstance().format(java.util.Date(value[1] as Long)) +
+                    java.text.DateFormat.getDateTimeInstance().format(java.util.Date(value.capturedAt)) +
                     if (inventoryTruncated) ". Inventory is truncated by the 1,000-package safety cap." else
                     ". Inventory history: " + historyCount + " snapshots."
             }.onFailure { failure ->
