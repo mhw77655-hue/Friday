@@ -133,13 +133,14 @@ open class ResourceGovernor(
                 maxThermalLevel = 1,
                 minBatteryPercent = 20
             ),
-            // This is a coarse wake gate, not the model's memory estimator.
-            // Nano performs the model-size/context admission immediately after
-            // this gate and moves to one thread / ECO context under high CPU.
+            // CPU pressure is an adaptation signal for reasoning, not a hard
+            // wake rejection. Nano selects ECO, one expensive worker and a
+            // reduced context; the model-specific memory/thermal/OOM gate still
+            // decides whether the actual GGUF working set is safe.
             ModelTier.ON_DEMAND_REASONING to TierResourceBudget(
                 tier = ModelTier.ON_DEMAND_REASONING,
                 minAvailableMemoryMb = 512,
-                maxCpuLoadPercent = 92.0,
+                maxCpuLoadPercent = 100.0,
                 maxThermalLevel = 1,
                 minBatteryPercent = 10
             )
