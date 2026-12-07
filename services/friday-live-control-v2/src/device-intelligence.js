@@ -208,7 +208,8 @@ export function projectDeviceResourceEvidence(modelStatus, diagnosticsStatus, ru
       vision_loaded: booleanOrNull(tiers.vision_loaded)
     },
     resource_admission: {
-      available_memory_mb: finiteOrNull(admission.available_memory_mb),
+      admission_headroom_after_reserves_mb: finiteOrNull(admission.available_memory_mb),
+      memory_semantics: "Remaining model-admission headroom after NanoSymbiotic and host-study reserves; not raw OS free RAM.",
       total_memory_mb: finiteOrNull(admission.total_memory_mb),
       memory_threshold_mb: finiteOrNull(admission.memory_threshold_mb),
       cpu_load_percent: finiteOrNull(admission.cpu_load_percent),
@@ -224,7 +225,7 @@ export function projectDeviceResourceEvidence(modelStatus, diagnosticsStatus, ru
     shizuku: {
       telemetry_available: booleanOrNull(diagnosticsStatus?.shizuku_telemetry_available),
       telemetry_age_ms: finiteOrNull(diagnosticsStatus?.shizuku_telemetry_age_ms),
-      available_memory_mb: finiteOrNull(diagnosticsStatus?.shizuku_available_memory_mb),
+      raw_mem_available_mb: finiteOrNull(diagnosticsStatus?.shizuku_available_memory_mb),
       pressure_level: finiteOrNull(diagnosticsStatus?.shizuku_pressure_level),
       psi_some_avg10: finiteOrNull(diagnosticsStatus?.shizuku_psi_some_avg10),
       psi_full_avg10: finiteOrNull(diagnosticsStatus?.shizuku_psi_full_avg10),
