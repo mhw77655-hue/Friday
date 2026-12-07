@@ -78,8 +78,11 @@ test("rejects missing, reordered, duplicate, or cross-snapshot pages", () => {
     /page_contract_invalid/);
   assert.throws(() => analyzePackageInventory(scan, [{ ...pages[0], offset: 1 }]),
     /page_contract_invalid/);
-  assert.throws(() => analyzePackageInventory(scan, [{ ...pages[0], packages: [pages[0].packages[0], pages[0].packages[0]], returned_count: 2, next_offset: null, total_count: 2 }]),
-    /scan_contract_invalid|pagination_invalid|duplicate|incomplete/);
+  const duplicate = fixture([
+    { package_name: "com.example.duplicate", system_app: true },
+    { package_name: "com.example.duplicate", system_app: true }
+  ]);
+  assert.throws(() => analyzePackageInventory(duplicate.scan, duplicate.pages), /duplicate/);
 });
 
 test("refuses incomplete, malformed, or unverified inventories", () => {
