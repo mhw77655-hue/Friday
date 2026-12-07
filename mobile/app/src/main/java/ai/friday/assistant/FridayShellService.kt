@@ -4,6 +4,7 @@ import android.os.Process
 import android.os.Build
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import androidx.core.content.pm.PackageInfoCompat
 import android.content.pm.IPackageManager
 import org.json.JSONObject
@@ -82,7 +83,18 @@ internal data class InstalledPackageMetadata(
     val versionCode: Long,
     val versionName: String,
     val systemApp: Boolean,
-    val enabled: Boolean
+    val enabled: Boolean,
+    val updatedSystemApp: Boolean = false,
+    val uid: Int = -1,
+    val targetSdkVersion: Int = -1,
+    val firstInstallTime: Long = 0L,
+    val lastUpdateTime: Long = 0L,
+    val requestedPermissionCount: Int = 0,
+    val grantedPermissionCount: Int = 0,
+    val activityCount: Int = 0,
+    val serviceCount: Int = 0,
+    val receiverCount: Int = 0,
+    val providerCount: Int = 0
 )
 
 internal fun buildInstalledPackageMetadataJson(
@@ -103,12 +115,29 @@ internal fun buildInstalledPackageMetadataJson(
     val metadata = org.json.JSONArray()
     bounded.forEach { item ->
         names.put(item.packageName)
+        val classification = when {
+            item.updatedSystemApp -> "updated_system"
+            item.systemApp -> "system"
+            else -> "user"
+        }
         metadata.put(JSONObject()
             .put("package_name", item.packageName)
             .put("version_code", item.versionCode)
             .put("version_name", item.versionName.take(128))
+            .put("classification", classification)
             .put("system_app", item.systemApp)
-            .put("enabled", item.enabled))
+            .put("updated_system_app", item.updatedSystemApp)
+            .put("enabled", item.enabled)
+            .put("uid", item.uid)
+            .put("target_sdk", item.targetSdkVersion)
+            .put("first_install_time", item.firstInstallTime.coerceAtLeast(0L))
+            .put("last_update_time", item.lastUpdateTime.coerceAtLeast(0L))
+            .put("requested_permission_count", item.requestedPermissionCount.coerceIn(0, 10_000))
+            .put("granted_permission_count", item.grantedPermissionCount.coerceIn(0, item.requestedPermissionCount.coerceIn(0, 10_000)))
+            .put("activities_count", item.activityCount.coerceIn(0, 10_000))
+            .put("services_count", item.serviceCount.coerceIn(0, 10_000))
+            .put("receivers_count", item.receiverCount.coerceIn(0, 10_000))
+            .put("providers_count", item.providerCount.coerceIn(0, 10_000)))
     }
     return JSONObject()
         .put("schema", 1)
@@ -507,7 +536,18 @@ class FridayShellService : IFridayShellService.Stub() {
                     (types[0] == Integer.TYPE || types[0] == java.lang.Long.TYPE) &&
                     types[1] == Integer.TYPE
             } ?: return packageMetadataFailureJson("unsupported", uid, sdk, "getInstalledPackages-signature-not-found")
-            val flags: Any = if (method.parameterTypes[0] == java.lang.Long.TYPE) 0L else 0
+            // Ask PackageManager for compact structural/permission counts now.
+            // Full permission names and component declarations are fetched per
+            // package in the later detail-inspection operation, avoiding a
+            // potentially multi-megabyte Binder response for the whole device.
+            val requestedFlags = PackageManager.GET_ACTIVITIES or
+                PackageManager.GET_RECEIVERS or
+                PackageManager.GET_SERVICES or
+                PackageManager.GET_PROVIDERS or
+                PackageManager.GET_PERMISSIONS
+            val flags: Any = if (method.parameterTypes[0] == java.lang.Long.TYPE) {
+                requestedFlags.toLong()
+            } else requestedFlags
             val userId = currentUserId()
             val slice = method.invoke(packageManager, flags, userId)
                 ?: return packageMetadataFailureJson("unverified", uid, sdk, "package-manager-returned-null")
@@ -522,15 +562,29 @@ class FridayShellService : IFridayShellService.Stub() {
                 val appInfo = info.applicationInfo ?: return@mapNotNull null
                 val packageName = info.packageName ?: return@mapNotNull null
                 if (!PACKAGE_NAME.matches(packageName)) return@mapNotNull null
-                val systemMask = ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP
-                val systemApp = appInfo.flags and systemMask != 0
+                val updatedSystemApp = appInfo.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP != 0
+                val systemApp = appInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0 || updatedSystemApp
                 if (!includeSystemApps && systemApp) return@mapNotNull null
+                val requestedPermissions = info.requestedPermissionsFlags.orEmpty()
                 InstalledPackageMetadata(
                     packageName = packageName,
                     versionCode = PackageInfoCompat.getLongVersionCode(info),
                     versionName = info.versionName.orEmpty(),
                     systemApp = systemApp,
-                    enabled = appInfo.enabled
+                    enabled = appInfo.enabled,
+                    updatedSystemApp = updatedSystemApp,
+                    uid = appInfo.uid,
+                    targetSdkVersion = appInfo.targetSdkVersion,
+                    firstInstallTime = info.firstInstallTime,
+                    lastUpdateTime = info.lastUpdateTime,
+                    requestedPermissionCount = info.requestedPermissions?.size ?: 0,
+                    grantedPermissionCount = requestedPermissions.count {
+                        it and PackageInfo.REQUESTED_PERMISSION_GRANTED != 0
+                    },
+                    activityCount = info.activities?.size ?: 0,
+                    serviceCount = info.services?.size ?: 0,
+                    receiverCount = info.receivers?.size ?: 0,
+                    providerCount = info.providers?.size ?: 0
                 )
             }.take(MAX_PACKAGE_COUNT + 1).toList()
             buildInstalledPackageMetadataJson(
