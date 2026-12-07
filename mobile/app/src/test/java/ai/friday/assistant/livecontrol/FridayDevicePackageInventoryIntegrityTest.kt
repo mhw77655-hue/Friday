@@ -42,7 +42,9 @@ class FridayDevicePackageInventoryIntegrityTest {
 
     @Test
     fun acceptsCompleteVerifiedSnapshot() {
-        val metadata = FridayDevicePackageInventory.validateStoredInventory(snapshot())
+        // Simulate the exact JSON persistence/reload boundary used by AtomicFile.
+        val restored = JSONObject(snapshot().toString())
+        val metadata = FridayDevicePackageInventory.validateStoredInventory(restored)
         assertEquals(2, metadata.length())
     }
 
