@@ -384,17 +384,50 @@ internal object FridayEngineeringCommandBridge {
             "builder.status" -> builderStatus(context, args)
             "builder.kick" -> builderKick(context, args)
             "runtime.refresh_inventory" -> {
+                // Backward-compatible package inventory transport for already
+                // connected MCP clients whose published operation enum has not
+                // yet refreshed to include device.packages.scan/page.
+                // The existing command is already owner-authorized; default
+                // empty arguments preserve its original source-index behavior.
+                requireOnlyKeys(args, setOf("device_packages_action", "offset", "limit"))
+                val packageAction = args.optString("device_packages_action", "")
+                val packageResult = when (packageAction) {
+                    "" -> {
+                        require(!args.has("offset") && !args.has("limit")) {
+                            "package_inventory_action_required"
+                        }
+                        null
+                    }
+                    "scan" -> {
+                        require(!args.has("offset") && !args.has("limit")) {
+                            "package_inventory_scan_arguments_invalid"
+                        }
+                        FridayDevicePackageInventory.scan(context)
+                    }
+                    "page" -> {
+                        require(args.has("offset") && args.has("limit")) {
+                            "package_inventory_paging_arguments_required"
+                        }
+                        FridayDevicePackageInventory.page(
+                            context,
+                            args.optInt("offset", -1),
+                            args.optInt("limit", -1)
+                        )
+                    }
+                    else -> throw IllegalArgumentException("package_inventory_action_invalid")
+                }
                 val file = FridayEngineeringInventoryStore.refresh(context)
                 val inventoryBytes = file.length()
                 require(inventoryBytes > 0L && inventoryBytes <= MAX_INVENTORY_RESPONSE_BYTES) {
                     "engineering_inventory_response_too_large"
                 }
-                val inventory = JSONObject(file.readText(Charsets.UTF_8))
-                JSONObject()
+                val result = JSONObject()
                     .put("refreshed", true)
                     .put("inventory_schema", FridayEngineeringInventoryStore.SCHEMA)
                     .put("inventory_bytes", inventoryBytes)
-                    .put("inventory", inventory)
+                    .put("inventory", JSONObject(file.readText(Charsets.UTF_8)))
+                if (packageResult != null) result.put("device_packages", packageResult)
+                result
             }
             else -> throw IllegalArgumentException("operation_not_allowlisted")
         }
