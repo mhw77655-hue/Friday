@@ -177,6 +177,22 @@ class NanoSymbioticController(
         return admission
     }
 
+    /** Admit a GGUF using its parsed direct/converted resident tensor profile. */
+    fun admitModel(
+        workingSet: ModelWorkingSetEstimate,
+        requestedContextTokens: Int
+    ): ModelAdmission {
+        val host = readHost()
+        val admission = policy.admitModel(
+            host = host,
+            workingSet = workingSet,
+            requestedContextTokens = requestedContextTokens,
+            additionalReserveMb = hostStudy.snapshot().additionalMemoryReserveMb
+        )
+        mutablePlan.value = admission.plan
+        return admission
+    }
+
     /** Current real host reading, adjusted only by a learned safety reserve. */
     fun resourceSnapshot(): ResourceSnapshot {
         val raw = readHost()
