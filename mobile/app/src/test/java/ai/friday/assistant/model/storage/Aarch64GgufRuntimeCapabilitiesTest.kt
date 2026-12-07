@@ -65,6 +65,19 @@ class Aarch64GgufRuntimeCapabilitiesTest {
         )
     }
 
+    @Test
+    fun rejectsQ4KWhenOnlyThePortableArmv8WorkerIsAvailable() {
+        val reason = Aarch64GgufRuntimeCapabilities.rejectionReason(
+            inspection("qwen35").copy(tensorTypes = setOf(8L, 12L, 13L, 14L)),
+            workerSupportsQ4K = false
+        )
+        assertEquals(
+            "The selected portable ARMv8.0 worker cannot execute Q4_K tensors; Q4_K requires the dot-product optimized worker. " +
+                "The imported file remains stored; no model substitution was attempted.",
+            reason
+        )
+    }
+
     private fun inspection(architecture: String) = GgufInspection(
         version = 3,
         architecture = architecture,
