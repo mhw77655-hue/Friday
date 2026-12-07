@@ -4,6 +4,7 @@ import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -25,6 +26,56 @@ class GgufInspectorTest {
         }
     }
 
+
+    @Test
+    fun estimatesQwen35ResidentAndConvertedMatrixMemory() {
+        val file = File.createTempFile("friday-gguf-q35-", ".gguf")
+        try {
+            file.writeBytes(qwen35MixedGguf())
+            val profile = GgufInspector.inspect(file).runtimeMemoryProfile
+            assertTrue(profile.hasCompleteEstimate)
+            assertEquals(4112L, profile.directWeightBytes)
+            // Mismatched Q4_K gate + Q5_K up + Q6_K down become three Q8_0 matrices.
+            assertEquals(3L * 1088L, profile.convertedWeightBytes)
+            // Q8_0 embedding includes nine extra rows copied from following
+            // file bytes by the pinned loader's LD_EMB_EXTRA rule (capped at 64).
+            assertFalse(GgufInspector.inspect(file).q4kEmbeddingUnsupported)
+            assertTrue(profile.auxiliaryBytes > 0L)
+        } finally {
+            file.delete()
+        }
+    }
+
+
+    @Test
+    fun detectsUnsupportedQ4KTokenEmbeddingForQwen35() {
+        val file = File.createTempFile("friday-gguf-q35-q4emb-", ".gguf")
+        try {
+            file.writeBytes(
+                tensorFixture(
+                    architecture = "qwen35",
+                    tensors = listOf(FixtureTensor("token_embd.weight", 12, 0L, 576))
+                )
+            )
+            assertTrue(GgufInspector.inspect(file).q4kEmbeddingUnsupported)
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun marksUnknownTensorStorageAsIncompleteForConservativeAdmission() {
+        val file = File.createTempFile("friday-gguf-unknown-", ".gguf")
+        try {
+            file.writeBytes(qwen35UnknownTensorGguf())
+            val profile = GgufInspector.inspect(file).runtimeMemoryProfile
+            assertEquals(1, profile.unknownTensorCount)
+            assertTrue(!profile.hasCompleteEstimate)
+        } finally {
+            file.delete()
+        }
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectsMagicOnlyFakeFixture() {
         val file = File.createTempFile("friday-gguf-fake-", ".gguf")
@@ -34,6 +85,56 @@ class GgufInspectorTest {
         } finally {
             file.delete()
         }
+    }
+
+
+    private data class FixtureTensor(
+        val name: String,
+        val type: Int,
+        val offset: Long,
+        val storageBytes: Int
+    )
+
+    private fun qwen35MixedGguf(): ByteArray = tensorFixture(
+        architecture = "qwen35",
+        tensors = listOf(
+            FixtureTensor("token_embd.weight", 8, 0L, 1088),
+            FixtureTensor("blk.0.ffn_gate.weight", 12, 1088L, 576),
+            FixtureTensor("blk.0.ffn_up.weight", 13, 1664L, 704),
+            FixtureTensor("blk.0.attn_q.weight", 12, 2368L, 576),
+            FixtureTensor("blk.0.ffn_down.weight", 14, 2944L, 840)
+        )
+    )
+
+    private fun qwen35UnknownTensorGguf(): ByteArray = tensorFixture(
+        architecture = "qwen35",
+        tensors = listOf(FixtureTensor("mystery.weight", 999, 0L, 512))
+    )
+
+    private fun tensorFixture(architecture: String, tensors: List<FixtureTensor>): ByteArray {
+        val header = ByteBuffer.allocate(8192).order(ByteOrder.LITTLE_ENDIAN)
+        header.put(byteArrayOf(0x47, 0x47, 0x55, 0x46))
+        header.putInt(3)
+        header.putLong(tensors.size.toLong())
+        header.putLong(1L)
+        putString(header, "general.architecture")
+        header.putInt(8)
+        putString(header, architecture)
+        tensors.forEach { tensor ->
+            putString(header, tensor.name)
+            header.putInt(2)
+            header.putLong(256L)
+            header.putLong(4L)
+            header.putInt(tensor.type)
+            header.putLong(tensor.offset)
+        }
+        val dataStart = ((header.position() + 31) / 32) * 32
+        val dataBytes = tensors.maxOf { (it.offset + it.storageBytes).toInt() }
+        val output = ByteBuffer.allocate(dataStart + dataBytes).order(ByteOrder.LITTLE_ENDIAN)
+        header.flip()
+        output.put(header)
+        while (output.position() < dataStart) output.put(0.toByte())
+        return output.array()
     }
 
     private fun validSingleTensorGguf(): ByteArray {

@@ -14,6 +14,7 @@ import ai.friday.assistant.model.storage.GgufInspector
 import ai.friday.assistant.model.storage.Aarch64GgufRuntimeCapabilities
 import ai.friday.assistant.model.storage.UniversalGgufImporter
 import ai.friday.assistant.symbiosis.ModelAdmission
+import ai.friday.assistant.symbiosis.ModelWorkingSetEstimate
 import ai.friday.assistant.symbiosis.NanoSymbioticController
 import ai.friday.assistant.symbiosis.SymbioticMode
 import java.io.File
@@ -43,7 +44,8 @@ class NanoAwareAarch64AsmBackend(
         val file: File,
         val selectedModelId: String,
         val requestedContext: Int,
-        val effectiveConfig: ModelBackendConfig
+        val effectiveConfig: ModelBackendConfig,
+        val workingSet: ModelWorkingSetEstimate? = null
     )
 
     private val appContext = context.applicationContext
@@ -88,6 +90,7 @@ class NanoAwareAarch64AsmBackend(
         var selectedFile: File? = null
         var selectedId = config.modelId
         var admission: ModelAdmission? = null
+        var selectedWorkingSet: ModelWorkingSetEstimate? = null
         var lastReason = "No compatible local GGUF model is selected."
         val importedRequest = config.modelId.startsWith("imported:") && !config.modelPath.isNullOrBlank()
 
@@ -117,11 +120,20 @@ class NanoAwareAarch64AsmBackend(
                         if (incompatibility != null) {
                             lastReason = incompatibility
                         } else {
-                            val gate = controller.admitModel(file.length(), requestedContext)
+                            val memoryProfile = inspection.runtimeMemoryProfile
+                            val workingSet = ModelWorkingSetEstimate(
+                                modelFileBytes = file.length(),
+                                directWeightBytes = memoryProfile.directWeightBytes,
+                                convertedWeightBytes = memoryProfile.convertedWeightBytes,
+                                auxiliaryBytes = memoryProfile.auxiliaryBytes,
+                                complete = memoryProfile.hasCompleteEstimate
+                            )
+                            val gate = controller.admitModel(workingSet, requestedContext)
                             if (gate.allowed) {
                                 selectedFile = file
                                 selectedId = config.modelId
                                 admission = gate
+                                selectedWorkingSet = workingSet
                             } else {
                                 lastReason = gate.reason
                             }
@@ -161,7 +173,14 @@ class NanoAwareAarch64AsmBackend(
         val startedAt = System.nanoTime()
         return try {
             val inner = worker.loadModel(effective)
-            active[handle] = ActiveModel(inner, file, selectedId, gate.contextTokens, effective)
+            active[handle] = ActiveModel(
+                innerHandle = inner,
+                file = file,
+                selectedModelId = selectedId,
+                requestedContext = gate.contextTokens,
+                effectiveConfig = effective,
+                workingSet = selectedWorkingSet
+            )
             controller.recordOutcome("model_load:$selectedId", true, elapsedMs(startedAt))
             handle
         } catch (error: Exception) {
@@ -180,7 +199,8 @@ class NanoAwareAarch64AsmBackend(
         val controller = nano
             ?: return "I paused local inference because Nano's phone resource governor is unavailable."
 
-        val gate = controller.admitModel(model.file.length(), model.requestedContext)
+        val gate = model.workingSet?.let { controller.admitModel(it, model.requestedContext) }
+            ?: controller.admitModel(model.file.length(), model.requestedContext)
         if (!gate.allowed) {
             worker.unloadModel(model.innerHandle)
             active.remove(handle)
