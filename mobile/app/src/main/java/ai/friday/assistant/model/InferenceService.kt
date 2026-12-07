@@ -126,7 +126,8 @@ class InferenceService : Service() {
                             if (handle != null) requireBackend().unloadModel(handle)
                         }
                         MSG_INSPECT_RUNTIME -> {
-                            val capabilities = (backend as? ai.friday.assistant.model.ModelBackendCapabilityProvider)
+                            val activeBackend = backend
+                            val capabilities = (activeBackend as? ai.friday.assistant.model.ModelBackendCapabilityProvider)
                                 ?.capabilities() ?: ModelBackendCapabilities.LEGACY
                             response.putString(KEY_RUNTIME_BACKEND_ID, "aarch64.asm.nano")
                             response.putString(KEY_RUNTIME_PROCESS_EPOCH, processEpoch)
