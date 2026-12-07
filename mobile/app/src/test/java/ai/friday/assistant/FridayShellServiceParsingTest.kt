@@ -121,6 +121,7 @@ com.android.systemui""", "ai.friday.assistant"))
                     versionName = "14",
                     systemApp = true,
                     enabled = true,
+                    applicationLabel = "Updated Android Component",
                     updatedSystemApp = true,
                     uid = 10_014,
                     targetSdkVersion = 35,
@@ -142,6 +143,7 @@ com.android.systemui""", "ai.friday.assistant"))
             .map { allPackages.getJSONArray("metadata").getJSONObject(it) }
             .first { it.getString("package_name") == "com.android.updated" }
         assertEquals("updated_system", updated.getString("classification"))
+        assertEquals("Updated Android Component", updated.getString("application_label"))
         assertEquals(35, updated.getInt("target_sdk"))
         assertEquals(9, updated.getInt("requested_permission_count"))
         assertEquals(4, updated.getInt("granted_permission_count"))
