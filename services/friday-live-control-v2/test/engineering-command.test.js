@@ -119,6 +119,43 @@ test("allows bounded background package inventory scan and pagination", () => {
   ), /arguments_invalid/);
 });
 
+test("bridges stale package tool schemas through the existing inventory refresh operation", () => {
+  const legacy = buildEngineeringCommand(
+    "runtime.refresh_inventory", {}, "package-compat-legacy-01", revision, 1_800_000_000_000
+  );
+  const scan = buildEngineeringCommand(
+    "runtime.refresh_inventory", { device_packages_action: "scan" },
+    "package-compat-scan-0001", revision, 1_800_000_000_000
+  );
+  const page = buildEngineeringCommand(
+    "runtime.refresh_inventory",
+    { device_packages_action: "page", offset: 30, limit: 20 },
+    "package-compat-page-001", revision, 1_800_000_000_000
+  );
+  assert.equal(legacy.operation, "runtime.refresh_inventory");
+  assert.equal(scan.arguments.device_packages_action, "scan");
+  assert.deepEqual(page.arguments, { device_packages_action: "page", offset: 30, limit: 20 });
+  assert.equal(scan.manifest_hash, LEGACY_ENGINEERING_MANIFEST_HASH);
+  assert.throws(() => buildEngineeringCommand(
+    "runtime.refresh_inventory", { device_packages_action: "scan", offset: 0 },
+    "package-compat-scan-0002", revision
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "runtime.refresh_inventory",
+    { device_packages_action: "page", offset: -1, limit: 20 },
+    "package-compat-page-002", revision
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "runtime.refresh_inventory",
+    { device_packages_action: "page", offset: 0, limit: 31 },
+    "package-compat-page-003", revision
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "runtime.refresh_inventory", { device_packages_action: "shell" },
+    "package-compat-invalid-01", revision
+  ), /arguments_invalid/);
+});
+
 test("canonicalizes nested objects and preserves array order", () => {
   assert.equal(
     canonicalEngineeringJson({ b: [2, 1], a: { z: 1, c: 2 } }),
