@@ -39,6 +39,8 @@ class SystemScreenInteractionInstrumentedTest {
             compose.onAllNodesWithText("Self-diagnosis run #1:", substring = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
+        compose.onNodeWithText("FRIDAY DEVICE INTELLIGENCE & RECOVERY").assertExists()
+        compose.onNodeWithText("Scan every app on this phone").assertExists()
         compose.onNodeWithText("Run full system diagnosis").assertHasClickAction()
         compose.onNodeWithText("Run Friday architecture and autonomy diagnosis").assertHasClickAction()
     }
