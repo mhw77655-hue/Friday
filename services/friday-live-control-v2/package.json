@@ -9,7 +9,7 @@
   "scripts": {
     "start": "node src/server.js",
     "test": "node --test",
-    "check": "node --check src/server.js && node --check src/engineering-command.js && node --check src/security.js && node --check src/capability-manifest.js && node --check src/device-intelligence.js"
+    "check": "node --check src/server.js && node --check src/engineering-command.js && node --check src/security.js && node --check src/capability-manifest.js && node --check src/device-intelligence.js && node --check src/device-intelligence-workflow.js"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
