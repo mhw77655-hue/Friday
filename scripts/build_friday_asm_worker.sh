@@ -26,9 +26,9 @@ ACTUAL="$(git -C "$WORK" rev-parse HEAD)"
   exit 2
 }
 
-# Keep a portable ARMv8.0 worker for Cortex-A53/A72-class devices. Its fixed
-# Q8 kernel still supports Q4_K model matrices and requires neither dotprod
-# nor LSE atomics.
+# Keep a portable ARMv8.0 worker for devices without dotprod/LSE. It supports
+# models whose matrix formats can be converted to Q8_0; it deliberately rejects
+# Q4_K matrices, which require the optimized SDOT worker.
 make -C "$WORK" BUILD=build-portable inference-a64 \
   A64_PREFIX=aarch64-linux-gnu- A64_PORTABLE=1 A64_EXACT=0 Q8_VARIANT=15
 PORTABLE_BIN="$WORK/build-portable/a64/asm-llm"
