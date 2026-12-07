@@ -9,7 +9,7 @@ import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { ENGINEERING_MANIFEST_HASH, LEGACY_ENGINEERING_MANIFEST_HASH, ENGINEERING_OPERATIONS, ENGINEERING_READ_ONLY_OPERATIONS, ENGINEERING_ARGUMENT_CONTRACTS, buildEngineeringCommand, validateEngineeringCommandResult } from "./engineering-command.js";
 import { validateCapabilityManifestEnvelope } from "./capability-manifest.js";
-import { analyzePackageInventory, projectDeviceResourceEvidence } from "./device-intelligence.js";
+import { collectDeviceIntelligence } from "./device-intelligence-workflow.js";
 import {
   constantTimeEqual,
   isFresh,
@@ -443,45 +443,10 @@ function createMcpServer() {
     };
     try {
       audit("device_intelligence_scan_submitted", deviceId);
-      const optionalEvidence = {};
-      const telemetryErrors = [];
-      for (const [operation, key] of [
-        ["models.status", "models"],
-        ["diagnostics.status", "diagnostics"],
-        ["runtime.status", "runtime"]
-      ]) {
-        try {
-          optionalEvidence[key] = await executeWorkflowEngineeringCommand(deviceId, operation, {});
-        } catch {
-          telemetryErrors.push(operation);
-        }
-      }
-      const scanEnvelope = await executeWorkflowEngineeringCommand(
-        deviceId, "runtime.refresh_inventory", { device_packages_action: "scan" }
+      const report = await collectDeviceIntelligence(
+        (operation, commandArguments) =>
+          executeWorkflowEngineeringCommand(deviceId, operation, commandArguments)
       );
-      const scan = scanEnvelope.device_packages;
-      if (!scan || !Number.isSafeInteger(scan.count) || scan.count < 1 || scan.count > 1_000) {
-        throw new Error("Friday returned an invalid or empty package scan summary.");
-      }
-      const pages = [];
-      for (let offset = 0; offset < scan.count; offset += 30) {
-        const pageEnvelope = await executeWorkflowEngineeringCommand(
-          deviceId,
-          "runtime.refresh_inventory",
-          { device_packages_action: "page", offset, limit: 30 }
-        );
-        if (!pageEnvelope.device_packages) {
-          throw new Error("Friday omitted a requested package inventory page at offset " + offset + ".");
-        }
-        pages.push(pageEnvelope.device_packages);
-      }
-      const report = analyzePackageInventory(scan, pages);
-      report.resource_evidence = projectDeviceResourceEvidence(
-        optionalEvidence.models,
-        optionalEvidence.diagnostics,
-        optionalEvidence.runtime
-      );
-      report.telemetry_unavailable_operations = telemetryErrors;
       audit("device_intelligence_scan_completed", deviceId);
       return { content: [{ type: "text", text: JSON.stringify(report) }] };
     } catch (error) {
