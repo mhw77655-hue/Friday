@@ -216,6 +216,12 @@ class InferenceService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        symbiosis = NanoSymbioticController(
+            context = applicationContext,
+            storageDir = File(applicationContext.filesDir, "inference")
+        )
+        symbiosis.start(scope)
+
         val supportedAbis = android.os.Build.SUPPORTED_ABIS.toList()
         val nativeLibraryDir = File(applicationInfo.nativeLibraryDir)
         val cpuInfo = runCatching { File("/proc/cpuinfo").readText() }.getOrDefault("")
@@ -236,11 +242,6 @@ class InferenceService : Service() {
                 workerExecutable = workerExecutable
             ).also { it.attachNanoSymbiosis(symbiosis) }
         }
-        symbiosis = NanoSymbioticController(
-            context = applicationContext,
-            storageDir = File(applicationContext.filesDir, "inference")
-        )
-        symbiosis.start(scope)
     }
 
     override fun onBind(intent: Intent?): IBinder = messenger.binder
