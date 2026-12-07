@@ -82,6 +82,7 @@ internal data class InstalledPackageMetadata(
     val packageName: String,
     val versionCode: Long,
     val versionName: String,
+    val applicationLabel: String = "",
     val systemApp: Boolean,
     val enabled: Boolean,
     val updatedSystemApp: Boolean = false,
@@ -124,6 +125,7 @@ internal fun buildInstalledPackageMetadataJson(
             .put("package_name", item.packageName)
             .put("version_code", item.versionCode)
             .put("version_name", item.versionName.take(128))
+            .put("application_label", item.applicationLabel.replace(Regex("\\s+"), " ").take(160))
             .put("classification", classification)
             .put("system_app", item.systemApp)
             .put("updated_system_app", item.updatedSystemApp)
@@ -573,6 +575,8 @@ class FridayShellService : IFridayShellService.Stub() {
                     packageName = packageName,
                     versionCode = PackageInfoCompat.getLongVersionCode(info),
                     versionName = info.versionName.orEmpty(),
+                    applicationLabel = runCatching { appInfo.loadLabel(packageManager).toString() }
+                        .getOrDefault(packageName),
                     systemApp = systemApp,
                     enabled = appInfo.enabled,
                     updatedSystemApp = updatedSystemApp,
