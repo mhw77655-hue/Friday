@@ -61,6 +61,7 @@ fun DeviceIntelligencePanel() {
     var auditingPackage by remember { mutableStateOf<String?>(null) }
     var auditResult by remember { mutableStateOf("") }
     var historyCount by remember { mutableStateOf(0) }
+    var inventoryTruncated by remember { mutableStateOf(false) }
 
     LaunchedEffect(preferences) {
         val cached = preferences.getString(KEY_LATEST_INVENTORY, null)
@@ -68,6 +69,7 @@ fun DeviceIntelligencePanel() {
             runCatching {
                 val root = JSONObject(cached)
                 rows = parseRows(root.optJSONArray("metadata") ?: JSONArray())
+                inventoryTruncated = root.optBoolean("truncated")
                 status = "Restored local inventory from " +
                     java.text.DateFormat.getDateTimeInstance().format(java.util.Date(root.optLong("captured_at")))
                 historyCount = runCatching {
@@ -98,6 +100,7 @@ fun DeviceIntelligencePanel() {
                         ?: error("PackageManager returned no metadata array.")
                     val parsed = parseRows(metadata)
                     check(parsed.isNotEmpty()) { "The verified inventory contained no package records." }
+                    val truncated = response.optBoolean("truncated")
                     val capturedAt = System.currentTimeMillis()
                     val latest = JSONObject()
                         .put("schema", 1)
@@ -105,6 +108,7 @@ fun DeviceIntelligencePanel() {
                         .put("count", parsed.size)
                         .put("system_count", parsed.count { it.isSystem })
                         .put("user_count", parsed.count { !it.isSystem })
+                        .put("truncated", truncated)
                         .put("metadata", metadata)
                     val oldHistory = runCatching {
                         JSONArray(preferences.getString(KEY_INVENTORY_HISTORY, "[]"))
@@ -124,15 +128,18 @@ fun DeviceIntelligencePanel() {
                         .putString(KEY_LATEST_INVENTORY, latest.toString())
                         .putString(KEY_INVENTORY_HISTORY, nextHistory.toString())
                         .apply()
-                    Triple(parsed, capturedAt, nextHistory.length())
+                    arrayOf(parsed, capturedAt, nextHistory.length(), if (truncated) 1 else 0)
                 }
             }
             result.onSuccess { value ->
-                rows = value.first
-                historyCount = value.third
-                status = "Verified " + value.first.size + " packages at " +
-                    java.text.DateFormat.getDateTimeInstance().format(java.util.Date(value.second)) +
-                    ". Inventory history: " + value.third + " snapshots."
+                @Suppress("UNCHECKED_CAST")
+                rows = value[0] as List<DevicePackageRow>
+                historyCount = value[2] as Int
+                inventoryTruncated = value[3] as Int == 1
+                status = "Verified " + rows.size + " packages at " +
+                    java.text.DateFormat.getDateTimeInstance().format(java.util.Date(value[1] as Long)) +
+                    if (inventoryTruncated) ". Inventory is truncated by the 1,000-package safety cap." else
+                    ". Inventory history: " + historyCount + " snapshots."
             }.onFailure { failure ->
                 status = "Inventory scan failed: " + (failure.message ?: failure.javaClass.simpleName)
             }
@@ -185,7 +192,8 @@ fun DeviceIntelligencePanel() {
                 Text(rows.size.toString() + " packages · " +
                     rows.count { it.isSystem } + " system · " +
                     rows.count { !it.isSystem } + " user-installed · " +
-                    historyCount + " saved snapshots")
+                    historyCount + " saved snapshots" +
+                    if (inventoryTruncated) " · TRUNCATED" else "")
                 if (auditResult.isNotBlank()) Text(auditResult)
                 LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
                     items(rows, key = { it.packageName }) { app ->
