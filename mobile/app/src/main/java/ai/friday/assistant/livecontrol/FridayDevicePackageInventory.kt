@@ -25,7 +25,15 @@ internal object FridayDevicePackageInventory {
     private val PACKAGE_NAME = Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")
 
     suspend fun scan(context: Context): JSONObject = withContext(Dispatchers.IO) {
-        require(ScreenBridge.isVerifiedBound) { "shizuku_not_verified" }
+        // A background Live Control command may arrive immediately after the
+        // Android process is recreated, before Application startup has finished
+        // rebinding the Shizuku UserService. Re-establish and verify the Binder
+        // here rather than treating a transient not-yet-bound state as permanent.
+        val bindingStatus = ScreenBridge.ensureVerifiedBinding(context)
+        require(
+            ScreenBridge.isVerifiedBound &&
+                bindingStatus.startsWith("bound · verified Shizuku uid=")
+        ) { "shizuku_not_verified" }
         val raw = ScreenBridge.queryInstalledPackageMetadata(includeSystemApps = true)
             ?: throw IllegalStateException("package_manager_inventory_unavailable")
         val response = JSONObject(raw)
