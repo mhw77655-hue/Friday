@@ -42,6 +42,12 @@ internal object Aarch64AsmWorkerSelector {
         supportedAbis: List<String>,
         cpuInfo: String
     ): File {
+        if (supportedAbis.firstOrNull() != "arm64-v8a") {
+            throw IllegalStateException(
+                "Friday's bundled assembly inference worker requires the arm64-v8a ABI; " +
+                    "this process uses ${supportedAbis.firstOrNull() ?: "unknown"}."
+            )
+        }
         val portable = File(nativeLibraryDir, PORTABLE_WORKER)
         val optimized = File(nativeLibraryDir, OPTIMIZED_WORKER)
 
