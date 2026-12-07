@@ -173,3 +173,79 @@ export function analyzePackageInventory(scan, pages) {
     packages
   };
 }
+
+
+function finiteOrNull(value) {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function booleanOrNull(value) {
+  return typeof value === "boolean" ? value : null;
+}
+
+function stringOrNull(value, maxLength = 120) {
+  return typeof value === "string" && value.length <= maxLength ? value : null;
+}
+
+/** Project only privacy-safe, bounded resource evidence from existing status commands. */
+export function projectDeviceResourceEvidence(modelStatus, diagnosticsStatus, runtimeStatus) {
+  const admission = modelStatus?.resource_admission && typeof modelStatus.resource_admission === "object"
+    ? modelStatus.resource_admission : {};
+  const tiers = modelStatus?.in_app_tiers && typeof modelStatus.in_app_tiers === "object"
+    ? modelStatus.in_app_tiers : {};
+  const active = runtimeStatus?.active_connection && typeof runtimeStatus.active_connection === "object"
+    ? runtimeStatus.active_connection : {};
+  const capabilities = Array.isArray(active.capabilities)
+    ? active.capabilities.filter(value => typeof value === "string").slice(0, 32)
+    : [];
+  const stalePids = diagnosticsStatus?.shizuku_helper_stale_candidate_pids;
+  return {
+    model_runtime: {
+      active_provider: stringOrNull(modelStatus?.active_provider, 48),
+      resident_loaded: booleanOrNull(tiers.resident_loaded),
+      reasoning_loaded: booleanOrNull(tiers.reasoning_loaded),
+      voice_loaded: booleanOrNull(tiers.voice_loaded),
+      vision_loaded: booleanOrNull(tiers.vision_loaded)
+    },
+    resource_admission: {
+      available_memory_mb: finiteOrNull(admission.available_memory_mb),
+      total_memory_mb: finiteOrNull(admission.total_memory_mb),
+      memory_threshold_mb: finiteOrNull(admission.memory_threshold_mb),
+      cpu_load_percent: finiteOrNull(admission.cpu_load_percent),
+      thermal_level: finiteOrNull(admission.thermal_level),
+      battery_percent: finiteOrNull(admission.battery_percent),
+      is_charging: booleanOrNull(admission.is_charging),
+      recent_oom_kills_15m: finiteOrNull(admission.recent_oom_kills_15m),
+      shizuku_memory_pressure_level: finiteOrNull(admission.shizuku_memory_pressure_level),
+      psi_available: booleanOrNull(admission.psi_available),
+      psi_some_avg10: finiteOrNull(admission.psi_some_avg10),
+      psi_full_avg10: finiteOrNull(admission.psi_full_avg10)
+    },
+    shizuku: {
+      telemetry_available: booleanOrNull(diagnosticsStatus?.shizuku_telemetry_available),
+      telemetry_age_ms: finiteOrNull(diagnosticsStatus?.shizuku_telemetry_age_ms),
+      available_memory_mb: finiteOrNull(diagnosticsStatus?.shizuku_available_memory_mb),
+      pressure_level: finiteOrNull(diagnosticsStatus?.shizuku_pressure_level),
+      psi_some_avg10: finiteOrNull(diagnosticsStatus?.shizuku_psi_some_avg10),
+      psi_full_avg10: finiteOrNull(diagnosticsStatus?.shizuku_psi_full_avg10),
+      recent_oom_kills: finiteOrNull(diagnosticsStatus?.shizuku_recent_oom_kills),
+      helper_scan: stringOrNull(diagnosticsStatus?.shizuku_helper_scan, 48),
+      helper_process_count: finiteOrNull(diagnosticsStatus?.shizuku_helper_process_count),
+      stale_candidate_count: finiteOrNull(diagnosticsStatus?.shizuku_helper_stale_candidate_count),
+      stale_candidate_rss_mb: finiteOrNull(diagnosticsStatus?.shizuku_helper_stale_candidate_rss_mb),
+      stale_candidate_pids: typeof stalePids === "string" && /^[0-9, ]{1,1000}$/.test(stalePids)
+        ? stalePids : null
+    },
+    runtime: {
+      connected: booleanOrNull(active.connected),
+      connection_type: stringOrNull(active.connection_type, 48),
+      health: stringOrNull(active.health, 48),
+      capabilities
+    },
+    resource_attribution: {
+      scope: "device_level_only",
+      per_package_cpu_ram_verified: false,
+      note: "These readings describe device-level pressure and Shizuku helper candidates, not per-application CPU or RAM usage."
+    }
+  };
+}
