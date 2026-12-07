@@ -46,12 +46,29 @@ data class WorkloadEvidence(
         get() = if (samples == 0) 1.0 else successes.toDouble() / samples
 }
 
+data class ModelWorkingSetEstimate(
+    val modelFileBytes: Long,
+    val directWeightBytes: Long,
+    val convertedWeightBytes: Long,
+    val auxiliaryBytes: Long,
+    val complete: Boolean
+) {
+    init {
+        require(modelFileBytes > 0L)
+        require(directWeightBytes >= 0L && convertedWeightBytes >= 0L && auxiliaryBytes >= 0L)
+    }
+}
+
 data class ModelAdmission(
     val allowed: Boolean,
     val contextTokens: Int,
     val requiredMemoryMb: Long,
     val reason: String,
-    val plan: SymbioticPlan
+    val plan: SymbioticPlan,
+    val estimatedResidentWeightMb: Long = 0L,
+    val directWeightMb: Long = 0L,
+    val convertedWeightMb: Long = 0L,
+    val auxiliaryMemoryMb: Long = 0L
 )
 
 /**
@@ -111,6 +128,72 @@ class NanoSymbioticPolicy {
         requestedContextTokens: Int,
         additionalReserveMb: Long = 0L
     ): ModelAdmission {
+        val legacyWeightWorkingSetMb =
+            ceil(modelBytes.coerceAtLeast(0L).toDouble() / (1024.0 * 1024.0) * 1.08).toLong()
+        return admitModelInternal(
+            host = host,
+            modelBytes = modelBytes,
+            requestedContextTokens = requestedContextTokens,
+            additionalReserveMb = additionalReserveMb,
+            residentWeightMb = legacyWeightWorkingSetMb,
+            directWeightMb = 0L,
+            convertedWeightMb = 0L,
+            auxiliaryMemoryMb = 0L,
+            estimateDescription = "conservative full-file"
+        )
+    }
+
+    /**
+     * Admission for the pinned loader, which copies direct-format matrices
+     * into its resident model arena and converts unsupported formats to Q8_0.
+     */
+    fun admitModel(
+        host: HostResourceState,
+        workingSet: ModelWorkingSetEstimate,
+        requestedContextTokens: Int,
+        additionalReserveMb: Long = 0L
+    ): ModelAdmission {
+        if (!workingSet.complete) {
+            return ModelAdmission(
+                allowed = false,
+                contextTokens = 0,
+                requiredMemoryMb = Long.MAX_VALUE,
+                reason = "GGUF resident-memory profile is incomplete; refusing model load rather than guessing the conversion allocation size.",
+                plan = plan(host)
+            )
+        }
+        val residentBytes = Math.addExact(
+            Math.addExact(workingSet.directWeightBytes, workingSet.convertedWeightBytes),
+            workingSet.auxiliaryBytes
+        )
+        val residentWeightMb = ceil(residentBytes.toDouble() / (1024.0 * 1024.0)).toLong()
+        val directWeightMb = ceil(workingSet.directWeightBytes.toDouble() / (1024.0 * 1024.0)).toLong()
+        val convertedWeightMb = ceil(workingSet.convertedWeightBytes.toDouble() / (1024.0 * 1024.0)).toLong()
+        val auxiliaryMemoryMb = ceil(workingSet.auxiliaryBytes.toDouble() / (1024.0 * 1024.0)).toLong()
+        return admitModelInternal(
+            host = host,
+            modelBytes = workingSet.modelFileBytes,
+            requestedContextTokens = requestedContextTokens,
+            additionalReserveMb = additionalReserveMb,
+            residentWeightMb = residentWeightMb,
+            directWeightMb = directWeightMb,
+            convertedWeightMb = convertedWeightMb,
+            auxiliaryMemoryMb = auxiliaryMemoryMb,
+            estimateDescription = "GGUF resident"
+        )
+    }
+
+    private fun admitModelInternal(
+        host: HostResourceState,
+        modelBytes: Long,
+        requestedContextTokens: Int,
+        additionalReserveMb: Long,
+        residentWeightMb: Long,
+        directWeightMb: Long,
+        convertedWeightMb: Long,
+        auxiliaryMemoryMb: Long,
+        estimateDescription: String
+    ): ModelAdmission {
         val currentPlan = plan(host)
         val blockedReason = when {
             modelBytes <= 0L -> "Model file size is invalid."
@@ -124,14 +207,11 @@ class NanoSymbioticPolicy {
         val baseContext = min(requestedContextTokens.coerceAtLeast(512), currentPlan.contextTokenBudget)
         val contexts = listOf(baseContext, min(baseContext, 2048), min(baseContext, 1024), min(baseContext, 768), 512)
             .distinct().filter { it > 0 }.sortedDescending()
-        val weightWorkingSetMb = ceil(modelBytes.toDouble() / (1024.0 * 1024.0) * 1.08).toLong()
         // The controller supplies its learned host reserve here. Do not subtract
         // that reserve from available RAM AND add it again to the model budget.
-        // Keep a bounded OS margin, while allowing Nano to reduce context/threads
-        // before refusing a dense model that can fit on a constrained phone.
         val reserveMb = max(512L, max(currentPlan.memoryReserveMb, additionalReserveMb.coerceAtLeast(0L)))
         fun required(context: Int): Long =
-            weightWorkingSetMb + ceil(context * 0.06).toLong() + 192L + reserveMb
+            residentWeightMb + ceil(context * 0.06).toLong() + 192L + reserveMb
 
         val selectedContext = if (blockedReason == null) {
             contexts.firstOrNull { host.availableMemoryMb >= required(it) }
@@ -142,18 +222,27 @@ class NanoSymbioticPolicy {
         val reason = when {
             blockedReason != null -> blockedReason
             selectedContext != null && host.cpuLoadPercent >= 92.0 ->
-                "Admitted in ECO despite high device CPU load; Friday will serialize expensive work and use a reduced context of $selectedContext tokens."
+                "Admitted in ECO at $selectedContext tokens despite high device CPU load."
             selectedContext != null && selectedContext < requestedContextTokens ->
                 "Admitted with a reduced context of $selectedContext tokens to protect phone headroom."
             allowed -> "Admitted within NAE's current ${currentPlan.mode} resource envelope."
             else -> "The model working set plus Android reserve exceeds available RAM."
         }
+        val detailedReason = if (allowed && estimateDescription == "GGUF resident") {
+            "$reason GGUF resident memory $residentWeightMb MB (direct $directWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); needs $requiredMb MB incl. $reserveMb MB reserve, host has ${host.availableMemoryMb} MB. Matrix paging is not implemented."
+        } else if (!allowed && estimateDescription == "GGUF resident") {
+            "$reason GGUF resident $residentWeightMb MB (direct $directWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); needs $requiredMb MB incl. $reserveMb MB reserve, host has ${host.availableMemoryMb} MB. The loader keeps matrices resident."
+        } else reason
         return ModelAdmission(
             allowed = allowed,
             contextTokens = selectedContext ?: 0,
             requiredMemoryMb = requiredMb,
-            reason = reason,
-            plan = currentPlan
+            reason = detailedReason,
+            plan = currentPlan,
+            estimatedResidentWeightMb = residentWeightMb,
+            directWeightMb = directWeightMb,
+            convertedWeightMb = convertedWeightMb,
+            auxiliaryMemoryMb = auxiliaryMemoryMb
         )
     }
 
