@@ -1,6 +1,7 @@
 package ai.friday.assistant.ui.screens
 
 import ai.friday.assistant.ScreenBridge
+import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -85,7 +86,7 @@ fun DeviceIntelligencePanel() {
         if (!cached.isNullOrBlank()) {
             runCatching {
                 val root = JSONObject(cached)
-                rows = parseRows(root.optJSONArray("metadata") ?: JSONArray())
+                rows = withContext(Dispatchers.IO) { parseRows(root.optJSONArray("metadata") ?: JSONArray(), context) }
                 inventoryTruncated = root.optBoolean("truncated")
                 status = "Restored local inventory from " +
                     java.text.DateFormat.getDateTimeInstance().format(java.util.Date(root.optLong("captured_at")))
@@ -115,7 +116,7 @@ fun DeviceIntelligencePanel() {
                     }
                     val metadata = response.optJSONArray("metadata")
                         ?: error("PackageManager returned no metadata array.")
-                    val parsed = parseRows(metadata)
+                    val parsed = parseRows(metadata, context)
                     check(parsed.isNotEmpty()) { "The verified inventory contained no package records." }
                     val truncated = response.optBoolean("truncated")
                     val capturedAt = System.currentTimeMillis()
@@ -248,14 +249,18 @@ fun DeviceIntelligencePanel() {
     }
 }
 
-private fun parseRows(metadata: JSONArray): List<DevicePackageRow> =
+@Suppress("DEPRECATION")
+private fun parseRows(metadata: JSONArray, context: Context): List<DevicePackageRow> =
     (0 until metadata.length()).mapNotNull { index ->
         val item = metadata.optJSONObject(index) ?: return@mapNotNull null
         val packageName = item.optString("package_name")
         if (!PACKAGE_NAME.matches(packageName)) return@mapNotNull null
         DevicePackageRow(
             packageName = packageName,
-            applicationLabel = item.optString("application_label"),
+            applicationLabel = runCatching {
+                val applicationInfo = context.packageManager.getApplicationInfo(packageName, 0)
+                context.packageManager.getApplicationLabel(applicationInfo).toString()
+            }.getOrDefault(packageName),
             versionName = item.optString("version_name"),
             versionCode = item.optLong("version_code"),
             isSystem = item.optBoolean("system_app"),
