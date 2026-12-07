@@ -100,5 +100,15 @@ for model in synth-q3-q4km.gguf synth-q7-pieces.gguf; do
     --tokens 17 --tokens 42,7 --tokens 900,33,5
 done
 
+# Also force the interleaved Q4 kernel once; this catches regressions hidden by
+# the default scalar Q4 path while keeping the reference and token set fixed.
+"$PYTHON" "$WORK/scripts/gguf_ref.py" \
+  --gguf "$GGUF_FIXTURES/synth-q3-q4km.gguf" \
+  --bin "$FAST_DEST" \
+  --run "qemu-aarch64 -cpu max" \
+  --threads 2 --act-quant --tol 0.05 --tight 1e-5 --min-tight 1 \
+  --tokens 17 --tokens 42,7 --tokens 900,33,5 \
+  -- --kernel il16sdot --q4-kernel q4il
+
 echo "Built and exercised portable + optimized workers from jpr5/llm.asm@$PIN"
 sha256sum "$PORTABLE_DEST" "$FAST_DEST"
