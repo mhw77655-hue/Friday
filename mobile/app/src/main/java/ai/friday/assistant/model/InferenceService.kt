@@ -239,7 +239,9 @@ class InferenceService : Service() {
         if (workerExecutable != null) {
             backend = ai.friday.assistant.model.asm.NanoAwareAarch64AsmBackend(
                 context = applicationContext,
-                workerExecutable = workerExecutable
+                workerExecutable = workerExecutable,
+                workerSupportsQ4K = workerExecutable.name ==
+                    ai.friday.assistant.model.asm.Aarch64AsmWorkerSelector.OPTIMIZED_WORKER
             ).also { it.attachNanoSymbiosis(symbiosis) }
         }
     }
