@@ -35,7 +35,8 @@ import kotlinx.coroutines.flow.flow
  */
 class NanoAwareAarch64AsmBackend(
     context: Context,
-    workerExecutable: File
+    workerExecutable: File,
+    private val workerSupportsQ4K: Boolean = true
 ) : StreamingModelBackend {
     private data class ActiveModel(
         val innerHandle: ModelHandle,
@@ -112,7 +113,7 @@ class NanoAwareAarch64AsmBackend(
                         null
                     }
                     if (inspection != null) {
-                        val incompatibility = Aarch64GgufRuntimeCapabilities.rejectionReason(inspection)
+                        val incompatibility = Aarch64GgufRuntimeCapabilities.rejectionReason(inspection, workerSupportsQ4K)
                         if (incompatibility != null) {
                             lastReason = incompatibility
                         } else {
