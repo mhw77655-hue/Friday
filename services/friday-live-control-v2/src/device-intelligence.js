@@ -196,7 +196,7 @@ export function analyzePackageInventory(scan, pages) {
     missing_evidence: [
       "per-package CPU and memory attribution",
       "foreground and background usage history",
-      "PackageManager dependency and shared-UID relationships",
+      "PackageManager dependency relationships and service-binding edges",
       "AppOps and special-permission audit for each package",
       "owner-confirmed keep/remove preferences"
     ],
