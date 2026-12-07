@@ -48,6 +48,46 @@ class FridayEngineeringCommandAuthorizationTest {
     }
 
     @Test
+    fun acceptsV3OnlyForItsDeclaredLocalInferenceVariants() {
+        val v3 = "391a33664e45e65ba6112412c8df60a2ccd513ce72c51b03ab0d87b2aee9322d"
+        assertTrue(
+            FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
+                v3,
+                "models.load_model",
+                org.json.JSONObject().put("provider_type", "LOCAL_GGUF")
+            )
+        )
+        assertTrue(
+            FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
+                v3,
+                "models.refresh_health",
+                org.json.JSONObject().put("self_test", true)
+            )
+        )
+        assertFalse(
+            FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
+                v3,
+                "runtime.refresh_inventory",
+                org.json.JSONObject()
+            )
+        )
+        assertFalse(
+            FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
+                v3,
+                "models.load_model",
+                org.json.JSONObject().put("provider_type", "HEURISTIC")
+            )
+        )
+        assertFalse(
+            FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
+                v3,
+                "models.refresh_health",
+                org.json.JSONObject()
+            )
+        )
+    }
+
+    @Test
     fun acceptsLegacyAndCurrentManifestDuringSafeRollout() {
         assertTrue(
             FridayEngineeringCommandBridge.isCurrentManifestHash(

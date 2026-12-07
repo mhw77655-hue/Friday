@@ -326,10 +326,13 @@ internal object FridayEngineeringCommandBridge {
         val idempotencyKey = request.optString("idempotency_key")
         val manifestHash = request.optString("manifest_hash")
         val args = request.optJSONObject("arguments") ?: JSONObject()
+        val operation = request.optString("operation")
         require(idempotencyKey.matches(Regex("^[A-Za-z0-9._:-]{8,128}$"))) {
             "command_idempotency_invalid"
         }
-        require(isCurrentManifestHash(manifestHash)) { "command_capability_manifest_stale" }
+        require(isManifestHashAllowedForCommand(manifestHash, operation, args)) {
+            "command_capability_manifest_stale"
+        }
         // Match Go encoding/json's deterministic object-key ordering and compact
         // representation explicitly. JSONObject.toString() does not promise a
         // cross-runtime canonical key order, which can otherwise make a valid
@@ -339,7 +342,6 @@ internal object FridayEngineeringCommandBridge {
         )
         require(sha256Hex(identityPayload.toByteArray(Charsets.UTF_8)) ==
             request.optString("identity_sha256")) { "command_identity_digest_invalid" }
-        val operation = request.optString("operation")
         if (requiresStandingEngineeringAuthorization(operation)) {
             require(FridayLiveControlStore(context).isEngineeringControlEnabled()) {
                 "owner_engineering_authorization_disabled"
@@ -1339,6 +1341,7 @@ internal object FridayEngineeringCommandBridge {
     private const val RESPONSE_SCHEMA = "friday-engineering-command-result-v1"
     private const val CAPABILITY_MANIFEST_HASH = "8bb997a28b818558eba5a9dda2c47c04452a731a29092443914b28048ad27725"
     private const val LEGACY_CAPABILITY_MANIFEST_HASH = "c3932dd281c52cf1fd39d18dfb5f54fc486adada830c56f3a4d8ecbb310504f5"
+    private const val ENGINEERING_MANIFEST_V3_HASH = "391a33664e45e65ba6112412c8df60a2ccd513ce72c51b03ab0d87b2aee9322d"
     private const val MAX_COMMANDS_PER_CYCLE = 8
     private const val MAX_REQUEST_BYTES = 12 * 1024L
     private const val MAX_RESPONSE_BYTES = 64 * 1024
@@ -1362,6 +1365,25 @@ internal object FridayEngineeringCommandBridge {
                 value.toByteArray(Charsets.US_ASCII),
                 LEGACY_CAPABILITY_MANIFEST_HASH.toByteArray(Charsets.US_ASCII)
             ))
+
+    /**
+     * Manifest v3 is deliberately scoped to the two command variants introduced
+     * by that contract. Older commands continue to use the v2/legacy hashes.
+     */
+    internal fun isManifestHashAllowedForCommand(
+        value: String,
+        operation: String,
+        args: JSONObject
+    ): Boolean {
+        if (value == ENGINEERING_MANIFEST_V3_HASH) {
+            return when (operation) {
+                "models.load_model" -> args.optString("provider_type") == "LOCAL_GGUF"
+                "models.refresh_health" -> args.optBoolean("self_test", false)
+                else -> false
+            }
+        }
+        return isCurrentManifestHash(value)
+    }
 
     private val EXPECTED_REQUEST_KEYS = setOf(
         "schema", "command_id", "operation", "arguments", "manifest_hash", "source_revision",
