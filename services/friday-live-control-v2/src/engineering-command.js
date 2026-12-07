@@ -115,6 +115,23 @@ export function buildEngineeringCommand(operation, argumentsValue, idempotencyKe
        !Number.isSafeInteger(args.limit) || args.limit < 1 || args.limit > 30)) {
     throw new Error("engineering_command_arguments_invalid");
   }
+  if (operation === "runtime.refresh_inventory") {
+    const action = args.device_packages_action;
+    if (action === undefined) {
+      if (argumentKeys.length !== 0) throw new Error("engineering_command_arguments_invalid");
+    } else if (action === "scan") {
+      if (argumentKeys.length !== 1) throw new Error("engineering_command_arguments_invalid");
+    } else if (action === "page") {
+      if (argumentKeys.length !== 3 || argumentKeys[0] !== "device_packages_action" ||
+          argumentKeys[1] !== "limit" || argumentKeys[2] !== "offset" ||
+          !Number.isSafeInteger(args.offset) || args.offset < 0 ||
+          !Number.isSafeInteger(args.limit) || args.limit < 1 || args.limit > 30) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+    } else {
+      throw new Error("engineering_command_arguments_invalid");
+    }
+  }
   if (Buffer.byteLength(canonicalEngineeringJson(args), "utf8") > 8 * 1024) {
     throw new Error("engineering_command_arguments_too_large");
   }
