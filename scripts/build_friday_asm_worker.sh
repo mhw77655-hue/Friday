@@ -4,7 +4,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PIN="2c81c44dcd4ad2577bd79664e56a875bb5fe3c27"
 WORK="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/friday-llm-asm-${PIN}"
-DEST="$ROOT/mobile/app/src/main/jniLibs/arm64-v8a/libfriday_asm_worker.so"
+DEST_DIR="$ROOT/mobile/app/src/main/jniLibs/arm64-v8a"
+PORTABLE_DEST="$DEST_DIR/libfriday_asm_worker.so"
+FAST_DEST="$DEST_DIR/libfriday_asm_worker_fast.so"
 
 for tool in git make aarch64-linux-gnu-as aarch64-linux-gnu-ld readelf file qemu-aarch64; do
   command -v "$tool" >/dev/null || {
@@ -24,41 +26,61 @@ ACTUAL="$(git -C "$WORK" rev-parse HEAD)"
   exit 2
 }
 
-# The selected downstream AArch64 port is pure A64 Linux assembly. Build the
-# ARMv8.0 portable fast engine so the APK does not require dotprod/LSE CPU
-# features. Q8 variant 15 is the portable kernel; its fast build supports Q4_K.
-make -C "$WORK" inference-a64 A64_PREFIX=aarch64-linux-gnu- A64_PORTABLE=1 A64_EXACT=0 Q8_VARIANT=15
-BIN="$WORK/build/a64/asm-llm"
-[[ -s "$BIN" ]] || { echo "AArch64 worker build produced no binary." >&2; exit 1; }
-file "$BIN" | grep -q "ARM aarch64" || {
-  file "$BIN" >&2
-  echo "Worker is not an AArch64 ELF." >&2
-  exit 1
-}
-readelf -h "$BIN" | grep -q "Machine:.*AArch64" || {
-  echo "Worker ELF machine check failed." >&2
-  exit 1
+# Keep a portable ARMv8.0 worker for Cortex-A53/A72-class devices. Its fixed
+# Q8 kernel still supports Q4_K model matrices and requires neither dotprod
+# nor LSE atomics.
+make -C "$WORK" BUILD=build-portable inference-a64 \
+  A64_PREFIX=aarch64-linux-gnu- A64_PORTABLE=1 A64_EXACT=0 Q8_VARIANT=15
+PORTABLE_BIN="$WORK/build-portable/a64/asm-llm"
+
+# Also build the ARMv8.2 fast worker. Its runtime selector chooses among the
+# dotprod/i8mm kernels using the actual CPU feature set; the Android selector
+# below only launches it when dotprod + LSE are common to all online CPUs.
+make -C "$WORK" BUILD=build-fast inference-a64 \
+  A64_PREFIX=aarch64-linux-gnu- A64_PORTABLE=0 A64_EXACT=0 Q8_VARIANT=rt
+FAST_BIN="$WORK/build-fast/a64/asm-llm"
+
+validate_worker() {
+  local binary="$1"
+  [[ -s "$binary" ]] || { echo "AArch64 worker build produced no binary: $binary" >&2; exit 1; }
+  file "$binary" | grep -q "ARM aarch64" || {
+    file "$binary" >&2
+    echo "Worker is not an AArch64 ELF: $binary" >&2
+    exit 1
+  }
+  readelf -h "$binary" | grep -q "Machine:.*AArch64" || {
+    echo "Worker ELF machine check failed: $binary" >&2
+    exit 1
+  }
 }
 
-mkdir -p "$(dirname "$DEST")"
-install -m 0755 "$BIN" "$DEST"
+validate_worker "$PORTABLE_BIN"
+validate_worker "$FAST_BIN"
+mkdir -p "$DEST_DIR"
+install -m 0755 "$PORTABLE_BIN" "$PORTABLE_DEST"
+install -m 0755 "$FAST_BIN" "$FAST_DEST"
 
-# Exercise the real static AArch64 executable under an ARMv8.0 CPU model.
-# --help intentionally exits 1 after printing the usage banner.
+# Exercise the portable binary on an ARMv8.0 CPU model and the optimized
+# binary on QEMU's feature-rich AArch64 model. --help intentionally exits 1.
 set +e
-qemu-aarch64 -cpu cortex-a72 "$DEST" --help > "$WORK/worker-help.txt" 2>&1
-HELP_STATUS=$?
+qemu-aarch64 -cpu cortex-a72 "$PORTABLE_DEST" --help > "$WORK/portable-help.txt" 2>&1
+PORTABLE_STATUS=$?
+qemu-aarch64 -cpu max "$FAST_DEST" --help > "$WORK/fast-help.txt" 2>&1
+FAST_STATUS=$?
 set -e
-[[ "$HELP_STATUS" -eq 1 ]] || {
-  cat "$WORK/worker-help.txt" >&2
-  echo "AArch64 worker QEMU smoke test returned $HELP_STATUS, expected 1." >&2
-  exit 1
-}
-grep -q "asm-llm" "$WORK/worker-help.txt" || {
-  cat "$WORK/worker-help.txt" >&2
-  echo "AArch64 worker did not print its usage banner." >&2
-  exit 1
-}
 
-echo "Built and smoke-tested $DEST from jpr5/llm.asm@$PIN"
-sha256sum "$DEST"
+[[ "$PORTABLE_STATUS" -eq 1 ]] || {
+  cat "$WORK/portable-help.txt" >&2
+  echo "Portable AArch64 worker smoke test returned $PORTABLE_STATUS, expected 1." >&2
+  exit 1
+}
+[[ "$FAST_STATUS" -eq 1 ]] || {
+  cat "$WORK/fast-help.txt" >&2
+  echo "Optimized AArch64 worker smoke test returned $FAST_STATUS, expected 1." >&2
+  exit 1
+}
+grep -q "asm-llm" "$WORK/portable-help.txt"
+grep -q "asm-llm" "$WORK/fast-help.txt"
+
+echo "Built portable + optimized workers from jpr5/llm.asm@$PIN"
+sha256sum "$PORTABLE_DEST" "$FAST_DEST"
