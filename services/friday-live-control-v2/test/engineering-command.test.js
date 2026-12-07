@@ -97,6 +97,28 @@ test("uses v3 manifest only for LOCAL_GGUF load and fixed health self-test varia
   ), /arguments_invalid/);
 });
 
+test("allows bounded background package inventory scan and pagination", () => {
+  const scan = buildEngineeringCommand(
+    "device.packages.scan", {}, "device-packages-scan-0001", revision, 1_800_000_000_000
+  );
+  const page = buildEngineeringCommand(
+    "device.packages.page", { offset: 30, limit: 30 }, "device-packages-page-0001", revision, 1_800_000_000_000
+  );
+  assert.equal(scan.manifest_hash, LEGACY_ENGINEERING_MANIFEST_HASH);
+  assert.equal(page.manifest_hash, LEGACY_ENGINEERING_MANIFEST_HASH);
+  assert.ok(!ENGINEERING_READ_ONLY_OPERATIONS.has("device.packages.scan"));
+  assert.ok(!ENGINEERING_READ_ONLY_OPERATIONS.has("device.packages.page"));
+  assert.throws(() => buildEngineeringCommand(
+    "device.packages.scan", { include_system: false }, "device-packages-scan-0002", revision
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "device.packages.page", { offset: -1, limit: 30 }, "device-packages-page-0002", revision
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "device.packages.page", { offset: 0, limit: 31 }, "device-packages-page-0003", revision
+  ), /arguments_invalid/);
+});
+
 test("canonicalizes nested objects and preserves array order", () => {
   assert.equal(
     canonicalEngineeringJson({ b: [2, 1], a: { z: 1, c: 2 } }),
