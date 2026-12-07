@@ -1,7 +1,6 @@
 package ai.friday.assistant.ui.screens
 
 import ai.friday.assistant.ScreenBridge
-import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,7 +37,6 @@ private data class DeviceScanResult(
 
 private data class DevicePackageRow(
     val packageName: String,
-    val applicationLabel: String,
     val versionName: String,
     val versionCode: Long,
     val isSystem: Boolean,
@@ -86,7 +84,7 @@ fun DeviceIntelligencePanel() {
         if (!cached.isNullOrBlank()) {
             runCatching {
                 val root = JSONObject(cached)
-                rows = withContext(Dispatchers.IO) { parseRows(root.optJSONArray("metadata") ?: JSONArray(), context) }
+                rows = withContext(Dispatchers.IO) { parseRows(root.optJSONArray("metadata") ?: JSONArray()) }
                 inventoryTruncated = root.optBoolean("truncated")
                 status = "Restored local inventory from " +
                     java.text.DateFormat.getDateTimeInstance().format(java.util.Date(root.optLong("captured_at")))
@@ -116,7 +114,7 @@ fun DeviceIntelligencePanel() {
                     }
                     val metadata = response.optJSONArray("metadata")
                         ?: error("PackageManager returned no metadata array.")
-                    val parsed = parseRows(metadata, context)
+                    val parsed = parseRows(metadata)
                     check(parsed.isNotEmpty()) { "The verified inventory contained no package records." }
                     val truncated = response.optBoolean("truncated")
                     val capturedAt = System.currentTimeMillis()
@@ -215,7 +213,6 @@ fun DeviceIntelligencePanel() {
                 LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
                     items(rows, key = { it.packageName }) { app ->
                         Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                            Text(app.applicationLabel.ifBlank { app.packageName })
                             Text(app.packageName)
                             Text(
                                 (if (app.isSystem) {
@@ -249,18 +246,13 @@ fun DeviceIntelligencePanel() {
     }
 }
 
-@Suppress("DEPRECATION")
-private fun parseRows(metadata: JSONArray, context: Context): List<DevicePackageRow> =
+private fun parseRows(metadata: JSONArray): List<DevicePackageRow> =
     (0 until metadata.length()).mapNotNull { index ->
         val item = metadata.optJSONObject(index) ?: return@mapNotNull null
         val packageName = item.optString("package_name")
         if (!PACKAGE_NAME.matches(packageName)) return@mapNotNull null
         DevicePackageRow(
             packageName = packageName,
-            applicationLabel = runCatching {
-                val applicationInfo = context.packageManager.getApplicationInfo(packageName, 0)
-                context.packageManager.getApplicationLabel(applicationInfo).toString()
-            }.getOrDefault(packageName),
             versionName = item.optString("version_name"),
             versionCode = item.optLong("version_code"),
             isSystem = item.optBoolean("system_app"),
