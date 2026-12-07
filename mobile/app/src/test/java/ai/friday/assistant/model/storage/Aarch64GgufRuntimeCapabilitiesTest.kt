@@ -65,6 +65,21 @@ class Aarch64GgufRuntimeCapabilitiesTest {
         )
     }
 
+
+    @Test
+    fun rejectsQ4KTokenEmbeddingsForBothSupportedArchitectures() {
+        listOf("qwen3", "qwen35").forEach { architecture ->
+            val reason = Aarch64GgufRuntimeCapabilities.rejectionReason(
+                inspection(architecture).copy(q4kEmbeddingUnsupported = true)
+            )
+            assertEquals(
+                "This GGUF uses a Q4_K token embedding, but the pinned AArch64 worker has no Q4_K embedding kernel. " +
+                    "The model is retained; no conversion or substitution was attempted.",
+                reason
+            )
+        }
+    }
+
     @Test
     fun rejectsQ4KWhenOnlyThePortableArmv8WorkerIsAvailable() {
         val reason = Aarch64GgufRuntimeCapabilities.rejectionReason(
