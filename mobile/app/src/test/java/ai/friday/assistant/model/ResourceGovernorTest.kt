@@ -133,10 +133,10 @@ class ResourceGovernorTest {
     }
 
     @Test
-    fun `high but noncritical CPU is left to Nano for ECO admission`() {
+    fun `full CPU load alone is left to Nano for ECO admission`() {
         val busy = FakeResourceSnapshot(
             availableMemoryMb = 1400,
-            cpuLoadPercent = 82.0,
+            cpuLoadPercent = 100.0,
             thermalLevel = 0,
             batteryPercent = 60,
             isCharging = false
