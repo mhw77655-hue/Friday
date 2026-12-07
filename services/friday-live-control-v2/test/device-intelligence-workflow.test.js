@@ -65,7 +65,8 @@ test("uses dedicated package scan and page operations and returns a complete rep
   assert.equal(report.summary.total, 4);
   assert.equal(report.summary.protected_platform, 2);
   assert.equal(report.resource_evidence.model_runtime.active_provider, "HEURISTIC");
-  assert.equal(report.resource_attribution.per_package_cpu_ram_verified, false);
+  assert.equal(report.safety.removal_candidates, 0);
+  assert.equal(report.resource_evidence.resource_attribution.per_package_cpu_ram_verified, false);
 });
 
 test("retrieves every bounded page for an inventory larger than one page", async () => {
