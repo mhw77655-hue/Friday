@@ -9,6 +9,7 @@ import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { ENGINEERING_MANIFEST_HASH, LEGACY_ENGINEERING_MANIFEST_HASH, ENGINEERING_OPERATIONS, ENGINEERING_READ_ONLY_OPERATIONS, ENGINEERING_ARGUMENT_CONTRACTS, buildEngineeringCommand, validateEngineeringCommandResult } from "./engineering-command.js";
 import { validateCapabilityManifestEnvelope } from "./capability-manifest.js";
+import { analyzePackageInventory } from "./device-intelligence.js";
 import {
   constantTimeEqual,
   isFresh,
@@ -311,6 +312,46 @@ function requestEngineeringCommandStatus(deviceId, commandId) {
   });
 }
 
+async function executeWorkflowEngineeringCommand(deviceId, operation, commandArguments) {
+  const connection = connectedDevices.get(deviceId);
+  if (!connection || connection.socket.readyState !== 1) {
+    throw new Error("Friday disconnected before the device-intelligence workflow could run.");
+  }
+  const sourceRevision = connection.capabilityManifestSourceRevision;
+  if (!sourceRevision) throw new Error("Friday has not supplied a source revision in this live session.");
+  const command = buildEngineeringCommand(
+    operation,
+    commandArguments,
+    "cloud-device-intelligence-" + randomUUID(),
+    sourceRevision
+  );
+  knownEngineeringCommands.set(command.command_id, command.identity_sha256);
+  while (knownEngineeringCommands.size > 256) {
+    knownEngineeringCommands.delete(knownEngineeringCommands.keys().next().value);
+  }
+
+  let result = await requestEngineeringCommand(deviceId, command);
+  if (result.status === "PENDING") {
+    const deadline = Date.now() + 60_000;
+    while (Date.now() < deadline) {
+      if (activeConnectedDeviceId() !== deviceId) {
+        throw new Error("Friday disconnected while the device-intelligence command was pending.");
+      }
+      await new Promise(resolve => setTimeout(resolve, 1_000));
+      const status = await requestEngineeringCommandStatus(deviceId, command.command_id);
+      if (status.found) {
+        result = status.result;
+        break;
+      }
+    }
+  }
+  if (result.status !== "completed") {
+    throw new Error("Friday device-intelligence command did not complete: " +
+      String(result.failure_code || result.status || "unknown"));
+  }
+  return result.result || {};
+}
+
 function engineeringAuthorization(operation) {
   if (READ_ONLY_ENGINEERING_OPERATIONS.has(operation)) return "LIVE_CONTROL_SESSION";
   if (operation === "ui.snapshot" || operation === "ui.act") return "ENGINEERING_CONTROL_AND_FRIDAY_PACKAGE_SCOPE";
@@ -388,6 +429,49 @@ function createMcpServer() {
         }))
       }) }]
     };
+  });
+
+  mcp.registerTool("friday_device_intelligence_scan", {
+    description: "Run a complete owner-authorized installed-package scan using the existing Android runtime.refresh_inventory compatibility command, retrieve all bounded pages, and classify system packages in the cloud. Requires Friday to be connected and the existing standing engineering-control grant. This is read-only: it never disables, uninstalls, or changes packages. Package metadata alone is not used to claim CPU/RAM usage or that an app is safe to remove.",
+    inputSchema: {},
+    _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email", "offline_access"] }] }
+  }, async () => {
+    const deviceId = activeConnectedDeviceId();
+    if (!deviceId) return {
+      isError: true,
+      content: [{ type: "text", text: "No enrolled Friday device is connected. No package scan was started." }]
+    };
+    try {
+      audit("device_intelligence_scan_submitted", deviceId);
+      const scanEnvelope = await executeWorkflowEngineeringCommand(
+        deviceId, "runtime.refresh_inventory", { device_packages_action: "scan" }
+      );
+      const scan = scanEnvelope.device_packages;
+      if (!scan || !Number.isSafeInteger(scan.count) || scan.count < 1 || scan.count > 1_000) {
+        throw new Error("Friday returned an invalid or empty package scan summary.");
+      }
+      const pages = [];
+      for (let offset = 0; offset < scan.count; offset += 30) {
+        const pageEnvelope = await executeWorkflowEngineeringCommand(
+          deviceId,
+          "runtime.refresh_inventory",
+          { device_packages_action: "page", offset, limit: 30 }
+        );
+        if (!pageEnvelope.device_packages) {
+          throw new Error("Friday omitted a requested package inventory page at offset " + offset + ".");
+        }
+        pages.push(pageEnvelope.device_packages);
+      }
+      const report = analyzePackageInventory(scan, pages);
+      audit("device_intelligence_scan_completed", deviceId);
+      return { content: [{ type: "text", text: JSON.stringify(report) }] };
+    } catch (error) {
+      audit("device_intelligence_scan_failed", deviceId);
+      return {
+        isError: true,
+        content: [{ type: "text", text: error instanceof Error ? error.message : "Device intelligence scan failed." }]
+      };
+    }
   });
 
   mcp.registerTool("friday_engineering_command", {
