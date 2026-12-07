@@ -157,6 +157,80 @@ class NanoSymbioticPolicyTest {
     }
 
     @Test
+    fun `resident GGUF admission accounts for direct matrices and Q8 conversion expansion`() {
+        val host = HostResourceState(
+            availableMemoryMb = 2342,
+            cpuLoadPercent = 100.0,
+            thermalLevel = 0,
+            batteryPercent = 80,
+            isCharging = true,
+            availableStorageMb = 8192
+        )
+        val workingSet = ModelWorkingSetEstimate(
+            modelFileBytes = 1_270_000_000L,
+            directWeightBytes = 900L * 1024L * 1024L,
+            convertedWeightBytes = 450L * 1024L * 1024L,
+            auxiliaryBytes = 100L * 1024L * 1024L,
+            complete = true
+        )
+        val admission = policy.admitModel(host, workingSet, 4096, additionalReserveMb = 768L)
+        assertFalse(admission.allowed)
+        assertEquals(SymbioticMode.ECO, admission.plan.mode)
+        assertEquals(1450L, admission.estimatedResidentWeightMb)
+        assertEquals(900L, admission.directWeightMb)
+        assertEquals(450L, admission.convertedWeightMb)
+        assertEquals(100L, admission.auxiliaryMemoryMb)
+        assertTrue(admission.reason.contains("Q8_0"))
+        assertTrue(admission.requiredMemoryMb > host.availableMemoryMb)
+    }
+
+    @Test
+    fun `resident GGUF admission succeeds when expanded weights and safety reserve fit`() {
+        val host = HostResourceState(
+            availableMemoryMb = 2600,
+            cpuLoadPercent = 100.0,
+            thermalLevel = 0,
+            batteryPercent = 80,
+            isCharging = true,
+            availableStorageMb = 8192
+        )
+        val workingSet = ModelWorkingSetEstimate(
+            modelFileBytes = 1_270_000_000L,
+            directWeightBytes = 900L * 1024L * 1024L,
+            convertedWeightBytes = 450L * 1024L * 1024L,
+            auxiliaryBytes = 100L * 1024L * 1024L,
+            complete = true
+        )
+        val admission = policy.admitModel(host, workingSet, 4096, additionalReserveMb = 768L)
+        assertTrue(admission.allowed)
+        assertEquals(1024, admission.contextTokens)
+        assertTrue(admission.reason.contains("Matrix paging is not implemented"))
+    }
+
+    @Test
+    fun `incomplete GGUF memory profile fails closed instead of guessing`() {
+        val host = HostResourceState(
+            availableMemoryMb = 1800,
+            cpuLoadPercent = 30.0,
+            thermalLevel = 0,
+            batteryPercent = 80,
+            isCharging = true,
+            availableStorageMb = 8192
+        )
+        val workingSet = ModelWorkingSetEstimate(
+            modelFileBytes = 1_270_000_000L,
+            directWeightBytes = 100L * 1024L * 1024L,
+            convertedWeightBytes = 100L * 1024L * 1024L,
+            auxiliaryBytes = 64L * 1024L * 1024L,
+            complete = false
+        )
+        val admission = policy.admitModel(host, workingSet, 1024)
+        assertFalse(admission.allowed)
+        assertEquals(Long.MAX_VALUE, admission.requiredMemoryMb)
+        assertTrue(admission.reason.contains("profile is incomplete"))
+    }
+
+    @Test
     fun `model admission refuses heavy foreground cpu and thermal pressure`() {
         val cpuHot = policy.admitModel(
             HostResourceState(availableMemoryMb = 6000, cpuLoadPercent = 100.0, thermalLevel = 0,
