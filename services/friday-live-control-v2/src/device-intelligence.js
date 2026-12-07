@@ -80,6 +80,11 @@ export function analyzePackageInventory(scan, pages) {
       scan.backend !== "ipackage_manager_binder" || scan.stored_locally !== true ||
       !Number.isSafeInteger(scan.count) || scan.count < 1 || scan.count > MAX_PACKAGES ||
       !Number.isSafeInteger(scan.pages) || scan.pages !== Math.ceil(scan.count / PAGE_SIZE) ||
+      !Number.isSafeInteger(scan.captured_at_epoch_ms) ||
+      ![0, 2000].includes(scan.uid) ||
+      typeof scan.truncated !== "boolean" ||
+      !Number.isSafeInteger(scan.system_count) || !Number.isSafeInteger(scan.user_count) ||
+      scan.system_count + scan.user_count !== scan.count ||
       !/^[0-9a-f]{64}$/.test(String(scan.inventory_sha256 || "")) ||
       !Array.isArray(pages) || pages.length !== scan.pages) {
     throw new Error("package_inventory_scan_contract_invalid");
@@ -92,7 +97,8 @@ export function analyzePackageInventory(scan, pages) {
         page.inventory_sha256 !== scan.inventory_sha256 ||
         page.total_count !== scan.count || page.offset !== expectedOffset ||
         !Array.isArray(page.packages) || page.returned_count !== page.packages.length ||
-        page.returned_count < 1 || page.returned_count > PAGE_SIZE) {
+        page.returned_count < 1 || page.returned_count > PAGE_SIZE ||
+        page.truncated !== scan.truncated) {
       throw new Error("package_inventory_page_contract_invalid");
     }
     const expectedNext = expectedOffset + page.returned_count;
@@ -119,6 +125,10 @@ export function analyzePackageInventory(scan, pages) {
     seen.add(row.package_name);
   }
 
+  const observedSystemCount = rows.filter(row => row.system_app).length;
+  if (observedSystemCount !== scan.system_count || rows.length - observedSystemCount !== scan.user_count) {
+    throw new Error("package_inventory_counts_mismatch");
+  }
   const packages = rows.map(classifyPackage).sort((a, b) => a.package_name.localeCompare(b.package_name));
   const summary = {
     total: packages.length,
