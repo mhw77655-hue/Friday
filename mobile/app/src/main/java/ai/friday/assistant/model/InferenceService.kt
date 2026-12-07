@@ -212,9 +212,16 @@ class InferenceService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        val nativeLibraryDir = File(applicationInfo.nativeLibraryDir)
+        val cpuInfo = runCatching { File("/proc/cpuinfo").readText() }.getOrDefault("")
+        val workerExecutable = ai.friday.assistant.model.asm.Aarch64AsmWorkerSelector.select(
+            nativeLibraryDir = nativeLibraryDir,
+            supportedAbis = android.os.Build.SUPPORTED_ABIS.toList(),
+            cpuInfo = cpuInfo
+        )
         backend = ai.friday.assistant.model.asm.NanoAwareAarch64AsmBackend(
             context = applicationContext,
-            workerExecutable = File(applicationInfo.nativeLibraryDir, "libfriday_asm_worker.so")
+            workerExecutable = workerExecutable
         )
         symbiosis = NanoSymbioticController(
             context = applicationContext,
