@@ -21,6 +21,7 @@ This is the sole production command-and-inspection server for the Friday Android
 - Loads a pinned catalog model by its allowlisted catalog ID or an imported model by its registered UUID through `models.load_model` with `provider_type=LOCAL_GGUF`; callers cannot supply arbitrary paths.
 - Runs a fixed, bounded local inference self-test through `models.refresh_health` with `self_test=true`; callers cannot inject arbitrary prompts through this diagnostic operation.
 - Retains OAuth owner validation, P-256 device proof, one-time pairing, revocation, audit events, bounded request timeouts, WebSocket ping/pong liveness detection, and privacy-minimised snapshots.
+- Provides owner-authorized `device.packages.scan` and bounded `device.packages.page` commands. Android obtains the complete installed-package metadata through the verified Shizuku PackageManager Binder, persists the snapshot locally, and serves pages over Live Control. This path does not use AccessibilityService, `rootInActiveWindow`, or require Friday to be the foreground app.
 
 ## Security boundary
 
