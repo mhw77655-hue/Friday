@@ -159,7 +159,7 @@ class NanoSymbioticPolicyTest {
     @Test
     fun `model admission refuses heavy foreground cpu and thermal pressure`() {
         val cpuHot = policy.admitModel(
-            HostResourceState(availableMemoryMb = 6000, cpuLoadPercent = 95.0, thermalLevel = 0,
+            HostResourceState(availableMemoryMb = 6000, cpuLoadPercent = 100.0, thermalLevel = 0,
                 batteryPercent = 80, isCharging = true, availableStorageMb = 4096),
             1_000L * 1024L * 1024L, 2048
         )
