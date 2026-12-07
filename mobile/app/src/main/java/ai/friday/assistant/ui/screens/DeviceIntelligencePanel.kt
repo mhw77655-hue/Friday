@@ -37,10 +37,20 @@ private data class DeviceScanResult(
 
 private data class DevicePackageRow(
     val packageName: String,
+    val applicationLabel: String,
     val versionName: String,
     val versionCode: Long,
     val isSystem: Boolean,
-    val enabled: Boolean
+    val updatedSystemApp: Boolean,
+    val enabled: Boolean,
+    val uid: Int,
+    val targetSdkVersion: Int,
+    val requestedPermissionCount: Int,
+    val grantedPermissionCount: Int,
+    val activityCount: Int,
+    val serviceCount: Int,
+    val receiverCount: Int,
+    val providerCount: Int
 )
 
 private const val DEVICE_INTELLIGENCE_PREFS = "friday_device_intelligence"
@@ -204,11 +214,22 @@ fun DeviceIntelligencePanel() {
                 LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
                     items(rows, key = { it.packageName }) { app ->
                         Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                            Text(app.applicationLabel.ifBlank { app.packageName })
                             Text(app.packageName)
                             Text(
-                                (if (app.isSystem) "SYSTEM / MANUFACTURER" else "USER INSTALLED") + " · " +
+                                (if (app.isSystem) {
+                                    if (app.updatedSystemApp) "UPDATED SYSTEM APP" else "SYSTEM / MANUFACTURER"
+                                } else "USER INSTALLED") + " · " +
                                     (if (app.enabled) "enabled" else "disabled") + " · " +
                                     "v" + app.versionName.ifBlank { app.versionCode.toString() }
+                            )
+                            Text("UID " + app.uid + " · target SDK " + app.targetSdkVersion)
+                            Text(
+                                "Permissions " + app.grantedPermissionCount + "/" +
+                                    app.requestedPermissionCount + " granted · components " +
+                                    app.activityCount + " activities, " + app.serviceCount +
+                                    " services, " + app.receiverCount + " receivers, " +
+                                    app.providerCount + " providers"
                             )
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                 Button(
@@ -234,10 +255,20 @@ private fun parseRows(metadata: JSONArray): List<DevicePackageRow> =
         if (!PACKAGE_NAME.matches(packageName)) return@mapNotNull null
         DevicePackageRow(
             packageName = packageName,
+            applicationLabel = item.optString("application_label"),
             versionName = item.optString("version_name"),
             versionCode = item.optLong("version_code"),
             isSystem = item.optBoolean("system_app"),
-            enabled = item.optBoolean("enabled")
+            updatedSystemApp = item.optBoolean("updated_system_app"),
+            enabled = item.optBoolean("enabled"),
+            uid = item.optInt("uid", -1),
+            targetSdkVersion = item.optInt("target_sdk", -1),
+            requestedPermissionCount = item.optInt("requested_permission_count"),
+            grantedPermissionCount = item.optInt("granted_permission_count"),
+            activityCount = item.optInt("activities_count"),
+            serviceCount = item.optInt("services_count"),
+            receiverCount = item.optInt("receivers_count"),
+            providerCount = item.optInt("providers_count")
         )
     }.distinctBy { it.packageName }.sortedWith(
         compareByDescending<DevicePackageRow> { it.isSystem }.thenBy { it.packageName }
