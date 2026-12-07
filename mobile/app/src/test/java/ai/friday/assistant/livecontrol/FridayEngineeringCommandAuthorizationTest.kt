@@ -29,6 +29,25 @@ class FridayEngineeringCommandAuthorizationTest {
     }
 
     @Test
+    fun packageInventoryAndCompatibilityRefreshRequireEngineeringGrant() {
+        assertTrue(
+            FridayEngineeringCommandBridge.requiresStandingEngineeringAuthorization(
+                "device.packages.scan"
+            )
+        )
+        assertTrue(
+            FridayEngineeringCommandBridge.requiresStandingEngineeringAuthorization(
+                "device.packages.page"
+            )
+        )
+        assertTrue(
+            FridayEngineeringCommandBridge.requiresStandingEngineeringAuthorization(
+                "runtime.refresh_inventory"
+            )
+        )
+    }
+
+    @Test
     fun acceptsLegacyAndCurrentManifestDuringSafeRollout() {
         assertTrue(
             FridayEngineeringCommandBridge.isCurrentManifestHash(
