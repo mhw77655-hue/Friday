@@ -536,7 +536,6 @@ class ModelManager(
             pressureLevel == 1 -> "System memory pressure is elevated."
             snapshot.recentOomKills > 0L -> "A recent low-memory process termination requires a recovery window."
             snapshot.availableMemoryMb < 512L -> "Available RAM is below the 512 MB wake reserve."
-            snapshot.cpuLoadPercent > 92.0 -> "CPU load exceeds the 92% reasoning-tier ceiling."
             snapshot.thermalLevel > 1 -> "Thermal pressure exceeds the reasoning-tier limit."
             snapshot.batteryPercent < 10 && !snapshot.isCharging -> "Battery is below 10% while the phone is not charging."
             else -> "Resource governor requires ${lowerTier?.name ?: "a lower tier"}; explicit model loads do not downgrade."
