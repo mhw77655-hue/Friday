@@ -432,7 +432,7 @@ function createMcpServer() {
   });
 
   mcp.registerTool("friday_device_intelligence_scan", {
-    description: "Run a complete owner-authorized installed-package scan using the existing Android runtime.refresh_inventory compatibility command, retrieve all bounded pages, and classify system packages in the cloud. Requires Friday to be connected and the existing standing engineering-control grant. This is read-only: it never disables, uninstalls, or changes packages. Package metadata alone is not used to claim CPU/RAM usage or that an app is safe to remove.",
+    description: "Run a complete owner-authorized installed-package scan using Android's dedicated device.packages.scan and device.packages.page operations, retrieve all bounded pages, and classify system packages in the cloud. Requires Friday to be connected and the existing standing engineering-control grant. This is read-only: it never disables, uninstalls, or changes packages. Package metadata alone is not used to claim CPU/RAM usage or that an app is safe to remove.",
     inputSchema: {},
     _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email", "offline_access"] }] }
   }, async () => {
