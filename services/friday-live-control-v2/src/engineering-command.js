@@ -7,7 +7,7 @@ export const ENGINEERING_OPERATIONS = new Set([
   "models.set_active_provider", "models.load_model", "models.unload_model", "models.refresh_health",
   "runtime.status", "diagnostics.status", "diagnostics.process_exits", "diagnostics.failures",
   "events.observe", "ui.snapshot", "ui.act", "system.graph", "runtime.refresh_inventory",
-  "objectives.status", "builder.status", "builder.kick"
+  "objectives.status", "builder.status", "builder.kick", "device.packages.scan", "device.packages.page"
 ]);
 
 export const ENGINEERING_READ_ONLY_OPERATIONS = new Set([
@@ -29,7 +29,9 @@ export const ENGINEERING_ARGUMENT_CONTRACTS = Object.freeze({
   "models.refresh_health": Object.freeze({
     required: Object.freeze([]),
     optional: Object.freeze(["self_test"])
-  })
+  }),
+  "device.packages.scan": Object.freeze({ required: Object.freeze([]), optional: Object.freeze([]) }),
+  "device.packages.page": Object.freeze({ required: Object.freeze(["offset", "limit"]), optional: Object.freeze([]) })
 });
 
 const engineeringManifestPayload = JSON.stringify({
@@ -102,6 +104,15 @@ export function buildEngineeringCommand(operation, argumentsValue, idempotencyKe
   if (operation === "models.refresh_health" &&
       (argumentKeys.some(key => key !== "self_test") ||
        (Object.hasOwn(args, "self_test") && typeof args.self_test !== "boolean"))) {
+    throw new Error("engineering_command_arguments_invalid");
+  }
+  if (operation === "device.packages.scan" && argumentKeys.length !== 0) {
+    throw new Error("engineering_command_arguments_invalid");
+  }
+  if (operation === "device.packages.page" &&
+      (argumentKeys.length !== 2 || argumentKeys[0] !== "limit" || argumentKeys[1] !== "offset" ||
+       !Number.isSafeInteger(args.offset) || args.offset < 0 ||
+       !Number.isSafeInteger(args.limit) || args.limit < 1 || args.limit > 30)) {
     throw new Error("engineering_command_arguments_invalid");
   }
   if (Buffer.byteLength(canonicalEngineeringJson(args), "utf8") > 8 * 1024) {

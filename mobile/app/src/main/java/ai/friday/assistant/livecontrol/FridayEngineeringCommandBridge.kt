@@ -368,6 +368,17 @@ internal object FridayEngineeringCommandBridge {
             }
             "ui.snapshot" -> FridayEngineeringUiOperator.snapshot(context)
             "ui.act" -> FridayEngineeringUiOperator.act(context, args)
+            "device.packages.scan" -> {
+                requireOnlyKeys(args, emptySet())
+                FridayDevicePackageInventory.scan(context)
+            }
+            "device.packages.page" -> {
+                requireOnlyKeys(args, setOf("offset", "limit"))
+                require(args.has("offset") && args.has("limit")) { "package_inventory_paging_arguments_required" }
+                val offset = args.optInt("offset", -1)
+                val limit = args.optInt("limit", -1)
+                FridayDevicePackageInventory.page(context, offset, limit)
+            }
             "system.graph" -> systemGraph(args)
             "objectives.status" -> objectivesStatus(context, args)
             "builder.status" -> builderStatus(context, args)

@@ -391,7 +391,7 @@ function createMcpServer() {
   });
 
   mcp.registerTool("friday_engineering_command", {
-    description: "Execute one allowlisted, typed operation against Friday over the new live-control channel. Use stable idempotency keys. The Android executor independently enforces its allowlist and standing engineering-control grant. Read-only operations can run with the existing owner-enabled connection; imported-model activation, local inference self-tests, model changes, memory access/writes, UI inspection/actions, inventory refresh and Builder kick require the pre-existing Allow ChatGPT engineering control grant. Imported-model loading resolves only a registered private-vault ID; arbitrary file paths are never accepted. Never attempt shell commands, arbitrary files or generic Android control.",
+    description: "Execute one allowlisted, typed operation against Friday over the new live-control channel. Use stable idempotency keys. The Android executor independently enforces its allowlist and standing engineering-control grant. Read-only status and diagnostic operations can run with the existing owner-enabled connection. Although package inventory is read-only, device.packages.scan and device.packages.page require the pre-existing Allow ChatGPT engineering control grant, as do imported-model activation, local inference self-tests, model changes, memory access/writes, UI inspection/actions, inventory refresh and Builder kick. Imported-model loading resolves only a registered private-vault ID; arbitrary file paths are never accepted. Never attempt shell commands, arbitrary files or generic Android control.",
     inputSchema: {
       operation: z.enum([...ENGINEERING_OPERATIONS]),
       arguments: z.record(z.string(), z.unknown()).optional(),
