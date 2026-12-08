@@ -38,7 +38,10 @@ data class FridayInspectionSnapshot(
     val processExitReasonCounts: Map<String, Int> = emptyMap(),
     val recentTurnEvents: List<TurnDiagnosticJournal.Event> = emptyList(),
     val nativeInferenceLibraryPresent: Boolean? = null,
+    /** Backward-compatible total of installed catalogue and imported GGUF files. */
     val installedGgufCount: Int? = null,
+    val installedCatalogGgufCount: Int? = null,
+    val importedGgufFileCount: Int? = null,
     val modelImportPhase: String = "IDLE",
     val modelImportModelId: String? = null,
     val modelImportBytesProcessed: Long = 0L,
@@ -85,6 +88,8 @@ data class FridayInspectionSnapshot(
         })
         .put("native_inference_library_present", nativeInferenceLibraryPresent ?: JSONObject.NULL)
         .put("installed_gguf_count", installedGgufCount?.coerceAtLeast(0) ?: JSONObject.NULL)
+        .put("installed_catalog_gguf_count", installedCatalogGgufCount?.coerceAtLeast(0) ?: JSONObject.NULL)
+        .put("imported_gguf_file_count", importedGgufFileCount?.coerceAtLeast(0) ?: JSONObject.NULL)
         .put("model_import", JSONObject()
             .put("phase", closedEnum(MODEL_IMPORT_PHASES, modelImportPhase))
             .put("model_id", modelImportModelId?.takeIf { it.matches(Regex("[a-z0-9._-]{1,64}")) } ?: JSONObject.NULL)
