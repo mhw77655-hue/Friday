@@ -19,6 +19,10 @@ import ai.friday.assistant.model.FinishReason
 import ai.friday.assistant.model.storage.UniversalGgufImporter
 import ai.friday.assistant.model.storage.OfflineModelCatalog
 import ai.friday.assistant.model.storage.OfflineModelLibrary
+import ai.friday.assistant.model.storage.GgufInspector
+import ai.friday.assistant.model.storage.GgufRuntimeMemoryProfile
+import ai.friday.assistant.symbiosis.ModelAdmission
+import ai.friday.assistant.symbiosis.ModelWorkingSetEstimate
 import androidx.work.WorkManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
@@ -624,6 +628,21 @@ internal object FridayEngineeringCommandBridge {
                     val filePresent = file != null &&
                         file.parentFile?.canonicalFile == root &&
                         file.isFile && file.canRead()
+                    val memoryProfile = if (filePresent) {
+                        runCatching { GgufInspector.inspect(requireNotNull(file)).runtimeMemoryProfile }.getOrNull()
+                    } else null
+                    val memoryAdmission = memoryProfile?.let { profile ->
+                        FridayEngine.nanoSymbiosis?.admitModel(
+                            ModelWorkingSetEstimate(
+                                modelFileBytes = record.bytes,
+                                directWeightBytes = profile.directWeightBytes,
+                                convertedWeightBytes = profile.convertedWeightBytes,
+                                auxiliaryBytes = profile.auxiliaryBytes,
+                                complete = profile.hasCompleteEstimate
+                            ),
+                            requestedContextTokens = 4096
+                        )
+                    }
                     put(JSONObject()
                         .put("id", record.id)
                         .put("display_name", record.displayName.take(160))
@@ -634,9 +653,47 @@ internal object FridayEngineeringCommandBridge {
                         .put("file_present", filePresent)
                         .put("size_matches", filePresent && file?.length() == record.bytes)
                         .put("quantization_types", JSONArray(record.quantizationTypes))
+                        .put("memory_preflight", memoryProfile?.let { profile ->
+                            modelMemoryPreflightJson(profile, memoryAdmission)
+                        } ?: JSONObject().put("status", if (filePresent) "inspection_failed" else "file_unavailable"))
                     )
                 }
             })
+    }
+
+    internal fun modelMemoryPreflightJson(
+        profile: GgufRuntimeMemoryProfile,
+        admission: ModelAdmission?
+    ): JSONObject {
+        fun mib(bytes: Long): Long =
+            bytes / (1024L * 1024L) + if (bytes % (1024L * 1024L) == 0L) 0L else 1L
+
+        val residentBytes = runCatching {
+            Math.addExact(
+                Math.addExact(profile.directWeightBytes, profile.convertedWeightBytes),
+                profile.auxiliaryBytes
+            )
+        }.getOrDefault(Long.MAX_VALUE)
+        val status = when {
+            !profile.hasCompleteEstimate -> "incomplete_profile"
+            admission == null -> "controller_unavailable"
+            admission.allowed -> "admitted"
+            else -> "blocked"
+        }
+        return JSONObject()
+            .put("status", status)
+            .put("complete", profile.hasCompleteEstimate)
+            .put("unknown_tensor_count", profile.unknownTensorCount)
+            .put("direct_weight_mb", mib(profile.directWeightBytes))
+            .put("converted_q8_weight_mb", mib(profile.convertedWeightBytes))
+            .put("auxiliary_mb", mib(profile.auxiliaryBytes))
+            .put("estimated_resident_mb", mib(residentBytes))
+            .put("requested_context_tokens", 4096)
+            .put("allowed", admission?.allowed ?: false)
+            .put("required_memory_mb", admission?.requiredMemoryMb ?: JSONObject.NULL)
+            .put("admitted_context_tokens", admission?.contextTokens ?: JSONObject.NULL)
+            .put("mode", admission?.plan?.mode?.name ?: JSONObject.NULL)
+            .put("reason", admission?.reason?.take(512) ?: JSONObject.NULL)
     }
 
     private fun modelsStatus(context: Context, args: JSONObject): JSONObject {
