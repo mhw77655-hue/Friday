@@ -8,17 +8,17 @@ import org.junit.Test
 
 class FridayResourceAdmissionSemanticsTest {
     private fun snapshot(
-        availableMemoryMb: Long = 57L,
-        cpuLoadPercent: Double = 100.0,
-        cpuLoadStatus: String = "proc_stat_unreadable_or_malformed",
-        thermalLevel: Int = 0,
-        thermalStatus: String = "available"
+        memoryMb: Long = 57L,
+        cpuPercent: Double = 100.0,
+        cpuStatus: String = "proc_stat_unreadable_or_malformed",
+        heatLevel: Int = 0,
+        heatStatus: String = "available"
     ) = object : ResourceSnapshot {
-        override val availableMemoryMb = availableMemoryMb
-        override val cpuLoadPercent = cpuLoadPercent
-        override val cpuLoadStatus = cpuLoadStatus
-        override val thermalLevel = thermalLevel
-        override val thermalStatus = thermalStatus
+        override val availableMemoryMb = memoryMb
+        override val cpuLoadPercent = cpuPercent
+        override val cpuLoadStatus = cpuStatus
+        override val thermalLevel = heatLevel
+        override val thermalStatus = heatStatus
         override val batteryPercent = 46
         override val isCharging = false
     }
@@ -36,7 +36,7 @@ class FridayResourceAdmissionSemanticsTest {
     @Test
     fun `valid cpu measurement is explicitly identified as system wide`() {
         val result = FridayEngineeringCommandBridge.resourceAdmissionJson(
-            snapshot(cpuLoadPercent = 37.5, cpuLoadStatus = "available"),
+            snapshot(cpuPercent = 37.5, cpuStatus = "available"),
             1900L
         )
         assertTrue(result.getBoolean("cpu_load_is_measured"))
