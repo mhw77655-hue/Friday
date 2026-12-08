@@ -110,7 +110,9 @@ class FridayInspectionSnapshotTest {
             availableStorageBytes = 2048L,
             eventCount = 0,
             failureCount = 0,
-            installedGgufCount = 1,
+            installedGgufCount = 3,
+            installedCatalogGgufCount = 1,
+            importedGgufFileCount = 2,
             modelImportPhase = "COMPLETE",
             modelImportModelId = "qwen3.5-2b",
             modelImportBytesProcessed = 1200L,
@@ -128,7 +130,9 @@ class FridayInspectionSnapshotTest {
         assertEquals(1, remote.getInt("inference_active_model_count"))
         assertEquals(2, remote.getInt("inference_active_generation_count"))
         assertEquals(2, remote.getJSONArray("inference_capabilities").length())
-        assertEquals(1, remote.getInt("installed_gguf_count"))
+        assertEquals(3, remote.getInt("installed_gguf_count"))
+        assertEquals(1, remote.getInt("installed_catalog_gguf_count"))
+        assertEquals(2, remote.getInt("imported_gguf_file_count"))
         assertEquals("COMPLETE", remote.getJSONObject("model_import").getString("phase"))
         assertFalse(remote.has("live_capability_inventory"))
         assertFalse(remote.has("managed_operation"))
