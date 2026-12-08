@@ -6,6 +6,7 @@ import ai.friday.assistant.aiworkforce.table.ChatGPTPlanAuth
 import ai.friday.assistant.aiworkforce.table.ChatGPTPlanBackgroundConsentStore
 import ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker
 import ai.friday.assistant.github.reporting.GitHubCredentialStore
+import ai.friday.assistant.github.reporting.GitHubDevelopmentRepositoryClient
 import ai.friday.assistant.model.ModelTier
 import ai.friday.assistant.update.FridayUpdateStateStore
 import android.content.Context
@@ -20,11 +21,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -70,6 +73,9 @@ fun SelfDevelopmentScreen(onNavigate: (String) -> Unit) {
     var snapshot by remember { mutableStateOf<SelfDevelopmentSnapshot?>(null) }
     var refreshing by remember { mutableStateOf(false) }
     var starting by remember { mutableStateOf(false) }
+    var showReleaseConfirmation by remember { mutableStateOf(false) }
+    var releaseBuildBusy by remember { mutableStateOf(false) }
+    var releaseBuildStatus by remember { mutableStateOf("No release build has been requested from this screen.") }
     var message by remember { mutableStateOf("Reading Friday's on-device development state…") }
 
     suspend fun refresh() {
@@ -116,10 +122,10 @@ fun SelfDevelopmentScreen(onNavigate: (String) -> Unit) {
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = ai.friday.assistant.ui.theme.FridayColors.SurfaceElevated)
+            colors = CardDefaults.cardColors(containerColor = ai.friday.assistant.ui.theme.FridayColors.SurfacePanel)
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Execution prerequisites", style = ai.friday.assistant.ui.theme.FridayType.Title)
+                Text("Execution prerequisites", style = ai.friday.assistant.ui.theme.FridayType.Label)
                 StatusLine("Resident Builder model available", snapshot?.residentModelAvailable)
                 StatusLine("ChatGPT connected", snapshot?.chatGptConnected)
                 StatusLine("Background ChatGPT use explicitly authorized", snapshot?.backgroundConsent)
@@ -135,10 +141,10 @@ fun SelfDevelopmentScreen(onNavigate: (String) -> Unit) {
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = ai.friday.assistant.ui.theme.FridayColors.SurfaceElevated)
+            colors = CardDefaults.cardColors(containerColor = ai.friday.assistant.ui.theme.FridayColors.SurfacePanel)
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Build and verification", style = ai.friday.assistant.ui.theme.FridayType.Title)
+                Text("Build and verification", style = ai.friday.assistant.ui.theme.FridayType.Label)
                 Text(
                     "Friday's on-device queue selects and tracks bounded work. A resident model is preferred; an explicitly authorized remote model may be used as a replaceable reasoning resource. GitHub CI compiles and tests candidate revisions in isolated workers. Friday checks the evidence and keeps release authority separate.",
                     style = ai.friday.assistant.ui.theme.FridayType.Body
@@ -162,15 +168,23 @@ fun SelfDevelopmentScreen(onNavigate: (String) -> Unit) {
                     Text(if (starting) "Scheduling…" else "Start / resume Friday's build cycle")
                 }
                 Text(message, style = ai.friday.assistant.ui.theme.FridayType.Technical)
+                if (snapshot?.repositoryCredentialConfigured == true) {
+                    OutlinedButton(
+                        onClick = { showReleaseConfirmation = true },
+                        enabled = !releaseBuildBusy && !refreshing,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(if (releaseBuildBusy) "Preparing signed release…" else "Build signed update from verified main") }
+                    Text(releaseBuildStatus, style = ai.friday.assistant.ui.theme.FridayType.Technical)
+                }
             }
         }
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = ai.friday.assistant.ui.theme.FridayColors.SurfaceElevated)
+            colors = CardDefaults.cardColors(containerColor = ai.friday.assistant.ui.theme.FridayColors.SurfacePanel)
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Self-update", style = ai.friday.assistant.ui.theme.FridayType.Title)
+                Text("Self-update", style = ai.friday.assistant.ui.theme.FridayType.Label)
                 val staged = snapshot?.stagedUpdateVersion
                 Text(
                     if (staged != null) {
@@ -200,6 +214,54 @@ fun SelfDevelopmentScreen(onNavigate: (String) -> Unit) {
             modifier = Modifier.fillMaxWidth()
         ) { Text(if (refreshing) "Refreshing…" else "Refresh on-device evidence") }
         Spacer(Modifier.height(12.dp))
+    }
+
+    if (showReleaseConfirmation) {
+        AlertDialog(
+            onDismissRequest = { if (!releaseBuildBusy) showReleaseConfirmation = false },
+            title = { Text("Build and publish a signed Friday update?") },
+            text = {
+                Text(
+                    "Friday will request her fixed production-release workflow against the exact current main commit. Before dispatch, she verifies that the stored credential belongs to the repository owner and that all required CI checks for that commit passed. This can publish a public signed release. It does not merge a candidate or install the APK. Android installation remains a separate step."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !releaseBuildBusy,
+                    onClick = {
+                        showReleaseConfirmation = false
+                        releaseBuildBusy = true
+                        releaseBuildStatus = "Checking owner identity and exact-main CI before dispatch…"
+                        scope.launch {
+                            val result = runCatching {
+                                withContext(Dispatchers.IO) {
+                                    val token = GitHubCredentialStore(context).read()
+                                        ?: error("Friday's repository credential is not configured.")
+                                    GitHubDevelopmentRepositoryClient(token)
+                                        .dispatchSignedReleaseBuild(ownerConfirmed = true)
+                                }
+                            }
+                            releaseBuildStatus = result.fold(
+                                onSuccess = { dispatch ->
+                                    "Dispatch accepted for main ${dispatch.mainCommitSha.take(12)} after ${dispatch.verifiedChecks} successful checks. The signed build, signer verification and release publication are still pending."
+                                },
+                                onFailure = { failure ->
+                                    "No release was dispatched: ${failure.message ?: failure.javaClass.simpleName}"
+                                }
+                            )
+                            releaseBuildBusy = false
+                            refresh()
+                        }
+                    }
+                ) { Text("Authorize signed release build") }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !releaseBuildBusy,
+                    onClick = { showReleaseConfirmation = false }
+                ) { Text("Cancel") }
+            }
+        )
     }
 }
 
