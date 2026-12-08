@@ -219,7 +219,7 @@ class GitHubDevelopmentRepositoryClientTest {
     @Test fun `candidate remains pending while a legacy commit status context is pending`() {
         val server = MockWebServer()
         server.enqueue(MockResponse().setResponseCode(200).setBody(
-            """{"total_count":1,"check_runs":[{"name":"android-emulator","status":"completed","conclusion":"success"}]}"""
+            """{"total_count":4,"check_runs":[{"name":"debug-apk","status":"completed","conclusion":"success"},{"name":"Whole-repository source inventory and Kotlin vision audit","status":"completed","conclusion":"success"},{"name":"Disposable Android phone twin (instrumented)","status":"completed","conclusion":"success"},{"name":"Aggregate JVM test evidence","status":"completed","conclusion":"success"}]}"""
         ))
         server.enqueue(MockResponse().setResponseCode(200).setBody(
             """{"state":"pending","statuses":[{"context":"required-external-check","state":"pending"}]}"""
@@ -288,7 +288,7 @@ class GitHubDevelopmentRepositoryClientTest {
             val result = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
                 .dispatchSignedReleaseBuild(ownerConfirmed = true)
             assertEquals(sha1, result.mainCommitSha)
-            assertEquals(1, result.verifiedChecks)
+            assertEquals(4, result.verifiedChecks)
             assertTrue(result.workflowRunId == null)
             val requests = (0 until 5).map { server.takeRequest() }
             assertEquals(listOf("GET", "GET", "GET", "GET", "POST"), requests.map { it.method })
