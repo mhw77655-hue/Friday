@@ -38,7 +38,8 @@ class AndroidResourceSnapshotInstrumentedFixture {
             productionDefault is AndroidResourceSnapshot
         )
         assertTrue("availableMemoryMb must be a real positive value", s.availableMemoryMb > 0)
-        assertTrue("cpuLoadPercent must be a real load in [0,100]", s.cpuLoadPercent in 0.0..100.0)
+        val cpuPercent = s.cpuLoadPercent
+        assertTrue("cpuLoadPercent must be a real load in [0,100]", cpuPercent in 0.0..100.0)
         assertTrue(
             "CPU telemetry must expose whether its value is measured or a conservative fallback",
             s.cpuLoadStatus in setOf(
@@ -48,10 +49,11 @@ class AndroidResourceSnapshotInstrumentedFixture {
                 "invalid_counter_delta"
             )
         )
-        assertTrue(
-            "CPU telemetry validity must agree with its status",
-            (s.cpuLoadStatus == "available") == (s.cpuLoadStatus == "available")
-        )
+        if (s.cpuLoadStatus == "proc_stat_unreadable_or_malformed" ||
+            s.cpuLoadStatus == "invalid_counter_delta"
+        ) {
+            assertTrue("unavailable CPU telemetry must retain the conservative admission fallback", cpuPercent == 100.0)
+        }
         assertTrue("thermalLevel must be a real status in [0,2]", s.thermalLevel in 0..2)
         assertTrue("batteryPercent must be a real level in [0,100]", s.batteryPercent in 0..100)
         // isCharging is a boolean flag; reading it must not fail on-device.
