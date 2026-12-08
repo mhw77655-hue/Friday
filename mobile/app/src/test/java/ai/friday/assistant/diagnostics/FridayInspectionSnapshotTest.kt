@@ -180,7 +180,9 @@ class FridayInspectionSnapshotTest {
     }
 
     @Test
-    fun modelRuntimeStatusUsesResidentBackendAvailabilityNotActiveProviderHealth() {
+    fun modelRuntimeStatusUsesAvailabilityAcrossConversationalLocalTiers() {
+        // The local reasoning model is a valid conversational runtime even
+        // when the resident tier is empty and the legacy provider is HEURISTIC.
         assertEquals("ready", FridayInspectionSnapshotProvider.modelRuntimeStatus(true, true))
         assertEquals("starting", FridayInspectionSnapshotProvider.modelRuntimeStatus(true, false, "LOADING"))
         assertEquals("degraded", FridayInspectionSnapshotProvider.modelRuntimeStatus(true, false, "WAITING_FOR_NATIVE_RUNTIME"))
