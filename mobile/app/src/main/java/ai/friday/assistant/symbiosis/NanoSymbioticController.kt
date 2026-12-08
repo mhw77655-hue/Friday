@@ -174,6 +174,8 @@ class NanoSymbioticController(
     fun start(scope: CoroutineScope) {
         if (monitor?.isActive == true) return
         workerScope = scope
+        // The main process owns the Shizuku monitor and publishes a fresh
+        // private snapshot. This isolated process only reads that snapshot.
         monitor = scope.launch(Dispatchers.IO) {
             var retryDelayMs = 2_000L
             while (isActive) {
