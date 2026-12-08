@@ -40,6 +40,32 @@ class ModelManagerLifecycleTest {
         autoSweep = false
     )
 
+    private class FailingRuntimeDiagnosticsBackend :
+        ModelBackend by FakeModelBackend(),
+        ModelBackendRuntimeDiagnostics {
+        override suspend fun runtimeSnapshot(): ModelBackendRuntimeSnapshot {
+            throw IllegalStateException("inference service bind failed")
+        }
+    }
+
+    @Test
+    fun `runtime diagnostics preserve failed IPC as explicit unknown evidence`() = runBlocking {
+        val manager = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = FailingRuntimeDiagnosticsBackend(),
+            resourceGovernor = ResourceGovernor(),
+            autoSweep = false
+        )
+
+        val snapshot = manager.runtimeDiagnosticsSnapshot()
+            ?: throw AssertionError("a diagnostics-capable backend must return an evidence snapshot")
+
+        assertEquals(ModelBackendRuntimeState.UNKNOWN, snapshot.state)
+        assertEquals("unknown", snapshot.processEpoch)
+        assertEquals("inference service bind failed", snapshot.unavailableReason)
+    }
+
     /** Always refuses — proves ModelManager degrades instead of throwing/hanging. */
     private class DenyGovernor : ResourceGovernor() {
         override fun admit(request: OrganWakeRequest): AdmissionDecision = AdmissionDecision.DENY

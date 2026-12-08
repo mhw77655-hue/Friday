@@ -71,13 +71,16 @@ data class ModelBackendRuntimeSnapshot(
     val activeGenerationCount: Int,
     val capabilities: ModelBackendCapabilities,
     val state: ModelBackendRuntimeState,
-    val capturedAtEpochMs: Long
+    val capturedAtEpochMs: Long,
+    /** Local-only explanation for a degraded or unreachable inference process. */
+    val unavailableReason: String? = null
 ) {
     init {
         require(backendId.matches(Regex("[a-z][a-z0-9._-]{0,63}")))
         require(processEpoch == "unknown" || processEpoch.matches(Regex("[A-Za-z0-9-]{16,64}")) )
         require(activeModelCount >= 0 && activeGenerationCount >= 0)
         require(capturedAtEpochMs >= 0L)
+        require(unavailableReason == null || unavailableReason.length <= 512)
     }
 }
 
