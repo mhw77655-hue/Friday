@@ -11,6 +11,8 @@ package ai.friday.assistant.model
 interface ResourceSnapshot {
     val availableMemoryMb: Long
     val cpuLoadPercent: Double
+    /** Whether cpuLoadPercent came from a valid two-sample /proc/stat delta. */
+    val cpuLoadStatus: String get() = "available"
     val thermalLevel: Int // 0 = normal, 1 = throttled, 2 = critical
     val batteryPercent: Int // 0..100
     val isCharging: Boolean
