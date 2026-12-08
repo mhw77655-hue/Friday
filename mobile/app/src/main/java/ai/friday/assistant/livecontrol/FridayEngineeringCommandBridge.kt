@@ -667,6 +667,8 @@ internal object FridayEngineeringCommandBridge {
                 .put("memory_threshold_mb", resource.memoryThresholdMb)
                 .put("is_low_memory", resource.isLowMemory)
                 .put("cpu_load_percent", resource.cpuLoadPercent)
+                .put("cpu_load_status", resource.cpuLoadStatus)
+                .put("cpu_load_is_measured", resource.cpuLoadStatus == "available")
                 .put("thermal_level", resource.thermalLevel)
                 .put("battery_percent", resource.batteryPercent)
                 .put("is_charging", resource.isCharging)
