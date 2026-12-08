@@ -167,16 +167,13 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
 
     private fun modelRuntimeDiagnosticText(): String {
         val manager = FridayEngine.modelManager ?: return "model manager unavailable"
-        val provider = manager.activeProvider.value
-        val health = manager.providerHealth.value
-        return when {
-            provider.providerType == ai.friday.assistant.env.ModelProviderType.HEURISTIC ->
-                "model-free fallback; no language model loaded"
-            health.modelLoaded && health.isHealthy ->
-                "loaded: ${health.currentModel ?: provider.config?.modelId ?: provider.providerType.name}"
-            else ->
-                "provider selected (${provider.providerType.name}); no model confirmed loaded"
-        }
+        return ai.friday.assistant.diagnostics.ModelRuntimeDiagnosticSummary.summarize(
+            residentLoaded = manager.isTierLoaded(ai.friday.assistant.model.ModelTier.RESIDENT),
+            residentAvailable = manager.isTierAvailable(ai.friday.assistant.model.ModelTier.RESIDENT),
+            reasoningLoaded = manager.isTierLoaded(ai.friday.assistant.model.ModelTier.ON_DEMAND_REASONING),
+            reasoningAvailable = manager.isTierAvailable(ai.friday.assistant.model.ModelTier.ON_DEMAND_REASONING),
+            selectedLocalModel = manager.hasSelectedLocalModel()
+        )
     }
 
     private fun individualDiagnosticText(): String {
