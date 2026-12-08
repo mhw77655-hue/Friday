@@ -48,6 +48,7 @@ import java.security.MessageDigest
 private data class SelfDevelopmentSnapshot(
     val currentVersion: String,
     val sourceRevision: String,
+    val planSourceRevision: String,
     val canonicalPlanVerified: Boolean,
     val objectiveCount: Int,
     val taskCount: Int,
@@ -106,7 +107,8 @@ fun SelfDevelopmentScreen(onNavigate: (String) -> Unit) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Installed Friday", style = ai.friday.assistant.ui.theme.FridayType.Label)
                 Text("Version: ${snapshot?.currentVersion ?: BuildConfig.VERSION_NAME}")
-                Text("Source revision: ${snapshot?.sourceRevision ?: BuildConfig.SOURCE_REVISION.take(12)}")
+                Text("Installed source revision: ${snapshot?.sourceRevision ?: BuildConfig.SOURCE_REVISION}")
+                Text("Plan source revision: ${snapshot?.planSourceRevision ?: "unknown"}")
                 Text(
                     if (snapshot?.canonicalPlanVerified == true) "Canonical development plan: integrity verified"
                     else "Canonical development plan: missing or integrity not verified"
@@ -346,7 +348,8 @@ private fun readSelfDevelopmentSnapshot(context: Context): SelfDevelopmentSnapsh
 
     return SelfDevelopmentSnapshot(
         currentVersion = BuildConfig.VERSION_NAME,
-        sourceRevision = if (planSourceRevision != "unknown") planSourceRevision else BuildConfig.SOURCE_REVISION,
+        sourceRevision = BuildConfig.SOURCE_REVISION,
+        planSourceRevision = planSourceRevision,
         canonicalPlanVerified = planVerified,
         objectiveCount = objectiveCount,
         taskCount = taskCount,
