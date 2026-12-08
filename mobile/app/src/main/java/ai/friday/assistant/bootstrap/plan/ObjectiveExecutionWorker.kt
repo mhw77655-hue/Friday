@@ -60,9 +60,9 @@ class ObjectiveExecutionWorker(
                         ObjectiveCloudDecompositionWorker.enqueue(applicationContext, parent.getString("task_id"))
                         android.util.Log.i(TAG, "No resident model is installed; dispatched this PUBLIC objective digest to the separately authorized ChatGPT plan worker.")
                     } else {
-                        android.util.Log.i(TAG, "Plan ledger ready; waiting for a local resident model or an authorized ChatGPT plan connection with background-use consent.")
+                        android.util.Log.i(TAG, "Plan ledger ready; no eligible decomposition resource is currently authorized. The durable task remains queued and this worker will retry with backoff.")
                     }
-                    return@withContext Result.success()
+                    return@withContext Result.retry()
                 }
                 try {
                     val decomposition = ObjectiveTaskDecomposer(manager).decompose(parent)
@@ -100,8 +100,8 @@ class ObjectiveExecutionWorker(
                 val commitSha = candidate?.optString("commit_sha").orEmpty()
                 val candidateTaskId = pendingCandidate.optString("task_id")
                 if (token == null) {
-                    android.util.Log.i(TAG, "Candidate CI check is waiting for repository authorization.")
-                    return@withContext Result.success()
+                    android.util.Log.i(TAG, "Candidate CI check is waiting for repository authorization; the durable verification task will retry with backoff.")
+                    return@withContext Result.retry()
                 }
                 try {
                     val checks = ai.friday.assistant.github.reporting.GitHubDevelopmentRepositoryClient(token)
@@ -136,8 +136,8 @@ class ObjectiveExecutionWorker(
                 val candidateSha = candidate?.optString("commit_sha").orEmpty()
                 val sandboxTaskId = pendingSandbox.optString("task_id")
                 if (token == null) {
-                    android.util.Log.i(TAG, "Isolated candidate sandbox is waiting for repository authorization.")
-                    return@withContext Result.success()
+                    android.util.Log.i(TAG, "Isolated candidate sandbox is waiting for repository authorization; the durable verification task will retry with backoff.")
+                    return@withContext Result.retry()
                 }
                 if (!candidateSha.matches(Regex("[0-9a-f]{40}"))) {
                     store.recordCandidateSandboxResult(
@@ -250,8 +250,8 @@ class ObjectiveExecutionWorker(
                 val commitSha = candidate?.optString("commit_sha").orEmpty()
                 val reviewTaskId = pendingReview.optString("task_id")
                 if (token == null) {
-                    android.util.Log.i(TAG, "Independent review is waiting for repository authorization.")
-                    return@withContext Result.success()
+                    android.util.Log.i(TAG, "Independent review is waiting for repository authorization; the durable review task will retry with backoff.")
+                    return@withContext Result.retry()
                 }
                 try {
                     val repository = ai.friday.assistant.github.reporting.GitHubDevelopmentRepositoryClient(token)
@@ -291,8 +291,8 @@ class ObjectiveExecutionWorker(
             val child = store.nextQueuedChildTask()
                 ?: return@withContext Result.success()
             if (token == null) {
-                android.util.Log.i(TAG, "Builder is waiting for an authorized repository credential.")
-                return@withContext Result.success()
+                android.util.Log.i(TAG, "Builder is waiting for an authorized repository credential; the durable task will retry with backoff.")
+                return@withContext Result.retry()
             }
             val taskId = child.optString("task_id")
             val localModelReady = manager?.isTierAvailable(ModelTier.RESIDENT) == true
@@ -300,8 +300,8 @@ class ObjectiveExecutionWorker(
                 ai.friday.assistant.aiworkforce.table.ChatGPTPlanAuth(applicationContext).isConnected() &&
                 runCatching { ai.friday.assistant.github.reporting.GitHubDevelopmentRepositoryClient(token).isRepositoryPublic() }.getOrDefault(false)
             if (!localModelReady && !cloudReady) {
-                android.util.Log.i(TAG, "Builder candidate is waiting for a resident model or an authorized ChatGPT plan connection with background-use consent.")
-                return@withContext Result.success()
+                android.util.Log.i(TAG, "Builder candidate has no eligible generation resource currently authorized; the durable task will retry with backoff.")
+                return@withContext Result.retry()
             }
             if (!store.markChildTaskExecuting(taskId, PROCESS_INSTANCE_ID)) {
                 return@withContext Result.success()
@@ -375,6 +375,7 @@ class ObjectiveExecutionWorker(
                     .setRequiresStorageNotLow(true)
                     .build()
             )
+            .setBackoffCriteria(androidx.work.BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
             .addTag(UNIQUE_FOLLOWUP_TAG)
             .build()
         val uniqueName = UNIQUE_FOLLOWUP_PREFIX + completedParentTaskId +
@@ -419,6 +420,7 @@ class ObjectiveExecutionWorker(
                 .build()
             val initial = OneTimeWorkRequestBuilder<ObjectiveExecutionWorker>()
                 .setConstraints(constraints)
+                .setBackoffCriteria(androidx.work.BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
                 .addTag(UNIQUE_INITIAL_WORK)
                 .build()
             manager.enqueueUniqueWork(
