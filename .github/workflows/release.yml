@@ -21,6 +21,11 @@ on:
         required: false
         type: boolean
         default: false
+      target_sha:
+        description: Exact main commit already checked by Friday on the phone
+        required: false
+        type: string
+        default: ""
 
 permissions: {}
 
@@ -48,7 +53,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       REPOSITORY: ${{ github.repository }}
-      TARGET_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+      TARGET_SHA: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.target_sha || github.event.workflow_run.head_sha || github.sha }}
       FORCE_RELEASE: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.force_release || 'false' }}
       PUBLISH_RELEASE: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.publish_release || 'false' }}
     steps:
@@ -73,6 +78,25 @@ jobs:
             printf 'Missing required repository secrets: %s\n' "${missing[*]}" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Pin phone-authorized release to the exact CI-checked main commit
+        if: steps.signing.outputs.configured == 'true' && github.event_name == 'workflow_dispatch'
+        env:
+          REQUESTED_SHA: ${{ github.event.inputs.target_sha }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$REQUESTED_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Friday did not supply a valid 40-character target commit. No APK will be built."
+            exit 1
+          fi
+          if [[ "$REQUESTED_SHA" != "$GITHUB_SHA" ]]; then
+            echo "::error::main moved after Friday checked CI. Requested $REQUESTED_SHA but GitHub dispatched $GITHUB_SHA. Recheck CI from Friday before another release request."
+            exit 1
+          fi
+          if [[ "$TARGET_SHA" != "$REQUESTED_SHA" ]]; then
+            echo "::error::Release target SHA does not match the phone-authorized SHA."
+            exit 1
           fi
 
       - name: Explain one-time signing setup
