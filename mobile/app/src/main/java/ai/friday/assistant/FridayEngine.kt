@@ -1003,7 +1003,28 @@ object FridayEngine {
         // Friday forms a conservative goal from observed evidence even when no
         // language model is loaded. A resident model may enrich this reflection,
         // but it is never required for the individual to notice a verified gap.
-        study.reflectModelFree(report)
+        val modelFreeReflection = study.reflectModelFree(report)
+        // Preserve justified development work in Friday's durable local outbox.
+        // This is a local handoff only: it does not transmit device evidence or
+        // authorize a cloud worker. Remote delivery remains a separate consent gate.
+        try {
+            val outbox = ai.friday.assistant.github.outbox.DevelopmentRequestOutbox(
+                java.io.File(appContext().filesDir, "friday-development")
+            )
+            when (val queued = ai.friday.assistant.selfstudy.SelfStudyDevelopmentRequestBridge(outbox)
+                .enqueue(modelFreeReflection)
+            ) {
+                null -> Unit
+                is ai.friday.assistant.github.outbox.EnqueueOutcome.Enqueued ->
+                    Log.i("FridaySelfStudy", "Queued local development request " + queued.request.requestId)
+                is ai.friday.assistant.github.outbox.EnqueueOutcome.Duplicate ->
+                    Log.d("FridaySelfStudy", "Development request already queued: " + queued.request.requestId)
+                is ai.friday.assistant.github.outbox.EnqueueOutcome.Rejected ->
+                    Log.w("FridaySelfStudy", "Development request was rejected: " + queued.reason)
+            }
+        } catch (failure: Exception) {
+            Log.w("FridaySelfStudy", "Could not persist the local development-request handoff.", failure)
+        }
         val manager = modelManager
         val anchor = anchorEngine
         // Optional enrichment stays on the phone. No second model is loaded and
