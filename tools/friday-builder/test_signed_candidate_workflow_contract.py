@@ -48,6 +48,12 @@ class SignedCandidateWorkflowContractTests(unittest.TestCase):
         self.assertIn('REQUESTED_SHA" != "$GITHUB_SHA"', self.workflow)
         self.assertIn('TARGET_SHA" != "$REQUESTED_SHA"', self.workflow)
 
+    def test_only_merged_phone_owned_bootstrap_pr_gets_one_time_publication(self):
+        self.assertIn("number == 386", self.workflow)
+        self.assertIn("merged_at != null", self.workflow)
+        self.assertIn("bootstrap_publication.outputs.publish", self.workflow)
+        self.assertIn("pull-requests: read", self.workflow)
+
     def test_signed_candidate_is_preserved_as_artifact_without_publication(self):
         self.assertIn("Preserve verified signed APK even if release publication is blocked", self.workflow)
         self.assertIn("env.PUBLISH_RELEASE != 'true'", self.workflow)
