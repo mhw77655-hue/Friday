@@ -14,16 +14,14 @@ import ai.friday.assistant.aiworkforce.table.ChatGPTTaskWorker
 import ai.friday.assistant.aiworkforce.table.ChatGPTPlanSeat
 import ai.friday.assistant.aiworkforce.table.ChatGPTPlanBackgroundConsentStore
 import ai.friday.assistant.github.reporting.GitHubDevelopmentRepositoryClient
-import ai.friday.assistant.model.FinishReason
-import ai.friday.assistant.model.ModelManager
-import ai.friday.assistant.model.ModelTier
 import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * First executable Builder slice: the resident model proposes a bounded source
- * candidate using real repository context; Friday validates it and publishes
- * only to an isolated PR branch. CI and independent review remain mandatory.
+ * Cloud-owned source synthesis for Friday's Builder. The Android app gathers a
+ * bounded repository context and directs the remote factory; it never uses its
+ * resident phone model to write source code. Friday validates the response and
+ * publishes only to an isolated PR branch. CI and independent review remain mandatory.
  */
 internal suspend fun consultOpenAiOnlyReview(
     request: SeatRequest,
@@ -69,7 +67,6 @@ internal suspend fun consultOpenAiOnlyReview(
 
 internal class ObjectiveBuilderCandidateExecutor(
     private val androidContext: Context,
-    private val modelManager: ModelManager?,
     private val repository: GitHubDevelopmentRepositoryClient
 ) {
     data class PublishedCandidate(
@@ -155,17 +152,11 @@ internal class ObjectiveBuilderCandidateExecutor(
             Do not claim tests were run. Never include secrets. If no safe change can be made, return {"title":"","summary":"PASS: ...","files":[]}.
         """.trimIndent()
 
-        val localModel = modelManager?.takeIf { it.isTierAvailable(ModelTier.RESIDENT) }
-        val (generatedContent, candidateModelLabel) = if (localModel != null) {
-            val generated = localModel.generateOnTier(ModelTier.RESIDENT, prompt)
-            require(generated.finishReason != FinishReason.ERROR &&
-                generated.finishReason != FinishReason.CONTENT_FILTER &&
-                generated.content.isNotBlank()
-            ) { "Friday's local Builder model returned no candidate." }
-            generated.content to (generated.model ?: "friday-resident")
-        } else {
+        // Source synthesis belongs to Friday's cloud factory. The phone is
+        // the investigator/orchestrator and never substitutes its resident
+        // conversation model as a source-code generator.
+        val (generatedContent, candidateModelLabel) =
             generateCloudCandidate(task, context, repairContextText)
-        }
         val root = parseJson(generatedContent)
         val files = root.optJSONArray("files") ?: JSONArray()
         require(files.length() in 1..3) {
@@ -179,9 +170,9 @@ internal class ObjectiveBuilderCandidateExecutor(
             val source = file.optString("content")
             validateCandidatePath(path)
             require(source.isNotBlank() && source.length <= MAX_FILE_CHARS) {
-                "The local Builder returned an empty or oversized source file."
+                "The cloud Builder returned an empty or oversized source file."
             }
-            require(changes.put(path, source) == null) { "The local Builder returned duplicate paths." }
+            require(changes.put(path, source) == null) { "The cloud Builder returned duplicate paths." }
         }
 
         val taskId = task.optString("task_id")
