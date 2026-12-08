@@ -96,6 +96,41 @@ class ModelBackendCapabilitiesTest {
     }
 
     @Test
+    fun `runtime snapshot preserves bounded unavailability reason`() {
+        val snapshot = ModelBackendRuntimeSnapshot(
+            backendId = "unknown",
+            processEpoch = "unknown",
+            activeModelCount = 0,
+            activeGenerationCount = 0,
+            capabilities = ModelBackendCapabilities.LEGACY,
+            state = ModelBackendRuntimeState.UNKNOWN,
+            capturedAtEpochMs = 1234L,
+            unavailableReason = "Inference service bind failed."
+        )
+
+        assertEquals("Inference service bind failed.", snapshot.unavailableReason)
+    }
+
+    @Test
+    fun `runtime snapshot rejects unbounded unavailability reason`() {
+        try {
+            ModelBackendRuntimeSnapshot(
+                backendId = "unknown",
+                processEpoch = "unknown",
+                activeModelCount = 0,
+                activeGenerationCount = 0,
+                capabilities = ModelBackendCapabilities.LEGACY,
+                state = ModelBackendRuntimeState.UNKNOWN,
+                capturedAtEpochMs = 1234L,
+                unavailableReason = "x".repeat(513)
+            )
+            throw AssertionError("unbounded diagnostic text must be rejected")
+        } catch (_: IllegalArgumentException) {
+            // expected
+        }
+    }
+
+    @Test
     fun `runtime snapshot rejects invalid process epochs and negative counters`() {
         try {
             ModelBackendRuntimeSnapshot(
