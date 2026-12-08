@@ -56,6 +56,7 @@ import ai.friday.assistant.ui.screens.ModelSimulationScreen
 import ai.friday.assistant.ui.screens.MoreSheet
 import ai.friday.assistant.ui.screens.SandboxScreen
 import ai.friday.assistant.ui.screens.SettingsScreen
+import ai.friday.assistant.ui.screens.SelfDevelopmentScreen
 import ai.friday.assistant.ui.screens.SessionsScreen
 import ai.friday.assistant.ui.screens.SystemScreen
 import ai.friday.assistant.ui.screens.TaskInboxScreen
@@ -75,6 +76,7 @@ private const val ROUTE_TOOLS = "tools"
 private const val ROUTE_SYSTEM = "system"
 private const val ROUTE_SANDBOX = "sandbox"
 private const val ROUTE_SETTINGS = "settings"
+private const val ROUTE_SELF_DEVELOPMENT = "self_development"
 private const val ROUTE_TASK_INBOX = "task_inbox"
 private const val ROUTE_APPROVALS = "approvals"
 private const val ROUTE_ALERTS = "alerts"
@@ -187,6 +189,7 @@ fun FridayNavHost(showSetup: Boolean = false, onSetupComplete: () -> Unit = {}) 
             composable(ROUTE_SYSTEM) { SystemScreen() }
             composable(ROUTE_SANDBOX) { SandboxScreen() }
             composable(ROUTE_SETTINGS) { SettingsScreen() }
+            composable(ROUTE_SELF_DEVELOPMENT) { SelfDevelopmentScreen(onNavigate = ::navigateToTab) }
             composable(ROUTE_TASK_INBOX) {
                 val slot = EngineAccess.taskInbox()
                 val manager = slot.value
