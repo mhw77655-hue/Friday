@@ -54,7 +54,20 @@ class AndroidResourceSnapshotInstrumentedFixture {
         ) {
             assertTrue("unavailable CPU telemetry must retain the conservative admission fallback", cpuPercent == 100.0)
         }
-        assertTrue("thermalLevel must be a real status in [0,2]", s.thermalLevel in 0..2)
+        val thermalLevel = s.thermalLevel
+        assertTrue("thermalLevel must be a conservative status in [0,2]", thermalLevel in 0..2)
+        assertTrue(
+            "thermal telemetry must identify actual readings versus conservative fallbacks",
+            s.thermalStatus in setOf(
+                "available",
+                "unsupported_api_conservative_fallback",
+                "invalid_api_value_conservative_fallback",
+                "api_error_conservative_fallback"
+            )
+        )
+        if (s.thermalStatus != "available") {
+            assertTrue("unavailable thermal telemetry must not report an all-clear", thermalLevel > 0)
+        }
         assertTrue("batteryPercent must be a real level in [0,100]", s.batteryPercent in 0..100)
         // isCharging is a boolean flag; reading it must not fail on-device.
         assertTrue("isCharging flag readable", s.isCharging || !s.isCharging)
