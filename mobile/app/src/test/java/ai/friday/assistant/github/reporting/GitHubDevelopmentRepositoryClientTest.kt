@@ -289,7 +289,7 @@ class GitHubDevelopmentRepositoryClientTest {
                 .dispatchSignedReleaseBuild(ownerConfirmed = true)
             assertEquals(sha1, result.mainCommitSha)
             assertEquals(1, result.verifiedChecks)
-            assertEquals(null, result.workflowRunId)
+            assertTrue(result.workflowRunId == null)
             val requests = (0 until 5).map { server.takeRequest() }
             assertEquals(listOf("GET", "GET", "GET", "GET", "POST"), requests.map { it.method })
             assertEquals("/user", requests[0].path)
