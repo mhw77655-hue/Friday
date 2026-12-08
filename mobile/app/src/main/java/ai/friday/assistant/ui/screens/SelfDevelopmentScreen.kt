@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -97,10 +98,10 @@ fun SelfDevelopmentScreen(onNavigate: (String) -> Unit) {
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = ai.friday.assistant.ui.theme.FridayColors.SurfaceElevated)
+            colors = CardDefaults.cardColors(containerColor = ai.friday.assistant.ui.theme.FridayColors.SurfacePanel)
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Installed Friday", style = ai.friday.assistant.ui.theme.FridayType.Title)
+                Text("Installed Friday", style = ai.friday.assistant.ui.theme.FridayType.Label)
                 Text("Version: ${snapshot?.currentVersion ?: BuildConfig.VERSION_NAME}")
                 Text("Source revision: ${snapshot?.sourceRevision ?: BuildConfig.SOURCE_REVISION.take(12)}")
                 Text(
