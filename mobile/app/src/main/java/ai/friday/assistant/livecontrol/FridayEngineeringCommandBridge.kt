@@ -518,9 +518,17 @@ internal object FridayEngineeringCommandBridge {
             .put("cloud_execution_authorized", cloudExecutionReady)
             .put("local_execution_authorized", residentModelAvailable)
             .put("execution_ready", executionReady)
+            .put("execution_ready_semantics", "preconditions_only_not_proof_of_worker_execution")
             .put("candidate_publication_ready", executionReady && githubCredentialConfigured)
             .put("worker_active", workerActive)
             .put("worker_scheduled", workerScheduled)
+            .put("worker_scheduled_semantics", "workmanager_schedule_exists_not_proof_of_active_execution")
+            .put("execution_state", when {
+                workerActive -> "RUNNING"
+                !executionReady -> "BLOCKED"
+                workerScheduled -> "SCHEDULED_NOT_RUNNING"
+                else -> "IDLE"
+            })
             .put("initial_work_states", JSONArray(initialWorkStates))
             .put("periodic_work_states", JSONArray(periodicWorkStates))
             .put("blockers", blockers)
@@ -539,6 +547,7 @@ internal object FridayEngineeringCommandBridge {
             .put("plan_sha256", ledger.optString("plan_sha256"))
             .put("source_revision", ledger.optString("source_revision"))
             .put("execution_state", ledger.optString("execution_state"))
+            .put("execution_state_semantics", "objective_plan_and_decomposition_state_not_proof_of_task_execution")
             .put("active_task_id", ledger.opt("active_task_id") ?: JSONObject.NULL)
             .put("created_at_epoch_ms", ledger.optLong("created_at_epoch_ms"))
             .put("updated_at_epoch_ms", ledger.optLong("updated_at_epoch_ms"))
@@ -643,8 +652,15 @@ internal object FridayEngineeringCommandBridge {
         requireOnlyKeys(args, emptySet())
         val manager = checkNotNull(FridayEngine.modelManager) { "model_manager_unavailable" }
         val resource = manager.currentResourceSnapshot()
+        val activeProviderType = manager.activeProvider.value.providerType
         return JSONObject()
-            .put("active_provider", manager.activeProvider.value.providerType.name)
+            .put("active_provider", activeProviderType.name)
+            .put("active_provider_is_heuristic_fallback", activeProviderType == ModelProviderType.HEURISTIC)
+            .put("active_provider_semantics", if (activeProviderType == ModelProviderType.HEURISTIC) {
+                "deterministic_heuristic_fallback_not_neural_model_generation"
+            } else {
+                "provider_identity_only_model_health_and_load_state_reported_separately"
+            })
             .put("available_providers", JSONArray(manager.availableProviders.value.map { it.providerType.name }))
             .put("is_loading", manager.isLoading.value)
             .put("active_health", providerHealthJson(manager.providerHealth.value))
@@ -667,7 +683,11 @@ internal object FridayEngineeringCommandBridge {
                 .put("memory_threshold_mb", resource.memoryThresholdMb)
                 .put("is_low_memory", resource.isLowMemory)
                 .put("cpu_load_percent", resource.cpuLoadPercent)
+                .put("cpu_load_status", resource.cpuLoadStatus)
+                .put("cpu_load_is_measured", resource.cpuLoadStatus == "available")
                 .put("thermal_level", resource.thermalLevel)
+                .put("thermal_status", resource.thermalStatus)
+                .put("thermal_is_measured", resource.thermalStatus == "available")
                 .put("battery_percent", resource.batteryPercent)
                 .put("is_charging", resource.isCharging)
                 .put("recent_oom_kills_15m", resource.recentOomKills)
@@ -897,6 +917,8 @@ internal object FridayEngineeringCommandBridge {
         val binder = checkNotNull(FridayEngine.runtimeBinder) { "runtime_binder_unavailable" }
         val active = binder.activeConnection.value
         return JSONObject()
+            .put("scope", "provider_runtime_connections_only")
+            .put("does_not_describe_in_app_inference_backend", true)
             .put("active_connection", active?.let { connection ->
                 val health = when (val state = connection.health) {
                     ai.friday.assistant.runtime.RuntimeHealth.HEALTHY -> "healthy"
@@ -1032,6 +1054,8 @@ internal object FridayEngineeringCommandBridge {
         val nodes = graph.allNodes().take(MAX_SYSTEM_NODES)
         val edges = nodes.flatMap { graph.edgesFrom(it.id) }.distinct().take(MAX_SYSTEM_EDGES)
         return JSONObject()
+            .put("evidence_type", "architecture_registration")
+            .put("runtime_availability_verified", false)
             .put("node_count", graph.nodeCount())
             .put("edge_count", graph.edgeCount())
             .put("nodes_truncated", graph.nodeCount() > MAX_SYSTEM_NODES)
@@ -1043,6 +1067,8 @@ internal object FridayEngineeringCommandBridge {
                         .put("organ_type", node.organType.name)
                         .put("qualified_class_name", node.qualifiedClassName?.take(160) ?: JSONObject.NULL)
                         .put("fixed_invariant", node.isFixedInvariant)
+                        .put("registration_state", "DECLARED_IN_SYSTEM_GRAPH")
+                        .put("runtime_availability", "NOT_MEASURED")
                         .put("description", node.description.take(240)))
                 }
             })
@@ -1056,7 +1082,10 @@ internal object FridayEngineeringCommandBridge {
     private fun listTasks(args: JSONObject): JSONObject {
         requireOnlyKeys(args, emptySet())
         val tasks = FridayEngine.taskInbox?.tasks?.value.orEmpty().takeLast(MAX_TASK_RESULTS)
-        return JSONObject().put("count", tasks.size)
+        return JSONObject()
+            .put("scope", "local_task_inbox_entries_only")
+            .put("completion_semantics", "inbox_lifecycle_completion_not_proof_of_code_build_test_release_or_deployment")
+            .put("count", tasks.size)
             .put("tasks", JSONArray().apply {
                 tasks.forEach { task ->
                     put(JSONObject()

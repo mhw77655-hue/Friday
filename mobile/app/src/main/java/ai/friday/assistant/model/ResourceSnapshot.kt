@@ -11,7 +11,11 @@ package ai.friday.assistant.model
 interface ResourceSnapshot {
     val availableMemoryMb: Long
     val cpuLoadPercent: Double
-    val thermalLevel: Int // 0 = normal, 1 = throttled, 2 = critical
+    /** Whether cpuLoadPercent came from a valid two-sample /proc/stat delta. */
+    val cpuLoadStatus: String get() = "unknown"
+    val thermalLevel: Int // 0 = normal, 1 = throttled, 2 = critical; fallback is conservative.
+    /** Whether thermalLevel is an actual Android Thermal API reading or a fallback. */
+    val thermalStatus: String get() = "unknown"
     val batteryPercent: Int // 0..100
     val isCharging: Boolean
     /** True when Android reports system-wide low-memory pressure. */

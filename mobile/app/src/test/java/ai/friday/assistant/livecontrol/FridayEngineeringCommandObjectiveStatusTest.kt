@@ -33,6 +33,10 @@ class FridayEngineeringCommandObjectiveStatusTest {
         val summary = FridayEngineeringCommandBridge.summarizeObjectiveLedger(ledger)
         assertTrue(summary.getBoolean("available"))
         assertEquals(1, summary.getInt("objective_count"))
+        assertEquals(
+            "objective_plan_and_decomposition_state_not_proof_of_task_execution",
+            summary.getString("execution_state_semantics")
+        )
         assertEquals("IN_PROGRESS", summary.getJSONArray("objectives").getJSONObject(0).getString("status"))
         assertEquals(1, summary.getInt("phase_count"))
         assertEquals(1, summary.getJSONArray("phases").getJSONObject(0).getInt("evidence_ref_count"))
@@ -63,6 +67,11 @@ class FridayEngineeringCommandObjectiveStatusTest {
         assertFalse(consentOnly.getBoolean("cloud_execution_authorized"))
         assertFalse(consentOnly.getBoolean("worker_active"))
         assertTrue(consentOnly.getBoolean("worker_scheduled"))
+        assertEquals("BLOCKED", consentOnly.getString("execution_state"))
+        assertEquals(
+            "workmanager_schedule_exists_not_proof_of_active_execution",
+            consentOnly.getString("worker_scheduled_semantics")
+        )
         assertTrue(consentOnly.getJSONArray("blockers").toString().contains("chatgpt_plan_not_connected"))
 
         val connected = FridayEngineeringCommandBridge.summarizeBuilderReadiness(
@@ -77,6 +86,7 @@ class FridayEngineeringCommandObjectiveStatusTest {
         assertTrue(connected.getBoolean("cloud_execution_authorized"))
         assertTrue(connected.getBoolean("candidate_publication_ready"))
         assertTrue(connected.getBoolean("worker_active"))
+        assertEquals("RUNNING", connected.getString("execution_state"))
     }
 
     @Test
@@ -110,6 +120,7 @@ class FridayEngineeringCommandObjectiveStatusTest {
         assertFalse(result.getBoolean("candidate_publication_ready"))
         assertTrue(result.getJSONArray("blockers").toString().contains("no_authorized_execution_model"))
         assertFalse(result.getBoolean("worker_active"))
+        assertEquals("BLOCKED", result.getString("execution_state"))
     }
 
     @Test

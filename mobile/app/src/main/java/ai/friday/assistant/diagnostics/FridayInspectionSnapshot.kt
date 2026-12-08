@@ -38,7 +38,10 @@ data class FridayInspectionSnapshot(
     val processExitReasonCounts: Map<String, Int> = emptyMap(),
     val recentTurnEvents: List<TurnDiagnosticJournal.Event> = emptyList(),
     val nativeInferenceLibraryPresent: Boolean? = null,
+    /** Backward-compatible total of installed catalogue and imported GGUF files. */
     val installedGgufCount: Int? = null,
+    val installedCatalogGgufCount: Int? = null,
+    val importedGgufFileCount: Int? = null,
     val modelImportPhase: String = "IDLE",
     val modelImportModelId: String? = null,
     val modelImportBytesProcessed: Long = 0L,
@@ -61,6 +64,14 @@ data class FridayInspectionSnapshot(
     val managedOperation: ManagedOperationSnapshot? = null,
     val engineeringCommandQueue: JSONObject? = null
 ) {
+    private fun inferenceReadiness(): String = when {
+        inferenceActiveGenerationCount > 0 -> "generating"
+        inferenceActiveModelCount > 0 -> "model_loaded"
+        inferenceRuntimeState in setOf("SERVICE_READY", "READY") -> "service_ready_no_model"
+        inferenceRuntimeState == "UNKNOWN" -> "unknown"
+        else -> "unavailable"
+    }
+
     fun toJson(): JSONObject = JSONObject()
         .put("schema", SCHEMA)
         .put("captured_at_epoch_ms", capturedAtEpochMs)
@@ -70,13 +81,17 @@ data class FridayInspectionSnapshot(
         .put("app_version_code", appVersionCode)
         .put("android_api", androidApi)
         .put("network", network)
+        .put("network_semantics", "active_transport_only_not_verified_internet")
         .put("battery", battery)
         .put("shizuku", shizuku)
         .put("microphone_permission", microphonePermission)
         .put("speech_recognition", speechRecognition)
         .put("voice_runtime", voiceRuntime)
+        .put("voice_runtime_semantics", "voice_host_and_state_only_not_end_to_end_audio_quality")
         .put("model_runtime", modelRuntime)
+        .put("model_runtime_semantics", "model_tier_availability_for_activation_not_proof_of_loaded_model")
         .put("inference_runtime_state", closedEnum(INFERENCE_RUNTIME_STATES, inferenceRuntimeState))
+        .put("inference_readiness", inferenceReadiness())
         .put("inference_backend_id", inferenceBackendId?.takeIf { it.matches(Regex("[a-z][a-z0-9._-]{0,63}")) } ?: JSONObject.NULL)
         .put("inference_active_model_count", inferenceActiveModelCount.coerceAtLeast(0))
         .put("inference_active_generation_count", inferenceActiveGenerationCount.coerceAtLeast(0))
@@ -85,6 +100,9 @@ data class FridayInspectionSnapshot(
         })
         .put("native_inference_library_present", nativeInferenceLibraryPresent ?: JSONObject.NULL)
         .put("installed_gguf_count", installedGgufCount?.coerceAtLeast(0) ?: JSONObject.NULL)
+        .put("installed_gguf_count_semantics", "catalogue_plus_imported_private_vault_files_verified_by_path_and_size")
+        .put("installed_catalog_gguf_count", installedCatalogGgufCount?.coerceAtLeast(0) ?: JSONObject.NULL)
+        .put("imported_gguf_file_count", importedGgufFileCount?.coerceAtLeast(0) ?: JSONObject.NULL)
         .put("model_import", JSONObject()
             .put("phase", closedEnum(MODEL_IMPORT_PHASES, modelImportPhase))
             .put("model_id", modelImportModelId?.takeIf { it.matches(Regex("[a-z0-9._-]{1,64}")) } ?: JSONObject.NULL)
@@ -157,13 +175,17 @@ data class FridayInspectionSnapshot(
             .put("app_version_code", appVersionCode)
             .put("android_api", androidApi)
             .put("network", network)
+            .put("network_semantics", "active_transport_only_not_verified_internet")
             .put("battery", battery)
             .put("shizuku", shizuku)
             .put("microphone_permission", microphonePermission)
             .put("speech_recognition", speechRecognition)
             .put("voice_runtime", voiceRuntime)
+            .put("voice_runtime_semantics", "voice_host_and_state_only_not_end_to_end_audio_quality")
             .put("model_runtime", modelRuntime)
+            .put("model_runtime_semantics", "model_tier_availability_for_activation_not_proof_of_loaded_model")
             .put("inference_runtime_state", closedEnum(INFERENCE_RUNTIME_STATES, inferenceRuntimeState))
+            .put("inference_readiness", inferenceReadiness())
             .put("inference_backend_id", inferenceBackendId?.takeIf { it.matches(Regex("[a-z][a-z0-9._-]{0,63}")) } ?: JSONObject.NULL)
             .put("inference_active_model_count", inferenceActiveModelCount.coerceAtLeast(0))
             .put("inference_active_generation_count", inferenceActiveGenerationCount.coerceAtLeast(0))
@@ -172,6 +194,9 @@ data class FridayInspectionSnapshot(
             })
             .put("native_inference_library_present", nativeInferenceLibraryPresent ?: JSONObject.NULL)
             .put("installed_gguf_count", installedGgufCount?.coerceAtLeast(0) ?: JSONObject.NULL)
+            .put("installed_gguf_count_semantics", "catalogue_plus_imported_private_vault_files_verified_by_path_and_size")
+            .put("installed_catalog_gguf_count", installedCatalogGgufCount?.coerceAtLeast(0) ?: JSONObject.NULL)
+            .put("imported_gguf_file_count", importedGgufFileCount?.coerceAtLeast(0) ?: JSONObject.NULL)
             .put("model_import", local.getJSONObject("model_import"))
             .put("model_bootstrap_state", closedModelBootstrapState(modelBootstrapState))
             .put("voice_host_state", closedEnum(VOICE_HOST_STATES, voiceHostState))

@@ -35,8 +35,18 @@ object FridayInspectionSnapshotProvider {
         // written. Count the current private-vault markers directly so remote
         // inspection never reports a stale boot-time GGUF count as live truth.
         val modelLibrary = ai.friday.assistant.model.storage.OfflineModelLibrary.shared(context.applicationContext)
-        val installedGgufCount = ai.friday.assistant.model.storage.OfflineModelCatalog.all
+        val installedCatalogGgufCount = ai.friday.assistant.model.storage.OfflineModelCatalog.all
             .count { asset -> modelLibrary.isInstalled(asset) }
+        val importedRecords = ai.friday.assistant.model.storage.UniversalGgufImporter(context.applicationContext).installed()
+        val importedRoot = java.io.File(context.applicationContext.filesDir, "models/imported").canonicalFile
+        val importedGgufFileCount = importedRecords.count { record ->
+            runCatching {
+                val file = java.io.File(importedRoot, record.fileName).canonicalFile
+                file.parentFile?.canonicalFile == importedRoot &&
+                    file.isFile && file.canRead() && file.length() == record.bytes
+            }.getOrDefault(false)
+        }
+        val installedGgufCount = installedCatalogGgufCount + importedGgufFileCount
         // Read the same process-wide StateFlow observed by ModelScreen. This is
         // live importer state, not a separately reconstructed or simulated status.
         val modelImport = modelLibrary.state.value
@@ -128,6 +138,8 @@ object FridayInspectionSnapshotProvider {
             modelRuntime = modelStatus,
             nativeInferenceLibraryPresent = nativeInferenceLibraryPresent,
             installedGgufCount = installedGgufCount,
+            installedCatalogGgufCount = installedCatalogGgufCount,
+            importedGgufFileCount = importedGgufFileCount,
             modelImportPhase = modelImport.phase.name,
             modelImportModelId = modelImport.modelId,
             modelImportBytesProcessed = modelImport.importedBytes,
