@@ -255,7 +255,7 @@ class ObjectiveExecutionWorker(
                 }
                 try {
                     val repository = ai.friday.assistant.github.reporting.GitHubDevelopmentRepositoryClient(token)
-                    val review = ObjectiveBuilderCandidateExecutor(applicationContext, manager, repository)
+                    val review = ObjectiveBuilderCandidateExecutor(applicationContext, repository)
                         .reviewCandidate(pendingReview, commitSha)
                     val evidence = org.json.JSONObject()
                         .put("candidate_diff", runCatching { repository.readCommitDiff(commitSha) }.getOrNull()
@@ -326,7 +326,7 @@ class ObjectiveExecutionWorker(
                     android.util.Log.i(TAG, "Recovered existing candidate PR #" + recovered.number)
                     enqueueFollowUp(applicationContext, taskId)
                 } else {
-                    val candidate = ObjectiveBuilderCandidateExecutor(applicationContext, manager, repository).execute(child)
+                    val candidate = ObjectiveBuilderCandidateExecutor(applicationContext, repository).execute(child)
                     store.recordCandidatePublished(
                         taskId,
                         candidate.toJson().put("recovered_existing_branch", false)
