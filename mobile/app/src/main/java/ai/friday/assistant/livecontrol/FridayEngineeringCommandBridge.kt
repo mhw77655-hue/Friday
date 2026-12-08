@@ -643,8 +643,15 @@ internal object FridayEngineeringCommandBridge {
         requireOnlyKeys(args, emptySet())
         val manager = checkNotNull(FridayEngine.modelManager) { "model_manager_unavailable" }
         val resource = manager.currentResourceSnapshot()
+        val activeProviderType = manager.activeProvider.value.providerType
         return JSONObject()
-            .put("active_provider", manager.activeProvider.value.providerType.name)
+            .put("active_provider", activeProviderType.name)
+            .put("active_provider_is_heuristic_fallback", activeProviderType == ModelProviderType.HEURISTIC)
+            .put("active_provider_semantics", if (activeProviderType == ModelProviderType.HEURISTIC) {
+                "deterministic_heuristic_fallback_not_neural_model_generation"
+            } else {
+                "provider_identity_only_model_health_and_load_state_reported_separately"
+            })
             .put("available_providers", JSONArray(manager.availableProviders.value.map { it.providerType.name }))
             .put("is_loading", manager.isLoading.value)
             .put("active_health", providerHealthJson(manager.providerHealth.value))
@@ -1066,7 +1073,10 @@ internal object FridayEngineeringCommandBridge {
     private fun listTasks(args: JSONObject): JSONObject {
         requireOnlyKeys(args, emptySet())
         val tasks = FridayEngine.taskInbox?.tasks?.value.orEmpty().takeLast(MAX_TASK_RESULTS)
-        return JSONObject().put("count", tasks.size)
+        return JSONObject()
+            .put("scope", "local_task_inbox_entries_only")
+            .put("completion_semantics", "inbox_lifecycle_completion_not_proof_of_code_build_test_release_or_deployment")
+            .put("count", tasks.size)
             .put("tasks", JSONArray().apply {
                 tasks.forEach { task ->
                     put(JSONObject()
