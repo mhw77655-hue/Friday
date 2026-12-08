@@ -48,8 +48,13 @@ class AndroidResourceSnapshot(private val context: Context) : ResourceSnapshot {
             RESOURCE_ADAPTATION_WINDOW_MS
         )
 
+    @Volatile private var lastCpuLoadStatus: String = "not_sampled"
+
     override val cpuLoadPercent: Double
         get() = readCpuLoad()
+
+    override val cpuLoadStatus: String
+        get() = lastCpuLoadStatus
 
     override val thermalLevel: Int
         get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -87,13 +92,24 @@ class AndroidResourceSnapshot(private val context: Context) : ResourceSnapshot {
 
     @Synchronized
     private fun readCpuLoad(): Double {
-        val current = readProcStat() ?: return 100.0
+        val current = readProcStat()
+        if (current == null) {
+            lastCpuLoadStatus = "proc_stat_unreadable_or_malformed"
+            return 100.0 // Conservative admission fallback; status marks this as unknown, not measured load.
+        }
         val previous = previousCpuSample
         previousCpuSample = current
-        if (previous == null) return 0.0
+        if (previous == null) {
+            lastCpuLoadStatus = "awaiting_second_sample"
+            return 0.0
+        }
         val idleDelta = current.idle - previous.idle
         val totalDelta = current.total - previous.total
-        if (totalDelta <= 0 || idleDelta < 0) return 100.0
+        if (totalDelta <= 0 || idleDelta < 0) {
+            lastCpuLoadStatus = "invalid_counter_delta"
+            return 100.0 // Conservative admission fallback; status marks this as unknown, not measured load.
+        }
+        lastCpuLoadStatus = "available"
         return (((totalDelta - idleDelta) * 100.0) / totalDelta).coerceIn(0.0, 100.0)
     }
 
