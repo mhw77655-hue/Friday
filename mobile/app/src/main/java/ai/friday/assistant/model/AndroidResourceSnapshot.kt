@@ -56,19 +56,32 @@ class AndroidResourceSnapshot(private val context: Context) : ResourceSnapshot {
     override val cpuLoadStatus: String
         get() = lastCpuLoadStatus
 
+    @Volatile private var lastThermalStatus: String = "not_sampled"
+
     override val thermalLevel: Int
-        get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            try {
+        get() {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                lastThermalStatus = "unsupported_api_conservative_fallback"
+                return 1
+            }
+            return try {
                 val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
-                mapAndroidThermalStatus(pm.currentThermalStatus)
+                val status = pm.currentThermalStatus
+                if (status !in 0..6) {
+                    lastThermalStatus = "invalid_api_value_conservative_fallback"
+                    2
+                } else {
+                    lastThermalStatus = "available"
+                    mapAndroidThermalStatus(status)
+                }
             } catch (_: Exception) {
-                // An unavailable thermal sensor is unknown pressure, not an all-clear.
+                lastThermalStatus = "api_error_conservative_fallback"
                 2
             }
-        } else {
-            // This Android version cannot provide the thermal API.
-            1
         }
+
+    override val thermalStatus: String
+        get() = lastThermalStatus
 
     override val batteryPercent: Int
         get() {
@@ -105,7 +118,7 @@ class AndroidResourceSnapshot(private val context: Context) : ResourceSnapshot {
         }
         val idleDelta = current.idle - previous.idle
         val totalDelta = current.total - previous.total
-        if (totalDelta <= 0 || idleDelta < 0) {
+        if (totalDelta <= 0 || idleDelta < 0 || idleDelta > totalDelta) {
             lastCpuLoadStatus = "invalid_counter_delta"
             return 100.0 // Conservative admission fallback; status marks this as unknown, not measured load.
         }
@@ -121,12 +134,18 @@ class AndroidResourceSnapshot(private val context: Context) : ResourceSnapshot {
     }
 
     private fun readProcStat(): ProcStat? = try {
-        val tokens = File("/proc/stat").readLines().first().split(Regex("\\s+"))
-        val ticks = tokens.drop(1).mapNotNull { it.toLongOrNull() }
-        // standard layout: user nice system idle iowait irq softirq steal ...
-        val idle = (ticks.getOrNull(3) ?: 0) + (ticks.getOrNull(4) ?: 0)
-        ProcStat(idle = idle, total = ticks.sum())
-    } catch (e: Exception) {
+        val firstLine = File("/proc/stat").useLines { lines -> lines.firstOrNull() }
+            ?: return null
+        val tokens = firstLine.trim().split(Regex("\\s+"))
+        if (tokens.firstOrNull() != "cpu" || tokens.size < 5) return null
+        val ticks = tokens.drop(1).map { token -> token.toLongOrNull() ?: return null }
+        // user, nice, system and idle are mandatory; iowait is optional.
+        if (ticks.size < 4) return null
+        val idle = Math.addExact(ticks[3], ticks.getOrElse(4) { 0L })
+        val total = ticks.fold(0L) { sum, value -> Math.addExact(sum, value) }
+        if (total <= 0L || idle > total) return null
+        ProcStat(idle = idle, total = total)
+    } catch (_: Exception) {
         null
     }
 }
