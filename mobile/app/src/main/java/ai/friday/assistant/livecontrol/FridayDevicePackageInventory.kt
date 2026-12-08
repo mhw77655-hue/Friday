@@ -105,9 +105,12 @@ internal object FridayDevicePackageInventory {
         require(requestedLimit in 1..MAX_PAGE_SIZE) { "package_inventory_limit_invalid" }
         val file = inventoryFile(context)
         require(file.isFile && file.length() in 1..MAX_FILE_BYTES) { "package_inventory_not_scanned" }
-        val root = JSONObject(file.readText(Charsets.UTF_8))
-        require(root.optString("schema") == SCHEMA) { "package_inventory_schema_invalid" }
-        val metadata = root.optJSONArray("metadata") ?: throw IllegalStateException("package_inventory_metadata_missing")
+        // AtomicFile.openRead() restores the last committed backup after an
+        // interrupted write. Reading the base File directly bypasses that
+        // recovery guarantee and can expose a partial inventory.
+        val atomic = AtomicFile(file)
+        val root = atomic.openRead().bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
+        val metadata = validateStoredInventory(root)
         require(offset <= metadata.length()) { "package_inventory_offset_out_of_range" }
         val end = minOf(metadata.length(), offset + requestedLimit)
         val page = JSONArray()
@@ -122,6 +125,55 @@ internal object FridayDevicePackageInventory {
             .put("next_offset", if (end < metadata.length()) end else JSONObject.NULL)
             .put("truncated", root.optBoolean("truncated"))
             .put("packages", page)
+    }
+
+    /**
+     * Validate the persisted snapshot again before exposing any page. The file
+     * is private app storage, but checksum and structural validation prevent a
+     * partial/corrupt write from being mistaken for a complete package scan.
+     */
+    internal fun validateStoredInventory(root: JSONObject): JSONArray {
+        require(root.optString("schema") == SCHEMA) { "package_inventory_schema_invalid" }
+        require(root.optString("backend") == "ipackage_manager_binder") {
+            "package_inventory_backend_untrusted"
+        }
+        val uid = root.optInt("uid", -1)
+        require(uid == 0 || uid == 2000) { "package_inventory_identity_untrusted" }
+        val capturedAt = root.optLong("captured_at_epoch_ms", -1L)
+        require(capturedAt > 0L) { "package_inventory_timestamp_invalid" }
+        require(root.has("truncated") && root.opt("truncated") is Boolean) {
+            "package_inventory_truncation_state_invalid"
+        }
+        val metadata = root.optJSONArray("metadata")
+            ?: throw IllegalStateException("package_inventory_metadata_missing")
+        val count = root.optInt("count", -1)
+        require(count in 1..MAX_PACKAGES && metadata.length() == count) {
+            "package_inventory_count_mismatch"
+        }
+        val expectedDigest = root.optString("inventory_sha256")
+        require(expectedDigest.matches(Regex("^[0-9a-f]{64}$")) &&
+            sha256(metadata.toString()) == expectedDigest
+        ) { "package_inventory_digest_mismatch" }
+
+        val seen = HashSet<String>(count)
+        var systemCount = 0
+        var userCount = 0
+        for (index in 0 until metadata.length()) {
+            val item = metadata.optJSONObject(index)
+                ?: throw IllegalStateException("package_inventory_row_invalid")
+            val name = item.optString("package_name")
+            require(PACKAGE_NAME.matches(name) && seen.add(name)) {
+                "package_inventory_identity_invalid"
+            }
+            require(item.has("system_app") && item.opt("system_app") is Boolean) {
+                "package_inventory_system_flag_invalid"
+            }
+            if (item.optBoolean("system_app")) systemCount++ else userCount++
+        }
+        require(root.optInt("system_count", -1) == systemCount &&
+            root.optInt("user_count", -1) == userCount
+        ) { "package_inventory_classification_counts_mismatch" }
+        return metadata
     }
 
     private fun inventoryFile(context: Context): File {
