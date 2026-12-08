@@ -329,7 +329,7 @@ class NanoSymbioticPolicyTest {
 
     @Test
     fun `Nano observation cadence adapts to the measured operating mode`() {
-        assertEquals(5_000L, nanoObservationIntervalMs(SymbioticMode.CRITICAL))
+        assertEquals(30_000L, nanoObservationIntervalMs(SymbioticMode.CRITICAL))
         assertEquals(10_000L, nanoObservationIntervalMs(SymbioticMode.PERFORMANCE))
         assertEquals(20_000L, nanoObservationIntervalMs(SymbioticMode.BALANCED))
         assertEquals(60_000L, nanoObservationIntervalMs(SymbioticMode.ECO))
