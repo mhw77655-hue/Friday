@@ -628,7 +628,8 @@ internal object FridayEngineeringCommandBridge {
                     val filePresent = file != null &&
                         file.parentFile?.canonicalFile == root &&
                         file.isFile && file.canRead()
-                    val memoryProfile = if (filePresent) {
+                    val sizeMatches = filePresent && file?.length() == record.bytes
+                    val memoryProfile = if (sizeMatches) {
                         runCatching { GgufInspector.inspect(requireNotNull(file)).runtimeMemoryProfile }.getOrNull()
                     } else null
                     val memoryAdmission = memoryProfile?.let { profile ->
@@ -651,11 +652,18 @@ internal object FridayEngineeringCommandBridge {
                         .put("tensor_count", record.tensorCount)
                         .put("sha256_prefix", record.sha256.take(12))
                         .put("file_present", filePresent)
-                        .put("size_matches", filePresent && file?.length() == record.bytes)
+                        .put("size_matches", sizeMatches)
                         .put("quantization_types", JSONArray(record.quantizationTypes))
                         .put("memory_preflight", memoryProfile?.let { profile ->
                             modelMemoryPreflightJson(profile, memoryAdmission)
-                        } ?: JSONObject().put("status", if (filePresent) "inspection_failed" else "file_unavailable"))
+                        } ?: JSONObject().put(
+                            "status",
+                            when {
+                                !filePresent -> "file_unavailable"
+                                !sizeMatches -> "file_integrity_mismatch"
+                                else -> "inspection_failed"
+                            }
+                        ))
                     )
                 }
             })
