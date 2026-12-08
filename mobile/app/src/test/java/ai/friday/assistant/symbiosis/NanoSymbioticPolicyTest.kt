@@ -341,5 +341,6 @@ class NanoSymbioticPolicyTest {
         assertEquals(8_000L, nextNanoObservationRetryDelayMs(4_000L))
         assertEquals(120_000L, nextNanoObservationRetryDelayMs(120_000L))
         assertEquals(120_000L, nextNanoObservationRetryDelayMs(240_000L))
+        assertEquals(120_000L, nextNanoObservationRetryDelayMs(Long.MAX_VALUE))
     }
 }
