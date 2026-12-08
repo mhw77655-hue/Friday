@@ -457,7 +457,7 @@ internal class ObjectiveBuilderCandidateExecutor(
             .trim()
         val start = cleaned.indexOf('{')
         val end = cleaned.lastIndexOf('}')
-        require(start >= 0 && end > start) { "The local Builder did not return JSON." }
+        require(start >= 0 && end > start) { "The cloud Builder did not return JSON." }
         return JSONObject(cleaned.substring(start, end + 1))
     }
 
