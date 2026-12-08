@@ -300,6 +300,7 @@ class GitHubDevelopmentRepositoryClientTest {
             val inputs = payload.getJSONObject("inputs")
             assertEquals("false", inputs.getString("force_release"))
             assertEquals("true", inputs.getString("publish_release"))
+            assertEquals(sha1, inputs.getString("target_sha"))
         } finally {
             server.shutdown()
         }
