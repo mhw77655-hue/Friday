@@ -781,6 +781,8 @@ class ModelManager(
                 dependency = "friday-native-offline-inference",
                 recoverability = ai.friday.assistant.failure.Recoverability.RETRYABLE,
                 recoveryAction = ai.friday.assistant.failure.RecoveryAction.RETRY,
+                failureCause = ai.friday.assistant.failure.FailureCause.DEPENDENCY_FAILURE,
+                state = "offline_model_runtime_unavailable",
                 userMessage = MODEL_SERVER_UNREACHABLE_REPLY
             )
         )
