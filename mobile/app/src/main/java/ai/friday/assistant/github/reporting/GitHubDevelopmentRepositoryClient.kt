@@ -802,6 +802,61 @@ class GitHubDevelopmentRepositoryClient(
         val details: List<String>
     )
 
+    data class SignedReleaseDispatch(
+        val mainCommitSha: String,
+        val verifiedChecks: Int,
+        val workflowRunId: Long?
+    )
+
+    /**
+     * Owner-authorized phone-to-release handoff. The Android app is the initiator;
+     * GitHub Actions is only the isolated compiler/signer. This fixed workflow
+     * cannot accept arbitrary commands, refs, signing material or file paths.
+     *
+     * The owner must confirm in Friday's UI. We also verify that the stored
+     * credential belongs to the repository owner, that main has not moved, and
+     * that the exact current main commit has a complete successful CI result.
+     */
+    fun dispatchSignedReleaseBuild(ownerConfirmed: Boolean): SignedReleaseDispatch {
+        require(ownerConfirmed) { "The owner must explicitly approve production release dispatch in Friday." }
+        val account = getJson("https://api.github.com/user").optString("login")
+        require(account.equals(REPOSITORY_OWNER, ignoreCase = true)) {
+            "The configured GitHub credential is not authenticated as the Friday repository owner."
+        }
+        val mainSha = getRef("main")
+        val checks = inspectCandidateChecks(mainSha)
+        require(checks.state == "SUCCESS" && checks.total > 0 &&
+            checks.completed == checks.total && checks.failed == 0
+        ) {
+            "The exact current main commit has not passed all required CI checks; no signed release was dispatched."
+        }
+        val payload = JSONObject()
+            .put("ref", "main")
+            .put(
+                "inputs",
+                JSONObject()
+                    .put("force_release", "false")
+                    .put("publish_release", "true")
+            )
+        val response = request(
+            apiRoot + "/actions/workflows/release.yml/dispatches",
+            "POST",
+            payload.toString()
+        )
+        response.use {
+            if (it.code == 204) {
+                return SignedReleaseDispatch(mainSha, checks.completed, null)
+            }
+            if (it.code == 200) {
+                val body = runCatching { JSONObject(it.body?.string().orEmpty()) }
+                    .getOrElse { throw IOException("GitHub accepted release dispatch but returned invalid run metadata.") }
+                val runId = body.optLong("workflow_run_id", -1L).takeIf { it > 0L }
+                return SignedReleaseDispatch(mainSha, checks.completed, runId)
+            }
+            throw IOException(apiError(it.code, "dispatch the owner-approved signed Friday release"))
+        }
+    }
+
     /** Read-only CI status inspection for a candidate commit. */
     fun inspectCandidateChecks(commitSha: String): CandidateChecks {
         require(commitSha.matches(Regex("[0-9a-f]{40}"))) { "Candidate commit SHA is invalid." }
