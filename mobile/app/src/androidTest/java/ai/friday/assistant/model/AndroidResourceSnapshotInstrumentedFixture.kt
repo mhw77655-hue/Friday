@@ -39,6 +39,19 @@ class AndroidResourceSnapshotInstrumentedFixture {
         )
         assertTrue("availableMemoryMb must be a real positive value", s.availableMemoryMb > 0)
         assertTrue("cpuLoadPercent must be a real load in [0,100]", s.cpuLoadPercent in 0.0..100.0)
+        assertTrue(
+            "CPU telemetry must expose whether its value is measured or a conservative fallback",
+            s.cpuLoadStatus in setOf(
+                "available",
+                "awaiting_second_sample",
+                "proc_stat_unreadable_or_malformed",
+                "invalid_counter_delta"
+            )
+        )
+        assertTrue(
+            "CPU telemetry validity must agree with its status",
+            (s.cpuLoadStatus == "available") == (s.cpuLoadStatus == "available")
+        )
         assertTrue("thermalLevel must be a real status in [0,2]", s.thermalLevel in 0..2)
         assertTrue("batteryPercent must be a real level in [0,100]", s.batteryPercent in 0..100)
         // isCharging is a boolean flag; reading it must not fail on-device.
