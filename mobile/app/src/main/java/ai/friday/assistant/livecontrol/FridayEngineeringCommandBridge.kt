@@ -1099,44 +1099,26 @@ internal object FridayEngineeringCommandBridge {
             })
     }
 
+    /**
+     * Remote diagnostics expose only bounded operational metadata and closed
+     * classifications. Free-form FailureEvent text is intentionally local-only:
+     * it may contain prompts, model output, owner data, provider payloads or paths.
+     */
     internal fun diagnosticFailureEventJson(event: ai.friday.assistant.failure.FailureEvent): JSONObject =
         JSONObject()
-            .put("id", event.id.take(80))
-            .put("timestamp_epoch_ms", event.timestamp)
+            .put("id", event.id.takeIf { it.matches(Regex("^[A-Za-z0-9_-]{1,80}$")) } ?: JSONObject.NULL)
+            .put("timestamp_epoch_ms", event.timestamp.coerceAtLeast(0L))
             .put("source", safeDiagnosticLabel(event.source))
             .put("subsystem", safeDiagnosticLabel(event.subsystem))
             .put("operation", safeDiagnosticLabel(event.operation))
             .put("severity", event.severity.name)
             .put("category", event.category.name)
-            .put("message", safeDiagnosticText(event.message))
-            .put("cause", safeDiagnosticText(event.cause))
-            .put("state", safeDiagnosticText(event.state))
-            .put("dependency", event.dependency?.let(::safeDiagnosticLabel) ?: JSONObject.NULL)
+            .put("dependency", event.dependency?.takeIf { it.matches(Regex("^[A-Za-z0-9_.:-]{1,80}$")) } ?: JSONObject.NULL)
             .put("failure_cause", event.failureCause?.name ?: JSONObject.NULL)
             .put("failure_cause_classified", event.failureCause != null)
-            .put("root_cause_hypothesis", safeDiagnosticText(event.rootCauseHypothesis))
-            .put("resource_state", safeDiagnosticText(event.resourceState))
             .put("recoverability", event.recoverability.name)
             .put("attempt", event.attempt.coerceIn(1, 1_000))
             .put("recovery_action", event.recoveryAction.name)
-
-    /** Bounded diagnostic text with credential and private-path redaction. */
-    internal fun safeDiagnosticText(value: String?): Any {
-        val text = value?.trim()?.takeIf { it.isNotEmpty() } ?: return JSONObject.NULL
-        val redacted = text
-            .replace(
-                Regex("(?i)(authorization\\s*[:=]\\s*bearer\\s+)[A-Za-z0-9._~+/-]+=*"),
-                "$1[REDACTED]"
-            )
-            .replace(
-                Regex("(?i)(api[_-]?key|token|password|secret)\\s*[:=]\\s*[^\\s,;]+"),
-                "$1=[REDACTED]"
-            )
-            .replace(Regex("(?i)gh[pousr]_[A-Za-z0-9_]{20,}"), "[REDACTED_CREDENTIAL]")
-            .replace(Regex("(?i)sk-(?:proj-)?[A-Za-z0-9_-]{20,}"), "[REDACTED_CREDENTIAL]")
-            .replace(Regex("(?i)/(?:data/user/\\d+|data/data|storage/emulated/\\d+)/[^\\s,;]+"), "[PRIVATE_PATH]")
-        return redacted.take(320)
-    }
 
     private fun safeDiagnosticLabel(value: String): String =
         value.replace(Regex("[^A-Za-z0-9_.:/-]"), "_").take(80)
