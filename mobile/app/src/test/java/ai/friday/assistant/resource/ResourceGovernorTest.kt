@@ -3,6 +3,7 @@ package ai.friday.assistant.resource
 import ai.friday.assistant.genome.GenomeBuilder
 import ai.friday.assistant.genome.MutationOperator
 import ai.friday.assistant.genome.ResourceBudget
+import ai.friday.assistant.genome.SafetyConstraint
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -115,5 +116,38 @@ class ResourceGovernorTest {
         val result = governor.requestAdmission(smallGenome(), "lowbatt")
         assertFalse(result.admitted)
         assertTrue(result.reasons.any { it.contains("Battery") })
+    }
+
+    @Test
+    fun `no network safety constraint rejects admission when network is available`() {
+        val governor = ResourceGovernor()
+        governor.updateDeviceState(DeviceResourceState(networkAvailable = true))
+        val isolated = GenomeBuilder("isolated")
+            .resourceBudget(maxMemoryMb = 100, maxCpuPercent = 10.0)
+            .safety(SafetyConstraint.NO_NETWORK)
+            .mutationOperator(MutationOperator.PARAMETER_MUTATION)
+            .build()
+
+        val result = governor.requestAdmission(isolated, "isolated")
+
+        assertFalse(result.admitted)
+        assertTrue(result.reasons.any { it.contains("network must be unavailable") })
+        assertEquals(0, governor.activeCount())
+    }
+
+    @Test
+    fun `no network safety constraint allows admission when network is unavailable`() {
+        val governor = ResourceGovernor()
+        governor.updateDeviceState(DeviceResourceState(networkAvailable = false))
+        val isolated = GenomeBuilder("isolated-offline")
+            .resourceBudget(maxMemoryMb = 100, maxCpuPercent = 10.0)
+            .safety(SafetyConstraint.NO_NETWORK)
+            .mutationOperator(MutationOperator.PARAMETER_MUTATION)
+            .build()
+
+        val result = governor.requestAdmission(isolated, "isolated-offline")
+
+        assertTrue(result.admitted)
+        assertEquals(1, governor.activeCount())
     }
 }
