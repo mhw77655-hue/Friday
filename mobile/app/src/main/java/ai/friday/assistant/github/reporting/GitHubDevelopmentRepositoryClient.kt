@@ -855,6 +855,7 @@ class GitHubDevelopmentRepositoryClient(
                 JSONObject()
                     .put("force_release", "false")
                     .put("publish_release", "true")
+                    .put("target_sha", mainSha)
             )
         val response = request(
             apiRoot + "/actions/workflows/release.yml/dispatches",
