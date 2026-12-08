@@ -710,5 +710,5 @@ internal fun nanoObservationIntervalMs(mode: SymbioticMode): Long = when (mode) 
 }
 
 internal fun nextNanoObservationRetryDelayMs(currentDelayMs: Long): Long =
-    (currentDelayMs.coerceAtLeast(2_000L) * 2L).coerceAtMost(120_000L)
+    currentDelayMs.coerceIn(2_000L, 60_000L) * 2L
 
