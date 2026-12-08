@@ -38,8 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -199,6 +197,11 @@ fun SelfDevelopmentScreen(onNavigate: (String) -> Unit) {
                 ) { Text(if (staged != null) "Review and install verified update" else "Open update controls") }
             }
         }
+
+        OutlinedButton(
+            onClick = { onNavigate("settings") },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Open development and connection setup") }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             OutlinedButton(onClick = { onNavigate("task_inbox") }, modifier = Modifier.weight(1f)) {
