@@ -205,7 +205,8 @@ class ProcessIsolatedModelBackend(context: Context) : StreamingModelBackend, Mod
             state = runCatching {
                 ModelBackendRuntimeState.valueOf(response.getString(InferenceService.KEY_RUNTIME_STATE) ?: "UNKNOWN")
             }.getOrDefault(ModelBackendRuntimeState.UNKNOWN),
-            capturedAtEpochMs = response.getLong(InferenceService.KEY_RUNTIME_CAPTURED_AT, 0L)
+            capturedAtEpochMs = response.getLong(InferenceService.KEY_RUNTIME_CAPTURED_AT, 0L),
+            unavailableReason = response.getString(InferenceService.KEY_ERROR)?.take(512)
         )
     }
 
