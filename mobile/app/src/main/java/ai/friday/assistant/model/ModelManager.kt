@@ -203,7 +203,7 @@ class ModelManager(
     ): Result<Unit> = try {
         val newProvider = when (type) {
             ModelProviderType.LLAMA_CPP, ModelProviderType.OLLAMA ->
-                throw UnsupportedOperationException("On-device model runtimes are disabled. Friday's native offline model runtime is not available yet.")
+                throw UnsupportedOperationException("Native offline inference is managed by Friday's isolated GGUF model lifecycle, not this legacy provider selector. Select an imported model through the offline model library.")
             ModelProviderType.REMOTE_FRIDAY, ModelProviderType.CLOUD ->
                 throw UnsupportedOperationException(
                     "Network inference is outside Friday's human runtime. Use the separate machine-side CloudModelRouter."
@@ -239,7 +239,7 @@ class ModelManager(
     suspend fun configureProvider(type: ModelProviderType, config: ProviderConfig): Result<Unit> = try {
         when (type) {
             ModelProviderType.LLAMA_CPP, ModelProviderType.OLLAMA -> return Result.failure(
-                UnsupportedOperationException("On-device model runtimes are disabled. Friday's native offline model runtime is not available yet.")
+                UnsupportedOperationException("Native offline inference is managed by Friday's isolated GGUF model lifecycle, not this legacy provider selector. Select an imported model through the offline model library.")
             )
             ModelProviderType.REMOTE_FRIDAY, ModelProviderType.CLOUD ->
                 return Result.failure(UnsupportedOperationException(
@@ -255,7 +255,7 @@ class ModelManager(
     /** Load a model on the given provider (Model Manager UI). */
     suspend fun loadModel(type: ModelProviderType, modelId: String): Result<Unit> {
         if (type == ModelProviderType.LLAMA_CPP || type == ModelProviderType.OLLAMA) {
-            return Result.failure(UnsupportedOperationException("Friday's native offline language-generation capability is not available in this build; machine-side compute is configured separately."))
+            return Result.failure(UnsupportedOperationException("Native offline inference is managed by Friday's isolated GGUF model lifecycle, not this legacy provider API. Select an imported model through the offline model library."))
         }
         if (type == ModelProviderType.CLOUD || type == ModelProviderType.REMOTE_FRIDAY) {
             return Result.failure(UnsupportedOperationException(
@@ -276,7 +276,7 @@ class ModelManager(
     /** Unload a model from the given provider (Model Manager UI). */
     suspend fun unloadModel(type: ModelProviderType): Result<Unit> {
         if (type == ModelProviderType.LLAMA_CPP || type == ModelProviderType.OLLAMA) {
-            return Result.failure(UnsupportedOperationException("On-device model runtimes are disabled."))
+            return Result.failure(UnsupportedOperationException("Native offline models are managed by Friday's isolated GGUF tier lifecycle, not this retired provider ID."))
         }
         if (type == ModelProviderType.CLOUD || type == ModelProviderType.REMOTE_FRIDAY) {
             return Result.failure(UnsupportedOperationException(
