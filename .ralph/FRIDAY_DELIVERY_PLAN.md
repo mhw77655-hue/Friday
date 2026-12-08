@@ -3594,3 +3594,106 @@ No blanket process killing, silent package disabling, arbitrary shell execution,
 
 ### 47.5 Immediate continuation
 Finish exact-main CI for commit `c83f682a08d376d6c5e98bca64dabdb7c9e95d95`; fix real regressions without weakening tests. Then extend the existing Shizuku inventory/metadata/AppOps path into a local resource-consumer report and validate it on the enrolled handset. After the candidate is built and installed in place, measure the actual phone under ordinary use and while Friday loads Qwen3.5. Physical resource recovery and model inference remain separate acceptance claims.
+
+
+# 48. Owner correction — merged end-of-year delivery and major-update learning gates — 2026-12-09
+
+**This is the newest and controlling continuation marker. It supersedes older continuation markers, including §30.18 and any earlier assistant-generated roadmap or summary.** When the owner says **"Continue the end-of-year plan"**, resume from this §48, first refresh the live repository, open PRs, exact-head CI and logs, current installed-app/handset evidence, and the actual December 31 delivery state. Then continue implementation. Do not resume an older checkpoint, restart planning, or ask the owner to repeat this instruction.
+
+## 48.1 One outcome, two inseparable objectives
+
+The December 31, 2026 outcome remains the controlling destination: deliver the strongest genuinely integrated, usable first version of the same continuing Friday individual that can be implemented and verified by the deadline. The phone application is Friday's first body and the owner's primary experience; the cloud is an optional expandable resource, not her identity or a continuity dependency.
+
+Run two objectives simultaneously:
+
+1. **End-of-year product outcome (primary destination):** improve the actual Friday experience—natural and interruptible voice, persistent identity and relationship continuity, local/offline operation, integrated cognition, emotional/social intelligence, perception, experience-driven development, initiative/agency, and non-human visual embodiment—according to the detailed acceptance requirements already defined in §§26, 30, 31, 36 and 44.
+2. **Development acceleration (enabling objective):** improve the installed app's truthfulness and reliability, Venom/local authority, UPA, Nano/NAE, Fabricator, direct AI resource pool, provider-neutral GitHub Builder, durable cloud execution, investigation, device intelligence, verification and self-update.
+
+Objective 2 exists to accelerate and deliver Objective 1. It must not become a substitute destination or monopolize the remaining schedule. Conversely, do not drop the enabling work: continue it in parallel wherever dependencies permit. Every work item must identify whether it directly advances the end-year product, unlocks multiple product capabilities, or removes a demonstrated recurring development bottleneck. Prefer work with multiple such benefits. Preserve one canonical Friday, one integrated product and one signed delivery candidate; do not create a competing roadmap or separate assistant.
+
+## 48.2 Workstream scheduling and priority
+
+- Keep the real user-visible interaction path—voice/input → understanding → shared cognitive state → memory/experience → response/action → outcome feedback—on the critical path from now through delivery. Start and continue voice work early; do not postpone it to the final days.
+- Continue local continuity, cognition, experience-driven learning, emotional/social understanding and supported perception/agency as product work, not as tasks that wait for the cloud factory to finish.
+- Continue Builder, resource negotiation, cloud execution, recovery, device intelligence, Fabricator and self-update in parallel. Integrate them when they improve the product or remove a measured bottleneck.
+- Keep architecture and resource selection liquid. No single model, provider, algorithm, execution environment, fixed cognitive-organ list or planner becomes permanent merely because it is currently available.
+- Do not spend scarce delivery time polishing infrastructure without a demonstrated contribution to product capability, verification quality or engineering throughput.
+- December 31 is the first integrated delivery target, not completion of the ultimate vision. Do not delete future capabilities to meet the first-delivery scope; stage them honestly.
+
+## 48.3 Mandatory major-update verification and learning gate
+
+**Every major Friday application update must test the major outcomes in the controlling plan, not merely the files changed in that update.** A major update is not accepted because it compiles, has green CI, merges, or contains many features. It must make Friday more capable and must make the engineering process more accurate at identifying what failed.
+
+For every major update, create a build-SHA-bound verification record containing:
+
+1. **Scope map:** map each relevant requirement in §§26, 30, 31, 36, 44 and this section to the exact production path, test, evidence and status. Include unchanged major capabilities as regression gates; mark a gate not applicable only with a reason.
+2. **Baseline and expected behaviour:** record the pre-update build/source SHA, runtime/model/provider configuration, device and test conditions, reproducible inputs, expected results and known limitations.
+3. **Major capability battery:** exercise the actual integrated application for:
+   - local conversation and real inference, including import/load/first-token/multi-turn where applicable;
+   - voice capture, recognition, response audio, interruption/turn-taking and supported languages;
+   - offline operation with network physically/logically disabled for every capability claimed to be local;
+   - identity, memory, corrections, relationship context and continuity across restart/model/provider changes and supported updates;
+   - experience-driven behavioural change on a held-out later situation, with transcript-replay/mechanism-off controls where relevant;
+   - cognition, uncertainty, emotional/social interpretation, perception and initiative to the extent claimed by the candidate;
+   - Builder investigation → task/resource selection → execution → tests → result verification → recovery/substitution;
+   - device inspection/resource attribution and truthful capability/diagnostic reporting;
+   - visual embodiment and accessibility/interaction where changed or claimed;
+   - signed update provenance, install/upgrade, preserved state, post-install health and rollback/recovery.
+4. **Regression and negative paths:** test failures, unavailable providers, exhausted/insufficient free quotas, network loss, process death, reboot, resource pressure, permission denial, malformed/unavailable telemetry, corrupt/incomplete artifacts, stale source revisions and duplicate/replayed tasks. Verify that the system preserves last-known-good state and does not claim success.
+5. **Physical-device boundary:** CI, JVM, static analysis, emulator and phone-twin results must remain separately labelled. Any claim about actual handset inference, offline voice, Android background behaviour, Shizuku, package inventory, installation or resource recovery requires fresh physical-device evidence. If the handset is unavailable, mark the relevant gate UNKNOWN/NOT_TESTED; do not silently substitute emulator evidence.
+6. **Exact-candidate provenance:** bind every result to the exact source SHA, APK hash, signing identity, model/runtime and test fixture. Re-run required validation after the final code change. A result from an earlier commit does not validate a later candidate.
+7. **Release decision:** record pass/fail/partial/blocked/unknown for every gate. No major update is accepted while a critical failure is hidden, misclassified or unsupported by evidence. Preserve a known-good candidate and recovery route.
+
+## 48.4 Failure diagnosis must become more accurate after every update
+
+Each major update must improve or at minimum not regress Friday's ability to tell what failed. Treat this as a measurable product/engineering quality gate, not a promise to "learn from CI".
+
+For every failed or ambiguous test, record:
+- observed symptom and exact reproduction;
+- affected build/source SHA, device/runtime and conditions;
+- evidence collected and evidence unavailable;
+- classified cause: product defect, integration/wiring defect, test defect, infrastructure/provider outage, permission/authorization, resource/host limit, data/state corruption, environmental condition, or UNKNOWN;
+- competing hypotheses, confidence and why alternatives were rejected or retained;
+- smallest discriminating experiment and its result;
+- root cause only when supported; otherwise preserve UNKNOWN;
+- repair or workaround, regression test and exact retest evidence;
+- whether the diagnostic classification was correct after the cause became known.
+
+Maintain a regression corpus of previously observed failures and ambiguous cases. Re-run it on every major update. Track at least:
+- failure-classification accuracy against subsequently confirmed causes;
+- false product-defect attribution rate;
+- UNKNOWN rate and whether it is appropriately calibrated rather than hidden;
+- reproduction rate for known failures;
+- time from first symptom to a supported diagnosis;
+- recurrence rate after a claimed repair;
+- regression escape rate into the physical-device candidate.
+
+Do not optimize these metrics by guessing more often or relabelling unresolved failures. Correctly reporting UNKNOWN is better than a confident false diagnosis. A diagnostic mechanism must not rely solely on the same component whose failure it is diagnosing. Each confirmed failure should improve a reusable test, diagnostic probe, provenance record or recovery mechanism where appropriate. Record what changed in diagnostic capability and show the before/after result. Do not claim accuracy improved without comparative evidence.
+
+## 48.5 Update log and evidence record
+
+For each major update, append a dated entry to the continuation log with:
+- user-visible outcome targeted and plan requirements covered;
+- PRs, commits and changed production paths;
+- exact build and artifact identity;
+- CI/test/device evidence with links and actual pass/fail counts;
+- all failures, classification, root-cause confidence and repair/retest;
+- diagnostic-accuracy comparison and new regression-corpus cases;
+- remaining UNKNOWN/NOT_TESTED/blocked gates;
+- install/release/rollback state;
+- next concrete action.
+
+Keep planned, implemented, merged, CI-validated, emulator-tested, physical-device-tested and owner-accepted as distinct states. A PR, class, schema, connected bridge, service-ready flag, successful build or passing emulator is never by itself proof of an end-to-end capability.
+
+## 48.6 Immediate continuation instruction
+
+On the next "Continue the end-of-year plan":
+
+1. Read this §48 first as the active continuation rule, then read the detailed acceptance requirements in §§26, 30, 31, 36 and 44.
+2. Refresh canonical main, all relevant open PRs, exact current workflow runs/jobs/logs, release artifacts and the current handset snapshot. Verify whether the prior PR #395, #397 and the current resource-field/Builder work are still open, merged, failed or superseded; do not assume any status from this log.
+3. Establish the current December 31 product critical path from actual implementation and test evidence. Report product progress separately from development-acceleration progress.
+4. Continue implementation immediately on the highest-leverage unblocked work. Keep product and enabling work moving in parallel; do not return with only another plan.
+5. Apply §48.3 and §48.4 to every major update and preserve the resulting evidence in this canonical plan and the APK-packaged copy.
+6. Do not ask the owner to install anything until a candidate is ready for the agreed update gate. Do not claim a physical-device result without current handset evidence.
+
+**Owner's instruction:** make the engineering system accelerate the December 31 Friday outcome. Do both simultaneously. Every major update must test the plan's major capabilities and make future failure diagnosis more accurate. The phrase "Continue the end-of-year plan" always means resume this newest integrated programme and its latest evidence—not an older continuation checkpoint.
