@@ -321,6 +321,29 @@ class GitHubDevelopmentRepositoryClientTest {
         }
     }
 
+    @Test fun `signed release dispatch refuses if main moves after CI verification`() {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"login":"mhw77655-hue"}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"object":{"sha":"$sha1"}}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody(
+            """{"total_count":4,"check_runs":[{"name":"debug-apk","status":"completed","conclusion":"success"},{"name":"Whole-repository source inventory and Kotlin vision audit","status":"completed","conclusion":"success"},{"name":"Disposable Android phone twin (instrumented)","status":"completed","conclusion":"success"},{"name":"Aggregate JVM test evidence","status":"completed","conclusion":"success"}]}"""
+        ))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"state":"pending","statuses":[]}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"object":{"sha":"$sha2"}}"""))
+        server.start()
+        try {
+            val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
+            val failure = runCatching {
+                GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
+                    .dispatchSignedReleaseBuild(ownerConfirmed = true)
+            }.exceptionOrNull()
+            assertTrue(failure is IllegalArgumentException)
+            assertEquals(5, server.requestCount)
+        } finally {
+            server.shutdown()
+        }
+    }
+
     @Test fun `signed release dispatch refuses pending CI before workflow dispatch`() {
         val server = MockWebServer()
         server.enqueue(MockResponse().setResponseCode(200).setBody("""{"login":"mhw77655-hue"}"""))
