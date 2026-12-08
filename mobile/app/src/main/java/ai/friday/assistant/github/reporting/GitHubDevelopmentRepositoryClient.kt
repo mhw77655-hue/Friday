@@ -826,10 +826,24 @@ class GitHubDevelopmentRepositoryClient(
         }
         val mainSha = getRef("main")
         val checks = inspectCandidateChecks(mainSha)
+        val requiredChecks = setOf(
+            "debug-apk",
+            "Whole-repository source inventory and Kotlin vision audit",
+            "Disposable Android phone twin (instrumented)",
+            "Aggregate JVM test evidence"
+        )
+        val observedChecks = checks.details.mapNotNull { detail ->
+            val first = detail.indexOf(':')
+            if (first <= 0) null else detail.substring(0, first) to detail.substring(first + 1)
+        }.toMap()
+        val missingOrFailed = requiredChecks.filter { observedChecks[it] != "completed:success" }
         require(checks.state == "SUCCESS" && checks.total > 0 &&
-            checks.completed == checks.total && checks.failed == 0
+            checks.completed == checks.total && checks.failed == 0 &&
+            missingOrFailed.isEmpty()
         ) {
-            "The exact current main commit has not passed all required CI checks; no signed release was dispatched."
+            "The exact current main commit has not passed every required Friday gate" +
+                (if (missingOrFailed.isEmpty()) "." else ": " + missingOrFailed.joinToString()) +
+                " No signed release was dispatched."
         }
         val payload = JSONObject()
             .put("ref", "main")
