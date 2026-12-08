@@ -845,6 +845,9 @@ class GitHubDevelopmentRepositoryClient(
                 (if (missingOrFailed.isEmpty()) "." else ": " + missingOrFailed.joinToString()) +
                 " No signed release was dispatched."
         }
+        require(getRef("main") == mainSha) {
+            "The main branch moved while Friday was checking CI; refresh evidence before dispatching a release."
+        }
         val payload = JSONObject()
             .put("ref", "main")
             .put(
