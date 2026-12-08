@@ -53,6 +53,9 @@ private data class SelfDevelopmentSnapshot(
     val objectiveCount: Int,
     val taskCount: Int,
     val completedTaskCount: Int,
+    val staleTaskCount: Int,
+    val unassignedTaskCount: Int,
+    val phasesNeedingReassessment: Int,
     val residentModelAvailable: Boolean,
     val chatGptConnected: Boolean,
     val backgroundConsent: Boolean,
@@ -114,7 +117,8 @@ fun SelfDevelopmentScreen(onNavigate: (String) -> Unit) {
                     else "Canonical development plan: missing or integrity not verified"
                 )
                 if (snapshot != null) {
-                    Text("Objectives: ${snapshot!!.objectiveCount} · tasks: ${snapshot!!.taskCount} · completed task records: ${snapshot!!.completedTaskCount}")
+                    Text("Objectives: ${snapshot!!.objectiveCount} · tasks: ${snapshot!!.taskCount} · completed records: ${snapshot!!.completedTaskCount}")
+                    Text("Stale tasks: ${snapshot!!.staleTaskCount} · unassigned tasks: ${snapshot!!.unassignedTaskCount} · phases needing reassessment: ${snapshot!!.phasesNeedingReassessment}")
                 }
             }
         }
@@ -287,6 +291,9 @@ private fun readSelfDevelopmentSnapshot(context: Context): SelfDevelopmentSnapsh
     var objectiveCount = 0
     var taskCount = 0
     var completedTaskCount = 0
+    var staleTaskCount = 0
+    var unassignedTaskCount = 0
+    var phasesNeedingReassessment = 0
     var planSourceRevision = "unknown"
     runCatching {
         if (planFile.isFile && metadataFile.isFile) {
@@ -306,8 +313,20 @@ private fun readSelfDevelopmentSnapshot(context: Context): SelfDevelopmentSnapsh
                 taskCount = tasks?.length() ?: 0
                 if (tasks != null) {
                     for (index in 0 until tasks.length()) {
-                        if (tasks.optJSONObject(index)?.optString("status") == "COMPLETED") {
-                            completedTaskCount++
+                        val task = tasks.optJSONObject(index) ?: continue
+                        when (task.optString("status")) {
+                            "COMPLETED" -> completedTaskCount++
+                            "STALE_PLAN_CHANGED", "REASSESSMENT_REQUIRED" -> staleTaskCount++
+                        }
+                        if (task.optString("executor") == "NOT_ASSIGNED") unassignedTaskCount++
+                    }
+                }
+                val phases = ledger.optJSONArray("phases")
+                if (phases != null) {
+                    for (index in 0 until phases.length()) {
+                        val phase = phases.optJSONObject(index) ?: continue
+                        if (phase.optString("status") in setOf("STALE_PLAN_CHANGED", "REASSESSMENT_REQUIRED")) {
+                            phasesNeedingReassessment++
                         }
                     }
                 }
@@ -354,6 +373,9 @@ private fun readSelfDevelopmentSnapshot(context: Context): SelfDevelopmentSnapsh
         objectiveCount = objectiveCount,
         taskCount = taskCount,
         completedTaskCount = completedTaskCount,
+        staleTaskCount = staleTaskCount,
+        unassignedTaskCount = unassignedTaskCount,
+        phasesNeedingReassessment = phasesNeedingReassessment,
         residentModelAvailable = residentAvailable,
         chatGptConnected = chatGptConnected,
         backgroundConsent = backgroundConsent,
