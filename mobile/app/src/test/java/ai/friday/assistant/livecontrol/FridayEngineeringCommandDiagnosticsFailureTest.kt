@@ -13,8 +13,8 @@ import org.junit.Test
 
 class FridayEngineeringCommandDiagnosticsFailureTest {
     private fun event(
-        message: String = "Model load failed",
-        cause: String? = "The native model backend rejected the imported artifact.",
+        message: String = "owner prompt: keep this private",
+        cause: String? = "provider payload: private model output",
         failureCause: FailureCause? = FailureCause.DEPENDENCY_FAILURE
     ) = FailureEvent(
         id = "fail-1",
@@ -30,42 +30,45 @@ class FridayEngineeringCommandDiagnosticsFailureTest {
         recoverability = Recoverability.RETRYABLE,
         attempt = 1,
         recoveryAction = RecoveryAction.RETRY,
-        failureCause = failureCause
+        failureCause = failureCause,
+        state = "private state string",
+        rootCauseHypothesis = "private hypothesis",
+        resourceState = "private resource detail"
     )
 
     @Test
-    fun `diagnostics expose the actual cause and classification`() {
+    fun `remote diagnostics expose closed failure classification without free-form details`() {
         val result = FridayEngineeringCommandBridge.diagnosticFailureEventJson(event())
-        assertEquals("Model load failed", result.getString("message"))
-        assertEquals(
-            "The native model backend rejected the imported artifact.",
-            result.getString("cause")
-        )
         assertEquals("DEPENDENCY_FAILURE", result.getString("failure_cause"))
         assertTrue(result.getBoolean("failure_cause_classified"))
         assertEquals("friday-native-offline-inference", result.getString("dependency"))
+        assertEquals("ModelManager", result.getString("source"))
+        assertFalse(result.has("message"))
+        assertFalse(result.has("cause"))
+        assertFalse(result.has("state"))
+        assertFalse(result.has("root_cause_hypothesis"))
+        assertFalse(result.has("resource_state"))
+        val serialized = result.toString()
+        assertFalse(serialized.contains("owner prompt"))
+        assertFalse(serialized.contains("provider payload"))
+        assertFalse(serialized.contains("private hypothesis"))
     }
 
     @Test
-    fun `unclassified failures remain explicitly unclassified but retain textual cause`() {
+    fun `unclassified failures remain explicitly unclassified`() {
         val result = FridayEngineeringCommandBridge.diagnosticFailureEventJson(
             event(failureCause = null)
         )
         assertTrue(result.isNull("failure_cause"))
         assertFalse(result.getBoolean("failure_cause_classified"))
-        assertEquals(
-            "The native model backend rejected the imported artifact.",
-            result.getString("cause")
-        )
     }
 
     @Test
-    fun `diagnostic text redacts credentials and private paths`() {
-        val raw = "token=ghp_123456789012345678901234567890123456 /data/user/0/ai.friday.assistant/files/models/private.gguf"
-        val safe = FridayEngineeringCommandBridge.safeDiagnosticText(raw) as String
-        assertFalse(safe.contains("ghp_"))
-        assertFalse(safe.contains("/data/user/0"))
-        assertTrue(safe.contains("[REDACTED]"))
-        assertTrue(safe.contains("[PRIVATE_PATH]"))
+    fun `remote dependency identifier rejects path and arbitrary text`() {
+        val result = FridayEngineeringCommandBridge.diagnosticFailureEventJson(
+            event().copy(dependency = "/data/user/0/ai.friday.assistant/private.gguf")
+        )
+        assertTrue(result.isNull("dependency"))
+        assertFalse(result.toString().contains("/data/user/0"))
     }
 }
