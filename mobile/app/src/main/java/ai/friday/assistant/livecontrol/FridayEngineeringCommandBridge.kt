@@ -901,6 +901,8 @@ internal object FridayEngineeringCommandBridge {
         val binder = checkNotNull(FridayEngine.runtimeBinder) { "runtime_binder_unavailable" }
         val active = binder.activeConnection.value
         return JSONObject()
+            .put("scope", "provider_runtime_connections_only")
+            .put("does_not_describe_in_app_inference_backend", true)
             .put("active_connection", active?.let { connection ->
                 val health = when (val state = connection.health) {
                     ai.friday.assistant.runtime.RuntimeHealth.HEALTHY -> "healthy"
@@ -1036,6 +1038,8 @@ internal object FridayEngineeringCommandBridge {
         val nodes = graph.allNodes().take(MAX_SYSTEM_NODES)
         val edges = nodes.flatMap { graph.edgesFrom(it.id) }.distinct().take(MAX_SYSTEM_EDGES)
         return JSONObject()
+            .put("evidence_type", "architecture_registration")
+            .put("runtime_availability_verified", false)
             .put("node_count", graph.nodeCount())
             .put("edge_count", graph.edgeCount())
             .put("nodes_truncated", graph.nodeCount() > MAX_SYSTEM_NODES)
@@ -1047,6 +1051,8 @@ internal object FridayEngineeringCommandBridge {
                         .put("organ_type", node.organType.name)
                         .put("qualified_class_name", node.qualifiedClassName?.take(160) ?: JSONObject.NULL)
                         .put("fixed_invariant", node.isFixedInvariant)
+                        .put("registration_state", "DECLARED_IN_SYSTEM_GRAPH")
+                        .put("runtime_availability", "NOT_MEASURED")
                         .put("description", node.description.take(240)))
                 }
             })
