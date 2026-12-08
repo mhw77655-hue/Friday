@@ -50,6 +50,7 @@ jobs:
     timeout-minutes: 90
     permissions:
       contents: write
+      pull-requests: read
     env:
       GH_TOKEN: ${{ github.token }}
       REPOSITORY: ${{ github.repository }}
@@ -327,6 +328,25 @@ jobs:
             echo "The signed APK still matches the current Android product source."
           fi
 
+      - name: Authorize one-time publication of the phone-owned self-development bootstrap
+        id: bootstrap_publication
+        if: >-
+          github.event_name == 'workflow_run' &&
+          env.PUBLISH_RELEASE != 'true' &&
+          steps.signing.outputs.configured == 'true' &&
+          steps.freshness.outputs.current == 'true' &&
+          steps.changes.outputs.release_needed == 'true' &&
+          steps.final_freshness.outputs.current == 'true'
+        run: |
+          set -euo pipefail
+          MERGED_BOOTSTRAP_PR="$(gh api "repos/$REPOSITORY/commits/$TARGET_SHA/pulls" --jq 'any(.[]; .number == 386 and .merged_at != null)')"
+          if [[ "$MERGED_BOOTSTRAP_PR" == "true" ]]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+            echo "The exact main commit is the merged phone-owned self-development bootstrap PR #386. Publishing its signed update once lets the already-installed Friday receive the on-device control surface." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Explain source changed during signed build
         if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true' && steps.final_freshness.outputs.current == 'false'
         run: |
@@ -338,7 +358,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Explain verified signed candidate withheld from publication
-        if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true' && steps.final_freshness.outputs.current == 'true' && env.PUBLISH_RELEASE != 'true'
+        if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true' && steps.final_freshness.outputs.current == 'true' && env.PUBLISH_RELEASE != 'true' && steps.bootstrap_publication.outputs.publish != 'true'
         run: |
           {
             echo "## Production-signed Friday candidate built — not published"
@@ -348,7 +368,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Select release publisher credential
-        if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true' && env.PUBLISH_RELEASE == 'true' && steps.final_freshness.outputs.current == 'true'
+        if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true' && steps.final_freshness.outputs.current == 'true' && (env.PUBLISH_RELEASE == 'true' || steps.bootstrap_publication.outputs.publish == 'true')
         env:
           DEDICATED_RELEASE_TOKEN: ${{ secrets.FRIDAY_RELEASE_PUBLISH_TOKEN }}
         run: |
@@ -374,7 +394,7 @@ jobs:
 
       - name: Publish the signed release
         id: publish
-        if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true' && steps.final_freshness.outputs.current == 'true' && env.PUBLISH_RELEASE == 'true'
+        if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true' && steps.final_freshness.outputs.current == 'true' && (env.PUBLISH_RELEASE == 'true' || steps.bootstrap_publication.outputs.publish == 'true')
         env:
           GH_TOKEN: ${{ secrets.FRIDAY_RELEASE_PUBLISH_TOKEN || github.token }}
         run: |
@@ -403,7 +423,7 @@ jobs:
 
 
       - name: One-time zero-touch publication for bounded Live Control command diagnostics recovery
-        if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true' && steps.final_freshness.outputs.current == 'true' && env.PUBLISH_RELEASE != 'true' && github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main'
+        if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true' && steps.final_freshness.outputs.current == 'true' && env.PUBLISH_RELEASE != 'true' && steps.bootstrap_publication.outputs.publish != 'true' && github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main'
         env:
           GH_TOKEN: ${{ secrets.FRIDAY_RELEASE_PUBLISH_TOKEN || github.token }}
           EXPECTED_CERT_SHA256: ${{ secrets.FRIDAY_RELEASE_CERT_SHA256 }}
@@ -456,7 +476,7 @@ jobs:
         run: echo "No release published because this CI result is not for the current main revision." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Explain release publication permission failure
-        if: env.PUBLISH_RELEASE == 'true' && failure() && steps.publish.outcome == 'failure'
+        if: (env.PUBLISH_RELEASE == 'true' || steps.bootstrap_publication.outputs.publish == 'true') && failure() && steps.publish.outcome == 'failure'
         run: |
           {
             echo "## Release publication failed after APK build/signing"
