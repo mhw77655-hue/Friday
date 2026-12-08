@@ -116,6 +116,22 @@ class ModelManagerTest {
     }
 
     @Test
+    fun `retired provider identifiers direct users to the native offline model library`() = runBlocking {
+        val m = manager()
+        val configure = m.configureProvider(ModelProviderType.LLAMA_CPP, ProviderConfig.Default)
+        val load = m.loadModel(ModelProviderType.OLLAMA, "local-model")
+        val unload = m.unloadModel(ModelProviderType.LLAMA_CPP)
+
+        listOf(configure, load, unload).forEach { result ->
+            assertTrue(result.isFailure)
+            assertTrue(
+                "legacy provider APIs must explain the supported GGUF activation path",
+                result.exceptionOrNull()?.message?.contains("offline model") == true
+            )
+        }
+    }
+
+    @Test
     fun `cloud and remote providers are absent from health checks`() = runBlocking {
         val m = manager()
         m.refreshHealth()
