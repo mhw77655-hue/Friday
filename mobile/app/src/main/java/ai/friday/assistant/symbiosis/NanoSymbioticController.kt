@@ -201,7 +201,7 @@ class NanoSymbioticController(
 
     /** Request an immediate observation after a real event or workload outcome. */
     fun requestRefresh(): Boolean {
-        val scope = workerScope ?: return false
+        val scope = workerScope?.takeIf { it.isActive } ?: return false
         scope.launch(Dispatchers.IO) { refreshWithEvidence() }
         return true
     }
