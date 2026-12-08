@@ -291,11 +291,11 @@ class GitHubDevelopmentRepositoryClientTest {
             assertEquals(sha1, result.mainCommitSha)
             assertEquals(4, result.verifiedChecks)
             assertTrue(result.workflowRunId == null)
-            val requests = (0 until 5).map { server.takeRequest() }
-            assertEquals(listOf("GET", "GET", "GET", "GET", "POST"), requests.map { it.method })
+            val requests = (0 until 6).map { server.takeRequest() }
+            assertEquals(listOf("GET", "GET", "GET", "GET", "GET", "POST"), requests.map { it.method })
             assertEquals("/user", requests[0].path)
-            assertTrue(requests[4].path!!.endsWith("/actions/workflows/release.yml/dispatches"))
-            val payload = JSONObject(requests[4].body.readUtf8())
+            assertTrue(requests[5].path!!.endsWith("/actions/workflows/release.yml/dispatches"))
+            val payload = JSONObject(requests[5].body.readUtf8())
             assertEquals("main", payload.getString("ref"))
             val inputs = payload.getJSONObject("inputs")
             assertEquals("false", inputs.getString("force_release"))
