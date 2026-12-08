@@ -418,11 +418,7 @@ class ObjectiveExecutionWorker(
                 .setRequiresBatteryNotLow(true)
                 .setRequiresStorageNotLow(true)
                 .build()
-            val initial = OneTimeWorkRequestBuilder<ObjectiveExecutionWorker>()
-                .setConstraints(constraints)
-                .setBackoffCriteria(androidx.work.BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
-                .addTag(UNIQUE_INITIAL_WORK)
-                .build()
+            val initial = initialRequest(constraints)
             manager.enqueueUniqueWork(
                 UNIQUE_INITIAL_WORK,
                 ExistingWorkPolicy.KEEP,
@@ -437,5 +433,29 @@ class ObjectiveExecutionWorker(
                 periodic
             )
         }
+
+        /**
+         * A resource/authorization change is an event, not a periodic poll.
+         * Append a fresh run behind any in-flight initial run so a credential
+         * saved just after a worker checked its old state cannot be lost.
+         */
+        fun wakeAfterResourceChange(context: Context) {
+            val constraints = Constraints.Builder()
+                .setRequiresBatteryNotLow(true)
+                .setRequiresStorageNotLow(true)
+                .build()
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                UNIQUE_INITIAL_WORK,
+                ExistingWorkPolicy.APPEND_OR_REPLACE,
+                initialRequest(constraints)
+            )
+        }
+
+        private fun initialRequest(constraints: Constraints) =
+            OneTimeWorkRequestBuilder<ObjectiveExecutionWorker>()
+                .setConstraints(constraints)
+                .setBackoffCriteria(androidx.work.BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
+                .addTag(UNIQUE_INITIAL_WORK)
+                .build()
     }
 }
