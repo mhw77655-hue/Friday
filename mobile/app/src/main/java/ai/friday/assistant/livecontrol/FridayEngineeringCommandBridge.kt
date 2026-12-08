@@ -518,9 +518,17 @@ internal object FridayEngineeringCommandBridge {
             .put("cloud_execution_authorized", cloudExecutionReady)
             .put("local_execution_authorized", residentModelAvailable)
             .put("execution_ready", executionReady)
+            .put("execution_ready_semantics", "preconditions_only_not_proof_of_worker_execution")
             .put("candidate_publication_ready", executionReady && githubCredentialConfigured)
             .put("worker_active", workerActive)
             .put("worker_scheduled", workerScheduled)
+            .put("worker_scheduled_semantics", "workmanager_schedule_exists_not_proof_of_active_execution")
+            .put("execution_state", when {
+                workerActive -> "RUNNING"
+                !executionReady -> "BLOCKED"
+                workerScheduled -> "SCHEDULED_NOT_RUNNING"
+                else -> "IDLE"
+            })
             .put("initial_work_states", JSONArray(initialWorkStates))
             .put("periodic_work_states", JSONArray(periodicWorkStates))
             .put("blockers", blockers)
@@ -539,6 +547,7 @@ internal object FridayEngineeringCommandBridge {
             .put("plan_sha256", ledger.optString("plan_sha256"))
             .put("source_revision", ledger.optString("source_revision"))
             .put("execution_state", ledger.optString("execution_state"))
+            .put("execution_state_semantics", "objective_plan_and_decomposition_state_not_proof_of_task_execution")
             .put("active_task_id", ledger.opt("active_task_id") ?: JSONObject.NULL)
             .put("created_at_epoch_ms", ledger.optLong("created_at_epoch_ms"))
             .put("updated_at_epoch_ms", ledger.optLong("updated_at_epoch_ms"))
