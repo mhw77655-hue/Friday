@@ -142,7 +142,9 @@ class AndroidResourceSnapshot(private val context: Context) : ResourceSnapshot {
         // user, nice, system and idle are mandatory; iowait is optional.
         if (ticks.size < 4) return null
         val idle = Math.addExact(ticks[3], ticks.getOrElse(4) { 0L })
-        val total = ticks.fold(0L) { sum, value -> Math.addExact(sum, value) }
+        // Linux guest/guest_nice counters are already included in user/nice;
+        // summing them again would double-count CPU time.
+        val total = ticks.take(8).fold(0L) { sum, value -> Math.addExact(sum, value) }
         if (total <= 0L || idle > total) return null
         ProcStat(idle = idle, total = total)
     } catch (_: Exception) {
