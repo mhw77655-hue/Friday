@@ -717,6 +717,11 @@ internal object FridayEngineeringCommandBridge {
         requireOnlyKeys(args, emptySet())
         val manager = checkNotNull(FridayEngine.modelManager) { "model_manager_unavailable" }
         val resource = manager.currentResourceSnapshot()
+        val systemAvailableMemoryMb = runCatching {
+            val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+            android.app.ActivityManager.MemoryInfo().also(activityManager::getMemoryInfo)
+                .availMem / (1024L * 1024L)
+        }.getOrNull()
         val activeProviderType = manager.activeProvider.value.providerType
         return JSONObject()
             .put("active_provider", activeProviderType.name)
@@ -742,26 +747,39 @@ internal object FridayEngineeringCommandBridge {
             ))
             .put("catalog_models", catalogModelInventory(context))
             .put("imported_models", importedModelsInventory(context, JSONObject()))
-            .put("resource_admission", JSONObject()
-                .put("available_memory_mb", resource.availableMemoryMb)
-                .put("total_memory_mb", resource.totalMemoryMb)
-                .put("memory_threshold_mb", resource.memoryThresholdMb)
-                .put("is_low_memory", resource.isLowMemory)
-                .put("cpu_load_percent", resource.cpuLoadPercent)
-                .put("cpu_load_status", resource.cpuLoadStatus)
-                .put("cpu_load_is_measured", resource.cpuLoadStatus == "available")
-                .put("thermal_level", resource.thermalLevel)
-                .put("thermal_status", resource.thermalStatus)
-                .put("thermal_is_measured", resource.thermalStatus == "available")
-                .put("battery_percent", resource.batteryPercent)
-                .put("is_charging", resource.isCharging)
-                .put("recent_oom_kills_15m", resource.recentOomKills)
-                .put("shizuku_memory_pressure_level", resource.shizukuMemoryPressureLevel ?: 0)
-                .put("psi_available", resource.psiSomeAvg10 != null || resource.psiFullAvg10 != null)
-                .put("psi_some_avg10", resource.psiSomeAvg10 ?: JSONObject.NULL)
-                .put("psi_full_avg10", resource.psiFullAvg10 ?: JSONObject.NULL)
-            )
+            .put("resource_admission", resourceAdmissionJson(resource, systemAvailableMemoryMb))
     }
+
+    /**
+     * Keep raw host measurements separate from adaptive admission headroom.
+     * CPU comes from aggregate /proc/stat, not Friday's process accounting.
+     */
+    internal fun resourceAdmissionJson(
+        resource: ai.friday.assistant.model.ResourceSnapshot,
+        systemAvailableMemoryMb: Long?
+    ): JSONObject = JSONObject()
+        .put("available_memory_mb", resource.availableMemoryMb)
+        .put("available_memory_mb_semantics", "effective_admission_headroom_after_nano_and_learned_reserves")
+        .put("system_available_memory_mb", systemAvailableMemoryMb ?: JSONObject.NULL)
+        .put("system_available_memory_mb_semantics", "android_activity_manager_avail_mem_before_friday_adaptive_reserves")
+        .put("total_memory_mb", resource.totalMemoryMb)
+        .put("memory_threshold_mb", resource.memoryThresholdMb)
+        .put("is_low_memory", resource.isLowMemory)
+        .put("cpu_load_percent", resource.cpuLoadPercent)
+        .put("cpu_load_scope", "whole_device_aggregate_not_friday_process_cpu")
+        .put("cpu_load_semantics", "aggregate_proc_stat_busy_delta_over_total_delta")
+        .put("cpu_load_status", resource.cpuLoadStatus)
+        .put("cpu_load_is_measured", resource.cpuLoadStatus == "available")
+        .put("thermal_level", resource.thermalLevel)
+        .put("thermal_status", resource.thermalStatus)
+        .put("thermal_is_measured", resource.thermalStatus == "available")
+        .put("battery_percent", resource.batteryPercent)
+        .put("is_charging", resource.isCharging)
+        .put("recent_oom_kills_15m", resource.recentOomKills)
+        .put("shizuku_memory_pressure_level", resource.shizukuMemoryPressureLevel ?: 0)
+        .put("psi_available", resource.psiSomeAvg10 != null || resource.psiFullAvg10 != null)
+        .put("psi_some_avg10", resource.psiSomeAvg10 ?: JSONObject.NULL)
+        .put("psi_full_avg10", resource.psiFullAvg10 ?: JSONObject.NULL)
 
     internal fun summarizeInAppModelTiers(
         residentLoaded: Boolean,
