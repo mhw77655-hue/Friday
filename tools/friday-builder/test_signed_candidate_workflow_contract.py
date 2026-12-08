@@ -43,6 +43,7 @@ class SignedCandidateWorkflowContractTests(unittest.TestCase):
     def test_phone_dispatched_release_is_pinned_to_exact_checked_main_sha(self):
         self.assertIn("target_sha:", self.workflow)
         self.assertIn("github.event.inputs.target_sha", self.workflow)
+        self.assertIn("ref: ${{ env.TARGET_SHA }}", self.workflow)
         self.assertIn("REQUESTED_SHA", self.workflow)
         self.assertIn('REQUESTED_SHA" != "$GITHUB_SHA"', self.workflow)
         self.assertIn('TARGET_SHA" != "$REQUESTED_SHA"', self.workflow)
