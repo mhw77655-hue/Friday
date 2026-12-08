@@ -145,7 +145,7 @@ fun SelfDevelopmentScreen(onNavigate: (String) -> Unit) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Build and verification", style = ai.friday.assistant.ui.theme.FridayType.Label)
                 Text(
-                    "Friday's on-device queue selects and tracks bounded work. A resident model is preferred; an explicitly authorized remote model may be used as a replaceable reasoning resource. GitHub CI compiles and tests candidate revisions in isolated workers. Friday checks the evidence and keeps release authority separate.",
+                    "Friday's on-device queue selects and tracks bounded work. A resident model is preferred; an explicitly authorized remote model may be used as a replaceable reasoning resource. GitHub CI currently compiles and tests Android candidates in isolated workers; this APK does not yet contain the full Android SDK/NDK toolchain for local APK compilation. Friday remains the authority for work selection, approval and verification, and a measured local build lane can be added later. The remote compiler is replaceable, not the owner of Friday.",
                     style = ai.friday.assistant.ui.theme.FridayType.Body
                 )
                 Text(
