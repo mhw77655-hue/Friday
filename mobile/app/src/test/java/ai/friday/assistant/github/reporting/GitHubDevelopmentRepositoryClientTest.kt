@@ -278,9 +278,10 @@ class GitHubDevelopmentRepositoryClientTest {
         server.enqueue(MockResponse().setResponseCode(200).setBody("""{"login":"mhw77655-hue"}"""))
         server.enqueue(MockResponse().setResponseCode(200).setBody("""{"object":{"sha":"$sha1"}}"""))
         server.enqueue(MockResponse().setResponseCode(200).setBody(
-            """{"total_count":1,"check_runs":[{"name":"android-emulator","status":"completed","conclusion":"success"}]}"""
+            """{"total_count":4,"check_runs":[{"name":"debug-apk","status":"completed","conclusion":"success"},{"name":"Whole-repository source inventory and Kotlin vision audit","status":"completed","conclusion":"success"},{"name":"Disposable Android phone twin (instrumented)","status":"completed","conclusion":"success"},{"name":"Aggregate JVM test evidence","status":"completed","conclusion":"success"}]}"""
         ))
         server.enqueue(MockResponse().setResponseCode(200).setBody("""{"state":"pending","statuses":[]}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"object":{"sha":"$sha1"}}"""))
         server.enqueue(MockResponse().setResponseCode(204))
         server.start()
         try {
