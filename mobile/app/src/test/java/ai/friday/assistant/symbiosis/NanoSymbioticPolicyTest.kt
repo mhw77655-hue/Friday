@@ -326,4 +326,21 @@ class NanoSymbioticPolicyTest {
         assertFalse(admission.allowed)
         assertEquals(0, admission.contextTokens)
     }
+
+    @Test
+    fun `Nano observation cadence adapts to the measured operating mode`() {
+        assertEquals(30_000L, nanoObservationIntervalMs(SymbioticMode.CRITICAL))
+        assertEquals(10_000L, nanoObservationIntervalMs(SymbioticMode.PERFORMANCE))
+        assertEquals(20_000L, nanoObservationIntervalMs(SymbioticMode.BALANCED))
+        assertEquals(60_000L, nanoObservationIntervalMs(SymbioticMode.ECO))
+    }
+
+    @Test
+    fun `Nano observation retry backs off and remains bounded`() {
+        assertEquals(4_000L, nextNanoObservationRetryDelayMs(2_000L))
+        assertEquals(8_000L, nextNanoObservationRetryDelayMs(4_000L))
+        assertEquals(120_000L, nextNanoObservationRetryDelayMs(120_000L))
+        assertEquals(120_000L, nextNanoObservationRetryDelayMs(240_000L))
+        assertEquals(120_000L, nextNanoObservationRetryDelayMs(Long.MAX_VALUE))
+    }
 }

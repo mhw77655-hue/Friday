@@ -11,6 +11,7 @@ import ai.friday.assistant.model.ShizukuMemoryTelemetry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -20,6 +21,17 @@ import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+
+/**
+ * Truthful state of the host-adaptation observer. A running coroutine is not
+ * considered healthy unless it has completed a real host refresh successfully.
+ */
+data class NanoObservationStatus(
+    val running: Boolean,
+    val lastSuccessfulObservationAtMs: Long?,
+    val consecutiveFailures: Int,
+    val lastFailure: String?
+)
 
 /**
  * Android host adapter for NAE. It observes the host and learns bounded
@@ -52,6 +64,9 @@ class NanoSymbioticController(
     private var monitor: Job? = null
     @Volatile private var workerScope: CoroutineScope? = null
     @Volatile private var lastHostStudyPersistAtMs: Long = 0L
+    @Volatile private var lastSuccessfulObservationAtMs: Long? = null
+    @Volatile private var consecutiveObservationFailures: Int = 0
+    @Volatile private var lastObservationFailure: String? = null
 
     /** Last durable-write failures, keyed by evidence domain; empty means no known failure. */
     fun persistenceFailures(): Map<String, String> = buildMap {
@@ -147,22 +162,73 @@ class NanoSymbioticController(
         ensureStorageDirectory(storageDir, appContext.filesDir)
         ShizukuMemoryTelemetry.initialize(appContext.filesDir)
         loadEvidence()
-        refresh()
+        refreshWithEvidence()
     }
 
-    /** Start low-frequency observation; safe to call more than once. */
+    /**
+     * Start host adaptation observation. Sampling cadence follows the measured
+     * operating envelope; a failed observation is recorded and retried with
+     * bounded backoff instead of silently killing the observer coroutine.
+     */
+    @Synchronized
     fun start(scope: CoroutineScope) {
         if (monitor?.isActive == true) return
         workerScope = scope
         // The main process owns the Shizuku monitor and publishes a fresh
         // private snapshot. This isolated process only reads that snapshot.
         monitor = scope.launch(Dispatchers.IO) {
+            var retryDelayMs = 2_000L
             while (isActive) {
-                refresh()
-                delay(15_000L)
+                val observed = refreshWithEvidence()
+                if (observed) {
+                    retryDelayMs = 2_000L
+                    delay(nanoObservationIntervalMs(mutablePlan.value.mode))
+                } else {
+                    delay(retryDelayMs)
+                    retryDelayMs = nextNanoObservationRetryDelayMs(retryDelayMs)
+                }
             }
         }
     }
+
+    /** Stop observation without discarding learned host or workload continuity. */
+    @Synchronized
+    fun stop() {
+        monitor?.cancel()
+        monitor = null
+        workerScope = null
+    }
+
+    /** Request an immediate observation after a real event or workload outcome. */
+    fun requestRefresh(): Boolean {
+        val scope = workerScope?.takeIf { it.isActive } ?: return false
+        scope.launch(Dispatchers.IO) { refreshWithEvidence() }
+        return true
+    }
+
+    fun observationStatus(): NanoObservationStatus = NanoObservationStatus(
+        running = monitor?.isActive == true,
+        lastSuccessfulObservationAtMs = lastSuccessfulObservationAtMs,
+        consecutiveFailures = consecutiveObservationFailures,
+        lastFailure = lastObservationFailure
+    )
+
+    private fun refreshWithEvidence(): Boolean = try {
+        refresh()
+        lastSuccessfulObservationAtMs = System.currentTimeMillis()
+        consecutiveObservationFailures = 0
+        lastObservationFailure = null
+        true
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (failure: Exception) {
+        consecutiveObservationFailures = (consecutiveObservationFailures + 1).coerceAtMost(1_000)
+        lastObservationFailure = failure.message?.take(240)
+            ?: failure::class.simpleName?.take(120)
+            ?: "Host observation failed."
+        false
+    }
+
 
     /** Live admission gate for large model loads and subsequent inference turns. */
     fun admitModel(modelBytes: Long, requestedContextTokens: Int): ModelAdmission {
@@ -317,7 +383,7 @@ class NanoSymbioticController(
         )
         workerScope?.launch(Dispatchers.IO) {
             persistEvidence()
-            refresh()
+            refreshWithEvidence()
         }
     }
 
@@ -631,4 +697,18 @@ internal fun ensureStorageDirectory(preferred: File, fallback: File): File {
     if (fallback.isDirectory || (fallback.mkdirs() && fallback.isDirectory)) return fallback
     throw IllegalStateException("No usable app-private storage directory is available.")
 }
+
+/**
+ * Host observation adapts to the current resource envelope rather than waking
+ * at one fixed cadence. These functions are pure so the policy is testable.
+ */
+internal fun nanoObservationIntervalMs(mode: SymbioticMode): Long = when (mode) {
+    SymbioticMode.CRITICAL -> 30_000L
+    SymbioticMode.PERFORMANCE -> 10_000L
+    SymbioticMode.BALANCED -> 20_000L
+    SymbioticMode.ECO -> 60_000L
+}
+
+internal fun nextNanoObservationRetryDelayMs(currentDelayMs: Long): Long =
+    currentDelayMs.coerceIn(2_000L, 60_000L) * 2L
 

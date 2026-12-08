@@ -9,7 +9,8 @@ class VenomSymbioticBondTest {
         platform: VenomHostPlatform,
         ram: Long = 8192,
         accelerators: Set<VenomAccelerator> = setOf(VenomAccelerator.CPU),
-        network: Boolean = true
+        network: Boolean = true,
+        cost: Double? = 0.2
     ) = VenomHostProfile(
         hostSessionId = id,
         platform = platform,
@@ -21,7 +22,7 @@ class VenomSymbioticBondTest {
         executionTargets = setOf("wasm", "native"),
         capabilities = setOf("inference", "storage"),
         networkAvailable = network,
-        estimatedHourlyCost = 0.2,
+        estimatedHourlyCost = cost,
         observedAtEpochMs = 1
     )
 
@@ -100,5 +101,14 @@ class VenomSymbioticBondTest {
         assertTrue(refresh.accepted)
         assertFalse(refresh.mustRebuildRuntimeCaches)
         assertEquals(1L, refresh.generation)
+    }
+
+    @Test fun unknownHostCostCannotSatisfyAnExplicitCostCeiling() {
+        val assessment = VenomSymbioticBond.assess(
+            host("unknown-cost", VenomHostPlatform.LINUX, cost = null),
+            VenomWorkloadRequirements(maximumHourlyCost = 1.0)
+        )
+        assertFalse(assessment.eligible)
+        assertTrue(assessment.reasons.any { it.contains("cost is unknown") })
     }
 }
