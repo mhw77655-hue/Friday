@@ -703,7 +703,7 @@ internal fun ensureStorageDirectory(preferred: File, fallback: File): File {
  * at one fixed cadence. These functions are pure so the policy is testable.
  */
 internal fun nanoObservationIntervalMs(mode: SymbioticMode): Long = when (mode) {
-    SymbioticMode.CRITICAL -> 5_000L
+    SymbioticMode.CRITICAL -> 30_000L
     SymbioticMode.PERFORMANCE -> 10_000L
     SymbioticMode.BALANCED -> 20_000L
     SymbioticMode.ECO -> 60_000L
