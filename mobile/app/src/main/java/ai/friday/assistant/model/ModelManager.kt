@@ -121,7 +121,25 @@ class ModelManager(
      */
     suspend fun runtimeDiagnosticsSnapshot(): ModelBackendRuntimeSnapshot? {
         val diagnostics = modelBackend as? ModelBackendRuntimeDiagnostics ?: return null
-        return runCatching { diagnostics.runtimeSnapshot() }.getOrNull()
+        return try {
+            diagnostics.runtimeSnapshot()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            // A failed bind/IPC request is itself useful runtime evidence. Do not
+            // collapse it to null: UNKNOWN plus a bounded reason distinguishes
+            // "not inspected" from "inspection attempted and failed".
+            ModelBackendRuntimeSnapshot(
+                backendId = "unknown",
+                processEpoch = "unknown",
+                activeModelCount = 0,
+                activeGenerationCount = 0,
+                capabilities = ModelBackendCapabilities.LEGACY,
+                state = ModelBackendRuntimeState.UNKNOWN,
+                capturedAtEpochMs = clock().coerceAtLeast(0L),
+                unavailableReason = (error.message ?: error.javaClass.simpleName).take(512)
+            )
+        }
     }
 
     // ---------------------------------------------------------------------
