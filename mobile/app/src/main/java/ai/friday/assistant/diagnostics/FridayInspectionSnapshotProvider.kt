@@ -48,7 +48,10 @@ object FridayInspectionSnapshotProvider {
         val modelManager = FridayEngine.modelManager
         val modelStatus = modelRuntimeStatus(
             modelManagerAvailable = modelManager != null,
-            residentModelAvailable = modelManager?.isTierAvailable(ai.friday.assistant.model.ModelTier.RESIDENT) == true,
+            localModelAvailable = modelManager?.let { manager ->
+                manager.isTierAvailable(ai.friday.assistant.model.ModelTier.RESIDENT) ||
+                    manager.isTierAvailable(ai.friday.assistant.model.ModelTier.ON_DEMAND_REASONING)
+            } == true,
             bootstrapState = modelBootstrapState
         )
         val batteryStatus = when {
@@ -168,10 +171,10 @@ object FridayInspectionSnapshotProvider {
     /** Uses the backend's live availability, not the unrelated active HTTP provider. */
     internal fun modelRuntimeStatus(
         modelManagerAvailable: Boolean,
-        residentModelAvailable: Boolean,
+        localModelAvailable: Boolean,
         bootstrapState: String = "UNKNOWN"
     ): String = when {
-        residentModelAvailable -> "ready"
+        localModelAvailable -> "ready"
         bootstrapState in setOf("ENGINE_INITIALIZATION_FAILED", "ENGINE_COMPOSITION_INCOMPLETE", "FAILED") -> "unavailable"
         bootstrapState in setOf("DOWNLOADING", "LOADING", "WAITING_FOR_ENGINE", "WAITING_FOR_HOST_REPORT") -> "starting"
         bootstrapState in setOf(
