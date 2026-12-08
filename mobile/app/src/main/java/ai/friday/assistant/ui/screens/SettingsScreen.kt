@@ -703,7 +703,7 @@ fun SettingsScreen() {
                             } else signInResult
                             if (chatGptConnected && chatGptConsentStore.isEnabled()) {
                                 withContext(Dispatchers.IO) {
-                                    ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker.enqueue(context)
+                                    ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker.wakeAfterResourceChange(context)
                                 }
                             }
                         } catch (failure: Exception) {
@@ -777,7 +777,7 @@ fun SettingsScreen() {
                                 runCatching {
                                     // Consent is an event boundary, not a six-hour polling
                                     // dependency: wake the durable Builder queue immediately.
-                                    ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker.enqueue(context)
+                                    ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker.wakeAfterResourceChange(context)
                                 }
                             }
                         } else {
@@ -1484,7 +1484,7 @@ private fun GitHubDeviceReportingSection(context: Context, actionTraceCount: Int
                                 runCatching {
                                     ai.friday.assistant.bootstrap.host.HostBootstrapWorker.enqueue(context)
                                     ai.friday.assistant.model.storage.ResidentModelBootstrapWorker.enqueue(context)
-                                    ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker.enqueue(context)
+                                    ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker.wakeAfterResourceChange(context)
                                     if (githubAutoReportConsent) {
                                         ai.friday.assistant.github.reporting.GitHubDeviceReportWorker.enqueue(context, "credential-saved")
                                     }

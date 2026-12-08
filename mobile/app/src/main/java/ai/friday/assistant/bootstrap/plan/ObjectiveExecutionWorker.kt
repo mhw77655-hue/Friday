@@ -60,9 +60,9 @@ class ObjectiveExecutionWorker(
                         ObjectiveCloudDecompositionWorker.enqueue(applicationContext, parent.getString("task_id"))
                         android.util.Log.i(TAG, "No resident model is installed; dispatched this PUBLIC objective digest to the separately authorized ChatGPT plan worker.")
                     } else {
-                        android.util.Log.i(TAG, "Plan ledger ready; no eligible decomposition resource is currently authorized. The durable task remains queued and this worker will retry with backoff.")
+                        android.util.Log.i(TAG, "Plan ledger ready; no eligible decomposition resource is authorized. The durable task remains queued and resource-authorization events or periodic reconciliation will wake it.")
                     }
-                    return@withContext Result.retry()
+                    return@withContext Result.success()
                 }
                 try {
                     val decomposition = ObjectiveTaskDecomposer(manager).decompose(parent)
@@ -100,8 +100,8 @@ class ObjectiveExecutionWorker(
                 val commitSha = candidate?.optString("commit_sha").orEmpty()
                 val candidateTaskId = pendingCandidate.optString("task_id")
                 if (token == null) {
-                    android.util.Log.i(TAG, "Candidate CI check is waiting for repository authorization; the durable verification task will retry with backoff.")
-                    return@withContext Result.retry()
+                    android.util.Log.i(TAG, "Candidate CI verification is blocked on repository authorization; the durable verification task remains queued for the credential event.")
+                    return@withContext Result.success()
                 }
                 try {
                     val checks = ai.friday.assistant.github.reporting.GitHubDevelopmentRepositoryClient(token)
@@ -136,8 +136,8 @@ class ObjectiveExecutionWorker(
                 val candidateSha = candidate?.optString("commit_sha").orEmpty()
                 val sandboxTaskId = pendingSandbox.optString("task_id")
                 if (token == null) {
-                    android.util.Log.i(TAG, "Isolated candidate sandbox is waiting for repository authorization; the durable verification task will retry with backoff.")
-                    return@withContext Result.retry()
+                    android.util.Log.i(TAG, "Candidate sandbox verification is blocked on repository authorization; the durable verification task remains queued for the credential event.")
+                    return@withContext Result.success()
                 }
                 if (!candidateSha.matches(Regex("[0-9a-f]{40}"))) {
                     store.recordCandidateSandboxResult(
@@ -250,8 +250,8 @@ class ObjectiveExecutionWorker(
                 val commitSha = candidate?.optString("commit_sha").orEmpty()
                 val reviewTaskId = pendingReview.optString("task_id")
                 if (token == null) {
-                    android.util.Log.i(TAG, "Independent review is waiting for repository authorization; the durable review task will retry with backoff.")
-                    return@withContext Result.retry()
+                    android.util.Log.i(TAG, "Independent review is blocked on repository authorization; the durable review task remains queued for the credential event.")
+                    return@withContext Result.success()
                 }
                 try {
                     val repository = ai.friday.assistant.github.reporting.GitHubDevelopmentRepositoryClient(token)
@@ -291,8 +291,8 @@ class ObjectiveExecutionWorker(
             val child = store.nextQueuedChildTask()
                 ?: return@withContext Result.success()
             if (token == null) {
-                android.util.Log.i(TAG, "Builder is waiting for an authorized repository credential; the durable task will retry with backoff.")
-                return@withContext Result.retry()
+                android.util.Log.i(TAG, "Builder is blocked on repository authorization; the durable task remains queued for the credential event.")
+                return@withContext Result.success()
             }
             val taskId = child.optString("task_id")
             val localModelReady = manager?.isTierAvailable(ModelTier.RESIDENT) == true
@@ -300,8 +300,8 @@ class ObjectiveExecutionWorker(
                 ai.friday.assistant.aiworkforce.table.ChatGPTPlanAuth(applicationContext).isConnected() &&
                 runCatching { ai.friday.assistant.github.reporting.GitHubDevelopmentRepositoryClient(token).isRepositoryPublic() }.getOrDefault(false)
             if (!localModelReady && !cloudReady) {
-                android.util.Log.i(TAG, "Builder candidate has no eligible generation resource currently authorized; the durable task will retry with backoff.")
-                return@withContext Result.retry()
+                android.util.Log.i(TAG, "Builder candidate has no eligible generation resource currently authorized; the durable task remains queued for a resource-authorization event.")
+                return@withContext Result.success()
             }
             if (!store.markChildTaskExecuting(taskId, PROCESS_INSTANCE_ID)) {
                 return@withContext Result.success()
@@ -418,11 +418,7 @@ class ObjectiveExecutionWorker(
                 .setRequiresBatteryNotLow(true)
                 .setRequiresStorageNotLow(true)
                 .build()
-            val initial = OneTimeWorkRequestBuilder<ObjectiveExecutionWorker>()
-                .setConstraints(constraints)
-                .setBackoffCriteria(androidx.work.BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
-                .addTag(UNIQUE_INITIAL_WORK)
-                .build()
+            val initial = initialRequest(constraints)
             manager.enqueueUniqueWork(
                 UNIQUE_INITIAL_WORK,
                 ExistingWorkPolicy.KEEP,
@@ -437,5 +433,29 @@ class ObjectiveExecutionWorker(
                 periodic
             )
         }
+
+        /**
+         * A resource/authorization change is an event, not a periodic poll.
+         * Append a fresh run behind any in-flight initial run so a credential
+         * saved just after a worker checked its old state cannot be lost.
+         */
+        fun wakeAfterResourceChange(context: Context) {
+            val constraints = Constraints.Builder()
+                .setRequiresBatteryNotLow(true)
+                .setRequiresStorageNotLow(true)
+                .build()
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                UNIQUE_INITIAL_WORK,
+                ExistingWorkPolicy.APPEND_OR_REPLACE,
+                initialRequest(constraints)
+            )
+        }
+
+        private fun initialRequest(constraints: Constraints) =
+            OneTimeWorkRequestBuilder<ObjectiveExecutionWorker>()
+                .setConstraints(constraints)
+                .setBackoffCriteria(androidx.work.BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
+                .addTag(UNIQUE_INITIAL_WORK)
+                .build()
     }
 }
