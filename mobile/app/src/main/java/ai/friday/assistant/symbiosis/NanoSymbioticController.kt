@@ -175,11 +175,11 @@ class NanoSymbioticController(
         if (monitor?.isActive == true) return
         workerScope = scope
         monitor = scope.launch(Dispatchers.IO) {
-            var retryDelayMs = MIN_RETRY_DELAY_MS
+            var retryDelayMs = 2_000L
             while (isActive) {
                 val observed = refreshWithEvidence()
                 if (observed) {
-                    retryDelayMs = MIN_RETRY_DELAY_MS
+                    retryDelayMs = 2_000L
                     delay(nanoObservationIntervalMs(mutablePlan.value.mode))
                 } else {
                     delay(retryDelayMs)
