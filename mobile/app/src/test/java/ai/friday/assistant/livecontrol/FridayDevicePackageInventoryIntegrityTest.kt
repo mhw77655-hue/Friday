@@ -4,7 +4,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
+import java.nio.file.Files
 import java.security.MessageDigest
 
 class FridayDevicePackageInventoryIntegrityTest {
@@ -90,6 +93,62 @@ class FridayDevicePackageInventoryIntegrityTest {
             FridayDevicePackageInventory.validateStoredInventory(
                 snapshot().put("uid", 10_000)
             )
+        }
+    }
+
+    @Test
+    fun acceptsCanonicalizedAndroidFilesDirectoryAlias() {
+        val temporary = Files.createTempDirectory("friday-inventory-root").toFile()
+        try {
+            val actualPrivateRoot = File(temporary, "user-0/files").apply { mkdirs() }
+            val platformAlias = File(temporary, "data-data-files")
+            Files.createSymbolicLink(platformAlias.toPath(), actualPrivateRoot.toPath())
+
+            val resolved = FridayDevicePackageInventory.resolveInventoryFile(platformAlias)
+
+            assertEquals(actualPrivateRoot.canonicalFile, resolved.parentFile.parentFile)
+            assertTrue(resolved.parentFile.isDirectory)
+        } finally {
+            temporary.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun rejectsInventoryDirectorySymlinkEscape() {
+        val temporary = Files.createTempDirectory("friday-inventory-dir").toFile()
+        try {
+            val privateRoot = File(temporary, "private").apply { mkdirs() }
+            val outside = File(temporary, "outside").apply { mkdirs() }
+            Files.createSymbolicLink(
+                File(privateRoot, "friday-live-control").toPath(),
+                outside.toPath()
+            )
+
+            assertThrows(IllegalArgumentException::class.java) {
+                FridayDevicePackageInventory.resolveInventoryFile(privateRoot)
+            }
+        } finally {
+            temporary.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun rejectsInventoryFileSymlinkEscape() {
+        val temporary = Files.createTempDirectory("friday-inventory-file").toFile()
+        try {
+            val privateRoot = File(temporary, "private").apply { mkdirs() }
+            val inventoryDirectory = File(privateRoot, "friday-live-control").apply { mkdirs() }
+            val outsideFile = File(temporary, "outside.json").apply { writeText("{}") }
+            Files.createSymbolicLink(
+                File(inventoryDirectory, "device-package-inventory.json").toPath(),
+                outsideFile.toPath()
+            )
+
+            assertThrows(IllegalArgumentException::class.java) {
+                FridayDevicePackageInventory.resolveInventoryFile(privateRoot)
+            }
+        } finally {
+            temporary.deleteRecursively()
         }
     }
 }
