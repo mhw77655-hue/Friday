@@ -8,6 +8,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.nio.file.Files
 import java.security.MessageDigest
 
 /**
@@ -22,6 +23,8 @@ internal object FridayDevicePackageInventory {
     private const val MAX_PACKAGES = 1_000
     private const val MAX_FILE_BYTES = 2 * 1024 * 1024L
     private const val MAX_PAGE_SIZE = 30
+    private const val INVENTORY_DIRECTORY = "friday-live-control"
+    private const val INVENTORY_FILE = "device-package-inventory.json"
     private val PACKAGE_NAME = Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")
 
     suspend fun scan(context: Context): JSONObject = withContext(Dispatchers.IO) {
@@ -176,12 +179,39 @@ internal object FridayDevicePackageInventory {
         return metadata
     }
 
-    private fun inventoryFile(context: Context): File {
-        val directory = File(context.applicationContext.filesDir, "friday-live-control")
-        require(directory.mkdirs() || directory.isDirectory) { "package_inventory_storage_unavailable" }
-        require(directory.canonicalFile == directory.absoluteFile) { "package_inventory_storage_invalid" }
-        return File(directory, "device-package-inventory.json")
+    /**
+     * Resolve storage from Android's trusted filesDir, canonicalizing the
+     * platform path first. Some valid Android devices expose filesDir through
+     * a canonical alias (for example /data/data -> /data/user/0); comparing
+     * that lexical path directly with canonicalFile incorrectly rejects it.
+     * The dedicated child and inventory file must still remain non-symlinked
+     * direct children of the canonical app-private directory.
+     */
+    internal fun resolveInventoryFile(filesDirectory: File): File {
+        val privateRoot = filesDirectory.canonicalFile
+        require(privateRoot.isDirectory) { "package_inventory_private_root_unavailable" }
+
+        val directory = File(privateRoot, INVENTORY_DIRECTORY)
+        require(directory.mkdirs() || directory.isDirectory) {
+            "package_inventory_storage_unavailable"
+        }
+        val canonicalDirectory = directory.canonicalFile
+        require(
+            !Files.isSymbolicLink(directory.toPath()) &&
+                canonicalDirectory.parentFile == privateRoot &&
+                canonicalDirectory.name == INVENTORY_DIRECTORY
+        ) { "package_inventory_storage_invalid" }
+
+        val file = File(canonicalDirectory, INVENTORY_FILE)
+        require(
+            !Files.isSymbolicLink(file.toPath()) &&
+                file.canonicalFile.parentFile == canonicalDirectory
+        ) { "package_inventory_file_path_invalid" }
+        return file
     }
+
+    private fun inventoryFile(context: Context): File =
+        resolveInventoryFile(context.applicationContext.filesDir)
 
     private fun sha256(value: String): String =
         MessageDigest.getInstance("SHA-256")
