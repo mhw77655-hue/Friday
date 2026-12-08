@@ -180,10 +180,10 @@ class NanoSymbioticController(
                 val observed = refreshWithEvidence()
                 if (observed) {
                     retryDelayMs = MIN_RETRY_DELAY_MS
-                    delay(observationIntervalMs(mutablePlan.value.mode))
+                    delay(nanoObservationIntervalMs(mutablePlan.value.mode))
                 } else {
                     delay(retryDelayMs)
-                    retryDelayMs = (retryDelayMs * 2L).coerceAtMost(MAX_RETRY_DELAY_MS)
+                    retryDelayMs = nextNanoObservationRetryDelayMs(retryDelayMs)
                 }
             }
         }
@@ -227,12 +227,6 @@ class NanoSymbioticController(
         false
     }
 
-    private fun observationIntervalMs(mode: SymbioticMode): Long = when (mode) {
-        SymbioticMode.CRITICAL -> CRITICAL_OBSERVATION_INTERVAL_MS
-        SymbioticMode.PERFORMANCE -> PERFORMANCE_OBSERVATION_INTERVAL_MS
-        SymbioticMode.BALANCED -> BALANCED_OBSERVATION_INTERVAL_MS
-        SymbioticMode.ECO -> ECO_OBSERVATION_INTERVAL_MS
-    }
 
     /** Live admission gate for large model loads and subsequent inference turns. */
     fun admitModel(modelBytes: Long, requestedContextTokens: Int): ModelAdmission {
@@ -412,15 +406,6 @@ class NanoSymbioticController(
             persistHostStudy()
             lastHostStudyPersistAtMs = now
         }
-    }
-
-    private companion object {
-        const val CRITICAL_OBSERVATION_INTERVAL_MS = 5_000L
-        const val PERFORMANCE_OBSERVATION_INTERVAL_MS = 10_000L
-        const val BALANCED_OBSERVATION_INTERVAL_MS = 20_000L
-        const val ECO_OBSERVATION_INTERVAL_MS = 60_000L
-        const val MIN_RETRY_DELAY_MS = 2_000L
-        const val MAX_RETRY_DELAY_MS = 120_000L
     }
 
     private fun applyLearnedHostReserve(host: HostResourceState): HostResourceState =
@@ -710,4 +695,18 @@ internal fun ensureStorageDirectory(preferred: File, fallback: File): File {
     if (fallback.isDirectory || (fallback.mkdirs() && fallback.isDirectory)) return fallback
     throw IllegalStateException("No usable app-private storage directory is available.")
 }
+
+/**
+ * Host observation adapts to the current resource envelope rather than waking
+ * at one fixed cadence. These functions are pure so the policy is testable.
+ */
+internal fun nanoObservationIntervalMs(mode: SymbioticMode): Long = when (mode) {
+    SymbioticMode.CRITICAL -> 5_000L
+    SymbioticMode.PERFORMANCE -> 10_000L
+    SymbioticMode.BALANCED -> 20_000L
+    SymbioticMode.ECO -> 60_000L
+}
+
+internal fun nextNanoObservationRetryDelayMs(currentDelayMs: Long): Long =
+    (currentDelayMs.coerceAtLeast(2_000L) * 2L).coerceAtMost(120_000L)
 
