@@ -257,6 +257,92 @@ class GitHubDevelopmentRepositoryClientTest {
         }
     }
 
+    @Test fun `signed release dispatch requires explicit owner approval before network access`() {
+        val server = MockWebServer()
+        server.start()
+        try {
+            val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
+            val client = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
+            val failure = runCatching {
+                client.dispatchSignedReleaseBuild(ownerConfirmed = false)
+            }.exceptionOrNull()
+            assertTrue(failure is IllegalArgumentException)
+            assertEquals(0, server.requestCount)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test fun `signed release dispatch requires owner identity and exact main CI success`() {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"login":"mhw77655-hue"}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"object":{"sha":"$sha1"}}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody(
+            """{"total_count":1,"check_runs":[{"name":"android-emulator","status":"completed","conclusion":"success"}]}"""
+        ))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"state":"pending","statuses":[]}"""))
+        server.enqueue(MockResponse().setResponseCode(204))
+        server.start()
+        try {
+            val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
+            val result = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
+                .dispatchSignedReleaseBuild(ownerConfirmed = true)
+            assertEquals(sha1, result.mainCommitSha)
+            assertEquals(1, result.verifiedChecks)
+            assertEquals(null, result.workflowRunId)
+            val requests = (0 until 5).map { server.takeRequest() }
+            assertEquals(listOf("GET", "GET", "GET", "GET", "POST"), requests.map { it.method })
+            assertEquals("/user", requests[0].path)
+            assertTrue(requests[4].path!!.endsWith("/actions/workflows/release.yml/dispatches"))
+            val payload = JSONObject(requests[4].body.readUtf8())
+            assertEquals("main", payload.getString("ref"))
+            val inputs = payload.getJSONObject("inputs")
+            assertEquals("false", inputs.getString("force_release"))
+            assertEquals("true", inputs.getString("publish_release"))
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test fun `signed release dispatch refuses non-owner credentials`() {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"login":"someone-else"}"""))
+        server.start()
+        try {
+            val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
+            val failure = runCatching {
+                GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
+                    .dispatchSignedReleaseBuild(ownerConfirmed = true)
+            }.exceptionOrNull()
+            assertTrue(failure is IllegalArgumentException)
+            assertEquals(1, server.requestCount)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test fun `signed release dispatch refuses pending CI before workflow dispatch`() {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"login":"mhw77655-hue"}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"object":{"sha":"$sha1"}}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody(
+            """{"total_count":1,"check_runs":[{"name":"android-emulator","status":"in_progress","conclusion":null}]}"""
+        ))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"state":"pending","statuses":[]}"""))
+        server.start()
+        try {
+            val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
+            val failure = runCatching {
+                GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
+                    .dispatchSignedReleaseBuild(ownerConfirmed = true)
+            }.exceptionOrNull()
+            assertTrue(failure is IllegalArgumentException)
+            assertEquals(4, server.requestCount)
+        } finally {
+            server.shutdown()
+        }
+    }
+
     @Test fun `failed check run blocks candidate promotion even if combined status is green`() {
         val server = MockWebServer()
         server.enqueue(MockResponse().setResponseCode(200).setBody(
