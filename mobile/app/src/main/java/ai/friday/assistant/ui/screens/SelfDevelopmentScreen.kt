@@ -125,15 +125,15 @@ fun SelfDevelopmentScreen(onNavigate: (String) -> Unit) {
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Execution prerequisites", style = ai.friday.assistant.ui.theme.FridayType.Label)
-                StatusLine("Resident Builder model available", snapshot?.residentModelAvailable)
-                StatusLine("ChatGPT connected", snapshot?.chatGptConnected)
+                StatusLine("Resident model tier available (not proof it is loaded)", snapshot?.residentModelAvailable)
+                StatusLine("ChatGPT Plan credentials connected", snapshot?.chatGptConnected)
                 StatusLine("Background ChatGPT use explicitly authorized", snapshot?.backgroundConsent)
-                StatusLine("Repository credential configured", snapshot?.repositoryCredentialConfigured)
+                StatusLine("Repository credential stored (access not yet validated)", snapshot?.repositoryCredentialConfigured)
                 if (snapshot?.blockers?.isNotEmpty() == true) {
                     Text("Blocked by", style = ai.friday.assistant.ui.theme.FridayType.Label)
                     snapshot!!.blockers.forEach { Text("• $it") }
                 } else if (snapshot != null) {
-                    Text("All currently required gates are satisfied.")
+                    Text("Local preflight checks pass. Repository access and remote execution are still verified when work starts.")
                 }
             }
         }
