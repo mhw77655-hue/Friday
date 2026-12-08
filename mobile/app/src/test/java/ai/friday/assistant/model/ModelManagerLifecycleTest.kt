@@ -1,6 +1,8 @@
 package ai.friday.assistant.model
 
 import ai.friday.assistant.env.ModelProviderType
+import ai.friday.assistant.failure.FailureCause
+import ai.friday.assistant.failure.FailureSurface
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -262,6 +264,33 @@ class ModelManagerLifecycleTest {
             "an unavailable model must not suppress Friday's offline provider",
             manager.lastReply.value.contains("Hello. I'm FRIDAY", ignoreCase = true)
         )
+    }
+
+    @Test
+    fun `unavailable offline runtime reports a structured dependency failure`() = runBlocking {
+        val surface = FailureSurface(nowMs = { now })
+        val manager = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = UnavailableModelBackend(),
+            resourceGovernor = ResourceGovernor(),
+            failureSurface = surface,
+            autoSweep = false
+        )
+
+        manager.request(
+            OrganRole.REASONING,
+            task = "structured-unavailable-runtime",
+            modelId = "unavailable-reasoner"
+        )
+
+        val failure = surface.recentFailures.value.single()
+        assertEquals(FailureCause.DEPENDENCY_FAILURE, failure.failureCause)
+        assertEquals(
+            "The Friday-owned offline model runtime is not installed or unavailable.",
+            failure.cause
+        )
+        assertEquals("friday-native-offline-inference", failure.dependency)
     }
 
     @Test
