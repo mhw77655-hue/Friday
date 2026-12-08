@@ -670,6 +670,8 @@ internal object FridayEngineeringCommandBridge {
                 .put("cpu_load_status", resource.cpuLoadStatus)
                 .put("cpu_load_is_measured", resource.cpuLoadStatus == "available")
                 .put("thermal_level", resource.thermalLevel)
+                .put("thermal_status", resource.thermalStatus)
+                .put("thermal_is_measured", resource.thermalStatus == "available")
                 .put("battery_percent", resource.batteryPercent)
                 .put("is_charging", resource.isCharging)
                 .put("recent_oom_kills_15m", resource.recentOomKills)
