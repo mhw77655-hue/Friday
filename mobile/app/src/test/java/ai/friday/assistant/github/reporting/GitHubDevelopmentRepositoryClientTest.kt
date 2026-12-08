@@ -230,8 +230,10 @@ class GitHubDevelopmentRepositoryClientTest {
             val checks = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
                 .inspectCandidateChecks(sha1)
             assertEquals("PENDING", checks.state)
-            assertEquals(1, checks.total)
-            assertEquals(1, checks.completed)
+            // All four Check Runs completed, but the separate legacy status
+            // context is still pending. Counts describe Check Runs only.
+            assertEquals(4, checks.total)
+            assertEquals(4, checks.completed)
             assertEquals(0, checks.failed)
         } finally {
             server.shutdown()
