@@ -67,7 +67,7 @@ class FridayEngineeringCommandObjectiveStatusTest {
         assertFalse(consentOnly.getBoolean("cloud_execution_authorized"))
         assertFalse(consentOnly.getBoolean("worker_active"))
         assertTrue(consentOnly.getBoolean("worker_scheduled"))
-        assertEquals("SCHEDULED_NOT_RUNNING", consentOnly.getString("execution_state"))
+        assertEquals("BLOCKED", consentOnly.getString("execution_state"))
         assertEquals(
             "workmanager_schedule_exists_not_proof_of_active_execution",
             consentOnly.getString("worker_scheduled_semantics")
