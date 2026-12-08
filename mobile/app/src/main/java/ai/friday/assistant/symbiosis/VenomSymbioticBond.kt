@@ -191,10 +191,14 @@ class VenomSymbioticBond(
             if (requirements.requiresNetwork && !host.networkAvailable) reasons += "network unavailable"
             val missing = requirements.requiredCapabilities - host.capabilities
             if (missing.isNotEmpty()) reasons += "missing capabilities: ${missing.sorted().joinToString()}"
-            if (requirements.maximumHourlyCost != null &&
-                host.estimatedHourlyCost != null &&
-                host.estimatedHourlyCost > requirements.maximumHourlyCost
-            ) reasons += "host exceeds hourly cost limit"
+            if (requirements.maximumHourlyCost != null) {
+                when {
+                    host.estimatedHourlyCost == null ->
+                        reasons += "hourly cost is unknown; cannot verify the workload cost limit"
+                    host.estimatedHourlyCost > requirements.maximumHourlyCost ->
+                        reasons += "host exceeds hourly cost limit"
+                }
+            }
             val eligible = reasons.isEmpty()
             if (!eligible) return VenomHostAssessment(host, false, Double.NEGATIVE_INFINITY, reasons)
 
