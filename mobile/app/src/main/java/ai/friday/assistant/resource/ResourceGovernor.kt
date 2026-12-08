@@ -67,17 +67,17 @@ class ResourceGovernor(private val nowMs: () -> Long = { System.currentTimeMilli
         }
 
         // Thermal check
-        if (_resourceState.value.thermalLevel > 1 && budget.isLatencySensitive) {
+        if (deviceState.thermalLevel > 1 && budget.isLatencySensitive) {
             reasons += "Device is thermally throttled; latency-sensitive system rejected"
             admitted = false
         }
 
         // Battery check — reject when below minimum, unless charging is allowed
         // AND the device is actually charging.
-        if (_resourceState.value.batteryPercent < policy.minBatteryPercent &&
-            !(_resourceState.value.isCharging && policy.allowWhileCharging)
+        if (deviceState.batteryPercent < policy.minBatteryPercent &&
+            !(deviceState.isCharging && policy.allowWhileCharging)
         ) {
-            reasons += "Battery ${_resourceState.value.batteryPercent}% below minimum ${policy.minBatteryPercent}%"
+            reasons += "Battery ${deviceState.batteryPercent}% below minimum ${policy.minBatteryPercent}%"
             admitted = false
         }
 
@@ -87,15 +87,18 @@ class ResourceGovernor(private val nowMs: () -> Long = { System.currentTimeMilli
             admitted = false
         }
 
-        // Compatibility check
+        // Compatibility check. Safety constraints are hard admission gates:
+        // recording a violation without denying admission would execute a
+        // workload in an environment it explicitly forbids.
         genome.safetyConstraints.forEach { constraint ->
             when (constraint) {
                 ai.friday.assistant.genome.SafetyConstraint.NO_NETWORK -> {
-                    if (_resourceState.value.networkAvailable) {
+                    if (deviceState.networkAvailable) {
                         reasons += "Safety constraint: network must be unavailable"
+                        admitted = false
                     }
                 }
-                else -> {} // Other constraints checked at build time
+                else -> {} // Other constraints checked by their dedicated enforcement paths.
             }
         }
 
