@@ -177,6 +177,8 @@ data class FridayInspectionSnapshot(
             })
             .put("native_inference_library_present", nativeInferenceLibraryPresent ?: JSONObject.NULL)
             .put("installed_gguf_count", installedGgufCount?.coerceAtLeast(0) ?: JSONObject.NULL)
+            .put("installed_catalog_gguf_count", installedCatalogGgufCount?.coerceAtLeast(0) ?: JSONObject.NULL)
+            .put("imported_gguf_file_count", importedGgufFileCount?.coerceAtLeast(0) ?: JSONObject.NULL)
             .put("model_import", local.getJSONObject("model_import"))
             .put("model_bootstrap_state", closedModelBootstrapState(modelBootstrapState))
             .put("voice_host_state", closedEnum(VOICE_HOST_STATES, voiceHostState))
