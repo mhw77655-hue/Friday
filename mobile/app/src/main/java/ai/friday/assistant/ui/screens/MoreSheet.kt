@@ -34,6 +34,7 @@ fun MoreSheet(
 ) {
     val groups = listOf(
         "WORKSPACE" to listOf(
+            MoreDestination("Friday's development", "self_development"),
             MoreDestination("Objectives", "missions"),
             MoreDestination("Task Inbox", "task_inbox"),
             MoreDestination("Approvals", "approvals"),
