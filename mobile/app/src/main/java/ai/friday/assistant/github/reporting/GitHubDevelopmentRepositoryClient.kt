@@ -819,7 +819,8 @@ class GitHubDevelopmentRepositoryClient(
      */
     fun dispatchSignedReleaseBuild(ownerConfirmed: Boolean): SignedReleaseDispatch {
         require(ownerConfirmed) { "The owner must explicitly approve production release dispatch in Friday." }
-        val account = getJson("https://api.github.com/user").optString("login")
+        val apiOrigin = apiRoot.substringBefore("/repos/").trimEnd('/')
+        val account = getJson(apiOrigin + "/user").optString("login")
         require(account.equals(REPOSITORY_OWNER, ignoreCase = true)) {
             "The configured GitHub credential is not authenticated as the Friday repository owner."
         }
