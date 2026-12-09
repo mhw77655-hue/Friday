@@ -4,7 +4,7 @@ import ai.friday.assistant.ui.screens.MoreSheet
 import ai.friday.assistant.ui.theme.FridayTheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -57,6 +57,12 @@ class MoreSheetNavigationInstrumentedTest {
             compose.runOnIdle { assertEquals("Wrong route for $label", route, selectedRoute) }
         }
         listOf("Approvals", "Visual Presence", "Video Experience", "Model-Free Device Lab", "AI Table")
-            .forEach { hidden -> compose.onNodeWithText(hidden).assertDoesNotExist() }
+            .forEach { hidden ->
+                assertEquals(
+                    "Hidden destination should not be exposed: $hidden",
+                    0,
+                    compose.onAllNodesWithText(hidden).fetchSemanticsNodes().size
+                )
+            }
     }
 }
