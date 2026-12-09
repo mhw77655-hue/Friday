@@ -853,7 +853,7 @@ private fun OfflineModelLibrary(
                                     style = FridayType.Technical
                                 )
                                 Spacer(Modifier.weight(1f))
-                                TextButton(onClick = { importJob?.cancel() }) { Text("Cancel") }
+                                TextButton(onClick = { importJob?.cancel() }) { Text("Cancel transfer") }
                                 CircularProgressIndicator(modifier = Modifier.size(20.dp))
                             }
                             else -> {
@@ -873,7 +873,7 @@ private fun OfflineModelLibrary(
                                             importLauncher.launch(intent)
                                         }
                                     ) { Text("Import from device") }
-                                    if (asset.expectedBytes != null && asset.sha256 != null) {
+                                    if (asset.resident && asset.expectedBytes != null && asset.sha256 != null) {
                                         TextButton(
                                             enabled = importJob == null && !vaultReconciling,
                                             onClick = {
@@ -881,7 +881,7 @@ private fun OfflineModelLibrary(
                                                 showDownloadConfirmation = true
                                             }
                                         ) {
-                                            Text("Download · ${(asset.expectedBytes + 999_999L) / 1_000_000L} MB")
+                                            Text("Download (Wi-Fi) · ${(asset.expectedBytes + 999_999L) / 1_000_000L} MB")
                                         }
                                     }
                                 }
@@ -898,7 +898,7 @@ private fun OfflineModelLibrary(
                         Text(
                             when (importState.phase) {
                                 ai.friday.assistant.model.storage.OfflineModelInstallPhase.OPENING_SOURCE ->
-                                    "Waiting for Android to open the selected document; no model bytes copied yet."
+                                    "Opening the selected source; no model bytes have been transferred yet."
                                 ai.friday.assistant.model.storage.OfflineModelInstallPhase.DOWNLOADING ->
                                     "${importState.importedBytes / (1024L * 1024L)} MB / ${importState.expectedBytes / (1024L * 1024L)} MB downloaded"
                                 else ->
