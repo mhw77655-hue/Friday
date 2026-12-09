@@ -7,6 +7,14 @@ import org.junit.Test
 
 class ObjectiveCloudDecompositionWorkerTest {
     @Test
+    fun cloudProjectionRequiresCredentialAndVerifiedPublicRepositoryVisibility() {
+        assertTrue(!ObjectiveCloudDecompositionWorker.mayDispatchPublicProjection(false, false))
+        assertTrue(!ObjectiveCloudDecompositionWorker.mayDispatchPublicProjection(false, true))
+        assertTrue(!ObjectiveCloudDecompositionWorker.mayDispatchPublicProjection(true, false))
+        assertTrue(ObjectiveCloudDecompositionWorker.mayDispatchPublicProjection(true, true))
+    }
+
+    @Test
     fun ambiguousCloudAttemptsAreNeverAutomaticallyRetried() {
         val running = ai.friday.assistant.aiworkforce.table.ChatGPTTaskResultStore.Checkpoint(
             taskId = "task-123",

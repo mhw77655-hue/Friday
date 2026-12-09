@@ -192,6 +192,11 @@ class ObjectiveCloudDecompositionWorker(
             ).also { it.validate(now) }
         }
 
+        internal fun mayDispatchPublicProjection(
+            repositoryCredentialConfigured: Boolean,
+            repositoryVisibilityVerifiedPublic: Boolean
+        ): Boolean = repositoryCredentialConfigured && repositoryVisibilityVerifiedPublic
+
         internal fun canRetrySafely(
             checkpointInspectionCompleted: Boolean,
             before: ai.friday.assistant.aiworkforce.table.ChatGPTTaskResultStore.Checkpoint?,
