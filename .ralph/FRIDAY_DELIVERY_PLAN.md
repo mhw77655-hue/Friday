@@ -4115,3 +4115,25 @@ The first readiness and local-decomposition runs caught stale assertions from th
 - The readiness test additions are kept inside the JUnit test class, not as top-level annotated functions.
 
 Run #6061 identified two outdated ObjectiveStatus assertions; run #6062 identified the visibility expectation and decomposer error-contract expectation. The corrected cumulative tree must be validated by a fresh exact-head run. No install is authorized.
+
+
+## 48.14 Home entry-point acceptance and fresh phone truth — 2026-12-09
+
+### Home surface testability
+- `HomeScreen` previously invoked `FridayOneButtonMaintenance.start(context)` directly, so the BUILD / REPAIR control had no deterministic test seam.
+- Branch `test/home-screen-build-repair-acceptance` injects the maintenance starter while preserving the production default.
+- New `HomeScreenInteractionInstrumentedTest` covers all four Home navigation callbacks (Objectives, Individuality, Talk, Capabilities), the BUILD / REPAIR click path, and the truthful queued-not-completed status message.
+- These tests prove UI wiring and invocation only. They do not prove that each queued worker completes successfully.
+- Add a route acceptance matrix for all 17 production routes with separate columns for route registration, control wiring, automated interaction evidence and physical-phone proof. Do not mark a screen WORKING solely because it renders.
+
+### Fresh physical-phone truth
+- Live Control returned a fresh schema-v5 snapshot from installed Friday 1.0.1216, source revision `b7d9a258f805a4864abc411377065fea6841a997`. This is fresh telemetry from the old installed APK, not acceptance of current main.
+- Voice host, microphone permission, speech recognition and Shizuku report ready. Inference service is ready with zero active neural models; provider is the deterministic HEURISTIC fallback. The native runtime advertises streaming/cancellation only.
+- One imported GGUF is present; no catalog GGUF is installed. Model runtime is unavailable and no neural model is loaded. Do not infer local generation from `model_loaded=true` on the heuristic fallback.
+- Builder is still blocked by `github_repository_credential_missing`. The no-additional-payment cloud resource is registered but not authorized or proven reachable; local investigation/source synthesis are unavailable because no resident model is admitted. Candidate publication is false.
+- The on-device objective ledger still references plan hash `a91fca267c41b28dbc3bdcab40f119183c64bf36210d1ea3c1fc2257db041b87` and old source `b7d9a258`. Several Phase A and F/G assessment packets are stale. The current canonical plan has not yet been synchronized to this phone.
+
+### Release and CI truth
+- Signed-release workflow run #1241 completed successfully as a workflow, but its log explicitly skipped the build: target SHA `2e304e83dcc2eaeec6c102767d9dbc71b53ef811` was not current after Android product inputs changed. `PUBLISH_RELEASE=false`; no APK artifact was produced by that run.
+- The latest published GitHub release remains Friday 1.0.1178. Do not install or announce a newer build based on a green-but-skipped release workflow.
+- Exact mainline workflow run #6067 targets current main `4a94cdc0d874403d5b996d7fc512f7fd578f425b`. At this update, JVM shards 2, 3, 4 and 5 had passed; shards 0 and 1, disposable Android instrumentation, source audit and debug APK build were still in progress. Final acceptance requires all jobs to finish successfully.
