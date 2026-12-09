@@ -63,8 +63,9 @@ fun HomeScreen(
     val acousticActivity = outputActive || inputLevel > 35
     val acousticLevel = maxOf(outputLevel, (inputLevel / 120f).coerceIn(0f, 1f))
     val readiness by EngineAccess.readinessState.collectAsStateWithLifecycle()
+    // Engine initialization is not evidence that a neural model is loaded.
     val readinessLabel = when (readiness) {
-        is ai.friday.assistant.EngineReadinessState.Ready -> "PRESENT"
+        is ai.friday.assistant.EngineReadinessState.Ready -> "ENGINE READY"
         else -> "INITIALISING"
     }
     val activeGoal = cognitiveState.currentGoal
@@ -83,7 +84,13 @@ fun HomeScreen(
                 Text("FRIDAY", style = FridayType.Label.copy(color = FridayColors.CoreIdle))
                 Text("Your space", style = FridayType.Technical.copy(color = FridayColors.TextSecondary))
             }
-            Text(readinessLabel, style = FridayType.Technical.copy(color = FridayColors.TextSecondary))
+            Column(horizontalAlignment = Alignment.End) {
+                Text(readinessLabel, style = FridayType.Technical.copy(color = FridayColors.TextSecondary))
+                Text(
+                    "APP ENGINE ONLY · MODEL STATUS SEPARATE",
+                    style = FridayType.Label.copy(color = FridayColors.TextSecondary)
+                )
+            }
         }
 
         Column(
