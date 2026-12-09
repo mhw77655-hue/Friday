@@ -449,7 +449,7 @@ internal class ObjectiveBuilderCandidateExecutor(
             guestSeats = seats,
             log = FridayTableLog(androidContext)
         ).consultPublicGuest(request, "Friday is requesting an independent review of a public candidate.")
-        replies.firstOrNull { it.presence == SeatPresence.HERE }
+        return replies.firstOrNull { it.presence == SeatPresence.HERE }
             ?: replies.firstOrNull()
             ?: unavailableOpenAiReview(
                 transport = "no-external-seat-available",
