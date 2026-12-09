@@ -34,7 +34,10 @@ data class ImportedGguf(
     val sha256: String,
     val bytes: Long,
     val tensorCount: Long,
-    val quantizationTypes: List<Long>
+    val quantizationTypes: List<Long>,
+    val chatTemplateFormat: String? = null,
+    val chatTemplateFnv1a64: String? = null,
+    val chatTemplateBytes: Long? = null
 )
 
 data class UniversalImportState(
@@ -73,7 +76,10 @@ class UniversalGgufImporter(context: Context) {
                             tensorCount = item.getLong("tensorCount"),
                             quantizationTypes = item.getJSONArray("quantizationTypes").let { values ->
                                 (0 until values.length()).map(values::getLong)
-                            }
+                            },
+                            chatTemplateFormat = item.optString("chatTemplateFormat", "").takeIf { it.isNotBlank() },
+                            chatTemplateFnv1a64 = item.optString("chatTemplateFnv1a64", "").takeIf { it.isNotBlank() },
+                            chatTemplateBytes = if (item.has("chatTemplateBytes")) item.optLong("chatTemplateBytes") else null
                         )
                     )
                 }
@@ -144,7 +150,17 @@ class UniversalGgufImporter(context: Context) {
             }
         }
         val actual = digest.digest().joinToString("") { "%02x".format(it) }
-        record.takeIf { actual.equals(record.sha256, ignoreCase = true) }
+        if (!actual.equals(record.sha256, ignoreCase = true)) return@withContext null
+        val inspection = GgufInspector.inspect(verifiedFile)
+        if (inspection.architecture != record.architecture ||
+            inspection.tensorCount != record.tensorCount ||
+            inspection.tensorTypes.sorted() != record.quantizationTypes.sorted()
+        ) return@withContext null
+        record.copy(
+            chatTemplateFormat = inspection.chatTemplateFormat,
+            chatTemplateFnv1a64 = inspection.chatTemplateFnv1a64,
+            chatTemplateBytes = inspection.chatTemplateBytes
+        )
     }
 
     suspend fun importFromUri(uri: Uri, displayName: String? = null): ImportedGguf = withContext(Dispatchers.IO) {
@@ -206,7 +222,10 @@ class UniversalGgufImporter(context: Context) {
                 sha256 = sha,
                 bytes = inspection.fileBytes,
                 tensorCount = inspection.tensorCount,
-                quantizationTypes = inspection.tensorTypes.sorted()
+                quantizationTypes = inspection.tensorTypes.sorted(),
+                chatTemplateFormat = inspection.chatTemplateFormat,
+                chatTemplateFnv1a64 = inspection.chatTemplateFnv1a64,
+                chatTemplateBytes = inspection.chatTemplateBytes
             )
             synchronized(this@UniversalGgufImporter) {
                 val records = installed().filterNot { it.id == id }
@@ -222,6 +241,9 @@ class UniversalGgufImporter(context: Context) {
                             .put("bytes", model.bytes)
                             .put("tensorCount", model.tensorCount)
                             .put("quantizationTypes", JSONArray(model.quantizationTypes))
+                            .put("chatTemplateFormat", model.chatTemplateFormat)
+                            .put("chatTemplateFnv1a64", model.chatTemplateFnv1a64)
+                            .put("chatTemplateBytes", model.chatTemplateBytes)
                     )
                 }
                 val tempIndex = File(directory, "registry.json.tmp")
