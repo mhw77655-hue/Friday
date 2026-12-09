@@ -303,7 +303,7 @@ internal fun TaskRow(task: TaskEntry, onNavigate: (String) -> Unit) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(role = Role.Button) { onNavigate(task.id) }
+            .clickable(role = Role.Button) { onNavigate("task_detail/${task.id}") }
             .heightIn(min = 48.dp)
             .padding(vertical = 8.dp),
         colors = CardDefaults.cardColors(containerColor = FridayColors.SurfacePanel)
