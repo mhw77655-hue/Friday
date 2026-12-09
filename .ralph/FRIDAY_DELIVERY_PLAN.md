@@ -4117,9 +4117,72 @@ The first readiness and local-decomposition runs caught stale assertions from th
 Run #6061 identified two outdated ObjectiveStatus assertions; run #6062 identified the visibility expectation and decomposer error-contract expectation. The corrected cumulative tree must be validated by a fresh exact-head run. No install is authorized.
 
 
+## 48.14 Home entry-point acceptance and fresh phone truth — 2026-12-09
+
+### Home surface testability
+- `HomeScreen` previously invoked `FridayOneButtonMaintenance.start(context)` directly, so the BUILD / REPAIR control had no deterministic test seam.
+- Branch `test/home-screen-build-repair-acceptance` injects the maintenance starter while preserving the production default.
+- New `HomeScreenInteractionInstrumentedTest` covers all four Home navigation callbacks (Objectives, Individuality, Talk, Capabilities), the BUILD / REPAIR click path, and the truthful queued-not-completed status message.
+- These tests prove UI wiring and invocation only. They do not prove that each queued worker completes successfully.
+- Added [`docs/FRIDAY_ANDROID_SCREEN_ACCEPTANCE_MATRIX.md`](../docs/FRIDAY_ANDROID_SCREEN_ACCEPTANCE_MATRIX.md), enumerating all 17 production routes and separating route registration, direct interaction tests, feature postconditions and physical-phone acceptance. Do not mark a screen WORKING solely because it renders.
+
+### Fresh physical-phone truth
+- Live Control returned a fresh schema-v5 snapshot from installed Friday 1.0.1216, source revision `b7d9a258f805a4864abc411377065fea6841a997`. This is fresh telemetry from the old installed APK, not acceptance of current main.
+- Voice host, microphone permission, speech recognition and Shizuku report ready. Inference service is ready with zero active neural models; provider is the deterministic HEURISTIC fallback. The native runtime advertises streaming/cancellation only.
+- One imported GGUF is present; no catalog GGUF is installed. Model runtime is unavailable and no neural model is loaded. Do not infer local generation from `model_loaded=true` on the heuristic fallback.
+- Builder is still blocked by `github_repository_credential_missing`. The no-additional-payment cloud resource is registered but not authorized or proven reachable; local investigation/source synthesis are unavailable because no resident model is admitted. Candidate publication is false.
+- The on-device objective ledger still references plan hash `a91fca267c41b28dbc3bdcab40f119183c64bf36210d1ea3c1fc2257db041b87` and old source `b7d9a258`. Several Phase A and F/G assessment packets are stale. The current canonical plan has not yet been synchronized to this phone.
+
+### Release and CI truth
+- Signed-release workflow run #1241 completed successfully as a workflow, but its log explicitly skipped the build: target SHA `2e304e83dcc2eaeec6c102767d9dbc71b53ef811` was not current after Android product inputs changed. `PUBLISH_RELEASE=false`; no APK artifact was produced by that run.
+- The latest published GitHub release remains Friday 1.0.1178. Do not install or announce a newer build based on a green-but-skipped release workflow.
+- Exact mainline workflow run #6067 targets current main `4a94cdc0d874403d5b996d7fc512f7fd578f425b`. At this update, JVM shards 2, 3, 4 and 5 had passed; shards 0 and 1, disposable Android instrumentation, source audit and debug APK build were still in progress. Final acceptance requires all jobs to finish successfully.
+
+
+
 ## 48.15 CI concurrency contract correction — 2026-12-09
 
 - Mainline run #6067 completed all six JVM shards and aggregate JVM evidence successfully. The Android debug build progressed, but the debug job failed its final harness-contract enforcement because two Python tests still prohibited any `concurrency` block and `cancel-in-progress: true`.
 - The current workflow intentionally uses `group: friday-android-ci-${{ github.ref }}`. This is ref-scoped: a new main commit supersedes an older main build, and a new commit on one PR may supersede that PR's older run; distinct PR refs remain independent. Removing concurrency would reintroduce the long obsolete-build queue.
 - Branch `fix/ci-ref-scoped-concurrency-contract-tests` updates both stale tests to assert this precise scope and rejects global workflow-level cancellation. No workflow runtime behavior or security gate is weakened.
 - Exact branch CI is required before merge. The previous mainline run remains failed and cannot be retroactively converted to green.
+
+## 48.16 Settings instrumentation diagnosis and exact-head rerun — 2026-12-09
+
+### Evidence from PR validation
+- PR #411 exact head `8fbfe75657621e76954950503a322e0ae4c982ff` completed all six JVM shards, aggregate JVM evidence and whole-repository source audit successfully. Its Android instrumentation suite executed 107 tests and reported one failure in `SettingsScreenInteractionInstrumentedTest.settingsActionsBeyondExportExposeClickSemantics`.
+- The failing assertion was a visibility assertion on the GitHub repository heading/status after the test had scrolled to the separate Friday Updates section. The test had not scrolled the asserted GitHub nodes into the viewport.
+- Updated the two visibility assertions to call `performScrollTo()` before `assertIsDisplayed()`. This is a test-only correction; it does not change Settings production behavior.
+- Applied the same correction to PR #411 and PR #412 branches so each independent head validates the same instrumentation contract.
+- New exact-head PR #411 run #6073 targets `d85e498540ea6d65b7ad0116fbdacc62c5090ef2`; PR #412 run #6074 targets `2725691122feef6ddd553bd781cba11444928fd6`. Both were in progress at this plan update. Their outcomes must be read from GitHub before merge.
+- The mainline run #6067 remains failed at its harness contract gate. The six JVM shards, aggregate JVM evidence and source audit passed; debug APK compilation and upload completed, but the stale concurrency assertions failed. Do not rewrite that historical run as green.
+
+### Release boundary
+- Debug APK compilation or an uploaded unverified debug artifact is not a signed production release and is not a validated install candidate.
+- No current-main screen has physical-phone acceptance. The phone evidence remains from installed Friday 1.0.1216 / source `b7d9a258`.
+- Builder still reports `github_repository_credential_missing`; no neural model is admitted for local inference. Keep the install hold until cumulative exact-main CI, signed release verification and physical-device acceptance all pass.
+
+### Next execution
+1. Inspect exact-head #6073 and #6074 outcomes and their first failing boundaries; do not merge on partial green.
+2. After merging validated CI fixes, rerun cumulative mainline CI on the new main SHA.
+3. Continue the app-first route matrix. Audit Talk's existing `TypedConversationInstrumentedTest` against the matrix before adding duplicate tests; then add missing continuity, cancellation, streaming and recovery coverage where not already proven.
+4. Continue Model Manager lifecycle and backend admission tests, then Builder credential onboarding and real repository read/write/PR execution.
+5. Keep the objective ledger, canonical plan and APK-bundled plan synchronized. No install until a signed candidate passes all gates and is physically verified.
+
+
+## 48.17 CI contract follow-through — 2026-12-09
+
+- PR #412 exact head `2725691122feef6ddd553bd781cba11444928fd6` completed workflow run #6074 successfully. The emulator instrumentation, all six JVM shards, aggregate JVM evidence, whole-repository source audit, Android debug build, lint, and harness/build-contract enforcement passed. CI promoted a verified debug APK candidate; this is not a production-signed release.
+- PR #411 exact head `8c4bca16444354e935445cb51b69ce7103ad2ba2` completed run #6075 with emulator instrumentation and all six JVM shards passing, but the debug job failed the final harness-contract gate. The exact failures were two stale tests in `tools/friday-builder/test_build_workflow_contract.py` that still prohibited ref-scoped `concurrency` and `cancel-in-progress: true`. This was not an Android product or instrumentation failure.
+- Corrected those two tests on the PR #411 branch to assert that cancellation is scoped to `github.ref`, so a newer run supersedes an obsolete run only on the same Git ref while unrelated PRs remain independent. No workflow behavior or security gate was weakened.
+- The correction is committed as `566772781fa32c63fcb6417849812cf556759628`. The resulting exact head, including the synchronized plan copies, must receive a fresh full workflow run before merge. Do not merge on the basis of PR #412's green run; it validates a different head and branch.
+- No phone update is authorized. A verified debug candidate is not a signed production APK and does not satisfy physical-device acceptance.
+
+
+## 48.18 Main-thread watchdog recovery test hardening — 2026-12-09
+
+- Exact-head PR #411 run #6078 targeted `bd1f428a55edb1e8f773ebb9600b10611a08fa17`. All six JVM shards, aggregate JVM evidence, source audit and debug APK compilation passed; the Android instrumentation suite ran 109 tests (including 2 skips) and failed one test: `MainThreadLivenessMonitorInstrumentedTest.reportsMainLooperStallAndClosesIncidentAfterItResponds`.
+- The failure occurred at the fixed 160ms post-idle wait: the test had already observed the watchdog failure in recent history, but the active incident had not yet been closed by the scheduled recovery tick. The emulator log also showed the expected deliberate `VOICE_SUBSTRATE_DEMO_CRASH` from the voice crash-test process; that was not the failed assertion.
+- Hardened the instrumentation test to wait up to 2 seconds for the asynchronous recovery transition, then assert both that the incident is no longer active and that a matching `RecoveryResult.SUCCESS` event was recorded. This retains a strict recovery postcondition; it does not skip, suppress or weaken the watchdog test.
+- Test change commit: `49cfd736cac01f2281d8b06bd4bda6a36282bb1e`. A fresh full exact-head workflow run is required. No production watchdog code was changed because current evidence identifies a too-short fixed test wait, not a demonstrated implementation defect.
+- PR #411 remains draft and unmerged until its new exact-head run passes. PR #412's separate green run does not validate this change. Mainline #6067 remains failed. No phone update is authorized.

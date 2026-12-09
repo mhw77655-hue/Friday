@@ -2,6 +2,7 @@ package ai.friday.assistant.failure
 
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertFalse
@@ -28,7 +29,6 @@ class MainThreadLivenessMonitorInstrumentedTest {
                 Thread.sleep(650)
             }
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
-            Thread.sleep(160)
 
             assertTrue(
                 "watchdog must record a stalled main looper",
@@ -37,11 +37,35 @@ class MainThreadLivenessMonitorInstrumentedTest {
                         it.operation == MainThreadLivenessMonitor.OPERATION
                 }
             )
+
+            // Recovery is asynchronous: the main looper acknowledges the
+            // queued heartbeat, then the watchdog scheduler closes the
+            // incident on its next tick. Allow a bounded scheduling window
+            // rather than assuming the emulator scheduler runs within 160ms.
+            val recoveryDeadline = SystemClock.elapsedRealtime() + 2_000L
+            while (
+                surface.currentFailures.value.any {
+                    it.subsystem == MainThreadLivenessMonitor.SUBSYSTEM &&
+                        it.operation == MainThreadLivenessMonitor.OPERATION
+                } &&
+                SystemClock.elapsedRealtime() < recoveryDeadline
+            ) {
+                Thread.sleep(20)
+            }
+
             assertFalse(
                 "incident must close after the main looper acknowledges a later heartbeat",
                 surface.currentFailures.value.any {
                     it.subsystem == MainThreadLivenessMonitor.SUBSYSTEM &&
                         it.operation == MainThreadLivenessMonitor.OPERATION
+                }
+            )
+            assertTrue(
+                "recovery must be recorded as a successful watchdog recovery",
+                surface.recentRecoveryEvents.value.any {
+                    it.subsystem == MainThreadLivenessMonitor.SUBSYSTEM &&
+                        it.operation == MainThreadLivenessMonitor.OPERATION &&
+                        it.result == RecoveryResult.SUCCESS
                 }
             )
         } finally {
