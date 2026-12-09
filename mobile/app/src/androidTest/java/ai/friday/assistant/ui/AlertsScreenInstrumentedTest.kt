@@ -5,7 +5,7 @@ import ai.friday.assistant.humancore.store.FileStorage
 import ai.friday.assistant.ui.screens.AlertsScreen
 import ai.friday.assistant.ui.theme.FridayTheme
 import android.content.Context
-import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -18,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -47,7 +48,7 @@ class AlertsScreenInstrumentedTest {
             compose.waitUntil(timeoutMillis = 5_000) {
                 store.alerts.value.firstOrNull { it.id == alert.id }?.dismissed == true
             }
-            compose.onNodeWithText("Disk space").assertDoesNotExist()
+            assertTrue(compose.onAllNodesWithText("Disk space").fetchSemanticsNodes().isEmpty())
         } finally {
             scope.cancel()
             root.deleteRecursively()
