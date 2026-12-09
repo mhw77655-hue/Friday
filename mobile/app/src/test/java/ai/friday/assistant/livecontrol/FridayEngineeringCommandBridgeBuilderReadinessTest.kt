@@ -1,6 +1,5 @@
 package ai.friday.assistant.livecontrol
 
-import org.json.JSONObject
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
