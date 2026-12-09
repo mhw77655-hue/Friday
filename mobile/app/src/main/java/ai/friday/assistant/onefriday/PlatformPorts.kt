@@ -94,7 +94,7 @@ interface PlatformPorts {
      * providers whose data-sharing policy permits public task projections.
      * Paid API-key providers are excluded by default.
      */
-    fun builderCloudProviders(): List<CloudProvider> = emptyList()
+    fun builderCloudProviders(): List<ai.friday.assistant.cloud.NoAdditionalPaymentCloudProvider> = emptyList()
 
     /** Durable host-local model operation learning; test hosts may omit it. */
     fun modelOperationalMemory(): ai.friday.assistant.cloud.ModelOperationalMemory? = null
