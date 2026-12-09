@@ -254,7 +254,10 @@ class SettingsScreenInteractionInstrumentedTest {
         // are not guaranteed to be observable in the same frame as performClick.
         // Wait for the durable owner preference first, then for the rendered
         // switch state; never turn a scheduling delay into a false UI failure.
-        compose.waitUntil(10_000) { !prefs.getBoolean("keep_alive_enabled", true) }
+        // First prove the UI accepted the second tap and recomposed to OFF.
+        // Only then assert persistence. This separates a missed Compose action
+        // from a controller/preference write failure instead of reporting both
+        // as the same opaque 10-second timeout.
         compose.waitUntil(5_000) {
             runCatching {
                 compose.onNodeWithTag("friday_runtime_toggle").assertIsOff()
@@ -262,8 +265,9 @@ class SettingsScreenInteractionInstrumentedTest {
             }.getOrDefault(false)
         }
         compose.onNodeWithTag("friday_runtime_toggle").assertIsOff()
+        compose.waitUntil(10_000) { !prefs.getBoolean("keep_alive_enabled", true) }
         assertTrue(
-            "Disabling Keep Friday alive must persist the owner setting.",
+            "Disabling Keep Friday alive must persist the owner setting after the switch visibly turns off.",
             !prefs.getBoolean("keep_alive_enabled", true)
         )
     }
