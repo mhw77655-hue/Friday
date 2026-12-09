@@ -4274,3 +4274,34 @@ No phone update is authorized.
 5. After physical acceptance and owner authorization, dispatch publication of the already verified 1.0.1256 candidate or build a newer candidate if product code changes. Do not install before this gate.
 
 No phone update is authorized.
+
+## 48.23 Sessions and Settings test acceptance; current release gate — 2026-12-09
+
+### Sessions acceptance — merged
+- PR #416 merged as `7922507ba88866c4440075ded256a3b944b6035e`. Exact-head workflow #48396227124 passed Android instrumentation, all six JVM shards, aggregate evidence, whole-repository source audit, debug APK build and artifact promotion.
+- Proven behavior is limited to selecting a session and opening its detail route; deleting a session through the UI removes it from durable storage; the unrelated active session remains active; a new SessionManager reloads the remaining session and active ID.
+- Not proven: creation/reopening, active-session process-death continuity, archive semantics, and empty/error states. Keep these outstanding in the acceptance matrix.
+
+### Keep Friday alive Settings — diagnostic test merged; production fix not established
+- Original mainline emulator evidence timed out after the second switch tap while waiting for `keep_alive_enabled=false`.
+- PR #417 changed only the Settings instrumentation assertion order: first wait for the switch to visibly recompose OFF, then check persisted preference. It changed no production Kotlin or runtime behavior.
+- Exact-head workflow #48398705683 passed all jobs. I downloaded and inspected its virtual-phone evidence: `keepFridayAliveTogglePersistsTheOwnerSetting` reported instrumentation status code 0 (passed); the emulator suite reported 110 tests, 2 skipped, 0 failed. This proves the reordered test passes in the disposable emulator, not that a deterministic underlying product defect was fixed.
+- PR #417 was merged as `2f22155563c48f90cc409aa1d28ed03cc4860a85`. Retain a follow-up task to investigate the intermittent OFF-persistence behavior if it recurs; do not mark the runtime setting fully accepted from this diagnostic test alone.
+
+### Current mainline and signed-candidate comparison
+- Main now includes PR #416 and PR #417. Push workflow #48401194833 on merge commit `2f22155563c48f90cc409aa1d28ed03cc4860a85` is pending at this update; it must finish green before the cumulative branch is considered verified.
+- A commit comparison from the 1.0.1256 candidate source `3f9a242ab27e20fccc0ad714d99d654a9d3c1547` to current main `2f22155563c48f90cc409aa1d28ed03cc4860a85` shows no production source changes. The differences are delivery-plan documentation/assets, acceptance matrix documentation, and Android instrumentation tests.
+- Nevertheless, 1.0.1256 contains the older bundled delivery-plan asset and predates the Sessions/Settings acceptance-test merges. Do not describe it as the newly rebuilt current-main update. Rebuild and sign a fresh candidate from the final accepted main SHA so its embedded plan and provenance match the source being delivered.
+
+### Physical-device and publication gates
+- The Friday live bridge request still fails because the enrolled tunnel client has not been seen for more than 300 seconds. Physical-device acceptance, owner-token verification, and on-device model admission/generation remain blocked.
+- 1.0.1256 remains a verified signed candidate, unpublished. Latest public release remains 1.0.1178. Publication is owner-dispatched; no available connected GitHub action in this session can dispatch that workflow. Do not claim publication or installation.
+- Therefore no installable current-main update is ready yet. Do not ask the owner to install the stale candidate.
+
+### Immediate next execution
+1. Finish mainline workflow #48401194833 and formal contracts on exact main SHA `2f22155563c48f90cc409aa1d28ed03cc4860a85`.
+2. Complete and merge this canonical-plan/matrix synchronization only after exact-head CI passes; keep canonical and APK-bundled plan byte-identical.
+3. Restore the enrolled phone tunnel and run privacy-minimised physical acceptance; verify owner GitHub access and local model admission/runtime generation.
+4. Build and sign a new candidate from the final accepted main SHA; verify signer, certificate fingerprint, checksum, source SHA and embedded plan; then owner-dispatch publication and install only after the physical acceptance gate.
+
+No phone update is authorized.
