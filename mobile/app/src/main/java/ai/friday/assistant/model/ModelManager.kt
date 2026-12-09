@@ -33,10 +33,9 @@ import kotlinx.coroutines.flow.collect
  */
 internal fun defaultModelResourceSnapshot(context: Context?): ResourceSnapshot =
     context?.let {
-        ShizukuAugmentedResourceSnapshot(
-            AndroidResourceSnapshot(it.applicationContext),
-            telemetryProvider = { ShizukuMemoryTelemetry.current() }
-        )
+        val base = AndroidResourceSnapshot(it.applicationContext)
+        val telemetry = ShizukuMemoryTelemetry.current()
+        if (telemetry != null) ShizukuAugmentedResourceSnapshot(base, telemetry) else base
     } ?: ResourceSnapshot.alwaysHealthy()
 
 private fun defaultModelResourceGovernor(context: Context?): ResourceGovernor {
