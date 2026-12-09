@@ -315,10 +315,12 @@ class AndroidPlatformPorts(
         // Prefer OVH's stronger open-weight model; Kilo's free router is the
         // higher-throughput anonymous fallback. Neither accepts paid routing.
         ai.friday.assistant.cloud.OvhAnonymousCloudProvider(
-            wallet = ai.friday.assistant.aiworkforce.table.SeatWalletStore(context)
+            wallet = ai.friday.assistant.aiworkforce.table.SeatWalletStore(context),
+            nowMs = clock
         ),
         ai.friday.assistant.cloud.KiloAnonymousCloudProvider(
-            wallet = ai.friday.assistant.aiworkforce.table.SeatWalletStore(context)
+            wallet = ai.friday.assistant.aiworkforce.table.SeatWalletStore(context),
+            nowMs = clock
         )
     )
 
