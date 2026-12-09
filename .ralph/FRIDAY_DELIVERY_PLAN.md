@@ -4170,3 +4170,12 @@ Run #6061 identified two outdated ObjectiveStatus assertions; run #6062 identifi
 - Corrected those two tests on the PR #411 branch to assert that cancellation is scoped to `github.ref`, so a newer run supersedes an obsolete run only on the same Git ref while unrelated PRs remain independent. No workflow behavior or security gate was weakened.
 - The correction is committed as `566772781fa32c63fcb6417849812cf556759628`. The resulting exact head, including the synchronized plan copies, must receive a fresh full workflow run before merge. Do not merge on the basis of PR #412's green run; it validates a different head and branch.
 - No phone update is authorized. A verified debug candidate is not a signed production APK and does not satisfy physical-device acceptance.
+
+
+## 48.18 Main-thread watchdog recovery test hardening — 2026-12-09
+
+- Exact-head PR #411 run #6078 targeted `bd1f428a55edb1e8f773ebb9600b10611a08fa17`. All six JVM shards, aggregate JVM evidence, source audit and debug APK compilation passed; the Android instrumentation suite ran 109 tests (including 2 skips) and failed one test: `MainThreadLivenessMonitorInstrumentedTest.reportsMainLooperStallAndClosesIncidentAfterItResponds`.
+- The failure occurred at the fixed 160ms post-idle wait: the test had already observed the watchdog failure in recent history, but the active incident had not yet been closed by the scheduled recovery tick. The emulator log also showed the expected deliberate `VOICE_SUBSTRATE_DEMO_CRASH` from the voice crash-test process; that was not the failed assertion.
+- Hardened the instrumentation test to wait up to 2 seconds for the asynchronous recovery transition, then assert both that the incident is no longer active and that a matching `RecoveryResult.SUCCESS` event was recorded. This retains a strict recovery postcondition; it does not skip, suppress or weaken the watchdog test.
+- Test change commit: `49cfd736cac01f2281d8b06bd4bda6a36282bb1e`. A fresh full exact-head workflow run is required. No production watchdog code was changed because current evidence identifies a too-short fixed test wait, not a demonstrated implementation defect.
+- PR #411 remains draft and unmerged until its new exact-head run passes. PR #412's separate green run does not validate this change. Mainline #6067 remains failed. No phone update is authorized.
