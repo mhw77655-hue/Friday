@@ -11,6 +11,19 @@ object Aarch64GgufRuntimeCapabilities {
 
     private val architectures = setOf("qwen3", "qwen35")
 
+    // Exact FNV-1a fingerprints from the pinned worker's gguf.s template table.
+    // The importer remains model-neutral; this is the selected adapter's real
+    // execution capability declaration.
+    private val supportedChatTemplateFingerprints = mapOf(
+        "qwen3" to setOf(
+            "25c53352722a3ce6",
+            "16df8fc8bc7d0164",
+            "b54ff7c6019392bd",
+            "959a4551391a6549"
+        ),
+        "qwen35" to setOf("ec78de75eacfb478")
+    )
+
     // GGML tensor type IDs from GGUF. These are the types accepted by the
     // pinned worker's GGUF loader; Q4_0, IQ types and unknown future types
     // are deliberately not guessed or passed through as if compatible.
@@ -33,14 +46,22 @@ object Aarch64GgufRuntimeCapabilities {
         if (inspection.q4kEmbeddingUnsupported) {
             return "This GGUF uses a Q4_K token embedding, but the pinned AArch64 worker has no Q4_K embedding kernel. The model is retained; no conversion or substitution was attempted."
         }
-        return rejectionReason(inspection.architecture, inspection.tensorTypes, workerSupportsQ4K)
+        return rejectionReason(
+            architecture = inspection.architecture,
+            tensorTypes = inspection.tensorTypes,
+            workerSupportsQ4K = workerSupportsQ4K,
+            chatTemplateFnv1a64 = inspection.chatTemplateFnv1a64,
+            chatTemplateFormat = inspection.chatTemplateFormat
+        )
     }
 
     /** Fast preflight from the verified metadata already held by the vault registry. */
     fun rejectionReason(
         architecture: String,
         tensorTypes: Set<Long>,
-        workerSupportsQ4K: Boolean = true
+        workerSupportsQ4K: Boolean = true,
+        chatTemplateFnv1a64: String? = null,
+        chatTemplateFormat: String? = null
     ): String? {
         if (architecture !in architectures) {
             return "The packaged AArch64 runtime does not execute GGUF architecture '$architecture'. " +
@@ -61,6 +82,20 @@ object Aarch64GgufRuntimeCapabilities {
             return "The packaged AArch64 runtime cannot load GGUF tensor type(s): $labels. " +
                 "Supported tensor types are: ${supportedTensorTypes.values.sorted().joinToString(", ")}. " +
                 "The imported file remains stored; no model substitution was attempted."
+        }
+
+        // Null format is reserved for legacy registry records written before
+        // template fingerprints existed. Their private GGUF is re-inspected
+        // during activation; a confirmed missing or unsupported template fails closed.
+        if (chatTemplateFormat != null) {
+            if (chatTemplateFormat != "STRING" || chatTemplateFnv1a64 == null) {
+                return "GGUF tokenizer.chat_template is $chatTemplateFormat, but this worker requires a string chat template. The imported file remains stored; no model substitution was attempted."
+            }
+            val supported = supportedChatTemplateFingerprints[architecture].orEmpty()
+            if (chatTemplateFnv1a64 !in supported) {
+                val known = supported.sorted().joinToString(", ") { "0x$it" }.ifBlank { "none" }
+                return "The packaged AArch64 worker does not support this $architecture chat-template fingerprint (0x$chatTemplateFnv1a64). Supported fingerprints for this adapter: $known. The imported file remains stored; no model substitution was attempted."
+            }
         }
 
         return null
