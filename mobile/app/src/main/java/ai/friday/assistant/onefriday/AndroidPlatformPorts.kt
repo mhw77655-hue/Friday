@@ -311,7 +311,7 @@ class AndroidPlatformPorts(
      * reasoning pool: only the anonymous no-key public endpoint is admitted.
      * No paid API-key provider can be selected for Builder source generation.
      */
-    override fun builderCloudProviders(): List<CloudProvider> = listOf(
+    override fun builderCloudProviders(): List<ai.friday.assistant.cloud.NoAdditionalPaymentCloudProvider> = listOf(
         ai.friday.assistant.cloud.OvhAnonymousCloudProvider(
             wallet = ai.friday.assistant.aiworkforce.table.SeatWalletStore(context)
         )
