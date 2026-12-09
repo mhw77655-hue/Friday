@@ -41,6 +41,7 @@ class FridayEngineeringCommandBridgeBuilderReadinessTest {
         assertFalse(result.getBoolean("source_synthesis_ready"))
         assertFalse(result.getBoolean("candidate_publication_ready"))
         assertTrue(result.getJSONArray("blockers").toString().contains("github_repository_credential_missing"))
+        assertFalse(result.getJSONArray("blockers").toString().contains("no_no_additional_payment_resource_available"))
         assertTrue(result.getBoolean("repository_visibility_verification_required"))
     }
 

@@ -517,7 +517,7 @@ internal object FridayEngineeringCommandBridge {
         val cloudExecutionReady = cloudResourcePoolReady && githubCredentialConfigured
         val executionReady = cloudExecutionReady
         val blockers = JSONArray()
-        if (!executionReady) blockers.put("no_no_additional_payment_builder_resource_available")
+        if (!cloudResourcePoolReady) blockers.put("no_no_additional_payment_builder_resource_available")
         if (!githubCredentialConfigured) blockers.put("github_repository_credential_missing")
         val allStates = initialWorkStates + periodicWorkStates
         val workerActive = allStates.any { it == "RUNNING" }
