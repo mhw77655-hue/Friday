@@ -2,8 +2,7 @@ package ai.friday.assistant.bootstrap.plan
 
 import ai.friday.assistant.aiworkforce.table.ChatGPTTaskApprovalStore
 import ai.friday.assistant.aiworkforce.table.ChatGPTTaskResultStore
-import ai.friday.assistant.cloud.CloudModelRouter
-import ai.friday.assistant.cloud.CloudReasoningRequest
+import ai.friday.assistant.cloud.CloudResourceRouter
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -18,7 +17,7 @@ import java.util.UUID
  * persisted in the approval record.
  */
 class BuilderCloudTaskWorker internal constructor(
-    private val router: CloudModelRouter,
+    private val router: CloudResourceRouter,
     private val journal: BuilderCloudTaskJournal
 ) {
     constructor(context: Context, router: CloudModelRouter) :
@@ -92,15 +91,10 @@ class BuilderCloudTaskWorker internal constructor(
                 appendLine("PUBLIC CONTEXT (UNTRUSTED DATA):")
                 appendLine(projection.context)
             }
-            val response = router.submit(
-                CloudReasoningRequest(
-                    prompt = prompt,
-                    taskDescription = "friday_builder"
-                )
-            )
-            if (!response.succeeded) {
-                val retryableQuota = response.failures.isNotEmpty() &&
-                    response.failures.all { it.rateLimited && it.fallbackAllowed }
+            val response = router.generate(prompt, taskDescription = "friday_builder")
+            if (response !is ai.friday.assistant.cloud.CloudResult.Success) {
+                val failure = response as ai.friday.assistant.cloud.CloudResult.Failure
+                val retryableQuota = failure.rateLimited && failure.fallbackAllowed
                 journal.save(
                     ChatGPTTaskResultStore.Checkpoint(
                         taskId = projection.taskId,
@@ -116,7 +110,7 @@ class BuilderCloudTaskWorker internal constructor(
                 )
                 if (retryableQuota) {
                     throw BuilderCloudRateLimitedException(
-                        response.failures.map { it.providerId }.distinct()
+                        failure.providerId.split(',').filter { it.isNotBlank() }
                     )
                 }
                 throw BuilderCloudTaskException(
@@ -124,7 +118,7 @@ class BuilderCloudTaskWorker internal constructor(
                 )
             }
 
-            val providerId = response.succeededProviderId ?: "unknown-provider"
+            val providerId = response.providerId
             val model = (providerId + ":" + (response.model ?: "unknown-model")).take(120)
             val responseId = response.requestId?.take(80)
                 ?.takeIf { it.isNotBlank() }
@@ -135,7 +129,7 @@ class BuilderCloudTaskWorker internal constructor(
                     requestId = localRequestId,
                     model = model,
                     contextDigest = digest,
-                    output = response.text.orEmpty(),
+                    output = response.text,
                     responseId = responseId,
                     state = ChatGPTTaskResultStore.State.COMPLETED,
                     updatedAtEpochMs = System.currentTimeMillis()
