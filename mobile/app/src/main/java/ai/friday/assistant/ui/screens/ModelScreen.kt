@@ -552,6 +552,7 @@ private fun OfflineModelLibrary(modelManager: ModelManager) {
                     .rejectionReason(
                         architecture = model.architecture,
                         tensorTypes = model.quantizationTypes.toSet(),
+                        q4kEmbeddingUnsupported = model.q4kEmbeddingUnsupported,
                         chatTemplateFnv1a64 = model.chatTemplateFnv1a64,
                         chatTemplateFormat = model.chatTemplateFormat
                     )
@@ -596,6 +597,7 @@ private fun OfflineModelLibrary(modelManager: ModelManager) {
                                     .rejectionReason(
                                         architecture = registered.architecture,
                                         tensorTypes = registered.quantizationTypes.toSet(),
+                                        q4kEmbeddingUnsupported = registered.q4kEmbeddingUnsupported,
                                         chatTemplateFnv1a64 = registered.chatTemplateFnv1a64,
                                         chatTemplateFormat = registered.chatTemplateFormat
                                     )
