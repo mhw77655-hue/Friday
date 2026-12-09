@@ -9,6 +9,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.CoroutineScope
@@ -53,11 +56,16 @@ class ModelScreenInteractionInstrumentedTest {
             compose.onNodeWithText("Qwen3 0.6B Resident · Q4_K_M")
                 .performScrollTo()
                 .assertIsDisplayed()
+            // LazyColumn only composes off-screen items as they enter the viewport.
+            // Scroll the list by its semantics instead of querying an item that
+            // has not been composed yet.
+            compose.onNodeWithTag("model-manager-list")
+                .performScrollToNode(hasText("Available Providers"))
             compose.onNodeWithText("Available Providers")
-                .performScrollTo()
                 .assertIsDisplayed()
+            compose.onNodeWithTag("model-manager-list")
+                .performScrollToNode(hasText("Active: HEURISTIC"))
             compose.onNodeWithText("Active: HEURISTIC")
-                .performScrollTo()
                 .assertIsDisplayed()
 
             assertTrue(
