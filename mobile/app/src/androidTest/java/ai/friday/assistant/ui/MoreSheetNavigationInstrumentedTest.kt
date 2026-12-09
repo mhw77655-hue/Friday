@@ -4,6 +4,7 @@ import ai.friday.assistant.ui.screens.MoreSheet
 import ai.friday.assistant.ui.theme.FridayTheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -40,18 +41,13 @@ class MoreSheetNavigationInstrumentedTest {
         val destinations = listOf(
             "Objectives" to "missions",
             "Task Inbox" to "task_inbox",
-            "Approvals" to "approvals",
             "Alerts" to "alerts",
             "Sessions" to "sessions",
             "Environment" to "environment",
-            "Model Manager" to "model",
-            "Model-Free Device Lab" to "model_simulation",
-            "Visual Presence" to "vision",
-            "Video Experience" to "video_knowledge",
-            "Voice Studio" to "voice_studio",
-            "AI Table" to "ai_table",
             "Memory" to "memory",
-            "Tools" to "tools",
+            "Voice Studio" to "voice_studio",
+            "Model Manager" to "model",
+            "Capabilities" to "tools",
             "System" to "system",
             "Settings" to "settings"
         )
@@ -60,5 +56,7 @@ class MoreSheetNavigationInstrumentedTest {
             compose.onNodeWithText(label).performScrollTo().assertHasClickAction().performClick()
             compose.runOnIdle { assertEquals("Wrong route for $label", route, selectedRoute) }
         }
+        listOf("Approvals", "Visual Presence", "Video Experience", "Model-Free Device Lab", "AI Table")
+            .forEach { hidden -> compose.onNodeWithText(hidden).assertDoesNotExist() }
     }
 }

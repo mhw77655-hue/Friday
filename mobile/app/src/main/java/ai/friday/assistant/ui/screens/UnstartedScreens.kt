@@ -3,7 +3,6 @@ package ai.friday.assistant.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,7 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ai.friday.assistant.FridayEngine
@@ -279,13 +277,6 @@ fun MissionsScreen() {
             style = FridayType.Technical.copy(color = FridayColors.TextSecondary)
         )
     }
-}
-
-@Composable
-fun SandboxScreen() {
-    EmptyStateScreen(
-        message = "The component-cycle preview is a developer test, not Friday's live presence. Her persistent visual embodiment is on Home."
-    )
 }
 
 @Composable
@@ -642,22 +633,5 @@ private fun MemoryFactCard(node: MemoryNode) {
                 Text(Instant.ofEpochMilli(node.validFrom).toString().take(10), style = FridayType.Technical.copy(color = FridayColors.TextSecondary))
             }
         }
-    }
-}
-
-@Composable
-private fun EmptyStateScreen(message: String) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(FridayColors.SurfaceBase)
-            .padding(32.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = message,
-            style = FridayType.Body.copy(color = FridayColors.TextSecondary),
-            textAlign = TextAlign.Center
-        )
     }
 }

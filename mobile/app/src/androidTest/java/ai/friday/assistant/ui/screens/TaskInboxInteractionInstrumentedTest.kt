@@ -57,7 +57,7 @@ class TaskInboxInteractionInstrumentedTest {
             .assertIsDisplayed()
             .assertHasClickAction()
             .performClick()
-        compose.onNodeWithText("Selected task: task-12345678").assertIsDisplayed()
+        compose.onNodeWithText("Selected task: task_detail/task-12345678").assertIsDisplayed()
     }
 
     @Test

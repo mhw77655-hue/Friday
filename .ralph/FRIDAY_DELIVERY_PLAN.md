@@ -3912,3 +3912,21 @@ Each inventory row records implementation status separately from runtime verific
 The detailed first-pass inventory is `docs/FRIDAY_ANDROID_CAPABILITY_TRUTH_AUDIT.md`. It is subordinate to this canonical plan and must be updated as evidence is collected.
 
 **Owner update gate remains CLOSED.** No APK is ready for installation. Continue with source audit and safe strip-down while the wider end-of-year programme proceeds; do not ask the owner to install an intermediate build.
+
+
+## 48.11 2026-12-09 — First controlled product-surface strip-down
+
+The first source-level product-surface reduction is now integrated on main. This is a reversible visibility change; it does not delete the underlying research/source or user data.
+
+- The dead, developer-only Sandbox route, composable and private empty-state helper are removed from the production app.
+- The display-only Approvals route is removed from ordinary navigation until the exact-target one-shot owner approval path is connected to TaskExecutor and tested. The queue implementation and persisted records are retained.
+- More is reduced from 16 to 11 destinations: Objectives, Task Inbox, Alerts, Sessions, Environment, Memory, Voice Studio, Model Manager, Capabilities, System and Settings. Approvals, Visual Presence, Video Experience, Model-Free Device Lab and AI Table are hidden pending their plan acceptance evidence. Environment remains visible because runtime/profile selection is a core replaceable-capability control; it remains unverified until handset acceptance.
+- Tools is renamed Capabilities. Its status display now says DECLARED / NOT DECLARED and explicitly distinguishes packaged manifest declarations from runtime readiness, permission grants and successful operations.
+- Settings explicitly identifies the GitHub connection as manual fine-grained PAT entry, not OAuth.
+- TaskInbox's existing row-navigation regression test now expects the full `task_detail/<taskId>` route introduced by the task-detail destination.
+
+The underlying code/data for hidden experimental destinations is preserved. Restore each destination only after its production wiring, unavailable state, recovery behavior, targeted tests and physical-device acceptance are demonstrated. This first slice does not constitute whole-app acceptance; the remaining screen/control/integration inventory continues.
+
+Approval execution remains a security-critical blocker: the current display-only screen and separate task status approval are not accepted. No cosmetic approve button may be added until immutable action binding and atomic one-shot consumption are integrated at execution time.
+
+No production APK or install instruction is authorized by this section. Continue the end-of-year Objectives A–G in parallel.

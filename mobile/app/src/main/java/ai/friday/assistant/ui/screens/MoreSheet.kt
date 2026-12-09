@@ -36,22 +36,17 @@ fun MoreSheet(
         "WORKSPACE" to listOf(
             MoreDestination("Objectives", "missions"),
             MoreDestination("Task Inbox", "task_inbox"),
-            MoreDestination("Approvals", "approvals"),
             MoreDestination("Alerts", "alerts"),
             MoreDestination("Sessions", "sessions"),
             MoreDestination("Environment", "environment")
         ),
         "FRIDAY" to listOf(
             MoreDestination("Memory", "memory"),
-            MoreDestination("Visual Presence", "vision"),
             MoreDestination("Voice Studio", "voice_studio"),
-            MoreDestination("Video Experience", "video_knowledge")
         ),
         "TOOLS & SYSTEM" to listOf(
             MoreDestination("Model Manager", "model"),
-            MoreDestination("Model-Free Device Lab", "model_simulation"),
-            MoreDestination("AI Table", "ai_table"),
-            MoreDestination("Tools", "tools"),
+            MoreDestination("Capabilities", "tools"),
             MoreDestination("System", "system"),
             MoreDestination("Settings", "settings")
         )

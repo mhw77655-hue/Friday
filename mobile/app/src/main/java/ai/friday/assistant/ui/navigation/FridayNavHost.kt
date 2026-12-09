@@ -43,7 +43,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import ai.friday.assistant.ui.screens.AlertsScreen
-import ai.friday.assistant.ui.screens.ApprovalsScreen
 import ai.friday.assistant.ui.screens.BootstrapScreen
 import ai.friday.assistant.ui.screens.ConversationScreen
 import ai.friday.assistant.ui.screens.EnvironmentScreen
@@ -54,7 +53,6 @@ import ai.friday.assistant.ui.screens.MissionsScreen
 import ai.friday.assistant.ui.screens.ModelScreen
 import ai.friday.assistant.ui.screens.ModelSimulationScreen
 import ai.friday.assistant.ui.screens.MoreSheet
-import ai.friday.assistant.ui.screens.SandboxScreen
 import ai.friday.assistant.ui.screens.SettingsScreen
 import ai.friday.assistant.ui.screens.SessionsScreen
 import ai.friday.assistant.ui.screens.SessionDetailScreen
@@ -75,11 +73,9 @@ private const val ROUTE_MISSIONS = "missions"
 private const val ROUTE_MEMORY = "memory"
 private const val ROUTE_TOOLS = "tools"
 private const val ROUTE_SYSTEM = "system"
-private const val ROUTE_SANDBOX = "sandbox"
 private const val ROUTE_SETTINGS = "settings"
 private const val ROUTE_TASK_INBOX = "task_inbox"
 private const val ROUTE_TASK_DETAIL = "task_detail/{taskId}"
-private const val ROUTE_APPROVALS = "approvals"
 private const val ROUTE_ALERTS = "alerts"
 private const val ROUTE_SESSIONS = "sessions"
 private const val ROUTE_SESSION_DETAIL = "session_detail/{sessionId}"
@@ -189,7 +185,6 @@ fun FridayNavHost(showSetup: Boolean = false, onSetupComplete: () -> Unit = {}) 
             composable(ROUTE_MEMORY) { MemoryScreen() }
             composable(ROUTE_TOOLS) { ToolsScreen() }
             composable(ROUTE_SYSTEM) { SystemScreen() }
-            composable(ROUTE_SANDBOX) { SandboxScreen() }
             composable(ROUTE_SETTINGS) { SettingsScreen() }
             composable(ROUTE_TASK_INBOX) {
                 val slot = EngineAccess.taskInbox()
@@ -207,12 +202,6 @@ fun FridayNavHost(showSetup: Boolean = false, onSetupComplete: () -> Unit = {}) 
                     taskId = taskId,
                     onBack = { navController.popBackStack() }
                 )
-            }
-            composable(ROUTE_APPROVALS) {
-                val slot = EngineAccess.approvalQueue()
-                val queue = slot.value
-                if (queue == null) WakingSurface(slot.readiness)
-                else ApprovalsScreen(approvalQueue = queue, onNavigate = ::navigateToTab)
             }
             composable(ROUTE_ALERTS) {
                 val slot = EngineAccess.alertStore()
