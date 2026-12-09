@@ -3825,3 +3825,27 @@ Do not describe the Builder as finished, the model as active, or the release as 
 8. Next security/coverage priority after release: review and port the one-shot exact-target approval primitive from PR #277 into the actual task execution path before adding destructive device capabilities. Add focused evidence for the currently unmapped approval executor, device-control and shell paths. Review PR #276's test-only improvements separately.
 
 **Owner update gate remains CLOSED.** No debug artifact or stale signed candidate is an acceptable update. The next owner-facing instruction should be issued only when the final signed APK built from the post-§48.8 main commit has verified provenance and is ready for installation.
+
+## 48.9 2026-12-09 — Owner-directed whole-app repair runs alongside the canonical end-of-year plan
+
+The owner explicitly directed that the remaining Android application be repaired **alongside** continuation of this plan, not instead of it and not as a reason to pause Objectives A–G. This is an integrated execution stream under the existing programme, not a competing roadmap. Tracking issue: [#403 — Repair the entire Friday Android app alongside the active end-of-year delivery programme](https://github.com/mhw77655-hue/Friday/issues/403).
+
+### Scope and governing rules
+
+- Audit the actual installed application and current main production wiring before designing replacements. Inventory every destination, screen, setting, navigation edge, visible status, permission request and action.
+- Remove obsolete, duplicated, inert or misleading settings and replace them with contextual controls attached to working capabilities. Preserve necessary privacy, security, authorization, accessibility, recovery, update and owner-control safeguards; “remove all settings” does not authorize deleting the protected trust floor.
+- Repair Home, Talk, Model Manager, Builder/workspace and every remaining destination. Every visible action must work, be removed, or state a truthful unavailable condition with its exact blocker and recovery path.
+- Model Manager must distinguish catalogued, imported, integrity-verified, architecture/template-admitted, backend-compatible, loaded, generating and unloadable states. Importing a GGUF is not proof that any runtime can execute it. Runtime/template support must be adapter- and model-capability-driven; no Qwen-only assumption or preferred model family.
+- The owner's supplied 2026-12-09 screenshot is evidence of a visible failure: a Qwen-labelled GGUF import exists, but loading reports “the chat template in the GGUF file is not a known Qwen template”, and the screen reports “NO PRECONFIGURED RUNTIME PROFILE INSTALLED”. This proves the displayed failure on that screenshot only; it does not establish the exact current main cause or the current installed app revision. Reproduce against the exact source/artifact and identify the first failing boundary before changing runtime code.
+- Continue the canonical Objective A–G programme in parallel. In particular, keep Objective A's local seed/voice/continuity work moving; Objective F's provider-neutral Builder and engineering workspace; Objective G's recovery/trust work; and the model inventory/admission reconciliation in issue #393. Do not let an app-wide UI audit become a cosmetic-only detour.
+- Keep provider/model/runtime/host selection replaceable, preserve offline human-Friday operation, and keep owner authority over signing, release, merge and installation. No paid infrastructure or spend without explicit owner approval.
+
+### Evidence and acceptance
+
+For each screen and action, record WORKING, PARTIAL, BROKEN, UNAVAILABLE or NOT VERIFIED, its production entry point, prerequisites, first failing boundary, evidence, regression test and recovery path. A screen is not repaired merely because it compiles or renders. Each major change requires targeted regression coverage, exact-head CI and independent review; claims about the owner's phone require fresh physical-device evidence. Retain the last-known-good release and rollback path.
+
+### Current execution context — do not overstate
+
+- PR #401 is merged into main; its Builder resource-pool change is source/CI evidence, not proof of physical-phone Builder execution.
+- The live inspection relay reports the enrolled phone connected but its latest snapshot is not fresh and failed with snapshot_fields_mismatch; its source revision/app version are absent. Do not use it as current device acceptance.
+- The prior plan's owner-update gate remains governed by §48.8. This addition does not authorize a local-model activation phase, signing change, production release, or phone installation. Preserve the existing owner approval gates.
