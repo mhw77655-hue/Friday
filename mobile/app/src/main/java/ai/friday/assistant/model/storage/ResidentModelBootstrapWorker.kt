@@ -4,6 +4,7 @@ import ai.friday.assistant.FridayEngine
 import ai.friday.assistant.BuildConfig
 import ai.friday.assistant.model.ModelTier
 import ai.friday.assistant.model.OrganRole
+import ai.friday.assistant.model.asm.modelWorkingSetEstimate
 import android.content.Context
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
@@ -25,9 +26,10 @@ import java.util.concurrent.TimeUnit
  * First-run resident model loading.
  *
  * Friday first measures the actual host, then loads only the pinned resident
- * model already imported into its private vault. This worker never downloads
- * human model weights and is safe to run with all network interfaces disabled.
- * Nano remeasures RAM/CPU/thermal state before every load.
+ * model already provisioned in its private vault. This worker never downloads
+ * weights; only the separate, owner-confirmed setup action may do that. It is
+ * safe to run with all network interfaces disabled. Nano remeasures RAM/CPU/
+ * thermal state using the parsed model working set before every load.
  */
 internal fun residentBootstrapCandidates(
     installedAssetIds: Set<String>
@@ -104,34 +106,46 @@ class ResidentModelBootstrapWorker(
             }
 
             val modelLibrary = OfflineModelLibrary(applicationContext)
-            // Human model weights are provisioned locally. Friday never fetches
-            // them from the internet; network expansion is machine-side only.
+            // Bootstrap only consumes a model that the explicit download/import
+            // transaction has fully verified and atomically installed.
             val installedAssetIds = mutableSetOf<String>()
             for (asset in listOf(OfflineModelCatalog.resident)) {
-                if (modelLibrary.isInstalled(asset)) installedAssetIds += asset.id
+                if (modelLibrary.isVerifiedInstalled(asset)) installedAssetIds += asset.id
             }
             val candidates = residentBootstrapCandidates(installedAssetIds)
             if (candidates.isEmpty()) {
-                val reason = "No verified local Qwen3 resident model is installed. Import the pinned GGUF from device storage; Friday does not download human model weights."
+                val reason = "No verified Qwen3 resident model is installed. Use the owner-confirmed Download verified model action or import the pinned GGUF from device storage. Bootstrap itself never downloads."
                 recordState("WAITING_FOR_LOCAL_MODEL", reason)
                 return Result.success(workDataOf("state" to "WAITING_FOR_LOCAL_MODEL", "reason" to reason))
             }
             val asset = candidates.first()
+            val modelFile = modelLibrary.installedFile(asset)
+            check(modelFile.isFile && modelLibrary.isVerifiedInstalled(asset)) {
+                "The resident model is missing its verified GGUF marker."
+            }
+            val inspection = GgufInspector.inspect(modelFile)
+            val compatibilityFailure = Aarch64GgufRuntimeCapabilities.rejectionReason(inspection)
+            check(compatibilityFailure == null) {
+                "The resident GGUF is incompatible with Friday's packaged AArch64 worker: ${compatibilityFailure ?: "unsupported model"}"
+            }
+            val workingSet = modelWorkingSetEstimate(
+                modelFile.length(),
+                inspection.runtimeMemoryProfile
+            )
+            check(workingSet.complete) {
+                "The resident GGUF has an incomplete runtime memory estimate; admission was refused."
+            }
             val gate = resourceGovernor.admitModel(
-                modelBytes = asset.expectedMinimumBytes,
+                workingSet = workingSet,
                 requestedContextTokens = RESIDENT_CONTEXT_TOKENS
             )
             if (!gate.allowed) {
-                val reason = "Current live RAM, CPU or thermal conditions cannot safely admit the local resident model; Friday will remeasure automatically."
+                val reason = "Current live RAM, CPU, thermal or parsed model working-set conditions cannot safely admit the resident model; Friday will remeasure automatically."
                 recordState("WAITING_FOR_HOST_CAPACITY", reason)
                 return Result.retry()
             }
 
             recordState("LOADING", "Verified local resident weights are installed; Friday is attempting the live model load.")
-            val modelFile = modelLibrary.installedFile(asset)
-            check(modelFile.isFile && modelLibrary.isInstalled(asset)) {
-                "The locally imported resident model is missing its verified GGUF marker."
-            }
 
             // The inference backend independently admits and verifies the load.
             manager.request(
@@ -203,7 +217,7 @@ class ResidentModelBootstrapWorker(
                 .setRequiresBatteryNotLow(true)
                 .setRequiresStorageNotLow(true)
                 .build()
-            // Model bootstrap is local-only and can run with all network interfaces off.
+            // Bootstrap only loads an already-verified local file; it never starts a download.
             val initial = OneTimeWorkRequestBuilder<ResidentModelBootstrapWorker>()
                 .setBackoffCriteria(
                     BackoffPolicy.EXPONENTIAL,
