@@ -50,6 +50,7 @@ object Aarch64GgufRuntimeCapabilities {
             architecture = inspection.architecture,
             tensorTypes = inspection.tensorTypes,
             workerSupportsQ4K = workerSupportsQ4K,
+            q4kEmbeddingUnsupported = inspection.q4kEmbeddingUnsupported,
             chatTemplateFnv1a64 = inspection.chatTemplateFnv1a64,
             chatTemplateFormat = inspection.chatTemplateFormat
         )
@@ -60,6 +61,7 @@ object Aarch64GgufRuntimeCapabilities {
         architecture: String,
         tensorTypes: Set<Long>,
         workerSupportsQ4K: Boolean = true,
+        q4kEmbeddingUnsupported: Boolean = false,
         chatTemplateFnv1a64: String? = null,
         chatTemplateFormat: String? = null
     ): String? {
@@ -82,6 +84,10 @@ object Aarch64GgufRuntimeCapabilities {
             return "The packaged AArch64 runtime cannot load GGUF tensor type(s): $labels. " +
                 "Supported tensor types are: ${supportedTensorTypes.values.sorted().joinToString(", ")}. " +
                 "The imported file remains stored; no model substitution was attempted."
+        }
+
+        if (q4kEmbeddingUnsupported) {
+            return "This GGUF uses Q4_K embeddings for token_embd.weight, which the packaged worker cannot execute. The imported file remains stored; no model substitution was attempted."
         }
 
         // Null format is reserved for legacy registry records written before
