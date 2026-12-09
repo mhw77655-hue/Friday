@@ -524,6 +524,10 @@ private fun OfflineModelLibrary(
     var bootstrapNotice by remember { mutableStateOf<String?>(null) }
     var vaultReconciling by remember { mutableStateOf(true) }
     var importJob by remember { mutableStateOf<Job?>(null) }
+    var pendingDownloadAsset by remember {
+        mutableStateOf<ai.friday.assistant.model.storage.OfflineModelAsset?>(null)
+    }
+    var showDownloadConfirmation by remember { mutableStateOf(false) }
 
     LaunchedEffect(library) {
         try {
@@ -606,7 +610,7 @@ private fun OfflineModelLibrary(
         ) {
             Text("LOCAL MODEL LIBRARY", style = FridayType.Label)
             Text(
-                "Import any structurally valid local GGUF. Friday inspects its architecture and tensor metadata, computes its own integrity digest, and registers it in the private model vault. Runtime compatibility is evaluated separately; no model family is preferred by the importer.",
+                "Import a local GGUF, or explicitly approve a one-time Wi-Fi-only download of Friday's pinned resident model. Friday verifies exact size, SHA-256, GGUF structure and AArch64 worker compatibility before atomic installation. Normal inference remains offline; there are no automatic or first-use downloads.",
                 style = FridayType.Technical.copy(fontSize = 11.sp, color = FridayColors.TextSecondary)
             )
             Button(
@@ -741,7 +745,7 @@ private fun OfflineModelLibrary(
                             color = FridayColors.CoreWarning
                         )
                         Text(
-                            "This only means no bundled preset weights are installed. The local inference worker is a separate component. Imported GGUF files are listed above; each must pass the installed worker’s architecture, tensor-layout and chat-template checks before it can generate.",
+                            "No pinned resident model is installed yet. You can import a local GGUF or explicitly approve the one-time verified resident-model download below. The inference worker remains separate and will load only when resource admission is safe.",
                             style = FridayType.Technical
                         )
                         Text(
@@ -838,6 +842,7 @@ private fun OfflineModelLibrary(
                             active -> {
                                 val phaseLabel = when (importState.phase) {
                                     ai.friday.assistant.model.storage.OfflineModelInstallPhase.OPENING_SOURCE -> "Opening selected document"
+                                    ai.friday.assistant.model.storage.OfflineModelInstallPhase.DOWNLOADING -> "Downloading pinned model"
                                     ai.friday.assistant.model.storage.OfflineModelInstallPhase.COPYING -> "Copying"
                                     ai.friday.assistant.model.storage.OfflineModelInstallPhase.VERIFYING -> "Verifying SHA-256"
                                     ai.friday.assistant.model.storage.OfflineModelInstallPhase.PROMOTING -> "Installing"
@@ -852,21 +857,34 @@ private fun OfflineModelLibrary(
                                 CircularProgressIndicator(modifier = Modifier.size(20.dp))
                             }
                             else -> {
-                                Button(
-                                    enabled = importJob == null,
-                                    onClick = {
-                                        pendingAsset = asset
-                                        // This workflow imports a private copy immediately; Android recommends
-                                        // ACTION_GET_CONTENT for that use case. OPEN_DOCUMENT is
-                                        // intended for retaining long-lived access to the source URI.
-                                        val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
-                                            addCategory(Intent.CATEGORY_OPENABLE)
-                                            type = "*/*"
-                                            putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(
+                                        enabled = importJob == null,
+                                        onClick = {
+                                            pendingAsset = asset
+                                            // This workflow imports a private copy immediately; Android recommends
+                                            // ACTION_GET_CONTENT for that use case. OPEN_DOCUMENT is
+                                            // intended for retaining long-lived access to the source URI.
+                                            val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                                                addCategory(Intent.CATEGORY_OPENABLE)
+                                                type = "*/*"
+                                                putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+                                            }
+                                            importLauncher.launch(intent)
                                         }
-                                        importLauncher.launch(intent)
+                                    ) { Text("Import from device") }
+                                    if (asset.expectedBytes != null && asset.sha256 != null) {
+                                        TextButton(
+                                            enabled = importJob == null && !vaultReconciling,
+                                            onClick = {
+                                                pendingDownloadAsset = asset
+                                                showDownloadConfirmation = true
+                                            }
+                                        ) {
+                                            Text("Download · ${(asset.expectedBytes + 999_999L) / 1_000_000L} MB")
+                                        }
                                     }
-                                ) { Text("Import from device") }
+                                }
                             }
                         }
                     }
@@ -878,11 +896,14 @@ private fun OfflineModelLibrary(
                             )
                         }
                         Text(
-                            if (importState.phase == ai.friday.assistant.model.storage.OfflineModelInstallPhase.OPENING_SOURCE) {
-                                "Waiting for Android to open the selected document; no model bytes copied yet."
-                            } else {
-                                "${importState.importedBytes / (1024L * 1024L)} MB" +
-                                    if (importState.expectedBytes > 0) " / ${importState.expectedBytes / (1024L * 1024L)} MB" else " copied/verified"
+                            when (importState.phase) {
+                                ai.friday.assistant.model.storage.OfflineModelInstallPhase.OPENING_SOURCE ->
+                                    "Waiting for Android to open the selected document; no model bytes copied yet."
+                                ai.friday.assistant.model.storage.OfflineModelInstallPhase.DOWNLOADING ->
+                                    "${importState.importedBytes / (1024L * 1024L)} MB / ${importState.expectedBytes / (1024L * 1024L)} MB downloaded"
+                                else ->
+                                    "${importState.importedBytes / (1024L * 1024L)} MB" +
+                                        if (importState.expectedBytes > 0) " / ${importState.expectedBytes / (1024L * 1024L)} MB copied/verified" else " copied/verified"
                             },
                             style = FridayType.Technical.copy(fontSize = 10.sp, color = FridayColors.TextSecondary)
                         )
@@ -903,5 +924,53 @@ private fun OfflineModelLibrary(
                 Text(it, color = FridayColors.TextSecondary, style = FridayType.Technical)
             }
         }
+    }
+
+    val downloadAsset = pendingDownloadAsset
+    if (showDownloadConfirmation && downloadAsset != null) {
+        val sizeMb = ((downloadAsset.expectedBytes ?: 0L) + 999_999L) / 1_000_000L
+        AlertDialog(
+            onDismissRequest = {
+                showDownloadConfirmation = false
+                pendingDownloadAsset = null
+            },
+            title = { Text("Download verified resident model?") },
+            text = {
+                Text(
+                    "One-time setup download: ${downloadAsset.displayName} (${sizeMb} MB) from the pinned Hugging Face revision ${downloadAsset.revision.take(12)}…. Friday uses validated unmetered Wi-Fi only, verifies the exact byte count, SHA-256, GGUF structure and compatibility with the packaged AArch64 worker, then atomically installs the model. Normal inference remains offline afterward. No background or first-use download occurs."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDownloadConfirmation = false
+                    val selected = pendingDownloadAsset
+                    pendingDownloadAsset = null
+                    if (selected != null) {
+                        importError = null
+                        bootstrapNotice = null
+                        importJob = scope.launch {
+                            try {
+                                library.downloadPinnedAsset(selected, ownerConfirmed = true)
+                                ResidentModelBootstrapWorker.enqueue(context)
+                                bootstrapNotice = "The model was downloaded, SHA-256 verified, GGUF/runtime checked and atomically installed. Safe resident-model loading has been queued; Nano may defer it until resources permit."
+                                onRuntimeChanged()
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (failure: Exception) {
+                                importError = failure.message ?: "Pinned model download failed."
+                            } finally {
+                                importJob = null
+                            }
+                        }
+                    }
+                }) { Text("Download and verify") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showDownloadConfirmation = false
+                    pendingDownloadAsset = null
+                }) { Text("Cancel") }
+            }
+        )
     }
 }
