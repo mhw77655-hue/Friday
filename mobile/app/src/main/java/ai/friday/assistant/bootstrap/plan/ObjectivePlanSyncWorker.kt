@@ -32,6 +32,7 @@ class ObjectivePlanSyncWorker(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        var planChanged = false
         try {
             val root = File(applicationContext.filesDir, "friday-development")
             val planDir = File(root, "plan").apply {
@@ -39,20 +40,34 @@ class ObjectivePlanSyncWorker(
             }
             val planFile = File(planDir, "canonical-delivery-plan.md")
             val ledgerFile = File(planDir, "objective-ledger.json")
+            val bundled = applicationContext.assets.open(BUNDLED_PLAN_ASSET)
+                .bufferedReader(Charsets.UTF_8).use { it.readText() }
+            validatePlan(bundled)
 
-            // Offline-first: validate the local snapshot and its ledger before
-            // any HTTP call. Recover metadata from valid content; fall back to
-            // the bundled APK seed only when the local snapshot is absent/corrupt.
+            // A valid local plan can still belong to an older APK. Treat the
+            // build revision as part of the seed identity; never let KEEP on a
+            // previous install silently preserve an obsolete canonical plan.
             val existingMarkdown = if (planFile.isFile) {
                 runCatching {
                     planFile.readText(Charsets.UTF_8).also { validatePlan(it) }
                 }.getOrNull()
             } else null
+            val existingMetadata = if (ledgerFile.isFile) {
+                runCatching { JSONObject(ledgerFile.readText(Charsets.UTF_8)) }.getOrNull()
+            } else null
+            val ledgerMatches = existingMarkdown != null &&
+                existingMetadata?.optInt("schema_version") == 1 &&
+                existingMetadata.optString("content_sha256") == sha256(existingMarkdown)
+            val installedRevision = existingMetadata?.optString("source_revision_at_install")
+                ?.takeIf { it.isNotBlank() }
 
-            if (existingMarkdown == null) {
-                val bundled = applicationContext.assets.open(BUNDLED_PLAN_ASSET)
-                    .bufferedReader(Charsets.UTF_8).use { it.readText() }
-                validatePlan(bundled)
+            if (ObjectivePlanSyncPolicy.shouldSeedBundledPlan(
+                    existingPlanValid = existingMarkdown != null,
+                    metadataMatches = ledgerMatches,
+                    installedSourceRevision = installedRevision,
+                    currentSourceRevision = ai.friday.assistant.BuildConfig.SOURCE_REVISION
+                )
+            ) {
                 writePlan(
                     planDir = planDir,
                     markdown = bundled,
@@ -62,28 +77,16 @@ class ObjectivePlanSyncWorker(
                     etag = "",
                     lastModified = ""
                 )
-            } else {
-                val ledgerMatches = if (ledgerFile.isFile) runCatching {
-                    val ledger = JSONObject(ledgerFile.readText(Charsets.UTF_8))
-                    ledger.optInt("schema_version") == 1 &&
-                        ledger.optString("content_sha256") == sha256(existingMarkdown)
-                }.getOrDefault(false) else false
-                if (!ledgerMatches) {
-                    writePlan(
-                        planDir = planDir,
-                        markdown = existingMarkdown,
-                        source = "recovered_local_snapshot",
-                        sourceType = "LOCAL_SNAPSHOT_RECOVERY",
-                        remoteSyncStatus = "UNKNOWN",
-                        etag = "",
-                        lastModified = ""
-                    )
-                }
+                planChanged = true
             }
 
             // Network is only an enhancement. If the phone is offline or lacks
-            // validated internet, retain the bundled/local plan and finish boot.
-            if (!hasValidatedInternet()) return@withContext Result.success()
+            // validated internet, the new APK seed is still authoritative for
+            // this build and stale task packets are reconciled against it.
+            if (!hasValidatedInternet()) {
+                if (planChanged) scheduleExecutionReconciliation()
+                return@withContext Result.success()
+            }
 
             val request = Request.Builder()
                 .url(CANONICAL_PLAN_URL)
@@ -93,11 +96,13 @@ class ObjectivePlanSyncWorker(
             val response = CLIENT.newCall(request).execute()
             response.use { http ->
                 if (!http.isSuccessful) {
+                    if (planChanged) scheduleExecutionReconciliation()
                     if (http.code >= 500 || http.code == 429) Result.retry()
                     else Result.success() // Keep the verified bundled/local snapshot.
                 } else {
                     val markdown = http.body?.string().orEmpty()
                     validatePlan(markdown)
+                    if (markdown != existingMarkdown) planChanged = true
                     writePlan(
                         planDir = planDir,
                         markdown = markdown,
@@ -107,10 +112,12 @@ class ObjectivePlanSyncWorker(
                         etag = http.header("ETag").orEmpty(),
                         lastModified = http.header("Last-Modified").orEmpty()
                     )
+                    if (planChanged) scheduleExecutionReconciliation()
                     Result.success()
                 }
             }
         } catch (_: java.io.IOException) {
+            if (planChanged) scheduleExecutionReconciliation()
             // If the bundled/local snapshot exists, offline operation remains valid.
             val localPlan = File(
                 File(applicationContext.filesDir, "friday-development/plan"),
@@ -118,7 +125,14 @@ class ObjectivePlanSyncWorker(
             )
             if (localPlan.isFile) Result.success() else Result.retry()
         } catch (_: Exception) {
+            if (planChanged) scheduleExecutionReconciliation()
             Result.failure()
+        }
+    }
+
+    private fun scheduleExecutionReconciliation() {
+        runCatching {
+            ObjectiveExecutionWorker.wakeAfterResourceChange(applicationContext)
         }
     }
 
@@ -194,7 +208,11 @@ class ObjectivePlanSyncWorker(
             val seed = OneTimeWorkRequestBuilder<ObjectivePlanSyncWorker>()
                 .addTag(UNIQUE_WORK)
                 .build()
-            workManager.enqueueUniqueWork(UNIQUE_WORK, ExistingWorkPolicy.KEEP, seed)
+            val revisionScopedWork = ObjectivePlanSyncPolicy.oneTimeWorkName(
+                UNIQUE_WORK,
+                ai.friday.assistant.BuildConfig.SOURCE_REVISION
+            )
+            workManager.enqueueUniqueWork(revisionScopedWork, ExistingWorkPolicy.KEEP, seed)
 
             // Later refreshes are opportunistic and only run with connectivity.
             val constraints = Constraints.Builder()
