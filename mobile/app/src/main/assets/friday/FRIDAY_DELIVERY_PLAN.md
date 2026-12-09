@@ -3773,3 +3773,55 @@ After run #6000, main advanced from merge base `e20a6c7b409d307f17767f4dafdb3287
 6. Keep the owner update gate closed until the physical-device acceptance checks pass.
 
 Do not describe the Builder as finished, the model as active, or the release as ready before those gates are evidenced.
+
+
+## 48.8 2026-12-09 04:10 UTC — Integrated Builder, security and handset evidence update
+
+**This section supersedes the current-state claims and next-action list in §48.7.** Earlier sections remain historical evidence; do not treat their PR/build states as current.
+
+### Mainline integration
+
+- PR [#401 — Provider-neutral Builder](https://github.com/mhw77655-hue/Friday/pull/401) is merged. Merge/main commit: `6d05070393e992f14460a07426452afb385197d6`.
+- PR [#402 — Fail-closed environment activation](https://github.com/mhw77655-hue/Friday/pull/402) is merged. Merge/main commit: `2bda06e5b323e469b0304d4a9a6f9cd9e2b78474`.
+- Stale PR #278 is closed as superseded; its relevant current-main security changes were ported through #402. PR #277 (one-shot approval consumption), #276 (additional failure/interaction tests), and older design/documentation PRs #115/#116 remain separate review items; do not merge their stale branches wholesale.
+- PR #401's exact-head run #6001 passed; the subsequent main push run #6002 on `6d050703` passed all required jobs. Its six JVM shards total **2,410 tests, zero failures and zero errors**. Android debug/Lint and the whole-repository audit passed.
+- Main run #6002 disposable-phone evidence: **94 passed, 2 ignored, zero failed**. The ignored cases are the packaged ARM64 worker launch on an x86_64 emulator and the installed-version supersession fixture on a seed build version. The AArch64 worker compiled successfully; execution on the physical ARM64 handset remains unproven.
+- PR #402 exact-head run #6003 passed all required jobs: six JVM shards, **2,411 tests, zero failures/errors**; Android debug/Lint; whole-repository audit; and disposable-phone instrumentation with **99 passed, 2 ignored, zero failed**. All five new `LiquidEnvironmentManagerInstrumentedTest` cases passed, including fail-closed defaults, successful policy application, unregistered/unsupported profile rollback, safe startup fallback, and deactivation reset.
+- The #6003 source/test map now maps `LiquidEnvironmentManager.kt` to its new instrumented tests. It reports 612 production Kotlin files and 149 candidate-unmapped files (down from 150); unmapped is a heuristic coverage gap, not proof of no tests. High-priority candidates include `TaskExecutor.kt`, `FridayShellService.kt`, `android/DeviceControl.kt`, and voice pipeline files.
+- The audit continues to report 325 architectural deviations and 590 observations with zero model calls. Treat these as review candidates, not proven defects; preserve security invariants and avoid mechanical rewrites.
+- PR #402's exact-head emulator log reports 101 planned tests, 99 PASSED and 2 IGNORED, while the runner progress counter briefly reports 102/101 and “Finished 103”. Preserve the raw test-result reconciliation as a runner-accounting diagnostic; no test failure was recorded.
+
+### Verified debug candidate and signing status
+
+- Main run #6002 promoted `friday-verified-debug-apk`, artifact ID `16247387689`, with source commit `6d05070393e992f14460a07426452afb385197d6` and APK SHA-256 `9f2bbca42e573277c469db2024fa1d7d9321c2cfa7072170db753b1d519ee34a`. This is a CI-verified **debug APK**, not a production-signed update.
+- Release workflow #1213 is signing against `6d050703`. Main advanced to `2bda06e5` when #402 merged, so #1213 is stale relative to current main. Its final source-freshness gate must withhold publication. Do not install or publish this candidate even if its signature is valid.
+- Main build #6004 was queued for `2bda06e5` before this plan revision. It is an intermediate build because this §48.8 update must be bundled in the final APK. Do not cancel active runs; let them finish and preserve their evidence.
+
+### Current physical handset — fresh inspection
+
+- Installed app: **1.0.1188**, version code **2188**, source revision `2c1605c2d5dbcab78178b75a7de6d0da7d18b8ff`, Android API 34. The handset is connected; network, battery, Shizuku, microphone permission, speech recognition and voice runtime report ready.
+- Fresh snapshot: available Android RAM **2,289,373,184 bytes**; available storage **12,364,267,520 bytes**. Native inference library is present and service state is ready (`aarch64.asm.nano`), but active neural models and active generations are both **zero**.
+- The independent typed model inventory reports one imported Qwen3.5 2B GGUF: **1,270,808,032 bytes**, size-matching, SHA-256 prefix `be3ccca13a9d`. It is not active. The old snapshot reports `installed_gguf_count=0`; retain this as an unresolved cross-inventory discrepancy until the updated app's inventory path is tested. Do not claim the file is absent or the model is loaded.
+- Current model admission reports **431 MB** available against a **432 MB** threshold, thermal level 2, battery 56%, and zero recent OOM kills. The model remains unloaded. Do not force a load at or below the admission boundary. The reported CPU value is 100%, but its measurement provenance is not established by this old installed build; do not treat it as confirmed Friday-process CPU or a measured whole-device result.
+- A typed package-inventory refresh still fails with `package_inventory_storage_invalid` on the installed old build. Current main contains the canonical-path/symlink-safe inventory implementation; verify it on the physical handset after update.
+- The voice runtime is service-ready, but this snapshot does not prove a real end-to-end voice conversation or sustained background interaction.
+
+### Builder and objective ledger — current app is too old to validate #401
+
+- The installed app predates PR #401/#402. Its Builder response still reports ChatGPT background consent disabled as a blocker; this is stale status and must be rechecked after the new APK. The merged Builder architecture no longer treats ChatGPT subscription consent as its identity or required execution resource.
+- A GitHub repository credential is genuinely not configured on the handset. Candidate publication, CI inspection and repository writes require owner-configured GitHub authorization. Configure it inside Friday's GitHub settings after the update; never paste a private token into this conversation.
+- Old app Builder state: no active worker, worker scheduled, no active task, `execution_ready=false`, `candidate_publication_ready=false`. Do not infer that the merged Kilo no-key Builder pool is active on the phone until the new APK is installed and its live resource/readiness state is inspected.
+- The old objective ledger reports seven objectives, nine phases and 44 tasks, with stale-plan tasks and no assigned executor. Its recorded plan digest is `02cfe6e89fedd6c64e991c93e0419962deadf1a4b80e0b28f3cdcea3309566cd`. This §48.8 plan change invalidates that digest. After update, reconcile the canonical plan, re-assess all seven objectives and nine phases, and rebuild/repair the ledger without discarding task history.
+
+### Next execution gates
+
+1. Finish release #1213 and confirm its source-freshness gate withholds the stale `6d050703` candidate.
+2. Let main build #6004 finish; retain it as intermediate evidence only.
+3. Build and validate a fresh main commit containing this exact §48.8 text in both canonical and APK-bundled plan copies. The final signed APK must match the canonical plan and the exact current source commit.
+4. Verify final APK package, version name/code, SHA-256, permanent signature, signing certificate, source commit and release provenance. Do not call it install-ready until all checks pass.
+5. Only then tell the owner to update Friday. After the owner installs it, re-inspect the actual phone and verify package inventory, model inventory reconciliation, Builder resource readiness, voice, foreground/background continuity and local control.
+6. Configure the missing GitHub repository credential inside Friday before expecting candidate PR publication. Keep free Builder work restricted to verified public repository projections; never send private conversation, phone data, credentials or private repository content to the free pool.
+7. **Do not begin local-model activation/integration yet.** First report the 431 MB / 432 MB admission boundary and ask the owner before entering the local-model integration phase. After approval and the updated app is installed, re-measure NAE headroom, run preflight, and load only if admission succeeds. Verify actual native ARM64 inference and an offline multi-turn conversation; retain heuristic fallback if admission rejects the model.
+8. Next security/coverage priority after release: review and port the one-shot exact-target approval primitive from PR #277 into the actual task execution path before adding destructive device capabilities. Add focused evidence for the currently unmapped approval executor, device-control and shell paths. Review PR #276's test-only improvements separately.
+
+**Owner update gate remains CLOSED.** No debug artifact or stale signed candidate is an acceptable update. The next owner-facing instruction should be issued only when the final signed APK built from the post-§48.8 main commit has verified provenance and is ready for installation.
