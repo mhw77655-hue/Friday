@@ -7,7 +7,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -17,8 +20,10 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +37,9 @@ import ai.friday.assistant.ui.theme.FridayColors
 import ai.friday.assistant.ui.theme.FridayType
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
@@ -71,6 +79,86 @@ fun SessionsScreen(
                     isActive = activeSession?.id == session.id,
                     onClick = { onNavigate("session_detail/${session.id}") },
                     onDelete = { scope.launch { sessionManager.deleteSession(session.id) } }
+                )
+            }
+        }
+    }
+}
+
+
+/**
+ * Read-only detail view for a persisted session. This is intentionally separate
+ * from Talk: opening history must not silently switch or mutate the active turn.
+ */
+@Composable
+fun SessionDetailScreen(
+    sessionManager: SessionManager,
+    sessionId: String,
+    onBack: () -> Unit
+) {
+    val sessions by sessionManager.sessions.collectAsStateWithLifecycle()
+    val session = sessions.firstOrNull { it.id == sessionId }
+    val timestampFormat = remember {
+        DateTimeFormatter.ofPattern("d MMM yyyy · HH:mm")
+            .withZone(ZoneId.systemDefault())
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(FridayColors.SurfaceBase)
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp)
+    ) {
+        TextButton(onClick = onBack) { Text("BACK TO SESSIONS") }
+        when {
+            sessions.isEmpty() -> Text(
+                "Loading saved session…",
+                style = FridayType.Body.copy(color = FridayColors.TextSecondary)
+            )
+            session == null -> Text(
+                "SESSION NOT FOUND",
+                style = FridayType.Label.copy(color = FridayColors.TextSecondary)
+            )
+            else -> {
+                Text("SESSION HISTORY", style = FridayType.Label)
+                Text(
+                    "Session ${session.id.takeLast(8)}",
+                    style = FridayType.Display
+                )
+                Text(
+                    "${session.environmentId} · ${session.messages.size} saved messages",
+                    style = FridayType.Technical.copy(color = FridayColors.TextSecondary)
+                )
+                Spacer(Modifier.height(18.dp))
+                if (session.messages.isEmpty()) {
+                    Text(
+                        "This session has no saved messages.",
+                        style = FridayType.Body.copy(color = FridayColors.TextSecondary)
+                    )
+                } else {
+                    session.messages.forEach { message ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 7.dp)
+                        ) {
+                            Text(
+                                message.role.name,
+                                style = FridayType.Label.copy(color = FridayColors.TextSecondary)
+                            )
+                            Text(message.content, style = FridayType.Body)
+                            Text(
+                                timestampFormat.format(Instant.ofEpochMilli(message.timestamp)),
+                                style = FridayType.Technical.copy(color = FridayColors.TextSecondary)
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(20.dp))
+                Text(
+                    "History is read-only. Opening a saved session does not change Friday's active conversation.",
+                    style = FridayType.Technical.copy(color = FridayColors.TextSecondary)
                 )
             }
         }
