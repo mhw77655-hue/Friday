@@ -1112,21 +1112,31 @@ internal object FridayEngineeringCommandBridge {
             .put("count", failures.size)
             .put("events", JSONArray().apply {
                 failures.forEach { event ->
-                    put(JSONObject()
-                        .put("id", event.id.take(80))
-                        .put("timestamp_epoch_ms", event.timestamp)
-                        .put("source", safeDiagnosticLabel(event.source))
-                        .put("subsystem", safeDiagnosticLabel(event.subsystem))
-                        .put("operation", safeDiagnosticLabel(event.operation))
-                        .put("severity", event.severity.name)
-                        .put("category", event.category.name)
-                        .put("failure_cause", event.failureCause?.name ?: JSONObject.NULL)
-                        .put("recoverability", event.recoverability.name)
-                        .put("attempt", event.attempt.coerceIn(1, 1_000))
-                        .put("recovery_action", event.recoveryAction.name))
+                    put(diagnosticFailureEventJson(event))
                 }
             })
     }
+
+    /**
+     * Remote diagnostics expose only bounded operational metadata and closed
+     * classifications. Free-form FailureEvent text is intentionally local-only:
+     * it may contain prompts, model output, owner data, provider payloads or paths.
+     */
+    internal fun diagnosticFailureEventJson(event: ai.friday.assistant.failure.FailureEvent): JSONObject =
+        JSONObject()
+            .put("id", event.id.takeIf { it.matches(Regex("^[A-Za-z0-9_-]{1,80}$")) } ?: JSONObject.NULL)
+            .put("timestamp_epoch_ms", event.timestamp.coerceAtLeast(0L))
+            .put("source", safeDiagnosticLabel(event.source))
+            .put("subsystem", safeDiagnosticLabel(event.subsystem))
+            .put("operation", safeDiagnosticLabel(event.operation))
+            .put("severity", event.severity.name)
+            .put("category", event.category.name)
+            .put("dependency", event.dependency?.takeIf { it.matches(Regex("^[A-Za-z0-9_.:-]{1,80}$")) } ?: JSONObject.NULL)
+            .put("failure_cause", event.failureCause?.name ?: JSONObject.NULL)
+            .put("failure_cause_classified", event.failureCause != null)
+            .put("recoverability", event.recoverability.name)
+            .put("attempt", event.attempt.coerceIn(1, 1_000))
+            .put("recovery_action", event.recoveryAction.name)
 
     private fun safeDiagnosticLabel(value: String): String =
         value.replace(Regex("[^A-Za-z0-9_.:/-]"), "_").take(80)
