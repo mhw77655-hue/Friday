@@ -118,7 +118,7 @@ class LatencyPipelineTest {
 
         assertEquals(listOf("hello from Friday"), r.fullSpoken)
         assertEquals(
-            listOf(Turn(fromFriday = true, text = "hello from Friday", verified = true)),
+            listOf(Turn(fromFriday = true, text = "hello from Friday", providerSucceeded = true)),
             p.turns.value.filter { it.fromFriday }
         )
         assertEquals(1, r.deliveryCount)
@@ -345,7 +345,7 @@ class LatencyPipelineTest {
         assertEquals(
             listOf(
                 Turn(fromFriday = false, text = "check the screen"),
-                Turn(fromFriday = true, text = "Let me check the screen.", verified = false)
+                Turn(fromFriday = true, text = "Let me check the screen.", providerSucceeded = false)
             ),
             p.turns.value
         )
