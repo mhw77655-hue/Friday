@@ -405,9 +405,13 @@ class ObjectiveExecutionWorker(
         val digest = MessageDigest.getInstance("SHA-256")
             .digest(markdown.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
-        objectives.map { it.id }.toSet().containsAll(expected) &&
-            metadata.optInt("schema_version") == 1 &&
-            metadata.optString("content_sha256") == digest
+        ObjectivePlanSyncPolicy.isCurrentPlan(
+            existingPlanValid = objectives.map { it.id }.toSet().containsAll(expected),
+            metadataMatches = metadata.optInt("schema_version") == 1 &&
+                metadata.optString("content_sha256") == digest,
+            installedSourceRevision = metadata.optString("source_revision_at_install"),
+            currentSourceRevision = ai.friday.assistant.BuildConfig.SOURCE_REVISION
+        )
     }.getOrDefault(false)
 
     companion object {
