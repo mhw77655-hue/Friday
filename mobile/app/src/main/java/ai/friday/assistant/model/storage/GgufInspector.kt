@@ -21,7 +21,8 @@ data class GgufRuntimeMemoryProfile(
 
 /**
  * Bounded structural GGUF reader. It inspects metadata and tensor descriptors
- * without loading tensor payloads into memory. Runtime compatibility is checked
+ * without loading tensor payloads into memory, including the exact chat-template
+ * fingerprint needed for adapter preflight. Runtime compatibility is checked
  * separately by the selected backend.
  */
 data class GgufInspection(
