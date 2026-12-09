@@ -43,7 +43,8 @@ class GgufInspectorTest {
             assertEquals("STRING", inspection.chatTemplateFormat)
             assertEquals(3L, inspection.chatTemplateBytes)
             assertEquals("e71fa2190541574b", inspection.chatTemplateFnv1a64)
-            assertNull(Aarch64GgufRuntimeCapabilities.rejectionReason(inspection))
+            val reason = Aarch64GgufRuntimeCapabilities.rejectionReason(inspection)
+            assertTrue(reason?.contains("0xe71fa2190541574b") == true)
         } finally {
             file.delete()
         }
