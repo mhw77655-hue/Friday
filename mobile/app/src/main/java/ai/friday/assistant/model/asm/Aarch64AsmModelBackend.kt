@@ -7,6 +7,7 @@ import ai.friday.assistant.model.ModelBackendCapability
 import ai.friday.assistant.model.ModelBackendCapabilities
 import ai.friday.assistant.model.GenerationEvent
 import ai.friday.assistant.model.StreamingModelBackend
+import ai.friday.assistant.model.ModelGenerationOptions
 import java.io.ByteArrayOutputStream
 import java.io.EOFException
 import java.io.File
@@ -190,9 +191,16 @@ class Aarch64AsmModelBackend(
         )
     )
 
-    override suspend fun generate(handle: ModelHandle, prompt: String): String {
+    override suspend fun generate(handle: ModelHandle, prompt: String): String =
+        generate(handle, prompt, ModelGenerationOptions.DEFAULT)
+
+    override suspend fun generate(
+        handle: ModelHandle,
+        prompt: String,
+        options: ModelGenerationOptions
+    ): String {
         val generated = StringBuilder()
-        generateStream(handle, prompt).collect { event ->
+        generateStream(handle, prompt, options).collect { event ->
             when (event) {
                 is GenerationEvent.TextDelta -> generated.append(event.text)
                 is GenerationEvent.Failed -> throw IllegalStateException("\${event.code}: \${event.message}")
@@ -209,14 +217,24 @@ class Aarch64AsmModelBackend(
      * acknowledge cancellation, its process is killed and its handle invalidated.
      */
     @OptIn(InternalCoroutinesApi::class)
-    override fun generateStream(handle: ModelHandle, prompt: String): Flow<GenerationEvent> = flow {
+    override fun generateStream(handle: ModelHandle, prompt: String): Flow<GenerationEvent> =
+        generateStream(handle, prompt, ModelGenerationOptions.DEFAULT)
+
+    @OptIn(InternalCoroutinesApi::class)
+    override fun generateStream(
+        handle: ModelHandle,
+        prompt: String,
+        options: ModelGenerationOptions
+    ): Flow<GenerationEvent> = flow {
         val session = sessions[handle]
             ?: throw IllegalStateException("Model handle \${handle.id} is not loaded.")
         session.ioLock.lock()
         try {
             currentCoroutineContext().ensureActive()
             check(session.process.isAlive) { "AArch64 inference worker exited unexpectedly." }
-            val settings = session.settings
+            val settings = session.settings.copy(
+                maxTokens = options.maxTokens ?: session.settings.maxTokens
+            )
             val request = AsmWorkerProtocol.encodeGenerate(
                 prompt = prompt,
                 maxTokens = settings.maxTokens,

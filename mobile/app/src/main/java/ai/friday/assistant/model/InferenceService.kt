@@ -57,7 +57,10 @@ class InferenceService : Service() {
                         }
                         val streaming = requireBackend() as? StreamingModelBackend
                             ?: error("The active offline backend does not expose native streaming.")
-                        streaming.generateStream(handle, prompt).collect { event ->
+                        val options = ModelGenerationOptions(
+                            maxTokens = request.data.getInt(KEY_MAX_TOKENS, -1).takeIf { it > 0 }
+                        )
+                        streaming.generateStream(handle, prompt, options).collect { event ->
                             sequence = maxOf(sequence, event.sequence + 1)
                             if (!sendGenerationEvent(request.replyTo, request.requestId, event)) {
                                 throw CancellationException("The inference stream receiver disconnected.")
@@ -118,7 +121,10 @@ class InferenceService : Service() {
                             require(prompt.length <= MAX_PROMPT_CHARS) {
                                 "Prompt exceeds the isolated inference IPC limit."
                             }
-                            response.putString(KEY_TEXT, requireBackend().generate(handle, prompt))
+                            val options = ModelGenerationOptions(
+                                maxTokens = request.data.getInt(KEY_MAX_TOKENS, -1).takeIf { it > 0 }
+                            )
+                            response.putString(KEY_TEXT, requireBackend().generate(handle, prompt, options))
                         }
                         MSG_UNLOAD -> {
                             val handleId = request.data.getLong(KEY_HANDLE_ID, -1L)
@@ -306,6 +312,7 @@ class InferenceService : Service() {
         const val KEY_UNAVAILABLE_REASON = "unavailable_reason"
         const val KEY_PROMPT = "prompt"
         const val KEY_TEXT = "text"
+        const val KEY_MAX_TOKENS = "max_tokens"
         const val KEY_EVENT_KIND = "event_kind"
         const val KEY_EVENT_SEQUENCE = "event_sequence"
         const val KEY_EVENT_TEXT = "event_text"

@@ -6,6 +6,7 @@ import ai.friday.assistant.model.ModelBackendCapability
 import ai.friday.assistant.model.ModelBackendCapabilities
 import ai.friday.assistant.model.GenerationEvent
 import ai.friday.assistant.model.StreamingModelBackend
+import ai.friday.assistant.model.ModelGenerationOptions
 import ai.friday.assistant.model.ModelBackendConfig
 import ai.friday.assistant.model.ModelHandle
 import ai.friday.assistant.model.storage.OfflineModelLibrary
@@ -190,7 +191,14 @@ class NanoAwareAarch64AsmBackend(
         }
     }
 
-    override suspend fun generate(handle: ModelHandle, prompt: String): String {
+    override suspend fun generate(handle: ModelHandle, prompt: String): String =
+        generate(handle, prompt, ModelGenerationOptions.DEFAULT)
+
+    override suspend fun generate(
+        handle: ModelHandle,
+        prompt: String,
+        options: ModelGenerationOptions
+    ): String {
         unavailable[handle]?.let {
             return "I am still here, but my offline model is unavailable: $it"
         }
@@ -234,7 +242,7 @@ class NanoAwareAarch64AsmBackend(
 
         val startedAt = System.nanoTime()
         return try {
-            val text = worker.generate(model.innerHandle, prompt)
+            val text = worker.generate(model.innerHandle, prompt, options)
             controller.recordOutcome(modelInferenceOutcomeKey(model.selectedModelId), text.isNotBlank(), elapsedMs(startedAt))
             if (text.isBlank()) throw IllegalStateException("The local AArch64 worker returned an empty response.")
             text
@@ -247,7 +255,14 @@ class NanoAwareAarch64AsmBackend(
     override fun capabilities(): ModelBackendCapabilities = worker.capabilities()
 
     /** Preserve Nano admission while exposing the worker's real token stream. */
-    override fun generateStream(handle: ModelHandle, prompt: String): Flow<GenerationEvent> = flow {
+    override fun generateStream(handle: ModelHandle, prompt: String): Flow<GenerationEvent> =
+        generateStream(handle, prompt, ModelGenerationOptions.DEFAULT)
+
+    override fun generateStream(
+        handle: ModelHandle,
+        prompt: String,
+        options: ModelGenerationOptions
+    ): Flow<GenerationEvent> = flow {
         unavailable[handle]?.let { reason ->
             emit(GenerationEvent.TextDelta(0, "I am still here, but my offline model is unavailable: $reason"))
             emit(GenerationEvent.Completed(1, "model_unavailable"))
@@ -300,7 +315,7 @@ class NanoAwareAarch64AsmBackend(
         var producedText = false
         var successful = false
         try {
-            worker.generateStream(model.innerHandle, prompt).collect { event ->
+            worker.generateStream(model.innerHandle, prompt, options).collect { event ->
                 sequence = maxOf(sequence, event.sequence + 1)
                 when (event) {
                     is GenerationEvent.TextDelta -> if (event.text.isNotEmpty()) producedText = true

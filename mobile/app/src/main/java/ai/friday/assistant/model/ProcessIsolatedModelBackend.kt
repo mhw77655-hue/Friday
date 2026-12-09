@@ -167,11 +167,19 @@ class ProcessIsolatedModelBackend(context: Context) : StreamingModelBackend, Mod
         return handle
     }
 
-    override suspend fun generate(handle: ModelHandle, prompt: String): String {
+    override suspend fun generate(handle: ModelHandle, prompt: String): String =
+        generate(handle, prompt, ModelGenerationOptions.DEFAULT)
+
+    override suspend fun generate(
+        handle: ModelHandle,
+        prompt: String,
+        options: ModelGenerationOptions
+    ): String {
         if (!knownHandles.containsKey(handle)) throw IllegalStateException("Inference handle is not loaded.")
         return request(InferenceService.MSG_GENERATE, Bundle().apply {
             putLong(InferenceService.KEY_HANDLE_ID, handle.id)
             putString(InferenceService.KEY_PROMPT, prompt)
+            putInt(InferenceService.KEY_MAX_TOKENS, options.maxTokens ?: -1)
         }).getString(InferenceService.KEY_TEXT).orEmpty()
     }
 
@@ -210,7 +218,14 @@ class ProcessIsolatedModelBackend(context: Context) : StreamingModelBackend, Mod
         )
     }
 
-    override fun generateStream(handle: ModelHandle, prompt: String): Flow<GenerationEvent> = channelFlow {
+    override fun generateStream(handle: ModelHandle, prompt: String): Flow<GenerationEvent> =
+        generateStream(handle, prompt, ModelGenerationOptions.DEFAULT)
+
+    override fun generateStream(
+        handle: ModelHandle,
+        prompt: String,
+        options: ModelGenerationOptions
+    ): Flow<GenerationEvent> = channelFlow {
         if (knownHandles[handle] != true) {
             throw IllegalStateException("Inference handle is not available for streaming.")
         }
@@ -226,6 +241,7 @@ class ProcessIsolatedModelBackend(context: Context) : StreamingModelBackend, Mod
                 data = Bundle().apply {
                     putLong(InferenceService.KEY_HANDLE_ID, handle.id)
                     putString(InferenceService.KEY_PROMPT, prompt)
+                    putInt(InferenceService.KEY_MAX_TOKENS, options.maxTokens ?: -1)
                 }
             })
             for (event in events) {
