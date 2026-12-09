@@ -168,3 +168,12 @@ Mainline commit `a9d60326989133d86e7d015db987655f4a2ec73d` adds a pure tested po
 The red-first test-only commit `764aa6bceff5a4b1b548704e9c5a932c33e5ccf5` failed on the expected unresolved policy reference. Exact implementation-head run #6051 is pending; this change is not accepted until its complete Android suite passes.
 
 Release correction: workflow #1227 had explicit `PUBLISH_RELEASE=false` and `FORCE_RELEASE=false`, built signed candidate 1.0.1227, and did not publish. It did not report a publication-policy failure. That candidate is superseded and must not be installed. A fresh candidate will be built after the current revision-aware plan-sync code and synchronized plan mirror pass acceptance.
+
+
+## 12. Stale-plan execution barrier and build-pipeline bottleneck (2026-12-09)
+
+A startup race remained after revision-scoped plan synchronization: the objective execution worker could start before the plan sync worker. The previous readiness check validated A–G presence and content hash but not the source revision that installed the plan. Mainline commit `66aea503e3d010b6f06a46612649183f2514ba44` now uses `ObjectivePlanSyncPolicy.isCurrentPlan` in `ObjectiveExecutionWorker.hasVerifiedCanonicalPlan`; it requires the metadata source revision to equal the current APK source revision. A stale plan causes the worker to enqueue/await sync and return RETRY before ledger reconciliation, decomposition or dispatch. The plan sync worker then wakes execution after import/refresh, preserving the separate durable execution ledger and staling changed tasks by content hash.
+
+Red-first test commit `92a9fb0b` failed in all six JVM shards on the unresolved `isCurrentPlan` symbol. Exact-head run #6054 has all six JVM shards green; debug/lint, source audit and disposable-device instrumentation are still running. Full acceptance is pending.
+
+The native worker build is duplicated: both debug APK and disposable-device jobs build the same pinned portable/optimized AArch64 binaries independently. This is a CI acceleration bottleneck. Next pipeline change should build once and share verified worker artifacts or use a content-addressed cache while retaining the QEMU/reference tests.

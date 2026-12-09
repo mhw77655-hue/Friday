@@ -4011,3 +4011,21 @@ The repair is committed on main as `a9d60326989133d86e7d015db987655f4a2ec73d`:
 The signed candidate workflow #1227 was run with `PUBLISH_RELEASE=false` and `FORCE_RELEASE=false`. It built a signed 1.0.1227 candidate but did not publish a GitHub release. The workflow did not report a publication-policy failure. Candidate 1.0.1227 is superseded by subsequent canonical-plan and synchronization changes and must not be used as the final install candidate.
 
 The next candidate must be built from a mainline commit containing this revision-aware plan-sync repair and the corrected plan mirror. Private physical-device acceptance comes before any separate explicit public-publish invocation.
+
+
+## 48.14 2026-12-09 — stale-plan execution barrier and CI acceleration blocker
+
+A final race was found after revision-scoped plan sync was implemented: `FridayApplication` schedules plan synchronization and objective execution as separate WorkManager chains. Execution could start first. The previous `ObjectiveExecutionWorker.hasVerifiedCanonicalPlan` checked A–G presence and content hash only, so an old-but-valid plan could pass before the new revision's plan sync completed.
+
+The safety repair is mainline commit `66aea503e3d010b6f06a46612649183f2514ba44`:
+
+- `ObjectivePlanSyncPolicy.isCurrentPlan` now requires a valid A–G plan, matching metadata/content hash, and `source_revision_at_install == BuildConfig.SOURCE_REVISION`.
+- `ObjectiveExecutionWorker.hasVerifiedCanonicalPlan` uses that shared policy. If the installed plan belongs to an older APK revision, execution enqueues/awaits the revision-scoped plan sync and returns RETRY before `store.reconcile`, task decomposition, or any dispatch.
+- The plan sync worker imports the new bundled canonical plan, attempts the remote canonical refresh, and wakes the objective worker through the existing append-or-replace resource-change path. Changed tasks are reconciled by content hash; the durable execution ledger/history is not overwritten.
+- Test-first commit `92a9fb0b7f4e0d4026d01197d6a111093d8da0ac` failed in all six JVM shards with unresolved `isCurrentPlan` references. Implementation commit `66aea503` is now under exact-head run #6054; all six JVM shards pass. Debug APK/lint, whole-repository source audit and disposable-device instrumentation are still in progress. Do not call the complete build accepted until those jobs pass.
+
+### CI acceleration blocker
+
+The build currently compiles the same pinned `jpr5/llm.asm` portable and optimized AArch64 workers independently in both the debug-APK and disposable-phone jobs. Those two native build steps are among the longest CI stages and repeat the same pinned source work. Preserve all QEMU/reference correctness tests, but next optimize by building the pinned worker once and sharing its verified artifacts across the two jobs (or by a content-addressed cache). This is an acceleration task, not permission to remove the native-worker validation.
+
+The next candidate must be built from the plan-synchronized mainline containing commits `a9d60326` and `66aea503` plus this section. Candidate 1.0.1227 remains superseded and must not be installed. Public release remains separate from private physical-device acceptance.
