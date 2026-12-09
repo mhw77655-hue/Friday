@@ -216,7 +216,6 @@ class Aarch64AsmModelBackend(
      * returns DONE(cancelled), preserving its KV state. If it fails to
      * acknowledge cancellation, its process is killed and its handle invalidated.
      */
-    @OptIn(InternalCoroutinesApi::class)
     override fun generateStream(handle: ModelHandle, prompt: String): Flow<GenerationEvent> =
         generateStream(handle, prompt, ModelGenerationOptions.DEFAULT)
 
