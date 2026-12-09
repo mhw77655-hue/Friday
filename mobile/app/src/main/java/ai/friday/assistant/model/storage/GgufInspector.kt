@@ -91,7 +91,7 @@ object GgufInspector {
                 require(length <= MAX_STRING_BYTES && length <= input.length() - input.filePointer) {
                     "GGUF string length is invalid or exceeds the file boundary."
                 }
-                return ByteArray(length.toInt()).also(input::readFully)
+                return ByteArray(length.toInt()).also { input.readFully(it) }
             }
             fun readString(): String = readStringBytes().toString(Charsets.UTF_8)
             fun skipFully(count: Long) {
