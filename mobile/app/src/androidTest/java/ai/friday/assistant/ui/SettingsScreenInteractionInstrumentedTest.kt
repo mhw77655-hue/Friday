@@ -11,6 +11,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.performScrollTo
@@ -384,6 +385,64 @@ class SettingsScreenInteractionInstrumentedTest {
             assertTrue(
                 "The raw token must not be echoed into visible UI text.",
                 compose.onAllNodesWithText(fixtureToken).fetchSemanticsNodes().isEmpty()
+            )
+        } finally {
+            store.clear()
+        }
+    }
+
+
+    @Test
+    fun settingsGitHubReadAccessActionUsesEncryptedCredentialAndShowsResult() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = GitHubCredentialStore(context)
+        store.clear()
+        val fixtureToken = "friday_ui_fixture_token_for_read_check_12345"
+        val observedToken = java.util.concurrent.atomic.AtomicReference<String?>(null)
+        store.save(fixtureToken)
+        try {
+            compose.setContent {
+                FridayTheme {
+                    SettingsScreen(
+                        githubCredentialStoreOverride = store,
+                        onGitHubCredentialSaved = { _, _ -> },
+                        onGitHubReadAccessCheck = { token ->
+                            observedToken.set(token)
+                            "Repository read access verified at main (0123456789ab). Candidate creation additionally requires write scopes."
+                        }
+                    )
+                }
+            }
+            compose.waitForIdle()
+            compose.onNodeWithText("GitHub and advanced development")
+                .performScrollTo()
+                .performClick()
+            compose.onNodeWithText("GitHub repository and device reporting")
+                .performScrollTo()
+                .performClick()
+
+            compose.onNodeWithText("Verify GitHub repository read access")
+                .performScrollTo()
+                .assertIsEnabled()
+                .performClick()
+
+            compose.waitUntil(5_000) {
+                observedToken.get() == fixtureToken &&
+                    compose.onAllNodesWithText(
+                        "Repository read access verified at main",
+                        substring = true
+                    ).fetchSemanticsNodes().isNotEmpty()
+            }
+            assertTrue(
+                "The read-access action must use the credential recovered from encrypted storage.",
+                observedToken.get() == fixtureToken
+            )
+            assertTrue(
+                "The UI must display the read-only verification result.",
+                compose.onAllNodesWithText(
+                    "Repository read access verified at main",
+                    substring = true
+                ).fetchSemanticsNodes().isNotEmpty()
             )
         } finally {
             store.clear()
