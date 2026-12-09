@@ -20,10 +20,11 @@ import java.util.concurrent.TimeUnit
 /**
  * Cloud fallback for objective decomposition when no resident model is installed.
  *
- * Only the canonical public objective/phase digest is sent. This worker is
- * gated by the owner's separate ChatGPT background-use consent, uses the
- * digest-bound one-shot approval and encrypted result journal, and never
- * gives the cloud model execution, repository-write, merge or release authority.
+ * Only the canonical public objective/phase digest is sent. This worker
+ * uses the dedicated no-additional-payment Builder resource pool; ChatGPT
+ * background-use consent is not a prerequisite. Its digest-bound dispatch
+ * authorization derives from the owner-approved canonical plan. It never
+ * gives a cloud model execution, repository-write, merge or release authority.
  */
 class ObjectiveCloudDecompositionWorker(
     appContext: Context,
