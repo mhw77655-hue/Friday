@@ -199,6 +199,214 @@ class OfflineModelLibraryInstrumentedTest {
 
 
     @Test
+    fun ownerConfirmedPinnedDownloadVerifiesAndAtomicallyPromotes() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<FridayApplication>()
+        val bytes = byteArrayOf('G'.code.toByte(), 'G'.code.toByte(), 'U'.code.toByte(), 'F'.code.toByte(), 1, 2, 3, 4)
+        val asset = downloadTestAsset("download-success", "download-success.gguf", bytes)
+        val library = configuredDownloadLibrary(context, asset, bytes)
+        try {
+            val installed = withTimeout(15_000) {
+                library.downloadPinnedAsset(asset, ownerConfirmed = true)
+            }
+            assertTrue(installed.isFile)
+            assertEquals(bytes.toList(), installed.readBytes().toList())
+            assertTrue(library.isInstalled(asset))
+            assertEquals(OfflineModelInstallPhase.COMPLETE, library.state.value.phase)
+            assertEquals(ManagedOperationPhase.SUCCEEDED, library.operationState.value.phase)
+            assertFalse(File(context.filesDir, "models/${asset.filename}.downloading").exists())
+        } finally {
+            library.remove(asset)
+        }
+    }
+
+    @Test
+    fun pinnedDownloadRequiresExplicitOwnerConfirmationAndUnmeteredNetwork() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<FridayApplication>()
+        val bytes = byteArrayOf('G'.code.toByte(), 'G'.code.toByte(), 'U'.code.toByte(), 'F'.code.toByte(), 1, 2, 3, 4)
+        val asset = downloadTestAsset("download-consent", "download-consent.gguf", bytes)
+        val called = java.util.concurrent.atomic.AtomicBoolean(false)
+        val library = configuredDownloadLibrary(context, asset, bytes) {
+            called.set(true)
+            bytes.size.toLong()
+        }
+        try {
+            try {
+                library.downloadPinnedAsset(asset, ownerConfirmed = false)
+                throw AssertionError("A download must require explicit owner confirmation.")
+            } catch (expected: IllegalArgumentException) {
+                assertTrue(expected.message.orEmpty().contains("owner confirmation"))
+            }
+            assertFalse(called.get())
+
+            library.downloadNetworkPolicy = ModelDownloadNetworkPolicy { false }
+            try {
+                library.downloadPinnedAsset(asset, ownerConfirmed = true)
+                throw AssertionError("Metered or unvalidated networks must be refused.")
+            } catch (expected: IllegalStateException) {
+                assertTrue(expected.message.orEmpty().contains("unmetered Wi-Fi"))
+            }
+            assertFalse(called.get())
+            assertFalse(library.installedFile(asset).exists())
+        } finally {
+            library.remove(asset)
+        }
+    }
+
+    @Test
+    fun checksumMismatchDuringPinnedDownloadNeverPromotesThePartialFile() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<FridayApplication>()
+        val bytes = byteArrayOf('G'.code.toByte(), 'G'.code.toByte(), 'U'.code.toByte(), 'F'.code.toByte(), 9, 8, 7, 6)
+        val asset = downloadTestAsset("download-bad-sha", "download-bad-sha.gguf", bytes)
+            .copy(sha256 = "0".repeat(64))
+        val library = configuredDownloadLibrary(context, asset, bytes)
+        try {
+            try {
+                library.downloadPinnedAsset(asset, ownerConfirmed = true)
+                throw AssertionError("A pinned checksum mismatch must fail.")
+            } catch (_: Exception) {
+                // Expected: the downloaded bytes do not match the catalog digest.
+            }
+            assertEquals(OfflineModelInstallPhase.FAILED, library.state.value.phase)
+            assertEquals("SHA256_MISMATCH", library.state.value.errorCode)
+            assertFalse(library.installedFile(asset).exists())
+            assertFalse(File(context.filesDir, "models/${asset.filename}.downloading").exists())
+        } finally {
+            library.remove(asset)
+        }
+    }
+
+    @Test
+    fun interruptedPinnedDownloadDiscardsPartialAndPreservesExistingTarget() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<FridayApplication>()
+        val bytes = byteArrayOf('G'.code.toByte(), 'G'.code.toByte(), 'U'.code.toByte(), 'F'.code.toByte(), 1, 2, 3, 4)
+        val asset = downloadTestAsset("download-interrupted", "download-interrupted.gguf", bytes)
+        val library = configuredDownloadLibrary(context, asset, bytes, interruptAfterBytes = 4)
+        val target = library.installedFile(asset)
+        target.parentFile?.mkdirs()
+        val previous = byteArrayOf('G'.code.toByte(), 'G'.code.toByte(), 'U'.code.toByte(), 'F'.code.toByte(), 7, 7, 7, 7)
+        target.writeBytes(previous)
+        try {
+            try {
+                library.downloadPinnedAsset(asset, ownerConfirmed = true)
+                throw AssertionError("The simulated interrupted download must cancel.")
+            } catch (_: kotlinx.coroutines.CancellationException) {
+                // Expected cancellation from the fake transport.
+            }
+            assertEquals(OfflineModelInstallPhase.CANCELLED, library.state.value.phase)
+            assertEquals(previous.toList(), target.readBytes().toList())
+            assertFalse(File(context.filesDir, "models/${asset.filename}.downloading").exists())
+        } finally {
+            library.remove(asset)
+        }
+    }
+
+    @Test
+    fun runtimeIncompatiblePinnedGgufIsRejectedBeforePromotion() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<FridayApplication>()
+        val bytes = unsupportedLlamaGguf()
+        val asset = downloadTestAsset("download-unsupported", "download-unsupported.gguf", bytes)
+        val library = configuredDownloadLibrary(context, asset, bytes).apply {
+            runtimeCompatibilityAssetIds = setOf(asset.id)
+        }
+        try {
+            try {
+                library.downloadPinnedAsset(asset, ownerConfirmed = true)
+                throw AssertionError("A GGUF unsupported by the packaged AArch64 worker must not be installed.")
+            } catch (expected: IllegalArgumentException) {
+                assertTrue(expected.message.orEmpty().contains("AArch64 worker"))
+            }
+            assertEquals(OfflineModelInstallPhase.FAILED, library.state.value.phase)
+            assertEquals("UNSUPPORTED_RUNTIME_MODEL", library.state.value.errorCode)
+            assertFalse(library.installedFile(asset).exists())
+            assertFalse(File(context.filesDir, "models/${asset.filename}.downloading").exists())
+        } finally {
+            library.remove(asset)
+        }
+    }
+
+    private fun configuredDownloadLibrary(
+        context: FridayApplication,
+        asset: OfflineModelAsset,
+        payload: ByteArray,
+        interruptAfterBytes: Int? = null,
+        beforeReturn: (() -> Unit)? = null
+    ): OfflineModelLibrary {
+        val library = OfflineModelLibrary(context)
+        library.pinnedAssets = listOf(asset)
+        library.runtimeCompatibilityAssetIds = emptySet()
+        library.downloadNetworkPolicy = ModelDownloadNetworkPolicy { true }
+        library.pinnedDownloader = object : PinnedModelDownloader {
+            override suspend fun download(
+                asset: OfflineModelAsset,
+                destination: File,
+                expectedBytes: Long,
+                onProgress: (Long) -> Unit
+            ): Long {
+                destination.parentFile?.mkdirs()
+                java.io.FileOutputStream(destination, false).use { output ->
+                    val count = interruptAfterBytes ?: payload.size
+                    output.write(payload, 0, count)
+                    onProgress(count.toLong())
+                    output.fd.sync()
+                }
+                beforeReturn?.invoke()
+                if (interruptAfterBytes != null) {
+                    throw kotlinx.coroutines.CancellationException("Simulated transfer interruption.")
+                }
+                return payload.size.toLong()
+            }
+        }
+        return library
+    }
+
+    private fun downloadTestAsset(id: String, filename: String, bytes: ByteArray): OfflineModelAsset {
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(bytes)
+            .joinToString("") { "%02x".format(it) }
+        return OfflineModelAsset(
+            id = id,
+            displayName = "Pinned download test",
+            repository = "test/model",
+            revision = "a".repeat(40),
+            filename = filename,
+            license = "test",
+            description = "Pinned download instrumentation fixture",
+            expectedMinimumBytes = bytes.size.toLong(),
+            expectedBytes = bytes.size.toLong(),
+            resident = false,
+            sha256 = digest
+        )
+    }
+
+    private fun unsupportedLlamaGguf(): ByteArray {
+        val bytes = java.nio.ByteBuffer.allocate(176).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        bytes.put(byteArrayOf(0x47, 0x47, 0x55, 0x46))
+        bytes.putInt(3)
+        bytes.putLong(1L)
+        bytes.putLong(2L)
+        putGgufString(bytes, "general.architecture")
+        bytes.putInt(8)
+        putGgufString(bytes, "llama")
+        putGgufString(bytes, "general.name")
+        bytes.putInt(8)
+        putGgufString(bytes, "Unsupported fixture")
+        putGgufString(bytes, "weight")
+        bytes.putInt(1)
+        bytes.putLong(4L)
+        bytes.putInt(0)
+        bytes.putLong(0L)
+        while (bytes.position() < 160) bytes.put(0)
+        repeat(4) { bytes.putFloat(1f) }
+        return bytes.array()
+    }
+
+    private fun putGgufString(buffer: java.nio.ByteBuffer, value: String) {
+        val encoded = value.toByteArray(Charsets.UTF_8)
+        buffer.putLong(encoded.size.toLong())
+        buffer.put(encoded)
+    }
+
+    @Test
     fun asynchronousImportTraceSpanCanBeClosedSafely() {
         val name = "Friday.ModelImport.TraceTest"
         val cookie = ModelImportTrace.begin(name)
