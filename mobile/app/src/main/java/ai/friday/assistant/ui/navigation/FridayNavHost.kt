@@ -51,7 +51,6 @@ import ai.friday.assistant.ui.screens.IndividualScreen
 import ai.friday.assistant.ui.screens.MemoryScreen
 import ai.friday.assistant.ui.screens.MissionsScreen
 import ai.friday.assistant.ui.screens.ModelScreen
-import ai.friday.assistant.ui.screens.ModelSimulationScreen
 import ai.friday.assistant.ui.screens.MoreSheet
 import ai.friday.assistant.ui.screens.SettingsScreen
 import ai.friday.assistant.ui.screens.SessionsScreen
@@ -60,10 +59,7 @@ import ai.friday.assistant.ui.screens.SystemScreen
 import ai.friday.assistant.ui.screens.TaskInboxScreen
 import ai.friday.assistant.ui.screens.TaskDetailScreen
 import ai.friday.assistant.ui.screens.ToolsScreen
-import ai.friday.assistant.ui.screens.VisionScreen
-import ai.friday.assistant.ui.screens.VideoKnowledgeScreen
 import ai.friday.assistant.ui.screens.VoiceStudioScreen
-import ai.friday.assistant.ui.screens.FridayTableScreen
 import ai.friday.assistant.ui.theme.FridayColors
 import ai.friday.assistant.ui.theme.FridayType
 
@@ -82,11 +78,7 @@ private const val ROUTE_SESSION_DETAIL = "session_detail/{sessionId}"
 private const val ROUTE_BOOTSTRAP = "bootstrap"
 private const val ROUTE_ENVIRONMENT = "environment"
 private const val ROUTE_MODEL = "model"
-private const val ROUTE_MODEL_SIMULATION = "model_simulation"
-private const val ROUTE_VISION = "vision"
-private const val ROUTE_VIDEO_KNOWLEDGE = "video_knowledge"
 private const val ROUTE_VOICE_STUDIO = "voice_studio"
-private const val ROUTE_AI_TABLE = "ai_table"
 private const val ROUTE_INDIVIDUAL = "individual"
 
 /**
@@ -238,11 +230,7 @@ fun FridayNavHost(showSetup: Boolean = false, onSetupComplete: () -> Unit = {}) 
                 if (manager == null) WakingSurface(slot.readiness)
                 else ModelScreen(modelManager = manager, onNavigate = ::navigateToTab)
             }
-            composable(ROUTE_MODEL_SIMULATION) { ModelSimulationScreen() }
-            composable(ROUTE_VISION) { VisionScreen() }
-            composable(ROUTE_VIDEO_KNOWLEDGE) { VideoKnowledgeScreen() }
             composable(ROUTE_VOICE_STUDIO) { VoiceStudioScreen() }
-            composable(ROUTE_AI_TABLE) { FridayTableScreen() }
             composable(ROUTE_INDIVIDUAL) { IndividualScreen() }
             composable(ROUTE_BOOTSTRAP) {
                 val slot = EngineAccess.bootstrapManager()

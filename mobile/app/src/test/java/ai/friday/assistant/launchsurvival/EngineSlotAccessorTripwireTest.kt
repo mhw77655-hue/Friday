@@ -66,6 +66,14 @@ class EngineSlotAccessorTripwireTest {
                 source.contains("EngineAccess.$accessor()")
             )
         }
+        listOf("ROUTE_MODEL_SIMULATION", "ROUTE_VISION", "ROUTE_VIDEO_KNOWLEDGE", "ROUTE_AI_TABLE")
+            .forEach { retiredRoute ->
+                assertTrue(
+                    "unaccepted experimental route must not be registered: $retiredRoute",
+                    !source.contains("private const val $retiredRoute") &&
+                        !source.contains("composable($retiredRoute)")
+                )
+            }
         assertTrue(
             "navigation must have a typed waking fallback for an unavailable organ",
             source.contains("WakingSurface(slot.readiness)")

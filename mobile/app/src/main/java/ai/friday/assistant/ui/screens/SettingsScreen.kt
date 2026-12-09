@@ -1303,8 +1303,10 @@ private fun GitHubDeviceReportingSection(context: Context, actionTraceCount: Int
     var githubAutoReportConsent by remember { mutableStateOf(false) }
     var githubConsentSaving by remember { mutableStateOf(false) }
     var githubPendingReport by remember { mutableStateOf(false) }
-    var githubDevelopmentStatus by remember { mutableStateOf("Development repository access has not been checked.") }
-    var githubReportStatus by remember { mutableStateOf("GitHub reporting is not connected.") }
+    var githubDevelopmentStatus by remember { mutableStateOf("Repository read access has not been checked.") }
+    var githubReportStatus by remember {
+        mutableStateOf("GitHub repository credential is not configured. Builder cannot read source or publish candidate PRs.")
+    }
     var githubBusy by remember { mutableStateOf(false) }
     var displayedActionTraceCount by remember { mutableIntStateOf(actionTraceCount) }
     var actionJournalStatus by remember { mutableStateOf("Local action journal status has not been changed.") }
@@ -1321,9 +1323,9 @@ private fun GitHubDeviceReportingSection(context: Context, actionTraceCount: Int
         githubAutoReportConsent = snapshot.second
         githubPendingReport = snapshot.third
         githubReportStatus = if (snapshot.first) {
-            "GitHub credential is encrypted on this phone."
+            "GitHub repository credential is encrypted on this phone. Builder can use it for repository access; automatic device reporting remains separately consent-gated."
         } else {
-            "GitHub reporting is not connected."
+            "GitHub repository credential is not configured. Builder cannot read source or publish candidate PRs."
         }
     }
 
@@ -1365,16 +1367,21 @@ private fun GitHubDeviceReportingSection(context: Context, actionTraceCount: Int
             },
             enabled = githubConfigured && !githubBusy,
             modifier = Modifier.fillMaxWidth()
-        ) { Text("Verify Friday development repository access") }
+        ) { Text("Verify GitHub repository read access") }
         Text(
             text = githubDevelopmentStatus,
+            style = FridayType.Technical,
+            modifier = Modifier.padding(bottom = 4.dp)
+        )
+        Text(
+            text = "This check is read-only. It does not create a branch or prove Contents: write / Pull requests: write. Builder validates those permissions when it attempts candidate publication.",
             style = FridayType.Technical,
             modifier = Modifier.padding(bottom = 12.dp)
         )
 
-        SectionLabel("GITHUB DEVICE REPORTING")
+        SectionLabel("GITHUB REPOSITORY ACCESS — BUILDER + REPORTING")
         Text(
-            text = "Create a fine-grained token limited to the mhw77655-hue/Friday repository, with Contents read/write, Pull requests read/write, Checks read, Commit statuses read, Issues read/write, and Actions read/write (Metadata read is automatic). Actions read/write is required for Friday to dispatch and inspect her own REA MCP investigation workflow. These permissions let Friday inspect the canonical plan, publish isolated candidate branches/PRs, check CI, run REA investigations and submit sanitized device acceptance reports. Paste it here once. This is a manual fine-grained token connection, not GitHub OAuth sign-in. Friday encrypts it with Android Keystore. Automatic reporting is OFF by default and requires the separate consent switch below. If enabled, Friday submits bounded app/build identity, host capability states, sanitized crash frames and action categories after defined milestones. It never includes conversations, speech transcripts, typed content, screen text, notifications or the token. Reports create public GitHub issues/artifacts. Anyone can read them. Enable automatic reporting only if you accept this public disclosure.",
+            text = "Create a fine-grained token limited to the mhw77655-hue/Friday repository, with Contents read/write, Pull requests read/write, Checks read, Commit statuses read, Issues read/write, and Actions read/write (Metadata read is automatic). Actions read/write is required for Friday to dispatch and inspect her own REA MCP investigation workflow. This same repository credential powers Builder source reads, isolated candidate PR publication and CI checks, as well as REA investigations and optional sanitized device reports. Paste it here once. This is a manual fine-grained token connection, not GitHub OAuth sign-in. Friday encrypts it with Android Keystore. Automatic reporting is OFF by default and requires the separate consent switch below. If enabled, Friday submits bounded app/build identity, host capability states, sanitized crash frames and action categories after defined milestones. It never includes conversations, speech transcripts, typed content, screen text, notifications or the token. Reports create public GitHub issues/artifacts. Anyone can read them. Enable automatic reporting only if you accept this public disclosure.",
             style = FridayType.Label,
             modifier = Modifier.padding(bottom = 8.dp)
         )
