@@ -56,6 +56,7 @@ import ai.friday.assistant.FridayEngine
 import ai.friday.assistant.env.ModelProviderType
 import ai.friday.assistant.model.ModelManager
 import ai.friday.assistant.model.ModelProvider
+import ai.friday.assistant.model.ModelTier
 import ai.friday.assistant.model.OrganRole
 import ai.friday.assistant.model.ProviderHealth
 import ai.friday.assistant.model.config.ProviderConfig
@@ -63,6 +64,23 @@ import ai.friday.assistant.ui.theme.FridayColors
 import ai.friday.assistant.ui.theme.FridayType
 import kotlinx.coroutines.launch
 import java.io.File
+
+private data class ModelTierAvailability(
+    val resident: Boolean,
+    val voice: Boolean,
+    val vision: Boolean,
+    val reasoning: Boolean
+) {
+    val anyNeuralTierLoaded: Boolean
+        get() = resident || voice || vision || reasoning
+}
+
+private fun readModelTierAvailability(manager: ModelManager) = ModelTierAvailability(
+    resident = manager.isTierAvailable(ModelTier.RESIDENT),
+    voice = manager.isTierAvailable(ModelTier.VOICE),
+    vision = manager.isTierAvailable(ModelTier.VISION),
+    reasoning = manager.isTierAvailable(ModelTier.ON_DEMAND_REASONING)
+)
 
 /**
  * ModelScreen - UI for managing model providers.
@@ -84,6 +102,13 @@ fun ModelScreen(
     val providerHealth by modelManager.providerHealth.collectAsStateWithLifecycle()
     val providerHealths by modelManager.providerHealths.collectAsStateWithLifecycle()
     val isLoading by modelManager.isLoading.collectAsStateWithLifecycle()
+    var tierAvailability by remember(modelManager) {
+        mutableStateOf(readModelTierAvailability(modelManager))
+    }
+    val refreshTierAvailability = {
+        tierAvailability = readModelTierAvailability(modelManager)
+    }
+    LaunchedEffect(activeProvider, isLoading) { refreshTierAvailability() }
 
     var selectedProvider by remember { mutableStateOf<ModelProvider?>(null) }
     var showConfigDialog by remember { mutableStateOf(false) }
@@ -110,13 +135,23 @@ fun ModelScreen(
                     style = FridayType.Label,
                     modifier = Modifier.weight(1f)
                 )
-                IconButton(onClick = { modelManager.refreshHealth() }) {
+                IconButton(onClick = {
+                    modelManager.refreshHealth()
+                    refreshTierAvailability()
+                }) {
                     Icon(Icons.Filled.Refresh, contentDescription = "Refresh health", tint = FridayColors.TextSecondary)
                 }
             }
         }
 
-        item { OfflineModelLibrary(modelManager) }
+        item { ModelRuntimeTruthCard(activeProvider, tierAvailability) }
+
+        item {
+            OfflineModelLibrary(
+                modelManager = modelManager,
+                onRuntimeChanged = refreshTierAvailability
+            )
+        }
 
         item {
             ActiveProviderCard(
@@ -175,6 +210,46 @@ fun ModelScreen(
                 selectedProvider = null
             }
         )
+    }
+}
+
+@Composable
+private fun ModelRuntimeTruthCard(
+    activeProvider: ModelProvider,
+    tiers: ModelTierAvailability
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        colors = CardDefaults.cardColors(containerColor = FridayColors.SurfacePanel),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Text("OFFLINE INFERENCE TRUTH", style = FridayType.Label)
+            Text("Resident: ${if (tiers.resident) "LOADED" else "not loaded"}", style = FridayType.Technical)
+            Text("Reasoning: ${if (tiers.reasoning) "LOADED" else "not loaded"}", style = FridayType.Technical)
+            Text("Voice: ${if (tiers.voice) "LOADED" else "not loaded"}", style = FridayType.Technical)
+            Text("Vision: ${if (tiers.vision) "LOADED" else "not loaded"}", style = FridayType.Technical)
+            Text("Legacy provider profile: ${activeProvider.providerType.name}", style = FridayType.Technical)
+            Text(
+                when {
+                    !tiers.anyNeuralTierLoaded && activeProvider.providerType == ModelProviderType.HEURISTIC ->
+                        "Heuristic fallback is active. No neural model is loaded."
+                    !tiers.anyNeuralTierLoaded ->
+                        "No neural model tier is loaded. Provider selection alone does not prove neural inference."
+                    else ->
+                        "At least one neural tier is loaded. This confirms availability, not which tier served the last turn."
+                },
+                style = FridayType.Technical.copy(
+                    fontSize = 11.sp,
+                    color = if (tiers.anyNeuralTierLoaded) FridayColors.CoreSuccess else FridayColors.CoreWarning
+                )
+            )
+        }
     }
 }
 
@@ -237,7 +312,7 @@ private fun ActiveProviderCard(
                 if (isLoading) {
                     CircularProgressIndicator(modifier = Modifier.size(24.dp), color = healthColor)
                 } else {
-                    Button(onClick = onUnload) { Text("Unload") }
+                    Button(onClick = onUnload) { Text("Start cooldown") }
                     Spacer(Modifier.size(8.dp))
                     Button(onClick = onConfigure) { Text("Configure") }
                 }
@@ -437,7 +512,10 @@ fun getModelManager(): ModelManager? {
  * It never downloads model weights or routes this workflow through the network.
  */
 @Composable
-private fun OfflineModelLibrary(modelManager: ModelManager) {
+private fun OfflineModelLibrary(
+    modelManager: ModelManager,
+    onRuntimeChanged: () -> Unit
+) {
     val context = LocalContext.current
     val library = remember(context) { OfflineModelVault.shared(context) }
     val importState by library.state.collectAsStateWithLifecycle()
@@ -503,6 +581,7 @@ private fun OfflineModelLibrary(modelManager: ModelManager) {
                     } else {
                         bootstrapNotice = "Import and SHA-256 verification finished. This reasoning model is stored locally; the resident-model bootstrap does not load the reasoning tier."
                     }
+                    onRuntimeChanged()
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
@@ -619,6 +698,7 @@ private fun OfflineModelLibrary(modelManager: ModelManager) {
                                     { "LOAD FAILED — ${it.message ?: it.javaClass.simpleName}" }
                                 )
                             )
+                            onRuntimeChanged()
                         }
                     }
                 ) { Text(when (importedLoadMessages[model.id]) {
@@ -719,6 +799,7 @@ private fun OfflineModelLibrary(modelManager: ModelManager) {
                                                     "Load was not confirmed. Nano may have deferred the model for this phone's current resources, or the native worker failed. Check Live Truth diagnostics."
                                                 }
                                             )
+                                            onRuntimeChanged()
                                         } catch (failure: Exception) {
                                             modelLoadMessages = modelLoadMessages + (
                                                 asset.id to "Model load failed: ${failure.message ?: failure.javaClass.simpleName}"

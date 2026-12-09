@@ -50,6 +50,10 @@ class ModelScreenInteractionInstrumentedTest {
                     .fetchSemanticsNodes().isNotEmpty()
             }
 
+            compose.onNodeWithText("Heuristic fallback is active. No neural model is loaded.")
+                .performScrollTo()
+                .assertIsDisplayed()
+
             compose.onNodeWithText("Import any GGUF model")
                 .performScrollTo()
                 .assertIsDisplayed()
@@ -66,6 +70,9 @@ class ModelScreenInteractionInstrumentedTest {
             compose.onNodeWithTag("model-manager-list")
                 .performScrollToNode(hasText("Active: HEURISTIC"))
             compose.onNodeWithText("Active: HEURISTIC")
+                .assertIsDisplayed()
+            compose.onNodeWithText("Start cooldown")
+                .performScrollTo()
                 .assertIsDisplayed()
 
             assertTrue(
