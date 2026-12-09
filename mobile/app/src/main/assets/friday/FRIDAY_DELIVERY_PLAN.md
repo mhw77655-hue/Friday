@@ -4029,3 +4029,50 @@ The safety repair is mainline commit `66aea503e3d010b6f06a46612649183f2514ba44`:
 The build currently compiles the same pinned `jpr5/llm.asm` portable and optimized AArch64 workers independently in both the debug-APK and disposable-phone jobs. Those two native build steps are among the longest CI stages and repeat the same pinned source work. Preserve all QEMU/reference correctness tests, but next optimize by building the pinned worker once and sharing its verified artifacts across the two jobs (or by a content-addressed cache). This is an acceleration task, not permission to remove the native-worker validation.
 
 The next candidate must be built from the plan-synchronized mainline containing commits `a9d60326` and `66aea503` plus this section. Candidate 1.0.1227 remains superseded and must not be installed. Public release remains separate from private physical-device acceptance.
+
+## 48.12 2026-12-09 — Local-first Builder source synthesis, truth contract and CI acceleration
+
+This section supersedes the earlier next-candidate sentence in §48.11. The implementation is on main, but its exact-head CI and physical acceptance are still pending.
+
+### Builder synthesis architecture
+
+The earlier implementation had a false local-readiness path: `ObjectiveExecutionWorker` could observe a loaded resident model, but `ObjectiveBuilderCandidateExecutor` always called the cloud worker. The executor also required public repository visibility before it knew whether synthesis was local.
+
+Mainline now adds a provider-neutral local-first synthesis route:
+- `ModelGenerationOptions` supplies a bounded per-request output-token budget while preserving existing backend defaults. The option is carried through `ModelManager`, `ProcessIsolatedModelBackend`, `InferenceService`, `NanoAwareAarch64AsmBackend` and the AArch64 worker. The native worker's loaded model/session is reused; it is not reloaded just to change output length.
+- Builder uses whichever local `ON_DEMAND_REASONING` or `RESIDENT` tier is actually loaded and usable. It does not name or require a particular model family. Reasoning-tier source proposals receive a 1,024-token budget; resident-tier proposals receive 384 tokens.
+- A local route is preferred whenever a real local tier is available. Repository source and repair context stay on-device; a private repository is allowed on this route. Credential-like source is still rejected before generation.
+- Only when no local tier is available may Builder use the registered no-additional-payment cloud resource pool, and only after public repository visibility is verified before reading source context and rechecked before cloud dispatch. There is no hidden paid fallback. A local/private request never falls back to cloud after local generation fails.
+- The existing low-risk, reversible, no-owner-approval task gate, 1–3-file candidate contract, protected-path restrictions, secret validation, isolated branch/PR publication, CI and independent review remain in force.
+- `ObjectiveTaskDecomposer` now accepts either loaded local tier and requests a bounded tier-appropriate output budget.
+- `builder.status` now reports resident and reasoning availability separately, local synthesis capability, selected synthesis environment, cloud readiness, repository visibility requirements and the GitHub credential gate. A configured token is still required for source retrieval and candidate publication; the status does not claim that GitHub write permissions have been proven.
+
+### Regression coverage added
+
+- Per-request output budget propagation through a fake streaming backend.
+- Local route preferred for a private repository when a local model is loaded.
+- Cloud route requires both an eligible resource and verified public repository.
+- No local model and no public cloud route remains blocked.
+- Local prompt includes acceptance criteria and rejects credential-like source.
+- Builder readiness covers local-only, cloud-only, and local-preferred-with-cloud-fallback states.
+
+The commits implementing this slice are `4706d0c2`, `63f4a9eb`, `ebb58a3e`, `2e304e83`, `9e231d2f`, `3ca3207c` and `96d89e0d`. These source/test changes are not accepted until the latest exact-mainline build, six JVM shards, source audit, debug APK and disposable-device instrumentation pass.
+
+### Current physical-phone blockers remain
+
+The fresh phone snapshot is connected but still runs 1.0.1216 / source `b7d9a258`, not this mainline. Voice, microphone, speech recognition and Shizuku report ready; local inference service is ready but has no active model. The imported 1.27 GB Qwen3.5 GGUF is blocked by memory admission (about 2,438 MB required versus 1,327 MB available). No forced load is permitted.
+
+Builder's source path now supports local synthesis, but the phone cannot use it until a compatible model is actually admitted and loaded. The current device also has no configured GitHub repository credential. Settings already contains a real encrypted fine-grained-token flow consumed by Builder; the owner must configure the token on-device. Do not claim Builder execution is ready until both a usable synthesis route and the repository credential are present.
+
+### CI coalescing and native-worker cache
+
+The same pinned AArch64 worker was compiled independently in both the debug-APK and disposable-phone jobs. The build workflow now:
+- coalesces mainline CI with a ref-scoped concurrency group so newer pushes cancel obsolete in-flight builds and only the newest cumulative tree consumes the long native/emulator stages;
+- restores a content-addressed cache for the pinned upstream source, native build outputs, QEMU fixtures and build-only Python environment. The cache key includes the runner OS, upstream pin and worker build-script hash.
+- preserves both ARMv8.0/optimized worker validation and all QEMU GGUF loader/forward-pass tests. Caching must never turn a missing or failed correctness test into a pass.
+
+The current mainline's next single exact-head run is the acceptance authority. The older parallel runs for superseded commits are not independent acceptance of the final tree. No production APK is authorized yet; keep the install gate closed until the new signed candidate is built from this exact head and its provenance is verified.
+
+### Next controlled app strip-down
+
+A route-graph audit found four experimental destinations still registered after being hidden from More: `model_simulation`, `vision`, `video_knowledge` and `ai_table`. The next UI slice removes their production route registrations and adds a structural regression tripwire while retaining their screen source and data for later reconstruction. The core route set and BUILD/REPAIR bootstrap route remain.
