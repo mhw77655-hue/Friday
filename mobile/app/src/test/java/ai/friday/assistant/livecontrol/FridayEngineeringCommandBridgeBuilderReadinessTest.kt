@@ -1,5 +1,6 @@
 package ai.friday.assistant.livecontrol
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -43,7 +44,7 @@ class FridayEngineeringCommandBridgeBuilderReadinessTest {
     }
 
     @Test
-    fun residentModelRemainsSufficientWithoutCloudResources() {
+    fun residentModelSupportsInvestigationButCannotSynthesizeSourceWithoutCloudResources() {
         val result = FridayEngineeringCommandBridge.summarizeBuilderReadiness(
             chatGptConsentEnabled = false,
             chatGptConnected = false,
@@ -53,8 +54,11 @@ class FridayEngineeringCommandBridgeBuilderReadinessTest {
             periodicWorkStates = emptyList()
         )
 
-        assertTrue(result.getBoolean("execution_ready"))
+        assertFalse(result.getBoolean("execution_ready"))
         assertFalse(result.getBoolean("cloud_execution_authorized"))
+        assertTrue(result.getBoolean("local_investigation_available"))
+        assertFalse(result.getBoolean("local_source_synthesis_enabled"))
+        assertEquals("CLOUD_ONLY", result.getString("source_synthesis_environment"))
         assertFalse(result.getBoolean("candidate_publication_ready"))
         assertTrue(result.getJSONArray("blockers").toString().contains("github_repository_credential_missing"))
     }

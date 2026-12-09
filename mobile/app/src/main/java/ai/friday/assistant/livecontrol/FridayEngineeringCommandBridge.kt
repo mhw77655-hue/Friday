@@ -511,7 +511,7 @@ internal object FridayEngineeringCommandBridge {
         // cloud dependency. The injected Builder pool is compile-time restricted
         // to no-additional-payment providers.
         val cloudExecutionReady = builderCloudResources.isNotEmpty()
-        val executionReady = residentModelAvailable || cloudExecutionReady
+        val executionReady = cloudExecutionReady
         val blockers = JSONArray()
         if (!executionReady) blockers.put("no_no_additional_payment_builder_resource_available")
         if (!githubCredentialConfigured) blockers.put("github_repository_credential_missing")
@@ -531,6 +531,11 @@ internal object FridayEngineeringCommandBridge {
             .put("cloud_execution_authorized", cloudExecutionReady)
             .put("cloud_execution_authorized_semantics", "nonempty_no_additional_payment_pool_not_proof_of_successful_generation")
             .put("local_execution_authorized", residentModelAvailable)
+            .put("local_execution_authorized_semantics", "investigation_and_objective_decomposition_only_not_source_synthesis")
+            .put("local_investigation_available", residentModelAvailable)
+            .put("local_source_synthesis_enabled", false)
+            .put("source_synthesis_environment", "CLOUD_ONLY")
+            .put("source_synthesis_ready", cloudExecutionReady)
             .put("execution_ready", executionReady)
             .put("execution_ready_semantics", "preconditions_only_not_proof_of_worker_execution")
             .put("candidate_publication_ready", executionReady && githubCredentialConfigured)
