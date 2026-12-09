@@ -1,7 +1,9 @@
 package ai.friday.assistant.bootstrap.plan
 
 import ai.friday.assistant.model.FinishReason
+import ai.friday.assistant.model.ModelGenerationOptions
 import ai.friday.assistant.model.ModelManager
+import ai.friday.assistant.model.ModelTier
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -20,11 +22,10 @@ class ObjectiveTaskDecomposer(
     )
 
     suspend fun decompose(parent: JSONObject): ResultPacket {
-        require(modelManager.isTierAvailable(ai.friday.assistant.model.ModelTier.RESIDENT)) {
-            "Friday's resident local model is not loaded."
-        }
+        val tier = listOf(ModelTier.ON_DEMAND_REASONING, ModelTier.RESIDENT)
+            .firstOrNull(modelManager::isTierAvailable)
+            ?: throw IllegalStateException("Friday has no loaded local resident or reasoning model.")
 
-        val modelId = "friday-resident:latest"
         val prompt = SYSTEM_PROMPT.trimIndent() + "\n\n" + buildString {
             appendLine("Parent task: " + parent.optString("task_id"))
             appendLine("Objective: " + parent.optString("objective_id"))
@@ -32,17 +33,19 @@ class ObjectiveTaskDecomposer(
             appendLine("Goal: " + parent.optString("goal"))
             appendLine("Acceptance evidence: " + parent.optString("acceptance_criteria"))
             appendLine("Canonical scope:")
-            appendLine(parent.optString("scope_markdown").take(MAX_SCOPE_CHARS))
+            val scopeLimit = if (tier == ModelTier.ON_DEMAND_REASONING) MAX_SCOPE_CHARS else 3_000
+            appendLine(parent.optString("scope_markdown").take(scopeLimit))
         }
         val generated = modelManager.generateOnTier(
-            ai.friday.assistant.model.ModelTier.RESIDENT,
-            prompt
+            tier,
+            prompt,
+            ModelGenerationOptions(maxTokens = if (tier == ModelTier.ON_DEMAND_REASONING) 768 else 256)
         )
         require(generated.finishReason != FinishReason.ERROR &&
             generated.finishReason != FinishReason.CONTENT_FILTER &&
             generated.content.isNotBlank()
         ) { "The local model did not return a usable task decomposition." }
-        return parseCloudResponse(generated.content, generated.model ?: modelId)
+        return parseCloudResponse(generated.content, generated.model ?: tier.name.lowercase())
     }
 
     companion object {

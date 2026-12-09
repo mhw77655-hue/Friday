@@ -53,7 +53,11 @@ class ObjectiveExecutionWorker(
             val manager = FridayEngine.modelManager
             val parent = store.nextQueuedParentTask()
             if (parent != null) {
-                if (manager == null || !manager.isTierAvailable(ModelTier.RESIDENT)) {
+                val localPlannerAvailable = manager?.let {
+                    it.isTierAvailable(ModelTier.ON_DEMAND_REASONING) ||
+                        it.isTierAvailable(ModelTier.RESIDENT)
+                } == true
+                if (!localPlannerAvailable || manager == null) {
                     val builderRouter = FridayEngine.builderCloudModelRouter
                     if (builderRouter != null && builderRouter.resourceIds().isNotEmpty()) {
                         ObjectiveCloudDecompositionWorker.enqueue(applicationContext, parent.getString("task_id"))
@@ -294,8 +298,12 @@ class ObjectiveExecutionWorker(
                 return@withContext Result.success()
             }
             val taskId = child.optString("task_id")
-            val localModelReady = manager?.isTierAvailable(ModelTier.RESIDENT) == true
-            val cloudReady = FridayEngine.builderCloudModelRouter?.resourceIds()?.isNotEmpty() == true &&
+            val localModelReady = manager?.let {
+                it.isTierAvailable(ModelTier.ON_DEMAND_REASONING) ||
+                    it.isTierAvailable(ModelTier.RESIDENT)
+            } == true
+            val cloudReady = !localModelReady &&
+                FridayEngine.builderCloudModelRouter?.resourceIds()?.isNotEmpty() == true &&
                 runCatching { ai.friday.assistant.github.reporting.GitHubDevelopmentRepositoryClient(token).isRepositoryPublic() }.getOrDefault(false)
             if (!localModelReady && !cloudReady) {
                 android.util.Log.i(TAG, "Builder candidate has no eligible generation resource currently authorized; the durable task remains queued for a resource-authorization event.")
