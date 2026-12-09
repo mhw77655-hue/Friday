@@ -12,9 +12,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -25,6 +27,7 @@ import ai.friday.assistant.alerts.AlertEntry
 import ai.friday.assistant.alerts.LocalAlertStore
 import ai.friday.assistant.ui.theme.FridayColors
 import ai.friday.assistant.ui.theme.FridayType
+import kotlinx.coroutines.launch
 
 /**
  * Alerts Screen — displays system alerts and warnings.
@@ -39,6 +42,7 @@ fun AlertsScreen(
     val alerts = remember(storedAlerts) {
         storedAlerts.filterNot { it.dismissed }.map { AlertEntry.from(it) }
     }
+    val scope = rememberCoroutineScope()
 
     Column(
         modifier = Modifier
@@ -59,14 +63,14 @@ fun AlertsScreen(
 
         LazyColumn {
             items(alerts) { alert ->
-                AlertRow(alert = alert)
+                AlertRow(alert = alert, onDismiss = { scope.launch { alertStore.dismiss(alert.id) } })
             }
         }
     }
 }
 
 @Composable
-private fun AlertRow(alert: AlertEntry) {
+private fun AlertRow(alert: AlertEntry, onDismiss: () -> Unit) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -109,6 +113,15 @@ private fun AlertRow(alert: AlertEntry) {
                     text = alert.timestamp,
                     style = FridayType.Technical.copy(fontSize = 10.sp, color = FridayColors.TextSecondary)
                 )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                TextButton(onClick = onDismiss) {
+                    Text("DISMISS")
+                }
             }
         }
     }
