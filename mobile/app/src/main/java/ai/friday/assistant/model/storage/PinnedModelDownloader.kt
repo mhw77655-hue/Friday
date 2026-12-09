@@ -120,6 +120,7 @@ internal class HttpsPinnedModelDownloader : PinnedModelDownloader {
             connection.requestMethod = "GET"
             connection.useCaches = false
             connection.setRequestProperty("Accept", "application/octet-stream")
+            connection.setRequestProperty("Accept-Encoding", "identity")
             connection.setRequestProperty("User-Agent", "Friday-Offline-Model-Provisioner/1")
 
             val responseCode = try {

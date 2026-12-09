@@ -785,7 +785,7 @@ internal suspend fun readModelChunk(input: java.io.InputStream, buffer: ByteArra
         }
     } catch (timeout: kotlinx.coroutines.TimeoutCancellationException) {
         runCatching { input.close() }
-        throw IOException("The selected document stopped delivering bytes for 120 seconds.", timeout)
+        throw IOException("The model source stopped delivering bytes for 120 seconds.", timeout)
     } catch (cancelled: CancellationException) {
         runCatching { input.close() }
         throw cancelled
