@@ -99,6 +99,28 @@ class ModelManagerLifecycleTest {
     }
 
     @Test
+    fun `loaded model identity follows the live backend handle and clears after unload`() = runBlocking {
+        val backend = FakeModelBackend()
+        val m = manager(backend)
+        val handle = m.request(
+            OrganRole.REASONING,
+            task = "reasoning-identity",
+            modelId = "qwen3.5-2b-test"
+        )
+
+        assertEquals("qwen3.5-2b-test", m.loadedModelId(ModelTier.ON_DEMAND_REASONING))
+        backend.available = false
+        assertEquals(null, m.loadedModelId(ModelTier.ON_DEMAND_REASONING))
+        backend.available = true
+        assertEquals("qwen3.5-2b-test", m.loadedModelId(ModelTier.ON_DEMAND_REASONING))
+
+        now = 1_001L
+        m.runCooldownSweep()
+        assertFalse(backend.isLoaded(handle))
+        assertEquals(null, m.loadedModelId(ModelTier.ON_DEMAND_REASONING))
+    }
+
+    @Test
     fun `resident tier stays warm through arbitrary idle time without memory pressure`() = runBlocking {
         val backend = FakeModelBackend()
         val m = manager(backend)

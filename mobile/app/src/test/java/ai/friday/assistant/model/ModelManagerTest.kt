@@ -158,6 +158,7 @@ class ModelManagerTest {
         val reply = manager.sendWithContextAsync("Hello Friday", emptyList(), handle)
 
         assertEquals("streamed:Hello Friday", reply)
+        assertEquals(handle.modelId, manager.lastNeuralModelId.value)
         assertEquals(1, backend.streamCalls)
         assertEquals(0, backend.unaryCalls)
     }
@@ -216,6 +217,7 @@ class ModelManagerTest {
             kotlinx.coroutines.delay(10)
         }
         assertEquals("streamed:from production bridge", manager.lastReply.value)
+        assertEquals(admitted.modelId, manager.lastNeuralModelId.value)
         assertEquals(1, backend.streamCalls)
         assertEquals(0, backend.unaryCalls)
     }
@@ -240,6 +242,7 @@ class ModelManagerTest {
             kotlinx.coroutines.delay(10)
         }
         assertEquals("streamed:actual production bridge", manager.lastReply.value)
+        assertEquals(admitted.modelId, manager.lastNeuralModelId.value)
         assertEquals(1, backend.streamCalls)
         assertEquals(0, backend.unaryCalls)
     }
