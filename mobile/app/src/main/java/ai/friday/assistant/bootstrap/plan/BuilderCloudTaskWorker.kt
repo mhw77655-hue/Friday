@@ -18,12 +18,16 @@ import java.util.UUID
  */
 class BuilderCloudTaskWorker internal constructor(
     private val router: CloudResourceRouter,
-    private val journal: BuilderCloudTaskJournal
+    private val journal: BuilderCloudTaskJournal,
+    private val nowMs: () -> Long
 ) {
-    constructor(context: Context, router: CloudResourceRouter) :
-        this(router, AndroidBuilderCloudTaskJournal(context))
+    constructor(
+        context: Context,
+        router: CloudResourceRouter,
+        nowMs: () -> Long = { System.currentTimeMillis() }
+    ) : this(router, AndroidBuilderCloudTaskJournal(context), nowMs)
     fun authorizeDispatch(projection: BuilderCloudTaskProjection) {
-        projection.validate()
+        projection.validate(nowMs())
         journal.authorizeOnce(
             taskId = projection.taskId,
             digest = projection.projectionDigest(),
@@ -61,7 +65,7 @@ class BuilderCloudTaskWorker internal constructor(
                 )
                 else -> Unit
             }
-            check(journal.consume(projection.taskId, digest, System.currentTimeMillis())) {
+            check(journal.consume(projection.taskId, digest, nowMs())) {
                 "This exact public Builder task projection has no fresh one-shot approval."
             }
 
@@ -75,7 +79,7 @@ class BuilderCloudTaskWorker internal constructor(
                     output = "",
                     responseId = null,
                     state = ChatGPTTaskResultStore.State.RUNNING,
-                    updatedAtEpochMs = System.currentTimeMillis()
+                    updatedAtEpochMs = nowMs()
                 )
             )
 
@@ -182,7 +186,7 @@ data class BuilderCloudTaskProjection(
 ) {
     enum class Classification { PUBLIC }
 
-    fun validate(now: Long = System.currentTimeMillis()) {
+    fun validate(now: Long) {
         require(taskId.matches(Regex("[A-Za-z0-9][A-Za-z0-9._:-]{2,95}")))
         require(goal.isNotBlank() && goal.length <= 1_000)
         require(instructions.isNotBlank() && instructions.length <= 4_000)
