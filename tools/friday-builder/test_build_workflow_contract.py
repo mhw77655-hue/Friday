@@ -38,12 +38,14 @@ class BuildWorkflowContractTests(unittest.TestCase):
         self.assertIn("- jvm-unit-tests", gate)
         self.assertIn("- jvm-test-results", gate)
 
-    def test_new_commits_never_cancel_active_builds(self):
+    def test_mainline_builds_coalesce_only_within_the_same_git_ref(self):
         self.assertNotIn("cancel-stale-runs:", self.workflow)
         self.assertNotIn("github.rest.actions.cancelWorkflowRun", self.workflow)
-        self.assertNotIn("cancel-in-progress: true", self.workflow)
         self.assertNotIn("needs: cancel-stale-runs", self.workflow)
         self.assertNotIn("actions: write", self.workflow)
+        concurrency = self.workflow.split("concurrency:", 1)[1].split("permissions:", 1)[0]
+        self.assertIn("group: friday-android-ci-${{ github.ref }}", concurrency)
+        self.assertIn("cancel-in-progress: true", concurrency)
         self.assertIn("workflow_dispatch:", self.workflow)
 
     def test_apk_bundled_delivery_plan_matches_canonical_source(self):
@@ -125,11 +127,14 @@ class BuildWorkflowContractTests(unittest.TestCase):
         self.assertIn("workflow_dispatch:", self.workflow)
 
 
-    def test_new_commit_keeps_existing_pr_validation_independent(self):
+    def test_new_commit_keeps_other_pr_validation_independent(self):
         self.assertIn("branches: [ main ]", self.workflow)
         self.assertIn("pull_request:", self.workflow)
-        self.assertNotIn("concurrency:", self.workflow)
-        self.assertNotIn("cancel-in-progress", self.workflow)
+        concurrency = self.workflow.split("concurrency:", 1)[1].split("permissions:", 1)[0]
+        # GitHub assigns a distinct github.ref to main and to each PR number.
+        # Same-ref retries may supersede one another; unrelated PRs cannot.
+        self.assertIn("group: friday-android-ci-${{ github.ref }}", concurrency)
+        self.assertNotIn("group: friday-android-ci-${{ github.workflow }}", concurrency)
         self.assertNotIn("cancelWorkflowRun", self.workflow)
         self.assertIn("workflow_dispatch:", self.workflow)
 

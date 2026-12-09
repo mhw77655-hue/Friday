@@ -359,8 +359,8 @@ class SettingsScreenInteractionInstrumentedTest {
         compose.onNodeWithText("Open battery optimization settings").assertHasClickAction()
         compose.onNodeWithText("Create fine-grained GitHub token").assertHasClickAction()
         compose.onNodeWithText("Verify GitHub repository read access").assertHasClickAction()
-        compose.onNodeWithText("GITHUB REPOSITORY ACCESS — BUILDER + REPORTING").assertIsDisplayed()
-        compose.onNodeWithText("GitHub repository credential is not configured. Builder cannot read source or publish candidate PRs.", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("GITHUB REPOSITORY ACCESS — BUILDER + REPORTING").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("GitHub repository credential is not configured. Builder cannot read source or publish candidate PRs.", substring = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Clear local journal").assertHasClickAction()
         compose.onNodeWithText("Remove key").assertHasClickAction()
     }
