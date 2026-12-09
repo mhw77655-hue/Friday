@@ -238,15 +238,19 @@ class OfflineModelLibraryInstrumentedTest {
             }
             assertFalse(called.get())
 
-            library.downloadNetworkPolicy = ModelDownloadNetworkPolicy { false }
+            val networkLibrary = configuredDownloadLibrary(context, asset, bytes) {
+                called.set(true)
+            }
+            networkLibrary.downloadNetworkPolicy = ModelDownloadNetworkPolicy { false }
             try {
-                library.downloadPinnedAsset(asset, ownerConfirmed = true)
+                networkLibrary.downloadPinnedAsset(asset, ownerConfirmed = true)
                 throw AssertionError("Metered or unvalidated networks must be refused.")
             } catch (expected: IllegalStateException) {
                 assertTrue(expected.message.orEmpty().contains("unmetered Wi-Fi"))
             }
             assertFalse(called.get())
-            assertFalse(library.installedFile(asset).exists())
+            assertFalse(networkLibrary.installedFile(asset).exists())
+            networkLibrary.remove(asset)
         } finally {
             library.remove(asset)
         }
