@@ -8,7 +8,7 @@ import ai.friday.assistant.session.SessionMessage
 import ai.friday.assistant.ui.screens.SessionDetailScreen
 import ai.friday.assistant.ui.theme.FridayTheme
 import android.content.Context
-import androidx.compose.ui.test.assertExists
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -79,7 +79,7 @@ class SessionDetailScreenInstrumentedTest {
                 }
             }
 
-            compose.onNodeWithText("Archived user message").assertExists()
+            compose.onNodeWithText("Archived user message").assertIsDisplayed()
             compose.onNodeWithText("Archived assistant reply").assertExists()
             compose.onNodeWithText("BACK TO SESSIONS").performClick()
             compose.runOnIdle {
