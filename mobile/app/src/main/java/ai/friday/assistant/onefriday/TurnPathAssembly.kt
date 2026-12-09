@@ -5,6 +5,7 @@ import ai.friday.assistant.body.MemoryStorePort
 import ai.friday.assistant.capability.CapabilityRegistry
 import ai.friday.assistant.capability.DeterministicCapabilityRouter
 import ai.friday.assistant.cloud.CloudModelRouter
+import ai.friday.assistant.cloud.CloudResourceRouter
 import ai.friday.assistant.cognition.workspace.ContinuityLaw
 import ai.friday.assistant.cognition.workspace.CoreIdentity
 import ai.friday.assistant.cognition.workspace.FileChangeLog
