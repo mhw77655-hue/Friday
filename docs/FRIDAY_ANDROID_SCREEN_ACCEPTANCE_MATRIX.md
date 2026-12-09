@@ -1,6 +1,6 @@
 # Friday Android screen acceptance matrix
 
-**Source baseline:** `main` at `4a94cdc0d874403d5b996d7fc512f7fd578f425b` (2026-12-09).  
+**Source baseline:** `main` at `8724ed46d9050f6477524ec3d6b586344e5e1f64` (2026-12-09).  
 **Production route count:** 17, taken from `FridayNavHost.kt`.  
 **Purpose:** distinguish route registration from actual interaction and physical-device acceptance. This is an evidence inventory, not a claim that every listed screen works.
 
@@ -19,8 +19,8 @@ A route must not be marked WORKING merely because it is registered, renders, or 
 
 | # | Route | Screen | Direct screen instrumentation at baseline | Current acceptance state | Next meaningful test |
 |---:|---|---|---|---|---|
-| 1 | `home` | Home | New `HomeScreenInteractionInstrumentedTest` in draft PR #411 | R; I pending PR CI | Verify four navigation callbacks and BUILD / REPAIR invocation; then verify each queued maintenance lane's durable result. |
-| 2 | `conversation` | Talk / Conversation | None found in the UI instrumentation tree | R only | Send/receive, streaming, cancel, error recovery, and session continuity across process restart. |
+| 1 | `home` | Home | `HomeScreenInteractionInstrumentedTest` (merged PR #411; exact-head CI #6083 passed) | R + I | Verify four navigation callbacks and BUILD / REPAIR invocation; then verify each queued maintenance lane's durable result. |
+| 2 | `conversation` | Talk / Conversation | `TypedConversationInstrumentedTest` (end-to-end typed send/receive path; not a full direct screen suite) | R + partial I | Streaming, cancellation, error recovery, and session continuity across process restart.
 | 3 | `missions` | Objectives / Missions | None found | R only | Plan sync, objective state, task dependency display and stale-plan handling. |
 | 4 | `memory` | Memory | None found | R only | Query/add/update behavior, persistence, privacy controls and restart recovery. |
 | 5 | `tools` | Capabilities | None found | R only | Every listed capability must be labeled as declaration, runtime available, permission granted, or feature accepted; test each actionable control. |
