@@ -76,9 +76,10 @@ class ObjectiveCloudDecompositionWorker(
                 checkpoint.state == ai.friday.assistant.aiworkforce.table.ChatGPTTaskResultStore.State.RETRYABLE
             ) {
                 // The parent objective is owner-approved and the projection is
-                // PUBLIC. Approval is digest-bound and renewed only after an
-                // explicit no-cost provider quota rejection.
-                cloud.recordOwnerApproval(projection)
+                // PUBLIC. Dispatch authorization is digest-bound and renewed only after an
+                // explicit no-cost provider quota rejection. The canonical plan authorizes
+                // bounded assessment; this is not represented as a fresh owner interaction.
+                cloud.authorizeDispatch(projection)
             }
             val result = cloud.execute(projection)
             val decomposition = ObjectiveTaskDecomposer.parseCloudResponse(

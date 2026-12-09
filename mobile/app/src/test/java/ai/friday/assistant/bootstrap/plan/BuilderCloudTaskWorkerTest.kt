@@ -28,7 +28,7 @@ class BuilderCloudTaskWorkerTest {
         val journal = FakeJournal()
         val worker = worker(provider, journal)
         val projection = projection()
-        worker.recordOwnerApproval(projection)
+        worker.authorizeDispatch(projection)
 
         val first = kotlinx.coroutines.runBlocking { worker.execute(projection) }
         val second = kotlinx.coroutines.runBlocking { worker.execute(projection) }
@@ -144,7 +144,7 @@ class BuilderCloudTaskWorkerTest {
         private val checkpoints = mutableMapOf<String, ChatGPTTaskResultStore.Checkpoint>()
         private val approvals = mutableSetOf<Pair<String, String>>()
 
-        override fun approve(taskId: String, digest: String, expiresAtEpochMs: Long) {
+        override fun authorizeOnce(taskId: String, digest: String, expiresAtEpochMs: Long) {
             approvals += taskId to digest
         }
 

@@ -22,9 +22,9 @@ class BuilderCloudTaskWorker internal constructor(
 ) {
     constructor(context: Context, router: CloudResourceRouter) :
         this(router, AndroidBuilderCloudTaskJournal(context))
-    fun recordOwnerApproval(projection: BuilderCloudTaskProjection) {
+    fun authorizeDispatch(projection: BuilderCloudTaskProjection) {
         projection.validate()
-        journal.approve(
+        journal.authorizeOnce(
             taskId = projection.taskId,
             digest = projection.projectionDigest(),
             expiresAtEpochMs = projection.expiresAtEpochMs
@@ -140,7 +140,7 @@ class BuilderCloudTaskWorker internal constructor(
 }
 
 interface BuilderCloudTaskJournal {
-    fun approve(taskId: String, digest: String, expiresAtEpochMs: Long)
+    fun authorizeOnce(taskId: String, digest: String, expiresAtEpochMs: Long)
     fun consume(taskId: String, digest: String, nowEpochMs: Long): Boolean
     fun latest(taskId: String): ChatGPTTaskResultStore.Checkpoint?
     fun checkpoint(taskId: String, digest: String): ChatGPTTaskResultStore.Checkpoint?
@@ -152,7 +152,7 @@ class AndroidBuilderCloudTaskJournal(context: Context) : BuilderCloudTaskJournal
     private val approvals = ChatGPTTaskApprovalStore(context)
     private val results = ChatGPTTaskResultStore(context)
 
-    override fun approve(taskId: String, digest: String, expiresAtEpochMs: Long) {
+    override fun authorizeOnce(taskId: String, digest: String, expiresAtEpochMs: Long) {
         approvals.approve(taskId, digest, expiresAtEpochMs)
     }
 

@@ -299,7 +299,7 @@ internal class ObjectiveBuilderCandidateExecutor(
         if (prior == null ||
             prior.state == ai.friday.assistant.aiworkforce.table.ChatGPTTaskResultStore.State.RETRYABLE
         ) {
-            worker.recordOwnerApproval(projection)
+            worker.authorizeDispatch(projection)
         }
         val result = worker.execute(projection)
         return result.output to result.model
