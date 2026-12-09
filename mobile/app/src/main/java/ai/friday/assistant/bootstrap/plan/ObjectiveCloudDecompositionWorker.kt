@@ -56,7 +56,7 @@ class ObjectiveCloudDecompositionWorker(
         }
         val repository = ai.friday.assistant.github.reporting.GitHubDevelopmentRepositoryClient(repositoryToken)
         val repositoryIsPublic = runCatching { repository.isRepositoryPublic() }.getOrDefault(false)
-        if (!repositoryIsPublic) {
+        if (!mayDispatchPublicProjection(repositoryToken != null, repositoryIsPublic)) {
             android.util.Log.i(TAG, "Cloud decomposition is blocked: repository is private or its public visibility could not be verified.")
             return@withContext Result.success(
                 Data.Builder().putString("status", "blocked_non_public_or_unverified_repository")
