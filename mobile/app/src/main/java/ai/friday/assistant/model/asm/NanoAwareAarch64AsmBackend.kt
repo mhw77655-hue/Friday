@@ -277,7 +277,9 @@ class NanoAwareAarch64AsmBackend(
             return@flow
         }
 
-        val gate = controller.admitModel(model.file.length(), model.requestedContext)
+        val gate = model.workingSet?.let { workingSet ->
+            controller.admitModel(workingSet, model.requestedContext)
+        } ?: controller.admitModel(model.file.length(), model.requestedContext)
         if (!gate.allowed) {
             worker.unloadModel(model.innerHandle)
             active.remove(handle)
