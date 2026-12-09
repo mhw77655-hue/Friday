@@ -3825,3 +3825,60 @@ Do not describe the Builder as finished, the model as active, or the release as 
 8. Next security/coverage priority after release: review and port the one-shot exact-target approval primitive from PR #277 into the actual task execution path before adding destructive device capabilities. Add focused evidence for the currently unmapped approval executor, device-control and shell paths. Review PR #276's test-only improvements separately.
 
 **Owner update gate remains CLOSED.** No debug artifact or stale signed candidate is an acceptable update. The next owner-facing instruction should be issued only when the final signed APK built from the post-§48.8 main commit has verified provenance and is ready for installation.
+
+
+## 48.9 2026-12-09 — Owner-directed controlled Android application strip-down and reconstruction
+
+**This section records the latest owner instruction and supersedes any assumption that the app should only receive incremental screen fixes.** It does not supersede the broader identity, network-independence, security, or Objectives A–G requirements.
+
+### Owner direction
+
+The owner wants the Android product surface stripped of nonworking, misleading, duplicate, disconnected and placeholder functionality, then rebuilt piece by piece from what is actually proven to work. The GitHub connection inside Friday is specifically questioned and must be proven from the installed app, not inferred from the external GitHub connector used by this engineering session.
+
+Required mode: **freeze baseline → inventory → classify → strip safely → rebuild incrementally → prove on target device**.
+
+This is a controlled product-surface reset, not a repository wipe or a second greenfield Friday. Preserve Friday's identity and continuity, useful algorithms, durable user data, owner authorization, privacy, permissions, signing/provenance, isolation, recovery and rollback. No mass source deletion, app-data wipe, history rewrite, or module split without dependency/data migration evidence and a rollback plan. Keep all independent end-of-year objectives progressing in parallel.
+
+### Source-grounded baseline and first audit result
+
+- Audit baseline main commit: `384d05efe29f7d60bd7d97838e6677cd06cc9b41`; the initial audit document was committed on main as `292cb5d79edf893dd2dffef28555274f2cf894ed` at `docs/FRIDAY_ANDROID_CAPABILITY_TRUTH_AUDIT.md`.
+- `FridayNavHost.kt` declares 21 routes. `MoreSheet.kt` exposes 16 destinations; the bottom bar exposes Home, Talk, Individual and More. Route declaration is not runtime acceptance.
+- The graph waits for EngineAccess readiness before displaying its normal destinations. Several routes require typed managers and otherwise display WakingSurface.
+- `SandboxScreen` is an explicit developer-only empty state and is not exposed by the current More sheet. It is a confirmed candidate for removal from the ordinary product surface; preserve a developer test only if it still has value.
+- `ToolsScreen` currently renders ACTIVE/CANNOT YET capability rows and does not itself prove or execute user workflows. Rebuild it as an operation-level truth/action surface.
+- `SettingsScreen.kt` is 109,642 bytes and mixes multiple unrelated settings/integrations. Reorganize and migrate controls incrementally; preserve preferences, credentials, consents and recovery settings until verified migration.
+- `UnstartedScreens.kt` contains Missions, Sandbox and Memory composables; the filename is not proof of status. Each must be evaluated by its actual backing implementation and outcome.
+- The manifest declares high-impact permissions and services (including microphone, camera, notification access, accessibility, foreground runtime, voice interaction, inference, package installation and Shizuku). Every declaration requires an actual-use and owner-value audit before removal.
+
+### GitHub integration adjudication
+
+The Friday source contains a real, nontrivial GitHub implementation: Android Keystore AES-GCM credential storage; a repository client for read access and isolated candidate branch/PR creation; a bounded public task relay; Settings controls for manual fine-grained PAT entry, verification and revocation; unit tests against MockWebServer; and an Android Keystore round-trip/revocation instrumentation test.
+
+This is **not an OAuth browser sign-in** in the inspected app source. It is an owner-supplied fine-grained PAT flow. The client explicitly cannot merge, publish releases or access signing keys. MockWebServer tests and source presence do not prove a live GitHub connection.
+
+The fresh Friday Live Control status still reports `github_repository_credential_missing`; therefore Builder has no configured repository credential on the handset. The external GitHub connector's successful repository operations and PR #406 merge prove only the engineering-session connector, not the installed app. Friday's in-app GitHub status remains **UNVERIFIED / BLOCKED** until the actual phone saves a credential and completes a harmless read/write/PR/revocation test with retained evidence.
+
+### Repair-batch integration and exact-head correction
+
+- PR #406 is merged into main at `384d05efe29f7d60bd7d97838e6677cd06cc9b41`; it corrects Model Manager wording only. It does not prove model execution.
+- PRs #404, #405, #407, #408, #409 and #410 remain open in the inspected GitHub state. Their recorded base SHA is the pre-#406 main commit `b7d9a258f805a4864abc411377065fea6841a997`, while main advanced to `384d05efe29f7d60bd7d97838e6677cd06cc9b41`. They must be brought current and rerun through exact-head CI before merge. Do not rely on old queued/passed runs from the previous base.
+- PR #408 proposes a `task_detail/{taskId}` route; that route is not yet present in the audited main navigation graph.
+- The audit document is a source-grounded starting inventory. Most runtime statuses remain UNVERIFIED until target-phone evidence exists; do not promote them to working because they compile or appear in a registry.
+
+### Required reconstruction order
+
+1. Complete the full source/production-wiring inventory for all routes, controls, settings, permissions, services, workers, repositories, data stores and external integrations. Capture a rollback baseline and preserve user data.
+2. Remove the developer-only Sandbox route from ordinary product navigation; rebuild Tools as truthful operation-level capability discovery. Do not delete its source or any other code until references/tests/dependencies are checked.
+3. Establish the minimal truthful shell: startup/recovery, Home, Talk, Individual/continuity, owner controls, diagnostics and capability discovery. Preserve offline human-Friday operation independently of cloud.
+4. Repair and prove each high-value path: conversation/voice, continuity/memory, model lifecycle, task/approval execution, GitHub repository access, Builder and device capabilities. Each must have a production path, explicit unavailable state, recovery path, focused tests and exact-head CI.
+5. Reorganize Settings by migrating one verified capability at a time; preserve user preferences and security controls. Only then retire generic/duplicate destinations.
+6. Reconcile all retained/rebuilt work with the canonical Objectives A–G and the nine-phase programme. Preserve task history while fixing stale/duplicate assignments and dependencies.
+7. Build/sign a new candidate only after the integrated source passes required CI; physical-device acceptance is separate and mandatory before telling the owner to update.
+
+### Evidence discipline
+
+Each inventory row records implementation status separately from runtime verification and disposition. Use VERIFIED_WORKING, PARTIAL, BROKEN, UNAVAILABLE_BY_DESIGN or UNVERIFIED; and KEEP, REPAIR, REBUILD, REMOVE_FROM_PRODUCT_SURFACE or DEFER. Record source path, production wiring, first failing boundary, test, device/build identity, evidence digest, data/permission risk and rollback. A screen, class, test fixture, scheduled worker, non-null manager, CI build or connector listing is not proof of a complete user outcome.
+
+The detailed first-pass inventory is `docs/FRIDAY_ANDROID_CAPABILITY_TRUTH_AUDIT.md`. It is subordinate to this canonical plan and must be updated as evidence is collected.
+
+**Owner update gate remains CLOSED.** No APK is ready for installation. Continue with source audit and safe strip-down while the wider end-of-year programme proceeds; do not ask the owner to install an intermediate build.
