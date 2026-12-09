@@ -4124,7 +4124,7 @@ Run #6061 identified two outdated ObjectiveStatus assertions; run #6062 identifi
 - Branch `test/home-screen-build-repair-acceptance` injects the maintenance starter while preserving the production default.
 - New `HomeScreenInteractionInstrumentedTest` covers all four Home navigation callbacks (Objectives, Individuality, Talk, Capabilities), the BUILD / REPAIR click path, and the truthful queued-not-completed status message.
 - These tests prove UI wiring and invocation only. They do not prove that each queued worker completes successfully.
-- Add a route acceptance matrix for all 17 production routes with separate columns for route registration, control wiring, automated interaction evidence and physical-phone proof. Do not mark a screen WORKING solely because it renders.
+- Added [`docs/FRIDAY_ANDROID_SCREEN_ACCEPTANCE_MATRIX.md`](../docs/FRIDAY_ANDROID_SCREEN_ACCEPTANCE_MATRIX.md), enumerating all 17 production routes and separating route registration, direct interaction tests, feature postconditions and physical-phone acceptance. Do not mark a screen WORKING solely because it renders.
 
 ### Fresh physical-phone truth
 - Live Control returned a fresh schema-v5 snapshot from installed Friday 1.0.1216, source revision `b7d9a258f805a4864abc411377065fea6841a997`. This is fresh telemetry from the old installed APK, not acceptance of current main.
