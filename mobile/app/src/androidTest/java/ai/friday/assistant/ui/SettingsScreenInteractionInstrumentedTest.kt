@@ -347,12 +347,13 @@ class SettingsScreenInteractionInstrumentedTest {
         val store = GitHubCredentialStore(context)
         store.clear()
         val fixtureToken = "github_pat_friday_ui_fixture_not_a_real_token_12345"
+        val wakeInvoked = java.util.concurrent.atomic.AtomicBoolean(false)
         try {
             compose.setContent {
                 FridayTheme {
                     SettingsScreen(
                         githubCredentialStoreOverride = store,
-                        onGitHubCredentialSaved = { _, _ -> }
+                        onGitHubCredentialSaved = { _, _ -> wakeInvoked.set(true) }
                     )
                 }
             }
@@ -371,8 +372,9 @@ class SettingsScreenInteractionInstrumentedTest {
                 .performScrollTo()
                 .performClick()
 
-            compose.waitUntil(5_000) { store.read() == fixtureToken }
+            compose.waitUntil(5_000) { store.read() == fixtureToken && wakeInvoked.get() }
             assertTrue("Settings must persist the token through the encrypted store.", store.isConfigured())
+            assertTrue("Saving a credential must invoke the Builder wake hook.", wakeInvoked.get())
             assertTrue("The saved token must be recoverable only through the secure store.", store.read() == fixtureToken)
             assertTrue(
                 "Settings must report local encryption rather than claim GitHub write access.",
