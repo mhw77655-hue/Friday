@@ -18,7 +18,7 @@ import javax.net.ssl.HttpsURLConnection
  * Explicit, pinned model provisioning transport. The caller owns consent,
  * storage preflight, checksum verification and atomic promotion.
  */
-internal interface ModelDownloadNetwork {
+internal fun interface ModelDownloadNetwork {
     fun openConnection(url: URL): java.net.URLConnection
 }
 
