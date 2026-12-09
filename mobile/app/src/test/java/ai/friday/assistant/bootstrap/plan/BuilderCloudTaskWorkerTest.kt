@@ -116,7 +116,8 @@ class BuilderCloudTaskWorkerTest {
                 onOperationObserved = { _ -> },
                 nowMs = { 1_000L }
             ),
-            journal = journal
+            journal = journal,
+            nowMs = { 1_000L }
         )
 
     private fun projection() = BuilderCloudTaskProjection(
@@ -127,7 +128,7 @@ class BuilderCloudTaskWorkerTest {
         sourceRevision = "a".repeat(40),
         acceptanceCriteria = listOf("Candidate is valid JSON."),
         classification = BuilderCloudTaskProjection.Classification.PUBLIC,
-        expiresAtEpochMs = System.currentTimeMillis() + 30 * 60 * 1_000L
+        expiresAtEpochMs = 1_000L + 30 * 60 * 1_000L
     )
 
     private class FakeProvider(
