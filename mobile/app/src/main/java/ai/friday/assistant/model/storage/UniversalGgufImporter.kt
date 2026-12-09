@@ -37,7 +37,8 @@ data class ImportedGguf(
     val quantizationTypes: List<Long>,
     val chatTemplateFormat: String? = null,
     val chatTemplateFnv1a64: String? = null,
-    val chatTemplateBytes: Long? = null
+    val chatTemplateBytes: Long? = null,
+    val q4kEmbeddingUnsupported: Boolean = false
 )
 
 data class UniversalImportState(
@@ -79,7 +80,8 @@ class UniversalGgufImporter(context: Context) {
                             },
                             chatTemplateFormat = item.optString("chatTemplateFormat", "").takeIf { it.isNotBlank() },
                             chatTemplateFnv1a64 = item.optString("chatTemplateFnv1a64", "").takeIf { it.isNotBlank() },
-                            chatTemplateBytes = if (item.has("chatTemplateBytes")) item.optLong("chatTemplateBytes") else null
+                            chatTemplateBytes = if (item.has("chatTemplateBytes")) item.optLong("chatTemplateBytes") else null,
+                            q4kEmbeddingUnsupported = item.optBoolean("q4kEmbeddingUnsupported", false)
                         )
                     )
                 }
@@ -159,7 +161,8 @@ class UniversalGgufImporter(context: Context) {
         record.copy(
             chatTemplateFormat = inspection.chatTemplateFormat,
             chatTemplateFnv1a64 = inspection.chatTemplateFnv1a64,
-            chatTemplateBytes = inspection.chatTemplateBytes
+            chatTemplateBytes = inspection.chatTemplateBytes,
+            q4kEmbeddingUnsupported = inspection.q4kEmbeddingUnsupported
         )
     }
 
@@ -225,7 +228,8 @@ class UniversalGgufImporter(context: Context) {
                 quantizationTypes = inspection.tensorTypes.sorted(),
                 chatTemplateFormat = inspection.chatTemplateFormat,
                 chatTemplateFnv1a64 = inspection.chatTemplateFnv1a64,
-                chatTemplateBytes = inspection.chatTemplateBytes
+                chatTemplateBytes = inspection.chatTemplateBytes,
+                q4kEmbeddingUnsupported = inspection.q4kEmbeddingUnsupported
             )
             synchronized(this@UniversalGgufImporter) {
                 val records = installed().filterNot { it.id == id }
@@ -244,6 +248,7 @@ class UniversalGgufImporter(context: Context) {
                             .put("chatTemplateFormat", model.chatTemplateFormat)
                             .put("chatTemplateFnv1a64", model.chatTemplateFnv1a64)
                             .put("chatTemplateBytes", model.chatTemplateBytes)
+                            .put("q4kEmbeddingUnsupported", model.q4kEmbeddingUnsupported)
                     )
                 }
                 val tempIndex = File(directory, "registry.json.tmp")
