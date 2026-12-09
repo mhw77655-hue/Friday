@@ -14,6 +14,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * LiquidEnvironmentManager — authoritative owner of the currently active environment.
@@ -39,6 +41,7 @@ class LiquidEnvironmentManager(
     private val scope: CoroutineScope
 ) {
     private val repository = EnvironmentRepository(fileStorage)
+    private val activationMutex = Mutex()
 
     // Active environment state
     private val _activeEnvironment = MutableStateFlow<EnvironmentProfile?>(null)
@@ -109,7 +112,7 @@ class LiquidEnvironmentManager(
     }
 
     /** Activate an environment by profile */
-    suspend fun activate(profile: EnvironmentProfile): Result<Unit> {
+    suspend fun activate(profile: EnvironmentProfile): Result<Unit> = activationMutex.withLock {
         // Serialize transitions. A cancelled activation must finish unwinding
         // before the next transition snapshots the active environment.
         activationJob?.cancelAndJoin()
@@ -161,11 +164,11 @@ class LiquidEnvironmentManager(
         activationJob = job
         job.join()
 
-        activationFailure?.let { return Result.failure(it) }
+        activationFailure?.let { return@withLock Result.failure(it) }
         if (job.isCancelled) {
-            return Result.failure(CancellationException("Environment activation was cancelled."))
+            return@withLock Result.failure(CancellationException("Environment activation was cancelled."))
         }
-        return Result.success(Unit)
+        Result.success(Unit)
     }
 
     /** Delete a custom profile (built-ins are immutable) */
@@ -197,7 +200,7 @@ class LiquidEnvironmentManager(
     }
 
     /** Deactivate current environment */
-    suspend fun deactivate() {
+    suspend fun deactivate() = activationMutex.withLock {
         try {
             _activeEnvironment.value?.let { deactivateInternal(it) }
         } finally {
