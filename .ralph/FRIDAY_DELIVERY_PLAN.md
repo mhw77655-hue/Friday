@@ -3685,6 +3685,37 @@ For each major update, append a dated entry to the continuation log with:
 
 Keep planned, implemented, merged, CI-validated, emulator-tested, physical-device-tested and owner-accepted as distinct states. A PR, class, schema, connected bridge, service-ready flag, successful build or passing emulator is never by itself proof of an end-to-end capability.
 
+### 48.5.1 — 2026-12-09 handset/source reconciliation and current blockers
+
+**Baseline and provenance**
+- Physical handset is connected and returning fresh evidence. Installed Friday is `1.0.1188`, Android API 34, source revision `2c1605c2d5dbcab78178b5a7de6d0da7d18b8ff`.
+- Canonical main at inspection: `e20a6c7b409d307f17767f4dafdb32879572c0b5`. Main build workflow run `48198482332` / run number `5959` is in progress; no completed exact-head release candidate is claimed.
+- Live inspection: available RAM 1,629,364,224 bytes; available storage 14,532,046,848 bytes; Shizuku and voice runtime ready; inference service `aarch64.asm.nano` service-ready; active models and generations both zero.
+
+**Confirmed diagnostic findings**
+1. The old installed inspection provider counts only pinned catalog GGUF files. It does not count registered imported GGUF files. The live model-status command independently reports one registered, readable, size-matching imported Qwen 3.5 model (1,270,808,032 bytes), while the old snapshot reports zero installed GGUFs. This is a confirmed stale inventory projection, not evidence that the model file is absent. Current main's `FridayInspectionSnapshotProvider` now counts both verified catalog files and verified imported-vault files and exposes their separate counts.
+2. The old installed CPU diagnostics do not expose CPU measurement provenance or scope. The live model-status result says 100%, but this alone cannot distinguish a valid whole-device aggregate `/proc/stat` measurement from the conservative 100% fallback used when sampling is unreadable, malformed or has an invalid delta. Classification remains **UNKNOWN** for this handset sample. Mainline PR #390 adds explicit whole-device scope, measured/fallback status and raw-versus-effective memory semantics; do not infer Friday's own CPU usage from the old value.
+3. The old installed resource response reports effective NAE admission headroom without separately reporting raw Android `ActivityManager` available RAM. The snapshot's raw RAM value and the old admission-headroom value are different measurements and must not be compared as if they were the same field. Mainline PR #390 separates them; actual NAE headroom and the imported model's admission result still require a fresh post-update device check.
+4. Attempting the typed imported-model load through the current remote command surface failed before model loading with `command_capability_manifest_stale`. The installed source revision accepts only the older v2/legacy manifest hashes; current main adds the scoped v3 manifest contract for `models.load_model` with `provider_type=LOCAL_GGUF`. This is a confirmed app/server command-contract version mismatch. No model load was attempted by the device, and no inference success is claimed.
+
+**Actual offline-inference architecture and remaining gap**
+- Current main's production composition uses `ProcessIsolatedModelBackend`, Messenger IPC to `InferenceService`, and `NanoAwareAarch64AsmBackend` around the packaged AArch64 `llm.asm` worker. The native service being ready does not mean a model is loaded.
+- The handset reports the heuristic provider active, no loaded neural model, and one imported GGUF file. The imported model has not been proven activated or used for a real conversation. After the updated command contract reaches the phone, resolve the registered model through the private-vault ID, capture NAE preflight/admission, load only if admitted, run the fixed self-test, then verify first-token and multi-turn conversation with networking disabled. Preserve the heuristic fallback honestly if admission rejects the model.
+- PR #297 remains open and is not to be merged wholesale. Its old description's claim that the current production composition uses `UnavailableModelBackend` is stale relative to canonical main. The remaining acceptance gap is actual model acquisition/selection/activation and physical-device inference, not absence of the isolated backend classes.
+
+**Builder and end-of-year state**
+- Live Builder status: GitHub repository credential absent; ChatGPT background-use consent disabled; no authorized execution model; worker scheduled but inactive; no active task.
+- Objective ledger: seven objectives; A–E unassessed, F–G require reassessment; all nine phases require reassessment; 44 tasks exist and many are marked stale after plan changes, with no assigned executor. This is an authorization/plan-reconciliation blocker, not proof that GitHub Actions itself is unavailable.
+- PRs #390, #392, #395, #397 and #398 are merged. PR #398's §48 controls remain authoritative. GitHub Actions is currently executing main run #5959; wait for exact-head completion and inspect every required lane before promoting any candidate.
+- Next product-critical action is to produce and validate the updated APK, install it in place only at the agreed gate, reconcile imported-model inventory, exercise the v3 model-load command, and test the actual human conversation path offline. In parallel, reassess all seven objectives/nine phases and unblock the phone-owned Builder without bypassing consent or introducing paid execution dependencies.
+
+**Failure-learning corpus additions**
+- `INSPECTION_INVENTORY_STALE`: old snapshot omitted imported private-vault GGUFs; confirmed by comparing the same handset's snapshot and typed model inventory against the installed and main source implementations.
+- `CPU_PROVENANCE_UNAVAILABLE`: old app returned 100% without measurement status/scope; true cause for that sample remains UNKNOWN. Regression: reject any interpretation that treats an unlabelled 100% as Friday-process CPU or as confirmed measured whole-device CPU.
+- `RESOURCE_FIELD_SEMANTICS_AMBIGUOUS`: old app omitted raw Android available RAM beside effective NAE headroom; regression: assert both fields and their semantics, with null for unavailable raw readings.
+- `LIVE_COMMAND_MANIFEST_VERSION_MISMATCH`: old app rejected the v3 local-GGUF command contract before execution; regression: exact-build phone test of v3 manifest acceptance and a negative test for stale manifests.
+- Baseline diagnostic accuracy metrics are not yet available; do not claim a percentage improvement. This entry records confirmed causes and explicitly retains UNKNOWN where the handset evidence cannot discriminate.
+
 ## 48.6 Immediate continuation instruction
 
 On the next "Continue the end-of-year plan":
