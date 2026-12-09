@@ -13,7 +13,7 @@ import ai.friday.assistant.aiworkforce.table.ChatGPTPlanAuth
 import ai.friday.assistant.aiworkforce.table.ChatGPTPlanSeat
 import ai.friday.assistant.aiworkforce.table.ChatGPTPlanBackgroundConsentStore
 import ai.friday.assistant.github.reporting.GitHubDevelopmentRepositoryClient
-import ai.friday.assistant.cloud.CloudModelRouter
+import ai.friday.assistant.cloud.CloudResourceRouter
 import ai.friday.assistant.aiworkforce.table.OvhAnonymousSeat
 import ai.friday.assistant.aiworkforce.table.SeatWalletStore
 import ai.friday.assistant.FridayEngine
@@ -74,7 +74,7 @@ internal class ObjectiveBuilderCandidateExecutor(
     private val androidContext: Context,
     private val modelManager: ModelManager?,
     private val repository: GitHubDevelopmentRepositoryClient,
-    private val builderCloudRouter: CloudModelRouter? = FridayEngine.builderCloudModelRouter
+    private val builderCloudRouter: CloudResourceRouter? = FridayEngine.builderCloudModelRouter
 ) {
     data class PublishedCandidate(
         val number: Int,
