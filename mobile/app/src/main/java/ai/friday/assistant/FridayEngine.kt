@@ -194,6 +194,9 @@ object FridayEngine {
         private set
     @Volatile var cloudModelRouter: ai.friday.assistant.cloud.CloudModelRouter? = null
         private set
+    /** Builder-only provider pool; excludes paid API-key resources by construction. */
+    @Volatile var builderCloudModelRouter: ai.friday.assistant.cloud.CloudModelRouter? = null
+        private set
 
     /** Durable, local learning about model capabilities and model-free execution strategies. */
     @Volatile var modelOperationalMemory: ai.friday.assistant.cloud.ModelOperationalMemory? = null
@@ -677,6 +680,7 @@ object FridayEngine {
             FridayEngine.capabilityMemoryIndex = capabilityMemoryIndex
             FridayEngine.fuzzyCommandResolver = fuzzyCommandResolver
             FridayEngine.cloudModelRouter = cloudModelRouter
+            FridayEngine.builderCloudModelRouter = assembly.builderCloudModelRouter
             FridayEngine.universalResearchEngine = universalResearchEngine
             FridayEngine.ownerBiometricBinder = ownerBiometricBinder
             FridayEngine.androidRiskGate = androidRiskGate
