@@ -471,13 +471,15 @@ internal object FridayEngineeringCommandBridge {
         val githubConfigured = GitHubCredentialStore(context).isConfigured()
         val residentAvailable = FridayEngine.modelManager
             ?.isTierAvailable(ModelTier.RESIDENT) == true
+        val builderCloudResources = FridayEngine.builderCloudModelRouter?.poolMembers().orEmpty()
         val readiness = summarizeBuilderReadiness(
             chatGptConsentEnabled = consentEnabled,
             chatGptConnected = chatGptConnected,
             githubCredentialConfigured = githubConfigured,
             residentModelAvailable = residentAvailable,
             initialWorkStates = initialStates.orEmpty(),
-            periodicWorkStates = periodicStates.orEmpty()
+            periodicWorkStates = periodicStates.orEmpty(),
+            builderCloudResources = builderCloudResources
         )
         readiness.put("work_status_available", initialStates != null && periodicStates != null)
         readiness.put("objective_ledger", objectivesStatus(context, JSONObject()))
@@ -502,14 +504,16 @@ internal object FridayEngineeringCommandBridge {
         githubCredentialConfigured: Boolean,
         residentModelAvailable: Boolean,
         initialWorkStates: List<String>,
-        periodicWorkStates: List<String>
+        periodicWorkStates: List<String>,
+        builderCloudResources: List<String> = emptyList()
     ): JSONObject {
-        val cloudExecutionReady = chatGptConsentEnabled && chatGptConnected
+        // ChatGPT is an optional resource, not the Builder's identity or sole
+        // cloud dependency. The injected Builder pool is compile-time restricted
+        // to no-additional-payment providers.
+        val cloudExecutionReady = builderCloudResources.isNotEmpty()
         val executionReady = residentModelAvailable || cloudExecutionReady
         val blockers = JSONArray()
-        if (!executionReady) blockers.put("no_authorized_execution_model")
-        if (!residentModelAvailable && !chatGptConsentEnabled) blockers.put("chatgpt_background_consent_disabled")
-        if (!residentModelAvailable && chatGptConsentEnabled && !chatGptConnected) blockers.put("chatgpt_plan_not_connected")
+        if (!executionReady) blockers.put("no_no_additional_payment_builder_resource_available")
         if (!githubCredentialConfigured) blockers.put("github_repository_credential_missing")
         val allStates = initialWorkStates + periodicWorkStates
         val workerActive = allStates.any { it == "RUNNING" }
@@ -517,9 +521,15 @@ internal object FridayEngineeringCommandBridge {
         return JSONObject()
             .put("chatgpt_background_consent_enabled", chatGptConsentEnabled)
             .put("chatgpt_plan_connected", chatGptConnected)
+            .put("chatgpt_plan_semantics", "optional_provider_not_a_builder_readiness_requirement")
             .put("github_repository_credential_configured", githubCredentialConfigured)
             .put("resident_model_available", residentModelAvailable)
+            .put("builder_cloud_resources", JSONArray(builderCloudResources))
+            .put("builder_cloud_resource_count", builderCloudResources.size)
+            .put("builder_cloud_resource_cost_policy", "NO_ADDITIONAL_PAYMENT")
+            .put("builder_cloud_resource_semantics", "registered_eligible_resources_not_proof_of_endpoint_reachability_or_task_completion")
             .put("cloud_execution_authorized", cloudExecutionReady)
+            .put("cloud_execution_authorized_semantics", "nonempty_no_additional_payment_pool_not_proof_of_successful_generation")
             .put("local_execution_authorized", residentModelAvailable)
             .put("execution_ready", executionReady)
             .put("execution_ready_semantics", "preconditions_only_not_proof_of_worker_execution")
