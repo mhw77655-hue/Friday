@@ -3981,7 +3981,7 @@ The GitHub integration is real source code, not an OAuth integration: it uses a 
 ### Signed APK candidate and release gate
 
 - Signed candidate workflow #1227 built version `1.0.1227` / version code 2227 from the exact accepted Android mainline commit `04dade6f`. Artifact `friday-signed-release` SHA-256: `9fcb7b31ad62cf170d0c53fbec4cad48c0c96b8b5cc22e883f2da079762c7254`; APK signature verification and pinned production certificate checks passed in the workflow. The candidate was not published. It is superseded by this plan update and must not be handed out as the final install candidate.
-- The release guard intentionally withheld publication because the one-time auto-publish path is restricted to the approved Live Control recovery source set. Do not bypass or weaken it. Build a fresh candidate from the new exact mainline head; use it for private physical-device acceptance first. Public publication remains a separate owner-authorized step after phone acceptance.
+- Workflow #1227 ran with `PUBLISH_RELEASE=false` and `FORCE_RELEASE=false`. It successfully built a signed candidate but did not publish a GitHub release; no publication-policy failure was reported. Public publication remains intentionally deferred until private physical-device acceptance and a separate explicit publish-enabled workflow invocation. Build a fresh candidate from the new exact mainline head for that acceptance.
 
 ### Immediate next gates
 
@@ -3992,3 +3992,22 @@ The GitHub integration is real source code, not an OAuth integration: it uses a 
 5. Reconcile the stale objective ledger against the current plan before any task is dispatched.
 
 No public release is declared, no Builder candidate execution has occurred, and no local neural inference has been accepted. Continue Objectives A–G alongside the whole-app reconstruction.
+
+
+## 48.13 2026-12-09 — Revision-aware plan import and stale-task reconciliation
+
+A second plan-continuity defect was found in `ObjectivePlanSyncWorker`: it used a fixed unique-work name with `ExistingWorkPolicy.KEEP`, and a valid local plan was preserved without checking which APK source revision had installed it. Since the one-time worker could already be SUCCEEDED, a new app revision could retain an older plan indefinitely; the six-hour execution worker could also remain in its old successful initial-work state.
+
+The repair is committed on main as `a9d60326989133d86e7d015db987655f4a2ec73d`:
+
+- A pure `ObjectivePlanSyncPolicy` now derives the one-time WorkManager identity from the first 12 characters of the app source revision. Repeated launches on the same build remain idempotent; a new build gets a new one-time sync identity.
+- Before any network request, the worker compares the local plan metadata's `source_revision_at_install` with the current APK source revision and checks the local content hash. Missing/corrupt metadata or a changed app revision seeds the plan from the new APK asset.
+- The worker then attempts the public canonical GitHub refresh. A newer remote canonical plan may supersede the APK seed; offline devices still receive the new APK-bundled plan.
+- After a plan change, it wakes `ObjectiveExecutionWorker` through its existing append-or-replace resource-change path so the execution ledger reconciles against the new canonical plan. The separate execution ledger/history is not overwritten; changed tasks are marked stale by content hash and must be reassessed.
+- Test-first commit `764aa6bceff5a4b1b548704e9c5a932c33e5ccf5` produced the expected red run #6050: all six JVM shards reported unresolved `ObjectivePlanSyncPolicy` references. The implementation is now on main; exact-head run #6051 is in progress. Do not mark this accepted until all six shards, debug APK, source audit and disposable-device instrumentation pass.
+
+### Release wording correction
+
+The signed candidate workflow #1227 was run with `PUBLISH_RELEASE=false` and `FORCE_RELEASE=false`. It built a signed 1.0.1227 candidate but did not publish a GitHub release. The workflow did not report a publication-policy failure. Candidate 1.0.1227 is superseded by subsequent canonical-plan and synchronization changes and must not be used as the final install candidate.
+
+The next candidate must be built from a mainline commit containing this revision-aware plan-sync repair and the corrected plan mirror. Private physical-device acceptance comes before any separate explicit public-publish invocation.

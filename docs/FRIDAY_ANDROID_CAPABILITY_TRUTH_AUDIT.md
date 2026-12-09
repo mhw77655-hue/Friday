@@ -157,3 +157,14 @@ The live device still has no loaded neural model: its active provider is HEURIST
 Builder remains blocked by missing Friday-owned GitHub repository credential. The phone reports one registered no-additional-payment cloud resource, but cloud execution authorization is false until repository visibility can be verified. Local source synthesis is explicitly disabled and the source-synthesis environment is CLOUD_ONLY. The objective ledger is stale against the canonical plan (stored digest `a91fca26...`, source revision `b7d9a258`); do not dispatch stale tasks.
 
 Signed candidate #1227 (1.0.1227, code 2227) was built from the accepted Android mainline and its APK SHA-256/signature/certificate were verified, but it was not published and is superseded by the plan mirror update. Do not install that superseded candidate. The next signed candidate must be built from the new exact mainline head. Public publication remains closed until private physical-device acceptance and the separate owner-authorized release step.
+
+
+## 11. Revision-aware canonical plan import — 2026-12-09
+
+The previous one-time plan sync used a fixed WorkManager unique name with `ExistingWorkPolicy.KEEP`. A previously SUCCEEDED worker could therefore suppress a fresh run after app update. It also preserved any valid local plan without comparing the source revision that installed it with the current APK. This explains how an old but internally valid plan and stale task packets could survive app updates.
+
+Mainline commit `a9d60326989133d86e7d015db987655f4a2ec73d` adds a pure tested policy for source-revision-scoped one-time work identities and bundled-plan reseeding. The worker checks local plan integrity and `source_revision_at_install`; a new app revision or invalid metadata imports the new APK plan, then refreshes from the public canonical GitHub source when validated internet is available. After a content/source revision change it wakes the existing append-or-replace objective execution worker to reconcile tasks. Historical execution ledger data remains separate and is not overwritten; changed tasks become stale and require reassessment.
+
+The red-first test-only commit `764aa6bceff5a4b1b548704e9c5a932c33e5ccf5` failed on the expected unresolved policy reference. Exact implementation-head run #6051 is pending; this change is not accepted until its complete Android suite passes.
+
+Release correction: workflow #1227 had explicit `PUBLISH_RELEASE=false` and `FORCE_RELEASE=false`, built signed candidate 1.0.1227, and did not publish. It did not report a publication-policy failure. That candidate is superseded and must not be installed. A fresh candidate will be built after the current revision-aware plan-sync code and synchronized plan mirror pass acceptance.
