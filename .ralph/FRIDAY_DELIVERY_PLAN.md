@@ -4239,3 +4239,38 @@ No phone update is authorized.
 4. Restore physical phone connectivity, verify production signing and test the exact candidate before installation.
 
 No phone update is authorized.
+
+
+## 48.22 Current mainline green; production-signed candidate verified and preserved — 2026-12-09
+
+### Exact current-main verification
+- Current main commit: `3f9a242ab27e20fccc0ad714d99d654a9d3c1547`.
+- Mainline CI run #6100 passed: Android disposable-phone instrumentation, all six JVM shards, aggregate JVM evidence, whole-repository source inventory/Kotlin vision audit, debug APK build and verified debug artifact promotion all succeeded.
+- Formal contracts run #182 passed. It ran on `39e8371400813a8f229e8ab54bf9e32e60b20f66`; a Git tree comparison confirms every file under `formal/` and the canonical `.ralph/FRIDAY_DELIVERY_PLAN.md` has the same blob SHA on current main as on the formal-tested commit. Thus no formal source or canonical-plan input changed after that successful formal build. Current main's bundled plan copy is also byte-identical to canonical (blob `54a6f1e111a442bbc89202334e475a228e26cf97`).
+
+### Production-signed candidate — built and verified, not published
+- Signed-release workflow run #1256 succeeded for exact current main `3f9a242ab27e20fccc0ad714d99d654a9d3c1547`.
+- It built Friday `1.0.1256` (version code 2256), application ID `ai.friday.assistant`, using the permanent release keystore. The workflow's `apksigner verify --verbose --print-certs` passed with APK Signature Scheme v2 true, one signer, RSA 4096, and the pinned certificate SHA-256 `FD84811F911585D8152DC2BFFF700D8FCE36D5A07DF392BE89F91D5646A6D1B8`.
+- APK SHA-256: `24884ee9128799b42d490cdbeb472165362c1ae70bf09ed1cb9226b4ba56e37c`. The preserved artifact's APK hash independently matches its metadata/checksum.
+- Workflow artifact: `friday-signed-release-1256`, artifact ID `16326207481` (run #1256). The candidate passed source-freshness recheck: it still matched current Android product/build inputs at publication gate.
+- The workflow deliberately withheld publication because `PUBLISH_RELEASE=false`; its summary states that release publication is owner-dispatched by default. This is not a signing/build failure. Latest public release remains `1.0.1178`. Do not call 1.0.1256 published or installed.
+
+### Builder source-synthesis clarification
+- The current code does contain a local source-synthesis implementation; saying the capability is simply "disabled" is inaccurate. `ObjectiveBuilderCandidateExecutor` prefers a loaded `ON_DEMAND_REASONING` or `RESIDENT` tier when the model manager supports per-request generation options. That route can operate without sending private repository source to a cloud.
+- If no local tier is loaded, the cloud route is eligible only when a no-additional-payment cloud resource exists AND GitHub verifies the repository is public. Otherwise the route correctly fails closed as `BLOCKED`. Existing unit tests cover local preference, public-repository gating, and blocked behavior.
+- The operational blocker is therefore the absence of an admitted/loaded local model on the phone and the unverified owner GitHub credential needed for the public-repository cloud path—not a missing synthesis branch in source code.
+
+### Physical acceptance and release boundary
+- Live phone status remains `connected=false, enrolled=true, revoked=false`. The prior 1.0.1216 / `b7d9a258` snapshot is not acceptance of current main or 1.0.1256.
+- No real owner token has been verified on the handset; no end-to-end candidate branch/PR/CI task has been completed by the phone.
+- Qwen3 0.6B remains uninstalled/unadmitted in the last phone evidence. Import, digest verification, resource admission, runtime load and actual token generation are still outstanding.
+- The signed candidate is preserved but not published or installed. Physical device acceptance is still required before recommending an update.
+
+### Next execution
+1. Restore the enrolled phone connection and take a fresh privacy-minimised snapshot.
+2. Save the owner's fine-grained GitHub credential inside Friday Settings; verify actual read access, then complete a bounded reversible candidate branch/PR/CI-inspection task.
+3. Import pinned Qwen3 0.6B, verify digest, admit against live memory, load, generate a real response, and test unload/restart.
+4. Continue remaining 17-route feature acceptance beyond route reachability.
+5. After physical acceptance and owner authorization, dispatch publication of the already verified 1.0.1256 candidate or build a newer candidate if product code changes. Do not install before this gate.
+
+No phone update is authorized.
