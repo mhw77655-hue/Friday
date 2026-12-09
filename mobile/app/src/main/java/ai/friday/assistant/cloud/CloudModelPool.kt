@@ -25,6 +25,13 @@ interface CloudProvider {
         generate(prompt)
 }
 
+/**
+ * Compile-time safety marker for Builder resources. The Builder's pool accepts
+ * only providers that cannot incur a separate API bill; subscription quota or
+ * free-tier throttling is handled as a resumable resource condition.
+ */
+interface NoAdditionalPaymentCloudProvider : CloudProvider
+
 data class CloudTokenUsage(
     val inputTokens: Int = 0,
     val outputTokens: Int = 0,
