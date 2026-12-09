@@ -1,10 +1,10 @@
 package ai.friday.assistant.voice
 
 /**
- * R2 — the voice model manifest: the surviving-artifact recipe for every model
- * the habitat can lazily acquire. Records what to download, where from, what
- * it costs (disk/RAM), and which provider speaks through it. Models are NOT
- * eagerly loaded — [VoiceModelManager] acquires on first use and can unload.
+ * R2 — metadata for voice models that may be provisioned locally.
+ * Source URLs are provenance references only: the runtime never downloads
+ * voice weights. Models load only when their files are already present and
+ * are admitted through [VoiceModelManager] before inference.
  *
  * Sources: sherpa-onnx public GitHub releases `tts-models` and `asr-models`.
  * TTS packs use provider-specific model/tokens/voice files; Moonshine ASR packs
@@ -112,8 +112,8 @@ object VoiceModelManifest {
 
     /**
      * Pocket TTS int8 — offline English zero-shot voice cloning from a WAV
-     * reference. No transcript is required. The ~99MB pack is downloaded only
-     * when a reference voice is actually used; it is never bundled or preloaded.
+     * reference. No transcript is required. The optional pack must be
+     * provisioned locally; it is never downloaded by the runtime.
      */
     val pocketTtsEnInt8 = VoiceModelEntry(
         id = "pocket-tts-int8-en-2026-01-26",

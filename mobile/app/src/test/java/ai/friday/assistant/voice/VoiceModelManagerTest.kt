@@ -7,11 +7,36 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.io.path.createTempDirectory
 
 class VoiceModelManagerTest {
+    @Test fun missingModelFailsWithoutStartingAnyNetworkDownload() = runBlocking {
+        val root = createTempDirectory(prefix = "friday-voice-model-missing-").toFile()
+        val context = object : ContextWrapper(null) {
+            override fun getFilesDir(): File = root
+        }
+        val entry = VoiceModelManifest.piperEnglishAmyLow
+        val manager = VoiceModelManager(
+            context = context,
+            governor = null,
+            scope = CoroutineScope(Dispatchers.Unconfined)
+        )
+
+        try {
+            val result = manager.acquire(entry)
+            assertTrue(result.isFailure)
+            val status = manager.statusFlow(entry.id).value
+            assertEquals(VoiceModelManager.ModelState.NOT_PRESENT, status.state)
+            assertTrue(!status.present)
+            assertTrue(status.error?.contains("never downloads") == true)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
     @Test fun activeModelReusesItsAdmissionLeaseAndReferenceCountsCorrectly() = runBlocking {
         val root = createTempDirectory(prefix = "friday-voice-model-").toFile()
         val context = object : ContextWrapper(null) {

@@ -44,8 +44,9 @@ import java.io.File
 /**
  * Voice Studio: manage Friday's persistent voice preference and a local
  * reference recording. The current production synthesis path remains the
- * isolated native speech habitat. Piper is the speed-first English default; LuxTTS is surfaced as an experimental
- * voice-cloning candidate, not falsely advertised as an Android provider:
+ * isolated native speech habitat. Piper is the configured speed-first English
+ * model when its files are already installed; missing packs fall back to an
+ * installed offline Android voice. LuxTTS remains experimental:
  * its public ONNX implementation still depends on Python audio/tokenization
  * preprocessing that has not been ported to this app.
  */
@@ -61,7 +62,12 @@ fun VoiceStudioScreen() {
     val initialProfile = remember { profileStore.get(DefaultFridayVoiceProfile.id) ?: DefaultFridayVoiceProfile }
     var referencePath by remember { mutableStateOf((initialProfile.referenceAudioPath ?: prefs.getString("reference_path", null))?.takeIf { File(it).isFile }) }
     val referenceAvailable = referencePath?.let { File(it).isFile } == true
-    var status by remember { mutableStateOf(if (referenceAvailable) "Reference sample available; Pocket TTS loads on first use" else "Piper active; no reference sample selected") }
+    var status by remember {
+        mutableStateOf(
+            if (referenceAvailable) "Reference sample saved locally; Pocket TTS is used only when its model pack is installed"
+            else "Piper is configured; offline Android TTS is used when its local model pack is absent"
+        )
+    }
     var speechRate by remember { mutableFloatStateOf(profileStore.get(DefaultFridayVoiceProfile.id)?.speechRate ?: 1f) }
     var busy by remember { mutableStateOf(false) }
 
@@ -95,7 +101,7 @@ fun VoiceStudioScreen() {
                         preferredProvider = "pocket",
                         preferredVoice = "reference"
                     ))
-                    status = "Reference WAV saved. Pocket TTS will clone it on the next synthesis."
+                    status = "Reference WAV saved locally. Pocket TTS uses it only if its model pack is already installed; otherwise Friday uses offline Android TTS."
                 } else {
                     status = "Reference WAV rejected: " + (importResult.exceptionOrNull()?.message ?: "unknown error")
                 }
@@ -126,9 +132,14 @@ fun VoiceStudioScreen() {
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Friday's active voice", style = MaterialTheme.typography.titleMedium)
-                Text(if (referenceAvailable) "Provider: Pocket TTS · your reference voice" else "Provider: Piper VITS / English US (Amy · Low)")
+                Text(if (referenceAvailable) "Configured provider: Pocket TTS · your reference voice" else "Configured provider: Piper VITS / English US (Amy · Low)")
                 Text("Voice process: ${host?.state?.value?.state ?: "not ready"}")
-                Text(if (referenceAvailable) "Friday uses your locally saved voice sample. The Pocket TTS pack is downloaded on first synthesis." else "Piper is active. No reference sample is selected, so voice cloning is not active.")
+                Text(
+                    if (referenceAvailable)
+                        "Your reference sample stays local. Pocket TTS uses it only when its model files are already installed; otherwise Friday uses an installed offline Android voice."
+                    else
+                        "Piper is used only when its model files are already installed. Otherwise Friday uses an installed offline Android voice. Friday never downloads voice packs during conversations."
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -185,7 +196,7 @@ fun VoiceStudioScreen() {
         Card {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Friday's reference voice", style = MaterialTheme.typography.titleMedium)
-                Text("Upload a clean 1–12 second PCM WAV recording. Pocket TTS clones the voice fully offline and does not need a transcript. The sample stays in this app. Its optional English model pack is about 99 MB and downloads only when first used.")
+                Text("Upload a clean 1–12 second PCM WAV recording. The sample stays in this app. Pocket TTS can clone it fully offline only when its model pack is already installed; Friday never downloads voice packs automatically.")
                 OutlinedButton(enabled = !busy, onClick = { pickAudio.launch(arrayOf("audio/wav", "audio/x-wav")) }) {
                     Text(if (referencePath == null) "Import reference WAV" else "Replace reference WAV")
                 }
@@ -198,7 +209,7 @@ fun VoiceStudioScreen() {
                         preferredProvider = "pocket",
                         preferredVoice = "reference"
                     ))
-                    status = "Friday's reference voice saved. Pocket TTS will clone it on the next synthesis."
+                    status = "Reference voice saved locally. Pocket TTS uses it only when its model pack is already installed; otherwise offline Android TTS remains available."
                 }) { Text("Save reference voice") }
             }
         }
@@ -207,7 +218,7 @@ fun VoiceStudioScreen() {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Pocket TTS · reference-conditioned synthesis", style = MaterialTheme.typography.titleMedium)
                 Text("Integrated through sherpa-onnx in Friday's isolated voice process. No transcript, cloud account or separate TTS app is required.")
-                Text("The model is optional and lazy-loaded. Without a reference sample, Friday continues using compact Piper. With a saved sample, Pocket TTS is selected for English speech.")
+                Text("The model is optional and loaded only from files already present on this device. Without a reference sample, Friday uses the configured Piper model when installed. With a saved sample, Pocket TTS is selected only when its local pack is installed. No network download is triggered.")
                 Text("Use a clean recording with one speaker and little background noise. This first integration accepts PCM16 WAV only; compressed-audio conversion is not included yet.")
             }
         }

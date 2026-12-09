@@ -13,6 +13,24 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
 
+internal fun dispatchOnDeviceFallback(
+    isAvailable: Boolean,
+    fallback: () -> Unit,
+    onUnavailable: () -> Unit
+) {
+    if (!isAvailable) {
+        onUnavailable()
+        return
+    }
+    try {
+        fallback()
+    } catch (_: Exception) {
+        onUnavailable()
+    } catch (_: LinkageError) {
+        onUnavailable()
+    }
+}
+
 class HybridVoiceSpeechRecognizerPort(
     private val context: Context,
     private val scope: CoroutineScope,
@@ -58,17 +76,29 @@ class HybridVoiceSpeechRecognizerPort(
                 }
                 if (transcript != null) {
                     onResult(transcript)
-                } else if (platformFallback.isRecognitionAvailable()) {
-                    // If local model admission/download/decode fails, retry with
-                    // Android's explicitly on-device recognizer. Never use network STT.
-                    platformFallback.recognize(locale, onPartial, onResult)
                 } else {
-                    onResult(null)
+                    // If local model admission/decode fails, retry with Android's
+                    // explicitly on-device recognizer. Never use network STT.
+                    dispatchOnDeviceFallback(
+                        isAvailable = platformFallback.isRecognitionAvailable(),
+                        fallback = { platformFallback.recognize(locale, onPartial, onResult) },
+                        onUnavailable = { onResult(null) }
+                    )
                 }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
-            } catch (_: Throwable) {
-                onResult(null)
+            } catch (_: Exception) {
+                dispatchOnDeviceFallback(
+                    isAvailable = platformFallback.isRecognitionAvailable(),
+                    fallback = { platformFallback.recognize(locale, onPartial, onResult) },
+                    onUnavailable = { onResult(null) }
+                )
+            } catch (_: LinkageError) {
+                dispatchOnDeviceFallback(
+                    isAvailable = platformFallback.isRecognitionAvailable(),
+                    fallback = { platformFallback.recognize(locale, onPartial, onResult) },
+                    onUnavailable = { onResult(null) }
+                )
             } finally {
                 wav?.delete()
                 if (requestGeneration.get() == generation) activeJob = null
