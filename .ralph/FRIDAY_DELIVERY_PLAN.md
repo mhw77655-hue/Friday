@@ -4274,3 +4274,38 @@ No phone update is authorized.
 5. After physical acceptance and owner authorization, dispatch publication of the already verified 1.0.1256 candidate or build a newer candidate if product code changes. Do not install before this gate.
 
 No phone update is authorized.
+
+## 48.23 Sessions and Settings test acceptance; current release gate — 2026-12-09
+
+### Sessions acceptance — merged
+- PR #416 merged as `7922507ba88866c4440075ded256a3b944b6035e`. Exact-head workflow #48396227124 passed Android instrumentation, all six JVM shards, aggregate evidence, whole-repository source audit, debug APK build and artifact promotion.
+- Proven behavior is limited to selecting a session and opening its detail route; deleting a session through the UI removes it from durable storage; the unrelated active session remains active; a new SessionManager reloads the remaining session and active ID.
+- Not proven: creation/reopening, active-session process-death continuity, archive semantics, and empty/error states. Keep these outstanding in the acceptance matrix.
+
+### Keep Friday alive Settings — diagnostic test merged; production fix not established
+- Original mainline emulator evidence timed out after the second switch tap while waiting for `keep_alive_enabled=false`.
+- PR #417 changed only the Settings instrumentation assertion order: first wait for the switch to visibly recompose OFF, then check persisted preference. It changed no production Kotlin or runtime behavior.
+- Exact-head workflow #48398705683 passed all jobs. I downloaded and inspected its virtual-phone evidence: `keepFridayAliveTogglePersistsTheOwnerSetting` reported instrumentation status code 0 (passed); the emulator suite reported 110 tests, 2 skipped, 0 failed. This proves the reordered test passes in the disposable emulator, not that a deterministic underlying product defect was fixed.
+- PR #417 was merged as `2f22155563c48f90cc409aa1d28ed03cc4860a85`. Retain a follow-up task to investigate the intermittent OFF-persistence behavior if it recurs; do not mark the runtime setting fully accepted from this diagnostic test alone.
+
+### Current mainline and signed-candidate comparison
+- Main now includes PR #416 and PR #417. Push workflow #48401194833 on merge commit `2f22155563c48f90cc409aa1d28ed03cc4860a85` is pending at this update; it must finish green before the cumulative branch is considered verified.
+- A commit comparison from the 1.0.1256 candidate source `3f9a242ab27e20fccc0ad714d99d654a9d3c1547` to current main `2f22155563c48f90cc409aa1d28ed03cc4860a85` shows no production source changes. The differences are delivery-plan documentation/assets, acceptance matrix documentation, and Android instrumentation tests.
+- Nevertheless, 1.0.1256 contains the older bundled delivery-plan asset and predates the Sessions/Settings acceptance-test merges. Do not describe it as the newly rebuilt current-main update. Rebuild and sign a fresh candidate from the final accepted main SHA so its embedded plan and provenance match the source being delivered.
+
+### Physical-device and publication gates
+- The newer Live Control v2 channel is now connected and returned a fresh privacy-minimised snapshot. The enrolled handset is running Friday 1.0.1216 (version code 2216), source revision `b7d9a258f805a4864abc411377065fea6841a997`, Android API 34. The legacy bridge health endpoint still reports its tunnel client unseen; this does not override the successful Live Control v2 connection.
+- The live snapshot reports network, battery, Shizuku, microphone permission, speech recognition and voice runtime ready. The inference service is ready but has no active model or generation. `models.status` confirms only the HEURISTIC fallback is active; no resident/reasoning/voice/vision tier is loaded.
+- One imported Qwen3.5 2B GGUF is present and size-verified, but NAE preflight blocks loading: estimated resident footprint 1,447 MB; 4,096-token request requires 2,438 MB including Android reserve, while host memory at the check was 2,139 MB and thermal level was 2. This is a correct safety block; do not force-load. Qwen3 0.6B catalogue model is not installed.
+- Live Builder status is `BLOCKED`: GitHub repository credential missing, no resident model, cloud execution unauthorized, and local synthesis unavailable. A no-additional-payment Kilo resource is registered but is not proof of reachability or authorization. The worker is scheduled but not active. Objectives A–E are `UNASSESSED`; F and G require reassessment; all nine phases require reassessment. The ledger says all objectives are decomposed and awaiting an executor, not executed.
+- Physical-device acceptance of the candidate remains incomplete because the handset is on 1.0.1216, not the newly signed candidate. The live connection now permits further read-only diagnosis, but candidate installation and physical acceptance remain separate gates.
+- 1.0.1256 remains a verified signed candidate, unpublished; latest public release remains 1.0.1178. The repository's signed-release workflow automatically builds a production-signed candidate after a successful main build when its product-change gate detects changes (the merged Android instrumentation sources qualify); it deliberately withholds publication by default. The updated plan asset must be merged before the new main build so the candidate embeds the synchronized plan.
+- Publication is owner-dispatched by default. A new signed candidate must first be verified for exact source SHA, permanent signer fingerprint, APK checksum and embedded plan. Physical-device acceptance is then required before the owner publishes/installs. Do not claim publication or installation.
+
+### Immediate next execution
+1. Finish mainline workflow #48401194833 and formal contracts on exact main SHA `2f22155563c48f90cc409aa1d28ed03cc4860a85`.
+2. Complete and merge this canonical-plan/matrix synchronization only after exact-head CI passes; keep canonical and APK-bundled plan byte-identical.
+3. Restore the enrolled phone tunnel and run privacy-minimised physical acceptance; verify owner GitHub access and local model admission/runtime generation.
+4. Build and sign a new candidate from the final accepted main SHA; verify signer, certificate fingerprint, checksum, source SHA and embedded plan; then owner-dispatch publication and install only after the physical acceptance gate.
+
+No phone update is authorized.
