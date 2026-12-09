@@ -1,8 +1,6 @@
 package ai.friday.assistant.bootstrap.plan
 
 import android.content.Context
-import ai.friday.assistant.aiworkforce.table.FridayTableLog
-import ai.friday.assistant.aiworkforce.table.FridayTableConductor
 import ai.friday.assistant.aiworkforce.table.SeatDataClass
 import ai.friday.assistant.aiworkforce.table.SeatRequest
 import ai.friday.assistant.aiworkforce.table.SeatRoleCard
@@ -14,16 +12,15 @@ import ai.friday.assistant.aiworkforce.table.ChatGPTPlanSeat
 import ai.friday.assistant.aiworkforce.table.ChatGPTPlanBackgroundConsentStore
 import ai.friday.assistant.github.reporting.GitHubDevelopmentRepositoryClient
 import ai.friday.assistant.cloud.CloudResourceRouter
-import ai.friday.assistant.aiworkforce.table.OvhAnonymousSeat
-import ai.friday.assistant.aiworkforce.table.SeatWalletStore
 import ai.friday.assistant.FridayEngine
 import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * First executable Builder slice: the resident model proposes a bounded source
- * candidate using real repository context; Friday validates it and publishes
- * only to an isolated PR branch. CI and independent review remain mandatory.
+ * Builder candidate executor: the no-additional-payment cloud resource pool
+ * proposes a bounded source candidate from public repository context; Friday
+ * validates it and publishes only to an isolated PR branch. CI and independent
+ * review remain mandatory.
  */
 internal suspend fun consultOpenAiOnlyReview(
     request: SeatRequest,
@@ -395,22 +392,11 @@ internal class ObjectiveBuilderCandidateExecutor(
             dataClass = SeatDataClass.PUBLIC,
             externallyShareable = true
         )
-        val seats = mutableListOf<IntelligenceSeat>()
-        seats += OvhAnonymousSeat(wallet = SeatWalletStore(androidContext))
         val chatGptAuth = ChatGPTPlanAuth(androidContext)
         val consentedAndConnected =
             ChatGPTPlanBackgroundConsentStore(androidContext).isEnabled() && chatGptAuth.isConnected()
-        if (consentedAndConnected) seats += ChatGPTPlanSeat(androidContext, chatGptAuth)
-        val replies = FridayTableConductor(
-            guestSeats = seats,
-            log = FridayTableLog(androidContext)
-        ).consultPublicGuest(request, "Friday is requesting an independent review of a public candidate.")
-        return replies.firstOrNull { it.presence == SeatPresence.HERE }
-            ?: replies.firstOrNull()
-            ?: unavailableOpenAiReview(
-                transport = "no-external-seat-available",
-                reason = "No external review resource was available; this is not a verification pass."
-            )
+        val chatGptSeat = if (consentedAndConnected) ChatGPTPlanSeat(androidContext, chatGptAuth) else null
+        return consultOpenAiOnlyReview(request, chatGptSeat)
     }
 
     private fun validateCandidatePath(path: String) {

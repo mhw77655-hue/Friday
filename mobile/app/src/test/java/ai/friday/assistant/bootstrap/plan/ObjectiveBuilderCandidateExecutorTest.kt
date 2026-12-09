@@ -17,6 +17,27 @@ class ObjectiveBuilderCandidateExecutorTest {
         .put("requires_owner_approval", false)
 
     @Test
+    fun independentReviewDoesNotFallBackToUnverifiedCostAnonymousProviderWithoutChatGptConsent() {
+        val request = ai.friday.assistant.aiworkforce.table.SeatRequest(
+            turnId = "builder-review-test",
+            digest = "public candidate diff",
+            delta = "Review this exact candidate.",
+            roleCard = ai.friday.assistant.aiworkforce.table.SeatRoleCard(
+                role = "independent reviewer",
+                instruction = "Identify concrete defects."
+            ),
+            dataClass = ai.friday.assistant.aiworkforce.table.SeatDataClass.PUBLIC,
+            externallyShareable = true
+        )
+        val result = kotlinx.coroutines.runBlocking {
+            consultOpenAiOnlyReview(request, chatGptSeat = null)
+        }
+        assertEquals("not-sent-no-consent", result.transport)
+        assertEquals(ai.friday.assistant.aiworkforce.table.SeatPresence.DISABLED, result.presence)
+        assertTrue(result.error.orEmpty().contains("explicitly consented"))
+    }
+
+    @Test
     fun cloudCandidateProjectionIsPublicAndBoundToSourceAndAcceptance() {
         val projection = ObjectiveBuilderCandidateExecutor.buildCloudProjection(
             task = task(),
