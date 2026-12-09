@@ -1,6 +1,6 @@
 # Friday Android screen acceptance matrix
 
-**Source baseline:** `main` at `8724ed46d9050f6477524ec3d6b586344e5e1f64` (2026-12-09).  
+**Source baseline:** `main` at `e5c47e42cc6827b90229b9f43bce56251c99397c` (2026-12-09).  
 **Production route count:** 17, taken from `FridayNavHost.kt`.  
 **Purpose:** distinguish route registration from actual interaction and physical-device acceptance. This is an evidence inventory, not a claim that every listed screen works.
 
@@ -33,7 +33,7 @@ A route must not be marked WORKING merely because it is registered, renders, or 
 | 12 | `session_detail/{sessionId}` | Session Detail / History | `SessionDetailScreenInstrumentedTest` | R + I | Verify read-only history, ordering, pagination/empty state and session identity after restart. |
 | 13 | `bootstrap` | First-run / Bootstrap | None found | R only | Fresh install, interrupted setup, restart/resume, permission denial and completion idempotency. |
 | 14 | `environment` | Environment | None found | R only | Switch execution profile, persist selection, validate capability changes and safe rollback. |
-| 15 | `model` | Model Manager | None found | R only | Import, fingerprint, memory admission, load/unload, truthful provider state and real generated tokens. |
+| 15 | `model` | Model Manager | `ModelScreenInteractionInstrumentedTest` (PR #414 exact-head CI #6093 passed) | R + I | Import, fingerprint, memory admission, load/unload, truthful provider state and real generated tokens. |
 | 16 | `voice_studio` | Voice Studio | None found | R only | Permission lifecycle, recognition/synthesis, interruption, audio routing and target-device quality. |
 | 17 | `individual` | Individual | `IndividualScreenPersonaInstrumentedTest` | R + I | Verify preference persistence, identity continuity and observable behavior changes across sessions. |
 
