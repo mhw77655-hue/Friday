@@ -18,31 +18,40 @@ import javax.net.ssl.HttpsURLConnection
  * Explicit, pinned model provisioning transport. The caller owns consent,
  * storage preflight, checksum verification and atomic promotion.
  */
+internal interface ModelDownloadNetwork {
+    fun openConnection(url: URL): java.net.URLConnection
+}
+
 internal interface PinnedModelDownloader {
     suspend fun download(
         asset: OfflineModelAsset,
         destination: File,
         expectedBytes: Long,
+        network: ModelDownloadNetwork,
         onProgress: (Long) -> Unit
     ): Long
 }
 
 internal fun interface ModelDownloadNetworkPolicy {
-    fun isValidatedUnmeteredNetworkAvailable(): Boolean
+    fun validatedUnmeteredWifiNetwork(): ModelDownloadNetwork?
 }
 
 internal class AndroidUnmeteredModelNetworkPolicy(context: Context) : ModelDownloadNetworkPolicy {
     private val appContext = context.applicationContext
 
-    override fun isValidatedUnmeteredNetworkAvailable(): Boolean {
+    override fun validatedUnmeteredWifiNetwork(): ModelDownloadNetwork? {
         val connectivity = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-            ?: return false
-        val network = connectivity.activeNetwork ?: return false
-        val capabilities = connectivity.getNetworkCapabilities(network) ?: return false
-        return capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
+            ?: return null
+        val network = connectivity.activeNetwork ?: return null
+        val capabilities = connectivity.getNetworkCapabilities(network) ?: return null
+        val validatedUnmeteredWifi = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
             capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
             capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) &&
             capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+        if (!validatedUnmeteredWifi) return null
+        // Bind every request and redirect to this exact Wi-Fi network. If Wi-Fi
+        // disappears, the transfer fails instead of silently falling back to mobile data.
+        return ModelDownloadNetwork { url -> network.openConnection(url) }
     }
 }
 
@@ -74,10 +83,11 @@ internal class HttpsPinnedModelDownloader : PinnedModelDownloader {
         asset: OfflineModelAsset,
         destination: File,
         expectedBytes: Long,
+        network: ModelDownloadNetwork,
         onProgress: (Long) -> Unit
     ): Long = withContext(Dispatchers.IO) {
         require(expectedBytes > 0L) { "The pinned model size is missing." }
-        val response = openPinnedResponse(asset, expectedBytes)
+        val response = openPinnedResponse(asset, expectedBytes, network)
         var copied = 0L
         try {
             response.connection.inputStream.use { input ->
@@ -106,14 +116,18 @@ internal class HttpsPinnedModelDownloader : PinnedModelDownloader {
         copied
     }
 
-    private fun openPinnedResponse(asset: OfflineModelAsset, expectedBytes: Long): PinnedResponse {
+    private fun openPinnedResponse(
+        asset: OfflineModelAsset,
+        expectedBytes: Long,
+        network: ModelDownloadNetwork
+    ): PinnedResponse {
         var current = pinnedHuggingFaceModelUrl(asset)
         repeat(MAX_REDIRECTS + 1) { redirectIndex ->
             require(current.protocol.equals("https", ignoreCase = true) &&
                 isTrustedHuggingFaceModelHost(current.host)
             ) { "The model source redirected outside Hugging Face's trusted HTTPS domains." }
 
-            val connection = current.openConnection() as? HttpsURLConnection
+            val connection = network.openConnection(current) as? HttpsURLConnection
                 ?: throw IOException("The pinned model source did not provide HTTPS.")
             connection.instanceFollowRedirects = false
             connection.connectTimeout = CONNECT_TIMEOUT_MS

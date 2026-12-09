@@ -235,9 +235,10 @@ class OfflineModelLibrary(context: Context) {
                         )
                         return@withContext installed
                     }
-                    check(downloadNetworkPolicy.isValidatedUnmeteredNetworkAvailable()) {
-                        "Connect to validated, unmetered Wi-Fi to download this model. No mobile-data download was started."
-                    }
+                    val downloadNetwork = downloadNetworkPolicy.validatedUnmeteredWifiNetwork()
+                        ?: throw IllegalStateException(
+                            "Connect to validated, unmetered Wi-Fi to download this model. No mobile-data download was started."
+                        )
                     check(availableStorageBytes() >= expectedBytes + MIN_FREE_BYTES) {
                         "Not enough private storage for this model plus Friday's safety reserve."
                     }
@@ -256,7 +257,7 @@ class OfflineModelLibrary(context: Context) {
                         modelId = asset.id, expectedBytes = expectedBytes,
                         phase = OfflineModelInstallPhase.DOWNLOADING
                     )
-                    val downloaded = pinnedDownloader.download(asset, partial, expectedBytes) { bytes ->
+                    val downloaded = pinnedDownloader.download(asset, partial, expectedBytes, downloadNetwork) { bytes ->
                         received = bytes
                         reportProgress(bytes, expectedBytes)
                         mutableState.value = OfflineModelInstallState(

@@ -241,7 +241,7 @@ class OfflineModelLibraryInstrumentedTest {
             val networkLibrary = configuredDownloadLibrary(context, asset, bytes) {
                 called.set(true)
             }
-            networkLibrary.downloadNetworkPolicy = ModelDownloadNetworkPolicy { false }
+            networkLibrary.downloadNetworkPolicy = ModelDownloadNetworkPolicy { null }
             try {
                 networkLibrary.downloadPinnedAsset(asset, ownerConfirmed = true)
                 throw AssertionError("Metered or unvalidated networks must be refused.")
@@ -328,6 +328,12 @@ class OfflineModelLibraryInstrumentedTest {
         }
     }
 
+    private object TestDownloadNetwork : ModelDownloadNetwork {
+        override fun openConnection(url: java.net.URL): java.net.URLConnection {
+            throw UnsupportedOperationException("The fake transfer does not open network connections.")
+        }
+    }
+
     private fun configuredDownloadLibrary(
         context: FridayApplication,
         asset: OfflineModelAsset,
@@ -338,12 +344,13 @@ class OfflineModelLibraryInstrumentedTest {
         val library = OfflineModelLibrary(context)
         library.pinnedAssets = listOf(asset)
         library.runtimeCompatibilityAssetIds = emptySet()
-        library.downloadNetworkPolicy = ModelDownloadNetworkPolicy { true }
+        library.downloadNetworkPolicy = ModelDownloadNetworkPolicy { TestDownloadNetwork }
         library.pinnedDownloader = object : PinnedModelDownloader {
             override suspend fun download(
                 asset: OfflineModelAsset,
                 destination: File,
                 expectedBytes: Long,
+                network: ModelDownloadNetwork,
                 onProgress: (Long) -> Unit
             ): Long {
                 destination.parentFile?.mkdirs()
