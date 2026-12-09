@@ -43,7 +43,9 @@ const SNAPSHOT_KEYS_V4 = [
 // operational projection plus privacy-safe queue counters only.
 const SNAPSHOT_KEYS_V5 = [
   ...SNAPSHOT_KEYS_V3.filter(key => key !== "privacy"),
-  "engineering_command_queue", "privacy"
+  "engineering_command_queue", "network_semantics", "voice_runtime_semantics",
+  "model_runtime_semantics", "inference_readiness", "installed_gguf_count_semantics",
+  "installed_catalog_gguf_count", "imported_gguf_file_count", "privacy"
 ].sort();
 
 const PRIVACY_KEYS_V1 = [
@@ -176,6 +178,41 @@ export function validateInspectionSnapshot(input, now = Date.now()) {
   }
 
   if (isV5) {
+    // Keep the Android v5 transport contract aligned with the exact remote
+    // projection. These semantic labels prevent clients from interpreting
+    // coarse readiness as proof of internet access or loaded inference.
+    const expectedSemantics = {
+      network_semantics: "active_transport_only_not_verified_internet",
+      voice_runtime_semantics: "voice_host_and_state_only_not_end_to_end_audio_quality",
+      model_runtime_semantics: "model_tier_availability_for_activation_not_proof_of_loaded_model",
+      installed_gguf_count_semantics: "catalogue_plus_imported_private_vault_files_verified_by_path_and_size"
+    };
+    for (const [field, expected] of Object.entries(expectedSemantics)) {
+      if (input[field] !== expected) {
+        throw new TypeError("Inspection v5 semantics are invalid: " + field);
+      }
+    }
+    for (const field of ["installed_catalog_gguf_count", "imported_gguf_file_count"]) {
+      if (input[field] !== null &&
+          (!Number.isSafeInteger(input[field]) || input[field] < 0)) {
+        throw new TypeError("Inspection v5 model count is invalid: " + field);
+      }
+    }
+    if (input.installed_gguf_count !== null &&
+        input.installed_catalog_gguf_count !== null &&
+        input.imported_gguf_file_count !== null &&
+        input.installed_gguf_count !== input.installed_catalog_gguf_count + input.imported_gguf_file_count) {
+      throw new TypeError("Inspection v5 model counts are inconsistent.");
+    }
+    const expectedInferenceReadiness =
+      input.inference_active_generation_count > 0 ? "generating" :
+      input.inference_active_model_count > 0 ? "model_loaded" :
+      input.inference_runtime_state === "SERVICE_READY" ? "service_ready_no_model" :
+      input.inference_runtime_state === "UNKNOWN" ? "unknown" : "unavailable";
+    if (input.inference_readiness !== expectedInferenceReadiness) {
+      throw new TypeError("Inspection v5 inference readiness is inconsistent.");
+    }
+
     const queue = input.engineering_command_queue;
     const baseQueueKeys = [
       "pending_count", "eligible_pending_count", "unusable_pending_count", "completed_count",
@@ -418,6 +455,13 @@ export function validateInspectionSnapshot(input, now = Date.now()) {
     managed_operation: managedOperation
   });
   if (isV5) Object.assign(normalized, {
+    network_semantics: input.network_semantics,
+    voice_runtime_semantics: input.voice_runtime_semantics,
+    model_runtime_semantics: input.model_runtime_semantics,
+    inference_readiness: input.inference_readiness,
+    installed_gguf_count_semantics: input.installed_gguf_count_semantics,
+    installed_catalog_gguf_count: input.installed_catalog_gguf_count,
+    imported_gguf_file_count: input.imported_gguf_file_count,
     engineering_command_queue: Object.freeze({
       ...input.engineering_command_queue,
       privacy: Object.freeze({ ...input.engineering_command_queue.privacy })
