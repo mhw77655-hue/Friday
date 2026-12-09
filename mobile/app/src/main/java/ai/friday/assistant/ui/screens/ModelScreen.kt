@@ -46,6 +46,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -93,6 +94,7 @@ fun ModelScreen(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
+            .testTag("model-manager-list")
             .background(FridayColors.SurfaceBase),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
