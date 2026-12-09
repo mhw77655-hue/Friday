@@ -192,7 +192,7 @@ class CloudModelRouter(
 
     override fun resourceIds(): List<String> = poolMembers()
 
-    override fun generate(prompt: String, taskDescription: String?): CloudResult {
+    override fun generate(prompt: String, taskDescription: String): CloudResult {
         val result = submit(CloudReasoningRequest(prompt = prompt, taskDescription = taskDescription))
         if (result.succeeded) {
             return CloudResult.Success(

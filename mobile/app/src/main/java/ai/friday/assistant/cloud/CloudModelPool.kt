@@ -37,7 +37,7 @@ interface NoAdditionalPaymentCloudProvider : CloudProvider
  * exchange surface, not on CloudModelRouter or any specific provider selector.
  */
 interface CloudResourceRouter {
-    fun generate(prompt: String, taskDescription: String? = null): CloudResult
+    fun generate(prompt: String, taskDescription: String = "cloud_resource"): CloudResult
     fun resourceIds(): List<String>
 }
 
