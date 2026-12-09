@@ -71,7 +71,7 @@ class OfflineModelLibrary(context: Context) {
         val digest = asset.sha256?.takeIf { it.matches(Regex("[0-9a-fA-F]{64}")) } ?: return false
         val target = installedFile(asset)
         val marker = verifiedMarker(asset)
-        return target.isFile && target.length() >= asset.expectedMinimumBytes &&
+        return target.isFile && matchesPinnedModelSize(target.length(), asset) &&
             hasGgufHeader(target) && marker.isFile &&
             runCatching { marker.readText().trim().equals(digest, ignoreCase = true) }.getOrDefault(false)
     }
@@ -118,7 +118,7 @@ class OfflineModelLibrary(context: Context) {
         if (isInstalled(asset)) return true
         val expected = asset.sha256?.takeIf { it.matches(Regex("[0-9a-fA-F]{64}")) } ?: return false
         val target = installedFile(asset)
-        if (!target.isFile || target.length() < asset.expectedMinimumBytes || !hasGgufHeader(target)) {
+        if (!target.isFile || !matchesPinnedModelSize(target.length(), asset) || !hasGgufHeader(target)) {
             return false
         }
 
@@ -192,7 +192,7 @@ class OfflineModelLibrary(context: Context) {
             // when the already-private target itself passes the pinned digest.
             val existingTarget = installedFile(asset)
             if (existingTarget.isFile &&
-                existingTarget.length() >= asset.expectedMinimumBytes &&
+                matchesPinnedModelSize(existingTarget.length(), asset) &&
                 hasGgufHeader(existingTarget) &&
                 !isInstalled(asset)
             ) {
@@ -254,7 +254,7 @@ class OfflineModelLibrary(context: Context) {
 
             // Avoid provider metadata queries before opening the stream; some document providers block here.
             // Admit against the catalog minimum and enforce free space continuously while streaming.
-            val requiredBytes = asset.expectedMinimumBytes + MIN_FREE_BYTES
+            val requiredBytes = (asset.expectedBytes ?: asset.expectedMinimumBytes) + MIN_FREE_BYTES
             check(availableStorageBytes() >= requiredBytes) {
                 "Not enough private storage for this model plus Friday's safety reserve."
             }
@@ -292,7 +292,8 @@ class OfflineModelLibrary(context: Context) {
                             copied += count
                             reportProgress(copied)
                             mutableState.value = OfflineModelInstallState(
-                                modelId = asset.id, importedBytes = copied, expectedBytes = -1L,
+                                modelId = asset.id, importedBytes = copied,
+                                expectedBytes = asset.expectedBytes ?: -1L,
                                 phase = OfflineModelInstallPhase.COPYING
                             )
                         }
@@ -305,6 +306,11 @@ class OfflineModelLibrary(context: Context) {
 
             check(copied >= asset.expectedMinimumBytes) {
                 "The selected model file is smaller than Friday's pinned asset."
+            }
+            asset.expectedBytes?.let { expected ->
+                check(copied == expected) {
+                    "The selected model file size does not match Friday's pinned catalog."
+                }
             }
             check(hasGgufHeader(partial)) { "The selected file is not a valid GGUF model (missing GGUF header)." }
 

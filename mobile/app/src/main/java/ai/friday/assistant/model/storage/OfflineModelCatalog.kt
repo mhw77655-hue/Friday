@@ -11,8 +11,13 @@ data class OfflineModelAsset(
     val description: String,
     val expectedMinimumBytes: Long,
     val resident: Boolean,
-    val sha256: String? = null
+    val sha256: String? = null,
+    /** Exact upstream byte length when the pinned artifact metadata is available. */
+    val expectedBytes: Long? = null
 )
+
+internal fun matchesPinnedModelSize(actualBytes: Long, asset: OfflineModelAsset): Boolean =
+    asset.expectedBytes?.let { actualBytes == it } ?: (actualBytes >= asset.expectedMinimumBytes)
 
 object OfflineModelCatalog {
     // The selected AArch64 assembly engine supports Qwen3/Qwen3.5. Keep the
@@ -28,7 +33,8 @@ object OfflineModelCatalog {
         description = "Qwen3 0.6B is the verified Phase 01 model in the selected AArch64 lineage. Approximately 397 MB; runtime memory is higher and reasoning capability is limited.",
         expectedMinimumBytes = 360L * 1024L * 1024L,
         resident = true,
-        sha256 = "b0638f08417a2d3c8652760462eb5407c6e30173cf9608ad0820757a281eea0e"
+        sha256 = "b0638f08417a2d3c8652760462eb5407c6e30173cf9608ad0820757a281eea0e",
+        expectedBytes = 396_704_416L
     )
 
     // Compatibility names retained for existing callers; they all resolve to

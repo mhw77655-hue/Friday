@@ -767,7 +767,8 @@ private fun OfflineModelLibrary(
                     )
                     Text(asset.description, style = FridayType.Technical.copy(fontSize = 11.sp))
                     Text(
-                        "Minimum file size: ${asset.expectedMinimumBytes / (1024L * 1024L)} MB",
+                        asset.expectedBytes?.let { "Exact file size: ${(it + 999_999L) / 1_000_000L} MB" }
+                            ?: "Minimum file size: ${asset.expectedMinimumBytes / (1024L * 1024L)} MiB",
                         style = FridayType.Technical.copy(fontSize = 10.sp, color = FridayColors.TextSecondary)
                     )
                     if (installed) {

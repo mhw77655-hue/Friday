@@ -13,7 +13,11 @@ class OfflineModelCatalogTest {
         assertEquals("8e42d41f70cb6c571f58c3f31bd9287b372d97cc", model.revision)
         assertEquals("Qwen3-0.6B-Q4_K_M.gguf", model.filename)
         assertEquals(360L * 1024L * 1024L, model.expectedMinimumBytes)
+        assertEquals(396_704_416L, model.expectedBytes)
         assertEquals("b0638f08417a2d3c8652760462eb5407c6e30173cf9608ad0820757a281eea0e", model.sha256)
+        assertTrue(matchesPinnedModelSize(396_704_416L, model))
+        assertFalse(matchesPinnedModelSize(396_704_415L, model))
+        assertFalse(matchesPinnedModelSize(396_704_417L, model))
         assertEquals("Apache-2.0", model.license)
         assertTrue(model.resident)
     }
