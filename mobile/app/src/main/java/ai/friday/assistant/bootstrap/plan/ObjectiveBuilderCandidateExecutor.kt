@@ -24,6 +24,16 @@ import org.json.JSONObject
  * validates it and publishes only to an isolated PR branch. CI and independent
  * review remain mandatory.
  */
+/**
+ * Fail closed before Builder source context is read or sent to any cloud resource.
+ * Visibility lookup uses Friday's configured GitHub credential and must succeed.
+ */
+internal fun requirePublicRepositoryForCloud(repository: GitHubDevelopmentRepositoryClient) {
+    require(repository.isRepositoryPublic()) {
+        "Repository visibility could not be verified as public; no source context was sent to cloud resources."
+    }
+}
+
 internal suspend fun consultOpenAiOnlyReview(
     request: SeatRequest,
     chatGptSeat: IntelligenceSeat?
@@ -87,6 +97,9 @@ internal class ObjectiveBuilderCandidateExecutor(
     }
 
     suspend fun execute(task: JSONObject): PublishedCandidate {
+        // This must run before readSourceFile and generateCloudCandidate. A private,
+        // inaccessible, or unverifiable repository never leaves the phone for cloud processing.
+        requirePublicRepositoryForCloud(repository)
         require(task.optString("risk") == "LOW" &&
             task.optBoolean("reversible", false) &&
             !task.optBoolean("requires_owner_approval", true)

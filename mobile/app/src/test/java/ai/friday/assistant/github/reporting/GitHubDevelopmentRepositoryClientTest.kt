@@ -1,6 +1,7 @@
 package ai.friday.assistant.github.reporting
 
 import java.util.Base64
+import ai.friday.assistant.bootstrap.plan.requirePublicRepositoryForCloud
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -173,6 +174,24 @@ class GitHubDevelopmentRepositoryClientTest {
             }.exceptionOrNull()
             assertTrue(failure is IllegalArgumentException)
             assertEquals(1, server.requestCount)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test fun `cloud Builder refuses private repository before source retrieval`() {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"private":true}"""))
+        server.start()
+        try {
+            val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
+            val client = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
+            val failure = runCatching { requirePublicRepositoryForCloud(client) }.exceptionOrNull()
+            assertTrue(failure is IllegalArgumentException)
+            // Only the authenticated repository metadata lookup occurred. No source
+            // file, task projection, or candidate content was requested.
+            assertEquals(1, server.requestCount)
+            assertEquals("GET", server.takeRequest().method)
         } finally {
             server.shutdown()
         }
