@@ -195,7 +195,7 @@ object FridayEngine {
     @Volatile var cloudModelRouter: ai.friday.assistant.cloud.CloudModelRouter? = null
         private set
     /** Builder-only provider pool; excludes paid API-key resources by construction. */
-    @Volatile var builderCloudModelRouter: ai.friday.assistant.cloud.CloudModelRouter? = null
+    @Volatile var builderCloudModelRouter: ai.friday.assistant.cloud.CloudResourceRouter? = null
         private set
 
     /** Durable, local learning about model capabilities and model-free execution strategies. */
