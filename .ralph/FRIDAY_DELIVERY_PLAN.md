@@ -4137,3 +4137,27 @@ Run #6061 identified two outdated ObjectiveStatus assertions; run #6062 identifi
 - Signed-release workflow run #1241 completed successfully as a workflow, but its log explicitly skipped the build: target SHA `2e304e83dcc2eaeec6c102767d9dbc71b53ef811` was not current after Android product inputs changed. `PUBLISH_RELEASE=false`; no APK artifact was produced by that run.
 - The latest published GitHub release remains Friday 1.0.1178. Do not install or announce a newer build based on a green-but-skipped release workflow.
 - Exact mainline workflow run #6067 targets current main `4a94cdc0d874403d5b996d7fc512f7fd578f425b`. At this update, JVM shards 2, 3, 4 and 5 had passed; shards 0 and 1, disposable Android instrumentation, source audit and debug APK build were still in progress. Final acceptance requires all jobs to finish successfully.
+
+
+
+## 48.16 Settings instrumentation diagnosis and exact-head rerun — 2026-12-09
+
+### Evidence from PR validation
+- PR #411 exact head `8fbfe75657621e76954950503a322e0ae4c982ff` completed all six JVM shards, aggregate JVM evidence and whole-repository source audit successfully. Its Android instrumentation suite executed 107 tests and reported one failure in `SettingsScreenInteractionInstrumentedTest.settingsActionsBeyondExportExposeClickSemantics`.
+- The failing assertion was a visibility assertion on the GitHub repository heading/status after the test had scrolled to the separate Friday Updates section. The test had not scrolled the asserted GitHub nodes into the viewport.
+- Updated the two visibility assertions to call `performScrollTo()` before `assertIsDisplayed()`. This is a test-only correction; it does not change Settings production behavior.
+- Applied the same correction to PR #411 and PR #412 branches so each independent head validates the same instrumentation contract.
+- New exact-head PR #411 run #6073 targets `d85e498540ea6d65b7ad0116fbdacc62c5090ef2`; PR #412 run #6074 targets `2725691122feef6ddd553bd781cba11444928fd6`. Both were in progress at this plan update. Their outcomes must be read from GitHub before merge.
+- The mainline run #6067 remains failed at its harness contract gate. The six JVM shards, aggregate JVM evidence and source audit passed; debug APK compilation and upload completed, but the stale concurrency assertions failed. Do not rewrite that historical run as green.
+
+### Release boundary
+- Debug APK compilation or an uploaded unverified debug artifact is not a signed production release and is not a validated install candidate.
+- No current-main screen has physical-phone acceptance. The phone evidence remains from installed Friday 1.0.1216 / source `b7d9a258`.
+- Builder still reports `github_repository_credential_missing`; no neural model is admitted for local inference. Keep the install hold until cumulative exact-main CI, signed release verification and physical-device acceptance all pass.
+
+### Next execution
+1. Inspect exact-head #6073 and #6074 outcomes and their first failing boundaries; do not merge on partial green.
+2. After merging validated CI fixes, rerun cumulative mainline CI on the new main SHA.
+3. Continue the app-first route matrix. Audit Talk's existing `TypedConversationInstrumentedTest` against the matrix before adding duplicate tests; then add missing continuity, cancellation, streaming and recovery coverage where not already proven.
+4. Continue Model Manager lifecycle and backend admission tests, then Builder credential onboarding and real repository read/write/PR execution.
+5. Keep the objective ledger, canonical plan and APK-bundled plan synchronized. No install until a signed candidate passes all gates and is physically verified.
