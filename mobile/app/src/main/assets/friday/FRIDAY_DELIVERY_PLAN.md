@@ -4274,3 +4274,34 @@ No phone update is authorized.
 5. After physical acceptance and owner authorization, dispatch publication of the already verified 1.0.1256 candidate or build a newer candidate if product code changes. Do not install before this gate.
 
 No phone update is authorized.
+
+## 48.23 Sessions acceptance merged; next Settings diagnostic and cumulative CI — 2026-12-09
+
+### Sessions acceptance — merged
+- PR #416, exact test head `55c2e234d976032d5969a6891290fc6fc680f51d`, passed full exact-head workflow #48396227124: disposable Android instrumentation, all six JVM shards, aggregate JVM evidence, whole-repository source inventory/Kotlin vision audit, debug APK build and verified-debug artifact promotion.
+- The follow-up commit `de889d28153e9cbf2b355965ea311b2b407e70d1` changed only the acceptance matrix documentation to record the proven boundary. PR #416 was squash-merged as `7922507ba88866c4440075ded256a3b944b6035e` after checking the expected head SHA.
+- Proven scope is deliberately narrow: tapping a session opens the exact detail route; deleting a session through the UI removes it from the durable JSONL journal; the unrelated active session remains active; a newly constructed SessionManager reloads the remaining session and active ID. This is R + I + F for those tested operations only.
+- Not proven: creation/reopening, active-session process-death continuity, archive semantics, and empty/error states. These remain explicit follow-up tests; do not promote the entire Sessions feature to complete.
+
+### Keep Friday alive Settings — diagnostic PR, not yet a product fix
+- The original mainline emulator XML located the timeout at the second switch interaction: after turning Keep Friday alive OFF, the test waited for `keep_alive_enabled=false` and timed out. A later successful PR #416 emulator run also passed this same Settings test, so evidence indicates an intermittent test/product-path issue, not a deterministic failure established on every run.
+- Draft PR #417 changes assertion order so the test first proves the switch visibly recomposes to OFF and then independently checks persisted preference state. This is diagnostic isolation only; it does not change Settings production behavior and is not a claim that the underlying issue is fixed.
+- Exact-head run #48398705683 on `35f45fdca2527227d80b674f4accdb4662ddddcd` remains in progress at this update. Six JVM shards, aggregate JVM evidence and whole-repository source audit have passed; disposable emulator instrumentation and debug APK/lint are still running. Do not merge until the complete exact-head workflow passes and the diagnostic result is inspected.
+
+### Cumulative mainline after Sessions merge
+- Mainline run #48400003856 targets exact merge commit `7922507ba88866c4440075ded256a3b944b6035e` and is in progress. The merge is not yet declared cumulatively green until that run and the applicable formal-contract verification finish.
+- The canonical Android screen matrix now records the Sessions evidence and must retain the other 16 routes and their existing acceptance boundaries.
+
+### Release decision — unchanged
+- The verified 1.0.1256 production-signed candidate remains an unpublished artifact from the earlier exact source commit `3f9a242ab27e20fccc0ad714d99d654a9d3c1547`. PR #416 adds tests and documentation after that candidate; it does not invalidate the candidate's signer/hash verification, but it does mean the candidate is not built from the new main commit.
+- Latest public release remains 1.0.1178. No current-main physical-device acceptance exists; the enrolled phone was last reported disconnected. The owner GitHub credential and local model admission/runtime proof remain outstanding.
+- Therefore no APK is ready to install now. Do not publish or install 1.0.1256 as if it contained the Sessions merge. A new signed candidate must be built from the final accepted main SHA, publication must be owner-dispatched, and the exact candidate must pass physical-device acceptance before recommending installation.
+
+### Immediate next execution
+1. Finish and inspect PR #417 exact-head emulator/lint results; repair a demonstrated production defect if the visible OFF transition or durable preference assertion fails, otherwise record the flaky boundary and harden only the responsible test/async synchronization.
+2. Finish mainline #48400003856 and formal contracts on the resulting main SHA.
+3. Continue the remaining Sessions lifecycle scenarios and 17-route screen/action inventory; do not pause Objectives A–G or create a competing roadmap.
+4. Restore the enrolled phone connection, perform privacy-minimised physical acceptance, verify owner GitHub access and local model admission/runtime generation.
+5. Build/sign/provenance-verify a new candidate from the final accepted main SHA; only then use the owner-dispatched publication and install path.
+
+No phone update is authorized.
