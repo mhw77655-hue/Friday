@@ -61,7 +61,7 @@ class BuilderCloudTaskWorkerTest {
         val journal = FakeJournal()
         val worker = worker(provider, journal)
         val projection = projection()
-        worker.recordOwnerApproval(projection)
+        worker.authorizeDispatch(projection)
 
         val failure = assertThrows(BuilderCloudRateLimitedException::class.java) {
             kotlinx.coroutines.runBlocking { worker.execute(projection) }
@@ -72,7 +72,7 @@ class BuilderCloudTaskWorkerTest {
             worker.latestCheckpoint(projection.taskId)?.state
         )
 
-        worker.recordOwnerApproval(projection)
+        worker.authorizeDispatch(projection)
         val completed = kotlinx.coroutines.runBlocking { worker.execute(projection) }
         assertEquals(ChatGPTTaskResultStore.State.COMPLETED, completed.state)
         assertEquals(2, calls.get())
@@ -93,7 +93,7 @@ class BuilderCloudTaskWorkerTest {
         val journal = FakeJournal()
         val worker = worker(provider, journal)
         val projection = projection()
-        worker.recordOwnerApproval(projection)
+        worker.authorizeDispatch(projection)
 
         assertThrows(BuilderCloudTaskException::class.java) {
             kotlinx.coroutines.runBlocking { worker.execute(projection) }
