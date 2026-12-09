@@ -25,6 +25,13 @@ interface ModelBackend {
     /** Generate a single completion for [prompt] against a loaded handle. */
     suspend fun generate(handle: ModelHandle, prompt: String): String
 
+    /** Per-request generation options; legacy backends safely retain their defaults. */
+    suspend fun generate(
+        handle: ModelHandle,
+        prompt: String,
+        options: ModelGenerationOptions
+    ): String = generate(handle, prompt)
+
     /** Free the model context behind [handle]; afterwards the handle is dead. */
     suspend fun unloadModel(handle: ModelHandle)
 

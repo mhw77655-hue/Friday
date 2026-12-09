@@ -327,7 +327,11 @@ class ModelManager(
      * the offline path used by Friday's own planner/builder: it talks to the
      * process-isolated ModelBackend, not the active HTTP/provider adapter.
      */
-    suspend fun generateOnTier(tier: ModelTier, prompt: String): GenerateResult {
+    suspend fun generateOnTier(
+        tier: ModelTier,
+        prompt: String,
+        options: ModelGenerationOptions = ModelGenerationOptions.DEFAULT
+    ): GenerateResult {
         require(prompt.isNotBlank()) { "Local model prompt must not be blank." }
         // Resolve and pin under the SAME lock used by the pressure sweeper.
         // A separate lookup followed by pinning left a race where the sweeper
@@ -338,7 +342,7 @@ class ModelManager(
             if (!modelBackend.isAvailable(pinned.handle)) {
                 GenerateResult("", finishReason = FinishReason.ERROR, model = pinned.handle.modelId)
             } else {
-                val content = generateBackendContent(pinned.handle, prompt)
+                val content = generateBackendContent(pinned.handle, prompt, options = options)
                 if (content.isNotBlank()) {
                     GenerateResult(content = content, finishReason = FinishReason.STOP, model = pinned.handle.modelId)
                 } else {
@@ -981,16 +985,17 @@ class ModelManager(
     private suspend fun generateBackendContent(
         handle: ModelHandle,
         prompt: String,
+        options: ModelGenerationOptions = ModelGenerationOptions.DEFAULT,
         onTextDelta: ((String) -> Unit)? = null
     ): String {
         val streaming = modelBackend as? StreamingModelBackend
-            ?: return modelBackend.generate(handle, prompt).also { content ->
+            ?: return modelBackend.generate(handle, prompt, options).also { content ->
                 if (content.isNotEmpty()) onTextDelta?.invoke(content)
             }
         val generated = StringBuilder()
         var expectedSequence = 0L
         var completed = false
-        streaming.generateStream(handle, prompt).collect { event ->
+        streaming.generateStream(handle, prompt, options).collect { event ->
             require(event.sequence == expectedSequence) {
                 "Inference stream sequence gap: expected $expectedSequence, received ${event.sequence}."
             }

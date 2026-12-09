@@ -53,8 +53,30 @@ interface ModelBackendCapabilityProvider {
  * advertise NATIVE_CANCELLATION only when that cancellation also stops the
  * underlying native generation rather than merely abandoning its output.
  */
+data class ModelGenerationOptions(
+    val maxTokens: Int? = null
+) {
+    init {
+        require(maxTokens == null || maxTokens in 1..8192) {
+            "maxTokens must be null or in 1..8192."
+        }
+    }
+
+    companion object {
+        val DEFAULT = ModelGenerationOptions()
+    }
+}
+
+/** Optional streaming surface. Flow provides ordered, back-pressured delivery. */
 interface StreamingModelBackend : ModelBackend, ModelBackendCapabilityProvider {
     fun generateStream(handle: ModelHandle, prompt: String): Flow<GenerationEvent>
+
+    /** Per-request overrides; legacy streaming backends retain their loaded defaults. */
+    fun generateStream(
+        handle: ModelHandle,
+        prompt: String,
+        options: ModelGenerationOptions
+    ): Flow<GenerationEvent> = generateStream(handle, prompt)
 }
 
 /** Runtime state reported by the isolated inference process, not inferred from UI state. */
