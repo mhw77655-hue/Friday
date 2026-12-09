@@ -312,12 +312,8 @@ class AndroidPlatformPorts(
      * No paid API-key provider can be selected for Builder source generation.
      */
     override fun builderCloudProviders(): List<ai.friday.assistant.cloud.NoAdditionalPaymentCloudProvider> = listOf(
-        // Prefer OVH's stronger open-weight model; Kilo's free router is the
-        // higher-throughput anonymous fallback. Neither accepts paid routing.
-        ai.friday.assistant.cloud.OvhAnonymousCloudProvider(
-            wallet = ai.friday.assistant.aiworkforce.table.SeatWalletStore(context),
-            nowMs = clock
-        ),
+        // Kilo Auto Free is explicitly documented as no-credit/no-cost.
+        // OVH anonymous access is excluded until zero-charge terms are verified.
         ai.friday.assistant.cloud.KiloAnonymousCloudProvider(
             wallet = ai.friday.assistant.aiworkforce.table.SeatWalletStore(context),
             nowMs = clock

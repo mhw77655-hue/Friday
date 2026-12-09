@@ -14,10 +14,10 @@ import java.util.concurrent.TimeUnit
 /**
  * No-key, no-payment public inference resource for bounded Builder work.
  *
- * This adapter is registered only in the Builder's no-additional-payment pool.
- * It receives public repository/plan projections only; it never receives
- * credentials, private files or device state. Anonymous quota exhaustion is a
- * typed retryable resource condition, not a reason to switch to a paid API.
+ * Optional anonymous adapter. It is deliberately excluded from the Builder's
+ * no-additional-payment pool until OVH explicitly documents zero-charge API use;
+ * anonymous access and rate limits alone do not prove that requests are free.
+ * Never pass private repository or device data to this resource.
  */
 class OvhAnonymousCloudProvider(
     private val wallet: SeatWalletStore? = null,
@@ -32,7 +32,7 @@ class OvhAnonymousCloudProvider(
         .followRedirects(false)
         .followSslRedirects(false)
         .build()
-) : NoAdditionalPaymentCloudProvider {
+) : CloudProvider {
     override val id: String = "ovh-open-weight-builder"
 
     @Volatile private var limitedUntilEpochMs: Long = 0L

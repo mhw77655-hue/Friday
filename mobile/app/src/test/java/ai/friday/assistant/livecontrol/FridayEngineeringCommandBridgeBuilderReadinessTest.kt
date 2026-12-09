@@ -15,7 +15,7 @@ class FridayEngineeringCommandBridgeBuilderReadinessTest {
             residentModelAvailable = false,
             initialWorkStates = emptyList(),
             periodicWorkStates = emptyList(),
-            builderCloudResources = listOf("ovh-open-weight-builder")
+            builderCloudResources = listOf("kilo-anonymous-free")
         )
 
         assertTrue(result.getBoolean("execution_ready"))

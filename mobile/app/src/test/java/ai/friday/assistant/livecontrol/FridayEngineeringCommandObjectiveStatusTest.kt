@@ -62,7 +62,7 @@ class FridayEngineeringCommandObjectiveStatusTest {
             residentModelAvailable = false,
             initialWorkStates = listOf("RUNNING"),
             periodicWorkStates = listOf("ENQUEUED"),
-            builderCloudResources = listOf("ovh-open-weight-builder", "kilo-anonymous-free")
+            builderCloudResources = listOf("kilo-anonymous-free")
         )
         assertTrue(ready.getBoolean("execution_ready"))
         assertTrue(ready.getBoolean("cloud_execution_authorized"))
