@@ -32,8 +32,12 @@ import kotlinx.coroutines.flow.collect
  * Reuse one sampler so CPU deltas are meaningful across admission decisions.
  */
 internal fun defaultModelResourceSnapshot(context: Context?): ResourceSnapshot =
-    context?.let { AndroidResourceSnapshot(it.applicationContext) }
-        ?: ResourceSnapshot.alwaysHealthy()
+    context?.let {
+        ShizukuAugmentedResourceSnapshot(
+            AndroidResourceSnapshot(it.applicationContext),
+            telemetryProvider = { ShizukuMemoryTelemetry.current() }
+        )
+    } ?: ResourceSnapshot.alwaysHealthy()
 
 private fun defaultModelResourceGovernor(context: Context?): ResourceGovernor {
     // Reuse one sampler so CPU deltas remain meaningful across admissions.

@@ -14,7 +14,8 @@ class ShizukuMemoryTelemetryTest {
         sdk: Int = 35,
         someAvg10: Double = 0.10,
         fullAvg10: Double = 0.05,
-        oomKills: Long = 0L
+        oomKills: Long = 0L,
+        procStat: String? = null
     ): String = JSONObject()
         .put("schema", 1)
         .put("status", "observed")
@@ -29,8 +30,42 @@ class ShizukuMemoryTelemetryTest {
             "some avg10=$someAvg10 avg60=0.10 avg300=0.10 total=10\nfull avg10=$fullAvg10 avg60=0.01 avg300=0.01 total=1"
         )
         .put("vmstat", "oom_kill $oomKills\npgscan_direct 12\npgscan_kswapd 34")
+        .apply { if (procStat != null) put("procStat", procStat) }
         .put("capturedAt", capturedAt)
         .toString()
+
+    @Test
+    fun derivesWholeDeviceCpuLoadFromTwoVerifiedAggregateProcStatSamples() {
+        ShizukuMemoryTelemetry.clearForTest()
+        assertTrue(
+            ShizukuMemoryTelemetry.accept(
+                raw(capturedAt = 10_000, procStat = "cpu 100 0 100 100 0 0 0 0"),
+                nowMs = 10_000
+            )
+        )
+        val first = ShizukuMemoryTelemetry.current(nowMs = 10_000)
+        assertNull(first?.cpuLoadPercent)
+        assertEquals("awaiting_second_sample", first?.cpuLoadStatus)
+
+        assertTrue(
+            ShizukuMemoryTelemetry.accept(
+                raw(capturedAt = 70_000, procStat = "cpu 200 0 150 150 0 0 0 0"),
+                nowMs = 70_000
+            )
+        )
+        val second = ShizukuMemoryTelemetry.current(nowMs = 70_000)
+        assertEquals("available", second?.cpuLoadStatus)
+        assertEquals(75.0, second?.cpuLoadPercent ?: -1.0, 0.001)
+    }
+
+    @Test
+    fun invalidOrMissingProcStatNeverBecomesMeasuredCpuLoad() {
+        ShizukuMemoryTelemetry.clearForTest()
+        assertTrue(ShizukuMemoryTelemetry.accept(raw(capturedAt = 10_000), nowMs = 10_000))
+        val snapshot = ShizukuMemoryTelemetry.current(nowMs = 10_000)
+        assertNull(snapshot?.cpuLoadPercent)
+        assertEquals("proc_stat_unreadable_or_malformed", snapshot?.cpuLoadStatus)
+    }
 
     @Test
     fun `isolated inference process can read fresh persisted Shizuku telemetry`() {
@@ -125,12 +160,15 @@ class ShizukuMemoryTelemetryTest {
             recentOomKills = 0,
             directPageScans = 12,
             pressureLevel = 1,
-            ageMs = 500
+            ageMs = 500,
+            cpuLoadPercent = 42.5,
+            cpuLoadStatus = "available"
         )
         val augmented = ShizukuAugmentedResourceSnapshot(base, telemetry)
 
         assertEquals(1_900L, augmented.availableMemoryMb)
-        assertEquals(12.0, augmented.cpuLoadPercent, 0.001)
+        assertEquals(42.5, augmented.cpuLoadPercent, 0.001)
+        assertEquals("available", augmented.cpuLoadStatus)
         assertEquals(1, augmented.shizukuMemoryPressureLevel)
         assertEquals(500L, augmented.shizukuMemoryTelemetryAgeMs)
         assertEquals(8_000L, augmented.swapTotalMb)

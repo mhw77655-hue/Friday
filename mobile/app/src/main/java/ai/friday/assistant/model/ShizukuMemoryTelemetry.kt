@@ -14,6 +14,34 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
+internal data class ProcStatCpuCounters(val idleTicks: Long, val totalTicks: Long)
+
+/** Parse only Linux's aggregate first CPU row; per-core and process counters are ignored. */
+internal fun parseProcStatCpuCounters(raw: String): ProcStatCpuCounters? {
+    return try {
+        val firstLine = raw.lineSequence().firstOrNull()?.trim().orEmpty()
+        val tokens = firstLine.split(Regex("\\s+"))
+        if (tokens.firstOrNull() != "cpu" || tokens.size < 5) return null
+        val ticks = tokens.drop(1).map { it.toLongOrNull() ?: return null }
+        if (ticks.size < 4 || ticks.any { it < 0L }) return null
+        val idle = Math.addExact(ticks[3], ticks.getOrElse(4) { 0L })
+        val total = ticks.take(8).fold(0L) { sum, value -> Math.addExact(sum, value) }
+        if (total <= 0L || idle > total) null else ProcStatCpuCounters(idle, total)
+    } catch (_: Exception) {
+        null
+    }
+}
+
+internal fun calculateProcStatCpuLoad(
+    previous: ProcStatCpuCounters,
+    current: ProcStatCpuCounters
+): Double? {
+    val totalDelta = current.totalTicks - previous.totalTicks
+    val idleDelta = current.idleTicks - previous.idleTicks
+    if (totalDelta <= 0L || idleDelta < 0L || idleDelta > totalDelta) return null
+    return (((totalDelta - idleDelta) * 100.0) / totalDelta).coerceIn(0.0, 100.0)
+}
+
 /**
  * Cached, lightweight Shizuku kernel telemetry for model admission.
  *
@@ -34,7 +62,11 @@ object ShizukuMemoryTelemetry {
         val recentOomKills: Long,
         val directPageScans: Long?,
         val pressureLevel: Int?,
-        val ageMs: Long
+        val ageMs: Long,
+        val cpuLoadPercent: Double? = null,
+        val cpuLoadStatus: String = "not_sampled",
+        val cpuIdleTicks: Long? = null,
+        val cpuTotalTicks: Long? = null
     )
 
     private const val MAX_SNAPSHOT_AGE_MS = 90_000L
@@ -105,8 +137,27 @@ object ShizukuMemoryTelemetry {
             memoryProcesses = ""
         )
         if (report.totalMb == null || report.availableMb == null) return false
-        val previous = latest.get()
+        val previous = latest.get() ?: readPersisted(nowMs)
         if (previous != null && capturedAt < previous.capturedAtMs) return false
+        val cpuCounters = parseProcStatCpuCounters(root.optString("procStat"))
+        val previousCpuCounters = previous?.takeIf {
+            capturedAt > it.capturedAtMs &&
+                capturedAt - it.capturedAtMs <= REFRESH_INTERVAL_MS * 2
+        }?.let { old ->
+            if (old.cpuIdleTicks != null && old.cpuTotalTicks != null) {
+                ProcStatCpuCounters(old.cpuIdleTicks, old.cpuTotalTicks)
+            } else null
+        }
+        val cpuLoad = when {
+            cpuCounters == null || previousCpuCounters == null -> null
+            else -> calculateProcStatCpuLoad(previousCpuCounters, cpuCounters)
+        }
+        val cpuStatus = when {
+            cpuCounters == null -> "proc_stat_unreadable_or_malformed"
+            previousCpuCounters == null -> "awaiting_second_sample"
+            cpuLoad == null -> "invalid_counter_delta"
+            else -> "available"
+        }
         val recentOomKills = if (
             previous != null &&
             previous.oomKills != null &&
@@ -138,7 +189,11 @@ object ShizukuMemoryTelemetry {
             recentOomKills = recentOomKills,
             directPageScans = report.directPageScans,
             pressureLevel = pressureLevel,
-            ageMs = 0L
+            ageMs = 0L,
+            cpuLoadPercent = cpuLoad,
+            cpuLoadStatus = cpuStatus,
+            cpuIdleTicks = cpuCounters?.idleTicks,
+            cpuTotalTicks = cpuCounters?.totalTicks
         )
         latest.set(snapshot)
         persist(snapshot)
@@ -164,6 +219,10 @@ object ShizukuMemoryTelemetry {
                 .put("recentOomKills", snapshot.recentOomKills)
                 .put("directPageScans", snapshot.directPageScans ?: JSONObject.NULL)
                 .put("pressureLevel", snapshot.pressureLevel ?: JSONObject.NULL)
+                .put("cpuLoadPercent", snapshot.cpuLoadPercent ?: JSONObject.NULL)
+                .put("cpuLoadStatus", snapshot.cpuLoadStatus)
+                .put("cpuIdleTicks", snapshot.cpuIdleTicks ?: JSONObject.NULL)
+                .put("cpuTotalTicks", snapshot.cpuTotalTicks ?: JSONObject.NULL)
             val temporary = File(parent, file.name + ".tmp")
             temporary.writeText(json.toString())
             if (!temporary.renameTo(file)) {
@@ -192,6 +251,14 @@ object ShizukuMemoryTelemetry {
         val pressure = if (root.isNull("pressureLevel")) null else {
             root.optInt("pressureLevel").takeIf { it in 0..2 }
         }
+        val cpuLoad = if (root.isNull("cpuLoadPercent")) null else {
+            root.optDouble("cpuLoadPercent").takeIf { it.isFinite() && it in 0.0..100.0 }
+        }
+        val cpuStatus = root.optString("cpuLoadStatus", "not_sampled")
+            .takeIf { it in setOf("available", "awaiting_second_sample", "proc_stat_unreadable_or_malformed", "invalid_counter_delta") }
+            ?: "not_sampled"
+        val cpuIdle = nullableLong("cpuIdleTicks")
+        val cpuTotal = nullableLong("cpuTotalTicks")
         return Snapshot(
             uid = uid,
             capturedAtMs = capturedAt,
@@ -205,7 +272,11 @@ object ShizukuMemoryTelemetry {
             recentOomKills = nullableLong("recentOomKills")?.coerceAtLeast(0L) ?: 0L,
             directPageScans = nullableLong("directPageScans"),
             pressureLevel = pressure,
-            ageMs = nowMs - capturedAt
+            ageMs = nowMs - capturedAt,
+            cpuLoadPercent = cpuLoad,
+            cpuLoadStatus = cpuStatus,
+            cpuIdleTicks = cpuIdle,
+            cpuTotalTicks = cpuTotal
         )
     }
 
@@ -219,17 +290,30 @@ object ShizukuMemoryTelemetry {
     }
 }
 
-/** Adds fresh Shizuku memory-pressure evidence without replacing Android's live resource readings. */
+/** Adds fresh Shizuku kernel evidence without replacing Android's live resource readings. */
 class ShizukuAugmentedResourceSnapshot(
     private val base: ResourceSnapshot,
-    private val telemetry: ShizukuMemoryTelemetry.Snapshot
+    private val telemetryProvider: () -> ShizukuMemoryTelemetry.Snapshot?
 ) : ResourceSnapshot by base {
-    override val shizukuMemoryPressureLevel: Int? = telemetry.pressureLevel
-    override val shizukuMemoryTelemetryAgeMs: Long = telemetry.ageMs
-    override val recentOomKills: Long = telemetry.recentOomKills
-    override val psiSomeAvg10: Double? = telemetry.psiSomeAvg10
-    override val psiFullAvg10: Double? = telemetry.psiFullAvg10
-    override val swapTotalMb: Long? = telemetry.swapTotalMb
-    override val swapFreeMb: Long? = telemetry.swapFreeMb
-    override val oomKillCount: Long? = telemetry.oomKills
+    constructor(base: ResourceSnapshot, telemetry: ShizukuMemoryTelemetry.Snapshot) :
+        this(base, { telemetry })
+
+    private val telemetry: ShizukuMemoryTelemetry.Snapshot?
+        get() = telemetryProvider()
+
+    override val cpuLoadPercent: Double
+        get() = telemetry?.cpuLoadPercent ?: base.cpuLoadPercent
+    override val cpuLoadStatus: String
+        get() {
+            val sample = telemetry
+            return if (sample?.cpuLoadPercent != null) sample.cpuLoadStatus else base.cpuLoadStatus
+        }
+    override val shizukuMemoryPressureLevel: Int? get() = telemetry?.pressureLevel
+    override val shizukuMemoryTelemetryAgeMs: Long get() = telemetry?.ageMs ?: Long.MAX_VALUE
+    override val recentOomKills: Long get() = telemetry?.recentOomKills ?: base.recentOomKills
+    override val psiSomeAvg10: Double? get() = telemetry?.psiSomeAvg10
+    override val psiFullAvg10: Double? get() = telemetry?.psiFullAvg10
+    override val swapTotalMb: Long? get() = telemetry?.swapTotalMb
+    override val swapFreeMb: Long? get() = telemetry?.swapFreeMb
+    override val oomKillCount: Long? get() = telemetry?.oomKills
 }

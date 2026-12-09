@@ -35,7 +35,7 @@ class AndroidResourceSnapshotInstrumentedFixture {
         )
         assertTrue(
             "production ModelManager default must resolve to live Android telemetry",
-            productionDefault is AndroidResourceSnapshot
+            productionDefault is ShizukuAugmentedResourceSnapshot
         )
         assertTrue("availableMemoryMb must be a real positive value", s.availableMemoryMb > 0)
         val cpuPercent = s.cpuLoadPercent

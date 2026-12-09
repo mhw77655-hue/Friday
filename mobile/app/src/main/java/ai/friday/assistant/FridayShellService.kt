@@ -286,6 +286,8 @@ class FridayShellService : IFridayShellService.Stub() {
             .put("uid", uid)
             .put("sdk", sdk)
             .put("meminfo", readFile("/proc/meminfo", 4_000))
+            // Aggregate CPU counters only; no per-process names or usage leave the daemon.
+            .put("procStat", readFile("/proc/stat", 512))
             .put("memoryPressure", readFile("/proc/pressure/memory", 1_500))
             .put("vmstat", readSelectedFileLines(
                 "/proc/vmstat",
