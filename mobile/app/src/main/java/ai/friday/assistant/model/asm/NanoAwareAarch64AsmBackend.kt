@@ -27,6 +27,22 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.flow
 
 /**
+ * Convert the inspector's tensor-level profile into the exact admission input
+ * used by both imported and pinned catalog models. Incomplete estimates remain
+ * incomplete so Nano fails closed rather than treating file size as RAM usage.
+ */
+internal fun modelWorkingSetEstimate(
+    fileBytes: Long,
+    profile: ai.friday.assistant.model.storage.GgufRuntimeMemoryProfile
+): ModelWorkingSetEstimate = ModelWorkingSetEstimate(
+    modelFileBytes = fileBytes,
+    directWeightBytes = profile.directWeightBytes,
+    convertedWeightBytes = profile.convertedWeightBytes,
+    auxiliaryBytes = profile.auxiliaryBytes,
+    complete = profile.hasCompleteEstimate
+)
+
+/**
  * Friday-owned offline model policy around the llm.asm AArch64 worker.
  *
  * It preserves the app-private model vault and Nano admission/re-admission.
@@ -121,13 +137,9 @@ class NanoAwareAarch64AsmBackend(
                         if (incompatibility != null) {
                             lastReason = incompatibility
                         } else {
-                            val memoryProfile = inspection.runtimeMemoryProfile
-                            val workingSet = ModelWorkingSetEstimate(
-                                modelFileBytes = file.length(),
-                                directWeightBytes = memoryProfile.directWeightBytes,
-                                convertedWeightBytes = memoryProfile.convertedWeightBytes,
-                                auxiliaryBytes = memoryProfile.auxiliaryBytes,
-                                complete = memoryProfile.hasCompleteEstimate
+                            val workingSet = modelWorkingSetEstimate(
+                                fileBytes = file.length(),
+                                profile = inspection.runtimeMemoryProfile
                             )
                             val gate = controller.admitModel(workingSet, requestedContext)
                             if (gate.allowed) {
@@ -149,7 +161,27 @@ class NanoAwareAarch64AsmBackend(
             val file = configuredFile ?: canonicalFile
             if (file.canonicalFile != canonicalFile.canonicalFile) continue
             if (!modelLibrary.isVerifiedInstalled(asset)) continue
-            val gate = controller.admitModel(file.length(), requestedContext)
+            // Catalog presets must use the same parsed tensor working-set estimate
+            // as imported GGUFs. File size alone misses worker-side Q8_0 conversion.
+            val inspection = try {
+                GgufInspector.inspect(file)
+            } catch (error: Exception) {
+                lastReason = error.message ?: "Pinned catalog GGUF structure is invalid."
+                continue
+            }
+            val incompatibility = Aarch64GgufRuntimeCapabilities.rejectionReason(
+                inspection,
+                workerSupportsQ4K
+            )
+            if (incompatibility != null) {
+                lastReason = incompatibility
+                continue
+            }
+            val workingSet = modelWorkingSetEstimate(
+                fileBytes = file.length(),
+                profile = inspection.runtimeMemoryProfile
+            )
+            val gate = controller.admitModel(workingSet, requestedContext)
             if (!gate.allowed) {
                 lastReason = gate.reason
                 continue
@@ -157,6 +189,7 @@ class NanoAwareAarch64AsmBackend(
             selectedFile = file
             selectedId = asset.id
             admission = gate
+            selectedWorkingSet = workingSet
             break
         }
 

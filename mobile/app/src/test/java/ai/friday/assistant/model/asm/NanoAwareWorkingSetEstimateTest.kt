@@ -1,0 +1,45 @@
+package ai.friday.assistant.model.asm
+
+import ai.friday.assistant.model.storage.GgufRuntimeMemoryProfile
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class NanoAwareWorkingSetEstimateTest {
+    @Test
+    fun preservesDirectConvertedAndAuxiliaryTensorAllocations() {
+        val profile = GgufRuntimeMemoryProfile(
+            directWeightBytes = 128L * 1024L * 1024L,
+            convertedWeightBytes = 256L * 1024L * 1024L,
+            auxiliaryBytes = 16L * 1024L * 1024L,
+            unknownTensorCount = 0
+        )
+
+        val estimate = modelWorkingSetEstimate(
+            fileBytes = 300L * 1024L * 1024L,
+            profile = profile
+        )
+
+        assertEquals(300L * 1024L * 1024L, estimate.modelFileBytes)
+        assertEquals(profile.directWeightBytes, estimate.directWeightBytes)
+        assertEquals(profile.convertedWeightBytes, estimate.convertedWeightBytes)
+        assertEquals(profile.auxiliaryBytes, estimate.auxiliaryBytes)
+        assertTrue(estimate.complete)
+    }
+
+    @Test
+    fun incompleteTensorProfileRemainsIneligibleForAdmission() {
+        val estimate = modelWorkingSetEstimate(
+            fileBytes = 300L * 1024L * 1024L,
+            profile = GgufRuntimeMemoryProfile(
+                directWeightBytes = 128L * 1024L * 1024L,
+                convertedWeightBytes = 0L,
+                auxiliaryBytes = 0L,
+                unknownTensorCount = 1
+            )
+        )
+
+        assertFalse(estimate.complete)
+    }
+}
