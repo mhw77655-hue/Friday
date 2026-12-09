@@ -36,8 +36,9 @@ sealed interface GateResult {
  * whenever an environment is activated (permissionPolicy + safetyRestrictions).
  */
 data class GateConfig(
-    val permissionPolicy: PermissionPolicy = PermissionPolicy.FULL,
-    val safetyRestrictions: SafetyRestrictions = SafetyRestrictions.NONE
+    // Until an environment is successfully activated, authorization fails closed.
+    val permissionPolicy: PermissionPolicy = PermissionPolicy.SAFE_MODE,
+    val safetyRestrictions: SafetyRestrictions = SafetyRestrictions.MAX
 ) {
     /**
      * Highest risk that may be auto-approved under the current policy.

@@ -2,14 +2,20 @@ package ai.friday.assistant.env
 
 import android.content.Context
 import ai.friday.assistant.humancore.store.FileStorage
+import ai.friday.assistant.approval.ApprovalGate
+import ai.friday.assistant.approval.GateConfig
 import ai.friday.assistant.model.ModelManager
 import ai.friday.assistant.runtime.RuntimeBinder
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * LiquidEnvironmentManager — authoritative owner of the currently active environment.
@@ -35,6 +41,7 @@ class LiquidEnvironmentManager(
     private val scope: CoroutineScope
 ) {
     private val repository = EnvironmentRepository(fileStorage)
+    private val activationMutex = Mutex()
 
     // Active environment state
     private val _activeEnvironment = MutableStateFlow<EnvironmentProfile?>(null)
@@ -69,7 +76,27 @@ class LiquidEnvironmentManager(
         val targetProfile = profiles.find { it.id == activeId }
             ?: profiles.first { it.id == "local-on-device" }
 
-        activate(targetProfile)
+        val restored = activate(targetProfile)
+        if (restored.isFailure) {
+            // A persisted profile can become unsupported after an app update.
+            // Never leave startup with no selected environment when the known
+            // safe built-in remains available.
+            val safeProfile = profiles.firstOrNull { it.id == "safe" }
+                ?: throw IllegalStateException(
+                    "Saved environment failed and no safe fallback profile exists.",
+                    restored.exceptionOrNull()
+                )
+            if (safeProfile.id == targetProfile.id) {
+                throw restored.exceptionOrNull()
+                    ?: IllegalStateException("Safe environment activation failed.")
+            }
+            activate(safeProfile).getOrElse { fallbackFailure ->
+                throw IllegalStateException(
+                    "Saved environment and safe fallback both failed to activate.",
+                    fallbackFailure
+                ).also { restored.exceptionOrNull()?.let(it::addSuppressed) }
+            }
+        }
     }
 
     /** Register a new custom profile */
@@ -85,45 +112,63 @@ class LiquidEnvironmentManager(
     }
 
     /** Activate an environment by profile */
-    suspend fun activate(profile: EnvironmentProfile): Result<Unit> {
-        // Cancel any in-flight activation
-        activationJob?.cancel()
+    suspend fun activate(profile: EnvironmentProfile): Result<Unit> = activationMutex.withLock {
+        // Serialize transitions. A cancelled activation must finish unwinding
+        // before the next transition snapshots the active environment.
+        activationJob?.cancelAndJoin()
 
-        activationJob = scope.launch {
+        var activationFailure: Exception? = null
+        val previous = _activeEnvironment.value
+        val job = scope.launch {
             _lifecycleEvents.emit(EnvironmentLifecycleEvent.Activating(profile.id))
-
             try {
-                // 1. Deactivate current if different
-                _activeEnvironment.value?.let { current ->
-                    if (current.id != profile.id) {
-                        deactivateInternal(current)
-                    }
-                }
-
-                // 2. Validate profile is available
-                val available = _availableEnvironments.value
-                val target = available.find { it.id == profile.id }
+                // Validate before deactivating the current environment.
+                val target = _availableEnvironments.value.find { it.id == profile.id }
                     ?: throw IllegalStateException("Profile ${profile.id} not registered")
 
-                // 3. Apply the environment
-                val result = applyEnvironment(target)
-
-                if (result.isSuccess) {
-                    _activeEnvironment.value = target
-                    repository.saveActiveProfileId(target.id)
-                    _lifecycleEvents.emit(EnvironmentLifecycleEvent.Active(target))
-                } else {
-                    throw result.exceptionOrNull() ?: IllegalStateException("Activation failed")
+                if (previous != null && previous.id != target.id) {
+                    deactivateInternal(previous)
                 }
-            } catch (e: Exception) {
-                _lifecycleEvents.emit(EnvironmentLifecycleEvent.Failed(profile.id, e))
-                // Try to restore previous
-                _activeEnvironment.value?.let { restore(it) }
+
+                // Provider selection is authoritative: a rejected provider must
+                // never be reported as an active environment.
+                applyEnvironment(target).getOrThrow()
+                repository.saveActiveProfileId(target.id)
+                _activeEnvironment.value = target
+                _lifecycleEvents.emit(EnvironmentLifecycleEvent.Active(target))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                activationFailure = failure
+                _lifecycleEvents.emit(EnvironmentLifecycleEvent.Failed(profile.id, failure))
+
+                // Restore synchronously. Never report the previous environment
+                // active while its runtime and authorization policy are unrestored.
+                if (previous != null) {
+                    try {
+                        applyEnvironment(previous).getOrThrow()
+                        _activeEnvironment.value = previous
+                    } catch (restoreCancelled: CancellationException) {
+                        throw restoreCancelled
+                    } catch (restoreFailure: Exception) {
+                        failure.addSuppressed(restoreFailure)
+                        _activeEnvironment.value = null
+                        ApprovalGate.configure(GateConfig())
+                    }
+                } else {
+                    _activeEnvironment.value = null
+                    ApprovalGate.configure(GateConfig())
+                }
             }
         }
+        activationJob = job
+        job.join()
 
-        activationJob?.join()
-        return Result.success(Unit)
+        activationFailure?.let { return@withLock Result.failure(it) }
+        if (job.isCancelled) {
+            return@withLock Result.failure(CancellationException("Environment activation was cancelled."))
+        }
+        Result.success(Unit)
     }
 
     /** Delete a custom profile (built-ins are immutable) */
@@ -132,8 +177,12 @@ class LiquidEnvironmentManager(
             ?: return Result.failure(IllegalArgumentException("Profile not found: $profileId"))
         if (profile.isBuiltIn) return Result.failure(IllegalArgumentException("Built-in profiles cannot be deleted"))
         if (_activeEnvironment.value?.id == profileId) {
-            // Fall back to the safe built-in before removing the active profile
-            activate("safe")
+            // Do not delete the active profile unless the safe fallback really
+            // became active; a failed transition must leave the profile intact.
+            val fallback = activate("safe")
+            if (fallback.isFailure) return Result.failure(
+                fallback.exceptionOrNull() ?: IllegalStateException("Safe environment activation failed.")
+            )
         }
         val updated = _availableEnvironments.value.filterNot { it.id == profileId }
         _availableEnvironments.value = updated
@@ -151,74 +200,65 @@ class LiquidEnvironmentManager(
     }
 
     /** Deactivate current environment */
-    suspend fun deactivate() {
-        _activeEnvironment.value?.let { deactivateInternal(it) }
-        _activeEnvironment.value = null
-        _lifecycleEvents.emit(EnvironmentLifecycleEvent.Deactivated)
+    suspend fun deactivate() = activationMutex.withLock {
+        try {
+            _activeEnvironment.value?.let { deactivateInternal(it) }
+        } finally {
+            _activeEnvironment.value = null
+            // No active environment means no inherited permissions.
+            ApprovalGate.configure(GateConfig())
+            _lifecycleEvents.emit(EnvironmentLifecycleEvent.Deactivated)
+        }
     }
 
     /** Switch to next environment in list (for quick cycling) */
     suspend fun cycleNext(): Result<Unit> {
         val current = _activeEnvironment.value
         val available = _availableEnvironments.value
+        if (available.isEmpty()) {
+            return Result.failure(IllegalStateException("No environment profiles are available."))
+        }
         val currentIndex = available.indexOfFirst { it.id == current?.id }
         val nextIndex = if (currentIndex >= 0) (currentIndex + 1) % available.size else 0
         return activate(available[nextIndex])
     }
 
     private suspend fun applyEnvironment(profile: EnvironmentProfile): Result<Unit> = try {
-        // 1. Switch ModelManager provider
-        modelManager.switchProvider(profile.provider, profile.modelSource)
+        // Provider selection is authoritative. A configured-but-unsupported
+        // provider must not be mistaken for an activated environment.
+        modelManager.switchProvider(profile.provider, profile.modelSource).getOrThrow()
 
-        // 2. Attach RuntimeBinder to appropriate runtime
         when (profile.provider) {
             ModelProviderType.REMOTE_FRIDAY -> {
+                // RuntimeBinder records an explicit disconnected/failed state
+                // when no authenticated remote handshake is available.
                 runtimeBinder.attachToRemote(profile.modelSource)
             }
             ModelProviderType.LLAMA_CPP, ModelProviderType.OLLAMA -> {
+                // A selected local profile may be temporarily unreachable;
+                // RuntimeBinder exposes that state independently.
                 runtimeBinder.attachLocal(profile.modelSource)
             }
-            else -> {
-                runtimeBinder.detach()
-            }
+            else -> runtimeBinder.detach()
         }
 
-        // 3. Retain Friday's independent memory policy
-        // Friday's cognitive composition owns memory policy independently of provider switches.
-
-        // 4. Apply permission policy (affects DecisionGate)
-        // This is a conceptual hook - DecisionGate reads from environment
-        // Friday's permission gate consumes the active profile.
-
-        // 5. Configure available tools
-        // Capability availability is evaluated by Friday's capability fabric.
-
-        // 6. Apply sync behavior (affects ObsidianSync)
-        // Sync policy is handled by the repository/continuity layer.
-
-        // 7. Apply latency preference (affects LatencyLayer)
-        // latencyLayer.setLatencyPreference(profile.latencyPreference)
-
-        // 8. Apply offline behavior
-        // Offline behaviour belongs to Friday's host/resource policy.
-
-        // 9. Apply UI behavior (emitted via lifecycle event for UI to react)
-
-        // 10. Apply safety restrictions
-        // Safety restrictions remain in the local authorization path.
-
+        // Authorization follows only a successfully applied environment.
+        ApprovalGate.configure(
+            GateConfig(
+                permissionPolicy = profile.permissionPolicy,
+                safetyRestrictions = profile.safetyRestrictions
+            )
+        )
         Result.success(Unit)
-    } catch (e: Exception) {
-        Result.failure(e)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (failure: Exception) {
+        Result.failure(failure)
     }
 
     private suspend fun deactivateInternal(profile: EnvironmentProfile) {
         // Cleanup: detach runtime, flush pending sync, etc.
         runtimeBinder.detach()
-    }
-
-    private fun restore(profile: EnvironmentProfile) {
-        scope.launch { applyEnvironment(profile) }
     }
 
     private fun validate(profile: EnvironmentProfile) {
