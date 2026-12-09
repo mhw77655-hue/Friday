@@ -78,7 +78,7 @@ class FridayEngineeringCommandObjectiveStatusTest {
     }
 
     @Test
-    fun localInvestigationDoesNotAuthorizeCloudSourceSynthesisOrPublication() {
+    fun loadedLocalModelCanSynthesizeButMissingRepositoryCredentialBlocksExecution() {
         val result = FridayEngineeringCommandBridge.summarizeBuilderReadiness(
             chatGptConsentEnabled = false,
             chatGptConnected = false,
@@ -88,13 +88,13 @@ class FridayEngineeringCommandObjectiveStatusTest {
             periodicWorkStates = emptyList()
         )
         assertFalse(result.getBoolean("execution_ready"))
-        assertTrue(result.getBoolean("local_execution_authorized"))
+        assertFalse(result.getBoolean("local_execution_authorized"))
         assertTrue(result.getBoolean("local_investigation_available"))
         assertFalse(result.getBoolean("cloud_execution_authorized"))
         assertFalse(result.getBoolean("source_synthesis_ready"))
-        assertFalse(result.getBoolean("local_source_synthesis_enabled"))
+        assertTrue(result.getBoolean("local_source_synthesis_enabled"))
         assertFalse(result.getBoolean("candidate_publication_ready"))
-        assertTrue(result.getJSONArray("blockers").toString().contains("no_no_additional_payment_builder_resource_available"))
+        assertFalse(result.getJSONArray("blockers").toString().contains("no_local_or_no_additional_payment_builder_resource_available"))
         assertTrue(result.getJSONArray("blockers").toString().contains("github_repository_credential_missing"))
     }
 
@@ -110,7 +110,7 @@ class FridayEngineeringCommandObjectiveStatusTest {
         )
         assertFalse(result.getBoolean("execution_ready"))
         assertFalse(result.getBoolean("candidate_publication_ready"))
-        assertTrue(result.getJSONArray("blockers").toString().contains("no_no_additional_payment_builder_resource_available"))
+        assertTrue(result.getJSONArray("blockers").toString().contains("no_local_or_no_additional_payment_builder_resource_available"))
         assertFalse(result.getBoolean("worker_active"))
         assertEquals("BLOCKED", result.getString("execution_state"))
     }

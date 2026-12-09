@@ -44,7 +44,8 @@ class FridayEngineeringCommandBridgeBuilderReadinessTest {
         assertFalse(result.getBoolean("candidate_publication_ready"))
         assertTrue(result.getJSONArray("blockers").toString().contains("github_repository_credential_missing"))
         assertFalse(result.getJSONArray("blockers").toString().contains("no_local_or_no_additional_payment_builder_resource_available"))
-        assertTrue(result.getBoolean("repository_visibility_verification_required"))
+        assertFalse(result.getBoolean("repository_visibility_verification_required"))
+        assertEquals("NOT_CHECKED", result.getString("repository_visibility_state"))
     }
 
     @Test
@@ -84,8 +85,7 @@ class FridayEngineeringCommandBridgeBuilderReadinessTest {
         assertFalse(result.getBoolean("candidate_publication_ready"))
         assertTrue(result.getJSONArray("blockers").toString().contains("github_repository_credential_missing"))
     }
-}
-    
+
     @Test
     fun loadedReasoningTierAndRepositoryCredentialEnableLocalBuilderWithoutCloud() {
         val result = FridayEngineeringCommandBridge.summarizeBuilderReadiness(
@@ -141,3 +141,4 @@ class FridayEngineeringCommandBridgeBuilderReadinessTest {
         assertFalse(result.getBoolean("execution_ready"))
         assertFalse(result.getBoolean("local_generation_options_available"))
     }
+}

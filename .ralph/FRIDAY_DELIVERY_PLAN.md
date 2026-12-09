@@ -4102,3 +4102,16 @@ Settings now labels the section “GITHUB REPOSITORY ACCESS — BUILDER + REPORT
 ### Validation and device gate
 
 The exact-mainline CI run for the cumulative tree is pending. It must pass all six JVM shards, per-request options propagation, Builder route/readiness tests, full source audit, debug APK build and disposable-phone instrumentation. The phone remains on 1.0.1216 / source `b7d9a258`, has no configured GitHub token and has no admitted local model. Do not install or claim Builder acceptance until a signed candidate built from the validated exact head is available and its provenance is checked.
+
+## 48.14 2026-12-09 — CI assertion corrections for local-first Builder
+
+The first readiness and local-decomposition runs caught stale assertions from the former cloud-only/resident-only contract. The production security gates were not relaxed.
+
+- `FridayEngineeringCommandObjectiveStatusTest` now distinguishes local investigation, local source synthesis, and publication authorization: a loaded local model can synthesize locally, but a missing GitHub repository credential still blocks execution/publication.
+- A cloud resource without a repository credential cannot verify repository visibility. The truthful state is `NOT_CHECKED`, not “verification required at dispatch”; dispatch is not authorized until the credential exists.
+- The no-local/no-cloud blocker uses the new explicit `no_local_or_no_additional_payment_builder_resource_available` identifier.
+- `ObjectiveTaskDecomposer` now checks for a loaded local tier before checking the backend's per-request output-budget capability, so a missing model reports the primary blocker. The test name now says “local model” because either reasoning or resident tier is accepted.
+- The decomposer test fake now advertises the same streaming + per-request-generation capabilities required by the production local path and delegates actual prompt capture/generation to the fake model backend.
+- The readiness test additions are kept inside the JUnit test class, not as top-level annotated functions.
+
+Run #6061 identified two outdated ObjectiveStatus assertions; run #6062 identified the visibility expectation and decomposer error-contract expectation. The corrected cumulative tree must be validated by a fresh exact-head run. No install is authorized.

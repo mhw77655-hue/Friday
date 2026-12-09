@@ -22,12 +22,12 @@ class ObjectiveTaskDecomposer(
     )
 
     suspend fun decompose(parent: JSONObject): ResultPacket {
+        val tier = listOf(ModelTier.ON_DEMAND_REASONING, ModelTier.RESIDENT)
+            .firstOrNull(modelManager::isTierAvailable)
+            ?: throw IllegalArgumentException("Friday has no loaded local resident or reasoning model.")
         require(modelManager.supportsPerRequestGenerationOptions()) {
             "The active local backend cannot apply the Builder's bounded output budget."
         }
-        val tier = listOf(ModelTier.ON_DEMAND_REASONING, ModelTier.RESIDENT)
-            .firstOrNull(modelManager::isTierAvailable)
-            ?: throw IllegalStateException("Friday has no loaded local resident or reasoning model.")
 
         val prompt = SYSTEM_PROMPT.trimIndent() + "\n\n" + buildString {
             appendLine("Parent task: " + parent.optString("task_id"))

@@ -1,9 +1,16 @@
 package ai.friday.assistant.bootstrap.plan
 
 import ai.friday.assistant.model.FakeModelBackend
+import ai.friday.assistant.model.GenerationEvent
+import ai.friday.assistant.model.ModelBackend
+import ai.friday.assistant.model.ModelBackendCapabilities
+import ai.friday.assistant.model.ModelBackendCapability
+import ai.friday.assistant.model.ModelGenerationOptions
 import ai.friday.assistant.model.ModelManager
-import ai.friday.assistant.model.ModelTier
 import ai.friday.assistant.model.OrganRole
+import ai.friday.assistant.model.StreamingModelBackend
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -14,14 +21,40 @@ import org.junit.Test
 
 class ObjectiveTaskDecomposerTest {
     private fun manager(response: String): Pair<ModelManager, FakeModelBackend> {
-        val backend = FakeModelBackend(cannedResponse = { response })
+        val fakeBackend = FakeModelBackend(cannedResponse = { response })
+        val backend = FakeStreamingModelBackend(fakeBackend)
         val manager = ModelManager(
             context = null,
             scope = CoroutineScope(Dispatchers.Default),
             backend = backend,
             autoSweep = false
         )
-        return manager to backend
+        return manager to fakeBackend
+    }
+
+    private class FakeStreamingModelBackend(
+        private val delegate: FakeModelBackend
+    ) : StreamingModelBackend, ModelBackend by delegate {
+        override fun capabilities(): ModelBackendCapabilities =
+            ModelBackendCapabilities(
+                supported = setOf(
+                    ModelBackendCapability.STREAMING,
+                    ModelBackendCapability.PER_REQUEST_GENERATION_OPTIONS
+                )
+            )
+
+        override fun generateStream(handle: ai.friday.assistant.model.ModelHandle, prompt: String): Flow<GenerationEvent> =
+            generateStream(handle, prompt, ModelGenerationOptions.DEFAULT)
+
+        override fun generateStream(
+            handle: ai.friday.assistant.model.ModelHandle,
+            prompt: String,
+            options: ModelGenerationOptions
+        ): Flow<GenerationEvent> = flow {
+            val content = delegate.generate(handle, prompt, options)
+            emit(GenerationEvent.TextDelta(0, content))
+            emit(GenerationEvent.Completed(1, "eos"))
+        }
     }
 
     private fun parentTask() = JSONObject()
@@ -115,7 +148,7 @@ class ObjectiveTaskDecomposerTest {
         assertTrue(failure is IllegalArgumentException)
     }
 
-    @Test fun `decomposition refuses to run without a loaded resident model`() = runBlocking {
+    @Test fun `decomposition refuses to run without a loaded local model`() = runBlocking {
         val (manager, _) = manager("{}")
         val error = runCatching { ObjectiveTaskDecomposer(manager).decompose(parentTask()) }.exceptionOrNull()
         assertTrue(error is IllegalArgumentException)
