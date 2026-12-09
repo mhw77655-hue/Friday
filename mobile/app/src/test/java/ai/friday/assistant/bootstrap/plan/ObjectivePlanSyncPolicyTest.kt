@@ -20,6 +20,30 @@ class ObjectivePlanSyncPolicyTest {
     }
 
     @Test
+    fun aValidPlanFromAnOlderAppRevisionIsNotExecutionReady() {
+        assertFalse(
+            ObjectivePlanSyncPolicy.isCurrentPlan(
+                existingPlanValid = true,
+                metadataMatches = true,
+                installedSourceRevision = "old-source-revision",
+                currentSourceRevision = "new-source-revision"
+            )
+        )
+    }
+
+    @Test
+    fun aValidPlanFromTheCurrentAppRevisionIsExecutionReady() {
+        assertTrue(
+            ObjectivePlanSyncPolicy.isCurrentPlan(
+                existingPlanValid = true,
+                metadataMatches = true,
+                installedSourceRevision = "same-source-revision",
+                currentSourceRevision = "same-source-revision"
+            )
+        )
+    }
+
+    @Test
     fun sameRevisionAndMatchingMetadataPreservesTheLocalPlan() {
         assertFalse(
             ObjectivePlanSyncPolicy.shouldSeedBundledPlan(
