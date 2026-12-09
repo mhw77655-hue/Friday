@@ -55,7 +55,7 @@ class ObjectiveExecutionWorker(
             if (parent != null) {
                 if (manager == null || !manager.isTierAvailable(ModelTier.RESIDENT)) {
                     val builderRouter = FridayEngine.builderCloudModelRouter
-                    if (builderRouter != null && builderRouter.poolMembers().isNotEmpty()) {
+                    if (builderRouter != null && builderRouter.resourceIds().isNotEmpty()) {
                         ObjectiveCloudDecompositionWorker.enqueue(applicationContext, parent.getString("task_id"))
                         android.util.Log.i(TAG, "No resident model is installed; dispatched this PUBLIC objective digest to Friday's no-additional-payment cloud resource pool.")
                     } else {
