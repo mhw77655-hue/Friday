@@ -2,9 +2,9 @@ package ai.friday.assistant.model.storage
 
 /**
  * Capability declaration for the exact pinned AArch64 llm.asm worker packaged
- * by Friday. Architecture and tensor storage types are checked before the
- * worker is launched; its own loader remains the final authority for shapes,
- * tokenizer metadata and model-specific layout constraints.
+ * by Friday. Architecture, tensor storage and known chat-template fingerprints
+ * are checked before the worker is launched; its own loader remains the final
+ * authority for shapes, token IDs and model-specific layout constraints.
  */
 object Aarch64GgufRuntimeCapabilities {
     const val adapterId = "llm.asm-aarch64"
