@@ -4,6 +4,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
+import ai.friday.assistant.model.ResourceSnapshot
 
 /** A point-in-time view of the host, deliberately independent of Android APIs. */
 data class HostResourceState(
@@ -301,3 +302,11 @@ class NanoSymbioticPolicy {
         )
     }
 }
+
+
+/** Preserve measurement provenance when a host adapter adjusts admission values. */
+internal fun ResourceSnapshot.withMeasurementProvenanceFrom(source: ResourceSnapshot): ResourceSnapshot =
+    object : ResourceSnapshot by this {
+        override val cpuLoadStatus: String = source.cpuLoadStatus
+        override val thermalStatus: String = source.thermalStatus
+    }

@@ -286,7 +286,7 @@ class NanoSymbioticController(
             override val swapTotalMb: Long? = ShizukuMemoryTelemetry.current()?.swapTotalMb
             override val swapFreeMb: Long? = ShizukuMemoryTelemetry.current()?.swapFreeMb
             override val oomKillCount: Long? = ShizukuMemoryTelemetry.current()?.oomKills
-        }
+        }.withMeasurementProvenanceFrom(device)
     }
 
     /** Select an execution host for arbitrary work using current resources and learned evidence. */
