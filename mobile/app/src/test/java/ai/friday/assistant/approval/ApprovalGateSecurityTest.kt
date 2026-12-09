@@ -14,6 +14,18 @@ class ApprovalGateSecurityTest {
     }
 
     @Test
+    fun defaultAuthorizationConfigurationFailsClosed() {
+        assertEquals(
+            ai.friday.assistant.env.PermissionPolicy.SAFE_MODE,
+            GateConfig().permissionPolicy
+        )
+        assertEquals(
+            ai.friday.assistant.env.SafetyRestrictions.MAX,
+            GateConfig().safetyRestrictions
+        )
+    }
+
+    @Test
     fun shellExecutionCannotBeDowngradedByRespondVerb() {
         val action = FridayAction(type = "respond", capability = "SHELL_EXEC")
         assertEquals(RiskLevel.CRITICAL, ApprovalGate.classifyRisk(action))
