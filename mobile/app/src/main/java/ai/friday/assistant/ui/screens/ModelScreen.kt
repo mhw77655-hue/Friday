@@ -67,9 +67,13 @@ import java.io.File
 
 private data class ModelTierAvailability(
     val resident: Boolean,
+    val residentModelId: String?,
     val voice: Boolean,
+    val voiceModelId: String?,
     val vision: Boolean,
-    val reasoning: Boolean
+    val visionModelId: String?,
+    val reasoning: Boolean,
+    val reasoningModelId: String?
 ) {
     val anyNeuralTierLoaded: Boolean
         get() = resident || voice || vision || reasoning
@@ -77,9 +81,13 @@ private data class ModelTierAvailability(
 
 private fun readModelTierAvailability(manager: ModelManager) = ModelTierAvailability(
     resident = manager.isTierAvailable(ModelTier.RESIDENT),
+    residentModelId = manager.loadedModelId(ModelTier.RESIDENT),
     voice = manager.isTierAvailable(ModelTier.VOICE),
+    voiceModelId = manager.loadedModelId(ModelTier.VOICE),
     vision = manager.isTierAvailable(ModelTier.VISION),
-    reasoning = manager.isTierAvailable(ModelTier.ON_DEMAND_REASONING)
+    visionModelId = manager.loadedModelId(ModelTier.VISION),
+    reasoning = manager.isTierAvailable(ModelTier.ON_DEMAND_REASONING),
+    reasoningModelId = manager.loadedModelId(ModelTier.ON_DEMAND_REASONING)
 )
 
 /**
@@ -102,6 +110,7 @@ fun ModelScreen(
     val providerHealth by modelManager.providerHealth.collectAsStateWithLifecycle()
     val providerHealths by modelManager.providerHealths.collectAsStateWithLifecycle()
     val isLoading by modelManager.isLoading.collectAsStateWithLifecycle()
+    val lastNeuralModelId by modelManager.lastNeuralModelId.collectAsStateWithLifecycle()
     var tierAvailability by remember(modelManager) {
         mutableStateOf(readModelTierAvailability(modelManager))
     }
@@ -144,7 +153,7 @@ fun ModelScreen(
             }
         }
 
-        item { ModelRuntimeTruthCard(activeProvider, tierAvailability) }
+        item { ModelRuntimeTruthCard(activeProvider, tierAvailability, lastNeuralModelId) }
 
         item {
             OfflineModelLibrary(
@@ -216,7 +225,8 @@ fun ModelScreen(
 @Composable
 private fun ModelRuntimeTruthCard(
     activeProvider: ModelProvider,
-    tiers: ModelTierAvailability
+    tiers: ModelTierAvailability,
+    lastNeuralModelId: String?
 ) {
     Card(
         modifier = Modifier
@@ -230,10 +240,30 @@ private fun ModelRuntimeTruthCard(
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Text("OFFLINE INFERENCE TRUTH", style = FridayType.Label)
-            Text("Resident: ${if (tiers.resident) "LOADED" else "not loaded"}", style = FridayType.Technical)
-            Text("Reasoning: ${if (tiers.reasoning) "LOADED" else "not loaded"}", style = FridayType.Technical)
-            Text("Voice: ${if (tiers.voice) "LOADED" else "not loaded"}", style = FridayType.Technical)
-            Text("Vision: ${if (tiers.vision) "LOADED" else "not loaded"}", style = FridayType.Technical)
+            Text(
+                if (tiers.resident) "Resident: LOADED · ${tiers.residentModelId ?: "identity unavailable"}"
+                else "Resident: not loaded",
+                style = FridayType.Technical
+            )
+            Text(
+                if (tiers.reasoning) "Reasoning: LOADED · ${tiers.reasoningModelId ?: "identity unavailable"}"
+                else "Reasoning: not loaded",
+                style = FridayType.Technical
+            )
+            Text(
+                if (tiers.voice) "Voice: LOADED · ${tiers.voiceModelId ?: "identity unavailable"}"
+                else "Voice: not loaded",
+                style = FridayType.Technical
+            )
+            Text(
+                if (tiers.vision) "Vision: LOADED · ${tiers.visionModelId ?: "identity unavailable"}"
+                else "Vision: not loaded",
+                style = FridayType.Technical
+            )
+            Text(
+                "Last neural model used this session: ${lastNeuralModelId ?: "none recorded"}",
+                style = FridayType.Technical
+            )
             Text("Legacy provider profile: ${activeProvider.providerType.name}", style = FridayType.Technical)
             Text(
                 when {
@@ -242,7 +272,7 @@ private fun ModelRuntimeTruthCard(
                     !tiers.anyNeuralTierLoaded ->
                         "No neural model tier is loaded. Provider selection alone does not prove neural inference."
                     else ->
-                        "At least one neural tier is loaded. This confirms availability, not which tier served the last turn."
+                        "Loaded neural model identities are shown above. The last neural identity is recorded only after a successful model-backed response; provider selection alone does not prove inference."
                 },
                 style = FridayType.Technical.copy(
                     fontSize = 11.sp,
