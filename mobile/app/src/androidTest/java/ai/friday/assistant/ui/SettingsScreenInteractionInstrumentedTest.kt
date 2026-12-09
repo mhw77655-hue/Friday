@@ -346,7 +346,7 @@ class SettingsScreenInteractionInstrumentedTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val store = GitHubCredentialStore(context)
         store.clear()
-        val fixtureToken = "github_pat_friday_ui_fixture_not_a_real_token_12345"
+        val fixtureToken = "friday_ui_fixture_token_not_real_12345"
         val wakeInvoked = java.util.concurrent.atomic.AtomicBoolean(false)
         try {
             compose.setContent {
