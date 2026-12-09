@@ -773,12 +773,13 @@ internal object FridayEngineeringCommandBridge {
         } else {
             JSONObject.NULL
         })
-        .put("cpu_load_fallback_percent", if (resource.cpuLoadStatus == "available") {
-            JSONObject.NULL
-        } else {
-            resource.cpuLoadPercent
+        .put("cpu_load_fallback_policy", when {
+            resource.cpuLoadStatus == "available" -> "none"
+            resource.cpuLoadStatus == "awaiting_second_sample" -> "neutral_initial_sample"
+            resource.cpuLoadPercent >= 100.0 -> "conservative_high"
+            else -> "unknown_admission_substitute"
         })
-        .put("cpu_load_fallback_semantics", "admission_only_substitute_not_measured_device_utilization")
+        .put("cpu_load_fallback_semantics", "admission_policy_only_not_measured_device_utilization")
         .put("cpu_load_scope", "whole_device_aggregate_not_friday_process_cpu")
         .put("cpu_load_semantics", "aggregate_proc_stat_busy_delta_over_total_delta")
         .put("cpu_load_status", resource.cpuLoadStatus)
