@@ -43,9 +43,6 @@ object Aarch64GgufRuntimeCapabilities {
         inspection: GgufInspection,
         workerSupportsQ4K: Boolean = true
     ): String? {
-        if (inspection.q4kEmbeddingUnsupported) {
-            return "This GGUF uses a Q4_K token embedding, but the pinned AArch64 worker has no Q4_K embedding kernel. The model is retained; no conversion or substitution was attempted."
-        }
         return rejectionReason(
             architecture = inspection.architecture,
             tensorTypes = inspection.tensorTypes,
