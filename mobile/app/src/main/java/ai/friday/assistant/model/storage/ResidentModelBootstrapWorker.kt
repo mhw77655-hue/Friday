@@ -105,7 +105,7 @@ class ResidentModelBootstrapWorker(
                 return Result.success(workDataOf("state" to "WAITING_FOR_NATIVE_RUNTIME", "reason" to reason))
             }
 
-            val modelLibrary = OfflineModelLibrary(applicationContext)
+            val modelLibrary = OfflineModelLibrary.shared(applicationContext)
             // Bootstrap only consumes a model that the explicit download/import
             // transaction has fully verified and atomically installed.
             val installedAssetIds = mutableSetOf<String>()

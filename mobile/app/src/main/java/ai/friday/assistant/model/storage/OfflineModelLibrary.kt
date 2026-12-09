@@ -121,6 +121,12 @@ class OfflineModelLibrary(context: Context) {
             if (mutableState.value.isActive) {
                 return@withLock candidates.filter(::isInstalled)
             }
+            // A process death can leave an uncommitted transfer/copy behind.
+            // These files are never trusted or resumed; discard them before reconciliation.
+            candidates.forEach { asset ->
+                File(modelDir, asset.filename + ".importing").delete()
+                File(modelDir, asset.filename + ".downloading").delete()
+            }
             candidates.forEach { asset ->
                 if (!isInstalled(asset)) recoverPromotedAsset(asset)
             }
