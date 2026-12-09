@@ -4076,3 +4076,29 @@ The current mainline's next single exact-head run is the acceptance authority. T
 ### Next controlled app strip-down
 
 A route-graph audit found four experimental destinations still registered after being hidden from More: `model_simulation`, `vision`, `video_knowledge` and `ai_table`. The next UI slice removes their production route registrations and adds a structural regression tripwire while retaining their screen source and data for later reconstruction. The core route set and BUILD/REPAIR bootstrap route remain.
+
+## 48.13 2026-12-09 — Capability evidence and second app strip-down
+
+This section supersedes the §48.12 next-strip-down sentence. The second controlled strip-down and GitHub-access wording changes are now committed, but exact-head CI is pending.
+
+### Local generation capability is explicit
+
+Main commit `f83bbeaa` adds `PER_REQUEST_GENERATION_OPTIONS` to the backend capability contract. The AArch64 worker and process-isolated backend advertise it; `ModelManager.supportsPerRequestGenerationOptions()` exposes the verified capability. Builder and local task decomposition refuse to claim a usable local source-synthesis route when the active backend cannot apply bounded output budgets. The readiness payload distinguishes a loaded model (which may still support local investigation) from a model/backend combination that can actually synthesize source with the required output budget.
+
+### Second strip-down completed
+
+Main commit `aeeb42d7` removes the four unaccepted experimental routes from the production navigation graph:
+- `model_simulation`
+- `vision`
+- `video_knowledge`
+- `ai_table`
+
+Their screen source and standalone screen tests remain in the repository for later reconstruction; their route constants, NavHost registrations and navigation-only imports are removed. The production graph retains the 17 core routes, including Home, Talk, Objectives, Individual, Task Inbox/detail, Sessions/detail, Alerts, Environment, Model Manager, Voice Studio, Capabilities, System, Settings and the BUILD/REPAIR bootstrap route. The structural navigation tripwire now asserts the four experimental routes are not registered, and the More-menu test continues to assert their labels are absent.
+
+### GitHub credential UI now tells the truth
+
+Settings now labels the section “GITHUB REPOSITORY ACCESS — BUILDER + REPORTING”. It explicitly says the same encrypted fine-grained token powers Builder repository reads, isolated candidate PR publication, CI/REA access and optional device reporting. The verification button is now “Verify GitHub repository read access”; the UI states that this check is read-only and does not prove Contents write or Pull requests write permission. Automatic device reporting remains a separate owner-consent switch and OFF by default. The Settings instrumentation test resets the token store before asserting the unconfigured state.
+
+### Validation and device gate
+
+The exact-mainline CI run for the cumulative tree is pending. It must pass all six JVM shards, per-request options propagation, Builder route/readiness tests, full source audit, debug APK build and disposable-phone instrumentation. The phone remains on 1.0.1216 / source `b7d9a258`, has no configured GitHub token and has no admitted local model. Do not install or claim Builder acceptance until a signed candidate built from the validated exact head is available and its provenance is checked.

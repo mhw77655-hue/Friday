@@ -341,6 +341,8 @@ class SettingsScreenInteractionInstrumentedTest {
 
     @Test
     fun settingsActionsBeyondExportExposeClickSemantics() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        GitHubCredentialStore(context).clear()
         compose.setContent {
             FridayTheme {
                 SettingsScreen()
