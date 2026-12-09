@@ -1,6 +1,5 @@
 package ai.friday.assistant.bootstrap.plan
 
-import ai.friday.assistant.aiworkforce.table.ChatGPTTaskWorker
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -27,7 +26,7 @@ class ObjectiveBuilderCandidateExecutorTest {
             now = 1_000L
         )
         projection.validate(1_000L)
-        assertEquals(ChatGPTTaskWorker.TaskProjection.Classification.PUBLIC, projection.classification)
+        assertEquals(BuilderCloudTaskProjection.Classification.PUBLIC, projection.classification)
         assertTrue(projection.taskId.startsWith("friday-builder-"))
         assertTrue(projection.context.contains("class FridayFeature"))
         assertTrue(projection.context.contains("failing test evidence"))
