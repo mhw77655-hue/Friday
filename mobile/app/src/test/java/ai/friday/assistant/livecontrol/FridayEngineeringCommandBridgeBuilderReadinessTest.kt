@@ -26,6 +26,25 @@ class FridayEngineeringCommandBridgeBuilderReadinessTest {
     }
 
     @Test
+    fun freeResourceWithoutRepositoryCredentialIsNotDispatchReady() {
+        val result = FridayEngineeringCommandBridge.summarizeBuilderReadiness(
+            chatGptConsentEnabled = false,
+            chatGptConnected = false,
+            githubCredentialConfigured = false,
+            residentModelAvailable = false,
+            initialWorkStates = emptyList(),
+            periodicWorkStates = emptyList(),
+            builderCloudResources = listOf("kilo-anonymous-free")
+        )
+        assertFalse(result.getBoolean("execution_ready"))
+        assertFalse(result.getBoolean("cloud_execution_authorized"))
+        assertFalse(result.getBoolean("source_synthesis_ready"))
+        assertFalse(result.getBoolean("candidate_publication_ready"))
+        assertTrue(result.getJSONArray("blockers").toString().contains("github_repository_credential_missing"))
+        assertTrue(result.getBoolean("repository_visibility_verification_required"))
+    }
+
+    @Test
     fun noFreeResourceBlocksCloudButDoesNotMislabelChatGptAsRequired() {
         val result = FridayEngineeringCommandBridge.summarizeBuilderReadiness(
             chatGptConsentEnabled = false,
