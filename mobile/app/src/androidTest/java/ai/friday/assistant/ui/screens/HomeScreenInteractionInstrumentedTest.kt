@@ -2,8 +2,6 @@ package ai.friday.assistant.ui.screens
 
 import ai.friday.assistant.bootstrap.FridayOneButtonMaintenance
 import ai.friday.assistant.ui.theme.FridayTheme
-import android.content.Context
-import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -28,30 +26,27 @@ class HomeScreenInteractionInstrumentedTest {
         var destination by mutableStateOf("none")
         compose.setContent {
             FridayTheme {
-                androidx.compose.foundation.layout.Column {
-                    HomeScreen(
-                        onOpenTools = { destination = "capabilities" },
-                        onOpenConversation = { destination = "talk" },
-                        onOpenObjectives = { destination = "objectives" },
-                        onOpenIndividual = { destination = "individuality" },
-                        maintenanceStarter = { fixtureReport() }
-                    )
-                    Text("Selected destination: $destination")
-                }
+                HomeScreen(
+                    onOpenTools = { destination = "capabilities" },
+                    onOpenConversation = { destination = "talk" },
+                    onOpenObjectives = { destination = "objectives" },
+                    onOpenIndividual = { destination = "individuality" },
+                    maintenanceStarter = { fixtureReport() }
+                )
             }
         }
 
         compose.onNodeWithText("OBJECTIVES").assertHasClickAction().performClick()
-        compose.onNodeWithText("Selected destination: objectives").assertIsDisplayed()
+        compose.runOnIdle { assertEquals("objectives", destination) }
 
         compose.onNodeWithText("INDIVIDUALITY").assertHasClickAction().performClick()
-        compose.onNodeWithText("Selected destination: individuality").assertIsDisplayed()
+        compose.runOnIdle { assertEquals("individuality", destination) }
 
         compose.onNodeWithText("TALK").assertHasClickAction().performClick()
-        compose.onNodeWithText("Selected destination: talk").assertIsDisplayed()
+        compose.runOnIdle { assertEquals("talk", destination) }
 
         compose.onNodeWithText("CAPABILITIES").assertHasClickAction().performClick()
-        compose.onNodeWithText("Selected destination: capabilities").assertIsDisplayed()
+        compose.runOnIdle { assertEquals("capabilities", destination) }
     }
 
     @Test
