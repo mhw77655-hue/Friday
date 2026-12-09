@@ -73,7 +73,7 @@ class Aarch64GgufRuntimeCapabilitiesTest {
                 inspection(architecture).copy(q4kEmbeddingUnsupported = true)
             )
             assertEquals(
-                "This GGUF uses a Q4_K embedding for token_embd.weight, which the packaged worker cannot execute. " +
+                "This GGUF uses Q4_K embeddings for token_embd.weight, which the packaged worker cannot execute. " +
                     "The imported file remains stored; no model substitution was attempted.",
                 reason
             )
