@@ -185,6 +185,13 @@ const validV4 = (legacySchema = false) => {
 const validV5 = () => {
   const input = validV3();
   input.schema = "friday-live-inspection-v5";
+  input.network_semantics = "active_transport_only_not_verified_internet";
+  input.voice_runtime_semantics = "voice_host_and_state_only_not_end_to_end_audio_quality";
+  input.model_runtime_semantics = "model_tier_availability_for_activation_not_proof_of_loaded_model";
+  input.inference_readiness = "model_loaded";
+  input.installed_gguf_count_semantics = "catalogue_plus_imported_private_vault_files_verified_by_path_and_size";
+  input.installed_catalog_gguf_count = 0;
+  input.imported_gguf_file_count = 1;
   input.privacy = {
     conversation_content_included: false,
     transcripts_or_audio_included: false,
@@ -230,6 +237,13 @@ test("accepts the privacy-minimised v5 Android projection with strict engineerin
   assert.equal(result.engineering_command_queue.pending_name_invalid_count, 1);
   assert.equal(result.engineering_command_queue.pending_symlink_count, 0);
   assert.equal(result.engineering_command_queue.ledger_integrity, "VERIFIED");
+  assert.equal(result.network_semantics, "active_transport_only_not_verified_internet");
+  assert.equal(result.voice_runtime_semantics, "voice_host_and_state_only_not_end_to_end_audio_quality");
+  assert.equal(result.model_runtime_semantics, "model_tier_availability_for_activation_not_proof_of_loaded_model");
+  assert.equal(result.inference_readiness, "model_loaded");
+  assert.equal(result.installed_catalog_gguf_count, 0);
+  assert.equal(result.imported_gguf_file_count, 1);
+  assert.equal(result.installed_gguf_count, 1);
   assert.equal(Object.hasOwn(result, "live_capability_inventory"), false);
   assert.equal(Object.hasOwn(result, "managed_operation"), false);
   assert.equal(Object.keys(result.privacy).length, 7);
