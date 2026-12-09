@@ -937,7 +937,7 @@ private fun OfflineModelLibrary(
             title = { Text("Download verified resident model?") },
             text = {
                 Text(
-                    "One-time setup download: ${downloadAsset.displayName} (${sizeMb} MB) from the pinned Hugging Face revision ${downloadAsset.revision.take(12)}…. Friday uses validated unmetered Wi-Fi only, verifies the exact byte count, SHA-256, GGUF structure and compatibility with the packaged AArch64 worker, then atomically installs the model. Normal inference remains offline afterward. No background or first-use download occurs."
+                    "One-time setup download: ${downloadAsset.displayName} (${sizeMb} MB) from the pinned Hugging Face revision ${downloadAsset.revision.take(12)}…. Friday uses validated unmetered Wi-Fi only and binds the transfer to that Wi-Fi network, so a disconnect fails instead of falling back to mobile data. It verifies exact size, SHA-256, GGUF structure and packaged AArch64 compatibility before atomic installation. Keep Friday open; interrupted transfers are discarded and can be restarted. Normal inference remains offline. No background or first-use download occurs."
                 )
             },
             confirmButton = {
