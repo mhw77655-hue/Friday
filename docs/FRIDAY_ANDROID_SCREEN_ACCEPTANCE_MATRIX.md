@@ -29,7 +29,7 @@ A route must not be marked WORKING merely because it is registered, renders, or 
 | 8 | `task_inbox` | Task Inbox | `TaskInboxInteractionInstrumentedTest` | R + I | Verify durable state transitions and owner decisions; approval must not imply execution. |
 | 9 | `task_detail/{taskId}` | Task Detail | `TaskDetailNavigationInstrumentedTest` | R + I | Verify exact task binding, refresh, durable outcome and replay/mismatch rejection. |
 | 10 | `alerts` | Alerts | `AlertsScreenInstrumentedTest` | R + I | Verify dismiss persists, alert state changes and restart does not resurrect dismissed items. |
-| 11 | `sessions` | Sessions list | None found | R only | Create, list, reopen, delete/archive as supported; verify stable IDs and empty/error states. |
+| 11 | `sessions` | Sessions list | `SessionsScreenInteractionInstrumentedTest` (PR #416 exact-head CI #48396227124 passed) | R + I + F (tested list navigation and durable deletion only) | Add creation/reopening, active-session process-death continuity, archive semantics and empty/error states. |
 | 12 | `session_detail/{sessionId}` | Session Detail / History | `SessionDetailScreenInstrumentedTest` | R + I | Verify read-only history, ordering, pagination/empty state and session identity after restart. |
 | 13 | `bootstrap` | First-run / Bootstrap | None found | R only | Fresh install, interrupted setup, restart/resume, permission denial and completion idempotency. |
 | 14 | `environment` | Environment | None found | R only | Switch execution profile, persist selection, validate capability changes and safe rollback. |
