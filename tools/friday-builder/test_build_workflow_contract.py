@@ -18,7 +18,7 @@ class BuildWorkflowContractTests(unittest.TestCase):
         ids = self.job_ids()
         self.assertEqual(
             ids,
-            ["cancel-stale-runs", "debug-apk", "jvm-unit-tests", "jvm-test-results", "android-emulator", "full-source-audit", "report-failure", "verified-debug-apk"],
+            ["debug-apk", "jvm-unit-tests", "jvm-test-results", "android-emulator", "full-source-audit", "report-failure", "verified-debug-apk"],
         )
         self.assertEqual(len(ids), len(set(ids)))
 
@@ -38,12 +38,13 @@ class BuildWorkflowContractTests(unittest.TestCase):
         self.assertIn("- jvm-unit-tests", gate)
         self.assertIn("- jvm-test-results", gate)
 
-    def test_new_pr_run_cancels_stale_runs_before_expensive_jobs(self):
-        self.assertIn("cancel-stale-runs:", self.workflow)
-        self.assertIn("github.rest.actions.listWorkflowRuns", self.workflow)
-        self.assertIn("github.rest.actions.cancelWorkflowRun", self.workflow)
-        self.assertGreaterEqual(self.workflow.count("needs: cancel-stale-runs"), 4)
-        self.assertIn("actions: write", self.workflow)
+    def test_new_commits_never_cancel_active_builds(self):
+        self.assertNotIn("cancel-stale-runs:", self.workflow)
+        self.assertNotIn("github.rest.actions.cancelWorkflowRun", self.workflow)
+        self.assertNotIn("cancel-in-progress: true", self.workflow)
+        self.assertNotIn("needs: cancel-stale-runs", self.workflow)
+        self.assertNotIn("actions: write", self.workflow)
+        self.assertIn("workflow_dispatch:", self.workflow)
 
     def test_apk_bundled_delivery_plan_matches_canonical_source(self):
         canonical = ROOT / ".ralph" / "FRIDAY_DELIVERY_PLAN.md"
@@ -124,26 +125,12 @@ class BuildWorkflowContractTests(unittest.TestCase):
         self.assertIn("workflow_dispatch:", self.workflow)
 
 
-    def test_obsolete_pull_request_validation_is_cancelled_by_new_commits(self):
+    def test_new_commit_keeps_existing_pr_validation_independent(self):
         self.assertIn("branches: [ main ]", self.workflow)
         self.assertIn("pull_request:", self.workflow)
-        self.assertIn("concurrency:", self.workflow)
-        # Keep the concurrency group stable for each PR/branch. Appending the
-        # commit SHA would put every commit in a different group and defeat
-        # cancel-in-progress for successive commits on the same PR.
-        group = re.search(r"^  group: (.+)$", self.workflow, flags=re.MULTILINE)
-        self.assertIsNotNone(group)
-        self.assertEqual(
-            group.group(1),
-            "friday-build-v2-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}",
-        )
-        self.assertIn("cancel-in-progress: true", self.workflow)
-        # The workflow excludes current/newer and completed runs; the remaining IDs are stale.
-        self.assertIn('if (run.id >= currentRunId || run.status === "completed") return false;', self.workflow)
-        self.assertIn("Number.isSafeInteger(currentRunId)", self.workflow)
-        self.assertIn('run.event === "pull_request"', self.workflow)
-        self.assertIn("github.rest.actions.cancelWorkflowRun", self.workflow)
-        self.assertNotIn("cancel-in-progress: false", self.workflow)
+        self.assertNotIn("concurrency:", self.workflow)
+        self.assertNotIn("cancel-in-progress", self.workflow)
+        self.assertNotIn("cancelWorkflowRun", self.workflow)
         self.assertIn("workflow_dispatch:", self.workflow)
 
 if __name__ == "__main__":

@@ -34,75 +34,11 @@ on:
   pull_request:
   workflow_dispatch:
 
-concurrency:
-  # One group per PR or branch: a newer commit supersedes the stale validation
-  # for that same PR/branch instead of allowing every push to queue a full build.
-  # PRs remain isolated from main and from one another.
-  # v2 separates new validation from any pre-v2 run left in a stuck server-side state.
-  group: friday-build-v2-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
-
 permissions: {}
 
 jobs:
-  # The explicit cancellation step also drains older main-branch push runs,
-  # including runs created before the branch-scoped concurrency key existed.
-  cancel-stale-runs:
-    name: Cancel obsolete branch and PR validation runs
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      actions: write
-    steps:
-      - name: Cancel older runs for this pull request
-        continue-on-error: true
-        uses: actions/github-script@v7
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          script: |
-            const pr = context.payload.pull_request;
-            const isPush = context.eventName === "push";
-            const branch = context.ref.startsWith("refs/heads/")
-              ? context.ref.slice("refs/heads/".length)
-              : null;
-            if (!pr && (!isPush || !branch)) {
-              core.info("No PR or branch-push context; nothing to supersede.");
-              return;
-            }
-            const response = await github.rest.actions.listWorkflowRuns({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              workflow_id: "build.yml",
-              per_page: 100
-            });
-            const currentRunId = Number(context.runId);
-            if (!Number.isSafeInteger(currentRunId)) {
-              throw new Error(`Invalid current workflow run ID: ${context.runId}`);
-            }
-            const stale = response.data.workflow_runs.filter(run => {
-              if (run.id >= currentRunId || run.status === "completed") return false;
-              if (pr) {
-                return run.event === "pull_request" &&
-                  (run.pull_requests || []).some(item => item.number === pr.number);
-              }
-              return run.event === "push" && run.head_branch === branch;
-            });
-            for (const run of stale) {
-              try {
-                await github.rest.actions.cancelWorkflowRun({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  run_id: run.id
-                });
-                core.info(`Cancelled stale run ${run.id} for PR #${pr.number} at ${run.head_sha}`);
-              } catch (error) {
-                core.warning(`Could not cancel stale run ${run.id}: ${error.message}`);
-              }
-            }
-
   # Validate the canonical main commit; never treat a skipped check as success.
   debug-apk:
-    needs: cancel-stale-runs
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -400,7 +336,6 @@ jobs:
   # and execute six disjoint Gradle test-filter shards on separate runners.
   jvm-unit-tests:
     name: JVM unit tests (shard ${{ matrix.shard }})
-    needs: cancel-stale-runs
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -537,7 +472,6 @@ jobs:
 
   android-emulator:
     name: Disposable Android phone twin (instrumented)
-    needs: cancel-stale-runs
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -690,7 +624,6 @@ jobs:
 
   full-source-audit:
     name: Whole-repository source inventory and Kotlin vision audit
-    needs: cancel-stale-runs
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
