@@ -84,7 +84,6 @@ import ai.friday.assistant.reverseengineering.InstalledApkAnalyzer
 import ai.friday.assistant.reverseengineering.ApplicationKnowledgeStore
 
 private const val PREFS_NAME = "friday_settings"
-private const val KEY_PERSONA = "persona_text"
 private const val KEY_RECALL_LIMIT = "recall_limit"
 
 private data class RuntimeSnapshot(
@@ -115,9 +114,7 @@ private data class SettingsSnapshot(
 @Composable
 fun SettingsScreen() {
     val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
 
-    var personaText by remember { mutableStateOf(prefs.getString(KEY_PERSONA, "") ?: "") }
     val scope = rememberCoroutineScope()
     val chatGptAuth = remember(context) { ChatGPTPlanAuth(context) }
     val chatGptConsentStore = remember(context) { ChatGPTPlanBackgroundConsentStore(context) }
@@ -934,27 +931,7 @@ fun SettingsScreen() {
         )
         Text(text = anthropicStatus, style = FridayType.Technical, modifier = Modifier.padding(bottom = 16.dp))
         }
-        SettingsGroup("Personalization and voice", "Personality, speech and device-decision credentials", personalExpanded, { personalExpanded = !personalExpanded }) {
-        SectionLabel("PERSONALITY")
-        Text(
-            text = "This changes how FRIDAY answers, not what he knows.",
-            style = FridayType.Label,
-            modifier = Modifier.padding(bottom = 8.dp)
-        )
-        OutlinedTextField(
-            value = personaText,
-            onValueChange = {
-                personaText = it
-                prefs.edit().putString(KEY_PERSONA, it).apply()
-            },
-            modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("Persona prompt", style = FridayType.Body) },
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = FridayColors.SurfaceHairline,
-                unfocusedBorderColor = FridayColors.SurfaceHairline
-            )
-        )
-
+        SettingsGroup("Voice and device decisions", "Speech status and optional Jev decision support", personalExpanded, { personalExpanded = !personalExpanded }) {
         SectionLabel("VOICE")
         Text(text = "TTS voice: en-GB (system)", style = FridayType.Technical)
 
