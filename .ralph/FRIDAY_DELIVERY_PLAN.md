@@ -4115,3 +4115,11 @@ The first readiness and local-decomposition runs caught stale assertions from th
 - The readiness test additions are kept inside the JUnit test class, not as top-level annotated functions.
 
 Run #6061 identified two outdated ObjectiveStatus assertions; run #6062 identified the visibility expectation and decomposer error-contract expectation. The corrected cumulative tree must be validated by a fresh exact-head run. No install is authorized.
+
+
+## 48.15 CI concurrency contract correction — 2026-12-09
+
+- Mainline run #6067 completed all six JVM shards and aggregate JVM evidence successfully. The Android debug build progressed, but the debug job failed its final harness-contract enforcement because two Python tests still prohibited any `concurrency` block and `cancel-in-progress: true`.
+- The current workflow intentionally uses `group: friday-android-ci-${{ github.ref }}`. This is ref-scoped: a new main commit supersedes an older main build, and a new commit on one PR may supersede that PR's older run; distinct PR refs remain independent. Removing concurrency would reintroduce the long obsolete-build queue.
+- Branch `fix/ci-ref-scoped-concurrency-contract-tests` updates both stale tests to assert this precise scope and rejects global workflow-level cancellation. No workflow runtime behavior or security gate is weakened.
+- Exact branch CI is required before merge. The previous mainline run remains failed and cannot be retroactively converted to green.
