@@ -29,7 +29,7 @@ class ModelManagerLifecycleTest {
     private var now = 0L
 
     private fun manager(
-        backend: FakeModelBackend,
+        backend: ModelBackend,
         governor: ResourceGovernor = ResourceGovernor(),
         cooldownMs: Long = 1_000L
     ): ModelManager = ModelManager(
