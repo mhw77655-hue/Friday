@@ -54,8 +54,10 @@ class EngineSlotAccessorTripwireTest {
             """\bget(?:TaskInbox|ApprovalQueue|AlertStore|SessionManager|EnvironmentManager|ModelManager|BootstrapManager)\s*\(\)\s*!!"""
         )
         assertTrue("navigation must render a typed waking state instead of force-unwrapping", !forbidden.containsMatchIn(source))
+        // approvalQueue is intentionally absent while the display-only Approvals
+        // route is hidden pending a verified one-shot approval-to-execution path.
         val requiredSlots = listOf(
-            "taskInbox", "approvalQueue", "alertStore", "sessionManager",
+            "taskInbox", "alertStore", "sessionManager",
             "environmentManager", "modelManager", "bootstrapManager"
         )
         requiredSlots.forEach { accessor ->
