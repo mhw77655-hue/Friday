@@ -142,3 +142,18 @@ Until these steps pass on the actual handset, do not call the Friday GitHub inte
 - **Do not classify as working yet:** Friday's in-app GitHub connection, active Builder execution, local neural inference, or any feature validated only by source presence/CI.
 
 This is the initial baseline inventory. It intentionally leaves untested features UNVERIFIED instead of inventing green status. Update it with evidence as each exact-head repair and handset test completes.
+
+
+## 10. Live Control snapshot contract — exact root cause and recovery (2026-12-09)
+
+The online device's `friday-live-inspection-v5` envelope was rejected with `snapshot_fields_mismatch`. Direct comparison of the Android serializer with the server allowlist showed seven missing top-level v5 keys: `network_semantics`, `voice_runtime_semantics`, `model_runtime_semantics`, `inference_readiness`, `installed_gguf_count_semantics`, `installed_catalog_gguf_count`, and `imported_gguf_file_count`. The Android serializer had already emitted them; the service's exact-key allowlist was stale.
+
+The service now accepts only the exact expanded v5 shape, validates semantic labels against closed constants, validates nullable GGUF counts and aggregate consistency, and checks inference-readiness consistency against runtime/model/generation counts. Privacy exclusions remain strict and unknown fields remain rejected. Test-first commit `ba012f14` failed for the expected allowlist mismatch (46/47 passing); implementation `43485527` and negative tests `6632cb32` passed exact workflow #114 (47/47). Railway production deployment `4f11e194` for `6632cb32` reached SUCCESS.
+
+A subsequent live phone inspection succeeded: app `1.0.1216`, source `b7d9a258`, fresh v5 snapshot, connected=true, snapshot_fresh=true, last_snapshot_error_code=null. The server/client contract mismatch is resolved.
+
+The live device still has no loaded neural model: its active provider is HEURISTIC fallback; one imported Qwen3.5-2B GGUF is present but preflight blocks it (estimated 1,447 MB resident, 2,438 MB required including reserve, 935 MB effective admission headroom). Inference runtime is SERVICE_READY with zero active models/generations. Voice host/state report BOUND/READY. Latest recent diagnostic failure is a retryable ModelManager dependency failure.
+
+Builder remains blocked by missing Friday-owned GitHub repository credential. The phone reports one registered no-additional-payment cloud resource, but cloud execution authorization is false until repository visibility can be verified. Local source synthesis is explicitly disabled and the source-synthesis environment is CLOUD_ONLY. The objective ledger is stale against the canonical plan (stored digest `a91fca26...`, source revision `b7d9a258`); do not dispatch stale tasks.
+
+Signed candidate #1227 (1.0.1227, code 2227) was built from the accepted Android mainline and its APK SHA-256/signature/certificate were verified, but it was not published and is superseded by the plan mirror update. Do not install that superseded candidate. The next signed candidate must be built from the new exact mainline head. Public publication remains closed until private physical-device acceptance and the separate owner-authorized release step.

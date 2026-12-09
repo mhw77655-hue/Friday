@@ -3930,3 +3930,65 @@ The underlying code/data for hidden experimental destinations is preserved. Rest
 Approval execution remains a security-critical blocker: the current display-only screen and separate task status approval are not accepted. No cosmetic approve button may be added until immutable action binding and atomic one-shot consumption are integrated at execution time.
 
 No production APK or install instruction is authorized by this section. Continue the end-of-year Objectives A–G in parallel.
+
+
+## 48.12 2026-12-09 — Live Control contract repair, exact-head acceptance and Builder truth
+
+### Android product acceptance
+
+- Mainline product-surface reduction commit `04dade6f3bd1a92f9ca899d72c2e30981a35ce62` passed build run #6048: all six JVM shards, Android debug APK, whole-repository source/Kotlin audit, disposable Android phone-twin instrumentation, aggregate JVM evidence and verified debug APK promotion. The preceding run #6047 failed because the navigation tripwire still required the intentionally hidden `approvalQueue`; the test was corrected without restoring the display-only Approvals route.
+- Duplicate repair PRs #407–#410 were closed as superseded, not merged. Their production changes are present in mainline; stale branch diffs were deliberately not merged over the reduced product surface.
+
+### Live Control snapshot mismatch — root cause found and fixed
+
+The device was online and emitted `friday-live-inspection-v5`, but the Live Control service rejected every snapshot as `snapshot_fields_mismatch`. This was not a socket, stale timestamp, device identity or signature failure. Exact source comparison found seven top-level Android v5 fields missing from the server's strict allowlist:
+
+- `network_semantics`
+- `voice_runtime_semantics`
+- `model_runtime_semantics`
+- `inference_readiness`
+- `installed_gguf_count_semantics`
+- `installed_catalog_gguf_count`
+- `imported_gguf_file_count`
+
+The Android serializer already emitted these privacy-safe fields; the server validator still accepted only the older v3 operational projection plus queue counters. The fix extends the exact v5 allowlist, validates the semantic labels against closed constants, validates nullable model counts and their aggregate, validates inference-readiness consistency against active model/generation counts, and forwards the normalized fields. It does not relax privacy declarations or permit arbitrary fields.
+
+- Test-first evidence: commit `ba012f14` added the full Android v5 projection to the v5 fixture and run #112 failed for the expected exact-key mismatch (46 pass, 1 fail).
+- Fix: `434855275d3fe5448af2ba6b0a0ffff5cb282a57`; negative tests for misleading semantics, inconsistent model counts and false inference readiness followed in `6632cb32d5b56d4ea61a8ab7942381a8515cacc0`.
+- Exact latest Live Control workflow run #114 passed: 47 tests, 47 pass, 0 fail, 0 skipped.
+- Railway production service `friday-live-control-v2` deployed commit `6632cb32` successfully as deployment `4f11e194-9c30-4640-9d48-043d7420ffff`.
+- A fresh live inspection then succeeded. The phone reported app `1.0.1216` / version code 2216, source revision `b7d9a258`, and a fresh v5 snapshot. Live status: connected and enrolled, snapshot_fresh=true, last_snapshot_error_code=null. The contract mismatch is resolved.
+
+### Current physical-device facts — do not overstate local inference
+
+- Voice host is BOUND and voice state READY; microphone and speech recognition permissions report ready.
+- Native inference library is present. One imported 1.27 GB Qwen3.5-2B GGUF is present and its path/size verification passes, but it is not loaded. The actual active provider is `HEURISTIC`, explicitly a deterministic fallback, not neural generation.
+- The model preflight estimates 1,447 MB resident working set and requires 2,438 MB including the 768 MB Android reserve. Effective admission headroom was 935 MB; the model load is blocked. Inference runtime says SERVICE_READY but has zero active models and zero active generations; readiness is `service_ready_no_model`. Do not claim real local generation.
+- Latest bounded diagnostics report one recent retryable ModelManager load failure (dependency failure); the earlier snapshot carried 28 events / 11 failures. Crash-record count is 10. These are separate counters/windows and must not be conflated.
+
+### Builder / GitHub truth
+
+The latest read-only `builder.status` on the connected phone confirms:
+
+- `github_repository_credential_configured=false`; blocker: `github_repository_credential_missing`.
+- The registered no-additional-payment cloud pool contains one resource (`kilo-anonymous-free`), but no task execution is authorized until repository visibility can be checked with Friday's own credential.
+- `local_source_synthesis_enabled=false`, `source_synthesis_environment=CLOUD_ONLY`; local source synthesis has not been implemented/enabled. Local investigation is also unavailable while no resident model is available.
+- The ChatGPT Plan seat is optional and disconnected; it is not the blocker.
+- The objective ledger is stale against the current canonical plan: stored plan digest `a91fca267c41b28dbc3bdcab40f119183c64bf36210d1ea3c1fc2257db041b87`, source revision `b7d9a258`; 45 tasks exist, with stale-plan statuses. Do not dispatch stale tasks. The new APK must sync the current canonical plan and rebuild task decomposition before execution.
+
+The GitHub integration is real source code, not an OAuth integration: it uses a manually entered fine-grained PAT encrypted with Android Keystore. The app must prove read access to the canonical plan, then prove the exact Contents/Pull requests/Actions scopes required by each operation. A credential is not considered configured merely because text was pasted; verification must pass. The user must enter their own token in Friday; the ChatGPT GitHub connector credential cannot be copied into the phone.
+
+### Signed APK candidate and release gate
+
+- Signed candidate workflow #1227 built version `1.0.1227` / version code 2227 from the exact accepted Android mainline commit `04dade6f`. Artifact `friday-signed-release` SHA-256: `9fcb7b31ad62cf170d0c53fbec4cad48c0c96b8b5cc22e883f2da079762c7254`; APK signature verification and pinned production certificate checks passed in the workflow. The candidate was not published. It is superseded by this plan update and must not be handed out as the final install candidate.
+- The release guard intentionally withheld publication because the one-time auto-publish path is restricted to the approved Live Control recovery source set. Do not bypass or weaken it. Build a fresh candidate from the new exact mainline head; use it for private physical-device acceptance first. Public publication remains a separate owner-authorized step after phone acceptance.
+
+### Immediate next gates
+
+1. Build and verify a fresh signed candidate with this exact canonical/bundled plan mirror.
+2. Install the signed candidate for private physical-device acceptance; verify package/signature upgrade, fresh snapshot, app source revision, plan sync, navigation, alerts, task detail, Model Manager and all visible controls.
+3. Ask the owner to configure Friday's fine-grained GitHub token in the app; validate read access and least-privilege scopes without exposing the token.
+4. Reassess Objective F: design provider-neutral local source synthesis over Friday's already-loaded local model tiers, but do not claim it is available until a real local model is admitted and a source candidate is generated and tested. Keep cloud synthesis separate and gated by verified public repository access.
+5. Reconcile the stale objective ledger against the current plan before any task is dispatched.
+
+No public release is declared, no Builder candidate execution has occurred, and no local neural inference has been accepted. Continue Objectives A–G alongside the whole-app reconstruction.
