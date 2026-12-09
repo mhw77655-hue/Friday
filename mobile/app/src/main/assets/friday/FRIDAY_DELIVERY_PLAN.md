@@ -4220,3 +4220,22 @@ Run #6061 identified two outdated ObjectiveStatus assertions; run #6062 identifi
 7. Obtain a production-signed candidate, verify signing/provenance, and physically accept the exact candidate before any update.
 
 No phone update is authorized.
+
+
+## 48.21 Builder read-access action accepted; cumulative mainline restarted — 2026-12-09
+
+- PR #415 exact head `356f456182e70bc0827646e168470da577525135` passed exact-head workflow #6094: six JVM shards, aggregate JVM evidence, Android emulator instrumentation, whole-repository source audit, debug APK build and verified-debug artifact promotion. The instrumented Settings screen verified that the saved fake credential is decrypted and passed to the read-access verifier, and that its read-only result is displayed.
+- PR #415 merged as `cc383508ff6c293e3aec8af375912377a4268425`. The production Settings action defaults to `GitHubDevelopmentRepositoryClient.verifyDevelopmentAccess()`. The fake callback test proves wiring and UI result handling; MockWebServer tests cover the HTTP preflight contract. This still does not prove the owner's real token or phone connectivity.
+- Updated the 17-route acceptance matrix baseline to `cc383508ff6c293e3aec8af375912377a4268425`. Model Manager remains R + I from #414; Settings remains R + I. Neither is promoted to physical acceptance.
+- Mainline run #6092 on `5f696d65b136990ec99b09794cf0cc9590b497d1` was cancelled when main advanced to #414; it is not a green cumulative-main result. Mainline #6095 on #414 merge and #6096 on plan synchronization were also cancelled by subsequent pushes. Run #6097 on the plan/matrix commit was queued, then superseded by the #415 merge. Current mainline run #6098 targets exact current main `cc383508ff6c293e3aec8af375912377a4268425` and is pending at last check.
+- Formal contract run #181 passed on plan/matrix commit `92ba99568488a6d4a0cff67c11420a9f48012ff4`. A fresh formal contract run on the #415 merge SHA is required before calling the current main fully validated.
+- Canonical `.ralph/FRIDAY_DELIVERY_PLAN.md` and APK-bundled `FRIDAY_DELIVERY_PLAN.md` were verified byte-identical after synchronization. The matrix now names the #415 merge as its baseline.
+- Device remains disconnected: `connected=false, enrolled=true, revoked=false`. The old phone snapshot (Friday 1.0.1216 / source `b7d9a258`) is not acceptance of current main. Latest known release remains 1.0.1178; PR CI promotion is debug-only, not production-signed. No install is authorized.
+
+### Immediate next steps
+1. Complete mainline #6098 and formal contract verification on exact SHA `cc383508ff6c293e3aec8af375912377a4268425`.
+2. If CI is green, proceed with Builder's real owner-token acceptance: save token on phone, verify read access, then perform a bounded reversible candidate branch/PR/CI inspection and remove the fixture candidate.
+3. Continue model import/admission/runtime tests and remaining route interaction/feature tests.
+4. Restore physical phone connectivity, verify production signing and test the exact candidate before installation.
+
+No phone update is authorized.
