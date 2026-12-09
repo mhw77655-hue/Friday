@@ -306,6 +306,17 @@ class AndroidPlatformPorts(
         return providers
     }
 
+    /**
+     * The Builder's cloud factory is intentionally separate from the general
+     * reasoning pool: only the anonymous no-key public endpoint is admitted.
+     * No paid API-key provider can be selected for Builder source generation.
+     */
+    override fun builderCloudProviders(): List<CloudProvider> = listOf(
+        ai.friday.assistant.cloud.OvhAnonymousCloudProvider(
+            wallet = ai.friday.assistant.aiworkforce.table.SeatWalletStore(context)
+        )
+    )
+
     override fun hasLanguageModel(modelManager: ai.friday.assistant.model.ModelManager): Boolean =
         // Human-Friday conversation uses the isolated local inference backend.
         // The legacy activeProvider is intentionally HEURISTIC/NONE and is not
