@@ -34,7 +34,7 @@ class ObjectiveCloudDecompositionWorker(
         val taskId = inputData.getString(KEY_TASK_ID)
             ?: return@withContext Result.failure(Data.Builder().putString("reason", "missing_task_id").build())
         val router = FridayEngine.builderCloudModelRouter
-        if (router == null || router.poolMembers().isEmpty()) {
+        if (router == null || router.resourceIds().isEmpty()) {
             android.util.Log.i(TAG, "No eligible no-additional-payment Builder resource is currently registered.")
             return@withContext Result.success(
                 Data.Builder().putString("status", "waiting_for_builder_resource").putString("task_id", taskId).build()
