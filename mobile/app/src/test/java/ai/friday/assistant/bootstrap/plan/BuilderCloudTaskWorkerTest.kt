@@ -113,7 +113,7 @@ class BuilderCloudTaskWorkerTest {
             router = CloudModelRouter(
                 providers = listOf(provider),
                 preferredProviderId = provider.id,
-                onOperationObserved = {},
+                onOperationObserved = { _ -> },
                 nowMs = { 1_000L }
             ),
             journal = journal
