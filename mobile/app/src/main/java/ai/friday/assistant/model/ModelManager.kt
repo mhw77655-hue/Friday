@@ -678,6 +678,12 @@ class ModelManager(
     fun isTierLoaded(tier: ModelTier): Boolean =
         synchronized(lifecycleLock) { cachedByTier.containsKey(tier) }
 
+    /** True only when the active backend implements bounded per-request output budgets. */
+    fun supportsPerRequestGenerationOptions(): Boolean =
+        (modelBackend as? ModelBackendCapabilityProvider)
+            ?.capabilities()
+            ?.supports(ModelBackendCapability.PER_REQUEST_GENERATION_OPTIONS) == true
+
     /**
      * Whether the cached tier is still backed by a live, usable model in the
      * backend. A process-isolated backend can lose its service and invalidate

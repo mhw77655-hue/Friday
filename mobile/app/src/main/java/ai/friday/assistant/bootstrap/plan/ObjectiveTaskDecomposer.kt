@@ -22,6 +22,9 @@ class ObjectiveTaskDecomposer(
     )
 
     suspend fun decompose(parent: JSONObject): ResultPacket {
+        require(modelManager.supportsPerRequestGenerationOptions()) {
+            "The active local backend cannot apply the Builder's bounded output budget."
+        }
         val tier = listOf(ModelTier.ON_DEMAND_REASONING, ModelTier.RESIDENT)
             .firstOrNull(modelManager::isTierAvailable)
             ?: throw IllegalStateException("Friday has no loaded local resident or reasoning model.")

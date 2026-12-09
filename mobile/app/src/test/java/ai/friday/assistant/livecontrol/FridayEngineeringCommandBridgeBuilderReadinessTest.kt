@@ -123,3 +123,21 @@ class FridayEngineeringCommandBridgeBuilderReadinessTest {
         assertTrue(result.getBoolean("cloud_execution_authorized"))
         assertFalse(result.getBoolean("repository_visibility_verification_required"))
     }
+
+    @Test
+    fun loadedModelWithoutPerRequestBudgetDoesNotEnableLocalSourceSynthesis() {
+        val result = FridayEngineeringCommandBridge.summarizeBuilderReadiness(
+            chatGptConsentEnabled = false,
+            chatGptConnected = false,
+            githubCredentialConfigured = true,
+            residentModelAvailable = true,
+            initialWorkStates = emptyList(),
+            periodicWorkStates = emptyList(),
+            localGenerationOptionsAvailable = false
+        )
+
+        assertFalse(result.getBoolean("local_source_synthesis_enabled"))
+        assertTrue(result.getBoolean("local_investigation_available"))
+        assertFalse(result.getBoolean("execution_ready"))
+        assertFalse(result.getBoolean("local_generation_options_available"))
+    }

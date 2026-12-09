@@ -54,8 +54,9 @@ class ObjectiveExecutionWorker(
             val parent = store.nextQueuedParentTask()
             if (parent != null) {
                 val localPlannerAvailable = manager?.let {
-                    it.isTierAvailable(ModelTier.ON_DEMAND_REASONING) ||
-                        it.isTierAvailable(ModelTier.RESIDENT)
+                    it.supportsPerRequestGenerationOptions() &&
+                        (it.isTierAvailable(ModelTier.ON_DEMAND_REASONING) ||
+                            it.isTierAvailable(ModelTier.RESIDENT))
                 } == true
                 if (!localPlannerAvailable || manager == null) {
                     val builderRouter = FridayEngine.builderCloudModelRouter
@@ -299,8 +300,9 @@ class ObjectiveExecutionWorker(
             }
             val taskId = child.optString("task_id")
             val localModelReady = manager?.let {
-                it.isTierAvailable(ModelTier.ON_DEMAND_REASONING) ||
-                    it.isTierAvailable(ModelTier.RESIDENT)
+                it.supportsPerRequestGenerationOptions() &&
+                    (it.isTierAvailable(ModelTier.ON_DEMAND_REASONING) ||
+                        it.isTierAvailable(ModelTier.RESIDENT))
             } == true
             val cloudReady = !localModelReady &&
                 FridayEngine.builderCloudModelRouter?.resourceIds()?.isNotEmpty() == true &&

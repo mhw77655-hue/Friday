@@ -469,6 +469,8 @@ internal object FridayEngineeringCommandBridge {
         val consentEnabled = ChatGPTPlanBackgroundConsentStore(context).isEnabled()
         val chatGptConnected = ChatGPTPlanAuth(context).isConnected()
         val githubConfigured = GitHubCredentialStore(context).isConfigured()
+        val localGenerationOptionsAvailable = FridayEngine.modelManager
+            ?.supportsPerRequestGenerationOptions() == true
         val residentAvailable = FridayEngine.modelManager
             ?.isTierAvailable(ModelTier.RESIDENT) == true
         val reasoningAvailable = FridayEngine.modelManager
@@ -480,6 +482,7 @@ internal object FridayEngineeringCommandBridge {
             githubCredentialConfigured = githubConfigured,
             residentModelAvailable = residentAvailable,
             reasoningModelAvailable = reasoningAvailable,
+            localGenerationOptionsAvailable = localGenerationOptionsAvailable,
             initialWorkStates = initialStates.orEmpty(),
             periodicWorkStates = periodicStates.orEmpty(),
             builderCloudResources = builderCloudResources
@@ -509,12 +512,14 @@ internal object FridayEngineeringCommandBridge {
         initialWorkStates: List<String>,
         periodicWorkStates: List<String>,
         builderCloudResources: List<String> = emptyList(),
-        reasoningModelAvailable: Boolean = false
+        reasoningModelAvailable: Boolean = false,
+        localGenerationOptionsAvailable: Boolean = true
     ): JSONObject {
         // ChatGPT is an optional review resource, not the Builder's identity.
         // Local synthesis uses a real loaded resident/reasoning tier; cloud synthesis
         // uses only the injected no-additional-payment provider pool.
-        val localModelAvailable = residentModelAvailable || reasoningModelAvailable
+        val localModelLoaded = residentModelAvailable || reasoningModelAvailable
+        val localModelAvailable = localModelLoaded && localGenerationOptionsAvailable
         val cloudResourcePoolReady = builderCloudResources.isNotEmpty()
         val cloudExecutionReady = cloudResourcePoolReady && githubCredentialConfigured
         val sourceSynthesisReady = githubCredentialConfigured &&
@@ -536,6 +541,7 @@ internal object FridayEngineeringCommandBridge {
             .put("resident_model_available", residentModelAvailable)
             .put("reasoning_model_available", reasoningModelAvailable)
             .put("local_model_available", localModelAvailable)
+            .put("local_generation_options_available", localGenerationOptionsAvailable)
             .put("builder_cloud_resources", JSONArray(builderCloudResources))
             .put("builder_cloud_resource_count", builderCloudResources.size)
             .put("builder_cloud_resource_cost_policy", "NO_ADDITIONAL_PAYMENT")
@@ -544,7 +550,7 @@ internal object FridayEngineeringCommandBridge {
             .put("cloud_execution_authorized_semantics", "eligible_no_additional_payment_pool_plus_repository_credential_for_public_visibility_check; worker_rechecks_visibility_before_dispatch")
             .put("local_execution_authorized", localModelAvailable && githubCredentialConfigured)
             .put("local_execution_authorized_semantics", "loaded_resident_or_reasoning_tier_plus_repository_credential; private source remains on-device; tasks remain low-risk and reversible")
-            .put("local_investigation_available", localModelAvailable)
+            .put("local_investigation_available", localModelLoaded)
             .put("local_source_synthesis_enabled", localModelAvailable)
             .put("source_synthesis_environment", when {
                 localModelAvailable && cloudResourcePoolReady -> "LOCAL_PREFERRED_CLOUD_FALLBACK"

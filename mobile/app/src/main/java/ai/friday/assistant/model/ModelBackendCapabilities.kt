@@ -38,7 +38,8 @@ enum class ModelBackendCapability {
     TOOL_CALL_EVENTS,
     MODEL_INTROSPECTION,
     MEMORY_BUDGET_CONTROL,
-    RUNTIME_DIAGNOSTICS
+    RUNTIME_DIAGNOSTICS,
+    PER_REQUEST_GENERATION_OPTIONS
 }
 
 /** Optional capability discovery; existing ModelBackend implementations remain source-compatible. */

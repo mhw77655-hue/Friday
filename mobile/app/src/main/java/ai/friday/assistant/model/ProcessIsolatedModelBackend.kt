@@ -187,7 +187,8 @@ class ProcessIsolatedModelBackend(context: Context) : StreamingModelBackend, Mod
         supported = setOf(
             ModelBackendCapability.STREAMING,
             ModelBackendCapability.NATIVE_CANCELLATION,
-            ModelBackendCapability.RUNTIME_DIAGNOSTICS
+            ModelBackendCapability.RUNTIME_DIAGNOSTICS,
+            ModelBackendCapability.PER_REQUEST_GENERATION_OPTIONS
         )
     )
 

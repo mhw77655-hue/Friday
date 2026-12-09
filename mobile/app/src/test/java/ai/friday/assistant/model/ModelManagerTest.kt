@@ -486,6 +486,7 @@ class ModelManagerTest {
 
         assertEquals("local candidate", result.content)
         assertEquals(1024, backend.receivedOptions?.maxTokens)
+        assertTrue(manager.supportsPerRequestGenerationOptions())
         scope.cancel()
     }
 
@@ -495,7 +496,12 @@ class ModelManagerTest {
         var receivedOptions: ModelGenerationOptions? = null
 
         override fun capabilities(): ModelBackendCapabilities =
-            ModelBackendCapabilities(supported = setOf(ModelBackendCapability.STREAMING))
+            ModelBackendCapabilities(
+                supported = setOf(
+                    ModelBackendCapability.STREAMING,
+                    ModelBackendCapability.PER_REQUEST_GENERATION_OPTIONS
+                )
+            )
 
         override fun generateStream(handle: ModelHandle, prompt: String): Flow<GenerationEvent> =
             generateStream(handle, prompt, ModelGenerationOptions.DEFAULT)
@@ -509,5 +515,18 @@ class ModelManagerTest {
             emit(GenerationEvent.TextDelta(0, "local candidate"))
             emit(GenerationEvent.Completed(1, "eos"))
         }
+    }
+
+    @Test
+    fun legacyBackendDoesNotAdvertisePerRequestGenerationOptions() {
+        val scope = CoroutineScope(Dispatchers.Default)
+        val manager = ModelManager(
+            context = null,
+            scope = scope,
+            backend = FakeModelBackend(),
+            autoSweep = false
+        )
+        assertFalse(manager.supportsPerRequestGenerationOptions())
+        scope.cancel()
     }
 }

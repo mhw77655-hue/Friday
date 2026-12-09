@@ -52,9 +52,11 @@ internal interface BuilderLocalSourceGenerator {
 internal class ModelManagerBuilderLocalSourceGenerator(
     private val manager: ModelManager
 ) : BuilderLocalSourceGenerator {
-    override fun availableTier(): ModelTier? =
-        listOf(ModelTier.ON_DEMAND_REASONING, ModelTier.RESIDENT)
+    override fun availableTier(): ModelTier? {
+        if (!manager.supportsPerRequestGenerationOptions()) return null
+        return listOf(ModelTier.ON_DEMAND_REASONING, ModelTier.RESIDENT)
             .firstOrNull(manager::isTierAvailable)
+    }
 
     override suspend fun generate(tier: ModelTier, prompt: String): BuilderLocalSourceGeneration {
         require(tier == ModelTier.ON_DEMAND_REASONING || tier == ModelTier.RESIDENT) {

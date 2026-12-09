@@ -187,7 +187,8 @@ class Aarch64AsmModelBackend(
     override fun capabilities(): ModelBackendCapabilities = ModelBackendCapabilities(
         supported = setOf(
             ModelBackendCapability.STREAMING,
-            ModelBackendCapability.NATIVE_CANCELLATION
+            ModelBackendCapability.NATIVE_CANCELLATION,
+            ModelBackendCapability.PER_REQUEST_GENERATION_OPTIONS
         )
     )
 
