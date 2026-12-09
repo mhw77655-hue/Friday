@@ -32,7 +32,7 @@ class OvhAnonymousCloudProvider(
         .followRedirects(false)
         .followSslRedirects(false)
         .build()
-) : CloudProvider {
+) : NoAdditionalPaymentCloudProvider {
     override val id: String = "ovh-open-weight-builder"
 
     @Volatile private var limitedUntilEpochMs: Long = 0L
