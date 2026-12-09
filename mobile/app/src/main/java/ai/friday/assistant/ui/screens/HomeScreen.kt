@@ -41,7 +41,9 @@ fun HomeScreen(
     onOpenTools: () -> Unit,
     onOpenConversation: () -> Unit,
     onOpenObjectives: () -> Unit,
-    onOpenIndividual: () -> Unit
+    onOpenIndividual: () -> Unit,
+    maintenanceStarter: suspend (Context) -> ai.friday.assistant.bootstrap.FridayOneButtonMaintenance.LaunchReport =
+        { ai.friday.assistant.bootstrap.FridayOneButtonMaintenance.start(it) }
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -160,7 +162,7 @@ fun HomeScreen(
                         maintenanceStatus = "Starting maintenance lanes…"
                         scope.launch {
                             val result = withContext(Dispatchers.IO) {
-                                runCatching { ai.friday.assistant.bootstrap.FridayOneButtonMaintenance.start(context) }
+                                runCatching { maintenanceStarter(context) }
                             }
                             maintenanceStatus = result.fold(
                                 onSuccess = { it.summary() },
