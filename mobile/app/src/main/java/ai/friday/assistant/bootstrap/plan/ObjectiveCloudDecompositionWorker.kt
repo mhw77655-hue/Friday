@@ -103,9 +103,9 @@ class ObjectiveCloudDecompositionWorker(
             throw cancelled
         } catch (failure: Exception) {
             store.recordDecompositionFailure(taskId, failure.message ?: failure.javaClass.simpleName)
-            // Retry automatically only when the durable journal proves no new
-            // model request was started. RUNNING/INCOMPLETE checkpoints are
-            // ambiguous (the provider may have accepted/billed the request).
+            // Retry automatically only when the journal proves no request was sent, or
+            // every selected provider explicitly rejected before generation (quota).
+            // RUNNING/INCOMPLETE checkpoints remain ambiguous and are never repeated.
             val checkpointAfterFailure = runCatching { cloud.latestCheckpoint(projection.taskId) }
             val retryAttempt = inputData.getInt(KEY_SAFE_RETRY_ATTEMPT, 0)
             val retryScheduled = canRetrySafely(
@@ -116,7 +116,7 @@ class ObjectiveCloudDecompositionWorker(
             )
             if (retryScheduled) {
                 enqueueSafeRetry(applicationContext, taskId, retryAttempt + 1)
-                android.util.Log.i(TAG, "Cloud decomposition failed before a model request; scheduled bounded automatic retry ${retryAttempt + 1}/$MAX_SAFE_RETRIES.")
+                android.util.Log.i(TAG, "Cloud decomposition was safely deferred; scheduled bounded automatic retry ${retryAttempt + 1}/$MAX_SAFE_RETRIES.")
             } else {
                 android.util.Log.w(TAG, "Cloud objective decomposition did not complete; the parent task remains queued and no ambiguous request was repeated.", failure)
             }
@@ -136,7 +136,7 @@ class ObjectiveCloudDecompositionWorker(
         private const val KEY_TASK_ID = "task_id"
         private const val KEY_SAFE_RETRY_ATTEMPT = "safe_retry_attempt"
         private const val MAX_SAFE_RETRIES = 6
-        private const val SAFE_RETRY_DELAY_MINUTES = 10L
+        private const val SAFE_RETRY_DELAY_SECONDS = 60L
         private const val UNIQUE_PREFIX = "friday-objective-cloud-decomposition-"
 
         internal fun buildProjection(parent: JSONObject, sourceRevision: String, now: Long = System.currentTimeMillis()): BuilderCloudTaskProjection {
@@ -193,7 +193,7 @@ class ObjectiveCloudDecompositionWorker(
                         .putInt(KEY_SAFE_RETRY_ATTEMPT, attempt)
                         .build()
                 )
-                .setInitialDelay(SAFE_RETRY_DELAY_MINUTES, TimeUnit.MINUTES)
+                .setInitialDelay(SAFE_RETRY_DELAY_SECONDS, TimeUnit.SECONDS)
                 .setConstraints(
                     Constraints.Builder()
                         .setRequiredNetworkType(NetworkType.CONNECTED)

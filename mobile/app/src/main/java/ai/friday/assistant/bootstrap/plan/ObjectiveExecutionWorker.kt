@@ -114,7 +114,7 @@ class ObjectiveExecutionWorker(
                         .put("checked_at_epoch_ms", System.currentTimeMillis())
                     store.recordCandidateCiResult(candidateTaskId, evidence)
                     when (checks.state) {
-                        "PENDING" -> enqueueFollowUp(applicationContext, candidateTaskId, initialDelaySeconds = 600)
+                        "PENDING" -> enqueueFollowUp(applicationContext, candidateTaskId, initialDelaySeconds = 60)
                         "SUCCESS" -> enqueueFollowUp(applicationContext, candidateTaskId)
                         "FAILURE" -> enqueueFollowUp(applicationContext, candidateTaskId) // Run the isolated sandbox and collect repair evidence before generating a fix.
                     }
