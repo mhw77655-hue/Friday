@@ -4161,3 +4161,12 @@ Run #6061 identified two outdated ObjectiveStatus assertions; run #6062 identifi
 3. Continue the app-first route matrix. Audit Talk's existing `TypedConversationInstrumentedTest` against the matrix before adding duplicate tests; then add missing continuity, cancellation, streaming and recovery coverage where not already proven.
 4. Continue Model Manager lifecycle and backend admission tests, then Builder credential onboarding and real repository read/write/PR execution.
 5. Keep the objective ledger, canonical plan and APK-bundled plan synchronized. No install until a signed candidate passes all gates and is physically verified.
+
+
+## 48.17 CI contract follow-through — 2026-12-09
+
+- PR #412 exact head `2725691122feef6ddd553bd781cba11444928fd6` completed workflow run #6074 successfully. The emulator instrumentation, all six JVM shards, aggregate JVM evidence, whole-repository source audit, Android debug build, lint, and harness/build-contract enforcement passed. CI promoted a verified debug APK candidate; this is not a production-signed release.
+- PR #411 exact head `8c4bca16444354e935445cb51b69ce7103ad2ba2` completed run #6075 with emulator instrumentation and all six JVM shards passing, but the debug job failed the final harness-contract gate. The exact failures were two stale tests in `tools/friday-builder/test_build_workflow_contract.py` that still prohibited ref-scoped `concurrency` and `cancel-in-progress: true`. This was not an Android product or instrumentation failure.
+- Corrected those two tests on the PR #411 branch to assert that cancellation is scoped to `github.ref`, so a newer run supersedes an obsolete run only on the same Git ref while unrelated PRs remain independent. No workflow behavior or security gate was weakened.
+- The correction is committed as `566772781fa32c63fcb6417849812cf556759628`. The resulting exact head, including the synchronized plan copies, must receive a fresh full workflow run before merge. Do not merge on the basis of PR #412's green run; it validates a different head and branch.
+- No phone update is authorized. A verified debug candidate is not a signed production APK and does not satisfy physical-device acceptance.
