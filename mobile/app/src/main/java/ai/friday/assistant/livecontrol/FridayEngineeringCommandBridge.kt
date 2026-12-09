@@ -471,7 +471,7 @@ internal object FridayEngineeringCommandBridge {
         val githubConfigured = GitHubCredentialStore(context).isConfigured()
         val residentAvailable = FridayEngine.modelManager
             ?.isTierAvailable(ModelTier.RESIDENT) == true
-        val builderCloudResources = FridayEngine.builderCloudModelRouter?.poolMembers().orEmpty()
+        val builderCloudResources = FridayEngine.builderCloudModelRouter?.resourceIds().orEmpty()
         val readiness = summarizeBuilderReadiness(
             chatGptConsentEnabled = consentEnabled,
             chatGptConnected = chatGptConnected,
