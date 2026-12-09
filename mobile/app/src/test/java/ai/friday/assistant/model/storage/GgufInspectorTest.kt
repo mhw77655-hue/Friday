@@ -131,7 +131,9 @@ class GgufInspectorTest {
                     tensors = listOf(FixtureTensor("token_embd.weight", 12, 0L, 576))
                 )
             )
-            assertTrue(GgufInspector.inspect(file).q4kEmbeddingUnsupported)
+            val inspection = GgufInspector.inspect(file)
+            assertTrue(inspection.q4kEmbeddingUnsupported)
+            assertTrue(Aarch64GgufRuntimeCapabilities.rejectionReason(inspection)?.contains("Q4_K") == true)
         } finally {
             file.delete()
         }
