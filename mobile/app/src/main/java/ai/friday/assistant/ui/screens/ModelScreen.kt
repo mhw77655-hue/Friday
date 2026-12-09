@@ -87,64 +87,67 @@ fun ModelScreen(
     var selectedProvider by remember { mutableStateOf<ModelProvider?>(null) }
     var showConfigDialog by remember { mutableStateOf(false) }
 
-    Column(
+    // The model catalogue is a substantial, variable-height section. Keep it
+    // and the provider list in one LazyColumn so neither can consume the
+    // viewport and leave the controls below it unreachable on a phone.
+    LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(FridayColors.SurfaceBase)
+            .background(FridayColors.SurfaceBase),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, top = 16.dp, end = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "MODEL MANAGER",
-                style = FridayType.Label,
-                modifier = Modifier.weight(1f)
-            )
-            IconButton(onClick = { modelManager.refreshHealth() }) {
-                Icon(Icons.Filled.Refresh, contentDescription = "Refresh health", tint = FridayColors.TextSecondary)
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, top = 16.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "MODEL MANAGER",
+                    style = FridayType.Label,
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = { modelManager.refreshHealth() }) {
+                    Icon(Icons.Filled.Refresh, contentDescription = "Refresh health", tint = FridayColors.TextSecondary)
+                }
             }
         }
 
-        OfflineModelLibrary(modelManager)
+        item { OfflineModelLibrary(modelManager) }
 
-        ActiveProviderCard(
-            provider = activeProvider,
-            health = providerHealth,
-            isLoading = isLoading,
-            onUnload = { scope.launch { modelManager.release(OrganRole.REASONING) } },
-            onConfigure = {
-                selectedProvider = activeProvider
-                showConfigDialog = true
-            }
-        )
+        item {
+            ActiveProviderCard(
+                provider = activeProvider,
+                health = providerHealth,
+                isLoading = isLoading,
+                onUnload = { scope.launch { modelManager.release(OrganRole.REASONING) } },
+                onConfigure = {
+                    selectedProvider = activeProvider
+                    showConfigDialog = true
+                }
+            )
+        }
 
-        Text(
-            text = "Available Providers",
-            style = FridayType.Label,
-            modifier = Modifier.padding(16.dp)
-        )
+        item {
+            Text(
+                text = "Available Providers",
+                style = FridayType.Label,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+        }
 
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            items(availableProviders) { provider ->
-                ProviderCard(
-                    provider = provider,
-                    health = providerHealths[provider.providerType],
-                    isActive = activeProvider.providerType == provider.providerType,
-                    onActivate = { scope.launch { modelManager.setActiveProvider(provider.providerType) } },
-                    onConfigure = {
-                        selectedProvider = provider
-                        showConfigDialog = true
-                    }
-                )
-            }
+        items(availableProviders, key = { it.providerType.name }) { provider ->
+            ProviderCard(
+                provider = provider,
+                health = providerHealths[provider.providerType],
+                isActive = activeProvider.providerType == provider.providerType,
+                onActivate = { scope.launch { modelManager.setActiveProvider(provider.providerType) } },
+                onConfigure = {
+                    selectedProvider = provider
+                    showConfigDialog = true
+                }
+            )
         }
     }
 
