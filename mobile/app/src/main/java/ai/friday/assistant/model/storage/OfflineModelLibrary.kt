@@ -163,7 +163,20 @@ class OfflineModelLibrary(context: Context) {
                 )
                 return false
             }
-            validateRuntimeCompatibilityIfRequired(asset, target)
+            try {
+                validateRuntimeCompatibilityIfRequired(asset, target)
+            } catch (failure: Exception) {
+                mutableState.value = OfflineModelInstallState(
+                    modelId = asset.id,
+                    importedBytes = target.length(),
+                    expectedBytes = target.length(),
+                    error = failure.message ?: "The recovered model is not compatible with Friday's AArch64 worker.",
+                    phase = OfflineModelInstallPhase.FAILED,
+                    errorCode = "UNSUPPORTED_RUNTIME_MODEL",
+                    failurePhase = OfflineModelInstallPhase.VERIFYING.name
+                )
+                return false
+            }
             mutableState.value = mutableState.value.copy(phase = OfflineModelInstallPhase.PROMOTING)
             writeVerifiedMarker(asset, expected)
             check(isInstalled(asset)) {
@@ -212,12 +225,6 @@ class OfflineModelLibrary(context: Context) {
                     require(asset.revision.matches(Regex("[0-9a-fA-F]{40}"))) {
                         "Friday refuses to download a model from a mutable source revision."
                     }
-                    check(downloadNetworkPolicy.isValidatedUnmeteredNetworkAvailable()) {
-                        "Connect to validated, unmetered Wi-Fi to download this model. No mobile-data download was started."
-                    }
-                    check(availableStorageBytes() >= expectedBytes + MIN_FREE_BYTES) {
-                        "Not enough private storage for this model plus Friday's safety reserve."
-                    }
                     if (isVerifiedInstalledLocked(asset)) {
                         val installed = installedFile(asset)
                         commit { /* Existing verified installation is already committed. */ }
@@ -227,6 +234,12 @@ class OfflineModelLibrary(context: Context) {
                             complete = true, phase = OfflineModelInstallPhase.COMPLETE
                         )
                         return@withContext installed
+                    }
+                    check(downloadNetworkPolicy.isValidatedUnmeteredNetworkAvailable()) {
+                        "Connect to validated, unmetered Wi-Fi to download this model. No mobile-data download was started."
+                    }
+                    check(availableStorageBytes() >= expectedBytes + MIN_FREE_BYTES) {
+                        "Not enough private storage for this model plus Friday's safety reserve."
                     }
                     check(!partial.exists() || partial.delete()) {
                         "Friday could not clear an incomplete previous download."
@@ -576,10 +589,10 @@ class OfflineModelLibrary(context: Context) {
     ): String {
         val message = failure.message.orEmpty().lowercase()
         return when {
-            failure is SecurityException -> "SOURCE_ACCESS_DENIED"
-            message.contains("unmetered wi-fi") -> "UNMETERED_NETWORK_REQUIRED"
             message.contains("owner confirmation") -> "OWNER_CONFIRMATION_REQUIRED"
-            message.contains("redirected outside") -> "UNTRUSTED_MODEL_REDIRECT"
+            message.contains("unmetered wi-fi") -> "UNMETERED_NETWORK_REQUIRED"
+            failure is SecurityException -> "SOURCE_ACCESS_DENIED"
+            message.contains("redirect") -> "UNTRUSTED_MODEL_REDIRECT"
             message.contains("http ") -> "MODEL_SOURCE_HTTP_FAILURE"
             message.contains("content-length") -> "MODEL_SOURCE_LENGTH_MISMATCH"
             message.contains("download was incomplete") || message.contains("exceeded friday's pinned byte limit") ->
