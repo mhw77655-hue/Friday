@@ -350,7 +350,10 @@ class SettingsScreenInteractionInstrumentedTest {
         try {
             compose.setContent {
                 FridayTheme {
-                    SettingsScreen()
+                    SettingsScreen(
+                        githubCredentialStoreOverride = store,
+                        onGitHubCredentialSaved = { _, _ -> }
+                    )
                 }
             }
             compose.waitForIdle()
