@@ -1,6 +1,6 @@
 # FRIDAY — The Unified Vision and Delivery Plan
 
-**Plan revision:** 2026-12-05  
+**Plan revision:** 2026-12-09  
 **Status:** sole active delivery plan  
 **Product:** Friday — one continuing digital individual  
 **Android identity:** `ai.friday.assistant`  
@@ -3728,3 +3728,48 @@ On the next "Continue the end-of-year plan":
 6. Do not ask the owner to install anything until a candidate is ready for the agreed update gate. Do not claim a physical-device result without current handset evidence.
 
 **Owner's instruction:** make the engineering system accelerate the December 31 Friday outcome. Do both simultaneously. Every major update must test the plan's major capabilities and make future failure diagnosis more accurate. The phrase "Continue the end-of-year plan" always means resume this newest integrated programme and its latest evidence—not an older continuation checkpoint.
+
+
+## 48.7 2026-12-09 — Provider-neutral Builder and exact-head validation evidence
+
+**Implementation under review:** PR [#401](https://github.com/mhw77655-hue/Friday/pull/401), branch `feat/provider-neutral-builder-cloud-resources`.  
+**Previously validated head:** `2fa9c7fb7adc28a9db00f65de88a716197873a73`.  
+**Validation:** GitHub Actions run [#6000](https://github.com/mhw77655-hue/Friday/actions/runs/48218909636), completed successfully for that exact head.
+
+### Delivered in the candidate
+
+- Replaced the production Builder's direct ChatGPT task-worker dependency with a dedicated, replaceable cloud-resource router and durable provider-neutral task worker.
+- The Builder pool currently admits only Kilo's `kilo-auto/free` adapter, which implements the no-additional-payment provider contract. OVH anonymous access is deliberately **not** admitted: anonymous access and a rate limit do not prove zero-charge terms.
+- Cloud dispatch accepts only bounded PUBLIC projections. The worker rechecks repository visibility before dispatch; private repository content, credentials, phone data and private conversations are excluded.
+- Added digest-bound one-shot authorization and encrypted checkpoints. Completed output is recovered without another provider call; ambiguous RUNNING/INCOMPLETE attempts are not automatically repeated; explicit quota rejection is separately represented as retryable.
+- Builder readiness now distinguishes an unavailable no-additional-payment resource from missing GitHub repository authorization. ChatGPT subscription consent is no longer treated as the Builder's identity or mandatory resource.
+- Added provider, task recovery, public-repository visibility and Builder-readiness regression coverage.
+
+### Validation evidence for the previously validated head
+
+- JVM unit-test shards: **6/6 passed**.
+- Aggregate JVM evidence: passed.
+- Whole-repository source/Kotlin audit: passed.
+- Android debug APK build and Lint: passed.
+- Disposable Android phone-twin instrumentation: completed successfully, **0 failures and 2 skipped tests**.
+- The instrumented log reports **97/96 completed**. This count discrepancy is retained as a diagnostic observation rather than silently normalized. The packaged AArch64 worker launch test was skipped on the x86_64 emulator, so native execution on the physical ARM64 handset remains unproven.
+- The workflow promoted artifact `friday-verified-debug-apk` (artifact ID `16245616741`). This is a CI-verified **debug APK**, not a production-signed release APK and not permission to install it as the final update.
+
+### Physical-device evidence and remaining gates
+
+The latest fresh handset snapshot still reports installed app `1.0.1188`, source revision `2c1605c2d5dbcab78178b75a7de6d0da7d18b8ff`. The handset is connected and enrolled. The imported Qwen3.5 2B GGUF is present and size/hash-verified, but no model is active and native inference has not yet been proven end-to-end. The installed app predates PR #401, so its Builder status does not validate the new pool. GitHub repository authorization is still missing on the handset.
+
+### Exact-head and diagnostic qualification
+
+After run #6000, main advanced from merge base `e20a6c7b409d307f17767f4dafdb32879572c0b5` to `d82dd1038a406c859d9bf87b42d5c878bb50112a`. That mainline update includes the CPU telemetry null/provenance repair and a resource-admission regression test. PR #401 must incorporate those changes and rerun validation on its new exact head before merge. The CPU telemetry repair is being preserved in the Builder branch rather than allowing the Builder work to reintroduce the old numeric fallback.
+
+### Next actions
+
+1. Incorporate the latest mainline changes without losing PR #401's Builder changes.
+2. Rerun all required checks against the resulting exact PR head; inspect the 97/96 instrumentation accounting and explain both skipped tests.
+3. Merge only after exact-head validation is green and the merge base is current.
+4. Produce a production-signed APK, then verify signature, package/version/source identity and release provenance.
+5. Install only that signed candidate on the physical handset; test imported-model activation and a real inference, voice interaction, Builder status/dispatch, and local control.
+6. Keep the owner update gate closed until the physical-device acceptance checks pass.
+
+Do not describe the Builder as finished, the model as active, or the release as ready before those gates are evidenced.

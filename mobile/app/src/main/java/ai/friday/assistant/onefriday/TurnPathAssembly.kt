@@ -5,6 +5,7 @@ import ai.friday.assistant.body.MemoryStorePort
 import ai.friday.assistant.capability.CapabilityRegistry
 import ai.friday.assistant.capability.DeterministicCapabilityRouter
 import ai.friday.assistant.cloud.CloudModelRouter
+import ai.friday.assistant.cloud.CloudResourceRouter
 import ai.friday.assistant.cognition.workspace.ContinuityLaw
 import ai.friday.assistant.cognition.workspace.CoreIdentity
 import ai.friday.assistant.cognition.workspace.FileChangeLog
@@ -109,6 +110,8 @@ class TurnPathAssembly private constructor(
     val fuzzyCommandResolver: FuzzyCommandResolver,
     val capabilityMemoryIndex: CapabilityMemoryIndex,
     val cloudModelRouter: CloudModelRouter,
+    /** No-additional-payment provider pool reserved for Builder engineering tasks. */
+    val builderCloudModelRouter: CloudResourceRouter = CloudModelRouter(emptyList()),
     val dialectDetector: EgyptianArabicDialectDetector,
     val continuityGate: ContinuityGate,
     val changeLog: FileChangeLog,
@@ -159,6 +162,7 @@ class TurnPathAssembly private constructor(
         "fuzzyCommandResolver" to fuzzyCommandResolver.javaClass.name,
         "capabilityMemoryIndex" to capabilityMemoryIndex.javaClass.name,
         "cloudModelRouter" to cloudModelRouter.javaClass.name,
+        "builderCloudModelRouter" to builderCloudModelRouter.javaClass.name,
         "dialectDetector" to dialectDetector.javaClass.name,
         "continuityGate" to continuityGate.javaClass.name,
         "changeLog" to changeLog.javaClass.name,
@@ -351,6 +355,15 @@ class TurnPathAssembly private constructor(
             )
             // CloudModelRouter remains available to machine-side engineering and research.
             // It is deliberately not adapted into the human conversation ModelManager.
+            // Builder receives a separate, cost-constrained pool. It never
+            // inherits paid API-key providers from the general reasoning pool.
+            val builderCloudProviders = ports.builderCloudProviders()
+            val builderCloudModelRouter = CloudModelRouter(
+                providers = builderCloudProviders,
+                preferredProviderId = builderCloudProviders.firstOrNull()?.id,
+                onOperationObserved = ports::recordModelOperation,
+                nowMs = { ports.nowMs() }
+            )
 
             // ── The single model loading authority ────────────────────────────
             // The admission decision reads the host's LIVE resource reading on
@@ -617,6 +630,7 @@ class TurnPathAssembly private constructor(
                 fuzzyCommandResolver = fuzzyCommandResolver,
                 capabilityMemoryIndex = capabilityMemoryIndex,
                 cloudModelRouter = cloudModelRouter,
+                builderCloudModelRouter = builderCloudModelRouter,
                 dialectDetector = dialectDetector,
                 continuityGate = continuityGate,
                 changeLog = changeLog,

@@ -18,7 +18,7 @@ class CloudModelRouter(
     private val onOperationObserved: ((ModelOperationObservation) -> Unit)? = null,
     /** Host clock seam keeps telemetry timestamps consistent with the turn runtime. */
     private val nowMs: () -> Long = { 0L }
-) {
+) : CloudResourceRouter {
 
     private val pool: List<CloudProvider> = providers.toList()
     private var rotationCursor: Int = 0
@@ -188,6 +188,29 @@ class CloudModelRouter(
                 )
             )
         }
+    }
+
+    override fun resourceIds(): List<String> = poolMembers()
+
+    override fun generate(prompt: String, taskDescription: String): CloudResult {
+        val result = submit(CloudReasoningRequest(prompt = prompt, taskDescription = taskDescription))
+        if (result.succeeded) {
+            return CloudResult.Success(
+                text = result.text.orEmpty(),
+                providerId = result.succeededProviderId ?: "unknown-cloud-resource",
+                usage = result.usage,
+                requestId = result.requestId,
+                model = result.model
+            )
+        }
+        val failures = result.failures
+        return CloudResult.Failure(
+            providerId = failures.map { it.providerId }.distinct().joinToString(",").take(120)
+                .ifBlank { "cloud-resource-pool" },
+            reason = "No configured cloud resource completed the request.",
+            rateLimited = failures.isNotEmpty() && failures.all { it.rateLimited },
+            fallbackAllowed = failures.isNotEmpty() && failures.all { it.fallbackAllowed }
+        )
     }
 
     fun poolMembers(): List<String> = pool.map { it.id }

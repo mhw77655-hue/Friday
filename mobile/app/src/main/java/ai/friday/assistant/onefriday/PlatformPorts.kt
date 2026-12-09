@@ -89,6 +89,13 @@ interface PlatformPorts {
     /** Optional cloud reasoning providers explicitly configured by the owner. */
     fun cloudProviders(): List<CloudProvider> = emptyList()
 
+    /**
+     * Builder-only resource pool. Hosts must return only no-additional-payment
+     * providers whose data-sharing policy permits public task projections.
+     * Paid API-key providers are excluded by default.
+     */
+    fun builderCloudProviders(): List<ai.friday.assistant.cloud.NoAdditionalPaymentCloudProvider> = emptyList()
+
     /** Durable host-local model operation learning; test hosts may omit it. */
     fun modelOperationalMemory(): ai.friday.assistant.cloud.ModelOperationalMemory? = null
 

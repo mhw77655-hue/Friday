@@ -25,6 +25,22 @@ interface CloudProvider {
         generate(prompt)
 }
 
+/**
+ * Compile-time safety marker for Builder resources. The Builder's pool accepts
+ * only providers that cannot incur a separate API bill; subscription quota or
+ * free-tier throttling is handled as a resumable resource condition.
+ */
+interface NoAdditionalPaymentCloudProvider : CloudProvider
+
+/**
+ * Replaceable resource-selection contract. Builder workers depend on this
+ * exchange surface, not on CloudModelRouter or any specific provider selector.
+ */
+interface CloudResourceRouter {
+    fun generate(prompt: String, taskDescription: String = "cloud_resource"): CloudResult
+    fun resourceIds(): List<String>
+}
+
 data class CloudTokenUsage(
     val inputTokens: Int = 0,
     val outputTokens: Int = 0,

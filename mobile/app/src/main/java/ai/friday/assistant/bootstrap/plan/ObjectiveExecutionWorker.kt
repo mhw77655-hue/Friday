@@ -54,13 +54,12 @@ class ObjectiveExecutionWorker(
             val parent = store.nextQueuedParentTask()
             if (parent != null) {
                 if (manager == null || !manager.isTierAvailable(ModelTier.RESIDENT)) {
-                    val chatGptConsent = ai.friday.assistant.aiworkforce.table.ChatGPTPlanBackgroundConsentStore(applicationContext)
-                    val chatGptAuth = ai.friday.assistant.aiworkforce.table.ChatGPTPlanAuth(applicationContext)
-                    if (chatGptConsent.isEnabled() && chatGptAuth.isConnected()) {
+                    val builderRouter = FridayEngine.builderCloudModelRouter
+                    if (builderRouter != null && builderRouter.resourceIds().isNotEmpty()) {
                         ObjectiveCloudDecompositionWorker.enqueue(applicationContext, parent.getString("task_id"))
-                        android.util.Log.i(TAG, "No resident model is installed; dispatched this PUBLIC objective digest to the separately authorized ChatGPT plan worker.")
+                        android.util.Log.i(TAG, "No resident model is installed; dispatched this PUBLIC objective digest to Friday's no-additional-payment cloud resource pool.")
                     } else {
-                        android.util.Log.i(TAG, "Plan ledger ready; no eligible decomposition resource is authorized. The durable task remains queued and resource-authorization events or periodic reconciliation will wake it.")
+                        android.util.Log.i(TAG, "Plan ledger ready; no eligible no-additional-payment cloud resource is available. The durable task remains queued.")
                     }
                     return@withContext Result.success()
                 }
@@ -115,7 +114,7 @@ class ObjectiveExecutionWorker(
                         .put("checked_at_epoch_ms", System.currentTimeMillis())
                     store.recordCandidateCiResult(candidateTaskId, evidence)
                     when (checks.state) {
-                        "PENDING" -> enqueueFollowUp(applicationContext, candidateTaskId, initialDelaySeconds = 600)
+                        "PENDING" -> enqueueFollowUp(applicationContext, candidateTaskId, initialDelaySeconds = 60)
                         "SUCCESS" -> enqueueFollowUp(applicationContext, candidateTaskId)
                         "FAILURE" -> enqueueFollowUp(applicationContext, candidateTaskId) // Run the isolated sandbox and collect repair evidence before generating a fix.
                     }
@@ -255,7 +254,7 @@ class ObjectiveExecutionWorker(
                 }
                 try {
                     val repository = ai.friday.assistant.github.reporting.GitHubDevelopmentRepositoryClient(token)
-                    val review = ObjectiveBuilderCandidateExecutor(applicationContext, manager, repository)
+                    val review = ObjectiveBuilderCandidateExecutor(applicationContext, repository, FridayEngine.builderCloudModelRouter)
                         .reviewCandidate(pendingReview, commitSha)
                     val evidence = org.json.JSONObject()
                         .put("candidate_diff", runCatching { repository.readCommitDiff(commitSha) }.getOrNull()
@@ -285,9 +284,9 @@ class ObjectiveExecutionWorker(
                 return@withContext Result.success()
             }
 
-            // Once parent packets have been decomposed, a local model is preferred.
-            // If none is installed, the same bounded candidate contract can use
-            // the separately consented ChatGPT plan worker on public repository data.
+            // Once parent packets have been decomposed, a resident model is preferred.
+            // Otherwise the same bounded candidate contract uses only the separate
+            // no-additional-payment Builder resource pool on public repository data.
             val child = store.nextQueuedChildTask()
                 ?: return@withContext Result.success()
             if (token == null) {
@@ -296,8 +295,7 @@ class ObjectiveExecutionWorker(
             }
             val taskId = child.optString("task_id")
             val localModelReady = manager?.isTierAvailable(ModelTier.RESIDENT) == true
-            val cloudReady = ai.friday.assistant.aiworkforce.table.ChatGPTPlanBackgroundConsentStore(applicationContext).isEnabled() &&
-                ai.friday.assistant.aiworkforce.table.ChatGPTPlanAuth(applicationContext).isConnected() &&
+            val cloudReady = FridayEngine.builderCloudModelRouter?.resourceIds()?.isNotEmpty() == true &&
                 runCatching { ai.friday.assistant.github.reporting.GitHubDevelopmentRepositoryClient(token).isRepositoryPublic() }.getOrDefault(false)
             if (!localModelReady && !cloudReady) {
                 android.util.Log.i(TAG, "Builder candidate has no eligible generation resource currently authorized; the durable task remains queued for a resource-authorization event.")
@@ -326,7 +324,7 @@ class ObjectiveExecutionWorker(
                     android.util.Log.i(TAG, "Recovered existing candidate PR #" + recovered.number)
                     enqueueFollowUp(applicationContext, taskId)
                 } else {
-                    val candidate = ObjectiveBuilderCandidateExecutor(applicationContext, manager, repository).execute(child)
+                    val candidate = ObjectiveBuilderCandidateExecutor(applicationContext, repository, FridayEngine.builderCloudModelRouter).execute(child)
                     store.recordCandidatePublished(
                         taskId,
                         candidate.toJson().put("recovered_existing_branch", false)
@@ -337,6 +335,14 @@ class ObjectiveExecutionWorker(
             } catch (cancelled: CancellationException) {
                 store.recordChildTaskFailure(taskId, "Builder operation was cancelled.")
                 throw cancelled
+            } catch (rateLimited: BuilderCloudRateLimitedException) {
+                store.recordChildTaskFailure(
+                    taskId,
+                    "No-additional-payment Builder resources are rate-limited; durable work was deferred."
+                )
+                android.util.Log.i(TAG, "Builder task remains queued; scheduling a resumable retry after free-resource cooldown.")
+                enqueueFollowUp(applicationContext, taskId, initialDelaySeconds = 600)
+                return@withContext Result.success()
             } catch (builderFailure: Exception) {
                 store.recordChildTaskFailure(
                     taskId,

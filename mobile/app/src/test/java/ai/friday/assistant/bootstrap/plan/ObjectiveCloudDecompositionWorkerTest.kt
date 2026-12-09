@@ -1,6 +1,5 @@
 package ai.friday.assistant.bootstrap.plan
 
-import ai.friday.assistant.aiworkforce.table.ChatGPTTaskWorker
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -8,7 +7,15 @@ import org.junit.Test
 
 class ObjectiveCloudDecompositionWorkerTest {
     @Test
-    fun ambiguousChatGptAttemptsAreNeverAutomaticallyRetried() {
+    fun cloudProjectionRequiresCredentialAndVerifiedPublicRepositoryVisibility() {
+        assertTrue(!ObjectiveCloudDecompositionWorker.mayDispatchPublicProjection(false, false))
+        assertTrue(!ObjectiveCloudDecompositionWorker.mayDispatchPublicProjection(false, true))
+        assertTrue(!ObjectiveCloudDecompositionWorker.mayDispatchPublicProjection(true, false))
+        assertTrue(ObjectiveCloudDecompositionWorker.mayDispatchPublicProjection(true, true))
+    }
+
+    @Test
+    fun ambiguousCloudAttemptsAreNeverAutomaticallyRetried() {
         val running = ai.friday.assistant.aiworkforce.table.ChatGPTTaskResultStore.Checkpoint(
             taskId = "task-123",
             requestId = "request-123",
@@ -33,6 +40,11 @@ class ObjectiveCloudDecompositionWorkerTest {
             output = "done",
             responseId = "response-123"
         ), 0))
+        val retryableQuota = running.copy(
+            state = ai.friday.assistant.aiworkforce.table.ChatGPTTaskResultStore.State.RETRYABLE,
+            updatedAtEpochMs = 3_000L
+        )
+        assertTrue(ObjectiveCloudDecompositionWorker.canRetrySafely(true, null, retryableQuota, 0))
         assertTrue(!ObjectiveCloudDecompositionWorker.canRetrySafely(true, running, incomplete, 0))
         assertTrue(!ObjectiveCloudDecompositionWorker.canRetrySafely(true, running, running, 0))
         assertTrue(!ObjectiveCloudDecompositionWorker.canRetrySafely(false, null, null, 0))
@@ -75,7 +87,7 @@ class ObjectiveCloudDecompositionWorkerTest {
             1_000L
         )
         projection.validate(1_000L)
-        assertEquals(ChatGPTTaskWorker.TaskProjection.Classification.PUBLIC, projection.classification)
+        assertEquals(BuilderCloudTaskProjection.Classification.PUBLIC, projection.classification)
         assertEquals(parent.getString("task_id"), projection.taskId)
         assertTrue(projection.context.contains("Canonical public scope."))
         assertTrue(projection.context.contains("a".repeat(64)))

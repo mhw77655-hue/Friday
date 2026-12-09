@@ -19,12 +19,14 @@ import javax.crypto.spec.GCMParameterSpec
  * Crash-safe, encrypted journal for private ChatGPT task work.
  *
  * Progress is checkpointed locally while streaming. A completed result is
- * committed before execute() returns, so a process restart can recover it
- * without spending another ChatGPT-plan request. Partial checkpoints are never
- * misrepresented as completed results.
+ * committed before execute() returns. The journal is also reused by the
+ * provider-neutral Builder worker; RETRYABLE means every selected no-cost
+ * provider explicitly rejected before generation (for example HTTP 429), while
+ * RUNNING/INCOMPLETE remain ambiguous and are never repeated automatically.
+ * Partial checkpoints are never misrepresented as completed results.
  */
 class ChatGPTTaskResultStore(context: Context) {
-    enum class State { RUNNING, INCOMPLETE, COMPLETED }
+    enum class State { RUNNING, INCOMPLETE, RETRYABLE, COMPLETED }
 
     data class Checkpoint(
         val taskId: String,
