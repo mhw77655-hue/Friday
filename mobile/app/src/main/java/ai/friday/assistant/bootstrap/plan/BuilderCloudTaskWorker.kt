@@ -129,7 +129,7 @@ class BuilderCloudTaskWorker private constructor(
             val responseId = response.requestId?.take(80)
                 ?.takeIf { it.isNotBlank() }
                 ?: "cloud-$localRequestId"
-            results.save(
+            journal.save(
                 ChatGPTTaskResultStore.Checkpoint(
                     taskId = projection.taskId,
                     requestId = localRequestId,
