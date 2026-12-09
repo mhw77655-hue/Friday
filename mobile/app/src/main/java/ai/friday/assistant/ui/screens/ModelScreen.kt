@@ -628,12 +628,12 @@ private fun OfflineModelLibrary(modelManager: ModelManager) {
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            "NO PRECONFIGURED RUNTIME PROFILE INSTALLED",
+                            "NO BUNDLED MODEL PRESETS INSTALLED",
                             style = FridayType.Label,
                             color = FridayColors.CoreWarning
                         )
                         Text(
-                            "Friday's cognitive core remains local. Import any GGUF above; whether it can generate depends on a compatible local runtime adapter, not on a preferred model family.",
+                            "This only means no bundled preset weights are installed. The local inference worker is a separate component. Imported GGUF files are listed above; each must pass the installed worker’s architecture, tensor-layout and chat-template checks before it can generate.",
                             style = FridayType.Technical
                         )
                         Text(
