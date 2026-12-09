@@ -34,12 +34,6 @@ on:
   pull_request:
   workflow_dispatch:
 
-# Keep one validation running and only the newest pending validation per branch/PR.
-# A new push never cancels an already-running build; it only supersedes pending work.
-concurrency:
-  group: friday-build-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: false
-
 permissions: {}
 
 jobs:

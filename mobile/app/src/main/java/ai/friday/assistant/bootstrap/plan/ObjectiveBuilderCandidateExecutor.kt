@@ -7,6 +7,8 @@ import ai.friday.assistant.aiworkforce.table.SeatRoleCard
 import ai.friday.assistant.aiworkforce.table.SeatPresence
 import ai.friday.assistant.aiworkforce.table.SeatReply
 import ai.friday.assistant.aiworkforce.table.IntelligenceSeat
+import ai.friday.assistant.aiworkforce.table.FridayTableLog
+import ai.friday.assistant.aiworkforce.table.FridayTableConductor
 import ai.friday.assistant.aiworkforce.table.ChatGPTPlanAuth
 import ai.friday.assistant.aiworkforce.table.ChatGPTPlanSeat
 import ai.friday.assistant.aiworkforce.table.ChatGPTPlanBackgroundConsentStore
@@ -173,9 +175,8 @@ internal class ObjectiveBuilderCandidateExecutor(
             externallyShareable = true
         )
         val guestSeats = mutableListOf<IntelligenceSeat>()
-        // The public no-key Seat is an independent reviewer, not an authority.
-        // ChatGPT Plan remains optional and is included only after its own consent.
-        guestSeats += OvhAnonymousSeat(wallet = SeatWalletStore(androidContext))
+        // External review is optional and requires the owner's explicit ChatGPT Plan consent.
+        // No anonymous third-party reviewer receives candidate source or diffs.
         val chatGptAuth = ChatGPTPlanAuth(androidContext)
         if (ChatGPTPlanBackgroundConsentStore(androidContext).isEnabled() && chatGptAuth.isConnected()) {
             guestSeats += ChatGPTPlanSeat(androidContext, chatGptAuth)

@@ -43,7 +43,7 @@ class BuilderCloudTaskWorker internal constructor(
 
     suspend fun execute(projection: BuilderCloudTaskProjection): ChatGPTTaskResultStore.Checkpoint =
         withContext(Dispatchers.IO) {
-            projection.validate()
+            projection.validate(nowMs())
             require(projection.classification == BuilderCloudTaskProjection.Classification.PUBLIC) {
                 "Builder cloud resources accept only public, shareable task projections."
             }
@@ -109,7 +109,7 @@ class BuilderCloudTaskWorker internal constructor(
                         responseId = null,
                         state = if (retryableQuota) ChatGPTTaskResultStore.State.RETRYABLE
                             else ChatGPTTaskResultStore.State.INCOMPLETE,
-                        updatedAtEpochMs = System.currentTimeMillis()
+                        updatedAtEpochMs = nowMs()
                     )
                 )
                 if (retryableQuota) {
