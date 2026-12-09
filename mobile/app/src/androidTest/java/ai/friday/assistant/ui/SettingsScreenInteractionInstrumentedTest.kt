@@ -21,6 +21,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToLog
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -337,6 +338,56 @@ class SettingsScreenInteractionInstrumentedTest {
 
         assertTrue("Remove key must erase the encrypted credential.", store.read() == null)
         compose.onNodeWithText("Remove key").assertHasClickAction()
+    }
+
+
+    @Test
+    fun settingsGitHubCredentialEntryEncryptsAndPersistsWithoutEchoingToken() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = GitHubCredentialStore(context)
+        store.clear()
+        val fixtureToken = "friday_ui_fixture_token_not_real_12345"
+        val wakeInvoked = java.util.concurrent.atomic.AtomicBoolean(false)
+        try {
+            compose.setContent {
+                FridayTheme {
+                    SettingsScreen(
+                        githubCredentialStoreOverride = store,
+                        onGitHubCredentialSaved = { _, _ -> wakeInvoked.set(true) }
+                    )
+                }
+            }
+            compose.waitForIdle()
+
+            compose.onNodeWithText("GitHub and advanced development")
+                .performScrollTo()
+                .performClick()
+            compose.onNodeWithText("GitHub repository and device reporting")
+                .performScrollTo()
+                .performClick()
+            compose.onNodeWithText("Fine-grained GitHub token")
+                .performScrollTo()
+                .performTextInput(fixtureToken)
+            compose.onNodeWithText("Save GitHub credential")
+                .performScrollTo()
+                .performClick()
+
+            compose.waitUntil(5_000) { store.read() == fixtureToken && wakeInvoked.get() }
+            assertTrue("Settings must persist the token through the encrypted store.", store.isConfigured())
+            assertTrue("Saving a credential must invoke the Builder wake hook.", wakeInvoked.get())
+            assertTrue("The saved token must be recoverable only through the secure store.", store.read() == fixtureToken)
+            assertTrue(
+                "Settings must report local encryption rather than claim GitHub write access.",
+                compose.onAllNodesWithText("Credential encrypted locally.", substring = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            )
+            assertTrue(
+                "The raw token must not be echoed into visible UI text.",
+                compose.onAllNodesWithText(fixtureToken).fetchSemanticsNodes().isEmpty()
+            )
+        } finally {
+            store.clear()
+        }
     }
 
     @Test
