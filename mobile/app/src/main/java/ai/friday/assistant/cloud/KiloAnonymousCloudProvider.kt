@@ -22,7 +22,7 @@ class KiloAnonymousCloudProvider(
     private val wallet: SeatWalletStore? = null,
     private val endpoint: String = ENDPOINT,
     private val model: String = FREE_MODEL,
-    private val nowMs: () -> Long = { System.currentTimeMillis() },
+    private val nowMs: () -> Long = { 0L },
     private val http: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(150, TimeUnit.SECONDS)
