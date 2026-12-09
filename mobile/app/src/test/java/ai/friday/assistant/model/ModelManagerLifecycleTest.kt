@@ -121,6 +121,23 @@ class ModelManagerLifecycleTest {
     }
 
     @Test
+    fun `loaded model identity reports backend resolved model rather than logical alias`() = runBlocking {
+        val delegate = FakeModelBackend()
+        val backend = object : ModelBackend by delegate {
+            override fun resolvedModelId(handle: ModelHandle): String? =
+                if (delegate.isLoaded(handle) && delegate.isAvailable(handle)) "qwen3-0.6b" else null
+        }
+        val m = manager(backend)
+        m.request(
+            OrganRole.RESIDENT,
+            task = "resident-resolved-identity",
+            modelId = "friday-resident:latest"
+        )
+
+        assertEquals("qwen3-0.6b", m.loadedModelId(ModelTier.RESIDENT))
+    }
+
+    @Test
     fun `resident tier stays warm through arbitrary idle time without memory pressure`() = runBlocking {
         val backend = FakeModelBackend()
         val m = manager(backend)

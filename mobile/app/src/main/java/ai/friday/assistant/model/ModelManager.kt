@@ -700,7 +700,8 @@ class ModelManager(
     /** Exact model identity for a tier, returned only while its backend handle is usable. */
     fun loadedModelId(tier: ModelTier): String? {
         val handle = synchronized(lifecycleLock) { cachedByTier[tier] } ?: return null
-        return handle.modelId.takeIf { modelBackend.isLoaded(handle) && modelBackend.isAvailable(handle) }
+        if (!modelBackend.isLoaded(handle) || !modelBackend.isAvailable(handle)) return null
+        return modelBackend.resolvedModelId(handle)
     }
 
     /** Check the exact imported handle, including when admission served a lower tier. */
@@ -1087,7 +1088,8 @@ class ModelManager(
             val content = result.content
             if (content.isNotBlank() && result.finishReason != FinishReason.ERROR) {
                 if (pinnedHandle != null) {
-                    _lastNeuralModelId.value = pinnedHandle.handle.modelId
+                    _lastNeuralModelId.value =
+                        modelBackend.resolvedModelId(pinnedHandle.handle) ?: pinnedHandle.handle.modelId
                 }
                 _status.value = "ok ($providerLabel)"
                 notifyGeneration { listener?.onCompleted(generationId, attempt, content) }
@@ -1160,7 +1162,10 @@ class ModelManager(
                 MODEL_SERVER_UNREACHABLE_REPLY
             } else {
                 val content = generateBackendContent(pinned.handle, fullMessage)
-                if (content.isNotBlank()) _lastNeuralModelId.value = pinned.handle.modelId
+                if (content.isNotBlank()) {
+                    _lastNeuralModelId.value =
+                        modelBackend.resolvedModelId(pinned.handle) ?: pinned.handle.modelId
+                }
                 content.takeIf { it.isNotBlank() } ?: MODEL_SERVER_UNREACHABLE_REPLY
             }
         } catch (cancelled: CancellationException) {
