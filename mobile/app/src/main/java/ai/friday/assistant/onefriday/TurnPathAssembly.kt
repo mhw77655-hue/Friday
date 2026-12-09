@@ -161,6 +161,7 @@ class TurnPathAssembly private constructor(
         "fuzzyCommandResolver" to fuzzyCommandResolver.javaClass.name,
         "capabilityMemoryIndex" to capabilityMemoryIndex.javaClass.name,
         "cloudModelRouter" to cloudModelRouter.javaClass.name,
+        "builderCloudModelRouter" to builderCloudModelRouter.javaClass.name,
         "dialectDetector" to dialectDetector.javaClass.name,
         "continuityGate" to continuityGate.javaClass.name,
         "changeLog" to changeLog.javaClass.name,
