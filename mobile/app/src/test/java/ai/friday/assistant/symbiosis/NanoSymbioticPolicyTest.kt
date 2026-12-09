@@ -9,6 +9,32 @@ class NanoSymbioticPolicyTest {
     private val policy = NanoSymbioticPolicy()
 
     @Test
+    fun `nano admission adjustment preserves measured CPU and thermal provenance`() {
+        val measured = ai.friday.assistant.model.FakeResourceSnapshot(
+            availableMemoryMb = 2_000,
+            cpuLoadPercent = 24.0,
+            thermalLevel = 1,
+            batteryPercent = 70,
+            isCharging = false,
+            cpuLoadStatus = "available",
+            thermalStatus = "available"
+        )
+        val adjusted = ai.friday.assistant.model.FakeResourceSnapshot(
+            availableMemoryMb = 900,
+            cpuLoadPercent = 24.0,
+            thermalLevel = 1,
+            batteryPercent = 70,
+            isCharging = false
+        ).withMeasurementProvenanceFrom(measured)
+
+        assertEquals(900, adjusted.availableMemoryMb)
+        assertEquals("available", adjusted.cpuLoadStatus)
+        assertEquals("available", adjusted.thermalStatus)
+        assertEquals(24.0, adjusted.cpuLoadPercent, 0.0)
+        assertEquals(1, adjusted.thermalLevel)
+    }
+
+    @Test
     fun `critical thermal or low memory switches to critical mode`() {
         val plan = policy.plan(
             HostResourceState(
