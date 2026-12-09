@@ -243,7 +243,7 @@ object GgufInspector {
         bytes.forEach { byte ->
             hash = (hash xor (byte.toLong() and 0xffL)) * 1099511628211L
         }
-        return java.lang.Long.toUnsignedString(hash, 16).padStart(16, '0')
+        return java.lang.Long.toHexString(hash).padStart(16, '0')
     }
 
     private fun tensorStorageBytes(type: Long, dimensions: List<Long>): Long? {
