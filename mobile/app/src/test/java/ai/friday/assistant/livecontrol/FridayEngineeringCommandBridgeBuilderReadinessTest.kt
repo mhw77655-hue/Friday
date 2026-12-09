@@ -1,0 +1,62 @@
+package ai.friday.assistant.livecontrol
+
+import org.json.JSONObject
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class FridayEngineeringCommandBridgeBuilderReadinessTest {
+    @Test
+    fun freeBuilderPoolMakesCloudReadyWithoutChatGptConsent() {
+        val result = FridayEngineeringCommandBridge.summarizeBuilderReadiness(
+            chatGptConsentEnabled = false,
+            chatGptConnected = false,
+            githubCredentialConfigured = true,
+            residentModelAvailable = false,
+            initialWorkStates = emptyList(),
+            periodicWorkStates = emptyList(),
+            builderCloudResources = listOf("ovh-open-weight-builder")
+        )
+
+        assertTrue(result.getBoolean("execution_ready"))
+        assertTrue(result.getBoolean("cloud_execution_authorized"))
+        assertTrue(result.getBoolean("candidate_publication_ready"))
+        assertTrue(result.getString("builder_cloud_resource_cost_policy") == "NO_ADDITIONAL_PAYMENT")
+        assertFalse(result.getJSONArray("blockers").toString().contains("chatgpt"))
+    }
+
+    @Test
+    fun noFreeResourceBlocksCloudButDoesNotMislabelChatGptAsRequired() {
+        val result = FridayEngineeringCommandBridge.summarizeBuilderReadiness(
+            chatGptConsentEnabled = false,
+            chatGptConnected = false,
+            githubCredentialConfigured = true,
+            residentModelAvailable = false,
+            initialWorkStates = emptyList(),
+            periodicWorkStates = emptyList(),
+            builderCloudResources = emptyList()
+        )
+
+        assertFalse(result.getBoolean("execution_ready"))
+        assertFalse(result.getBoolean("cloud_execution_authorized"))
+        assertTrue(result.getJSONArray("blockers").toString().contains("no_no_additional_payment_builder_resource_available"))
+        assertFalse(result.getJSONArray("blockers").toString().contains("chatgpt"))
+    }
+
+    @Test
+    fun residentModelRemainsSufficientWithoutCloudResources() {
+        val result = FridayEngineeringCommandBridge.summarizeBuilderReadiness(
+            chatGptConsentEnabled = false,
+            chatGptConnected = false,
+            githubCredentialConfigured = false,
+            residentModelAvailable = true,
+            initialWorkStates = listOf("ENQUEUED"),
+            periodicWorkStates = emptyList()
+        )
+
+        assertTrue(result.getBoolean("execution_ready"))
+        assertFalse(result.getBoolean("cloud_execution_authorized"))
+        assertFalse(result.getBoolean("candidate_publication_ready"))
+        assertTrue(result.getJSONArray("blockers").toString().contains("github_repository_credential_missing"))
+    }
+}
