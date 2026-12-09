@@ -471,7 +471,7 @@ class LatencyPipeline(
                         ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.STARTED
                     )
                 }
-                appendTurn(Turn(fromFriday = true, text = settledText, verified = false))
+                appendTurn(Turn(fromFriday = true, text = settledText, providerSucceeded = false))
                 logTurn(true, settledText)
                 reactorFirstSegment()
                 _phase.value = LatencyLayer.Phase.REPLYING
@@ -691,9 +691,10 @@ class LatencyPipeline(
                 ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.STARTED
             )
             val outbound = replyDelivery(reply)
-            val verified = bridgeStatus().startsWith("ok (")
+            // Provider/runtime success is not factual verification of the reply.
+            val providerSucceeded = bridgeStatus().startsWith("ok (")
 
-            appendTurn(Turn(fromFriday = true, text = outbound, verified = verified))
+            appendTurn(Turn(fromFriday = true, text = outbound, providerSucceeded = providerSucceeded))
             logTurn(true, outbound)
 
             ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
