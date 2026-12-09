@@ -47,7 +47,7 @@ class SettingsScreenInteractionInstrumentedTest {
 
         compose.waitForIdle()
         compose.onNodeWithText("Friday runtime and capabilities").performScrollTo().performClick()
-        compose.onNodeWithText("Personalization and voice").performScrollTo().performClick()
+        compose.onNodeWithText("Voice and device decisions").performScrollTo().performClick()
         compose.onNodeWithText("Friday updates").performScrollTo().performClick()
         compose.onNodeWithText("Check for Friday updates").assertHasClickAction()
         compose.onNodeWithText("Open battery optimization settings").assertHasClickAction()
@@ -310,7 +310,7 @@ class SettingsScreenInteractionInstrumentedTest {
 
         compose.waitForIdle()
         // Jev controls live inside the collapsed personalization group.
-        compose.onNodeWithText("Personalization and voice").performScrollTo().performClick()
+        compose.onNodeWithText("Voice and device decisions").performScrollTo().performClick()
         compose.onNodeWithText("Remove key").performScrollTo()
         compose.waitForIdle()
         compose.onNodeWithText("Remove key").assertIsDisplayed().performClick()
@@ -349,7 +349,7 @@ class SettingsScreenInteractionInstrumentedTest {
 
         compose.waitForIdle()
         compose.onNodeWithText("Friday runtime and capabilities").performScrollTo().performClick()
-        compose.onNodeWithText("Personalization and voice").performScrollTo().performClick()
+        compose.onNodeWithText("Voice and device decisions").performScrollTo().performClick()
         compose.onNodeWithText("GitHub and advanced development").performScrollTo().performClick()
         compose.onNodeWithText("GitHub repository and device reporting").performScrollTo().performClick()
         compose.onNodeWithText("Friday updates").performScrollTo().performClick()

@@ -21,7 +21,8 @@ data class GgufRuntimeMemoryProfile(
 
 /**
  * Bounded structural GGUF reader. It inspects metadata and tensor descriptors
- * without loading tensor payloads into memory. Runtime compatibility is checked
+ * without loading tensor payloads into memory, including the exact chat-template
+ * fingerprint needed for adapter preflight. Runtime compatibility is checked
  * separately by the selected backend.
  */
 data class GgufInspection(
@@ -34,7 +35,10 @@ data class GgufInspection(
     val fileBytes: Long,
     val tensorTypes: Set<Long>,
     val runtimeMemoryProfile: GgufRuntimeMemoryProfile = GgufRuntimeMemoryProfile(),
-    val q4kEmbeddingUnsupported: Boolean = false
+    val q4kEmbeddingUnsupported: Boolean = false,
+    val chatTemplateFormat: String = "MISSING",
+    val chatTemplateFnv1a64: String? = null,
+    val chatTemplateBytes: Long? = null
 )
 
 object GgufInspector {
@@ -83,15 +87,14 @@ object GgufInspector {
                 require(value >= 0) { "GGUF contains an unsupported unsigned integer above the signed file limit." }
                 return value
             }
-            fun readString(): String {
+            fun readStringBytes(): ByteArray {
                 val length = readU64()
                 require(length <= MAX_STRING_BYTES && length <= input.length() - input.filePointer) {
                     "GGUF string length is invalid or exceeds the file boundary."
                 }
-                val bytes = ByteArray(length.toInt())
-                input.readFully(bytes)
-                return bytes.toString(Charsets.UTF_8)
+                return ByteArray(length.toInt()).also { input.readFully(it) }
             }
+            fun readString(): String = readStringBytes().toString(Charsets.UTF_8)
             fun skipFully(count: Long) {
                 require(count >= 0 && count <= input.length() - input.filePointer) {
                     "GGUF metadata or tensor descriptor extends beyond the file."
@@ -136,6 +139,9 @@ object GgufInspector {
             var architecture: String? = null
             var name: String? = null
             var alignment = 32L
+            var chatTemplateFormat = "MISSING"
+            var chatTemplateFnv1a64: String? = null
+            var chatTemplateBytes: Long? = null
             repeat(metadataCount.toInt()) {
                 val key = readString()
                 val type = readU32()
@@ -149,6 +155,17 @@ object GgufInspector {
                     "general.alignment" -> {
                         require(type == 4L || type == 10L) { "GGUF alignment metadata has an invalid type." }
                         alignment = if (type == 4L) readU32() else readU64()
+                    }
+                    "tokenizer.chat_template" -> {
+                        if (type == 8L) {
+                            val templateBytes = readStringBytes()
+                            chatTemplateFormat = "STRING"
+                            chatTemplateBytes = templateBytes.size.toLong()
+                            chatTemplateFnv1a64 = fnv1a64(templateBytes)
+                        } else {
+                            chatTemplateFormat = "TYPE_$type"
+                            skipValue(type)
+                        }
                     }
                     else -> skipValue(type)
                 }
@@ -212,9 +229,21 @@ object GgufInspector {
                 tensorTypes = tensorTypes,
                 runtimeMemoryProfile = memoryProfile,
                 q4kEmbeddingUnsupported = architecture in setOf("qwen3", "qwen35") &&
-                    tensors.any { it.name == "token_embd.weight" && it.type == 12L }
+                    tensors.any { it.name == "token_embd.weight" && it.type == 12L },
+                chatTemplateFormat = chatTemplateFormat,
+                chatTemplateFnv1a64 = chatTemplateFnv1a64,
+                chatTemplateBytes = chatTemplateBytes
             )
         }
+    }
+
+    /** Exact FNV-1a 64-bit fingerprint used by the pinned llm.asm GGUF loader. */
+    private fun fnv1a64(bytes: ByteArray): String {
+        var hash = -3750763034362895579L // 0xcbf29ce484222325
+        bytes.forEach { byte ->
+            hash = (hash xor (byte.toLong() and 0xffL)) * 1099511628211L
+        }
+        return java.lang.Long.toHexString(hash).padStart(16, '0')
     }
 
     private fun tensorStorageBytes(type: Long, dimensions: List<Long>): Long? {

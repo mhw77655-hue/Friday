@@ -4,6 +4,7 @@ import ai.friday.assistant.FridayEngine
 import ai.friday.assistant.ui.components.GlassPanel
 import ai.friday.assistant.ui.theme.FridayColors
 import ai.friday.assistant.ui.theme.FridayType
+import ai.friday.assistant.ui.preferences.FridayPersonaPreferences
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -13,14 +14,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import java.time.Instant
 import java.time.ZoneId
@@ -30,6 +34,8 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun IndividualScreen() {
     val individual = FridayEngine.fridayIndividual
+    val context = LocalContext.current
+    var personaText by remember(context) { mutableStateOf(FridayPersonaPreferences.read(context)) }
     var refreshKey by remember { mutableIntStateOf(0) }
     val experiences = remember(individual, refreshKey) {
         individual?.experience?.recentExperiences(12)?.reversed().orEmpty()
@@ -56,6 +62,24 @@ fun IndividualScreen() {
             )
         }
 
+        GlassPanel(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("RESPONSE STYLE", style = FridayType.Label)
+                Text(
+                    "Changes how Friday answers, not what he knows or which actions he is allowed to perform.",
+                    style = FridayType.Technical.copy(color = FridayColors.TextSecondary)
+                )
+                OutlinedTextField(
+                    value = personaText,
+                    onValueChange = {
+                        personaText = it
+                        FridayPersonaPreferences.save(context, it)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Response style") }
+                )
+            }
+        }
         GlassPanel(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
                 Text("PERSISTENT IDENTITY", style = FridayType.Label)

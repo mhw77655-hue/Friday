@@ -549,13 +549,30 @@ private fun OfflineModelLibrary(modelManager: ModelManager) {
             }
             importedModels.forEach { model ->
                 val runtimeRejection = ai.friday.assistant.model.storage.Aarch64GgufRuntimeCapabilities
-                    .rejectionReason(model.architecture, model.quantizationTypes.toSet())
+                    .rejectionReason(
+                        architecture = model.architecture,
+                        tensorTypes = model.quantizationTypes.toSet(),
+                        q4kEmbeddingUnsupported = model.q4kEmbeddingUnsupported,
+                        chatTemplateFnv1a64 = model.chatTemplateFnv1a64,
+                        chatTemplateFormat = model.chatTemplateFormat
+                    )
                 Text(
                     "${model.displayName} · ${model.architecture} · ${model.bytes / (1024L * 1024L)} MB",
                     style = FridayType.Technical.copy(fontSize = 11.sp, color = FridayColors.CoreSuccess)
                 )
                 Text(
                     "${model.tensorCount} tensors · SHA-256 ${model.sha256.take(12)}…",
+                    style = FridayType.Technical.copy(fontSize = 10.sp, color = FridayColors.TextSecondary)
+                )
+                Text(
+                    when {
+                        model.chatTemplateFnv1a64 != null ->
+                            "Chat template FNV-1a 0x${model.chatTemplateFnv1a64} · ${model.chatTemplateBytes ?: 0L} bytes"
+                        model.chatTemplateFormat != null ->
+                            "Chat template metadata: ${model.chatTemplateFormat}"
+                        else ->
+                            "Chat template fingerprint will be checked against the private GGUF before activation"
+                    },
                     style = FridayType.Technical.copy(fontSize = 10.sp, color = FridayColors.TextSecondary)
                 )
                 runtimeRejection?.let { reason ->
@@ -577,7 +594,13 @@ private fun OfflineModelLibrary(modelManager: ModelManager) {
                                 val registered = universalImporter.verifyRegistered(model.id, modelFile)
                                     ?: error("The model no longer matches its registered private-vault record. Re-import it before activation.")
                                 val rejection = ai.friday.assistant.model.storage.Aarch64GgufRuntimeCapabilities
-                                    .rejectionReason(registered.architecture, registered.quantizationTypes.toSet())
+                                    .rejectionReason(
+                                        architecture = registered.architecture,
+                                        tensorTypes = registered.quantizationTypes.toSet(),
+                                        q4kEmbeddingUnsupported = registered.q4kEmbeddingUnsupported,
+                                        chatTemplateFnv1a64 = registered.chatTemplateFnv1a64,
+                                        chatTemplateFormat = registered.chatTemplateFormat
+                                    )
                                 if (rejection != null) error(rejection)
                                 importedLoadMessages = importedLoadMessages + (model.id to "LOADING VERIFIED MODEL")
                                 modelManager.loadImportedModel(

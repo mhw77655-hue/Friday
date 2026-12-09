@@ -73,8 +73,8 @@ class Aarch64GgufRuntimeCapabilitiesTest {
                 inspection(architecture).copy(q4kEmbeddingUnsupported = true)
             )
             assertEquals(
-                "This GGUF uses a Q4_K token embedding, but the pinned AArch64 worker has no Q4_K embedding kernel. " +
-                    "The model is retained; no conversion or substitution was attempted.",
+                "This GGUF uses a Q4_K embedding for token_embd.weight, which the packaged worker cannot execute. " +
+                    "The imported file remains stored; no model substitution was attempted.",
                 reason
             )
         }
@@ -101,6 +101,8 @@ class Aarch64GgufRuntimeCapabilitiesTest {
         metadataCount = 1,
         alignment = 32,
         fileBytes = 64,
-        tensorTypes = setOf(8L)
+        tensorTypes = setOf(8L),
+        chatTemplateFormat = "STRING",
+        chatTemplateFnv1a64 = if (architecture == "qwen35") "ec78de75eacfb478" else "25c53352722a3ce6"
     )
 }

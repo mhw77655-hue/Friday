@@ -9,12 +9,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import org.json.JSONArray
+import java.time.Instant
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ai.friday.assistant.FridayEngine
 import ai.friday.assistant.inbox.InboxTask
@@ -99,6 +103,98 @@ fun TaskInboxScreen(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+
+/**
+ * Read-only task detail. It exposes task state and audit history without
+ * granting approval, retrying, or executing the task.
+ */
+@Composable
+fun TaskDetailScreen(
+    taskInbox: LocalTaskInbox,
+    taskId: String,
+    onBack: () -> Unit
+) {
+    val inboxTasks by taskInbox.tasks.collectAsStateWithLifecycle(initialValue = emptyList())
+    val task = inboxTasks.firstOrNull { it.id == taskId }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(FridayColors.SurfaceBase)
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp)
+    ) {
+        TextButton(onClick = onBack) { Text("BACK TO TASK INBOX") }
+        when {
+            inboxTasks.isEmpty() -> Text(
+                "Loading task…",
+                style = FridayType.Body.copy(color = FridayColors.TextSecondary)
+            )
+            task == null -> Text(
+                "TASK NOT FOUND",
+                style = FridayType.Label.copy(color = FridayColors.TextSecondary)
+            )
+            else -> {
+                Text("TASK DETAIL", style = FridayType.Label)
+                Text(task.description, style = FridayType.Display)
+                Text(
+                    "${task.status.name} · ${task.capability}",
+                    style = FridayType.Technical.copy(color = FridayColors.TextSecondary)
+                )
+                Text("Source · ${task.source}", style = FridayType.Body)
+                Text("Task ID · ${task.id}", style = FridayType.Technical)
+                Text("Created · ${Instant.ofEpochMilli(task.createdAt)}", style = FridayType.Technical)
+                task.startedAt?.let {
+                    Text("Started · ${Instant.ofEpochMilli(it)}", style = FridayType.Technical)
+                }
+                task.completedAt?.let {
+                    Text("Completed · ${Instant.ofEpochMilli(it)}", style = FridayType.Technical)
+                }
+                Text("Attempts · ${task.attempts}", style = FridayType.Technical)
+                if (task.requiresApproval || task.status == InboxTaskStatus.WAITING_APPROVAL) {
+                    Text(
+                        "OWNER APPROVAL REQUIRED",
+                        style = FridayType.Label.copy(color = FridayColors.TextSecondary)
+                    )
+                }
+                task.error?.let {
+                    Text("Last failure · ${it.take(500)}", style = FridayType.Body)
+                }
+                Text("ARGUMENT FIELDS", style = FridayType.Label)
+                if (task.arguments.isEmpty()) {
+                    Text("No arguments recorded.", style = FridayType.Technical)
+                } else {
+                    task.arguments.keys.sorted().forEach { key ->
+                        Text(key, style = FridayType.Technical)
+                    }
+                }
+                task.result?.let { result ->
+                    Text("RESULT FIELDS", style = FridayType.Label)
+                    result.keys.sorted().forEach { key ->
+                        Text(key, style = FridayType.Technical)
+                    }
+                }
+                Text("AUDIT HISTORY", style = FridayType.Label)
+                if (task.history.isEmpty()) {
+                    Text("No task history recorded.", style = FridayType.Technical)
+                } else {
+                    task.history.forEach { event ->
+                        Text(
+                            "${event.action} · ${Instant.ofEpochMilli(event.timestamp)}",
+                            style = FridayType.Technical
+                        )
+                        event.detail?.let { Text(it.take(500), style = FridayType.Body) }
+                    }
+                }
+                Text(
+                    "This view is read-only. It does not approve, retry, or execute the task.",
+                    style = FridayType.Technical.copy(color = FridayColors.TextSecondary)
+                )
             }
         }
     }
@@ -207,7 +303,7 @@ internal fun TaskRow(task: TaskEntry, onNavigate: (String) -> Unit) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(role = Role.Button) { onNavigate(task.id) }
+            .clickable(role = Role.Button) { onNavigate("task_detail/${task.id}") }
             .heightIn(min = 48.dp)
             .padding(vertical = 8.dp),
         colors = CardDefaults.cardColors(containerColor = FridayColors.SurfacePanel)
