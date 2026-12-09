@@ -5,6 +5,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -27,6 +28,78 @@ class GgufInspectorTest {
     }
 
 
+    @Test
+    fun capturesExactFNV1aFingerprintForChatTemplate() {
+        val file = File.createTempFile("friday-gguf-template-", ".gguf")
+        try {
+            file.writeBytes(
+                tensorFixture(
+                    architecture = "qwen35",
+                    tensors = listOf(FixtureTensor("token_embd.weight", 8, 0L, 1088)),
+                    chatTemplate = "abc"
+                )
+            )
+            val inspection = GgufInspector.inspect(file)
+            assertEquals("STRING", inspection.chatTemplateFormat)
+            assertEquals(3L, inspection.chatTemplateBytes)
+            assertEquals("e71fa2190541574b", inspection.chatTemplateFnv1a64)
+            assertNull(Aarch64GgufRuntimeCapabilities.rejectionReason(inspection))
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun rejectsUnknownTemplateBeforeLaunchingTheWorker() {
+        val file = File.createTempFile("friday-gguf-template-unknown-", ".gguf")
+        try {
+            file.writeBytes(
+                tensorFixture(
+                    architecture = "qwen35",
+                    tensors = listOf(FixtureTensor("token_embd.weight", 8, 0L, 1088)),
+                    chatTemplate = "custom qwen template"
+                )
+            )
+            val reason = Aarch64GgufRuntimeCapabilities.rejectionReason(GgufInspector.inspect(file))
+            assertTrue(reason?.contains("chat-template fingerprint") == true)
+            assertTrue(reason?.contains("0x") == true)
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun acceptsPinnedQwen35UnslothTemplateFingerprint() {
+        val inspection = GgufInspection(
+            version = 3,
+            architecture = "qwen35",
+            name = "known-template",
+            tensorCount = 1,
+            metadataCount = 1,
+            alignment = 32,
+            fileBytes = 176,
+            tensorTypes = setOf(8L),
+            chatTemplateFormat = "STRING",
+            chatTemplateFnv1a64 = "ec78de75eacfb478",
+            chatTemplateBytes = 7816L
+        )
+        assertNull(Aarch64GgufRuntimeCapabilities.rejectionReason(inspection))
+    }
+
+    @Test
+    fun rejectsMissingTemplateMetadataForThePinnedWorker() {
+        val inspection = GgufInspection(
+            version = 3,
+            architecture = "qwen35",
+            name = "missing-template",
+            tensorCount = 1,
+            metadataCount = 1,
+            alignment = 32,
+            fileBytes = 176,
+            tensorTypes = setOf(8L)
+        )
+        assertTrue(Aarch64GgufRuntimeCapabilities.rejectionReason(inspection)?.contains("MISSING") == true)
+    }
     @Test
     fun estimatesQwen35ResidentAndConvertedMatrixMemory() {
         val file = File.createTempFile("friday-gguf-q35-", ".gguf")
@@ -111,15 +184,24 @@ class GgufInspectorTest {
         tensors = listOf(FixtureTensor("mystery.weight", 999, 0L, 512))
     )
 
-    private fun tensorFixture(architecture: String, tensors: List<FixtureTensor>): ByteArray {
+    private fun tensorFixture(
+        architecture: String,
+        tensors: List<FixtureTensor>,
+        chatTemplate: String? = null
+    ): ByteArray {
         val header = ByteBuffer.allocate(8192).order(ByteOrder.LITTLE_ENDIAN)
         header.put(byteArrayOf(0x47, 0x47, 0x55, 0x46))
         header.putInt(3)
         header.putLong(tensors.size.toLong())
-        header.putLong(1L)
+        header.putLong(if (chatTemplate == null) 1L else 2L)
         putString(header, "general.architecture")
         header.putInt(8)
         putString(header, architecture)
+        if (chatTemplate != null) {
+            putString(header, "tokenizer.chat_template")
+            header.putInt(8)
+            putString(header, chatTemplate)
+        }
         tensors.forEach { tensor ->
             putString(header, tensor.name)
             header.putInt(2)
