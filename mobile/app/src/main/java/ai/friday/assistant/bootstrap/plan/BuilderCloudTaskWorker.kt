@@ -17,26 +17,26 @@ import java.util.UUID
  * are provider-neutral: no provider token, prompt transcript or credentials are
  * persisted in the approval record.
  */
-class BuilderCloudTaskWorker(
-    context: Context,
+class BuilderCloudTaskWorker private constructor(
     private val router: CloudModelRouter,
-    private val approvals: ChatGPTTaskApprovalStore = ChatGPTTaskApprovalStore(context),
-    private val results: ChatGPTTaskResultStore = ChatGPTTaskResultStore(context)
+    private val journal: BuilderCloudTaskJournal
 ) {
+    constructor(context: Context, router: CloudModelRouter) :
+        this(router, AndroidBuilderCloudTaskJournal(context))
     fun recordOwnerApproval(projection: BuilderCloudTaskProjection) {
         projection.validate()
-        approvals.approve(
+        journal.approve(
             taskId = projection.taskId,
-            projectionDigest = projection.projectionDigest(),
+            digest = projection.projectionDigest(),
             expiresAtEpochMs = projection.expiresAtEpochMs
         )
     }
 
     fun latestCheckpoint(taskId: String): ChatGPTTaskResultStore.Checkpoint? =
-        results.latestCheckpoint(taskId)
+        journal.latest(taskId)
 
     fun recoverCheckpoint(taskId: String, digest: String): ChatGPTTaskResultStore.Checkpoint? =
-        results.checkpoint(taskId, digest)
+        journal.checkpoint(taskId, digest)
 
     suspend fun execute(projection: BuilderCloudTaskProjection): ChatGPTTaskResultStore.Checkpoint =
         withContext(Dispatchers.IO) {
@@ -45,11 +45,11 @@ class BuilderCloudTaskWorker(
                 "Builder cloud resources accept only public, shareable task projections."
             }
             val digest = projection.projectionDigest()
-            results.completed(projection.taskId, digest)?.let {
-                return@withContext requireNotNull(results.checkpoint(projection.taskId, digest))
-            }
+            journal.checkpoint(projection.taskId, digest)?.takeIf {
+                it.state == ChatGPTTaskResultStore.State.COMPLETED
+            }?.let { return@withContext it }
 
-            val prior = results.latestCheckpoint(projection.taskId)
+            val prior = journal.latest(projection.taskId)
             if (prior != null && prior.contextDigest != digest) {
                 throw IllegalStateException(
                     "A different projection already owns this task journal; no cloud request was sent."
@@ -62,12 +62,12 @@ class BuilderCloudTaskWorker(
                 )
                 else -> Unit
             }
-            check(approvals.consume(projection.taskId, digest, System.currentTimeMillis())) {
+            check(journal.consume(projection.taskId, digest, System.currentTimeMillis())) {
                 "This exact public Builder task projection has no fresh one-shot approval."
             }
 
             val localRequestId = UUID.randomUUID().toString()
-            results.save(
+            journal.save(
                 ChatGPTTaskResultStore.Checkpoint(
                     taskId = projection.taskId,
                     requestId = localRequestId,
@@ -101,7 +101,7 @@ class BuilderCloudTaskWorker(
             if (!response.succeeded) {
                 val retryableQuota = response.failures.isNotEmpty() &&
                     response.failures.all { it.rateLimited && it.fallbackAllowed }
-                results.save(
+                journal.save(
                     ChatGPTTaskResultStore.Checkpoint(
                         taskId = projection.taskId,
                         requestId = localRequestId,
@@ -141,8 +141,39 @@ class BuilderCloudTaskWorker(
                     updatedAtEpochMs = System.currentTimeMillis()
                 )
             )
-            requireNotNull(results.checkpoint(projection.taskId, digest))
+            requireNotNull(journal.checkpoint(projection.taskId, digest))
         }
+}
+
+interface BuilderCloudTaskJournal {
+    fun approve(taskId: String, digest: String, expiresAtEpochMs: Long)
+    fun consume(taskId: String, digest: String, nowEpochMs: Long): Boolean
+    fun latest(taskId: String): ChatGPTTaskResultStore.Checkpoint?
+    fun checkpoint(taskId: String, digest: String): ChatGPTTaskResultStore.Checkpoint?
+    fun save(checkpoint: ChatGPTTaskResultStore.Checkpoint)
+}
+
+/** Adapter over Friday's existing encrypted, digest-bound task journal. */
+class AndroidBuilderCloudTaskJournal(context: Context) : BuilderCloudTaskJournal {
+    private val approvals = ChatGPTTaskApprovalStore(context)
+    private val results = ChatGPTTaskResultStore(context)
+
+    override fun approve(taskId: String, digest: String, expiresAtEpochMs: Long) {
+        approvals.approve(taskId, digest, expiresAtEpochMs)
+    }
+
+    override fun consume(taskId: String, digest: String, nowEpochMs: Long): Boolean =
+        approvals.consume(taskId, digest, nowEpochMs)
+
+    override fun latest(taskId: String): ChatGPTTaskResultStore.Checkpoint? =
+        results.latestCheckpoint(taskId)
+
+    override fun checkpoint(taskId: String, digest: String): ChatGPTTaskResultStore.Checkpoint? =
+        results.checkpoint(taskId, digest)
+
+    override fun save(checkpoint: ChatGPTTaskResultStore.Checkpoint) {
+        results.save(checkpoint)
+    }
 }
 
 data class BuilderCloudTaskProjection(
