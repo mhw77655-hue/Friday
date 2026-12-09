@@ -57,6 +57,7 @@ import ai.friday.assistant.ui.screens.MoreSheet
 import ai.friday.assistant.ui.screens.SandboxScreen
 import ai.friday.assistant.ui.screens.SettingsScreen
 import ai.friday.assistant.ui.screens.SessionsScreen
+import ai.friday.assistant.ui.screens.SessionDetailScreen
 import ai.friday.assistant.ui.screens.SystemScreen
 import ai.friday.assistant.ui.screens.TaskInboxScreen
 import ai.friday.assistant.ui.screens.ToolsScreen
@@ -79,6 +80,7 @@ private const val ROUTE_TASK_INBOX = "task_inbox"
 private const val ROUTE_APPROVALS = "approvals"
 private const val ROUTE_ALERTS = "alerts"
 private const val ROUTE_SESSIONS = "sessions"
+private const val ROUTE_SESSION_DETAIL = "session_detail/{sessionId}"
 private const val ROUTE_BOOTSTRAP = "bootstrap"
 private const val ROUTE_ENVIRONMENT = "environment"
 private const val ROUTE_MODEL = "model"
@@ -209,7 +211,18 @@ fun FridayNavHost(showSetup: Boolean = false, onSetupComplete: () -> Unit = {}) 
                 val slot = EngineAccess.sessionManager()
                 val manager = slot.value
                 if (manager == null) WakingSurface(slot.readiness)
-                else SessionsScreen(sessionManager = manager, onNavigate = ::navigateToTab)
+                else SessionsScreen(sessionManager = manager, onNavigate = { route -> navController.navigate(route) })
+            }
+            composable(ROUTE_SESSION_DETAIL) { entry ->
+                val slot = EngineAccess.sessionManager()
+                val manager = slot.value
+                val sessionId = entry.arguments?.getString("sessionId").orEmpty()
+                if (manager == null) WakingSurface(slot.readiness)
+                else SessionDetailScreen(
+                    sessionManager = manager,
+                    sessionId = sessionId,
+                    onBack = { navController.popBackStack() }
+                )
             }
             composable(ROUTE_ENVIRONMENT) {
                 val slot = EngineAccess.environmentManager()
