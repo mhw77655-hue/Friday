@@ -54,43 +54,31 @@ class FridayEngineeringCommandObjectiveStatusTest {
         assertEquals("objective_ledger_not_initialized", summary.getString("reason"))
     }
     @Test
-    fun builderCloudExecutionRequiresBothExplicitConsentAndVerifiedConnection() {
-        val consentOnly = FridayEngineeringCommandBridge.summarizeBuilderReadiness(
-            chatGptConsentEnabled = true,
+    fun builderCloudExecutionDoesNotRequireChatGptPlanConsentAndUsesConfiguredFreePool() {
+        val ready = FridayEngineeringCommandBridge.summarizeBuilderReadiness(
+            chatGptConsentEnabled = false,
             chatGptConnected = false,
             githubCredentialConfigured = true,
             residentModelAvailable = false,
-            initialWorkStates = listOf("SUCCEEDED"),
-            periodicWorkStates = listOf("ENQUEUED")
-        )
-        assertFalse(consentOnly.getBoolean("execution_ready"))
-        assertFalse(consentOnly.getBoolean("cloud_execution_authorized"))
-        assertFalse(consentOnly.getBoolean("worker_active"))
-        assertTrue(consentOnly.getBoolean("worker_scheduled"))
-        assertEquals("BLOCKED", consentOnly.getString("execution_state"))
-        assertEquals(
-            "workmanager_schedule_exists_not_proof_of_active_execution",
-            consentOnly.getString("worker_scheduled_semantics")
-        )
-        assertTrue(consentOnly.getJSONArray("blockers").toString().contains("chatgpt_plan_not_connected"))
-
-        val connected = FridayEngineeringCommandBridge.summarizeBuilderReadiness(
-            chatGptConsentEnabled = true,
-            chatGptConnected = true,
-            githubCredentialConfigured = true,
-            residentModelAvailable = false,
             initialWorkStates = listOf("RUNNING"),
-            periodicWorkStates = listOf("ENQUEUED")
+            periodicWorkStates = listOf("ENQUEUED"),
+            builderCloudResources = listOf("ovh-open-weight-builder", "kilo-anonymous-free")
         )
-        assertTrue(connected.getBoolean("execution_ready"))
-        assertTrue(connected.getBoolean("cloud_execution_authorized"))
-        assertTrue(connected.getBoolean("candidate_publication_ready"))
-        assertTrue(connected.getBoolean("worker_active"))
-        assertEquals("RUNNING", connected.getString("execution_state"))
+        assertTrue(ready.getBoolean("execution_ready"))
+        assertTrue(ready.getBoolean("cloud_execution_authorized"))
+        assertTrue(ready.getBoolean("source_synthesis_ready"))
+        assertFalse(ready.getBoolean("local_source_synthesis_enabled"))
+        assertTrue(ready.getBoolean("candidate_publication_ready"))
+        assertTrue(ready.getBoolean("worker_active"))
+        assertEquals("RUNNING", ready.getString("execution_state"))
+        assertEquals(
+            "optional_provider_not_a_builder_readiness_requirement",
+            ready.getString("chatgpt_plan_semantics")
+        )
     }
 
     @Test
-    fun localExecutionDoesNotImplyGitHubPublicationAuthorization() {
+    fun localInvestigationDoesNotAuthorizeCloudSourceSynthesisOrPublication() {
         val result = FridayEngineeringCommandBridge.summarizeBuilderReadiness(
             chatGptConsentEnabled = false,
             chatGptConnected = false,
@@ -99,15 +87,19 @@ class FridayEngineeringCommandObjectiveStatusTest {
             initialWorkStates = emptyList(),
             periodicWorkStates = emptyList()
         )
-        assertTrue(result.getBoolean("execution_ready"))
+        assertFalse(result.getBoolean("execution_ready"))
         assertTrue(result.getBoolean("local_execution_authorized"))
+        assertTrue(result.getBoolean("local_investigation_available"))
         assertFalse(result.getBoolean("cloud_execution_authorized"))
+        assertFalse(result.getBoolean("source_synthesis_ready"))
+        assertFalse(result.getBoolean("local_source_synthesis_enabled"))
         assertFalse(result.getBoolean("candidate_publication_ready"))
+        assertTrue(result.getJSONArray("blockers").toString().contains("no_no_additional_payment_builder_resource_available"))
         assertTrue(result.getJSONArray("blockers").toString().contains("github_repository_credential_missing"))
     }
 
     @Test
-    fun noBuilderExecutionPathIsReportedWhenNoLocalModelOrConsentedCloudPlanExists() {
+    fun noBuilderExecutionPathIsReportedWhenNoFreeCloudResourceExists() {
         val result = FridayEngineeringCommandBridge.summarizeBuilderReadiness(
             chatGptConsentEnabled = false,
             chatGptConnected = true,
@@ -118,7 +110,7 @@ class FridayEngineeringCommandObjectiveStatusTest {
         )
         assertFalse(result.getBoolean("execution_ready"))
         assertFalse(result.getBoolean("candidate_publication_ready"))
-        assertTrue(result.getJSONArray("blockers").toString().contains("no_authorized_execution_model"))
+        assertTrue(result.getJSONArray("blockers").toString().contains("no_no_additional_payment_builder_resource_available"))
         assertFalse(result.getBoolean("worker_active"))
         assertEquals("BLOCKED", result.getString("execution_state"))
     }
