@@ -42,6 +42,28 @@ class ObjectiveCloudDecompositionWorker(
             )
         }
 
+        // A PUBLIC classification is not proof that the source repository is public.
+        // Verify repository visibility before any objective scope leaves the handset.
+        val repositoryToken = ai.friday.assistant.github.reporting.GitHubCredentialStore(
+            applicationContext
+        ).read()
+        if (repositoryToken == null) {
+            android.util.Log.i(TAG, "Cloud decomposition is waiting: repository visibility cannot be verified without owner-configured GitHub authorization.")
+            return@withContext Result.success(
+                Data.Builder().putString("status", "waiting_for_repository_visibility_verification")
+                    .putString("task_id", taskId).build()
+            )
+        }
+        val repository = ai.friday.assistant.github.reporting.GitHubDevelopmentRepositoryClient(repositoryToken)
+        val repositoryIsPublic = runCatching { repository.isRepositoryPublic() }.getOrDefault(false)
+        if (!repositoryIsPublic) {
+            android.util.Log.i(TAG, "Cloud decomposition is blocked: repository is private or its public visibility could not be verified.")
+            return@withContext Result.success(
+                Data.Builder().putString("status", "blocked_non_public_or_unverified_repository")
+                    .putString("task_id", taskId).build()
+            )
+        }
+
         val store = ObjectiveExecutionLedgerStore(applicationContext)
         val parent = store.nextQueuedParentTask()?.takeIf { it.optString("task_id") == taskId }
             ?: return@withContext Result.success()
