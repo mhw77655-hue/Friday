@@ -66,7 +66,7 @@ class SessionsScreenInteractionInstrumentedTest {
             }
 
             compose.onAllNodesWithContentDescription("Delete session")
-                [0]
+                .get(0)
                 .performClick()
 
             compose.waitUntil(timeoutMillis = 5_000) {
