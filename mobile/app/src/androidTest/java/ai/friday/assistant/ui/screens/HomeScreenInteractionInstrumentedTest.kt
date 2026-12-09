@@ -15,6 +15,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(AndroidJUnit4::class)
 class HomeScreenInteractionInstrumentedTest {
@@ -51,7 +52,7 @@ class HomeScreenInteractionInstrumentedTest {
 
     @Test
     fun buildRepairInvokesInjectedMaintenanceAndReportsQueuedNotCompletedWork() {
-        var starts = 0
+        val starts = AtomicInteger(0)
         compose.setContent {
             FridayTheme {
                 HomeScreen(
@@ -60,7 +61,7 @@ class HomeScreenInteractionInstrumentedTest {
                     onOpenObjectives = {},
                     onOpenIndividual = {},
                     maintenanceStarter = {
-                        starts += 1
+                        starts.incrementAndGet()
                         fixtureReport()
                     }
                 )
@@ -71,12 +72,12 @@ class HomeScreenInteractionInstrumentedTest {
             .assertHasClickAction()
             .performClick()
 
-        compose.waitUntil(timeoutMillis = 5_000) { starts == 1 }
+        compose.waitUntil(timeoutMillis = 5_000) { starts.get() == 1 }
         compose.onNodeWithText("Started 1 maintenance lane(s): test lane.", substring = true)
             .assertIsDisplayed()
         compose.onNodeWithText("Work is queued, not yet complete.", substring = true)
             .assertIsDisplayed()
-        assertEquals(1, starts)
+        assertEquals(1, starts.get())
     }
 
     private fun fixtureReport() = FridayOneButtonMaintenance.LaunchReport(
