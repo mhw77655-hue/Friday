@@ -111,7 +111,7 @@ class TurnPathAssembly private constructor(
     val capabilityMemoryIndex: CapabilityMemoryIndex,
     val cloudModelRouter: CloudModelRouter,
     /** No-additional-payment provider pool reserved for Builder engineering tasks. */
-    val builderCloudModelRouter: CloudResourceRouter = CloudModelRouter(emptyList(), null, { _ -> }, { System.currentTimeMillis() }),
+    val builderCloudModelRouter: CloudResourceRouter = CloudModelRouter(emptyList()),
     val dialectDetector: EgyptianArabicDialectDetector,
     val continuityGate: ContinuityGate,
     val changeLog: FileChangeLog,
