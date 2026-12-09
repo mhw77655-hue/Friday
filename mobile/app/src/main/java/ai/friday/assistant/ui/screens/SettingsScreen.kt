@@ -112,7 +112,10 @@ private data class SettingsSnapshot(
  * remains independent of GitHub.
  */
 @Composable
-fun SettingsScreen() {
+fun SettingsScreen(
+    githubCredentialStoreOverride: GitHubCredentialStore? = null,
+    onGitHubCredentialSaved: suspend (Context, Boolean) -> Unit = ::scheduleAfterGitHubCredentialSaved
+) {
     val context = LocalContext.current
 
     val scope = rememberCoroutineScope()
@@ -1216,7 +1219,7 @@ fun SettingsScreen() {
             var reaExpanded by remember { mutableStateOf(false) }
             var memoryLabExpanded by remember { mutableStateOf(false) }
             SettingsGroup("GitHub repository and device reporting", "Fine-grained token, repository permissions and diagnostics", repositoryExpanded, { repositoryExpanded = !repositoryExpanded }) {
-                GitHubDeviceReportingSection(context, actionTraceCount)
+                GitHubDeviceReportingSection(context, actionTraceCount, githubCredentialStoreOverride, onGitHubCredentialSaved)
             }
             SettingsGroup("Friday agent collaboration", "Structured GPT task exchange and durable GitHub engineering records; private device data stays off GitHub", agentRelayExpanded, { agentRelayExpanded = !agentRelayExpanded }) {
                 FridayAgentRelaySettingsSection(context)
@@ -1288,10 +1291,27 @@ private fun android.content.Context.findActivity(): Activity? {
 }
 
 
+
+private suspend fun scheduleAfterGitHubCredentialSaved(context: Context, autoReportConsent: Boolean) {
+    ai.friday.assistant.bootstrap.host.HostBootstrapWorker.enqueue(context)
+    ai.friday.assistant.model.storage.ResidentModelBootstrapWorker.enqueue(context)
+    ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker.wakeAfterResourceChange(context)
+    if (autoReportConsent) {
+        ai.friday.assistant.github.reporting.GitHubDeviceReportWorker.enqueue(context, "credential-saved")
+    }
+}
+
 @Composable
-private fun GitHubDeviceReportingSection(context: Context, actionTraceCount: Int) {
+private fun GitHubDeviceReportingSection(
+    context: Context,
+    actionTraceCount: Int,
+    credentialStoreOverride: GitHubCredentialStore?,
+    onCredentialSaved: suspend (Context, Boolean) -> Unit
+) {
     val scope = rememberCoroutineScope()
-    val githubCredentialStore = remember(context) { GitHubCredentialStore(context) }
+    val githubCredentialStore = remember(context, credentialStoreOverride) {
+        credentialStoreOverride ?: GitHubCredentialStore(context)
+    }
     val githubPendingReportStore = remember(context) {
         ai.friday.assistant.github.reporting.GitHubPendingReportStore(context)
     }
@@ -1465,14 +1485,7 @@ private fun GitHubDeviceReportingSection(context: Context, actionTraceCount: Int
                             githubToken = ""
                             githubReportStatus = "Credential encrypted locally. Starting Friday's Builder queue…"
                             val queued = withContext(Dispatchers.IO) {
-                                runCatching {
-                                    ai.friday.assistant.bootstrap.host.HostBootstrapWorker.enqueue(context)
-                                    ai.friday.assistant.model.storage.ResidentModelBootstrapWorker.enqueue(context)
-                                    ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker.wakeAfterResourceChange(context)
-                                    if (githubAutoReportConsent) {
-                                        ai.friday.assistant.github.reporting.GitHubDeviceReportWorker.enqueue(context, "credential-saved")
-                                    }
-                                }
+                                runCatching { onCredentialSaved(context, githubAutoReportConsent) }
                             }
                             githubReportStatus = if (queued.isSuccess) {
                                 "Credential encrypted locally. Friday's Builder queue has been started."
