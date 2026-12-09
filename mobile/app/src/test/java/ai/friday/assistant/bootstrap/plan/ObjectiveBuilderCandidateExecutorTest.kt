@@ -68,4 +68,85 @@ class ObjectiveBuilderCandidateExecutorTest {
         }.exceptionOrNull()
         assertTrue(failure is IllegalArgumentException)
     }
+
+    @Test
+    fun loadedLocalModelCanSynthesizeForPrivateRepositoryWithoutCloud() {
+        assertEquals(
+            BuilderSourceSynthesisRoute.LOCAL,
+            chooseBuilderSourceSynthesisRoute(
+                localModelAvailable = true,
+                cloudResourceAvailable = false,
+                repositoryPublic = false
+            )
+        )
+    }
+
+    @Test
+    fun localModelIsPreferredOverCloudEvenWhenRepositoryIsPrivate() {
+        assertEquals(
+            BuilderSourceSynthesisRoute.LOCAL,
+            chooseBuilderSourceSynthesisRoute(
+                localModelAvailable = true,
+                cloudResourceAvailable = true,
+                repositoryPublic = false
+            )
+        )
+    }
+
+    @Test
+    fun cloudSynthesisRequiresBothAnEligibleResourceAndPublicRepository() {
+        assertEquals(
+            BuilderSourceSynthesisRoute.CLOUD,
+            chooseBuilderSourceSynthesisRoute(
+                localModelAvailable = false,
+                cloudResourceAvailable = true,
+                repositoryPublic = true
+            )
+        )
+        assertEquals(
+            BuilderSourceSynthesisRoute.BLOCKED,
+            chooseBuilderSourceSynthesisRoute(
+                localModelAvailable = false,
+                cloudResourceAvailable = true,
+                repositoryPublic = false
+            )
+        )
+    }
+
+    @Test
+    fun noLocalModelOrVerifiedPublicCloudRouteStaysBlocked() {
+        assertEquals(
+            BuilderSourceSynthesisRoute.BLOCKED,
+            chooseBuilderSourceSynthesisRoute(
+                localModelAvailable = false,
+                cloudResourceAvailable = false,
+                repositoryPublic = true
+            )
+        )
+    }
+
+    @Test
+    fun localPromptIncludesAcceptanceCriteriaAndRejectsCredentialLikeSource() {
+        val prompt = ObjectiveBuilderCandidateExecutor.buildLocalCandidatePrompt(
+            task = task(),
+            repositoryContext = "class FridayFeature",
+            repairContextText = "Prior failing assertion",
+            sourceRevision = "0123456789abcdef",
+            maxContextChars = 4_500
+        )
+        assertTrue(prompt.contains("KEEP ON DEVICE"))
+        assertTrue(prompt.contains("regression test"))
+        assertTrue(prompt.contains("class FridayFeature"))
+
+        val rejected = runCatching {
+            ObjectiveBuilderCandidateExecutor.buildLocalCandidatePrompt(
+                task = task(),
+                repositoryContext = "Authorization: Bearer abcdefghijklmnopqrstuvwxyz123456",
+                repairContextText = "",
+                sourceRevision = "0123456789abcdef",
+                maxContextChars = 4_500
+            )
+        }.exceptionOrNull()
+        assertTrue(rejected is IllegalArgumentException)
+    }
 }

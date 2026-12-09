@@ -461,4 +461,53 @@ class ModelManagerTest {
         }
     }
 
+
+    @Test
+    fun builderCanRequestABoundedLargerLocalOutputThroughStreamingBackend() = runBlocking {
+        val backend = RecordingStreamingBackend()
+        val scope = CoroutineScope(Dispatchers.Default)
+        val manager = ModelManager(
+            context = null,
+            scope = scope,
+            backend = backend,
+            autoSweep = false
+        )
+        manager.request(
+            OrganRole.REASONING,
+            task = "builder-local-synthesis",
+            modelId = "selected-local-model"
+        )
+
+        val result = manager.generateOnTier(
+            ModelTier.ON_DEMAND_REASONING,
+            "Return a small JSON source proposal.",
+            ModelGenerationOptions(maxTokens = 1024)
+        )
+
+        assertEquals("local candidate", result.content)
+        assertEquals(1024, backend.receivedOptions?.maxTokens)
+        scope.cancel()
+    }
+
+    private class RecordingStreamingBackend(
+        private val delegate: FakeModelBackend = FakeModelBackend()
+    ) : StreamingModelBackend, ModelBackend by delegate {
+        var receivedOptions: ModelGenerationOptions? = null
+
+        override fun capabilities(): ModelBackendCapabilities =
+            ModelBackendCapabilities(supported = setOf(ModelBackendCapability.STREAMING))
+
+        override fun generateStream(handle: ModelHandle, prompt: String): Flow<GenerationEvent> =
+            generateStream(handle, prompt, ModelGenerationOptions.DEFAULT)
+
+        override fun generateStream(
+            handle: ModelHandle,
+            prompt: String,
+            options: ModelGenerationOptions
+        ): Flow<GenerationEvent> = flow {
+            receivedOptions = options
+            emit(GenerationEvent.TextDelta(0, "local candidate"))
+            emit(GenerationEvent.Completed(1, "eos"))
+        }
+    }
 }
