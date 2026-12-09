@@ -27,9 +27,9 @@ class FridayResourceAdmissionSemanticsTest {
     fun `cpu fallback is not described as measured whole-device load`() {
         val result = FridayEngineeringCommandBridge.resourceAdmissionJson(snapshot(), 1900L)
         assertTrue(result.isNull("cpu_load_percent"))
-        assertEquals(100.0, result.getDouble("cpu_load_fallback_percent"), 0.0)
+        assertEquals("conservative_high", result.getString("cpu_load_fallback_policy"))
         assertEquals(
-            "admission_only_substitute_not_measured_device_utilization",
+            "admission_policy_only_not_measured_device_utilization",
             result.getString("cpu_load_fallback_semantics")
         )
         assertEquals("proc_stat_unreadable_or_malformed", result.getString("cpu_load_status"))
@@ -46,7 +46,7 @@ class FridayResourceAdmissionSemanticsTest {
         )
         assertTrue(result.getBoolean("cpu_load_is_measured"))
         assertEquals(37.5, result.getDouble("cpu_load_percent"), 0.0)
-        assertTrue(result.isNull("cpu_load_fallback_percent"))
+        assertEquals("none", result.getString("cpu_load_fallback_policy"))
         assertEquals("whole_device_aggregate_not_friday_process_cpu", result.getString("cpu_load_scope"))
     }
 
