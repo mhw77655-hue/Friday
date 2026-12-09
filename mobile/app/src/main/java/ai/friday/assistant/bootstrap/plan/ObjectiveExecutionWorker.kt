@@ -295,7 +295,7 @@ class ObjectiveExecutionWorker(
             }
             val taskId = child.optString("task_id")
             val localModelReady = manager?.isTierAvailable(ModelTier.RESIDENT) == true
-            val cloudReady = FridayEngine.builderCloudModelRouter?.poolMembers()?.isNotEmpty() == true &&
+            val cloudReady = FridayEngine.builderCloudModelRouter?.resourceIds()?.isNotEmpty() == true &&
                 runCatching { ai.friday.assistant.github.reporting.GitHubDevelopmentRepositoryClient(token).isRepositoryPublic() }.getOrDefault(false)
             if (!localModelReady && !cloudReady) {
                 android.util.Log.i(TAG, "Builder candidate has no eligible generation resource currently authorized; the durable task remains queued for a resource-authorization event.")
@@ -324,7 +324,7 @@ class ObjectiveExecutionWorker(
                     android.util.Log.i(TAG, "Recovered existing candidate PR #" + recovered.number)
                     enqueueFollowUp(applicationContext, taskId)
                 } else {
-                    val candidate = ObjectiveBuilderCandidateExecutor(applicationContext, manager, repository, FridayEngine.builderCloudModelRouter).execute(child)
+                    val candidate = ObjectiveBuilderCandidateExecutor(applicationContext, repository, FridayEngine.builderCloudModelRouter).execute(child)
                     store.recordCandidatePublished(
                         taskId,
                         candidate.toJson().put("recovered_existing_branch", false)

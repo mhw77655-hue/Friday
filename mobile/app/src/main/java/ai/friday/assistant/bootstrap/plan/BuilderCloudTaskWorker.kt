@@ -20,7 +20,7 @@ class BuilderCloudTaskWorker internal constructor(
     private val router: CloudResourceRouter,
     private val journal: BuilderCloudTaskJournal
 ) {
-    constructor(context: Context, router: CloudModelRouter) :
+    constructor(context: Context, router: CloudResourceRouter) :
         this(router, AndroidBuilderCloudTaskJournal(context))
     fun recordOwnerApproval(projection: BuilderCloudTaskProjection) {
         projection.validate()
