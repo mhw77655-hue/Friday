@@ -245,6 +245,18 @@ test("accepts the privacy-minimised v5 Android projection with strict engineerin
   assert.equal(result.imported_gguf_file_count, 1);
   assert.equal(result.installed_gguf_count, 1);
   assert.equal(Object.hasOwn(result, "live_capability_inventory"), false);
+
+  const invalidSemantics = validV5();
+  invalidSemantics.network_semantics = "connected_to_internet";
+  assert.throws(() => validateInspectionSnapshot(invalidSemantics, now), /v5 semantics/);
+
+  const inconsistentModelCounts = validV5();
+  inconsistentModelCounts.installed_gguf_count = 2;
+  assert.throws(() => validateInspectionSnapshot(inconsistentModelCounts, now), /model counts are inconsistent/);
+
+  const misleadingInferenceReadiness = validV5();
+  misleadingInferenceReadiness.inference_readiness = "ready";
+  assert.throws(() => validateInspectionSnapshot(misleadingInferenceReadiness, now), /inference readiness is inconsistent/);
   assert.equal(Object.hasOwn(result, "managed_operation"), false);
   assert.equal(Object.keys(result.privacy).length, 7);
 
