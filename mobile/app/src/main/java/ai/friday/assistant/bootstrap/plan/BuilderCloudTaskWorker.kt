@@ -17,7 +17,7 @@ import java.util.UUID
  * are provider-neutral: no provider token, prompt transcript or credentials are
  * persisted in the approval record.
  */
-class BuilderCloudTaskWorker private constructor(
+class BuilderCloudTaskWorker internal constructor(
     private val router: CloudModelRouter,
     private val journal: BuilderCloudTaskJournal
 ) {
