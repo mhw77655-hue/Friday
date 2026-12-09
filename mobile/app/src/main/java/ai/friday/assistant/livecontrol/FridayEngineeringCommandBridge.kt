@@ -786,7 +786,21 @@ internal object FridayEngineeringCommandBridge {
         .put("total_memory_mb", resource.totalMemoryMb)
         .put("memory_threshold_mb", resource.memoryThresholdMb)
         .put("is_low_memory", resource.isLowMemory)
-        .put("cpu_load_percent", resource.cpuLoadPercent)
+        // Never serialize an admission fallback as if it were a measured CPU
+        // percentage. The governor may still use its conservative internal
+        // value, but diagnostics/UI receive null plus explicit provenance.
+        .put("cpu_load_percent", if (resource.cpuLoadStatus == "available") {
+            resource.cpuLoadPercent
+        } else {
+            JSONObject.NULL
+        })
+        .put("cpu_load_fallback_policy", when {
+            resource.cpuLoadStatus == "available" -> "none"
+            resource.cpuLoadStatus == "awaiting_second_sample" -> "neutral_initial_sample"
+            resource.cpuLoadPercent >= 100.0 -> "conservative_high"
+            else -> "unknown_admission_substitute"
+        })
+        .put("cpu_load_fallback_semantics", "admission_policy_only_not_measured_device_utilization")
         .put("cpu_load_scope", "whole_device_aggregate_not_friday_process_cpu")
         .put("cpu_load_semantics", "aggregate_proc_stat_busy_delta_over_total_delta")
         .put("cpu_load_status", resource.cpuLoadStatus)
