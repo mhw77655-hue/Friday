@@ -4197,3 +4197,26 @@ Run #6061 identified two outdated ObjectiveStatus assertions; run #6062 identifi
 - Updated `docs/FRIDAY_ANDROID_SCREEN_ACCEPTANCE_MATRIX.md` baseline to the merge commit. Home is now R + I. Talk is R + partial I because `TypedConversationInstrumentedTest` exercises the typed send/receive path, but streaming/cancellation/error recovery/process continuity remain unproven. The matrix still records 17 routes and does not equate a route callback with feature acceptance.
 - Release boundary unchanged: PR CI's promoted artifact is a debug APK, not a production-signed release. No current-main physical-phone acceptance exists. Do not install Friday until a production-signed APK's provenance/signature is verified and the exact candidate passes owner-phone acceptance.
 - Remaining critical blockers: Builder's missing GitHub repository credential and unproven in-app repository read/write/PR publication; no admitted neural local model (2B over budget, 0.6B absent); nine route-level direct interaction gaps or partials in the matrix; stale phone objective ledger; signed production release and physical-device acceptance.
+
+
+## 48.20 Model Manager reachability and GitHub credential/read-path acceptance — 2026-12-09
+
+- PR #413 exact head `f24c223e82855a67350e4a16f92a3598fffaf549` passed run #6091 and merged as `5f696d65b136990ec99b09794cf0cc9590b497d1`. Its Settings Compose test covers fake-token entry, encrypted Android Keystore persistence, non-disclosure, and Builder wake-hook invocation. It does not prove that a real owner token is present or that GitHub API access succeeds.
+- PR #414 corrected exact head `78de2612d5d988f091bc2d6cfe17c576960195c6` passed run #6093 (six JVM shards, aggregate evidence, emulator instrumentation, source audit, debug APK and promotion) and merged as `e5c47e42cc6827b90229b9f43bce56251c99397c`. Model Manager's header, resident model catalogue, active-provider card and provider list now share one scrollable LazyColumn. The instrumentation test reaches the universal importer, pinned Qwen3 0.6B catalogue item, Available Providers and active provider state using list semantics.
+- Updated the 17-route matrix baseline to `e5c47e42cc6827b90229b9f43bce56251c99397c`. Model Manager is now R + I, not F: no test proves the owner's imported model is admitted or produces real tokens. Canonical plan and APK-bundled copy are updated together and must remain byte-identical.
+- Mainline run #6092 on pre-#414 main `5f696d65b136990ec99b09794cf0cc9590b497d1` has passed source audit, debug build, all six JVM shards and aggregate evidence; emulator instrumentation was still running at last check. It cannot validate the later #414 merge commit.
+- PR #415 exact head `356f456182e70bc0827646e168470da577525135`, run #6094, adds a read-access verifier seam with production default bound to `GitHubDevelopmentRepositoryClient.verifyDevelopmentAccess()`. Compose instrumentation uses a fake stored credential and injected verifier to assert the decrypted token reaches the action and the read-only result is displayed. Existing MockWebServer tests cover HTTP preflight. Exact-head emulator instrumentation was still running at last check; do not merge until the full run passes.
+- Current main after #414 merge is `e5c47e42cc6827b90229b9f43bce56251c99397c`; a fresh cumulative mainline run is still required.
+- Phone status remains `connected=false, enrolled=true, revoked=false`. No current-main physical acceptance is possible until the tunnel/device reconnects. Latest known installed version remains 1.0.1216 / source `b7d9a258`.
+- Latest published release remains 1.0.1178. The promoted artifact from PR CI is a debug APK, not a production-signed release. No install is authorized.
+
+### Next execution
+1. Finish #6092 and #6094 emulator instrumentation; capture any failure logs and correct only evidenced defects.
+2. Validate #415 exact head, then merge only after all required gates pass.
+3. Run cumulative mainline CI on the post-#414/#415 main SHA and formal contract suite.
+4. Restore phone connectivity, save an owner-created fine-grained GitHub credential, verify actual read access, then run a bounded reversible candidate-branch/PR/CI-inspection task to prove write scopes.
+5. Import pinned Qwen3 0.6B from local storage, verify digest, run live resource admission, load, generate a real response and test unload/restart behavior.
+6. Continue the remaining route matrix: Talk streaming/cancellation/recovery/continuity; Objectives, Memory, Capabilities, Sessions, Bootstrap, Environment, Voice Studio; plus feature postconditions for screens already marked I.
+7. Obtain a production-signed candidate, verify signing/provenance, and physically accept the exact candidate before any update.
+
+No phone update is authorized.
