@@ -117,7 +117,7 @@ fun ModelScreen(
     val refreshTierAvailability = {
         tierAvailability = readModelTierAvailability(modelManager)
     }
-    LaunchedEffect(activeProvider, isLoading) { refreshTierAvailability() }
+    LaunchedEffect(activeProvider, isLoading, lastNeuralModelId) { refreshTierAvailability() }
 
     var selectedProvider by remember { mutableStateOf<ModelProvider?>(null) }
     var showConfigDialog by remember { mutableStateOf(false) }
