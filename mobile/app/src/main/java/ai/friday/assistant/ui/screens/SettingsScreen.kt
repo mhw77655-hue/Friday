@@ -114,7 +114,11 @@ private data class SettingsSnapshot(
 @Composable
 fun SettingsScreen(
     githubCredentialStoreOverride: GitHubCredentialStore? = null,
-    onGitHubCredentialSaved: suspend (Context, Boolean) -> Unit = ::scheduleAfterGitHubCredentialSaved
+    onGitHubCredentialSaved: suspend (Context, Boolean) -> Unit = ::scheduleAfterGitHubCredentialSaved,
+    onGitHubReadAccessCheck: suspend (String) -> String = { token ->
+        ai.friday.assistant.github.reporting.GitHubDevelopmentRepositoryClient(token)
+            .verifyDevelopmentAccess()
+    }
 ) {
     val context = LocalContext.current
 
@@ -1219,7 +1223,7 @@ fun SettingsScreen(
             var reaExpanded by remember { mutableStateOf(false) }
             var memoryLabExpanded by remember { mutableStateOf(false) }
             SettingsGroup("GitHub repository and device reporting", "Fine-grained token, repository permissions and diagnostics", repositoryExpanded, { repositoryExpanded = !repositoryExpanded }) {
-                GitHubDeviceReportingSection(context, actionTraceCount, githubCredentialStoreOverride, onGitHubCredentialSaved)
+                GitHubDeviceReportingSection(context, actionTraceCount, githubCredentialStoreOverride, onGitHubCredentialSaved, onGitHubReadAccessCheck)
             }
             SettingsGroup("Friday agent collaboration", "Structured GPT task exchange and durable GitHub engineering records; private device data stays off GitHub", agentRelayExpanded, { agentRelayExpanded = !agentRelayExpanded }) {
                 FridayAgentRelaySettingsSection(context)
@@ -1306,7 +1310,8 @@ private fun GitHubDeviceReportingSection(
     context: Context,
     actionTraceCount: Int,
     credentialStoreOverride: GitHubCredentialStore?,
-    onCredentialSaved: suspend (Context, Boolean) -> Unit
+    onCredentialSaved: suspend (Context, Boolean) -> Unit,
+    onReadAccessCheck: suspend (String) -> String
 ) {
     val scope = rememberCoroutineScope()
     val githubCredentialStore = remember(context, credentialStoreOverride) {
@@ -1373,10 +1378,7 @@ private fun GitHubDeviceReportingSection(
                         return@launch
                     }
                     val result = runCatching {
-                        withContext(Dispatchers.IO) {
-                            ai.friday.assistant.github.reporting.GitHubDevelopmentRepositoryClient(token)
-                                .verifyDevelopmentAccess()
-                        }
+                        withContext(Dispatchers.IO) { onReadAccessCheck(token) }
                     }
                     githubDevelopmentStatus = result.fold(
                         onSuccess = { it },
