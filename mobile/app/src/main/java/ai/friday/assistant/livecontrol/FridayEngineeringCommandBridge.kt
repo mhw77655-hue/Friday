@@ -471,12 +471,15 @@ internal object FridayEngineeringCommandBridge {
         val githubConfigured = GitHubCredentialStore(context).isConfigured()
         val residentAvailable = FridayEngine.modelManager
             ?.isTierAvailable(ModelTier.RESIDENT) == true
+        val reasoningAvailable = FridayEngine.modelManager
+            ?.isTierAvailable(ModelTier.ON_DEMAND_REASONING) == true
         val builderCloudResources = FridayEngine.builderCloudModelRouter?.resourceIds().orEmpty()
         val readiness = summarizeBuilderReadiness(
             chatGptConsentEnabled = consentEnabled,
             chatGptConnected = chatGptConnected,
             githubCredentialConfigured = githubConfigured,
             residentModelAvailable = residentAvailable,
+            reasoningModelAvailable = reasoningAvailable,
             initialWorkStates = initialStates.orEmpty(),
             periodicWorkStates = periodicStates.orEmpty(),
             builderCloudResources = builderCloudResources
@@ -492,7 +495,7 @@ internal object FridayEngineeringCommandBridge {
         if (!before.optBoolean("execution_ready")) {
             return before
                 .put("kick_requested", false)
-                .put("kick_blocked", "no_authorized_execution_model")
+                .put("kick_blocked", "repository_credential_or_source_synthesis_unavailable")
         }
         ObjectiveExecutionWorker.enqueue(context)
         return builderStatus(context, JSONObject()).put("kick_requested", true)
@@ -505,19 +508,22 @@ internal object FridayEngineeringCommandBridge {
         residentModelAvailable: Boolean,
         initialWorkStates: List<String>,
         periodicWorkStates: List<String>,
-        builderCloudResources: List<String> = emptyList()
+        builderCloudResources: List<String> = emptyList(),
+        reasoningModelAvailable: Boolean = false
     ): JSONObject {
-        // ChatGPT is an optional resource, not the Builder's identity or sole
-        // cloud dependency. The injected Builder pool is compile-time restricted
-        // to no-additional-payment providers.
+        // ChatGPT is an optional review resource, not the Builder's identity.
+        // Local synthesis uses a real loaded resident/reasoning tier; cloud synthesis
+        // uses only the injected no-additional-payment provider pool.
+        val localModelAvailable = residentModelAvailable || reasoningModelAvailable
         val cloudResourcePoolReady = builderCloudResources.isNotEmpty()
-        // The cloud decomposition worker must verify public repository visibility
-        // before sending any plan projection. Without the owner-configured GitHub
-        // credential, that check cannot run and no cloud dispatch is authorized.
         val cloudExecutionReady = cloudResourcePoolReady && githubCredentialConfigured
-        val executionReady = cloudExecutionReady
+        val sourceSynthesisReady = githubCredentialConfigured &&
+            (localModelAvailable || cloudResourcePoolReady)
+        val executionReady = sourceSynthesisReady
         val blockers = JSONArray()
-        if (!cloudResourcePoolReady) blockers.put("no_no_additional_payment_builder_resource_available")
+        if (!localModelAvailable && !cloudResourcePoolReady) {
+            blockers.put("no_local_or_no_additional_payment_builder_resource_available")
+        }
         if (!githubCredentialConfigured) blockers.put("github_repository_credential_missing")
         val allStates = initialWorkStates + periodicWorkStates
         val workerActive = allStates.any { it == "RUNNING" }
@@ -528,23 +534,35 @@ internal object FridayEngineeringCommandBridge {
             .put("chatgpt_plan_semantics", "optional_provider_not_a_builder_readiness_requirement")
             .put("github_repository_credential_configured", githubCredentialConfigured)
             .put("resident_model_available", residentModelAvailable)
+            .put("reasoning_model_available", reasoningModelAvailable)
+            .put("local_model_available", localModelAvailable)
             .put("builder_cloud_resources", JSONArray(builderCloudResources))
             .put("builder_cloud_resource_count", builderCloudResources.size)
             .put("builder_cloud_resource_cost_policy", "NO_ADDITIONAL_PAYMENT")
             .put("builder_cloud_resource_semantics", "registered_eligible_resources_not_proof_of_endpoint_reachability_or_task_completion")
             .put("cloud_execution_authorized", cloudExecutionReady)
             .put("cloud_execution_authorized_semantics", "eligible_no_additional_payment_pool_plus_repository_credential_for_public_visibility_check; worker_rechecks_visibility_before_dispatch")
-            .put("local_execution_authorized", residentModelAvailable)
-            .put("local_execution_authorized_semantics", "investigation_and_objective_decomposition_only_not_source_synthesis")
-            .put("local_investigation_available", residentModelAvailable)
-            .put("local_source_synthesis_enabled", false)
-            .put("source_synthesis_environment", "CLOUD_ONLY")
-            .put("source_synthesis_ready", cloudExecutionReady)
-            .put("repository_visibility_verification_required", true)
-            .put("repository_visibility_state", "CHECKED_AT_DISPATCH_NOT_BY_STATUS")
+            .put("local_execution_authorized", localModelAvailable && githubCredentialConfigured)
+            .put("local_execution_authorized_semantics", "loaded_resident_or_reasoning_tier_plus_repository_credential; private source remains on-device; tasks remain low-risk and reversible")
+            .put("local_investigation_available", localModelAvailable)
+            .put("local_source_synthesis_enabled", localModelAvailable)
+            .put("source_synthesis_environment", when {
+                localModelAvailable && cloudResourcePoolReady -> "LOCAL_PREFERRED_CLOUD_FALLBACK"
+                localModelAvailable -> "LOCAL_ONLY"
+                cloudResourcePoolReady -> "CLOUD_ONLY"
+                else -> "UNAVAILABLE"
+            })
+            .put("source_synthesis_ready", sourceSynthesisReady)
+            .put("repository_visibility_verification_required", !localModelAvailable && cloudExecutionReady)
+            .put("repository_visibility_state", when {
+                localModelAvailable -> "NOT_REQUIRED_FOR_LOCAL_SOURCE_SYNTHESIS"
+                cloudExecutionReady -> "CHECKED_AT_DISPATCH_NOT_BY_STATUS"
+                else -> "NOT_CHECKED"
+            })
             .put("execution_ready", executionReady)
-            .put("execution_ready_semantics", "resource_pool_and_repository_credential_preconditions_only_not_proof_of_public_visibility_or_worker_execution")
+            .put("execution_ready_semantics", "configured repository credential plus loaded local tier or no-additional-payment cloud pool; does not prove write scope or candidate completion")
             .put("candidate_publication_ready", executionReady && githubCredentialConfigured)
+            .put("candidate_publication_ready_semantics", "repository credential and synthesis resource preconditions; GitHub write permission is verified by the actual publication attempt")
             .put("worker_active", workerActive)
             .put("worker_scheduled", workerScheduled)
             .put("worker_scheduled_semantics", "workmanager_schedule_exists_not_proof_of_active_execution")
