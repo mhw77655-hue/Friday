@@ -17,9 +17,6 @@ import ai.friday.assistant.cloud.CloudResourceRouter
 import ai.friday.assistant.aiworkforce.table.OvhAnonymousSeat
 import ai.friday.assistant.aiworkforce.table.SeatWalletStore
 import ai.friday.assistant.FridayEngine
-import ai.friday.assistant.model.FinishReason
-import ai.friday.assistant.model.ModelManager
-import ai.friday.assistant.model.ModelTier
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -72,7 +69,6 @@ internal suspend fun consultOpenAiOnlyReview(
 
 internal class ObjectiveBuilderCandidateExecutor(
     private val androidContext: Context,
-    private val modelManager: ModelManager?,
     private val repository: GitHubDevelopmentRepositoryClient,
     private val builderCloudRouter: CloudResourceRouter? = FridayEngine.builderCloudModelRouter
 ) {
@@ -159,21 +155,15 @@ internal class ObjectiveBuilderCandidateExecutor(
             Do not claim tests were run. Never include secrets. If no safe change can be made, return {"title":"","summary":"PASS: ...","files":[]}.
         """.trimIndent()
 
-        val localModel = modelManager?.takeIf { it.isTierAvailable(ModelTier.RESIDENT) }
-        val (generatedContent, candidateModelLabel) = if (localModel != null) {
-            val generated = localModel.generateOnTier(ModelTier.RESIDENT, prompt)
-            require(generated.finishReason != FinishReason.ERROR &&
-                generated.finishReason != FinishReason.CONTENT_FILTER &&
-                generated.content.isNotBlank()
-            ) { "Friday's local Builder model returned no candidate." }
-            generated.content to (generated.model ?: "friday-resident")
-        } else {
+        // The phone investigates and directs; source synthesis belongs to the
+        // cloud factory. Resident models may assist local analysis elsewhere but
+        // are never used to generate repository source candidates.
+        val (generatedContent, candidateModelLabel) =
             generateCloudCandidate(task, context, repairContextText)
-        }
         val root = parseJson(generatedContent)
         val files = root.optJSONArray("files") ?: JSONArray()
         require(files.length() in 1..3) {
-            root.optString("summary").ifBlank { "The local model passed or produced no bounded candidate." }
+            root.optString("summary").ifBlank { "The cloud resource passed or produced no bounded candidate." }
         }
 
         val changes = linkedMapOf<String, String>()
@@ -183,9 +173,9 @@ internal class ObjectiveBuilderCandidateExecutor(
             val source = file.optString("content")
             validateCandidatePath(path)
             require(source.isNotBlank() && source.length <= MAX_FILE_CHARS) {
-                "The local Builder returned an empty or oversized source file."
+                "The cloud Builder resource returned an empty or oversized source file."
             }
-            require(changes.put(path, source) == null) { "The local Builder returned duplicate paths." }
+            require(changes.put(path, source) == null) { "The cloud Builder resource returned duplicate paths." }
         }
 
         val taskId = task.optString("task_id")

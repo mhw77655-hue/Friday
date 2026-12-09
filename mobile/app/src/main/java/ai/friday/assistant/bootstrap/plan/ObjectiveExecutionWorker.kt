@@ -254,7 +254,7 @@ class ObjectiveExecutionWorker(
                 }
                 try {
                     val repository = ai.friday.assistant.github.reporting.GitHubDevelopmentRepositoryClient(token)
-                    val review = ObjectiveBuilderCandidateExecutor(applicationContext, manager, repository, FridayEngine.builderCloudModelRouter)
+                    val review = ObjectiveBuilderCandidateExecutor(applicationContext, repository, FridayEngine.builderCloudModelRouter)
                         .reviewCandidate(pendingReview, commitSha)
                     val evidence = org.json.JSONObject()
                         .put("candidate_diff", runCatching { repository.readCommitDiff(commitSha) }.getOrNull()
