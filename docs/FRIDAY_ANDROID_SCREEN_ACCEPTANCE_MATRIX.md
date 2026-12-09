@@ -1,6 +1,6 @@
 # Friday Android screen acceptance matrix
 
-**Source baseline:** `main` at `cc383508ff6c293e3aec8af375912377a4268425` (2026-12-09).  
+**Source baseline:** `main` at `7922507ba88866c4440075ded256a3b944b6035e` (2026-12-09).  
 **Production route count:** 17, taken from `FridayNavHost.kt`.  
 **Purpose:** distinguish route registration from actual interaction and physical-device acceptance. This is an evidence inventory, not a claim that every listed screen works.
 
