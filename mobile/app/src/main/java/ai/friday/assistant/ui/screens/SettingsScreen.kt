@@ -1396,7 +1396,7 @@ private fun GitHubDeviceReportingSection(
             modifier = Modifier.padding(bottom = 4.dp)
         )
         Text(
-            text = "This check is read-only. It does not create a branch or prove Contents: write / Pull requests: write. Builder validates those permissions when it attempts candidate publication.",
+            text = "This check is read-only. It verifies repository and canonical-plan read access only; it does not prove Contents, Pull requests, Issues or Actions write permissions, Checks or Commit statuses read permissions, or workflow dispatch. Friday validates each capability when the corresponding operation is attempted.",
             style = FridayType.Technical,
             modifier = Modifier.padding(bottom = 12.dp)
         )

@@ -48,8 +48,8 @@ class GitHubDevelopmentRepositoryClient(
         val head = getRef(baseBranch)
         val plan = getFile(".ralph/FRIDAY_DELIVERY_PLAN.md", baseBranch)
         require(plan.isNotBlank()) { "Canonical plan read returned empty content." }
-        return "Repository read access verified at " + baseBranch + " (" + head.take(12) + "). " +
-            "Candidate creation additionally requires Contents write and Pull requests write. REA dispatch requires Actions read/write."
+        return "Repository and canonical-plan read access verified at " + baseBranch + " (" + head.take(12) + "). " +
+            "This check performed no write action and does not prove Builder permissions. Builder requires Contents, Pull requests, Issues and Actions read/write; Checks and Commit statuses read; Metadata read. Workflow dispatch is validated only when an authorized workflow is dispatched."
     }
 
     data class AgentTaskIssue(
