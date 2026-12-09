@@ -211,7 +211,17 @@ fun VoiceStudioScreen() {
                     ))
                     status = "Reference voice saved locally. Pocket TTS uses it only when its model pack is already installed; otherwise reference cloning is unavailable."
                 }) { Text("Save reference voice") }
-$button
+                OutlinedButton(enabled = !busy && referenceAvailable, onClick = {
+                    referencePath = null
+                    prefs.edit().remove("reference_path").apply()
+                    val current = profileStore.get(DefaultFridayVoiceProfile.id) ?: DefaultFridayVoiceProfile
+                    profileStore.save(current.copy(
+                        referenceAudioPath = null,
+                        preferredProvider = "piper",
+                        preferredVoice = "speaker_0"
+                    ))
+                    status = "Reference cleared. Friday will use the configured local Piper model when installed, otherwise an installed offline Android voice."
+                }) { Text("Use offline voice (no cloning)") }
             }
         }
 
