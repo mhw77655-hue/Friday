@@ -101,7 +101,7 @@ fun VoiceStudioScreen() {
                         preferredProvider = "pocket",
                         preferredVoice = "reference"
                     ))
-                    status = "Reference WAV saved locally. Pocket TTS uses it only if its model pack is already installed; otherwise Friday uses offline Android TTS."
+                    status = "Reference WAV saved locally. Pocket TTS uses it only if its model pack is already installed; otherwise reference cloning is unavailable."
                 } else {
                     status = "Reference WAV rejected: " + (importResult.exceptionOrNull()?.message ?: "unknown error")
                 }
@@ -136,7 +136,7 @@ fun VoiceStudioScreen() {
                 Text("Voice process: ${host?.state?.value?.state ?: "not ready"}")
                 Text(
                     if (referenceAvailable)
-                        "Your reference sample stays local. Pocket TTS uses it only when its model files are already installed; otherwise Friday uses an installed offline Android voice."
+                        "Your reference sample stays local. Pocket TTS uses it only when its model files are already installed. If the pack is absent, reference cloning is unavailable; Friday will not silently substitute another voice."
                     else
                         "Piper is used only when its model files are already installed. Otherwise Friday uses an installed offline Android voice. Friday never downloads voice packs during conversations."
                 )
@@ -209,8 +209,9 @@ fun VoiceStudioScreen() {
                         preferredProvider = "pocket",
                         preferredVoice = "reference"
                     ))
-                    status = "Reference voice saved locally. Pocket TTS uses it only when its model pack is already installed; otherwise offline Android TTS remains available."
+                    status = "Reference voice saved locally. Pocket TTS uses it only when its model pack is already installed; otherwise reference cloning is unavailable."
                 }) { Text("Save reference voice") }
+$button
             }
         }
 

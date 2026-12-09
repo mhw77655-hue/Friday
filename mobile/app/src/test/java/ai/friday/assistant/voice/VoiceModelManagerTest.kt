@@ -30,7 +30,7 @@ class VoiceModelManagerTest {
             assertTrue(result.isFailure)
             val status = manager.statusFlow(entry.id).value
             assertEquals(VoiceModelManager.ModelState.NOT_PRESENT, status.state)
-            assertTrue(!status.present)
+            assertFalse(status.present)
             assertTrue(status.error?.contains("never downloads") == true)
         } finally {
             root.deleteRecursively()
