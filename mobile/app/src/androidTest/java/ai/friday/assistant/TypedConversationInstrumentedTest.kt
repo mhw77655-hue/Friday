@@ -66,5 +66,14 @@ class TypedConversationInstrumentedTest {
             "A submitted message must settle into an actual Friday response, including the model-independent seed path.",
             LatencyLayer.turns.value.count { it.fromFriday } > assistantTurnsBefore
         )
+        composeRule.waitUntil(timeoutMillis = 10_000L) {
+            composeRule.onAllNodesWithText("provider response").fetchSemanticsNodes().isNotEmpty() ||
+                composeRule.onAllNodesWithText("local/system response").fetchSemanticsNodes().isNotEmpty()
+        }
+        assertTrue(
+            "Conversation status must describe provider execution, not claim factual verification.",
+            composeRule.onAllNodesWithText("provider response").fetchSemanticsNodes().isNotEmpty() ||
+                composeRule.onAllNodesWithText("local/system response").fetchSemanticsNodes().isNotEmpty()
+        )
     }
 }
