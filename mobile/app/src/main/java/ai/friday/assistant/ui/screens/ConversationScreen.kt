@@ -165,7 +165,7 @@ private fun TurnRow(turn: Turn) {
                 Text(text = turn.text, style = FridayType.Body, modifier = Modifier.padding(horizontal = 4.dp))
                 Spacer(Modifier.height(4.dp))
                 StateChip(
-                    label = if (turn.providerSucceeded) "provider response" else "local fallback",
+                    label = if (turn.providerSucceeded) "provider response" else "local/system response",
                     dotColor = if (turn.providerSucceeded) FridayColors.CoreIdle else FridayColors.CoreOffline
                 )
             } else {
