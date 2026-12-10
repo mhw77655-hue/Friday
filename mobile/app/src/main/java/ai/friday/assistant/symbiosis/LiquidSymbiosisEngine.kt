@@ -372,9 +372,11 @@ class LiquidSymbiosisEngine(private val persistenceFile: File? = null) {
             // fallback and an absolute 1,400 MB pressure cutoff. Preserve
             // outcome evidence, but reset resource-dependent choices once.
             val hasProvenancedResourceState = p.getProperty("resourceMeasurementVersion") == "2"
-            predictor.restoreState(p.stringPropertyNames()
-                .filter { it.startsWith("jepa.") }
-                .associate { it.removePrefix("jepa.") to p.getProperty(it) })
+            if (hasProvenancedResourceState) {
+                predictor.restoreState(p.stringPropertyNames()
+                    .filter { it.startsWith("jepa.") }
+                    .associate { it.removePrefix("jepa.") to p.getProperty(it) })
+            }
             SymbioticOrgan.entries.forEach { organ ->
                 val prefix = "organ.${organ.name}."
                 val base = strategies.getValue(organ)
