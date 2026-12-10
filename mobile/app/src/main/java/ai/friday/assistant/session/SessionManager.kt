@@ -85,7 +85,7 @@ class SessionManager(
                 environmentId = environmentId,
                 createdAt = System.currentTimeMillis(),
                 updatedAt = System.currentTimeMillis(),
-                messageCount = 0,
+                messageCount = if (initialMessage == null) 0 else 1,
                 metadata = mutableMapOf(),
                 messages = initialMessage?.let {
                     listOf(
