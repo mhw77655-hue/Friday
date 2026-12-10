@@ -8,6 +8,8 @@ import ai.friday.assistant.model.ModelBackendCapabilities
 import ai.friday.assistant.model.GenerationEvent
 import ai.friday.assistant.model.StreamingModelBackend
 import ai.friday.assistant.model.ModelGenerationOptions
+import ai.friday.assistant.model.ModelGenerationFinishReason
+import ai.friday.assistant.model.ModelGenerationFailure
 import java.io.ByteArrayOutputStream
 import java.io.EOFException
 import java.io.File
@@ -201,14 +203,34 @@ class Aarch64AsmModelBackend(
         options: ModelGenerationOptions
     ): String {
         val generated = StringBuilder()
+        var completed = false
         generateStream(handle, prompt, options).collect { event ->
             when (event) {
                 is GenerationEvent.TextDelta -> generated.append(event.text)
-                is GenerationEvent.Failed -> throw IllegalStateException("\${event.code}: \${event.message}")
+                is GenerationEvent.Completed -> {
+                    if (event.finishReason == ModelGenerationFinishReason.CANCELLED) {
+                        throw CancellationException("AArch64 inference was cancelled.")
+                    }
+                    if (!ModelGenerationFinishReason.isSuccessful(event.finishReason)) {
+                        throw ModelGenerationFailure(
+                            code = "UNSUCCESSFUL_WORKER_FINISH_REASON",
+                            message = "AArch64 worker ended without successful inference: ${event.finishReason}"
+                        )
+                    }
+                    completed = true
+                }
+                is GenerationEvent.Failed -> throw ModelGenerationFailure(
+                    code = event.code,
+                    message = event.message,
+                    retryable = event.retryable
+                )
                 else -> Unit
             }
         }
-        return generated.toString()
+        check(completed) { "AArch64 worker stream ended without a successful completion event." }
+        return generated.toString().also {
+            check(it.isNotBlank()) { "AArch64 worker completed without generated text." }
+        }
     }
 
     /**
@@ -303,10 +325,10 @@ class Aarch64AsmModelBackend(
                                     emit(GenerationEvent.TextDelta(sequence++, finalText.substring(emittedChars)))
                                 }
                                 val reason = when (done.stopReason) {
-                                    1L -> "eos"
-                                    2L -> "max_tokens"
-                                    3L -> "context_full"
-                                    4L -> "cancelled"
+                                    1L -> ModelGenerationFinishReason.EOS
+                                    2L -> ModelGenerationFinishReason.MAX_TOKENS
+                                    3L -> ModelGenerationFinishReason.CONTEXT_FULL
+                                    4L -> ModelGenerationFinishReason.CANCELLED
                                     else -> "worker_stop_\${done.stopReason}"
                                 }
                                 emit(GenerationEvent.Completed(sequence, reason))

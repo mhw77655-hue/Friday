@@ -9,7 +9,6 @@ import ai.friday.assistant.turn.TurnContext
 import ai.friday.assistant.model.ModelGenerationListener
 import ai.friday.assistant.voice.VoiceOutputPath
 import ai.friday.assistant.turn.FridayReplyDelivery
-import ai.friday.assistant.ui.viewmodel.Turn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -471,7 +470,7 @@ class LatencyPipeline(
                         ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.STARTED
                     )
                 }
-                appendTurn(Turn(fromFriday = true, text = settledText, verified = false))
+                appendTurn(Turn(fromFriday = true, text = settledText, providerSucceeded = false))
                 logTurn(true, settledText)
                 reactorFirstSegment()
                 _phase.value = LatencyLayer.Phase.REPLYING
@@ -538,7 +537,7 @@ class LatencyPipeline(
                         id, ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.LOCAL_FALLBACK_SELECTED,
                         ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Route.MODEL_FREE
                     )
-                    appendTurn(Turn(fromFriday = true, text = localReply, verified = false))
+                    appendTurn(Turn(fromFriday = true, text = localReply, providerSucceeded = false))
                     logTurn(true, localReply)
                     reactorFirstSegment()
                     _phase.value = LatencyLayer.Phase.REPLYING
@@ -609,7 +608,7 @@ class LatencyPipeline(
                     "I couldn't get a response from a reasoning model. " +
                         "No answer was generated. Check whether a model is selected, downloaded and loaded, then try again."
                     )
-                appendTurn(Turn(fromFriday = true, text = settledText, verified = false))
+                appendTurn(Turn(fromFriday = true, text = settledText, providerSucceeded = false))
                 logTurn(true, if (localReply != null) settledText else "Model response timed out; no generated answer was received.")
                 if (localReply != null) {
                     _phase.value = LatencyLayer.Phase.REPLYING
@@ -644,7 +643,7 @@ class LatencyPipeline(
         reactorSubmitted()
         reactorFastPathAck()
         appendTurn(Turn(fromFriday = false, text = commandText))
-        appendTurn(Turn(fromFriday = true, text = ackPhrase, verified = false))
+        appendTurn(Turn(fromFriday = true, text = ackPhrase, providerSucceeded = false))
         ackSpeak(ackPhrase)
 
         dispatch {
@@ -691,9 +690,10 @@ class LatencyPipeline(
                 ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.STARTED
             )
             val outbound = replyDelivery(reply)
-            val verified = bridgeStatus().startsWith("ok (")
+            // Provider/runtime success is not factual verification of the reply.
+            val providerSucceeded = bridgeStatus().startsWith("ok (")
 
-            appendTurn(Turn(fromFriday = true, text = outbound, verified = verified))
+            appendTurn(Turn(fromFriday = true, text = outbound, providerSucceeded = providerSucceeded))
             logTurn(true, outbound)
 
             ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
@@ -758,7 +758,7 @@ class LatencyPipeline(
             }
             _phase.value = LatencyLayer.Phase.IDLE
             if (unresolved.isEmpty()) {
-                appendTurn(Turn(fromFriday = true, text = SOFT_ERROR_TEXT, verified = false))
+                appendTurn(Turn(fromFriday = true, text = SOFT_ERROR_TEXT, providerSucceeded = false))
                 logTurn(true, SOFT_ERROR_TEXT)
             } else {
                 val localReplies = unresolved.mapNotNull { (_, input) ->
@@ -769,11 +769,11 @@ class LatencyPipeline(
                 if (localReplies.isEmpty()) {
                     // One bridge outage is one failure event, even when a burst
                     // left several requests queued against the same dead bridge.
-                    appendTurn(Turn(fromFriday = true, text = SOFT_ERROR_TEXT, verified = false))
+                    appendTurn(Turn(fromFriday = true, text = SOFT_ERROR_TEXT, providerSucceeded = false))
                     logTurn(true, SOFT_ERROR_TEXT)
                 } else {
                     localReplies.forEach { localReply ->
-                        appendTurn(Turn(fromFriday = true, text = localReply, verified = false))
+                        appendTurn(Turn(fromFriday = true, text = localReply, providerSucceeded = false))
                         logTurn(true, localReply)
                         _phase.value = LatencyLayer.Phase.REPLYING
                         fullSpeak(localReply)

@@ -274,8 +274,8 @@ class AndroidPlatformPorts(
 
     override fun cloudProviders(): List<CloudProvider> {
         val providers = mutableListOf<CloudProvider>()
-        // Prefer the owner's already-authorized ChatGPT plan for live conversation.
-        // It is not silently replaced with a paid API provider on auth/quota failure.
+        // Optional networked resources for bounded machine-side research.
+        // These providers are not injected into Friday's human-side turn path.
         ai.friday.assistant.cloud.ChatGPTPlanCloudProvider(context)
             .takeIf { it.isConfigured }
             ?.let(providers::add)
@@ -301,7 +301,7 @@ class AndroidPlatformPorts(
         providers += AnthropicMessagesProvider(
             apiKeySource = credentials,
             modelProvider = modelProvider,
-            systemPrompt = AnthropicMessagesProvider.FRIDAY_CONVERSATION_SYSTEM_INSTRUCTIONS
+            systemPrompt = AnthropicMessagesProvider.EXTERNAL_REASONING_SYSTEM_INSTRUCTIONS
         )
         return providers
     }

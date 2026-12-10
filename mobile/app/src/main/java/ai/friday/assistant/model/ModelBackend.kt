@@ -51,6 +51,13 @@ interface ModelBackend {
      */
     fun isAvailable(handle: ModelHandle): Boolean = true
 
+    /**
+     * Return the backend-resolved identity, not merely the caller's logical alias.
+     * Backends that resolve aliases or imported handles should override this.
+     */
+    fun resolvedModelId(handle: ModelHandle): String? =
+        handle.modelId.takeIf { isLoaded(handle) && isAvailable(handle) }
+
     /** A privacy-bounded explanation when a typed handle is loaded but not usable. */
     fun unavailableReason(handle: ModelHandle): String? = null
 }
@@ -87,3 +94,14 @@ data class ModelHandle(
     val id: Long,
     val modelId: String
 )
+
+/**
+ * A typed local-inference failure. Non-retryable admission/runtime failures
+ * must not be retried repeatedly or represented as generated neural text.
+ */
+class ModelGenerationFailure(
+    val code: String,
+    message: String,
+    val retryable: Boolean = false,
+    cause: Throwable? = null
+) : IllegalStateException(message, cause)

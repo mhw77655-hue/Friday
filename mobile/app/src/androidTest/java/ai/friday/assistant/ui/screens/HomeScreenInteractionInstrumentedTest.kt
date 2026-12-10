@@ -29,7 +29,7 @@ class HomeScreenInteractionInstrumentedTest {
             FridayTheme {
                 HomeScreen(
                     onOpenTools = { destination = "capabilities" },
-                    onOpenConversation = { destination = "talk" },
+                    onOpenPresence = { destination = "presence" },
                     onOpenObjectives = { destination = "objectives" },
                     onOpenIndividual = { destination = "individuality" },
                     maintenanceStarter = { fixtureReport() }
@@ -44,8 +44,8 @@ class HomeScreenInteractionInstrumentedTest {
         compose.onNodeWithText("INDIVIDUALITY").assertHasClickAction().performClick()
         compose.runOnIdle { assertEquals("individuality", destination) }
 
-        compose.onNodeWithText("TALK").assertHasClickAction().performClick()
-        compose.runOnIdle { assertEquals("talk", destination) }
+        compose.onNodeWithText("PRESENCE").assertHasClickAction().performClick()
+        compose.runOnIdle { assertEquals("presence", destination) }
 
         compose.onNodeWithText("CAPABILITIES").assertHasClickAction().performClick()
         compose.runOnIdle { assertEquals("capabilities", destination) }
@@ -58,7 +58,7 @@ class HomeScreenInteractionInstrumentedTest {
             FridayTheme {
                 HomeScreen(
                     onOpenTools = {},
-                    onOpenConversation = {},
+                    onOpenPresence = {},
                     onOpenObjectives = {},
                     onOpenIndividual = {},
                     maintenanceStarter = {

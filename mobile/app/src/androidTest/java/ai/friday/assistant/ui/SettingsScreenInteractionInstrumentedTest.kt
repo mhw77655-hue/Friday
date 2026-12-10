@@ -231,8 +231,11 @@ class SettingsScreenInteractionInstrumentedTest {
         compose.waitForIdle()
 
         compose.onNodeWithText("Friday runtime and capabilities").performScrollTo().performClick()
-        compose.onNodeWithTag("friday_runtime_toggle").performScrollTo()
         compose.waitForIdle()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Keep Friday alive").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Keep Friday alive").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("friday_runtime_toggle")
             .assertIsDisplayed()
             .assertIsOff()
@@ -478,4 +481,42 @@ class SettingsScreenInteractionInstrumentedTest {
         compose.onNodeWithText("Clear local journal").assertHasClickAction()
         compose.onNodeWithText("Remove key").assertHasClickAction()
     }
+    @Test
+    fun externalAiProvidersAreNotAdvertisedAsFridayLiveConversationRuntime() {
+        compose.setContent {
+            FridayTheme { SettingsScreen() }
+        }
+
+        compose.onNodeWithText("EXTERNAL REASONING — OPENAI CHATGPT PLAN")
+            .performScrollTo()
+            .assertIsDisplayed()
+        // Both external-provider descriptions intentionally repeat this local-first
+        // boundary; assert the two disclosures rather than using an ambiguous
+        // single-node selector.
+        assertTrue(
+            compose.onAllNodesWithText(
+                "ordinary Presence, memory and continuity remain local and network-independent.",
+                substring = true
+            ).fetchSemanticsNodes().size == 2
+        )
+        compose.onNodeWithText("ANTHROPIC CLAUDE — EXTERNAL REASONING")
+            .performScrollTo()
+            .assertIsDisplayed()
+        assertTrue(
+            compose.onAllNodesWithText("everyday voice or cognition runtime", substring = true)
+                .fetchSemanticsNodes().size == 2
+        )
+
+        assertTrue(
+            "External providers must not be presented as Friday's everyday voice or cognition runtime.",
+            compose.onAllNodesWithText("live conversation provider", substring = true)
+                .fetchSemanticsNodes().isEmpty()
+        )
+        assertTrue(
+            "External providers must not be presented as the route for ordinary Presence turns.",
+            compose.onAllNodesWithText("normal conversations", substring = true)
+                .fetchSemanticsNodes().isEmpty()
+        )
+    }
+
 }

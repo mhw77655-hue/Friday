@@ -115,7 +115,7 @@ internal fun FridayLiveControlSettingsSection(context: Context) {
             color = FridayColors.TextPrimary
         )
         Text(
-            "Never shared by this channel: conversations, prompts, transcripts, audio, screen contents, notifications, contacts, location, personal files, private memories, credentials, or other apps' contents. It does not expose a shell, arbitrary files, or control of other apps. Android force-stop, battery restrictions, revocation, or a blocked foreground-service start can interrupt it; the connection status below says which.",
+            "Never shared by this channel: turn content, prompts, transcripts, audio, screen contents, notifications, contacts, location, personal files, private memories, credentials, or other apps' contents. It does not expose a shell, arbitrary files, or control of other apps. Android force-stop, battery restrictions, revocation, or a blocked foreground-service start can interrupt it; the connection status below says which.",
             style = FridayType.Label,
             color = FridayColors.TextPrimary
         )

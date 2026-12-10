@@ -17,6 +17,26 @@ import kotlinx.coroutines.withContext
 import ai.friday.assistant.ui.navigation.FridayNavHost
 import ai.friday.assistant.ui.theme.FridayTheme
 
+internal fun videoShareSummary(mediaCount: Int, linkCount: Int): String {
+    require(mediaCount >= 0 && linkCount >= 0) { "Video counts cannot be negative." }
+    val messages = buildList {
+        if (mediaCount > 0) {
+            add(
+                "Imported $mediaCount video(s) into Friday's private storage. " +
+                    "Keyframe extraction is attempted; browsing and visual model interpretation are not available yet."
+            )
+        }
+        if (linkCount > 0) {
+            add(
+                "Saved $linkCount video link(s) privately. Friday does not download creator media from links; " +
+                    "share the actual video file to import it."
+            )
+        }
+    }
+    return messages.takeIf { it.isNotEmpty() }?.joinToString(" ")
+        ?: "No supported video content was imported."
+}
+
 class MainActivity : ComponentActivity() {
     private val micPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -54,9 +74,9 @@ class MainActivity : ComponentActivity() {
         // FridayApplication.onCreate() — never re-initialized or released
         // here. That per-Activity churn was itself a crash source.
 
-        // Objective A is typed-first. Do not request microphone permission just
-        // because Friday was installed or opened; only an explicit voice entry
-        // point or the owner's MIC action may request it.
+        // Friday's human-facing surface is voice-first Presence. Do not request
+        // microphone permission just because Friday was installed or opened;
+        // only an explicit voice entry point or the owner's MIC action may request it.
         if (intent.getBooleanExtra(
                 ai.friday.assistant.voice.FridayVoiceInteractionSession.EXTRA_FRIDAY_VOICE_INVOCATION,
                 false
@@ -151,8 +171,8 @@ class MainActivity : ComponentActivity() {
     /**
      * Android shares are an input surface, not all video. Preserve the existing
      * video/TikTok intake path, but route ordinary shared text into the same
-     * BodyCoordinator path as typed conversation input. This also gives the
-     * owner a user-controlled way to hand a reply/report back into Friday.
+     * owner-supplied turn pipeline used for contextual input. This gives the
+     * owner a user-controlled way to hand a report or excerpt back into Friday.
      */
     private fun handleSharedContentIntent(intent: Intent?) {
         if (intent?.action != Intent.ACTION_SEND && intent?.action != Intent.ACTION_SEND_MULTIPLE) return
@@ -178,10 +198,7 @@ class MainActivity : ComponentActivity() {
             if (items.isNotEmpty()) {
                 val mediaCount = items.count { it.localPath != null }
                 val linkCount = items.count { it.sharedUrl != null }
-                val message = when {
-                    mediaCount > 0 -> "Imported $mediaCount video(s). Open More → Video Experience for their status."
-                    else -> "Saved $linkCount video link(s). Share the actual video file when you want Friday to analyze it."
-                }
+                val message = videoShareSummary(mediaCount, linkCount)
                 Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
                 return@launch
             }

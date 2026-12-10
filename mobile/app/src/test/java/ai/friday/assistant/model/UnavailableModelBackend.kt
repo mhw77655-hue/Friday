@@ -8,7 +8,9 @@ import java.util.concurrent.atomic.AtomicLong
  * reporting that no model runtime is available. Production uses the isolated
  * Nano-aware AArch64 backend instead.
  */
-internal class UnavailableModelBackend : ModelBackend {
+internal class UnavailableModelBackend(
+    var unavailableReasonText: String? = null
+) : ModelBackend {
     private val nextId = AtomicLong(0)
     private val loaded = ConcurrentHashMap.newKeySet<ModelHandle>()
 
@@ -26,4 +28,6 @@ internal class UnavailableModelBackend : ModelBackend {
     override fun isLoaded(handle: ModelHandle): Boolean = handle in loaded
 
     override fun isAvailable(handle: ModelHandle): Boolean = false
+
+    override fun unavailableReason(handle: ModelHandle): String? = unavailableReasonText
 }

@@ -136,7 +136,7 @@ fun SystemScreen() {
             Text("Export one-time incident evidence")
         }
         Text(
-            "Exports only timestamps, exchange IDs and fixed conversation stages/routes. No messages, prompts, transcripts, audio, memories, stack messages or credentials. Nothing is uploaded automatically.",
+            "Exports only timestamps, turn IDs and fixed processing stages/routes. No turn text, prompts, speech transcripts, audio, memories, stack messages or credentials. Nothing is uploaded automatically.",
             style = FridayType.Technical,
             modifier = Modifier.padding(vertical = 8.dp)
         )
@@ -148,7 +148,7 @@ fun SystemScreen() {
         }
         Text(
             "Includes device, resource, model, voice, memory, network and failure state. " +
-                "Excludes chat messages, speech transcripts, notification contents and credentials.",
+                "Excludes turn content, speech transcripts, notification contents and credentials.",
             style = FridayType.Technical,
             modifier = Modifier.padding(vertical = 8.dp)
         )

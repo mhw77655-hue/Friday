@@ -11,7 +11,6 @@ import ai.friday.assistant.model.ModelManager
 import ai.friday.assistant.model.OrganRole
 import ai.friday.assistant.model.ResourceGovernor
 import ai.friday.assistant.model.ResourceSnapshot
-import ai.friday.assistant.ui.viewmodel.Turn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -21,22 +20,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * STAGE-04-LIVE-WIRING — proves Stage 04 is CONNECTED TO THE REAL live
- * conversation path, not just correct in isolation.
+ * STAGE-04-LIVE-WIRING — proves Stage 04 is connected to Friday's production
+ * turn pipeline, not just correct in isolation.
  *
- * The actual live entry point a user message travels is:
+ * The live turn path is:
  *
- *   ConversationViewModel.send() -> LatencyLayer.onUserInput()
+ *   owner input -> LatencyLayer.onUserInput()
  *     -> LatencyPipeline.onUserInput() -> CognitiveEngine.process()
- *       (FEP wake gate -> ModelManager.wake() = request() over the ONE
- *        ModelBackend, gated by ResourceGovernor)  -> release() at turn end
+ *       (admission gate -> ModelManager.wake() over the ONE ModelBackend,
+ *        governed by ResourceGovernor) -> release() at turn end
  *
- * [LatencyPipeline.onUserInput] is the pure-JVM live turn entry point
- * (ConversationViewModel is a thin Android adapter over [LatencyLayer], which
- * just constructs/owns this pipeline), so this test drives the REAL pipeline
- * with the REAL [CognitiveEngine], REAL [ModelManager] over [FakeModelBackend],
- * and the REAL [ResourceGovernor] — a genuine through-the-live-path proof, not
- * a parallel harness.
+ * [LatencyPipeline.onUserInput] is the pure-JVM production turn entry point
+ * owned by [LatencyLayer]. This test drives the REAL pipeline with the REAL
+ * [CognitiveEngine], REAL [ModelManager] over [FakeModelBackend], and the REAL
+ * [ResourceGovernor] — a through-the-live-path proof, not a parallel harness.
  *
  * ZERO real model output / GGUF / native inference: [ModelManager] is built
  * with the injected [FakeModelBackend], so generation output self-identifies

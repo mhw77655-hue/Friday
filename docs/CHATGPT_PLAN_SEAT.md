@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Friday can use an owner's eligible ChatGPT plan as one explicitly authorized Intelligence Seat in the local Table and Builder. This is separate from the OpenAI API key/billing path. It uses OpenAI's documented open-source Sign in with ChatGPT (SIWC) token-sharing flow and the public Responses API.
+Friday can use an owner's eligible ChatGPT plan as one explicitly authorized external reasoning Seat for bounded machine-side research/analysis tasks and the local Table. It is separate from the OpenAI API key/billing path and is not Friday's everyday voice, cognition or continuity runtime. Human interaction remains on Friday's local path; this Seat is not a chatbot screen or a required conversation provider. It uses OpenAI's documented open-source Sign in with ChatGPT (SIWC) token-sharing flow and the public Responses API.
 
 ## Authentication contract
 

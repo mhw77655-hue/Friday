@@ -40,7 +40,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun HomeScreen(
     onOpenTools: () -> Unit,
-    onOpenConversation: () -> Unit,
+    onOpenPresence: () -> Unit,
     onOpenObjectives: () -> Unit,
     onOpenIndividual: () -> Unit,
     maintenanceStarter: suspend (Context) -> ai.friday.assistant.bootstrap.FridayOneButtonMaintenance.LaunchReport =
@@ -152,7 +152,7 @@ fun HomeScreen(
                 ) {
                     TextButton(onClick = onOpenObjectives) { Text("OBJECTIVES") }
                     TextButton(onClick = onOpenIndividual) { Text("INDIVIDUALITY") }
-                    TextButton(onClick = onOpenConversation) { Text("TALK") }
+                    TextButton(onClick = onOpenPresence) { Text("PRESENCE") }
                 }
             }
         }

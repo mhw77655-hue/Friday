@@ -1,6 +1,5 @@
 package ai.friday.assistant.latency
 
-import ai.friday.assistant.ui.viewmodel.Turn
 import ai.friday.assistant.process.UnifiedProcessAlgorithm
 import ai.friday.assistant.model.ResourceSnapshot
 import org.junit.Assert.assertEquals
@@ -102,7 +101,7 @@ class LatencyPipelineTest {
         assertEquals(1, r.utteranceDone)
         assertEquals(1, r.deliveryCount)
         assertEquals(
-            listOf(Turn(fromFriday = true, text = "hi there", verified = true)),
+            listOf(Turn(fromFriday = true, text = "hi there", providerSucceeded = true)),
             p.turns.value.filter { it.fromFriday }
         )
         assertTrue(r.logged.contains(true to "hi there"))
@@ -118,14 +117,14 @@ class LatencyPipelineTest {
 
         assertEquals(listOf("hello from Friday"), r.fullSpoken)
         assertEquals(
-            listOf(Turn(fromFriday = true, text = "hello from Friday", verified = true)),
+            listOf(Turn(fromFriday = true, text = "hello from Friday", providerSucceeded = true)),
             p.turns.value.filter { it.fromFriday }
         )
         assertEquals(1, r.deliveryCount)
     }
 
     @Test
-    fun `a successful cloud provider reply is marked as delivered`() {
+    fun `a successful cloud provider reply is marked as provider succeeded`() {
         val r = Recorder().apply { status = "ok (cloud)" }
         val p = r.pipeline()
 
@@ -134,7 +133,7 @@ class LatencyPipelineTest {
 
         val reply = p.turns.value.single { it.fromFriday }
         assertEquals("hello from Friday", reply.text)
-        assertTrue("successful cloud generation is a delivered reply", reply.verified)
+        assertTrue("successful cloud generation records provider success only", reply.providerSucceeded)
     }
 
     @Test
@@ -189,6 +188,10 @@ class LatencyPipelineTest {
 
         assertEquals(listOf("hello without a model"), observed)
         assertTrue(sentToModel.isEmpty())
+        assertFalse(
+            "A model-free local reply is not a provider response.",
+            p.turns.value.single { it.fromFriday }.providerSucceeded
+        )
         assertEquals(
             listOf("Friday's local reply to: hello without a model"),
             p.turns.value.filter { it.fromFriday }.map { it.text }
@@ -341,7 +344,7 @@ class LatencyPipelineTest {
         assertEquals(
             listOf(
                 Turn(fromFriday = false, text = "check the screen"),
-                Turn(fromFriday = true, text = "Let me check the screen.", verified = false)
+                Turn(fromFriday = true, text = "Let me check the screen.", providerSucceeded = false)
             ),
             p.turns.value
         )

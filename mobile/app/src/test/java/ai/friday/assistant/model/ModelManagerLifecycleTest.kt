@@ -29,7 +29,7 @@ class ModelManagerLifecycleTest {
     private var now = 0L
 
     private fun manager(
-        backend: FakeModelBackend,
+        backend: ModelBackend,
         governor: ResourceGovernor = ResourceGovernor(),
         cooldownMs: Long = 1_000L
     ): ModelManager = ModelManager(
@@ -96,6 +96,45 @@ class ModelManagerLifecycleTest {
         backend.available = true
         assertTrue("a recovered backend can make the handle usable again", m.isTierAvailable(ModelTier.RESIDENT))
         assertTrue(backend.isLoaded(handle))
+    }
+
+    @Test
+    fun `loaded model identity follows the live backend handle and clears after unload`() = runBlocking {
+        val backend = FakeModelBackend()
+        val m = manager(backend)
+        val handle = m.request(
+            OrganRole.REASONING,
+            task = "reasoning-identity",
+            modelId = "qwen3.5-2b-test"
+        )
+
+        assertEquals("qwen3.5-2b-test", m.loadedModelId(ModelTier.ON_DEMAND_REASONING))
+        backend.available = false
+        assertEquals(null, m.loadedModelId(ModelTier.ON_DEMAND_REASONING))
+        backend.available = true
+        assertEquals("qwen3.5-2b-test", m.loadedModelId(ModelTier.ON_DEMAND_REASONING))
+
+        now = 1_001L
+        m.runCooldownSweep()
+        assertFalse(backend.isLoaded(handle))
+        assertEquals(null, m.loadedModelId(ModelTier.ON_DEMAND_REASONING))
+    }
+
+    @Test
+    fun `loaded model identity reports backend resolved model rather than logical alias`() = runBlocking {
+        val delegate = FakeModelBackend()
+        val backend = object : ModelBackend by delegate {
+            override fun resolvedModelId(handle: ModelHandle): String? =
+                if (delegate.isLoaded(handle) && delegate.isAvailable(handle)) "qwen3-0.6b" else null
+        }
+        val m = manager(backend)
+        m.request(
+            OrganRole.RESIDENT,
+            task = "resident-resolved-identity",
+            modelId = "friday-resident:latest"
+        )
+
+        assertEquals("qwen3-0.6b", m.loadedModelId(ModelTier.RESIDENT))
     }
 
     @Test
@@ -262,7 +301,7 @@ class ModelManagerLifecycleTest {
         }
         assertTrue(
             "an unavailable model must not suppress Friday's offline provider",
-            manager.lastReply.value.contains("Hello. I'm FRIDAY", ignoreCase = true)
+            manager.lastReply.value.contains("Hey. I'm Friday", ignoreCase = true)
         )
     }
 
@@ -291,6 +330,119 @@ class ModelManagerLifecycleTest {
             failure.cause
         )
         assertEquals("friday-native-offline-inference", failure.dependency)
+    }
+
+    @Test
+    fun `missing GGUF artifact is not mislabeled as a missing native runtime`() = runBlocking {
+        val reason = "No compatible local GGUF model is selected."
+        val surface = FailureSurface(nowMs = { now })
+        val manager = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = UnavailableModelBackend(reason),
+            resourceGovernor = ResourceGovernor(),
+            failureSurface = surface,
+            autoSweep = false
+        )
+
+        manager.request(
+            OrganRole.RESIDENT,
+            task = "missing-resident-artifact",
+            modelId = "friday-resident:latest"
+        )
+
+        val failure = surface.recentFailures.value.first()
+        assertEquals(FailureCause.DEPENDENCY_FAILURE, failure.failureCause)
+        assertEquals("offline-model-artifact", failure.dependency)
+        assertEquals(reason, failure.cause)
+    }
+
+    @Test
+    fun `memory admission refusal is reported as resource exhaustion with the exact backend reason`() = runBlocking {
+        val reason = "The model working set plus Android reserve exceeds available RAM."
+        val surface = FailureSurface(nowMs = { now })
+        val manager = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = UnavailableModelBackend(reason),
+            resourceGovernor = ResourceGovernor(),
+            failureSurface = surface,
+            autoSweep = false
+        )
+
+        manager.request(
+            OrganRole.REASONING,
+            task = "memory-blocked-model",
+            modelId = "imported:large-model"
+        )
+
+        val failure = surface.recentFailures.value.single()
+        assertEquals(FailureCause.RESOURCE_EXHAUSTION, failure.failureCause)
+        assertEquals(reason, failure.cause)
+        assertTrue("the failure surface should preserve the actionable reason", failure.userMessage.orEmpty().contains(reason))
+        assertEquals(null, failure.dependency)
+    }
+
+    @Test
+    fun `unsupported model fingerprint is not reported as a missing dependency`() = runBlocking {
+        val reason = "The GGUF chat-template fingerprint is unsupported by this worker."
+        val surface = FailureSurface(nowMs = { now })
+        val manager = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = UnavailableModelBackend(reason),
+            resourceGovernor = ResourceGovernor(),
+            failureSurface = surface,
+            autoSweep = false
+        )
+
+        manager.request(
+            OrganRole.REASONING,
+            task = "unsupported-template",
+            modelId = "imported:unsupported-model"
+        )
+
+        val failure = surface.recentFailures.value.first()
+        assertEquals(FailureCause.UNSUPPORTED, failure.failureCause)
+        assertEquals(null, failure.dependency)
+        assertEquals(reason, failure.cause)
+    }
+
+    @Test
+    fun `later resource admission reason replaces an earlier generic dependency report`() = runBlocking {
+        val backend = UnavailableModelBackend()
+        val surface = FailureSurface(nowMs = { now })
+        val manager = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = backend,
+            resourceGovernor = ResourceGovernor(),
+            failureSurface = surface,
+            autoSweep = false
+        )
+
+        manager.request(
+            OrganRole.RESIDENT,
+            task = "first-generic-failure",
+            modelId = "friday-resident:latest"
+        )
+        assertEquals(FailureCause.DEPENDENCY_FAILURE, surface.recentFailures.value.last().failureCause)
+
+        val reason = "The model working set plus Android reserve exceeds available RAM."
+        backend.unavailableReasonText = reason
+        manager.request(
+            OrganRole.RESIDENT,
+            task = "later-memory-failure",
+            modelId = "friday-resident:latest"
+        )
+
+        val latest = surface.recentFailures.value.first()
+        assertEquals(FailureCause.RESOURCE_EXHAUSTION, latest.failureCause)
+        assertEquals(reason, latest.cause)
+        assertTrue("the latest failure must retain its actionable reason", latest.userMessage.orEmpty().contains(reason))
+        val aggregate = surface.currentFailures.value.single()
+        assertEquals("the aggregate must not retain the obsolete native dependency", null, aggregate.dependency)
+        assertTrue("the aggregate must publish the latest actionable reason", aggregate.lastUserMessage.orEmpty().contains(reason))
     }
 
     @Test

@@ -103,6 +103,7 @@ class ModelManager(
     // true by construction rather than a property of the surface's dedupe.
     private val gapLock = Any()
     private var gapReported = false
+    private var lastReportedGapSignature: String? = null
     // Human-runtime provider boundary: this manager is deliberately offline.
     // CloudModelRouter remains a separate machine-side resource and is never
     // injected here. Friday's model-independent cognitive core remains usable
@@ -436,15 +437,14 @@ class ModelManager(
      * REASONING-TIER-MODEL-GROUND-TRUTH-AND-WIRE: the ON_DEMAND_REASONING tier
      * always wakes the DISTINCT [TIER_MODEL_ID_REASONING] model — never the
      * active provider's resident modelId. The active-provider override applies
-     * only to the resident tier. Strata's configured model identity is held
-     * by the authenticated cloud connection; Friday's local model handle is
-     * only a lifecycle token and never implies handset weight residency.
+     * only to the resident tier. The reasoning tier has a distinct logical handle. If its artifact is not
+     * supported or admitted, the cognitive path may fall back to the resident tier.
      */
     private fun defaultModelId(tier: ModelTier): String = when (tier) {
         ModelTier.ON_DEMAND_REASONING -> TIER_MODEL_ID_REASONING
         else ->
             _activeProvider.value.config?.modelId?.takeIf { it.isNotBlank() } ?: when (tier) {
-                ModelTier.RESIDENT -> "resident"
+                ModelTier.RESIDENT -> TIER_MODEL_ID_RESIDENT
                 ModelTier.VOICE -> "voice"
                 ModelTier.VISION -> "vision"
                 ModelTier.ON_DEMAND_REASONING -> TIER_MODEL_ID_REASONING
@@ -473,7 +473,7 @@ class ModelManager(
         importedId: String,
         privateModelPath: String,
         role: OrganRole = OrganRole.REASONING,
-        allowTierFallback: Boolean = true
+        allowTierFallback: Boolean = false
     ): ModelHandle {
         require(importedId.isNotBlank()) { "Imported model ID is required." }
         val file = java.io.File(privateModelPath).canonicalFile
@@ -580,10 +580,21 @@ class ModelManager(
             val cached = synchronized(lifecycleLock) { cachedByTier[tier] }
             val savedSelection = readSavedSelection(tier)
             val builtInDefaultId = defaultModelId(tier)
+            val degraded = tier != role.tier
             val useSavedSelection = savedSelection != null &&
-                (modelId == null || modelId == builtInDefaultId || modelId == "friday-reasoning:latest")
-            val requestedModelId = if (useSavedSelection) savedSelection!!.first else modelId ?: builtInDefaultId
-            val requestedModelPath = modelPath ?: if (useSavedSelection) savedSelection!!.second else null
+                (degraded || modelId == null || modelId == builtInDefaultId || modelId == "friday-reasoning:latest")
+            val requestedModelId = if (useSavedSelection) {
+                savedSelection!!.first
+            } else if (degraded) {
+                builtInDefaultId
+            } else {
+                modelId ?: builtInDefaultId
+            }
+            val requestedModelPath = if (degraded && !useSavedSelection) {
+                null
+            } else {
+                modelPath ?: if (useSavedSelection) savedSelection!!.second else null
+            }
             if (cached != null && cached.modelId != requestedModelId) {
                 val replaced = synchronized(lifecycleLock) {
                     if (cachedByTier[tier] == cached) {
@@ -622,7 +633,23 @@ class ModelManager(
             )) {
                 AdmissionDecision.ALLOW -> {
                     val handle = loadOnce(tier, modelId = requestedModelId, providerType = providerType, modelPath = requestedModelPath)
-                    return WakeResult(handle = handle, requestedTier = role.tier, servedTier = tier)
+                    if (modelBackend.isAvailable(handle)) {
+                        return WakeResult(handle = handle, requestedTier = role.tier, servedTier = tier)
+                    }
+                    if (!allowTierFallback) {
+                        return WakeResult(handle = handle, requestedTier = role.tier, servedTier = tier)
+                    }
+                    val lowerTier = tier.lowerTier
+                        ?: return WakeResult(handle = handle, requestedTier = role.tier, servedTier = tier)
+                    // A typed backend rejection (for example, an unsupported GGUF
+                    // chat-template fingerprint) is not a loaded model. Release its
+                    // unavailable handle before trying the resident tier.
+                    try {
+                        modelBackend.unloadModel(handle)
+                    } catch (_: Exception) {
+                        // Continue with the safe lower tier; no active model was admitted.
+                    }
+                    tier = lowerTier
                 }
                 AdmissionDecision.DENY -> {
                     if (!allowTierFallback) {
@@ -695,6 +722,13 @@ class ModelManager(
     fun isTierAvailable(tier: ModelTier): Boolean {
         val handle = synchronized(lifecycleLock) { cachedByTier[tier] } ?: return false
         return modelBackend.isLoaded(handle) && modelBackend.isAvailable(handle)
+    }
+
+    /** Exact model identity for a tier, returned only while its backend handle is usable. */
+    fun loadedModelId(tier: ModelTier): String? {
+        val handle = synchronized(lifecycleLock) { cachedByTier[tier] } ?: return null
+        if (!modelBackend.isLoaded(handle) || !modelBackend.isAvailable(handle)) return null
+        return modelBackend.resolvedModelId(handle)
     }
 
     /** Check the exact imported handle, including when admission served a lower tier. */
@@ -773,14 +807,46 @@ class ModelManager(
     }
 
     /**
-     * Report one down-episode to the failure surface. Idempotent until a load
-     * succeeds again: retries while the dependency is absent add no entries.
+     * Report one occurrence per distinct unavailable cause. Identical retries
+     * stay quiet; if the backend later reveals a more specific cause, refresh
+     * the same failure aggregate instead of preserving the stale diagnosis.
      */
     private fun reportGap(handle: ModelHandle) {
         val surface = failureSurface ?: return
+        val reason = modelBackend.unavailableReason(handle)?.trim()?.take(512)
+        val failureCause = unavailableModelFailureCause(reason)
+        val isDependencyFailure =
+            failureCause == ai.friday.assistant.failure.FailureCause.DEPENDENCY_FAILURE
+        val isMissingModelArtifact = isDependencyFailure && (
+            reason?.contains("GGUF", ignoreCase = true) == true ||
+                reason?.contains("model file", ignoreCase = true) == true ||
+                reason?.contains("model weights", ignoreCase = true) == true
+            )
+        val dependency = when {
+            !isDependencyFailure -> null
+            isMissingModelArtifact -> "offline-model-artifact"
+            else -> "friday-native-offline-inference"
+        }
+        val state = when {
+            failureCause == ai.friday.assistant.failure.FailureCause.RESOURCE_EXHAUSTION ->
+                "offline_model_resource_admission_blocked"
+            failureCause == ai.friday.assistant.failure.FailureCause.UNSUPPORTED ->
+                "offline_model_artifact_unsupported"
+            isMissingModelArtifact -> "offline_model_artifact_missing"
+            else -> "offline_model_runtime_unavailable"
+        }
+        // Ignore changing byte/MB figures within the same failure class so
+        // repeated turns do not spam the ledger; a changed class/dependency
+        // still refreshes the aggregate with its newer actionable reason.
+        val signature = listOf(
+            failureCause.name,
+            dependency.orEmpty(),
+            state
+        ).joinToString("|")
         synchronized(gapLock) {
-            if (gapReported) return
             gapReported = true
+            if (lastReportedGapSignature == signature) return
+            lastReportedGapSignature = signature
         }
         surface.report(
             ai.friday.assistant.failure.FailureReport(
@@ -790,15 +856,45 @@ class ModelManager(
                 category = ai.friday.assistant.failure.FailureCategory.MODEL,
                 message = MODEL_GAP_MESSAGE,
                 source = "ModelManager",
-                cause = "The Friday-owned offline model runtime is not installed or unavailable.",
-                dependency = "friday-native-offline-inference",
+                cause = reason ?: "The Friday-owned offline model runtime is not installed or unavailable.",
+                dependency = dependency,
                 recoverability = ai.friday.assistant.failure.Recoverability.RETRYABLE,
                 recoveryAction = ai.friday.assistant.failure.RecoveryAction.RETRY,
-                failureCause = ai.friday.assistant.failure.FailureCause.DEPENDENCY_FAILURE,
-                state = "offline_model_runtime_unavailable",
-                userMessage = MODEL_SERVER_UNREACHABLE_REPLY
+                failureCause = failureCause,
+                state = state,
+                userMessage = unavailableModelReply(handle)
             )
         )
+    }
+
+    private fun unavailableModelFailureCause(reason: String?): ai.friday.assistant.failure.FailureCause {
+        val detail = reason.orEmpty()
+        return when {
+            detail.contains("available RAM", ignoreCase = true) ||
+                detail.contains("memory budget", ignoreCase = true) ||
+                detail.contains("Nano budget", ignoreCase = true) ||
+                detail.contains("resource admission", ignoreCase = true) ||
+                detail.contains("resource budget", ignoreCase = true) ->
+                ai.friday.assistant.failure.FailureCause.RESOURCE_EXHAUSTION
+            detail.contains("unsupported", ignoreCase = true) ||
+                detail.contains("incompatible", ignoreCase = true) ||
+                detail.contains("fingerprint", ignoreCase = true) ||
+                detail.contains("does not support", ignoreCase = true) ||
+                detail.contains("does not execute", ignoreCase = true) ||
+                detail.contains("cannot execute", ignoreCase = true) ||
+                detail.contains("requires the dot-product", ignoreCase = true) ->
+                ai.friday.assistant.failure.FailureCause.UNSUPPORTED
+            else -> ai.friday.assistant.failure.FailureCause.DEPENDENCY_FAILURE
+        }
+    }
+
+    private fun unavailableModelReply(handle: ModelHandle): String {
+        val reason = modelBackend.unavailableReason(handle)?.trim()?.take(512)
+        return if (reason.isNullOrBlank()) {
+            MODEL_SERVER_UNREACHABLE_REPLY
+        } else {
+            "I couldn't load my offline model: " + reason
+        }
     }
 
     /** Record that the dependency answered again, once, after a real gap. */
@@ -807,6 +903,7 @@ class ModelManager(
         val wasGap = synchronized(gapLock) {
             if (!gapReported) return
             gapReported = false
+            lastReportedGapSignature = null
             true
         }
         if (!wasGap) return
@@ -925,6 +1022,10 @@ class ModelManager(
     private val _lastReply = MutableStateFlow("")
     val lastReply: StateFlow<String> = _lastReply.asStateFlow()
 
+    /** Updated only after a successful response generated by a real neural ModelHandle. */
+    private val _lastNeuralModelId = MutableStateFlow<String?>(null)
+    val lastNeuralModelId: StateFlow<String?> = _lastNeuralModelId.asStateFlow()
+
     /**
      * REASONING-TIER-MODEL-GROUND-TRUTH-AND-WIRE: turn-scoped booking of the
      * model that must answer the CURRENT turn's send(). When the CognitiveEngine
@@ -1019,13 +1120,21 @@ class ModelManager(
                     "Conversation stream returned an unhandled tool call."
                 )
                 is GenerationEvent.Completed -> {
-                    if (event.finishReason == "cancelled") {
+                    if (event.finishReason == ModelGenerationFinishReason.CANCELLED) {
                         throw CancellationException("Local inference was cancelled.")
+                    }
+                    if (!ModelGenerationFinishReason.isSuccessful(event.finishReason)) {
+                        throw ModelGenerationFailure(
+                            code = "UNSUCCESSFUL_FINISH_REASON",
+                            message = "Local inference ended without successful neural output: ${event.finishReason}"
+                        )
                     }
                     completed = true
                 }
-                is GenerationEvent.Failed -> throw IllegalStateException(
-                    "${event.code}: ${event.message}"
+                is GenerationEvent.Failed -> throw ModelGenerationFailure(
+                    code = event.code,
+                    message = event.message,
+                    retryable = event.retryable
                 )
             }
         }
@@ -1076,6 +1185,10 @@ class ModelManager(
             }
             val content = result.content
             if (content.isNotBlank() && result.finishReason != FinishReason.ERROR) {
+                if (pinnedHandle != null) {
+                    _lastNeuralModelId.value =
+                        modelBackend.resolvedModelId(pinnedHandle.handle) ?: pinnedHandle.handle.modelId
+                }
                 _status.value = "ok ($providerLabel)"
                 notifyGeneration { listener?.onCompleted(generationId, attempt, content) }
                 _lastReply.value = content
@@ -1095,6 +1208,17 @@ class ModelManager(
             _status.value = "cancelled"
             notifyGeneration { listener?.onCancelled(generationId, attempt) }
             throw cancelled
+        } catch (failure: ModelGenerationFailure) {
+            if (failure.retryable && attempt < maxRetries) {
+                delay(RETRY_DELAYS_MS.getOrElse(attempt) { RETRY_DELAYS_MS.last() })
+                attemptSend(message, attempt + 1, pinnedHandle, generationId, listener)
+            } else {
+                _status.value = "$providerLabel inference rejected (${failure.code})"
+                notifyGeneration {
+                    listener?.onFailed(generationId, attempt, failure.message ?: MODEL_SERVER_UNREACHABLE_REPLY)
+                }
+                _lastReply.value = MODEL_SERVER_UNREACHABLE_REPLY
+            }
         } catch (e: Exception) {
             if (attempt < maxRetries) {
                 delay(RETRY_DELAYS_MS.getOrElse(attempt) { RETRY_DELAYS_MS.last() })
@@ -1147,6 +1271,10 @@ class ModelManager(
                 MODEL_SERVER_UNREACHABLE_REPLY
             } else {
                 val content = generateBackendContent(pinned.handle, fullMessage)
+                if (content.isNotBlank()) {
+                    _lastNeuralModelId.value =
+                        modelBackend.resolvedModelId(pinned.handle) ?: pinned.handle.modelId
+                }
                 content.takeIf { it.isNotBlank() } ?: MODEL_SERVER_UNREACHABLE_REPLY
             }
         } catch (cancelled: CancellationException) {
@@ -1175,7 +1303,7 @@ class ModelManager(
             messages = listOf(Pair("user", fullMessage)),
             maxTokens = 200,
             timeoutMs = 10_000L
-        ) ?: "I'm having trouble thinking right now. Could you try again?"
+        ) ?: "Friday's local neural model is unavailable right now; the local fallback is still active."
     }
 
     internal companion object {
@@ -1185,11 +1313,11 @@ class ModelManager(
         /**
          * REASONING-TIER-MODEL-GROUND-TRUTH-AND-WIRE: the ON_DEMAND_REASONING
          * tier always wakes the distinct logical reasoning handle rather than
-         * reusing the resident handle. Strata's actual model identity is owned
-         * by the encrypted cloud connection settings; this handle ID is only
-         * Friday's lifecycle key and never selects a handset model.
+         * reusing the resident handle. The backend resolves this logical handle to the actual on-device artifact;
+         * the handle alone never proves that model weights are resident.
          */
         internal const val TIER_MODEL_ID_REASONING = "friday-reasoning:latest"
+        internal const val TIER_MODEL_ID_RESIDENT = "friday-resident:latest"
 
         // The failure-surface vocabulary for a dependency that is absent. The
         // message is a constant so the aggregate key (subsystem|operation|
@@ -1197,7 +1325,7 @@ class ModelManager(
         internal const val MODEL_SUBSYSTEM = "MODEL"
         internal const val MODEL_LOAD_OPERATION = "load"
         internal const val MODEL_GAP_MESSAGE =
-            "Friday's configured Strata inference host is unavailable or not configured."
+            "Friday's local neural model runtime is unavailable or not configured."
         internal const val MODEL_GAP_KEY = "$MODEL_SUBSYSTEM|$MODEL_LOAD_OPERATION|$MODEL_GAP_MESSAGE"
 
         const val MAX_RETRIES = 2

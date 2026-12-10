@@ -93,6 +93,21 @@ class Aarch64GgufRuntimeCapabilitiesTest {
         )
     }
 
+    @Test
+    fun rejectsTheImportedQwen35ArtifactWhoseTemplateThePackagedWorkerCannotParse() {
+        val reason = Aarch64GgufRuntimeCapabilities.rejectionReason(
+            architecture = "qwen35",
+            tensorTypes = setOf(0L, 12L, 13L, 14L),
+            chatTemplateFormat = "STRING",
+            chatTemplateFnv1a64 = "407bbcdeb62737b7"
+        )
+        assertEquals(
+            "The packaged AArch64 worker does not support this qwen35 chat-template fingerprint (0x407bbcdeb62737b7). " +
+                "Supported fingerprints for this adapter: 0xec78de75eacfb478. The imported file remains stored; no model substitution was attempted.",
+            reason
+        )
+    }
+
     private fun inspection(architecture: String) = GgufInspection(
         version = 3,
         architecture = architecture,

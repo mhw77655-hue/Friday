@@ -37,7 +37,6 @@ fun MoreSheet(
             MoreDestination("Objectives", "missions"),
             MoreDestination("Task Inbox", "task_inbox"),
             MoreDestination("Alerts", "alerts"),
-            MoreDestination("Sessions", "sessions"),
             MoreDestination("Environment", "environment")
         ),
         "FRIDAY" to listOf(
@@ -64,7 +63,7 @@ fun MoreSheet(
             ) {
                 Text("Explore Friday", style = FridayType.Display)
                 Text(
-                    "Your workspace, continuity and connected capabilities.",
+                    "Friday’s continuity, capabilities and system tools.",
                     style = FridayType.Technical.copy(color = FridayColors.TextSecondary),
                     modifier = Modifier.padding(top = 4.dp, bottom = 16.dp)
                 )

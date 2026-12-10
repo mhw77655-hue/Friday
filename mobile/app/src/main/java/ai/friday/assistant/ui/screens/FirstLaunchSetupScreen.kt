@@ -231,7 +231,7 @@ fun FirstLaunchSetupScreen(onComplete: () -> Unit) {
         },
         SetupItem(
             "Microphone",
-            "Enables voice conversations. Friday only requests it when you choose voice.",
+            "Enables voice input and spoken responses. Friday only requests it when you choose SPEAK.",
             if (microphoneGranted) "Enabled" else "Not granted",
             if (microphoneGranted) "Verified" else "Allow microphone"
         ) {

@@ -168,6 +168,8 @@ class FailureSurface(
                     latestSeen = event.timestamp,
                     occurrenceCount = existing.occurrenceCount + 1,
                     currentSeverity = FailureSeverity.max(existing.currentSeverity, report.severity),
+                    category = report.category,
+                    dependency = report.dependency,
                     status = FailureStatus.OPEN, // failed again — re-open if it had recovered
                     lastUserMessage = userMessage ?: existing.lastUserMessage,
                     correlationIds = (listOfNotNull(correlation) + existing.correlationIds)

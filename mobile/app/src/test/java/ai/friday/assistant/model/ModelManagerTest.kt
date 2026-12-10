@@ -158,11 +158,41 @@ class ModelManagerTest {
         val reply = manager.sendWithContextAsync("Hello Friday", emptyList(), handle)
 
         assertEquals("streamed:Hello Friday", reply)
+        assertEquals(handle.modelId, manager.lastNeuralModelId.value)
         assertEquals(1, backend.streamCalls)
         assertEquals(0, backend.unaryCalls)
     }
 
-    private class StreamingTestBackend : StreamingModelBackend {
+    @Test
+    fun `unknown worker stop reason never counts as successful neural generation`() = runBlocking {
+        val backend = StreamingTestBackend(finishReason = "unknown_worker_stop")
+        val scope = CoroutineScope(Dispatchers.Default)
+        val manager = ModelManager(
+            context = null,
+            scope = scope,
+            backend = backend,
+            autoSweep = false
+        )
+        val handle = manager.request(OrganRole.RESIDENT, task = "unknown-finish-reason")
+        manager.noteTurnServe(handle)
+        manager.send("This must not be marked as a successful neural response.")
+
+        withTimeout(5_000L) {
+            manager.status.first { it.contains("UNSUCCESSFUL_FINISH_REASON") }
+        }
+
+        assertTrue("Unknown finish reasons must not record a successful neural model.",
+            manager.lastNeuralModelId.value == null)
+        assertEquals("Failed inference must publish only the bounded failure response.",
+            MODEL_SERVER_UNREACHABLE_REPLY, manager.lastReply.value)
+        assertTrue("The test must exercise the real streaming backend.",
+            backend.streamCalls > 0)
+        scope.cancel()
+    }
+
+    private class StreamingTestBackend(
+        private val finishReason: String = ModelGenerationFinishReason.EOS
+    ) : StreamingModelBackend {
         var streamCalls = 0
         var unaryCalls = 0
         private var handle: ModelHandle? = null
@@ -180,7 +210,7 @@ class ModelManagerTest {
                 streamCalls++
                 emit(GenerationEvent.TextDelta(0, "streamed:"))
                 emit(GenerationEvent.TextDelta(1, prompt))
-                emit(GenerationEvent.Completed(2, "eos"))
+                emit(GenerationEvent.Completed(2, finishReason))
             }
 
         override fun capabilities(): ModelBackendCapabilities = ModelBackendCapabilities(
@@ -216,6 +246,7 @@ class ModelManagerTest {
             kotlinx.coroutines.delay(10)
         }
         assertEquals("streamed:from production bridge", manager.lastReply.value)
+        assertEquals(admitted.modelId, manager.lastNeuralModelId.value)
         assertEquals(1, backend.streamCalls)
         assertEquals(0, backend.unaryCalls)
     }
@@ -240,6 +271,7 @@ class ModelManagerTest {
             kotlinx.coroutines.delay(10)
         }
         assertEquals("streamed:actual production bridge", manager.lastReply.value)
+        assertEquals(admitted.modelId, manager.lastNeuralModelId.value)
         assertEquals(1, backend.streamCalls)
         assertEquals(0, backend.unaryCalls)
     }
@@ -529,4 +561,171 @@ class ModelManagerTest {
         assertFalse(manager.supportsPerRequestGenerationOptions())
         scope.cancel()
     }
+
+
+    @Test
+    fun `unsupported reasoning artifact falls back to the compatible resident model`() = runBlocking {
+        val backend = ReasoningRejectedBackend()
+        val governor = object : ResourceGovernor() {
+            override fun admit(request: OrganWakeRequest): AdmissionDecision = AdmissionDecision.ALLOW
+        }
+        val manager = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = backend,
+            resourceGovernor = governor,
+            autoSweep = false
+        )
+
+        val wake = manager.wake(OrganRole.REASONING, task = "unsupported-reasoning-fallback")
+
+        assertEquals(ModelTier.ON_DEMAND_REASONING, wake.requestedTier)
+        assertEquals(ModelTier.RESIDENT, wake.servedTier)
+        assertEquals(ModelManager.TIER_MODEL_ID_RESIDENT, wake.handle.modelId)
+        assertTrue(manager.isTierAvailable(ModelTier.RESIDENT))
+        assertFalse(manager.isTierLoaded(ModelTier.ON_DEMAND_REASONING))
+        assertEquals(
+            listOf(ModelManager.TIER_MODEL_ID_REASONING, ModelManager.TIER_MODEL_ID_RESIDENT),
+            backend.loadedModelIds
+        )
+        assertEquals(1, backend.loaded.size)
+        assertEquals(ModelManager.TIER_MODEL_ID_RESIDENT, manager.loadedModelId(ModelTier.RESIDENT))
+    }
+
+    @Test
+    fun `unsupported reasoning artifact reuses an already loaded resident handle`() = runBlocking {
+        val backend = ReasoningRejectedBackend()
+        val governor = object : ResourceGovernor() {
+            override fun admit(request: OrganWakeRequest): AdmissionDecision = AdmissionDecision.ALLOW
+        }
+        val manager = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = backend,
+            resourceGovernor = governor,
+            autoSweep = false
+        )
+        val resident = manager.request(
+            role = OrganRole.RESIDENT,
+            task = "preload-resident",
+            modelId = ModelManager.TIER_MODEL_ID_RESIDENT
+        )
+
+        val wake = manager.wake(OrganRole.REASONING, task = "reuse-resident-after-rejection")
+
+        assertEquals(ModelTier.RESIDENT, wake.servedTier)
+        assertEquals(resident.id, wake.handle.id)
+        assertEquals(
+            listOf(ModelManager.TIER_MODEL_ID_RESIDENT, ModelManager.TIER_MODEL_ID_REASONING),
+            backend.loadedModelIds
+        )
+        assertEquals(1, backend.loaded.size)
+    }
+
+    @Test
+    fun `only explicit worker success reasons count as neural output`() {
+        assertTrue(ModelGenerationFinishReason.isSuccessful(ModelGenerationFinishReason.EOS))
+        assertTrue(ModelGenerationFinishReason.isSuccessful(ModelGenerationFinishReason.MAX_TOKENS))
+        assertTrue(ModelGenerationFinishReason.isSuccessful(ModelGenerationFinishReason.CONTEXT_FULL))
+        assertFalse(ModelGenerationFinishReason.isSuccessful(ModelGenerationFinishReason.CANCELLED))
+        assertFalse(ModelGenerationFinishReason.isSuccessful("resource_admission_denied"))
+        assertFalse(ModelGenerationFinishReason.isSuccessful("model_unavailable"))
+        assertFalse(ModelGenerationFinishReason.isSuccessful("worker_stop_6"))
+    }
+
+    @Test
+    fun `unsuccessful worker completion never records a neural model identity`() = runBlocking {
+        val backend = NonSuccessfulFinishBackend("resource_admission_denied")
+        val governor = object : ResourceGovernor() {
+            override fun admit(request: OrganWakeRequest): AdmissionDecision = AdmissionDecision.ALLOW
+        }
+        val manager = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = backend,
+            resourceGovernor = governor,
+            autoSweep = false
+        )
+        val wake = manager.wake(OrganRole.RESIDENT, task = "non-success-finish-reason")
+
+        val response = manager.sendWithContextAsync("produce a local response", emptyList(), wake.handle)
+
+        assertEquals(MODEL_SERVER_UNREACHABLE_REPLY, response)
+        assertEquals(null, manager.lastNeuralModelId.value)
+    }
+
+    @Test
+    fun `typed resource admission failure never records a neural model identity`() = runBlocking {
+        val backend = TypedFailureBackend()
+        val governor = object : ResourceGovernor() {
+            override fun admit(request: OrganWakeRequest): AdmissionDecision = AdmissionDecision.ALLOW
+        }
+        val manager = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = backend,
+            resourceGovernor = governor,
+            autoSweep = false
+        )
+        val wake = manager.wake(OrganRole.RESIDENT, task = "typed-admission-failure")
+
+        val response = manager.sendWithContextAsync("produce a local response", emptyList(), wake.handle)
+
+        assertEquals(MODEL_SERVER_UNREACHABLE_REPLY, response)
+        assertEquals(null, manager.lastNeuralModelId.value)
+    }
+
+    private class TypedFailureBackend(
+        private val delegate: FakeModelBackend = FakeModelBackend()
+    ) : StreamingModelBackend, ModelBackend by delegate {
+        override fun capabilities(): ModelBackendCapabilities =
+            ModelBackendCapabilities(supported = setOf(ModelBackendCapability.STREAMING))
+
+        override fun generateStream(handle: ModelHandle, prompt: String): Flow<GenerationEvent> = flow {
+            emit(
+                GenerationEvent.Failed(
+                    sequence = 0,
+                    code = "RESOURCE_ADMISSION_DENIED",
+                    message = "Nano denied the current working set.",
+                    retryable = false
+                )
+            )
+        }
+    }
+
+    private class NonSuccessfulFinishBackend(
+        private val finishReason: String,
+        private val delegate: FakeModelBackend = FakeModelBackend()
+    ) : StreamingModelBackend, ModelBackend by delegate {
+        override fun capabilities(): ModelBackendCapabilities =
+            ModelBackendCapabilities(supported = setOf(ModelBackendCapability.STREAMING))
+
+        override fun generateStream(handle: ModelHandle, prompt: String): Flow<GenerationEvent> = flow {
+            emit(GenerationEvent.TextDelta(0, "partial text that must not be accepted"))
+            emit(GenerationEvent.Completed(1, finishReason))
+        }
+    }
+
+    private class ReasoningRejectedBackend(
+        private val delegate: FakeModelBackend = FakeModelBackend()
+    ) : ModelBackend by delegate {
+        val loadedModelIds = mutableListOf<String>()
+        val loaded: Set<ModelHandle> get() = delegate.loaded
+
+        override suspend fun loadModel(config: ModelBackendConfig): ModelHandle {
+            loadedModelIds += config.modelId
+            return delegate.loadModel(config)
+        }
+
+        override fun isAvailable(handle: ModelHandle): Boolean =
+            handle.modelId != ModelManager.TIER_MODEL_ID_REASONING && delegate.isAvailable(handle)
+
+        override fun unavailableReason(handle: ModelHandle): String? =
+            if (handle.modelId == ModelManager.TIER_MODEL_ID_REASONING) {
+                "Unsupported GGUF chat-template fingerprint."
+            } else {
+                delegate.unavailableReason(handle)
+            }
+    }
+
 }

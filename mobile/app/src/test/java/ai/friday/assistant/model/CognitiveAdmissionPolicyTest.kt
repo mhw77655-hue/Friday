@@ -173,7 +173,7 @@ val outcome = policy.serveTurn(highDoubt) {
         assertEquals(ModelTier.RESIDENT, outcome.servedTier)
         assertTrue(outcome.degraded)
         assertTrue(mm.isTierAvailable(ModelTier.RESIDENT))
-        assertEquals("resident-model", outcome.servedHandle?.modelId)
+        assertEquals(ModelManager.TIER_MODEL_ID_RESIDENT, outcome.servedHandle?.modelId)
     }
 
     private class TierSelectiveBackend(private val unavailableModelIds: Set<String>) : ModelBackend {
