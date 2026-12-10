@@ -175,4 +175,36 @@ class FridayEngineeringCommandBridgeBuilderReadinessTest {
         assertEquals("SCHEDULED_NOT_RUNNING", queued.getString("execution_state"))
     }
 
+
+    @Test
+    fun followUpExecutionWorkerIsIncludedInBuilderExecutionState() {
+        val running = FridayEngineeringCommandBridge.summarizeBuilderReadiness(
+            chatGptConsentEnabled = false,
+            chatGptConnected = false,
+            githubCredentialConfigured = true,
+            residentModelAvailable = false,
+            initialWorkStates = emptyList(),
+            periodicWorkStates = emptyList(),
+            builderCloudResources = listOf("ovh-free-olala-builder"),
+            followUpWorkStates = listOf("RUNNING")
+        )
+        assertTrue(running.getBoolean("worker_active"))
+        assertTrue(running.getBoolean("follow_up_worker_active"))
+        assertEquals("RUNNING", running.getJSONArray("follow_up_work_states").getString(0))
+
+        val queued = FridayEngineeringCommandBridge.summarizeBuilderReadiness(
+            chatGptConsentEnabled = false,
+            chatGptConnected = false,
+            githubCredentialConfigured = true,
+            residentModelAvailable = false,
+            initialWorkStates = emptyList(),
+            periodicWorkStates = emptyList(),
+            builderCloudResources = listOf("ovh-free-olala-builder"),
+            followUpWorkStates = listOf("ENQUEUED")
+        )
+        assertFalse(queued.getBoolean("worker_active"))
+        assertTrue(queued.getBoolean("worker_scheduled"))
+        assertEquals("SCHEDULED_NOT_RUNNING", queued.getString("execution_state"))
+    }
+
 }
