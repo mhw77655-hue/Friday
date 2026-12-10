@@ -359,6 +359,40 @@ class ModelManagerLifecycleTest {
     }
 
     @Test
+    fun `later resource admission reason replaces an earlier generic dependency report`() = runBlocking {
+        val backend = UnavailableModelBackend()
+        val surface = FailureSurface(nowMs = { now })
+        val manager = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = backend,
+            resourceGovernor = ResourceGovernor(),
+            failureSurface = surface,
+            autoSweep = false
+        )
+
+        manager.request(
+            OrganRole.RESIDENT,
+            task = "first-generic-failure",
+            modelId = "friday-resident:latest"
+        )
+        assertEquals(FailureCause.DEPENDENCY_FAILURE, surface.recentFailures.value.last().failureCause)
+
+        val reason = "The model working set plus Android reserve exceeds available RAM."
+        backend.unavailableReasonText = reason
+        manager.request(
+            OrganRole.RESIDENT,
+            task = "later-memory-failure",
+            modelId = "friday-resident:latest"
+        )
+
+        val latest = surface.recentFailures.value.last()
+        assertEquals(FailureCause.RESOURCE_EXHAUSTION, latest.failureCause)
+        assertEquals(reason, latest.cause)
+        assertTrue("the latest failure must retain its actionable reason", latest.userMessage.orEmpty().contains(reason))
+    }
+
+    @Test
     fun `on-demand tier loads once reuses the same handle and auto-unloads after cooldown`() = runBlocking {
         val backend = FakeModelBackend()
         val m = manager(backend)
