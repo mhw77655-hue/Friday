@@ -29,7 +29,7 @@ internal class PinnedModelDownloader(
         asset: OfflineModelAsset,
         onProgress: suspend (downloadedBytes: Long, expectedBytes: Long) -> Unit = { _, _ -> }
     ): File {
-        require(asset.id == OfflineModelCatalog.resident.id && asset.resident) {
+        require(asset == OfflineModelCatalog.resident) {
             "Only Friday's pinned resident model can be downloaded by this workflow."
         }
         val expectedBytes = requireNotNull(asset.expectedBytes) {
@@ -124,6 +124,7 @@ internal class PinnedModelDownloader(
         internal fun isTrustedModelHost(host: String): Boolean {
             val normalized = host.lowercase()
             return normalized == "huggingface.co" ||
+                normalized == "hf.co" ||
                 normalized.endsWith(".huggingface.co") ||
                 normalized.endsWith(".hf.co")
         }
