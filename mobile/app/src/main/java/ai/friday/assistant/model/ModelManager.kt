@@ -1056,8 +1056,11 @@ class ModelManager(
                     "Conversation stream returned an unhandled tool call."
                 )
                 is GenerationEvent.Completed -> {
-                    if (event.finishReason == "cancelled") {
+                    if (event.finishReason == ModelGenerationFinishReason.CANCELLED) {
                         throw CancellationException("Local inference was cancelled.")
+                    }
+                    check(ModelGenerationFinishReason.isSuccessful(event.finishReason)) {
+                        "Local inference ended with an unsuccessful or unknown finish reason."
                     }
                     completed = true
                 }
