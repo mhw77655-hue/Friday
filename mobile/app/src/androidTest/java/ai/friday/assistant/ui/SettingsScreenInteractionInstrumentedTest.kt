@@ -231,8 +231,11 @@ class SettingsScreenInteractionInstrumentedTest {
         compose.waitForIdle()
 
         compose.onNodeWithText("Friday runtime and capabilities").performScrollTo().performClick()
-        compose.onNodeWithTag("friday_runtime_toggle").performScrollTo()
         compose.waitForIdle()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Keep Friday alive").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Keep Friday alive").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("friday_runtime_toggle")
             .assertIsDisplayed()
             .assertIsOff()
