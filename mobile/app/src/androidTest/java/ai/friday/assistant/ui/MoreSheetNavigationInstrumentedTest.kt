@@ -42,7 +42,6 @@ class MoreSheetNavigationInstrumentedTest {
             "Objectives" to "missions",
             "Task Inbox" to "task_inbox",
             "Alerts" to "alerts",
-            "Sessions" to "sessions",
             "Environment" to "environment",
             "Memory" to "memory",
             "Voice Studio" to "voice_studio",
@@ -56,7 +55,7 @@ class MoreSheetNavigationInstrumentedTest {
             compose.onNodeWithText(label).performScrollTo().assertHasClickAction().performClick()
             compose.runOnIdle { assertEquals("Wrong route for $label", route, selectedRoute) }
         }
-        listOf("Approvals", "Visual Presence", "Video Experience", "Model-Free Device Lab", "AI Table")
+        listOf("Sessions", "Approvals", "Visual Presence", "Video Experience", "Model-Free Device Lab", "AI Table")
             .forEach { hidden ->
                 assertEquals(
                     "Hidden destination should not be exposed: $hidden",
