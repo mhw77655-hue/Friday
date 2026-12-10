@@ -130,6 +130,10 @@ class AndroidResourceSnapshot(private val context: Context) : ResourceSnapshot {
         if (lastCpuSampleAtMs != 0L && now - lastCpuSampleAtMs < CPU_SAMPLE_INTERVAL_MS) {
             return cachedCpuLoadPercent
         }
+        if (lastCpuSampleAtMs != 0L && now - lastCpuSampleAtMs > MAX_CPU_SAMPLE_GAP_MS) {
+            // Do not average across a long unreadable/suspended interval.
+            previousCpuSample = null
+        }
         val current = readProcStat()
         lastCpuSampleAtMs = now
         if (current == null) {
@@ -162,6 +166,7 @@ class AndroidResourceSnapshot(private val context: Context) : ResourceSnapshot {
         private const val BYTES_PER_MB = 1024L * 1024L
         private const val MEMORY_SAMPLE_CACHE_MS = 1_000L
         private const val CPU_SAMPLE_INTERVAL_MS = 1_000L
+        private const val MAX_CPU_SAMPLE_GAP_MS = 30_000L
     }
 
     private fun readProcStat(): ProcStat? = try {
