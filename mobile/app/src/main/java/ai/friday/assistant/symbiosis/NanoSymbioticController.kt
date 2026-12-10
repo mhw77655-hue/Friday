@@ -573,13 +573,19 @@ class NanoSymbioticController(
                 primaryAbi = p.getProperty("primaryAbi", "")
             )
             if (savedFingerprint != fingerprint) return@runCatching null
+            // Older host-study files did not track CPU sample provenance and
+            // may contain the former fabricated 100% fallback. Discard those
+            // CPU aggregates rather than carrying a false maximum forward.
+            val hasProvenancedCpuHistory = p.getProperty("cpuSampleCount") != null
             HostStudyRecord(
                 fingerprint = savedFingerprint,
                 sampleCount = p.getProperty("sampleCount")?.toLongOrNull() ?: 0L,
                 cpuSampleCount = p.getProperty("cpuSampleCount")?.toLongOrNull() ?: 0L,
                 minimumAvailableMemoryMb = p.getProperty("minimumAvailableMemoryMb")?.toLongOrNull() ?: Long.MAX_VALUE,
-                maximumCpuLoadPercent = p.getProperty("maximumCpuLoadPercent")?.toDoubleOrNull() ?: 0.0,
-                averageCpuLoadEmaPercent = p.getProperty("averageCpuLoadEmaPercent")?.toDoubleOrNull() ?: 0.0,
+                maximumCpuLoadPercent = if (hasProvenancedCpuHistory)
+                    p.getProperty("maximumCpuLoadPercent")?.toDoubleOrNull() ?: 0.0 else 0.0,
+                averageCpuLoadEmaPercent = if (hasProvenancedCpuHistory)
+                    p.getProperty("averageCpuLoadEmaPercent")?.toDoubleOrNull() ?: 0.0 else 0.0,
                 thermalPressureSamples = p.getProperty("thermalPressureSamples")?.toLongOrNull() ?: 0L,
                 lowMemorySamples = p.getProperty("lowMemorySamples")?.toLongOrNull() ?: 0L,
                 memoryPressureEma = p.getProperty("memoryPressureEma")?.toDoubleOrNull() ?: 0.0,
