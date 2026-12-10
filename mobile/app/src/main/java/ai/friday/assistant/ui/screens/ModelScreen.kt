@@ -29,6 +29,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
 import ai.friday.assistant.model.storage.OfflineModelCatalog
+import ai.friday.assistant.model.storage.PinnedModelDownloader
 import ai.friday.assistant.model.storage.OfflineModelLibrary as OfflineModelVault
 import ai.friday.assistant.model.storage.UniversalGgufImporter
 import ai.friday.assistant.model.storage.ResidentModelBootstrapWorker
@@ -63,6 +64,8 @@ import ai.friday.assistant.model.config.ProviderConfig
 import ai.friday.assistant.ui.theme.FridayColors
 import ai.friday.assistant.ui.theme.FridayType
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 
 private data class ModelTierAvailability(
@@ -524,6 +527,10 @@ private fun OfflineModelLibrary(
     var bootstrapNotice by remember { mutableStateOf<String?>(null) }
     var vaultReconciling by remember { mutableStateOf(true) }
     var importJob by remember { mutableStateOf<Job?>(null) }
+    var downloadJob by remember { mutableStateOf<Job?>(null) }
+    var downloadBytes by remember { mutableStateOf(0L) }
+    var downloadTotal by remember { mutableStateOf(0L) }
+    var downloadStage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(library) {
         try {
@@ -606,7 +613,7 @@ private fun OfflineModelLibrary(
         ) {
             Text("LOCAL MODEL LIBRARY", style = FridayType.Label)
             Text(
-                "Import any structurally valid local GGUF. Friday inspects its architecture and tensor metadata, computes its own integrity digest, and registers it in the private model vault. Runtime compatibility is evaluated separately; no model family is preferred by the importer.",
+                "Download Friday's pinned resident model from its immutable source revision, or import another local GGUF. Every model is checked for exact size, integrity and runtime compatibility before activation.",
                 style = FridayType.Technical.copy(fontSize = 11.sp, color = FridayColors.TextSecondary)
             )
             Button(
@@ -852,23 +859,94 @@ private fun OfflineModelLibrary(
                                 CircularProgressIndicator(modifier = Modifier.size(20.dp))
                             }
                             else -> {
-                                Button(
-                                    enabled = importJob == null,
-                                    onClick = {
-                                        pendingAsset = asset
-                                        // This workflow imports a private copy immediately; Android recommends
-                                        // ACTION_GET_CONTENT for that use case. OPEN_DOCUMENT is
-                                        // intended for retaining long-lived access to the source URI.
-                                        val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
-                                            addCategory(Intent.CATEGORY_OPENABLE)
-                                            type = "*/*"
-                                            putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(
+                                        enabled = importJob == null && downloadJob == null,
+                                        onClick = {
+                                            pendingAsset = asset
+                                            // Import a private copy immediately; no persistent URI grant is needed.
+                                            val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                                                addCategory(Intent.CATEGORY_OPENABLE)
+                                                type = "*/*"
+                                                putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+                                            }
+                                            importLauncher.launch(intent)
                                         }
-                                        importLauncher.launch(intent)
+                                    ) { Text("Import from device") }
+                                    if (asset.resident) {
+                                        Button(
+                                            enabled = importJob == null && downloadJob == null,
+                                            onClick = {
+                                                importError = null
+                                                downloadBytes = 0L
+                                                downloadTotal = asset.expectedBytes ?: 0L
+                                                downloadStage = "Downloading pinned resident model"
+                                                downloadJob = scope.launch {
+                                                    try {
+                                                        PinnedModelDownloader().downloadAndImport(
+                                                            context = context,
+                                                            library = library,
+                                                            asset = asset
+                                                        ) { copied, total ->
+                                                            withContext(Dispatchers.Main.immediate) {
+                                                                downloadBytes = copied
+                                                                downloadTotal = total
+                                                            }
+                                                        }
+                                                        downloadStage = "Loading verified resident model"
+                                                        val loadResult = runCatching {
+                                                            modelManager.request(
+                                                                role = OrganRole.RESIDENT,
+                                                                task = "pinned-resident-download:${asset.id}",
+                                                                modelId = "friday-resident:latest"
+                                                            )
+                                                            modelManager.isTierAvailable(ModelTier.RESIDENT)
+                                                        }
+                                                        modelLoadMessages = modelLoadMessages + (
+                                                            asset.id to loadResult.fold(
+                                                                { available ->
+                                                                    if (available) "Downloaded, SHA-256 verified and loaded in Friday's offline runtime."
+                                                                    else "Downloaded and verified. The local worker did not confirm model availability; check model diagnostics."
+                                                                },
+                                                                { "Downloaded and verified, but model loading failed: ${it.message ?: it.javaClass.simpleName}" }
+                                                            )
+                                                        )
+                                                        runCatching { ResidentModelBootstrapWorker.enqueue(context) }
+                                                        onRuntimeChanged()
+                                                    } catch (cancelled: CancellationException) {
+                                                        throw cancelled
+                                                    } catch (failure: Exception) {
+                                                        importError = failure.message ?: "Pinned resident model download failed."
+                                                    } finally {
+                                                        downloadJob = null
+                                                        downloadStage = null
+                                                    }
+                                                }
+                                            }
+                                        ) { Text("Download & load · ${((asset.expectedBytes ?: 0L) + 999_999L) / 1_000_000L} MB") }
                                     }
-                                ) { Text("Import from device") }
+                                }
                             }
                         }
+                    }
+                    if (downloadJob != null) {
+                        if (downloadStage == "Downloading pinned resident model" && downloadTotal > 0L) {
+                            val fraction = (downloadBytes.toFloat() / downloadTotal.toFloat()).coerceIn(0f, 1f)
+                            LinearProgressIndicator(
+                                progress = { fraction },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Text(
+                                "${downloadBytes / (1024L * 1024L)} / ${downloadTotal / (1024L * 1024L)} MB downloaded",
+                                style = FridayType.Technical.copy(fontSize = 10.sp, color = FridayColors.TextSecondary)
+                            )
+                        } else {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp))
+                                Text(downloadStage ?: "Working", style = FridayType.Technical)
+                            }
+                        }
+                        TextButton(onClick = { downloadJob?.cancel() }) { Text("Cancel download") }
                     }
                     if (active) {
                         if (importState.fraction != null) {
