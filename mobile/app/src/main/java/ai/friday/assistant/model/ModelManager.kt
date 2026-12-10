@@ -815,6 +815,17 @@ class ModelManager(
             if (gapReported) return
             gapReported = true
         }
+        val reason = modelBackend.unavailableReason(handle)?.trim()?.take(512)
+        val failureCause = unavailableModelFailureCause(reason)
+        val isDependencyFailure =
+            failureCause == ai.friday.assistant.failure.FailureCause.DEPENDENCY_FAILURE
+        val state = when (failureCause) {
+            ai.friday.assistant.failure.FailureCause.RESOURCE_EXHAUSTION ->
+                "offline_model_resource_admission_blocked"
+            ai.friday.assistant.failure.FailureCause.UNSUPPORTED ->
+                "offline_model_artifact_unsupported"
+            else -> "offline_model_runtime_unavailable"
+        }
         surface.report(
             ai.friday.assistant.failure.FailureReport(
                 subsystem = MODEL_SUBSYSTEM,
@@ -823,15 +834,42 @@ class ModelManager(
                 category = ai.friday.assistant.failure.FailureCategory.MODEL,
                 message = MODEL_GAP_MESSAGE,
                 source = "ModelManager",
-                cause = "The Friday-owned offline model runtime is not installed or unavailable.",
-                dependency = "friday-native-offline-inference",
+                cause = reason ?: "The Friday-owned offline model runtime is not installed or unavailable.",
+                dependency = if (isDependencyFailure) "friday-native-offline-inference" else null,
                 recoverability = ai.friday.assistant.failure.Recoverability.RETRYABLE,
                 recoveryAction = ai.friday.assistant.failure.RecoveryAction.RETRY,
-                failureCause = ai.friday.assistant.failure.FailureCause.DEPENDENCY_FAILURE,
-                state = "offline_model_runtime_unavailable",
-                userMessage = MODEL_SERVER_UNREACHABLE_REPLY
+                failureCause = failureCause,
+                state = state,
+                userMessage = unavailableModelReply(handle)
             )
         )
+    }
+
+    private fun unavailableModelFailureCause(reason: String?): ai.friday.assistant.failure.FailureCause {
+        val detail = reason.orEmpty()
+        return when {
+            detail.contains("available RAM", ignoreCase = true) ||
+                detail.contains("memory budget", ignoreCase = true) ||
+                detail.contains("Nano budget", ignoreCase = true) ||
+                detail.contains("resource admission", ignoreCase = true) ||
+                detail.contains("resource budget", ignoreCase = true) ->
+                ai.friday.assistant.failure.FailureCause.RESOURCE_EXHAUSTION
+            detail.contains("unsupported", ignoreCase = true) ||
+                detail.contains("incompatible", ignoreCase = true) ||
+                detail.contains("no compatible", ignoreCase = true) ||
+                detail.contains("fingerprint", ignoreCase = true) ->
+                ai.friday.assistant.failure.FailureCause.UNSUPPORTED
+            else -> ai.friday.assistant.failure.FailureCause.DEPENDENCY_FAILURE
+        }
+    }
+
+    private fun unavailableModelReply(handle: ModelHandle): String {
+        val reason = modelBackend.unavailableReason(handle)?.trim()?.take(512)
+        return if (reason.isNullOrBlank()) {
+            MODEL_SERVER_UNREACHABLE_REPLY
+        } else {
+            "I couldn't load my offline model: " + reason
+        }
     }
 
     /** Record that the dependency answered again, once, after a real gap. */
@@ -1149,11 +1187,14 @@ class ModelManager(
                 delay(RETRY_DELAYS_MS.getOrElse(attempt) { RETRY_DELAYS_MS.last() })
                 attemptSend(message, attempt + 1, pinnedHandle, generationId, listener)
             } else {
+                val failureReply = failure.message?.takeIf { it.isNotBlank() }
+                    ?: pinnedHandle?.let { unavailableModelReply(it.handle) }
+                    ?: MODEL_SERVER_UNREACHABLE_REPLY
                 _status.value = "$providerLabel inference rejected (${failure.code})"
                 notifyGeneration {
-                    listener?.onFailed(generationId, attempt, failure.message ?: MODEL_SERVER_UNREACHABLE_REPLY)
+                    listener?.onFailed(generationId, attempt, failureReply)
                 }
-                _lastReply.value = MODEL_SERVER_UNREACHABLE_REPLY
+                _lastReply.value = failureReply
             }
         } catch (e: Exception) {
             if (attempt < maxRetries) {
@@ -1204,19 +1245,21 @@ class ModelManager(
 
         return try {
             if (!modelBackend.isAvailable(pinned.handle)) {
-                MODEL_SERVER_UNREACHABLE_REPLY
+                unavailableModelReply(pinned.handle)
             } else {
                 val content = generateBackendContent(pinned.handle, fullMessage)
                 if (content.isNotBlank()) {
                     _lastNeuralModelId.value =
                         modelBackend.resolvedModelId(pinned.handle) ?: pinned.handle.modelId
                 }
-                content.takeIf { it.isNotBlank() } ?: MODEL_SERVER_UNREACHABLE_REPLY
+                content.takeIf { it.isNotBlank() } ?: unavailableModelReply(pinned.handle)
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
+        } catch (failure: ModelGenerationFailure) {
+            "I couldn't complete local inference: " + (failure.message ?: unavailableModelReply(pinned.handle))
         } catch (_: Exception) {
-            MODEL_SERVER_UNREACHABLE_REPLY
+            unavailableModelReply(pinned.handle)
         } finally {
             unpin(pinned.tier)
         }
