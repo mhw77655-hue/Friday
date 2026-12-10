@@ -817,12 +817,22 @@ class ModelManager(
         val failureCause = unavailableModelFailureCause(reason)
         val isDependencyFailure =
             failureCause == ai.friday.assistant.failure.FailureCause.DEPENDENCY_FAILURE
-        val dependency = if (isDependencyFailure) "friday-native-offline-inference" else null
-        val state = when (failureCause) {
-            ai.friday.assistant.failure.FailureCause.RESOURCE_EXHAUSTION ->
+        val isMissingModelArtifact = isDependencyFailure && (
+            reason?.contains("GGUF", ignoreCase = true) == true ||
+                reason?.contains("model file", ignoreCase = true) == true ||
+                reason?.contains("model weights", ignoreCase = true) == true
+            )
+        val dependency = when {
+            !isDependencyFailure -> null
+            isMissingModelArtifact -> "offline-model-artifact"
+            else -> "friday-native-offline-inference"
+        }
+        val state = when {
+            failureCause == ai.friday.assistant.failure.FailureCause.RESOURCE_EXHAUSTION ->
                 "offline_model_resource_admission_blocked"
-            ai.friday.assistant.failure.FailureCause.UNSUPPORTED ->
+            failureCause == ai.friday.assistant.failure.FailureCause.UNSUPPORTED ->
                 "offline_model_artifact_unsupported"
+            isMissingModelArtifact -> "offline_model_artifact_missing"
             else -> "offline_model_runtime_unavailable"
         }
         val signature = listOf(
