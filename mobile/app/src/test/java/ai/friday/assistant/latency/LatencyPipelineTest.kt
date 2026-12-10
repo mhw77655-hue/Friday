@@ -1,6 +1,5 @@
 package ai.friday.assistant.latency
 
-import ai.friday.assistant.ui.viewmodel.Turn
 import ai.friday.assistant.process.UnifiedProcessAlgorithm
 import ai.friday.assistant.model.ResourceSnapshot
 import org.junit.Assert.assertEquals
