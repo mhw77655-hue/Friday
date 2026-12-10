@@ -4431,7 +4431,7 @@ The following is the controlling order for remaining work. Independent lanes may
 - Reconcile the current canonical plan hash with Friday's on-device objective ledger; invalidate stale task decompositions and regenerate from the current plan without marking objectives complete.
 - Verify mainline, open PRs, current release candidate, signing identity, installed package/version and exact source revision.
 - Capture a fresh phone snapshot and reconcile CPU, Android RAM, kernel RAM, Friday PSS, model residency, inference provider, thermal/battery state and diagnostic provenance. Unknown telemetry must remain unknown.
-- Keep the installed 1.0.1279 state distinct from the latest mainline source. A successful build is not proof of phone behavior.
+- Keep the installed 1.0.1286 state distinct from the latest mainline source. A successful build is not proof of phone behavior.
 
 **P1 — Make the installed Friday genuinely usable and continuously present**
 - Finish the 2026-12-10 voice-first Presence correction: no user-facing chat sessions, message transcript, chat composer or chatbot-style surface.
@@ -4543,3 +4543,13 @@ The following is the controlling order for remaining work. Independent lanes may
 - Next acceptance order: finish the plan-synchronized mainline build and signed-release artifact; install the resulting candidate on the phone; verify automatic Qwen RESIDENT activation and persistence; verify OVH provider registration and a real anonymous request; run one bounded public-only Builder task and verify its durable checkpoint, candidate PR and CI. Keep public release publication disabled until phone acceptance.
 - Only after Builder completes a real task, begin Microbrain X's first narrow typed-decision domain and trace/evaluation path against the deterministic baseline. Do not claim a trained Microbrain without a lawful training source, measured evaluation set, held-out results and runtime integration.
 
+
+
+### 48.25.16 — 2026-12-10 resident-model reclaim false-pressure diagnosis and repair
+
+- Installed phone acceptance confirmed Friday 1.0.1286 (source `f486a554b1815e70e3cac1460b3deed68a171b83`). The pinned Qwen3 0.6B artifact is present, SHA-verified and compatible.
+- The supported load operation first failed under genuine resource scarcity: the model's working set required 1,163 MiB including its reserve while Android reported 913 MiB available. No governor bypass was attempted.
+- After host memory recovered, the same supported operation returned `loaded=true`, `requested_tier=RESIDENT`, `served_tier=RESIDENT`. A later fresh phone status showed `resident_loaded=false` and the native inference service had zero active models/generations.
+- Root cause traced through the production composition: `TurnPathAssembly` supplies `NanoSymbioticController.resourceSnapshot()` to `ModelManager`. Nano exposes `availableMemoryMb` as raw Android RAM minus adaptive/host/learned reserves. `ModelManager.runCooldownSweep()` incorrectly treated that reserve-adjusted admission headroom falling below 384 MiB as actual host pressure. With the resident model loaded, effective headroom was 191 MiB while raw Android available RAM was about 1.6 GiB, Android LOW_MEMORY was false, severe PSI was absent and recent OOM kills were zero. The 10-second sweep with a 20-second pressure grace then reclaimed the resident model.
+- Minimal repair on branch `fix/resident-reclaim-raw-memory-pressure-2026-12-10`: add `ResourceSnapshot.rawAvailableMemoryMb` (source-compatible default), expose Nano's unadjusted host RAM separately, and make resident reclaim use raw RAM against the Android threshold / 384 MiB floor plus independent Android LOW_MEMORY, severe kernel PSI and recent-OOM signals. Reserve-adjusted `availableMemoryMb` remains the model-admission input; the admission governor is unchanged.
+- Exact current PR head `a777022471759cba4270c35b87326907956dd668` passed debug APK compilation, pinned ARMv8.0 AArch64 inference-worker compilation, Android Lint and launcher-icon packaging in build run `48621599803`. Production-signed release build and physical-phone verification remain pending. No automated test suite or emulator was run, per owner direction.

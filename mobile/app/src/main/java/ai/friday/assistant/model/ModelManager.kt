@@ -759,8 +759,13 @@ class ModelManager(
     internal suspend fun runCooldownSweep() {
         val now = clock()
         val memory = runCatching { resourceGovernor.currentSnapshot() }.getOrNull()
+        // availableMemoryMb is reserve-adjusted admission headroom in the
+        // production Nano composition. A loaded resident model can consume
+        // that headroom without putting Android under actual memory pressure.
+        // Reclaim against raw host RAM and independent OS/kernel pressure signals.
+        val rawReclaimFloorMb = memory?.memoryThresholdMb?.coerceAtLeast(384L) ?: 384L
         val underPressure = memory?.isLowMemory == true ||
-            (memory != null && memory.availableMemoryMb < 384L) ||
+            (memory != null && memory.rawAvailableMemoryMb < rawReclaimFloorMb) ||
             memory?.shizukuMemoryPressureLevel == 2 ||
             (memory?.recentOomKills ?: 0L) > 0L
         val reclaimGraceMs = if (underPressure) PRESSURE_RECLAIM_GRACE_MS else cooldownMs

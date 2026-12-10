@@ -9,7 +9,10 @@ package ai.friday.assistant.model
  * ResourceGovernor.admit is fully deterministic.
  */
 interface ResourceSnapshot {
+    /** Memory headroom presented to model admission; production hosts may subtract Friday-specific reserves. */
     val availableMemoryMb: Long
+    /** Raw host-available RAM before Friday's admission reserves; used for pressure/reclaim decisions. */
+    val rawAvailableMemoryMb: Long get() = availableMemoryMb
     val cpuLoadPercent: Double
     /** Whether cpuLoadPercent came from a valid two-sample /proc/stat delta. */
     val cpuLoadStatus: String get() = "unknown"
