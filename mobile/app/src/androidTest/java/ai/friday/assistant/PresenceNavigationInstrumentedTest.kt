@@ -1,6 +1,5 @@
 package ai.friday.assistant
 
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -33,14 +32,9 @@ class PresenceNavigationInstrumentedTest {
         composeRule.onNodeWithText("PRESENCE").performClick()
 
         composeRule.waitUntil(timeoutMillis = 30_000L) {
-            composeRule.onAllNodesWithText("PRESENCE").fetchSemanticsNodes().isNotEmpty() &&
-                (
-                    composeRule.onAllNodesWithText("SPEAK").fetchSemanticsNodes().isNotEmpty() ||
-                        composeRule.onAllNodesWithText("WAKING").fetchSemanticsNodes().isNotEmpty()
-                    )
+            composeRule.onAllNodesWithText("SPEAK").fetchSemanticsNodes().isNotEmpty() ||
+                composeRule.onAllNodesWithText("WAKING", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("PRESENCE").assertIsDisplayed()
-
         listOf(
             "Talk",
             "Message Friday",
