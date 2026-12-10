@@ -254,6 +254,8 @@ class OfflineModelLibraryInstrumentedTest {
         } finally {
             library.remove(asset)
         }
+        // JUnit 4 requires @Test methods to have a void return type.
+        Unit
     }
 
     @Test
