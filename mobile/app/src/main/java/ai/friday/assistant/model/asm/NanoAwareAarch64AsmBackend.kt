@@ -7,6 +7,8 @@ import ai.friday.assistant.model.ModelBackendCapabilities
 import ai.friday.assistant.model.GenerationEvent
 import ai.friday.assistant.model.StreamingModelBackend
 import ai.friday.assistant.model.ModelGenerationOptions
+import ai.friday.assistant.model.ModelGenerationFailure
+import ai.friday.assistant.model.ModelGenerationFinishReason
 import ai.friday.assistant.model.ModelBackendConfig
 import ai.friday.assistant.model.ModelHandle
 import ai.friday.assistant.model.storage.OfflineModelLibrary
@@ -232,13 +234,16 @@ class NanoAwareAarch64AsmBackend(
         prompt: String,
         options: ModelGenerationOptions
     ): String {
-        unavailable[handle]?.let {
-            return "I am still here, but my offline model is unavailable: $it"
+        unavailable[handle]?.let { reason ->
+            throw ModelGenerationFailure("MODEL_UNAVAILABLE", reason)
         }
         var model = active[handle]
             ?: throw IllegalStateException("The requested offline AArch64 model handle is not loaded.")
         val controller = nano
-            ?: return "I paused local inference because Nano's phone resource governor is unavailable."
+            ?: throw ModelGenerationFailure(
+                "RESOURCE_GOVERNOR_UNAVAILABLE",
+                "Nano's phone resource governor is unavailable."
+            )
 
         val gate = model.workingSet?.let { controller.admitModel(it, model.requestedContext) }
             ?: controller.admitModel(model.file.length(), model.requestedContext)
@@ -246,7 +251,10 @@ class NanoAwareAarch64AsmBackend(
             worker.unloadModel(model.innerHandle)
             active.remove(handle)
             unavailable[handle] = modelAdmissionPauseDetail(gate.reason)
-            return modelAdmissionPauseMessage(gate.reason)
+            throw ModelGenerationFailure(
+                "RESOURCE_ADMISSION_DENIED",
+                modelAdmissionPauseMessage(gate.reason)
+            )
         }
 
         // The worker's thread pool and KV allocation are fixed at process load.
@@ -263,7 +271,11 @@ class NanoAwareAarch64AsmBackend(
             } catch (error: Exception) {
                 active.remove(handle)
                 unavailable[handle] = error.message ?: "Could not reload under the updated Nano budget."
-                return "I paused local inference after Nano changed the safe runtime budget."
+                throw ModelGenerationFailure(
+                    "RESOURCE_BUDGET_RELOAD_FAILED",
+                    error.message ?: "Could not reload under the updated Nano budget.",
+                    cause = error
+                )
             }
             model = model.copy(
                 innerHandle = reloaded,
@@ -297,16 +309,20 @@ class NanoAwareAarch64AsmBackend(
         options: ModelGenerationOptions
     ): Flow<GenerationEvent> = flow {
         unavailable[handle]?.let { reason ->
-            emit(GenerationEvent.TextDelta(0, "I am still here, but my offline model is unavailable: $reason"))
-            emit(GenerationEvent.Completed(1, "model_unavailable"))
+            emit(GenerationEvent.Failed(0, "MODEL_UNAVAILABLE", reason))
             return@flow
         }
         var model = active[handle]
             ?: throw IllegalStateException("The requested offline AArch64 model handle is not loaded.")
         val controller = nano
         if (controller == null) {
-            emit(GenerationEvent.TextDelta(0, "I paused local inference because Nano's phone resource governor is unavailable."))
-            emit(GenerationEvent.Completed(1, "resource_governor_unavailable"))
+            emit(
+                GenerationEvent.Failed(
+                    0,
+                    "RESOURCE_GOVERNOR_UNAVAILABLE",
+                    "Nano's phone resource governor is unavailable."
+                )
+            )
             return@flow
         }
 
@@ -317,8 +333,13 @@ class NanoAwareAarch64AsmBackend(
             worker.unloadModel(model.innerHandle)
             active.remove(handle)
             unavailable[handle] = modelAdmissionPauseDetail(gate.reason)
-            emit(GenerationEvent.TextDelta(0, modelAdmissionPauseMessage(gate.reason)))
-            emit(GenerationEvent.Completed(1, "resource_admission_denied"))
+            emit(
+                GenerationEvent.Failed(
+                    0,
+                    "RESOURCE_ADMISSION_DENIED",
+                    modelAdmissionPauseMessage(gate.reason)
+                )
+            )
             return@flow
         }
 
@@ -333,8 +354,13 @@ class NanoAwareAarch64AsmBackend(
             } catch (error: Exception) {
                 active.remove(handle)
                 unavailable[handle] = error.message ?: "Could not reload under the updated Nano budget."
-                emit(GenerationEvent.TextDelta(0, "I paused local inference after Nano changed the safe runtime budget."))
-                emit(GenerationEvent.Completed(1, "resource_budget_reload_failed"))
+                emit(
+                    GenerationEvent.Failed(
+                        0,
+                        "RESOURCE_BUDGET_RELOAD_FAILED",
+                        error.message ?: "Could not reload under the updated Nano budget."
+                    )
+                )
                 return@flow
             }
             model = model.copy(
@@ -354,7 +380,8 @@ class NanoAwareAarch64AsmBackend(
                 sequence = maxOf(sequence, event.sequence + 1)
                 when (event) {
                     is GenerationEvent.TextDelta -> if (event.text.isNotEmpty()) producedText = true
-                    is GenerationEvent.Completed -> successful = producedText && event.finishReason != "cancelled"
+                    is GenerationEvent.Completed -> successful =
+                        producedText && ModelGenerationFinishReason.isSuccessful(event.finishReason)
                     is GenerationEvent.Failed -> successful = false
                     else -> Unit
                 }
