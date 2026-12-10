@@ -1187,14 +1187,11 @@ class ModelManager(
                 delay(RETRY_DELAYS_MS.getOrElse(attempt) { RETRY_DELAYS_MS.last() })
                 attemptSend(message, attempt + 1, pinnedHandle, generationId, listener)
             } else {
-                val failureReply = failure.message?.takeIf { it.isNotBlank() }
-                    ?: pinnedHandle?.let { unavailableModelReply(it.handle) }
-                    ?: MODEL_SERVER_UNREACHABLE_REPLY
                 _status.value = "$providerLabel inference rejected (${failure.code})"
                 notifyGeneration {
-                    listener?.onFailed(generationId, attempt, failureReply)
+                    listener?.onFailed(generationId, attempt, failure.message ?: MODEL_SERVER_UNREACHABLE_REPLY)
                 }
-                _lastReply.value = failureReply
+                _lastReply.value = MODEL_SERVER_UNREACHABLE_REPLY
             }
         } catch (e: Exception) {
             if (attempt < maxRetries) {
@@ -1245,21 +1242,19 @@ class ModelManager(
 
         return try {
             if (!modelBackend.isAvailable(pinned.handle)) {
-                unavailableModelReply(pinned.handle)
+                MODEL_SERVER_UNREACHABLE_REPLY
             } else {
                 val content = generateBackendContent(pinned.handle, fullMessage)
                 if (content.isNotBlank()) {
                     _lastNeuralModelId.value =
                         modelBackend.resolvedModelId(pinned.handle) ?: pinned.handle.modelId
                 }
-                content.takeIf { it.isNotBlank() } ?: unavailableModelReply(pinned.handle)
+                content.takeIf { it.isNotBlank() } ?: MODEL_SERVER_UNREACHABLE_REPLY
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (failure: ModelGenerationFailure) {
-            "I couldn't complete local inference: " + (failure.message ?: unavailableModelReply(pinned.handle))
         } catch (_: Exception) {
-            unavailableModelReply(pinned.handle)
+            MODEL_SERVER_UNREACHABLE_REPLY
         } finally {
             unpin(pinned.tier)
         }
