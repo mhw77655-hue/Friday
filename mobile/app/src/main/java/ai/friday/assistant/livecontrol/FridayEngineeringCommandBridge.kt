@@ -25,6 +25,7 @@ import ai.friday.assistant.model.storage.GgufRuntimeMemoryProfile
 import ai.friday.assistant.symbiosis.ModelAdmission
 import ai.friday.assistant.symbiosis.ModelWorkingSetEstimate
 import androidx.work.WorkManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Mutex
@@ -1177,7 +1178,12 @@ internal object FridayEngineeringCommandBridge {
                 .put("output_characters", result.content.length.coerceAtMost(4096))
                 .put("error_code", if (completed) JSONObject.NULL else "resident_model_generation_failed")
                 .put("preflight", preflight)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
+            val safeFailureReason = error.message
+                ?.replace(Regex("""(?i)/(?:data|storage)/[^\\s]+"""), "<private-path>")
+                ?.take(240) ?: "unknown"
             JSONObject()
                 .put("completed", false)
                 .put("skipped", false)
@@ -1185,7 +1191,7 @@ internal object FridayEngineeringCommandBridge {
                 .put("model_id", asset.id)
                 .put("latency_ms", (System.currentTimeMillis() - startedAt).coerceAtLeast(0L))
                 .put("error_code", "resident_model_generation_failed")
-                .put("failure_reason", error.message?.take(240) ?: "unknown")
+                .put("failure_reason", safeFailureReason)
                 .put("preflight", preflight)
         }
     }
