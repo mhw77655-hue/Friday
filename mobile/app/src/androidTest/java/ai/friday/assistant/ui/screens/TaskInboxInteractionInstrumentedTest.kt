@@ -91,7 +91,7 @@ class TaskInboxInteractionInstrumentedTest {
         }
 
         compose.onNodeWithTag("task-inbox-status-scope").assertIsDisplayed()
-        compose.onAllNodesWithText("CHATGPT PROPOSAL · NOT EXECUTABLE").get(0).assertIsDisplayed()
+        compose.onAllNodesWithText("EXTERNAL PROPOSAL · NOT EXECUTABLE").get(0).assertIsDisplayed()
         compose.onNodeWithTag("task-inbox-list")
             .performScrollToNode(hasTestTag("external-proposal-approve-$taskId"))
         compose.onNodeWithTag("external-proposal-approve-$taskId")
