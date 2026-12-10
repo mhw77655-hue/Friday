@@ -866,8 +866,11 @@ class ModelManager(
                 ai.friday.assistant.failure.FailureCause.RESOURCE_EXHAUSTION
             detail.contains("unsupported", ignoreCase = true) ||
                 detail.contains("incompatible", ignoreCase = true) ||
-                detail.contains("no compatible", ignoreCase = true) ||
-                detail.contains("fingerprint", ignoreCase = true) ->
+                detail.contains("fingerprint", ignoreCase = true) ||
+                detail.contains("does not support", ignoreCase = true) ||
+                detail.contains("does not execute", ignoreCase = true) ||
+                detail.contains("cannot execute", ignoreCase = true) ||
+                detail.contains("requires the dot-product", ignoreCase = true) ->
                 ai.friday.assistant.failure.FailureCause.UNSUPPORTED
             else -> ai.friday.assistant.failure.FailureCause.DEPENDENCY_FAILURE
         }
