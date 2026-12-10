@@ -1114,6 +1114,27 @@ internal object FridayEngineeringCommandBridge {
                 .put("tier", ModelTier.RESIDENT.name)
                 .put("error_code", "resident_model_profile_invalid")
         }
+        // Report actual backend availability before resource preflight. A
+        // cached failed handle is not a loaded neural model, and a low current
+        // admission budget must not hide that distinction in diagnostics.
+        if (!manager.isTierAvailable(ModelTier.RESIDENT)) {
+            return JSONObject()
+                .put("completed", false)
+                .put("skipped", true)
+                .put("tier", ModelTier.RESIDENT.name)
+                .put("model_id", asset.id)
+                .put("resident_handle_cached", manager.isTierLoaded(ModelTier.RESIDENT))
+                .put("error_code", "resident_model_not_available")
+        }
+        if (manager.loadedModelId(ModelTier.RESIDENT) != asset.id) {
+            return JSONObject()
+                .put("completed", false)
+                .put("skipped", true)
+                .put("tier", ModelTier.RESIDENT.name)
+                .put("model_id", asset.id)
+                .put("resident_handle_cached", manager.isTierLoaded(ModelTier.RESIDENT))
+                .put("error_code", "resident_model_identity_mismatch")
+        }
         val workingSet = ModelWorkingSetEstimate(
             modelFileBytes = file.length(),
             directWeightBytes = profile.directWeightBytes,
@@ -1137,24 +1158,6 @@ internal object FridayEngineeringCommandBridge {
                 .put("tier", ModelTier.RESIDENT.name)
                 .put("model_id", asset.id)
                 .put("error_code", "resident_model_resource_admission_blocked")
-                .put("preflight", preflight)
-        }
-        if (!manager.isTierAvailable(ModelTier.RESIDENT)) {
-            return JSONObject()
-                .put("completed", false)
-                .put("skipped", true)
-                .put("tier", ModelTier.RESIDENT.name)
-                .put("model_id", asset.id)
-                .put("error_code", "resident_model_not_available")
-                .put("preflight", preflight)
-        }
-        if (manager.loadedModelId(ModelTier.RESIDENT) != asset.id) {
-            return JSONObject()
-                .put("completed", false)
-                .put("skipped", true)
-                .put("tier", ModelTier.RESIDENT.name)
-                .put("model_id", asset.id)
-                .put("error_code", "resident_model_identity_mismatch")
                 .put("preflight", preflight)
         }
         val startedAt = System.currentTimeMillis()
