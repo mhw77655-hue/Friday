@@ -135,7 +135,11 @@ fun PresenceScreen() {
                     }
                 ) {
                     Text(
-                        if (status == "LISTENING") "STOP LISTENING" else "SPEAK",
+                        when (status) {
+                            "LISTENING" -> "STOP LISTENING"
+                            "THINKING", "SPEAKING" -> "INTERRUPT"
+                            else -> "SPEAK"
+                        },
                         style = FridayType.Label.copy(color = FridayColors.CoreIdle)
                     )
                 }
