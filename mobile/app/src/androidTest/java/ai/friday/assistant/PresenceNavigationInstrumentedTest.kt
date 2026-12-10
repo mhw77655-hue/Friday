@@ -32,8 +32,9 @@ class PresenceNavigationInstrumentedTest {
         composeRule.onNodeWithText("PRESENCE").performClick()
 
         composeRule.waitUntil(timeoutMillis = 30_000L) {
-            composeRule.onAllNodesWithText("SPEAK").fetchSemanticsNodes().isNotEmpty() ||
-                composeRule.onAllNodesWithText("WAKING", substring = true).fetchSemanticsNodes().isNotEmpty()
+            listOf("SPEAK", "STOP LISTENING", "INTERRUPT").any { label ->
+                composeRule.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty()
+            } || composeRule.onAllNodesWithText("WAKING", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
         listOf(
             "Talk",
