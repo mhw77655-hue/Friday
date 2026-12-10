@@ -116,9 +116,11 @@ interface ModelBackendRuntimeDiagnostics {
  * Ordered events emitted by a streaming backend.
  *
  * sequence starts at zero for each generation and increases by one for every
- * event. Exactly one terminal event (Completed or Failed) ends a successful
- * stream; a thrown Flow exception remains available for transport/runtime
- * failures that prevent a terminal event from being delivered.
+ * event. Exactly one terminal event (Completed or Failed) ends a stream.
+ * Completed is successful only when [ModelGenerationFinishReason.isSuccessful]
+ * accepts its finishReason; cancellation and unknown worker stop codes are not
+ * successful neural output. A thrown Flow exception remains available for
+ * transport/runtime failures that prevent a terminal event from being delivered.
  */
 sealed interface GenerationEvent {
     val sequence: Long
@@ -152,4 +154,20 @@ sealed interface GenerationEvent {
         val message: String,
         val retryable: Boolean = false
     ) : GenerationEvent
+}
+
+
+/**
+ * Canonical successful terminal reasons emitted by Friday's pinned AArch64 worker.
+ * Unknown stop codes and resource/runtime failures must never be counted as
+ * successful inference or used to update the last-neural-model identity.
+ */
+object ModelGenerationFinishReason {
+    const val EOS = "eos"
+    const val MAX_TOKENS = "max_tokens"
+    const val CONTEXT_FULL = "context_full"
+    const val CANCELLED = "cancelled"
+
+    fun isSuccessful(reason: String): Boolean =
+        reason == EOS || reason == MAX_TOKENS || reason == CONTEXT_FULL
 }
