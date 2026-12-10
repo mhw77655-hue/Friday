@@ -1,13 +1,10 @@
 name: Friday signed release
 
 on:
-  # A successful push-to-main build automatically creates a signed candidate.
-  # Publication is owner-dispatched by default. One exact, owner-requested
-  # Live Control recovery commit is allowed to auto-publish only after all
-  # Android validation, production signing, and source-freshness checks pass.
-  workflow_run:
-    workflows: ["build"]
-    types: [completed]
+  # Main pushes create a signed candidate directly. Publication is owner-
+  # dispatched by default. The one exact, owner-approved Live Control recovery
+  # source exception remains guarded by its immutable commit and product diff.
+  push:
     branches: [main]
   workflow_dispatch:
     inputs:
@@ -36,10 +33,8 @@ jobs:
         github.actor == github.repository_owner &&
         github.ref == 'refs/heads/main'
       ) || (
-        github.event_name == 'workflow_run' &&
-        github.event.workflow_run.event == 'push' &&
-        github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.head_branch == 'main'
+        github.event_name == 'push' &&
+        github.ref == 'refs/heads/main'
       )
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -48,7 +43,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       REPOSITORY: ${{ github.repository }}
-      TARGET_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+      TARGET_SHA: ${{ github.sha }}
       FORCE_RELEASE: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.force_release || 'false' }}
       PUBLISH_RELEASE: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.publish_release || 'false' }}
     steps:
@@ -90,7 +85,7 @@ jobs:
         if: steps.signing.outputs.configured == 'true'
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -379,7 +374,7 @@ jobs:
 
 
       - name: One-time zero-touch publication for bounded Live Control command diagnostics recovery
-        if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true' && steps.final_freshness.outputs.current == 'true' && env.PUBLISH_RELEASE != 'true' && github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main'
+        if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true' && steps.final_freshness.outputs.current == 'true' && env.PUBLISH_RELEASE != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.FRIDAY_RELEASE_PUBLISH_TOKEN || github.token }}
           EXPECTED_CERT_SHA256: ${{ secrets.FRIDAY_RELEASE_CERT_SHA256 }}
