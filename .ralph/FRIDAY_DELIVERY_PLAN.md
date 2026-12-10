@@ -4317,11 +4317,11 @@ No phone update is authorized.
 
 ### Product surface correction
 
-- Remove the user-facing Sessions and Session Detail destinations, their More-menu entry, and the chat-style Conversation screen.
+- Remove the user-facing Sessions and Session Detail destinations, their More-menu entry, the chat-style Conversation screen, and its now-unused ConversationViewModel. Move the internal turn record into the latency layer rather than keeping it inside a chatbot UI package.
 - The primary interaction surface is **Presence**: voice-first, with no message transcript, chat bubbles, send composer, user-managed session list, or chatbot-style canned greeting.
 - Rename the Talk navigation entry and Home action to Presence.
-- Keep durable identity, memory and continuity internally. The owner is removing the chat/session product metaphor, not asking Friday to forget its accumulated context or restart its relationship on every launch.
-- Offline fallback wording must describe the actual local-model state plainly and must not present Friday as a generic AI assistant or imply neural generation is active.
+- Keep durable identity, memory and continuity internally. The owner is removing the chat/session product metaphor, not asking Friday to forget its accumulated context or restart its relationship on every launch. Retain the repaired SessionManager only as internal continuity storage; do not expose a session picker or history screen.
+- Offline fallback wording must describe the actual local-model state plainly and must not present Friday as a generic AI assistant or imply neural generation is active. Local neural prompts now carry a concise natural-presence voice directive: no scripted greetings, canned offers, or fabricated memories/actions.
 - Acceptance requires exercising microphone permission, start/stop listening, barge-in/interruption, speech output, app background/foreground, and voice-runtime failure. A visually correct Presence screen alone is insufficient.
 
 ### Model root cause and corrective behavior
@@ -4336,7 +4336,7 @@ No phone update is authorized.
 
 ### Evidence and release gate
 
-- PR #431 contains the current implementation candidate: voice-first Presence, removal of user-facing Sessions/Conversation UI, owner-confirmed unmetered-Wi-Fi pinned resident-model provisioning with atomic vault installation, unsupported-preset exclusion, model-tier fallback, and truthful loaded-model/last-successful-neural-model identity telemetry.
+- PR #431 contains the combined implementation candidate: voice-first Presence, removal of user-facing Sessions/Conversation UI and ConversationViewModel, repaired internal continuity persistence, provider-success truth labels, external-proposal Task Inbox wording, video-share limitation messaging, owner-confirmed unmetered-Wi-Fi pinned resident-model provisioning with atomic vault installation, unsupported-preset exclusion, model-tier fallback, natural local-model voice guidance, and truthful loaded-model/last-successful-neural-model identity telemetry.
 - The PR is not accepted until exact-head JVM tests, Android build/lint, disposable-device instrumentation, and source audit pass.
 - Passing CI is not proof of actual neural generation. The owner must install the signed candidate, provision the pinned resident model by owner-confirmed unmetered-Wi-Fi download or local file import, and verify on-device model availability plus a real generated response with the heuristic provider inactive and the actual neural model identity recorded.
 - If thermal or memory admission defers activation, preserve the verified model file and report the exact runtime reason; retry only when the governor permits it. Do not claim the model is fixed or release-ready until a physical-device generation is observed.
