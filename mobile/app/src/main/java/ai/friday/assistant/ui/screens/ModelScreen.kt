@@ -788,7 +788,7 @@ private fun OfflineModelLibrary(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Button(
-                                enabled = loadingModelId == null && !alreadyAvailable,
+                                enabled = loadingModelId == null && !alreadyAvailable && downloadJob == null,
                                 onClick = {
                                     loadingModelId = asset.id
                                     modelLoadMessages = modelLoadMessages + (asset.id to "Requesting Nano-admitted local model load…")
