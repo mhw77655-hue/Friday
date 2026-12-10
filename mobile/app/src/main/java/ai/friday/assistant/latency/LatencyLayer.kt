@@ -9,7 +9,6 @@ import ai.friday.assistant.turn.TurnContext
 import ai.friday.assistant.model.ModelGenerationListener
 import ai.friday.assistant.voice.VoiceOutputPath
 import ai.friday.assistant.turn.FridayReplyDelivery
-import ai.friday.assistant.ui.viewmodel.Turn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
