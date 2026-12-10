@@ -1,6 +1,6 @@
 # FRIDAY — The Unified Vision and Delivery Plan
 
-**Plan revision:** 2026-12-09  
+**Plan revision:** 2026-12-11  
 **Status:** sole active delivery plan  
 **Product:** Friday — one continuing digital individual  
 **Android identity:** `ai.friday.assistant`  
@@ -4553,3 +4553,51 @@ The following is the controlling order for remaining work. Independent lanes may
 - Root cause traced through the production composition: `TurnPathAssembly` supplies `NanoSymbioticController.resourceSnapshot()` to `ModelManager`. Nano exposes `availableMemoryMb` as raw Android RAM minus adaptive/host/learned reserves. `ModelManager.runCooldownSweep()` incorrectly treated that reserve-adjusted admission headroom falling below 384 MiB as actual host pressure. With the resident model loaded, effective headroom was 191 MiB while raw Android available RAM was about 1.6 GiB, Android LOW_MEMORY was false, severe PSI was absent and recent OOM kills were zero. The 10-second sweep with a 20-second pressure grace then reclaimed the resident model.
 - Minimal repair on branch `fix/resident-reclaim-raw-memory-pressure-2026-12-10`: add `ResourceSnapshot.rawAvailableMemoryMb` (source-compatible default), expose Nano's unadjusted host RAM separately, and make resident reclaim use raw RAM against the Android threshold / 384 MiB floor plus independent Android LOW_MEMORY, severe kernel PSI and recent-OOM signals. Reserve-adjusted `availableMemoryMb` remains the model-admission input; the admission governor is unchanged.
 - Exact current PR head `a777022471759cba4270c35b87326907956dd668` passed debug APK compilation, pinned ARMv8.0 AArch64 inference-worker compilation, Android Lint and launcher-icon packaging in build run `48621599803`. Production-signed release build and physical-phone verification remain pending. No automated test suite or emulator was run, per owner direction.
+
+### 48.25.17 — 2026-12-11 live-source and phone-acceptance checkpoint
+
+This checkpoint supersedes the stale delivery state in 48.25.16. Repository state, installed phone state and CI evidence were re-read before recording.
+
+#### Mainline and release evidence
+
+- PR #450 merged as `d0708331e1953ea4ec8d68b704900de90a79956f`. Cloud-decomposition WorkManager attempts and bounded retries now have a stable observable tag.
+- PR #454 merged as `e4ad3a8344d4dd61077da6895413ab6c5a097b67`. Builder status now also observes the separate one-time follow-up worker chain used for candidate execution and verification.
+- Current `main` is `e4ad3a8344d4dd61077da6895413ab6c5a097b67`. Its mainline Android build is running; no phone acceptance is inferred from that build.
+- PR #453 remains open at `cd164df1f125ea8c8640b17e45a61c3eb28e4e02`. Exact-head workflow run `48672331563` passed Android debug APK compilation, ARM64 worker compilation, Android Lint and packaging of the phone-acceptance debug candidate. The debug artifact is `friday-phone-acceptance-debug-candidate.zip`, artifact ID `16466844353`, size 67,488,408 bytes. This is not a production-signed install candidate.
+- Automated JVM suites, instrumented/emulator jobs, whole-repository audit and other test jobs were skipped in accordance with the owner's physical-phone-only acceptance direction. Regression tests were added to source but were not executed.
+- Production signing run `48671430087` produced and verified signed candidate 1.0.1289 for earlier commit `721dbf22971c5e0bfb6b5355c3f0bf8477c1c161`. It passed signature and APK SHA-256 verification, but predates PR #454 and PR #453. It remains unpublished and is not the target install candidate.
+
+#### Installed phone evidence
+
+- Friday 1.0.1287, version code 2287, source revision `05b3e50ec6687725bd34a32d57847abe250379f7`, remains installed and connected.
+- The latest inspection snapshot is fresh and validates successfully.
+- Qwen3 0.6B is installed and SHA-verified. Builder's live readiness path reports the resident model tier available, but a real offline response and post-reclaim persistence have not yet been demonstrated.
+- The legacy `active_provider=HEURISTIC` field belongs to the older provider registry; it is not authoritative evidence about the CognitiveEngine's isolated local-model path. PR #453 makes model status distinguish a live backend model from a cached ModelHandle and reports exact loaded identity.
+- Current resource readings fluctuate around 834–881 MB Android-available RAM and 642 MB kernel-available RAM; whole-device CPU readings are around 65%, thermal pressure is currently normal, Android low-memory is false and recent OOM kills are zero. Effective new-model admission headroom is currently zero.
+- At the 512-token minimum inference context, the new incremental-turn gate requires approximately 735 MB for KV/scratch plus the protected reserve. The current 642 MB kernel-available reading is below that. Generation must therefore remain deferred until sufficient headroom returns; the new policy preserves an otherwise healthy resident model on this scratch-only denial and still reclaims on genuine Android low-memory, severe kernel pressure, OOM or thermal blockers.
+- Friday's own `/proc/stat` CPU sampler still reports an unreadable/malformed sample in one diagnostics path, while Shizuku telemetry provides a valid whole-device CPU reading. Mainline commit `721dbf22971c5e0bfb6b5355c3f0bf8477c1c161` adds the Shizuku fallback; this is not yet installed on the phone.
+- `system.graph` currently reports `runtime_availability_verified=false`; it is an architecture registry, not proof that every declared component is running.
+
+#### Builder and objective ledger
+
+- The OVH free resource `ovh-free-olala-builder` is registered and GitHub repository credentials are configured. The repository is public, so the cloud decomposition worker's public-repository gate can be satisfied.
+- The live Builder status still reports scheduled work rather than an active executor. The initial worker is succeeded, the periodic worker is enqueued, and no completed cloud task has been proven.
+- The objective ledger contains seven objectives and 51 tasks. Its state reports all objectives decomposed/awaiting executor, with stale plan-derived tasks still requiring reconciliation. No OVH task completion, generated patch, merged task PR or successful task-specific CI is claimed.
+- PR #450 and PR #454 observability changes are in source but are not yet installed on the phone; the current 1.0.1287 bridge cannot report the complete cloud-decomposition and follow-up worker chains.
+
+#### Voice-first and model provisioning audit
+
+- Current main routes the product through the voice-first Presence surface. No user-facing session list, chat transcript, message composer or ConversationScreen route was found. Internal SessionManager persistence remains available for continuity.
+- Current main already contains the explicit owner-confirmed, Wi-Fi-only pinned resident-model download path, SHA-256/size/GGUF/worker-compatibility verification and atomic installation. Normal inference remains offline; there are no automatic or first-use model downloads.
+- Historical PR #423 was closed as superseded because the pinned downloader/bootstrap worker are already present and its remaining core-file changes are older than current main. Historical PR #430 was closed as superseded because its internal SessionManager protections are already present and its ConversationScreen conflicts with the voice-first product direction.
+- CI issue #451 was closed after identifying the early PR #450 compile error (two stale `UNIQUE_PREFIX` references); the references were corrected, the exact-head PR #450 build passed and the repair merged.
+
+#### Next execution order
+
+1. Complete PR #453's merge-readiness check and integrate the resident inference admission/status repair.
+2. Synchronize this canonical plan and its APK-bundled copy, then produce one current, production-signed, unpublished candidate containing PR #450, PR #454 and PR #453.
+3. Install that candidate over 1.0.1287 and perform physical-phone acceptance: fresh snapshot, truthful resident backend identity, safe offline neural generation, and persistence across a normal reclaim interval. Do not force generation below the incremental memory gate.
+4. Kick Builder once on the updated phone. Verify cloud-decomposition and follow-up WorkManager states, then complete one public-repository, no-additional-payment OVH task and verify its recorded output, patch/PR and task-specific CI.
+5. Reconcile the objective ledger against this plan revision and continue the remaining end-of-year objectives in dependency order.
+
+No public release is authorized by this checkpoint. A successful build or signed artifact is not a substitute for phone acceptance or a completed Builder task.
