@@ -80,6 +80,34 @@ fun PresenceScreen() {
         ).show()
     }
 
+    PresenceSurface(
+        status = status,
+        voiceLevel = voiceLevel,
+        voiceActive = active || microphoneRecording,
+        morphologySeed = ai.friday.assistant.FridayEngine.fridayIndividual
+            ?.identity?.morphologySeed ?: 0L,
+        onSpeakClick = {
+            if (ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.RECORD_AUDIO
+                ) == PackageManager.PERMISSION_GRANTED
+            ) {
+                body.toggleListening()
+            } else {
+                microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            }
+        }
+    )
+}
+
+@Composable
+internal fun PresenceSurface(
+    status: String,
+    voiceLevel: Float,
+    voiceActive: Boolean,
+    morphologySeed: Long,
+    onSpeakClick: () -> Unit
+) {
     Column(
         modifier = Modifier.fillMaxSize()
             .background(FridayColors.SurfaceBase)
@@ -96,10 +124,9 @@ fun PresenceScreen() {
         Spacer(Modifier.height(28.dp))
         ai.friday.assistant.ui.components.FridayAvatar(
             size = 248.dp,
-            voiceActive = active || microphoneRecording,
+            voiceActive = voiceActive,
             voiceLevel = voiceLevel,
-            morphologySeed = ai.friday.assistant.FridayEngine.fridayIndividual
-                ?.identity?.morphologySeed ?: 0L
+            morphologySeed = morphologySeed
         )
         Spacer(Modifier.height(24.dp))
         Text(status, style = FridayType.Display, textAlign = TextAlign.Center)
@@ -121,19 +148,7 @@ fun PresenceScreen() {
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                TextButton(
-                    onClick = {
-                        if (ContextCompat.checkSelfPermission(
-                                context,
-                                Manifest.permission.RECORD_AUDIO
-                            ) == PackageManager.PERMISSION_GRANTED
-                        ) {
-                            body.toggleListening()
-                        } else {
-                            microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                        }
-                    }
-                ) {
+                TextButton(onClick = onSpeakClick) {
                     Text(
                         when (status) {
                             "LISTENING" -> "STOP LISTENING"
