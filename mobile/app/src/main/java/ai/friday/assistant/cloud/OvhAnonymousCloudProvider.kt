@@ -167,6 +167,7 @@ class OvhAnonymousCloudProvider(
     companion object {
         private const val MAX_PROMPT_CHARS = 64_000
         private const val MAX_OUTPUT_TOKENS = 4_096
+        // OVH anonymous free tier: 2 requests/minute per IP/model.
         private const val RATE_LIMIT_COOLDOWN_MS = 60_000L
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
         private val SECRET_PATTERN = Regex(
