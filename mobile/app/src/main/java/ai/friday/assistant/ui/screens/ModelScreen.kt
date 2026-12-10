@@ -511,8 +511,9 @@ fun getModelManager(): ModelManager? {
 
 
 /**
- * Friday imports pinned human-model weights from a user-selected local file.
- * It never downloads model weights or routes this workflow through the network.
+ * Friday can download the immutable, SHA-256-pinned resident artifact after an
+ * explicit owner action, or import another GGUF from local device storage.
+ * No model download starts automatically or bypasses private-vault validation.
  */
 @Composable
 private fun OfflineModelLibrary(
