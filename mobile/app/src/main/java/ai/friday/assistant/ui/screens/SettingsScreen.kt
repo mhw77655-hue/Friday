@@ -805,7 +805,7 @@ fun SettingsScreen(
             )
         }
         Text(
-            text = "Friday does not gain access to your ChatGPT conversations or memories. External reasoning receives only the bounded task prompt and context selected for that task. Background Builder sharing is separately consented and sends only bounded public task context and selected public repository excerpts. Friday’s everyday voice, cognition and continuity do not depend on this connection. Usage limits apply; no paid fallback is attempted.",
+            text = "Friday does not access your ChatGPT account history or saved memories. External reasoning receives only the bounded task prompt and context selected for that task. Background Builder sharing is separately consented and sends only bounded public task context and selected public repository excerpts. Friday’s everyday voice, cognition and continuity do not depend on this connection. Usage limits apply; no paid fallback is attempted.",
             style = FridayType.Label,
             modifier = Modifier.padding(vertical = 8.dp)
         )
@@ -815,7 +815,7 @@ fun SettingsScreen(
                 onClick = {
                     chatGptBackgroundConsent = false
                     chatGptBusy = true
-                    chatGptStatus = "Revoking background external-resource consent and the ChatGPT renewable session…"
+                    chatGptStatus = "Revoking background external-resource consent and ChatGPT authorization…"
                     scope.launch {
                         val consentResult = withContext(Dispatchers.IO) {
                             runCatching { chatGptConsentStore.setEnabled(false) }
