@@ -72,7 +72,7 @@ internal class PinnedModelDownloader(
                     require(finalUrl.isHttps && isTrustedModelHost(finalUrl.host)) {
                         "The model download redirected outside the trusted HTTPS model hosts."
                     }
-                    val body = response.body
+                    val body = requireNotNull(response.body) { "The pinned model response did not include a body." }
                     val contentLength = body.contentLength()
                     require(contentLength < 0L || contentLength == expectedBytes) {
                         "The pinned model response length does not match the catalog."
