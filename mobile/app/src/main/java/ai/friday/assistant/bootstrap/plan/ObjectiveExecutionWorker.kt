@@ -84,11 +84,30 @@ class ObjectiveExecutionWorker(
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (planningFailure: Exception) {
+                    val parentTaskId = parent.optString("task_id")
                     store.recordDecompositionFailure(
-                        parentTaskId = parent.optString("task_id"),
+                        parentTaskId = parentTaskId,
                         reason = planningFailure.message ?: planningFailure.javaClass.simpleName
                     )
-                    android.util.Log.w(TAG, "Local task decomposition was deferred; parent remains queued.", planningFailure)
+                    val freeRouter = FridayEngine.builderCloudModelRouter
+                    if (freeRouter != null && freeRouter.resourceIds().isNotEmpty()) {
+                        // A loaded but underpowered or transiently failing local
+                        // model must not strand the task while a no-additional-
+                        // payment resource exists. The cloud worker independently
+                        // verifies repository visibility and sends only a PUBLIC
+                        // canonical-plan projection; it has no paid fallback.
+                        ObjectiveCloudDecompositionWorker.enqueue(applicationContext, parentTaskId)
+                        android.util.Log.i(
+                            TAG,
+                            "Local decomposition did not complete; queued the bounded public-only no-additional-payment cloud fallback."
+                        )
+                    } else {
+                        android.util.Log.w(
+                            TAG,
+                            "Local task decomposition was deferred; no eligible free cloud fallback is registered.",
+                            planningFailure
+                        )
+                    }
                 }
                 return@withContext Result.success()
             }
