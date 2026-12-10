@@ -569,9 +569,13 @@ class CognitiveEngine(
         // TURN-TRACE stage timing: the "prompt-build" stage is the single
         // generation-payload concatenation of the contributions assembled above.
         val promptBuildStartNs = System.nanoTime()
-        // Keep Friday's voice/identity contract on every generation seam,
-        // including injected modelCall and asynchronous sendBlock paths.
-        val voiceGuidance = "\n\n" + FRIDAY_LOCAL_VOICE_GUIDANCE
+        // The Friday voice directive belongs to the real local-model path.
+        // Keep an intentionally unwired engine's pre-Phase-A prompt unchanged.
+        val voiceGuidance = if (modelManager != null) {
+            "\n\n" + FRIDAY_LOCAL_VOICE_GUIDANCE
+        } else {
+            ""
+        }
         val fullContextMessage = userText + galaxyContext + (identitySuffix ?: "") +
             buildThreadContext(cognitiveResult.turnIndex, userText) + voiceGuidance
         val promptBuildMs = (System.nanoTime() - promptBuildStartNs) / 1_000_000L
