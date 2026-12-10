@@ -53,7 +53,6 @@ concurrency:
 jobs:
   isolated-candidate-verification:
     name: Build/lint-only Android candidate verification
-    if: inputs.test_profile == 'android-debug' || (github.event_name == 'push' && !inputs.test_profile)
     runs-on: ubuntu-latest
     timeout-minutes: 150
     permissions:
@@ -244,7 +243,7 @@ jobs:
           if [[ "$TEST_PROFILE" == "android-instrumented" && "$KVM_OUTCOME" != "success" ]]; then RESULT=failure; fi
           echo "outcome=$RESULT" >> "$GITHUB_OUTPUT"
 
-      - name: Record owner policy: automated test suites are disabled
+      - name: "Record owner policy: automated test suites are disabled"
         id: confirm_tests
         if: always()
         shell: bash
