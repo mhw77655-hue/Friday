@@ -42,6 +42,15 @@ internal class PinnedModelDownloader(
             "The pinned resident model SHA-256 metadata is invalid."
         }
 
+        val requiredStorageBytes = Math.addExact(
+            Math.multiplyExact(expectedBytes, 2L),
+            64L * 1024L * 1024L
+        )
+        val availableStorageBytes = android.os.StatFs(context.cacheDir.absolutePath).availableBytes
+        require(availableStorageBytes >= requiredStorageBytes) {
+            "Friday needs at least ${requiredStorageBytes / (1024L * 1024L)} MiB free to download and privately install this model."
+        }
+
         val temporary = File(context.cacheDir, "${asset.id}.gguf.download.part")
         check(!temporary.exists() || temporary.delete()) {
             "A previous partial model download could not be removed."
