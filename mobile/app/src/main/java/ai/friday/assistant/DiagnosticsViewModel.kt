@@ -136,7 +136,26 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
                     socManufacturer = root.optString("socManufacturer"),
                     socModel = root.optString("socModel")
                 )
-                _phoneMemoryStatus.value = report.summary()
+                // Refresh one bounded kernel sample so overall CPU is shown as
+                // measured or explicitly unavailable, never as a fake 100%.
+                runCatching { ai.friday.assistant.model.ShizukuMemoryTelemetry.refreshNow() }
+                val kernel = ai.friday.assistant.model.ShizukuMemoryTelemetry.current()
+                val cpuSummary = if (kernel?.cpuLoadStatus == "available" && kernel.cpuLoadPercent != null) {
+                    "CPU load: ${"%.1f".format(java.util.Locale.ROOT, kernel.cpuLoadPercent)}% " +
+                        "(kernel /proc/stat, sample age ${kernel.ageMs}ms)."
+                } else {
+                    "CPU load unavailable (${kernel?.cpuLoadStatus ?: "no fresh kernel sample"}); " +
+                        "Friday will not treat missing data as 100%."
+                }
+                val activityManager = getApplication<Application>()
+                    .getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+                val androidMemory = ActivityManager.MemoryInfo().also(activityManager::getMemoryInfo)
+                val androidAvailableMb = androidMemory.availMem / (1024L * 1024L)
+                val androidTotalMb = androidMemory.totalMem / (1024L * 1024L)
+                val fridayPssMb = android.os.Debug.getPss().toLong().coerceAtLeast(0L) / 1024L
+                val sourceSummary = "Android available RAM: $androidAvailableMb MB / $androidTotalMb MB; " +
+                    "Friday process PSS: $fridayPssMb MB."
+                _phoneMemoryStatus.value = "${report.summary()} $sourceSummary $cpuSummary"
             } catch (failure: Exception) {
                 _phoneMemoryStatus.value =
                     "Phone memory diagnosis unavailable: ${failure.message ?: failure.javaClass.simpleName}"

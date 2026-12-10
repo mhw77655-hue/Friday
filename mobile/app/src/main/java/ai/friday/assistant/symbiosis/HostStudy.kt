@@ -28,6 +28,7 @@ data class HostFingerprint(
 data class HostStudyRecord(
     val fingerprint: HostFingerprint,
     val sampleCount: Long = 0L,
+    val cpuSampleCount: Long = 0L,
     val minimumAvailableMemoryMb: Long = Long.MAX_VALUE,
     val maximumCpuLoadPercent: Double = 0.0,
     val averageCpuLoadEmaPercent: Double = 0.0,
@@ -69,19 +70,29 @@ class HostStudy(fingerprint: HostFingerprint, restored: HostStudyRecord? = null)
     ): HostStudyRecord {
         val previous = current
         val nextSamples = previous.sampleCount + 1L
+        val cpuMeasured = host.cpuLoadStatus == "available"
         val cpu = host.cpuLoadPercent.coerceIn(0.0, 100.0)
+        // A low MemAvailable estimate is not itself proof of memory pressure:
+        // reclaimable cache and device-specific reserves vary. Learn pressure
+        // from Android LMK state, fresh kernel PSI, and observed OOM events.
+        val memoryPressureObserved = host.lowMemory ||
+            host.systemMemoryPressureLevel?.let { it in 1..2 } == true ||
+            host.recentOomKills > 0L
         current = previous.copy(
             sampleCount = nextSamples,
+            cpuSampleCount = previous.cpuSampleCount + if (cpuMeasured) 1L else 0L,
             minimumAvailableMemoryMb = minOf(previous.minimumAvailableMemoryMb, host.availableMemoryMb),
-            maximumCpuLoadPercent = maxOf(previous.maximumCpuLoadPercent, cpu),
-            averageCpuLoadEmaPercent = if (previous.sampleCount == 0L) cpu
+            maximumCpuLoadPercent = if (cpuMeasured) maxOf(previous.maximumCpuLoadPercent, cpu)
+                else previous.maximumCpuLoadPercent,
+            averageCpuLoadEmaPercent = if (!cpuMeasured) previous.averageCpuLoadEmaPercent
+                else if (previous.cpuSampleCount == 0L) cpu
                 else previous.averageCpuLoadEmaPercent * 0.8 + cpu * 0.2,
             thermalPressureSamples = previous.thermalPressureSamples +
                 if (host.thermalLevel >= 1) 1L else 0L,
             lowMemorySamples = previous.lowMemorySamples +
-                if (host.availableMemoryMb < 1400L) 1L else 0L,
+                if (memoryPressureObserved) 1L else 0L,
             memoryPressureEma = previous.memoryPressureEma * 0.9 +
-                (if (host.availableMemoryMb < 1400L) 1.0 else 0.0) * 0.1,
+                (if (memoryPressureObserved) 1.0 else 0.0) * 0.1,
             thermalPressureEma = previous.thermalPressureEma * 0.9 +
                 (if (host.thermalLevel >= 1) 1.0 else 0.0) * 0.1,
             minimumBatteryPercent = if (host.batteryPercent in 0..100)

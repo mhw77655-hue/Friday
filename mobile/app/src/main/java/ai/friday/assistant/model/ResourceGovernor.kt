@@ -107,7 +107,8 @@ open class ResourceGovernor(
         val underPressure =
             snapshot.isLowMemory ||
                 snapshot.availableMemoryMb < budget.minAvailableMemoryMb ||
-                snapshot.cpuLoadPercent > budget.maxCpuLoadPercent ||
+                (snapshot.cpuLoadStatus == "available" &&
+                    snapshot.cpuLoadPercent > budget.maxCpuLoadPercent) ||
                 snapshot.thermalLevel > budget.maxThermalLevel
         return if (underPressure) {
             AdmissionDecision.DEGRADE_TO(requireNotNull(tier.lowerTier) { "no lower tier" })

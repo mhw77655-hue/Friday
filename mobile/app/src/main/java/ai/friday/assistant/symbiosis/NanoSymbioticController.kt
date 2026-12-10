@@ -213,6 +213,9 @@ class NanoSymbioticController(
         lastFailure = lastObservationFailure
     )
 
+    /** Exact live measurements used by NAE, with Android/kernel RAM provenance. */
+    fun resourceDiagnostics(): HostResourceState = readHost()
+
     private fun refreshWithEvidence(): Boolean = try {
         refresh()
         lastSuccessfulObservationAtMs = System.currentTimeMillis()
@@ -398,7 +401,11 @@ class NanoSymbioticController(
                 cpuLoad = host.cpuLoadPercent,
                 thermalPressure = (host.thermalLevel / 2.0).coerceIn(0.0, 1.0),
                 batteryPercent = host.batteryPercent,
-                charging = host.isCharging
+                charging = host.isCharging,
+                cpuLoadMeasured = host.cpuLoadStatus == "available",
+                memoryPressureObserved = host.lowMemory ||
+                    host.systemMemoryPressureLevel?.let { it in 1..2 } == true ||
+                    host.recentOomKills > 0L
             )
         )
         mutablePlan.value = policy.plan(applyLearnedHostReserve(host))
@@ -463,6 +470,14 @@ class NanoSymbioticController(
                 minOf(device.availableMemoryMb, kernelAvailableMb)
             } else device.availableMemoryMb,
             cpuLoadPercent = device.cpuLoadPercent,
+            cpuLoadStatus = device.cpuLoadStatus,
+            androidAvailableMemoryMb = device.availableMemoryMb,
+            kernelAvailableMemoryMb = kernelAvailableMb,
+            memoryReadingStatus = if (kernelAvailableMb != null) {
+                "android_activity_manager_and_kernel_memavailable"
+            } else {
+                "android_activity_manager_only"
+            },
             thermalLevel = device.thermalLevel,
             batteryPercent = device.batteryPercent,
             isCharging = device.isCharging,
@@ -572,15 +587,25 @@ class NanoSymbioticController(
                 primaryAbi = p.getProperty("primaryAbi", "")
             )
             if (savedFingerprint != fingerprint) return@runCatching null
+            // Older host-study files did not track CPU sample provenance and
+            // may contain the former fabricated 100% fallback. Discard those
+            // CPU aggregates rather than carrying a false maximum forward.
+            val hasProvenancedCpuHistory = p.getProperty("cpuSampleCount") != null
+            val hasPressureEvidenceV2 = p.getProperty("memoryPressureEvidenceVersion") == "2"
             HostStudyRecord(
                 fingerprint = savedFingerprint,
                 sampleCount = p.getProperty("sampleCount")?.toLongOrNull() ?: 0L,
+                cpuSampleCount = p.getProperty("cpuSampleCount")?.toLongOrNull() ?: 0L,
                 minimumAvailableMemoryMb = p.getProperty("minimumAvailableMemoryMb")?.toLongOrNull() ?: Long.MAX_VALUE,
-                maximumCpuLoadPercent = p.getProperty("maximumCpuLoadPercent")?.toDoubleOrNull() ?: 0.0,
-                averageCpuLoadEmaPercent = p.getProperty("averageCpuLoadEmaPercent")?.toDoubleOrNull() ?: 0.0,
+                maximumCpuLoadPercent = if (hasProvenancedCpuHistory)
+                    p.getProperty("maximumCpuLoadPercent")?.toDoubleOrNull() ?: 0.0 else 0.0,
+                averageCpuLoadEmaPercent = if (hasProvenancedCpuHistory)
+                    p.getProperty("averageCpuLoadEmaPercent")?.toDoubleOrNull() ?: 0.0 else 0.0,
                 thermalPressureSamples = p.getProperty("thermalPressureSamples")?.toLongOrNull() ?: 0L,
-                lowMemorySamples = p.getProperty("lowMemorySamples")?.toLongOrNull() ?: 0L,
-                memoryPressureEma = p.getProperty("memoryPressureEma")?.toDoubleOrNull() ?: 0.0,
+                lowMemorySamples = if (hasPressureEvidenceV2)
+                    p.getProperty("lowMemorySamples")?.toLongOrNull() ?: 0L else 0L,
+                memoryPressureEma = if (hasPressureEvidenceV2)
+                    p.getProperty("memoryPressureEma")?.toDoubleOrNull() ?: 0.0 else 0.0,
                 thermalPressureEma = p.getProperty("thermalPressureEma")?.toDoubleOrNull() ?: 0.0,
                 minimumBatteryPercent = p.getProperty("minimumBatteryPercent")?.toIntOrNull() ?: 100,
                 maximumObservedProcessPssMb = p.getProperty("maximumObservedProcessPssMb")?.toLongOrNull() ?: 0L,
@@ -615,6 +640,8 @@ class NanoSymbioticController(
                 setProperty("cpuCoreCount", r.fingerprint.cpuCoreCount.toString())
                 setProperty("primaryAbi", r.fingerprint.primaryAbi)
                 setProperty("sampleCount", r.sampleCount.toString())
+                setProperty("cpuSampleCount", r.cpuSampleCount.toString())
+                setProperty("memoryPressureEvidenceVersion", "2")
                 setProperty("minimumAvailableMemoryMb", r.minimumAvailableMemoryMb.toString())
                 setProperty("maximumCpuLoadPercent", r.maximumCpuLoadPercent.toString())
                 setProperty("averageCpuLoadEmaPercent", r.averageCpuLoadEmaPercent.toString())
