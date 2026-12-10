@@ -1,11 +1,13 @@
 package ai.friday.assistant.cloud
 
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class BuilderCloudProviderPolicyTest {
     @Test
-    fun noUnverifiedThirdPartyCloudProviderIsRegisteredForBuilder() {
-        assertTrue(BuilderCloudProviderPolicy.configuredProviders().isEmpty())
+    fun registersOnlyTheDocumentedZeroPriceAnonymousProvider() {
+        val providers = BuilderCloudProviderPolicy.configuredProviders()
+        assertEquals(1, providers.size)
+        assertEquals(OvhFreeAnonymousCloudProvider.ID, providers.single().id)
     }
 }
