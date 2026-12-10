@@ -587,6 +587,7 @@ class NanoSymbioticController(
             // may contain the former fabricated 100% fallback. Discard those
             // CPU aggregates rather than carrying a false maximum forward.
             val hasProvenancedCpuHistory = p.getProperty("cpuSampleCount") != null
+            val hasPressureEvidenceV2 = p.getProperty("memoryPressureEvidenceVersion") == "2"
             HostStudyRecord(
                 fingerprint = savedFingerprint,
                 sampleCount = p.getProperty("sampleCount")?.toLongOrNull() ?: 0L,
@@ -597,8 +598,10 @@ class NanoSymbioticController(
                 averageCpuLoadEmaPercent = if (hasProvenancedCpuHistory)
                     p.getProperty("averageCpuLoadEmaPercent")?.toDoubleOrNull() ?: 0.0 else 0.0,
                 thermalPressureSamples = p.getProperty("thermalPressureSamples")?.toLongOrNull() ?: 0L,
-                lowMemorySamples = p.getProperty("lowMemorySamples")?.toLongOrNull() ?: 0L,
-                memoryPressureEma = p.getProperty("memoryPressureEma")?.toDoubleOrNull() ?: 0.0,
+                lowMemorySamples = if (hasPressureEvidenceV2)
+                    p.getProperty("lowMemorySamples")?.toLongOrNull() ?: 0L else 0L,
+                memoryPressureEma = if (hasPressureEvidenceV2)
+                    p.getProperty("memoryPressureEma")?.toDoubleOrNull() ?: 0.0 else 0.0,
                 thermalPressureEma = p.getProperty("thermalPressureEma")?.toDoubleOrNull() ?: 0.0,
                 minimumBatteryPercent = p.getProperty("minimumBatteryPercent")?.toIntOrNull() ?: 100,
                 maximumObservedProcessPssMb = p.getProperty("maximumObservedProcessPssMb")?.toLongOrNull() ?: 0L,
@@ -634,6 +637,7 @@ class NanoSymbioticController(
                 setProperty("primaryAbi", r.fingerprint.primaryAbi)
                 setProperty("sampleCount", r.sampleCount.toString())
                 setProperty("cpuSampleCount", r.cpuSampleCount.toString())
+                setProperty("memoryPressureEvidenceVersion", "2")
                 setProperty("minimumAvailableMemoryMb", r.minimumAvailableMemoryMb.toString())
                 setProperty("maximumCpuLoadPercent", r.maximumCpuLoadPercent.toString())
                 setProperty("averageCpuLoadEmaPercent", r.averageCpuLoadEmaPercent.toString())
