@@ -37,6 +37,7 @@ class HomeScreenInteractionInstrumentedTest {
             }
         }
 
+        compose.onNodeWithText("APP ENGINE ONLY · MODEL STATUS SEPARATE").assertIsDisplayed()
         compose.onNodeWithText("OBJECTIVES").assertHasClickAction().performClick()
         compose.runOnIdle { assertEquals("objectives", destination) }
 
