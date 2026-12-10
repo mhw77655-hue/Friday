@@ -784,6 +784,13 @@ internal object FridayEngineeringCommandBridge {
             .put("converted_q8_weight_mb", mib(profile.convertedWeightBytes))
             .put("auxiliary_mb", mib(profile.auxiliaryBytes))
             .put("estimated_resident_mb", mib(residentBytes))
+            .put("resident_weights_already_loaded", admission?.residentWeightsAlreadyLoaded ?: false)
+            .put("should_unload_resident_model", admission?.shouldUnloadResidentModel ?: false)
+            .put("required_memory_semantics", if (admission?.residentWeightsAlreadyLoaded == true) {
+                "incremental_inference_memory_excluding_already_resident_weights"
+            } else {
+                "full_model_load_working_set"
+            })
             .put("requested_context_tokens", requestedContextTokens)
             .put("allowed", admission?.allowed ?: false)
             .put("required_memory_mb", admission?.requiredMemoryMb ?: JSONObject.NULL)
@@ -1142,7 +1149,7 @@ internal object FridayEngineeringCommandBridge {
             auxiliaryBytes = profile.auxiliaryBytes,
             complete = profile.hasCompleteEstimate
         )
-        val admission = FridayEngine.nanoSymbiosis?.admitModel(
+        val admission = FridayEngine.nanoSymbiosis?.admitLoadedModelTurn(
             workingSet,
             requestedContextTokens = 2048
         )
