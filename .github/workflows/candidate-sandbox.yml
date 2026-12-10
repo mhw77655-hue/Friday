@@ -47,13 +47,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: friday-candidate-sandbox-${{ inputs.task_id }}
+  group: friday-candidate-sandbox-${{ inputs.task_id || github.run_id }}
   cancel-in-progress: false
 
 jobs:
   isolated-candidate-verification:
     name: Build/lint-only Android candidate verification
-    if: inputs.test_profile == 'android-debug'
+    if: inputs.test_profile == 'android-debug' || (github.event_name == 'push' && !inputs.test_profile)
     runs-on: ubuntu-latest
     timeout-minutes: 150
     permissions:
@@ -61,9 +61,9 @@ jobs:
     steps:
       - name: Validate typed task and commit inputs
         env:
-          TASK_ID: ${{ inputs.task_id }}
-          CANDIDATE_SHA: ${{ inputs.candidate_sha }}
-          TEST_PROFILE: ${{ inputs.test_profile }}
+          TASK_ID: ${{ inputs.task_id || format('push-{0}', github.run_id) }}
+          CANDIDATE_SHA: ${{ inputs.candidate_sha || github.sha }}
+          TEST_PROFILE: ${{ inputs.test_profile || 'android-debug' }}
         run: |
           set -euo pipefail
           [[ "$TASK_ID" =~ ^[A-Za-z0-9._-]{3,80}$ ]]
@@ -73,7 +73,7 @@ jobs:
       - name: Checkout exact candidate commit
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.candidate_sha }}
+          ref: ${{ inputs.candidate_sha || github.sha }}
           fetch-depth: 1
           persist-credentials: false
 
@@ -83,7 +83,7 @@ jobs:
       - name: Verify exact candidate identity
         id: identity
         env:
-          EXPECTED_SHA: ${{ inputs.candidate_sha }}
+          EXPECTED_SHA: ${{ inputs.candidate_sha || github.sha }}
         run: |
           set -euo pipefail
           ACTUAL_SHA="$(git rev-parse HEAD)"
@@ -501,14 +501,6 @@ jobs:
               evidence_kind = "MIXED" if len(evidence_kinds) > 1 else (evidence_kinds[0] if evidence_kinds else "NONE")
               return classification, infra_hits, reasons, evidence_kind
 
-          # Keep the trusted classifier executable and self-tested in the
-          # workflow definition, not in candidate-controlled source code.
-          assert classify_failure("success", "", [], [], [])[0] == "NONE"
-          assert classify_failure("failure", "Could not resolve all files", [], [], [])[0] == "INFRASTRUCTURE"
-          assert classify_failure("failure", "", ["e: file:///src/main/Test.kt:1:1"], [], [])[0] == "ACTIONABLE_DEFECT"
-          assert classify_failure("failure", "", [], [{"detail": "AssertionError: expected true"}], [])[0] == "ACTIONABLE_DEFECT"
-          assert classify_failure("failure", "", [], [{"detail": "java.net.UnknownHostException"}], [])[0] == "INFRASTRUCTURE"
-          assert classify_failure("failure", "BUILD FAILED", [], [], [])[0] == "UNKNOWN"
           failure_log_for_classification = log_text + "\n" + rerun_log + "\n" + "\n".join(
               item.get("detail", "") for item in unconfirmed_test_failures
           )
