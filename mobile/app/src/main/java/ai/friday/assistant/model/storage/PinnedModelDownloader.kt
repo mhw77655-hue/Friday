@@ -105,7 +105,7 @@ internal class PinnedModelDownloader(
                     require(copied == expectedBytes) {
                         "The downloaded model is incomplete: received $copied of $expectedBytes bytes."
                     }
-                    val actualSha256 = digest.digest().joinToString("") { "%02x".format(it) }
+                    val actualSha256 = digest.digest().joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
                     require(actualSha256 == expectedSha256) {
                         "The downloaded model SHA-256 does not match Friday's pinned catalog."
                     }
