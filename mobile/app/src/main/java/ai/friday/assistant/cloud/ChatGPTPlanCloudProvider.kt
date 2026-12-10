@@ -22,7 +22,7 @@ class ChatGPTPlanCloudProvider(context: Context) : CloudProvider {
     private val credentials = ChatGPTPlanCredentialStore(appContext)
     // Bound external reasoning requests; they do not hold the human-side turn open.
     // Background/Table operations use their own ChatGPTPlanSeat and longer budget.
-    private val conversationHttp = OkHttpClient.Builder()
+    private val reasoningHttp = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(25, TimeUnit.SECONDS)
         .callTimeout(28, TimeUnit.SECONDS)
@@ -30,14 +30,14 @@ class ChatGPTPlanCloudProvider(context: Context) : CloudProvider {
     private val auth = ChatGPTPlanAuth(
         context = appContext,
         credentials = credentials,
-        http = conversationHttp
+        http = reasoningHttp
     )
     private val seat = ChatGPTPlanSeat(
         context = appContext,
         tokenProvider = auth,
         credentials = credentials,
         appContext = appContext,
-        http = conversationHttp
+        http = reasoningHttp
     )
 
     override val id: String = "openai-chatgpt-plan"
