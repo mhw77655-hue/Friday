@@ -249,7 +249,7 @@ class NanoAwareAarch64AsmBackend(
             controller.admitLoadedModelTurn(it, model.requestedContext)
         } ?: controller.admitModel(model.file.length(), model.requestedContext)
         if (!gate.allowed) {
-            if (gate.shouldUnloadResidentModel) {
+            if (model.workingSet == null || gate.shouldUnloadResidentModel) {
                 worker.unloadModel(model.innerHandle)
                 active.remove(handle)
                 unavailable[handle] = modelAdmissionPauseDetail(gate.reason)
@@ -348,7 +348,7 @@ class NanoAwareAarch64AsmBackend(
             controller.admitLoadedModelTurn(workingSet, model.requestedContext)
         } ?: controller.admitModel(model.file.length(), model.requestedContext)
         if (!gate.allowed) {
-            if (gate.shouldUnloadResidentModel) {
+            if (model.workingSet == null || gate.shouldUnloadResidentModel) {
                 worker.unloadModel(model.innerHandle)
                 active.remove(handle)
                 unavailable[handle] = modelAdmissionPauseDetail(gate.reason)
