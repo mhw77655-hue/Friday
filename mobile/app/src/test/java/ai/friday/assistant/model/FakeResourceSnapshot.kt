@@ -9,6 +9,6 @@ data class FakeResourceSnapshot(
     override val thermalLevel: Int,
     override val batteryPercent: Int,
     override val isCharging: Boolean,
-    override val cpuLoadStatus: String = "unknown",
+    override val cpuLoadStatus: String = "available",
     override val thermalStatus: String = "unknown"
 ) : ResourceSnapshot
