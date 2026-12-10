@@ -235,10 +235,10 @@ class GitHubDevelopmentRepositoryClientTest {
         }
     }
 
-    @Test fun `candidate remains pending while a legacy commit status context is pending`() {
+    @Test fun `candidate remains pending while a legacy commit status context is pending with Actions workflow runs`() {
         val server = MockWebServer()
         server.enqueue(MockResponse().setResponseCode(200).setBody(
-            """{"total_count":1,"check_runs":[{"name":"android-emulator","status":"completed","conclusion":"success"}]}"""
+            """{"total_count":1,"workflow_runs":[{"name":"Android emulator","status":"completed","conclusion":"success"}]}"""
         ))
         server.enqueue(MockResponse().setResponseCode(200).setBody(
             """{"state":"pending","statuses":[{"context":"required-external-check","state":"pending"}]}"""
@@ -248,6 +248,7 @@ class GitHubDevelopmentRepositoryClientTest {
             val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
             val checks = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
                 .inspectCandidateChecks(sha1)
+            assertEquals("/repos/mhw77655-hue/Friday/actions/runs?head_sha=$sha1&per_page=100", server.takeRequest().path)
             assertEquals("PENDING", checks.state)
             assertEquals(1, checks.total)
             assertEquals(1, checks.completed)
@@ -257,10 +258,10 @@ class GitHubDevelopmentRepositoryClientTest {
         }
     }
 
-    @Test fun `completed check runs can pass when GitHub has no legacy status contexts`() {
+    @Test fun `completed Actions workflow runs can pass when GitHub has no legacy status contexts`() {
         val server = MockWebServer()
         server.enqueue(MockResponse().setResponseCode(200).setBody(
-            """{"total_count":1,"check_runs":[{"name":"android-emulator","status":"completed","conclusion":"success"}]}"""
+            """{"total_count":1,"workflow_runs":[{"name":"Android emulator","status":"completed","conclusion":"success"}]}"""
         ))
         server.enqueue(MockResponse().setResponseCode(200).setBody(
             """{"state":"pending","statuses":[]}"""
@@ -270,16 +271,17 @@ class GitHubDevelopmentRepositoryClientTest {
             val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
             val checks = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
                 .inspectCandidateChecks(sha1)
+            assertEquals("/repos/mhw77655-hue/Friday/actions/runs?head_sha=$sha1&per_page=100", server.takeRequest().path)
             assertEquals("SUCCESS", checks.state)
         } finally {
             server.shutdown()
         }
     }
 
-    @Test fun `failed check run blocks candidate promotion even if combined status is green`() {
+    @Test fun `failed Actions workflow run blocks candidate promotion even if combined status is green`() {
         val server = MockWebServer()
         server.enqueue(MockResponse().setResponseCode(200).setBody(
-            """{"total_count":1,"check_runs":[{"name":"android-emulator","status":"completed","conclusion":"failure"}]}"""
+            """{"total_count":1,"workflow_runs":[{"name":"Android emulator","status":"completed","conclusion":"failure"}]}"""
         ))
         server.enqueue(MockResponse().setResponseCode(200).setBody(
             """{"state":"success","statuses":[]}"""
@@ -289,6 +291,7 @@ class GitHubDevelopmentRepositoryClientTest {
             val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
             val checks = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
                 .inspectCandidateChecks(sha1)
+            assertEquals("/repos/mhw77655-hue/Friday/actions/runs?head_sha=$sha1&per_page=100", server.takeRequest().path)
             assertEquals("FAILURE", checks.state)
             assertEquals(1, checks.failed)
         } finally {
