@@ -657,8 +657,8 @@ class GitHubDevelopmentRepositoryClient(
     ): Long? {
         require(taskId.matches(Regex("[A-Za-z0-9._-]{3,80}"))) { "Sandbox task id is malformed." }
         require(candidateSha.matches(Regex("[0-9a-f]{40}"))) { "Sandbox candidate SHA is invalid." }
-        require(testProfile in setOf("android-debug", "android-instrumented")) {
-            "Sandbox test profile is not an approved fixed profile."
+        require(testProfile == "android-debug") {
+            "Only the owner-authorized Android build/lint profile is permitted; automated test suites and emulator jobs are disabled."
         }
         val payload = JSONObject()
             .put("ref", "main")
@@ -685,22 +685,12 @@ class GitHubDevelopmentRepositoryClient(
         }
     }
 
-    /** Select the narrowest isolated profile that can reproduce the failed repository check. */
-    fun selectCandidateSandboxProfile(checkDetails: List<String>): String {
-        val requiresInstrumentation = checkDetails.any { detail ->
-            val parts = detail.split(':')
-            val checkName = parts.firstOrNull().orEmpty()
-            val conclusion = parts.lastOrNull().orEmpty()
-            val failed = conclusion in setOf(
-                "failure", "timed_out", "cancelled", "action_required", "startup_failure", "stale"
-            )
-            failed && (
-                checkName.contains("instrument", ignoreCase = true) ||
-                    checkName.contains("emulator", ignoreCase = true)
-                )
-        }
-        return if (requiresInstrumentation) "android-instrumented" else "android-debug"
-    }
+    /**
+     * Owner-authorized policy: Builder candidates may run build/lint verification only.
+     * Failed instrumentation/emulator checks never escalate this worker into test execution.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    fun selectCandidateSandboxProfile(checkDetails: List<String>): String = "android-debug"
 
     /** Match only the run-name generated from Friday's task identifier. */
     fun findCandidateSandboxRun(taskId: String): CandidateSandboxRun? {
