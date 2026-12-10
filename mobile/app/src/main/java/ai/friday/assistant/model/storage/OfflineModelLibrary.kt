@@ -252,9 +252,6 @@ class OfflineModelLibrary(context: Context) {
                     require(ownerConfirmed) {
                         "An explicit owner confirmation is required before downloading model weights."
                     }
-                    require(pinnedAssets.any { it == asset }) {
-                        "This model is not in Friday's pinned download catalog."
-                    }
                     val expectedBytes = asset.expectedBytes?.takeIf { it > 0L }
                         ?: throw IllegalArgumentException("This model has no pinned download size.")
                     val expectedSha256 = asset.sha256?.takeIf { it.matches(Regex("[0-9a-fA-F]{64}")) }
