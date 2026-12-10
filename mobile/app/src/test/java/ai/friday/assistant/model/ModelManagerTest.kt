@@ -654,6 +654,45 @@ class ModelManagerTest {
         assertEquals(null, manager.lastNeuralModelId.value)
     }
 
+    @Test
+    fun `typed resource admission failure never records a neural model identity`() = runBlocking {
+        val backend = TypedFailureBackend()
+        val governor = object : ResourceGovernor() {
+            override fun admit(request: OrganWakeRequest): AdmissionDecision = AdmissionDecision.ALLOW
+        }
+        val manager = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = backend,
+            resourceGovernor = governor,
+            autoSweep = false
+        )
+        val wake = manager.wake(OrganRole.RESIDENT, task = "typed-admission-failure")
+
+        val response = manager.sendWithContextAsync("produce a local response", emptyList(), wake.handle)
+
+        assertEquals(MODEL_SERVER_UNREACHABLE_REPLY, response)
+        assertEquals(null, manager.lastNeuralModelId.value)
+    }
+
+    private class TypedFailureBackend(
+        private val delegate: FakeModelBackend = FakeModelBackend()
+    ) : StreamingModelBackend, ModelBackend by delegate {
+        override fun capabilities(): ModelBackendCapabilities =
+            ModelBackendCapabilities(supported = setOf(ModelBackendCapability.STREAMING))
+
+        override fun generateStream(handle: ModelHandle, prompt: String): Flow<GenerationEvent> = flow {
+            emit(
+                GenerationEvent.Failed(
+                    sequence = 0,
+                    code = "RESOURCE_ADMISSION_DENIED",
+                    message = "Nano denied the current working set.",
+                    retryable = false
+                )
+            )
+        }
+    }
+
     private class NonSuccessfulFinishBackend(
         private val finishReason: String,
         private val delegate: FakeModelBackend = FakeModelBackend()
