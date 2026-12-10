@@ -196,10 +196,10 @@ class NanoAwareAarch64AsmBackend(
         }
 
         if (selectedFile == null || admission == null) {
-            unavailable[handle] =
-                if (importedRequest) lastReason else
-                    "No preconfigured offline model fits the phone's current Nano budget. $lastReason " +
-                        "You can import another GGUF; runtime compatibility is checked independently."
+            // Preserve the actual rejection reason. A missing model, an
+            // incompatible GGUF, and a RAM-admission denial are different
+            // failures and must not be collapsed into a generic Nano-budget error.
+            unavailable[handle] = lastReason
             return handle
         }
 
