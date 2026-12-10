@@ -806,13 +806,12 @@ class ModelManager(
     }
 
     /**
-     * Report one down-episode to the failure surface. Idempotent until a load
-     * succeeds again: retries while the dependency is absent add no entries.
+     * Report every unavailable load. FailureSurface deduplicates the stable
+     * condition while refreshing the latest cause and actionable user message.
      */
     private fun reportGap(handle: ModelHandle) {
         val surface = failureSurface ?: return
         synchronized(gapLock) {
-            if (gapReported) return
             gapReported = true
         }
         val reason = modelBackend.unavailableReason(handle)?.trim()?.take(512)
