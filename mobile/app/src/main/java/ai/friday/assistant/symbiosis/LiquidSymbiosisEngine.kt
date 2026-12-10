@@ -368,6 +368,10 @@ class LiquidSymbiosisEngine(private val persistenceFile: File? = null) {
             file.inputStream().use(p::load)
             generation = p.getProperty("generation")?.toLongOrNull() ?: 0L
             lastAdaptation = p.getProperty("lastAdaptation") ?: lastAdaptation
+            // Prior host strategies were learned with CPU's fabricated 100%
+            // fallback and an absolute 1,400 MB pressure cutoff. Preserve
+            // outcome evidence, but reset resource-dependent choices once.
+            val hasProvenancedResourceState = p.getProperty("resourceMeasurementVersion") == "2"
             predictor.restoreState(p.stringPropertyNames()
                 .filter { it.startsWith("jepa.") }
                 .associate { it.removePrefix("jepa.") to p.getProperty(it) })
@@ -375,10 +379,14 @@ class LiquidSymbiosisEngine(private val persistenceFile: File? = null) {
                 val prefix = "organ.${organ.name}."
                 val base = strategies.getValue(organ)
                 strategies[organ] = base.copy(
-                    contextBudget = p.getProperty(prefix + "context")?.toIntOrNull() ?: base.contextBudget,
-                    concurrency = p.getProperty(prefix + "concurrency")?.toIntOrNull() ?: base.concurrency,
-                    chunkSize = p.getProperty(prefix + "chunk")?.toIntOrNull() ?: base.chunkSize,
-                    backgroundWeight = p.getProperty(prefix + "background")?.toDoubleOrNull() ?: base.backgroundWeight,
+                    contextBudget = if (hasProvenancedResourceState)
+                        p.getProperty(prefix + "context")?.toIntOrNull() ?: base.contextBudget else base.contextBudget,
+                    concurrency = if (hasProvenancedResourceState)
+                        p.getProperty(prefix + "concurrency")?.toIntOrNull() ?: base.concurrency else base.concurrency,
+                    chunkSize = if (hasProvenancedResourceState)
+                        p.getProperty(prefix + "chunk")?.toIntOrNull() ?: base.chunkSize else base.chunkSize,
+                    backgroundWeight = if (hasProvenancedResourceState)
+                        p.getProperty(prefix + "background")?.toDoubleOrNull() ?: base.backgroundWeight else base.backgroundWeight,
                     successfulRuns = p.getProperty(prefix + "success")?.toLongOrNull() ?: 0L,
                     failedRuns = p.getProperty(prefix + "failure")?.toLongOrNull() ?: 0L,
                     latencyEmaMs = p.getProperty(prefix + "latency")?.toDoubleOrNull() ?: 0.0,
@@ -396,6 +404,7 @@ class LiquidSymbiosisEngine(private val persistenceFile: File? = null) {
         runCatching {
             file.parentFile?.mkdirs()
             val p = Properties()
+            p.setProperty("resourceMeasurementVersion", "2")
             p.setProperty("generation", generation.toString())
             p.setProperty("lastAdaptation", lastAdaptation)
             predictor.exportState().forEach { (key, value) -> p.setProperty("jepa.$key", value) }
