@@ -474,6 +474,14 @@ internal object FridayEngineeringCommandBridge {
                 ObjectiveCloudDecompositionWorker.WORK_TAG_PREFIX
             ).get(5, TimeUnit.SECONDS).map { it.state.name }
         }.getOrNull()
+        // Candidate execution and CI/sandbox/review polling use separate
+        // one-time follow-up work. Include it or Builder can look idle while
+        // its actual development cycle is queued or running.
+        val followUpStates = runCatching {
+            WorkManager.getInstance(context).getWorkInfosByTag(
+                ObjectiveExecutionWorker.UNIQUE_FOLLOWUP_TAG
+            ).get(5, TimeUnit.SECONDS).map { it.state.name }
+        }.getOrNull()
         val consentEnabled = ChatGPTPlanBackgroundConsentStore(context).isEnabled()
         val chatGptConnected = ChatGPTPlanAuth(context).isConnected()
         val githubConfigured = GitHubCredentialStore(context).isConfigured()
@@ -494,11 +502,12 @@ internal object FridayEngineeringCommandBridge {
             initialWorkStates = initialStates.orEmpty(),
             periodicWorkStates = periodicStates.orEmpty(),
             builderCloudResources = builderCloudResources,
-            cloudDecompositionWorkStates = cloudDecompositionStates.orEmpty()
+            cloudDecompositionWorkStates = cloudDecompositionStates.orEmpty(),
+            followUpWorkStates = followUpStates.orEmpty()
         )
         readiness.put(
             "work_status_available",
-            initialStates != null && periodicStates != null && cloudDecompositionStates != null
+            initialStates != null && periodicStates != null && cloudDecompositionStates != null && followUpStates != null
         )
         readiness.put("objective_ledger", objectivesStatus(context, JSONObject()))
         return readiness
@@ -532,7 +541,8 @@ internal object FridayEngineeringCommandBridge {
         builderCloudResources: List<String> = emptyList(),
         reasoningModelAvailable: Boolean = false,
         localGenerationOptionsAvailable: Boolean = true,
-        cloudDecompositionWorkStates: List<String> = emptyList()
+        cloudDecompositionWorkStates: List<String> = emptyList(),
+        followUpWorkStates: List<String> = emptyList()
     ): JSONObject {
         // ChatGPT is an optional review resource, not the Builder's identity.
         // Local synthesis uses a real loaded resident/reasoning tier; cloud synthesis
@@ -553,7 +563,7 @@ internal object FridayEngineeringCommandBridge {
             blockers.put("no_local_or_no_additional_payment_builder_resource_available")
         }
         if (!githubCredentialConfigured) blockers.put("github_repository_credential_missing")
-        val allStates = initialWorkStates + periodicWorkStates + cloudDecompositionWorkStates
+        val allStates = initialWorkStates + periodicWorkStates + cloudDecompositionWorkStates + followUpWorkStates
         val workerActive = allStates.any { it == "RUNNING" }
         val workerScheduled = allStates.any { it == "ENQUEUED" || it == "BLOCKED" }
         return JSONObject()
@@ -612,6 +622,8 @@ internal object FridayEngineeringCommandBridge {
             .put("periodic_work_states", JSONArray(periodicWorkStates))
             .put("cloud_decomposition_work_states", JSONArray(cloudDecompositionWorkStates))
             .put("cloud_decomposition_worker_active", cloudDecompositionWorkStates.any { it == "RUNNING" })
+            .put("follow_up_work_states", JSONArray(followUpWorkStates))
+            .put("follow_up_worker_active", followUpWorkStates.any { it == "RUNNING" })
             .put("blockers", blockers)
     }
 
