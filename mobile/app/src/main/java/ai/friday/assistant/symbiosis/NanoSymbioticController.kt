@@ -213,6 +213,9 @@ class NanoSymbioticController(
         lastFailure = lastObservationFailure
     )
 
+    /** Exact live measurements used by NAE, with Android/kernel RAM provenance. */
+    fun resourceDiagnostics(): HostResourceState = readHost()
+
     private fun refreshWithEvidence(): Boolean = try {
         refresh()
         lastSuccessfulObservationAtMs = System.currentTimeMillis()
@@ -464,6 +467,13 @@ class NanoSymbioticController(
             } else device.availableMemoryMb,
             cpuLoadPercent = device.cpuLoadPercent,
             cpuLoadStatus = device.cpuLoadStatus,
+            androidAvailableMemoryMb = device.availableMemoryMb,
+            kernelAvailableMemoryMb = kernelAvailableMb,
+            memoryReadingStatus = if (kernelAvailableMb != null) {
+                "android_activity_manager_and_kernel_memavailable"
+            } else {
+                "android_activity_manager_only"
+            },
             thermalLevel = device.thermalLevel,
             batteryPercent = device.batteryPercent,
             isCharging = device.isCharging,
