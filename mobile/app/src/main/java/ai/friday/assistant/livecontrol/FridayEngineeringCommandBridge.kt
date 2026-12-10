@@ -6,6 +6,7 @@ import ai.friday.assistant.BuildConfig
 import ai.friday.assistant.diagnostics.ProcessExitDiagnostics
 import ai.friday.assistant.bootstrap.plan.ObjectiveExecutionLedgerStore
 import ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker
+import ai.friday.assistant.bootstrap.plan.ObjectiveCloudDecompositionWorker
 import ai.friday.assistant.aiworkforce.table.ChatGPTPlanAuth
 import ai.friday.assistant.aiworkforce.table.ChatGPTPlanBackgroundConsentStore
 import ai.friday.assistant.github.reporting.GitHubCredentialStore
@@ -466,6 +467,13 @@ internal object FridayEngineeringCommandBridge {
                 ObjectiveExecutionWorker.UNIQUE_PERIODIC_WORK
             ).get(5, TimeUnit.SECONDS).map { it.state.name }
         }.getOrNull()
+        // Cloud decomposition has its own tagged one-time work chain, including
+        // bounded retries. Observe it independently of the local/periodic reconciler.
+        val cloudDecompositionStates = runCatching {
+            WorkManager.getInstance(context).getWorkInfosByTag(
+                ObjectiveCloudDecompositionWorker.WORK_TAG_PREFIX
+            ).get(5, TimeUnit.SECONDS).map { it.state.name }
+        }.getOrNull()
         val consentEnabled = ChatGPTPlanBackgroundConsentStore(context).isEnabled()
         val chatGptConnected = ChatGPTPlanAuth(context).isConnected()
         val githubConfigured = GitHubCredentialStore(context).isConfigured()
@@ -485,9 +493,13 @@ internal object FridayEngineeringCommandBridge {
             localGenerationOptionsAvailable = localGenerationOptionsAvailable,
             initialWorkStates = initialStates.orEmpty(),
             periodicWorkStates = periodicStates.orEmpty(),
-            builderCloudResources = builderCloudResources
+            builderCloudResources = builderCloudResources,
+            cloudDecompositionWorkStates = cloudDecompositionStates.orEmpty()
         )
-        readiness.put("work_status_available", initialStates != null && periodicStates != null)
+        readiness.put(
+            "work_status_available",
+            initialStates != null && periodicStates != null && cloudDecompositionStates != null
+        )
         readiness.put("objective_ledger", objectivesStatus(context, JSONObject()))
         return readiness
     }
@@ -519,7 +531,8 @@ internal object FridayEngineeringCommandBridge {
         periodicWorkStates: List<String>,
         builderCloudResources: List<String> = emptyList(),
         reasoningModelAvailable: Boolean = false,
-        localGenerationOptionsAvailable: Boolean = true
+        localGenerationOptionsAvailable: Boolean = true,
+        cloudDecompositionWorkStates: List<String> = emptyList()
     ): JSONObject {
         // ChatGPT is an optional review resource, not the Builder's identity.
         // Local synthesis uses a real loaded resident/reasoning tier; cloud synthesis
@@ -540,7 +553,7 @@ internal object FridayEngineeringCommandBridge {
             blockers.put("no_local_or_no_additional_payment_builder_resource_available")
         }
         if (!githubCredentialConfigured) blockers.put("github_repository_credential_missing")
-        val allStates = initialWorkStates + periodicWorkStates
+        val allStates = initialWorkStates + periodicWorkStates + cloudDecompositionWorkStates
         val workerActive = allStates.any { it == "RUNNING" }
         val workerScheduled = allStates.any { it == "ENQUEUED" || it == "BLOCKED" }
         return JSONObject()
@@ -597,6 +610,8 @@ internal object FridayEngineeringCommandBridge {
             })
             .put("initial_work_states", JSONArray(initialWorkStates))
             .put("periodic_work_states", JSONArray(periodicWorkStates))
+            .put("cloud_decomposition_work_states", JSONArray(cloudDecompositionWorkStates))
+            .put("cloud_decomposition_worker_active", cloudDecompositionWorkStates.any { it == "RUNNING" })
             .put("blockers", blockers)
     }
 
