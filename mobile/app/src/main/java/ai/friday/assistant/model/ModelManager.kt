@@ -434,11 +434,11 @@ class ModelManager(
 
     /**
      * REASONING-TIER-MODEL-GROUND-TRUTH-AND-WIRE: the ON_DEMAND_REASONING tier
-     * always wakes the DISTINCT [TIER_MODEL_ID_REASONING] model — never the
-     * active provider's resident modelId. The active-provider override applies
-     * only to the resident tier. Strata's configured model identity is held
-     * by the authenticated cloud connection; Friday's local model handle is
-     * only a lifecycle token and never implies handset weight residency.
+     * initially requests the DISTINCT [TIER_MODEL_ID_REASONING] model — never
+     * the active provider's resident modelId. If that artifact is unsupported
+     * or the resource governor degrades the request, wake() retries against the
+     * resident tier using its own selected artifact. The active-provider
+     * override applies only to the resident tier.
      */
     private fun defaultModelId(tier: ModelTier): String = when (tier) {
         ModelTier.ON_DEMAND_REASONING -> TIER_MODEL_ID_REASONING
@@ -550,7 +550,8 @@ class ModelManager(
      * fall down the ladder and retry), and when the serve lands below the
      * requested tier [WakeResult.degraded] is true — the caller serves from
      * [WakeResult.servedTier] instead of throwing or hanging. The resident
-     * tier is always allowed.
+     * tier is always allowed. A loaded-but-unavailable model is also treated
+     * as a failed admission and follows the same fallback ladder when allowed.
      */
     private fun resourceDowngradeReason(lowerTier: ModelTier?): String {
         val snapshot = resourceGovernor.currentSnapshot()
