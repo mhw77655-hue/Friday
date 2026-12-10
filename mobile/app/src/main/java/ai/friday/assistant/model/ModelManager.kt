@@ -103,6 +103,7 @@ class ModelManager(
     // true by construction rather than a property of the surface's dedupe.
     private val gapLock = Any()
     private var gapReported = false
+    private var lastReportedGapSignature: String? = null
     // Human-runtime provider boundary: this manager is deliberately offline.
     // CloudModelRouter remains a separate machine-side resource and is never
     // injected here. Friday's model-independent cognitive core remains usable
@@ -806,24 +807,34 @@ class ModelManager(
     }
 
     /**
-     * Report every unavailable load. FailureSurface deduplicates the stable
-     * condition while refreshing the latest cause and actionable user message.
+     * Report one occurrence per distinct unavailable cause. Identical retries
+     * stay quiet; if the backend later reveals a more specific cause, refresh
+     * the same failure aggregate instead of preserving the stale diagnosis.
      */
     private fun reportGap(handle: ModelHandle) {
         val surface = failureSurface ?: return
-        synchronized(gapLock) {
-            gapReported = true
-        }
         val reason = modelBackend.unavailableReason(handle)?.trim()?.take(512)
         val failureCause = unavailableModelFailureCause(reason)
         val isDependencyFailure =
             failureCause == ai.friday.assistant.failure.FailureCause.DEPENDENCY_FAILURE
+        val dependency = if (isDependencyFailure) "friday-native-offline-inference" else null
         val state = when (failureCause) {
             ai.friday.assistant.failure.FailureCause.RESOURCE_EXHAUSTION ->
                 "offline_model_resource_admission_blocked"
             ai.friday.assistant.failure.FailureCause.UNSUPPORTED ->
                 "offline_model_artifact_unsupported"
             else -> "offline_model_runtime_unavailable"
+        }
+        val signature = listOf(
+            failureCause.name,
+            dependency.orEmpty(),
+            state,
+            reason.orEmpty()
+        ).joinToString("|")
+        synchronized(gapLock) {
+            gapReported = true
+            if (lastReportedGapSignature == signature) return
+            lastReportedGapSignature = signature
         }
         surface.report(
             ai.friday.assistant.failure.FailureReport(
@@ -834,7 +845,7 @@ class ModelManager(
                 message = MODEL_GAP_MESSAGE,
                 source = "ModelManager",
                 cause = reason ?: "The Friday-owned offline model runtime is not installed or unavailable.",
-                dependency = if (isDependencyFailure) "friday-native-offline-inference" else null,
+                dependency = dependency,
                 recoverability = ai.friday.assistant.failure.Recoverability.RETRYABLE,
                 recoveryAction = ai.friday.assistant.failure.RecoveryAction.RETRY,
                 failureCause = failureCause,
@@ -877,6 +888,7 @@ class ModelManager(
         val wasGap = synchronized(gapLock) {
             if (!gapReported) return
             gapReported = false
+            lastReportedGapSignature = null
             true
         }
         if (!wasGap) return
