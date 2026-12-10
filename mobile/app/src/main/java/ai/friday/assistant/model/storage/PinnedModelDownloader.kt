@@ -1,151 +1,189 @@
 package ai.friday.assistant.model.storage
 
 import android.content.Context
-import android.net.Uri
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.HttpUrl
-import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.io.File
 import java.io.FileOutputStream
-import java.security.MessageDigest
-import java.util.concurrent.TimeUnit
+import java.io.IOException
+import java.net.URL
+import java.util.Locale
+import javax.net.ssl.HttpsURLConnection
 
 /**
- * Downloads only the owner-selected, immutable resident-model artifact.
- * The download is temporary until the existing private-vault importer has
- * independently checked its exact size, GGUF header and pinned SHA-256.
+ * Explicit, pinned model provisioning transport. The caller owns consent,
+ * storage preflight, checksum verification and atomic promotion.
  */
-internal class PinnedModelDownloader(
-    private val client: OkHttpClient = defaultClient()
-) {
-    suspend fun downloadAndImport(
-        context: Context,
-        library: OfflineModelLibrary,
+internal fun interface ModelDownloadNetwork {
+    fun openConnection(url: URL): java.net.URLConnection
+}
+
+internal interface PinnedModelDownloader {
+    suspend fun download(
         asset: OfflineModelAsset,
-        onProgress: suspend (downloadedBytes: Long, expectedBytes: Long) -> Unit = { _, _ -> }
-    ): File {
-        require(asset == OfflineModelCatalog.resident) {
-            "Only Friday's pinned resident model can be downloaded by this workflow."
-        }
-        val expectedBytes = requireNotNull(asset.expectedBytes) {
-            "The pinned resident model has no exact byte length."
-        }
-        val expectedSha256 = requireNotNull(asset.sha256) {
-            "The pinned resident model has no SHA-256 digest."
-        }
-        require(expectedSha256.matches(Regex("[0-9a-f]{64}"))) {
-            "The pinned resident model SHA-256 metadata is invalid."
-        }
+        destination: File,
+        expectedBytes: Long,
+        network: ModelDownloadNetwork,
+        onProgress: (Long) -> Unit
+    ): Long
+}
 
-        val requiredStorageBytes = Math.addExact(
-            Math.multiplyExact(expectedBytes, 2L),
-            64L * 1024L * 1024L
-        )
-        val availableStorageBytes = android.os.StatFs(context.cacheDir.absolutePath).availableBytes
-        require(availableStorageBytes >= requiredStorageBytes) {
-            "Friday needs at least ${requiredStorageBytes / (1024L * 1024L)} MiB free to download and privately install this model."
-        }
+internal fun interface ModelDownloadNetworkPolicy {
+    fun validatedUnmeteredWifiNetwork(): ModelDownloadNetwork?
+}
 
-        val temporary = File(context.cacheDir, "${asset.id}.gguf.download.part")
-        check(!temporary.exists() || temporary.delete()) {
-            "A previous partial model download could not be removed."
-        }
+internal class AndroidUnmeteredModelNetworkPolicy(context: Context) : ModelDownloadNetworkPolicy {
+    private val appContext = context.applicationContext
 
+    override fun validatedUnmeteredWifiNetwork(): ModelDownloadNetwork? {
+        val connectivity = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return null
+        val network = connectivity.activeNetwork ?: return null
+        val capabilities = connectivity.getNetworkCapabilities(network) ?: return null
+        val validatedUnmeteredWifi = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+        if (!validatedUnmeteredWifi) return null
+        // Bind every request and redirect to this exact Wi-Fi network. If Wi-Fi
+        // disappears, the transfer fails instead of silently falling back to mobile data.
+        return ModelDownloadNetwork { url -> network.openConnection(url) }
+    }
+}
+
+/** Hugging Face may serve immutable assets through its own CDN domains only. */
+internal fun isTrustedHuggingFaceModelHost(host: String): Boolean {
+    val normalized = host.lowercase(Locale.ROOT).trimEnd('.')
+    return normalized == "huggingface.co" ||
+        normalized.endsWith(".huggingface.co") ||
+        normalized == "hf.co" ||
+        normalized.endsWith(".hf.co")
+}
+
+/** Build the URL from catalog fields; callers cannot supply arbitrary URLs. */
+internal fun pinnedHuggingFaceModelUrl(asset: OfflineModelAsset): URL {
+    require(asset.repository.matches(Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+"))) {
+        "The pinned model repository is invalid."
+    }
+    require(asset.revision.matches(Regex("[0-9a-fA-F]{40}"))) {
+        "A downloadable model must use an immutable 40-character source revision."
+    }
+    require(asset.filename.matches(Regex("[A-Za-z0-9_.-]+")) && !asset.filename.startsWith(".")) {
+        "The pinned model filename is invalid."
+    }
+    return URL("https://huggingface.co/${asset.repository}/resolve/${asset.revision}/${asset.filename}")
+}
+
+internal class HttpsPinnedModelDownloader : PinnedModelDownloader {
+    override suspend fun download(
+        asset: OfflineModelAsset,
+        destination: File,
+        expectedBytes: Long,
+        network: ModelDownloadNetwork,
+        onProgress: (Long) -> Unit
+    ): Long = withContext(Dispatchers.IO) {
+        require(expectedBytes > 0L) { "The pinned model size is missing." }
+        val response = openPinnedResponse(asset, expectedBytes, network)
+        var copied = 0L
         try {
-            withContext(Dispatchers.IO) {
-                val request = Request.Builder()
-                    .url(pinnedModelUrl(asset))
-                    .header("User-Agent", "Friday-Android-ModelProvisioner/1.0")
-                    .get()
-                    .build()
-                val call = client.newCall(request)
-                call.execute().use { response ->
-                    require(response.isSuccessful) {
-                        "The pinned model host returned HTTP ${response.code}."
-                    }
-                    val finalUrl = response.request.url
-                    require(finalUrl.isHttps && isTrustedModelHost(finalUrl.host)) {
-                        "The model download redirected outside the trusted HTTPS model hosts."
-                    }
-                    val body = requireNotNull(response.body) { "The pinned model response did not include a body." }
-                    val contentLength = body.contentLength()
-                    require(contentLength < 0L || contentLength == expectedBytes) {
-                        "The pinned model response length does not match the catalog."
-                    }
-
-                    val digest = MessageDigest.getInstance("SHA-256")
-                    var copied = 0L
-                    var lastReported = 0L
-                    body.byteStream().use { input ->
-                        FileOutputStream(temporary, false).use { output ->
-                            val buffer = ByteArray(128 * 1024)
-                            while (true) {
-                                currentCoroutineContext().ensureActive()
-                                val count = input.read(buffer)
-                                if (count < 0) break
-                                copied = Math.addExact(copied, count.toLong())
-                                require(copied <= expectedBytes) {
-                                    "The model download exceeded the pinned artifact size."
-                                }
-                                digest.update(buffer, 0, count)
-                                output.write(buffer, 0, count)
-                                if (copied - lastReported >= 4L * 1024L * 1024L) {
-                                    onProgress(copied, expectedBytes)
-                                    lastReported = copied
-                                }
-                            }
-                            output.fd.sync()
+            response.connection.inputStream.use { input ->
+                FileOutputStream(destination, false).use { output ->
+                    val buffer = ByteArray(BUFFER_BYTES)
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        val count = readModelChunk(input, buffer)
+                        if (count < 0) break
+                        copied += count
+                        if (copied > expectedBytes) {
+                            throw IOException("The model source exceeded Friday's pinned byte limit.")
                         }
+                        output.write(buffer, 0, count)
+                        onProgress(copied)
                     }
-                    require(copied == expectedBytes) {
-                        "The downloaded model is incomplete: received $copied of $expectedBytes bytes."
-                    }
-                    val actualSha256 = digest.digest().joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
-                    require(actualSha256 == expectedSha256) {
-                        "The downloaded model SHA-256 does not match Friday's pinned catalog."
-                    }
-                    onProgress(copied, expectedBytes)
+                    output.fd.sync()
                 }
             }
-
-            // The existing vault importer repeats size, header and digest checks
-            // before atomically promoting the file into app-private storage.
-            return library.importFromUri(Uri.fromFile(temporary), asset)
         } finally {
-            temporary.delete()
+            response.connection.disconnect()
         }
+        if (copied != expectedBytes) {
+            throw IOException("The model download was incomplete: received $copied of $expectedBytes bytes.")
+        }
+        copied
     }
 
+    private fun openPinnedResponse(
+        asset: OfflineModelAsset,
+        expectedBytes: Long,
+        network: ModelDownloadNetwork
+    ): PinnedResponse {
+        var current = pinnedHuggingFaceModelUrl(asset)
+        repeat(MAX_REDIRECTS + 1) { redirectIndex ->
+            require(current.protocol.equals("https", ignoreCase = true) &&
+                isTrustedHuggingFaceModelHost(current.host)
+            ) { "The model source redirected outside Hugging Face's trusted HTTPS domains." }
+
+            val connection = network.openConnection(current) as? HttpsURLConnection
+                ?: throw IOException("The pinned model source did not provide HTTPS.")
+            connection.instanceFollowRedirects = false
+            connection.connectTimeout = CONNECT_TIMEOUT_MS
+            connection.readTimeout = READ_TIMEOUT_MS
+            connection.requestMethod = "GET"
+            connection.useCaches = false
+            connection.setRequestProperty("Accept", "application/octet-stream")
+            connection.setRequestProperty("Accept-Encoding", "identity")
+            connection.setRequestProperty("User-Agent", "Friday-Offline-Model-Provisioner/1")
+
+            val responseCode = try {
+                connection.responseCode
+            } catch (failure: Exception) {
+                connection.disconnect()
+                throw IOException("Could not connect to the pinned model source.", failure)
+            }
+
+            if (responseCode in REDIRECT_CODES) {
+                val location = connection.getHeaderField("Location")
+                connection.disconnect()
+                if (location.isNullOrBlank() || redirectIndex >= MAX_REDIRECTS) {
+                    throw IOException("The pinned model source exceeded Friday's redirect limit.")
+                }
+                val next = URL(current, location)
+                if (!next.protocol.equals("https", ignoreCase = true) ||
+                    !isTrustedHuggingFaceModelHost(next.host)
+                ) {
+                    throw IOException("The model source redirected outside Hugging Face's trusted HTTPS domains.")
+                }
+                current = next
+                return@repeat
+            }
+
+            if (responseCode != HTTP_OK) {
+                connection.disconnect()
+                throw IOException("The pinned model source returned HTTP $responseCode.")
+            }
+
+            val contentLength = connection.contentLengthLong
+            if (contentLength >= 0L && contentLength != expectedBytes) {
+                connection.disconnect()
+                throw IOException("The model source Content-Length does not match Friday's pinned size.")
+            }
+            return PinnedResponse(connection)
+        }
+        throw IOException("The pinned model source could not be opened.")
+    }
+
+    private data class PinnedResponse(val connection: HttpsURLConnection)
+
     companion object {
-        internal fun pinnedModelUrl(asset: OfflineModelAsset): HttpUrl {
-            require(asset.repository.matches(Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")))
-            require(asset.revision.matches(Regex("[0-9a-f]{7,40}")))
-            require(asset.filename.matches(Regex("[A-Za-z0-9_.-]+\\.gguf")))
-            return "https://huggingface.co/${asset.repository}/resolve/${asset.revision}/${asset.filename}?download=true"
-                .toHttpUrl()
-        }
-
-        internal fun isTrustedModelHost(host: String): Boolean {
-            val normalized = host.lowercase()
-            return normalized == "huggingface.co" ||
-                normalized == "hf.co" ||
-                normalized.endsWith(".huggingface.co") ||
-                normalized.endsWith(".hf.co")
-        }
-
-        private fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
-            .connectTimeout(30, TimeUnit.SECONDS)
-            .readTimeout(90, TimeUnit.SECONDS)
-            .writeTimeout(90, TimeUnit.SECONDS)
-            .callTimeout(30, TimeUnit.MINUTES)
-            .followRedirects(true)
-            .followSslRedirects(false)
-            .retryOnConnectionFailure(true)
-            .build()
+        private const val BUFFER_BYTES = 1024 * 1024
+        private const val CONNECT_TIMEOUT_MS = 20_000
+        private const val READ_TIMEOUT_MS = 120_000
+        private const val MAX_REDIRECTS = 5
+        private const val HTTP_OK = 200
+        private val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)
     }
 }
