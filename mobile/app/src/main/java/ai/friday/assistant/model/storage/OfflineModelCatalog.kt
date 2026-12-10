@@ -42,8 +42,10 @@ object OfflineModelCatalog {
     val fallback: OfflineModelAsset = resident
     val tinyFallback: OfflineModelAsset = resident
 
-    // A separate Qwen3.5 2B reasoning tier. Nano admits it only when the live
-    // RAM, thermal and battery budget can sustain its larger working set.
+    // Retained as metadata for existing private imports, but intentionally not
+    // advertised in the active catalog: the packaged worker rejects this
+    // artifact's chat-template fingerprint (0x407bbcdeb62737b7). Do not offer
+    // it until the worker and its template table are updated together.
     val reasoning = OfflineModelAsset(
         id = "qwen3.5-2b-uncensored",
         displayName = "Qwen3.5 2B Reasoning · Q4_K_M",
@@ -59,6 +61,6 @@ object OfflineModelCatalog {
 
     val advanced: OfflineModelAsset = reasoning
 
-    /** Only models whose architecture is supported by the active offline engine. */
-    val all: List<OfflineModelAsset> = listOf(resident, reasoning)
+    /** Only verified artifacts whose full GGUF/template contract matches this worker. */
+    val all: List<OfflineModelAsset> = listOf(resident)
 }
