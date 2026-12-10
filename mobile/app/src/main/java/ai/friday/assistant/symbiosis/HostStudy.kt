@@ -76,7 +76,7 @@ class HostStudy(fingerprint: HostFingerprint, restored: HostStudyRecord? = null)
         // reclaimable cache and device-specific reserves vary. Learn pressure
         // from Android LMK state, fresh kernel PSI, and observed OOM events.
         val memoryPressureObserved = host.lowMemory ||
-            host.systemMemoryPressureLevel in 1..2 ||
+            host.systemMemoryPressureLevel?.let { it in 1..2 } == true ||
             host.recentOomKills > 0L
         current = previous.copy(
             sampleCount = nextSamples,
