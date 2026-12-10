@@ -395,7 +395,7 @@ class NanoSymbioticController(
         liquidSymbiosis.observeHost(
             LiquidHostState(
                 availableMemoryMb = host.availableMemoryMb,
-                cpuLoad = host.cpuLoadPercent,
+                cpuLoad = host.cpuLoadPercent.takeIf { host.cpuLoadStatus == "available" } ?: 0.0,
                 thermalPressure = (host.thermalLevel / 2.0).coerceIn(0.0, 1.0),
                 batteryPercent = host.batteryPercent,
                 charging = host.isCharging
@@ -463,6 +463,7 @@ class NanoSymbioticController(
                 minOf(device.availableMemoryMb, kernelAvailableMb)
             } else device.availableMemoryMb,
             cpuLoadPercent = device.cpuLoadPercent,
+            cpuLoadStatus = device.cpuLoadStatus,
             thermalLevel = device.thermalLevel,
             batteryPercent = device.batteryPercent,
             isCharging = device.isCharging,
@@ -575,6 +576,7 @@ class NanoSymbioticController(
             HostStudyRecord(
                 fingerprint = savedFingerprint,
                 sampleCount = p.getProperty("sampleCount")?.toLongOrNull() ?: 0L,
+                cpuSampleCount = p.getProperty("cpuSampleCount")?.toLongOrNull() ?: 0L,
                 minimumAvailableMemoryMb = p.getProperty("minimumAvailableMemoryMb")?.toLongOrNull() ?: Long.MAX_VALUE,
                 maximumCpuLoadPercent = p.getProperty("maximumCpuLoadPercent")?.toDoubleOrNull() ?: 0.0,
                 averageCpuLoadEmaPercent = p.getProperty("averageCpuLoadEmaPercent")?.toDoubleOrNull() ?: 0.0,
@@ -615,6 +617,7 @@ class NanoSymbioticController(
                 setProperty("cpuCoreCount", r.fingerprint.cpuCoreCount.toString())
                 setProperty("primaryAbi", r.fingerprint.primaryAbi)
                 setProperty("sampleCount", r.sampleCount.toString())
+                setProperty("cpuSampleCount", r.cpuSampleCount.toString())
                 setProperty("minimumAvailableMemoryMb", r.minimumAvailableMemoryMb.toString())
                 setProperty("maximumCpuLoadPercent", r.maximumCpuLoadPercent.toString())
                 setProperty("averageCpuLoadEmaPercent", r.averageCpuLoadEmaPercent.toString())
