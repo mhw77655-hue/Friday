@@ -262,6 +262,22 @@ class NanoSymbioticController(
         return admission
     }
 
+    /** Admit incremental inference work for a model that is already resident. */
+    fun admitLoadedModelTurn(
+        workingSet: ModelWorkingSetEstimate,
+        requestedContextTokens: Int
+    ): ModelAdmission {
+        val host = readHost()
+        val admission = policy.admitLoadedModelTurn(
+            host = host,
+            workingSet = workingSet,
+            requestedContextTokens = requestedContextTokens,
+            additionalReserveMb = hostStudy.snapshot().additionalMemoryReserveMb
+        )
+        mutablePlan.value = admission.plan
+        return admission
+    }
+
     /** Exposes both reserve-adjusted admission headroom and raw host RAM for pressure decisions. */
     fun resourceSnapshot(): ResourceSnapshot {
         val raw = readHost()
