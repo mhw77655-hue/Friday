@@ -4,7 +4,8 @@ import androidx.lifecycle.ViewModel
 import ai.friday.assistant.latency.LatencyLayer
 import kotlinx.coroutines.flow.StateFlow
 
-data class Turn(val fromFriday: Boolean, val text: String, val verified: Boolean = true)
+/** Provider success is transport/runtime status, not factual verification of the reply. */
+data class Turn(val fromFriday: Boolean, val text: String, val providerSucceeded: Boolean = false)
 
 /**
  * Conversation UI adapter over the latency-first layer.
