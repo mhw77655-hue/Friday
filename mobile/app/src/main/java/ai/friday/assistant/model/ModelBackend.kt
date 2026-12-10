@@ -102,5 +102,6 @@ data class ModelHandle(
 class ModelGenerationFailure(
     val code: String,
     message: String,
-    val retryable: Boolean = false
-) : IllegalStateException(message)
+    val retryable: Boolean = false,
+    cause: Throwable? = null
+) : IllegalStateException(message, cause)
