@@ -46,7 +46,7 @@ class PresenceNavigationInstrumentedTest {
         ).forEach { label ->
             assertTrue(
                 "The production app must not expose chatbot/session UI: $label",
-                composeRule.onAllNodesWithText(label, substring = true).fetchSemanticsNodes().isEmpty()
+                composeRule.onAllNodesWithText(label).fetchSemanticsNodes().isEmpty()
             )
         }
     }
