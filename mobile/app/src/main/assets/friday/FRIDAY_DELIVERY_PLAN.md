@@ -4601,3 +4601,24 @@ This checkpoint supersedes the stale delivery state in 48.25.16. Repository stat
 5. Reconcile the objective ledger against this plan revision and continue the remaining end-of-year objectives in dependency order.
 
 No public release is authorized by this checkpoint. A successful build or signed artifact is not a substitute for phone acceptance or a completed Builder task.
+
+### 48.25.18 — 2026-12-11 post-merge correction
+
+This append-only correction supersedes the pre-merge status recorded in 48.25.17.
+
+- PR #453 is now merged as `7ba6e817ad76572c25699da684022a723b951acb`. Its resident inference admission fix, truthful model status and self-test changes are in current `main`.
+- Current `main` contains PR #450 (`d0708331e1953ea4ec8d68b704900de90a79956f`), PR #454 (`e4ad3a8344d4dd61077da6895413ab6c5a097b67`) and PR #453 (`7ba6e817ad76572c25699da684022a723b951acb`).
+- Canonical and APK-bundled plans remain byte-identical at revision 2026-12-11.
+- Mainline build run `48673412454` is building the integrated source and plan. Formal-contract run `48673412399` is also running. The PR branch build `48673359195` is validating the plan-synchronized branch. All automated JVM and instrumented/emulator test jobs remain skipped by owner direction.
+- The 1.0.1289 signed candidate is still an older candidate for commit `721dbf`; it does not contain PR #454 or PR #453 and must not be installed as the final update.
+- The phone remains on 1.0.1287 / source `05b3e50`. Its snapshot is fresh, but offline generation and model persistence are still unverified. Builder still has no proven completed cloud task.
+
+#### Current next execution order
+
+1. Complete the integrated mainline build, formal-contract verification and production signing for the current source. Keep publication disabled.
+2. Install the resulting signed candidate over 1.0.1287.
+3. Verify on the phone that the resident backend identity is truthful, run one safely admitted offline neural response, and confirm the model survives a normal reclaim interval. If incremental headroom is insufficient, preserve the model and defer generation rather than forcing it.
+4. Kick Builder once on the updated app. Verify cloud-decomposition and follow-up worker states, complete one public-repository no-additional-payment OVH task, and verify the resulting artifact/PR and task-specific CI.
+5. Confirm the new bundled plan hash/source revision on-device, reconcile stale objective tasks, then continue the remaining end-of-year objectives in dependency order.
+
+No public release is authorized. Build, signature and phone acceptance remain separate gates.
