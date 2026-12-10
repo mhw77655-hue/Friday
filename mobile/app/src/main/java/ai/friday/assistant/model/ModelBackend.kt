@@ -94,3 +94,13 @@ data class ModelHandle(
     val id: Long,
     val modelId: String
 )
+
+/**
+ * A typed local-inference failure. Non-retryable admission/runtime failures
+ * must not be retried repeatedly or represented as generated neural text.
+ */
+class ModelGenerationFailure(
+    val code: String,
+    message: String,
+    val retryable: Boolean = false
+) : IllegalStateException(message)
