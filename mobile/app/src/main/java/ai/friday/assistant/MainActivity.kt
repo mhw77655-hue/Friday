@@ -17,6 +17,26 @@ import kotlinx.coroutines.withContext
 import ai.friday.assistant.ui.navigation.FridayNavHost
 import ai.friday.assistant.ui.theme.FridayTheme
 
+internal fun videoShareSummary(mediaCount: Int, linkCount: Int): String {
+    require(mediaCount >= 0 && linkCount >= 0) { "Video counts cannot be negative." }
+    val messages = buildList {
+        if (mediaCount > 0) {
+            add(
+                "Imported $mediaCount video(s) into Friday's private storage. " +
+                    "Keyframe extraction is attempted; browsing and visual model interpretation are not available yet."
+            )
+        }
+        if (linkCount > 0) {
+            add(
+                "Saved $linkCount video link(s) privately. Friday does not download creator media from links; " +
+                    "share the actual video file to import it."
+            )
+        }
+    }
+    return messages.takeIf { it.isNotEmpty() }?.joinToString(" ")
+        ?: "No supported video content was imported."
+}
+
 class MainActivity : ComponentActivity() {
     private val micPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -178,10 +198,7 @@ class MainActivity : ComponentActivity() {
             if (items.isNotEmpty()) {
                 val mediaCount = items.count { it.localPath != null }
                 val linkCount = items.count { it.sharedUrl != null }
-                val message = when {
-                    mediaCount > 0 -> "Imported $mediaCount video(s). Open More → Video Experience for their status."
-                    else -> "Saved $linkCount video link(s). Share the actual video file when you want Friday to analyze it."
-                }
+                val message = videoShareSummary(mediaCount, linkCount)
                 Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
                 return@launch
             }
