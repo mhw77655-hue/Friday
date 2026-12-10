@@ -219,7 +219,11 @@ class Aarch64AsmModelBackend(
                     }
                     completed = true
                 }
-                is GenerationEvent.Failed -> throw IllegalStateException("${event.code}: ${event.message}")
+                is GenerationEvent.Failed -> throw ModelGenerationFailure(
+                    code = event.code,
+                    message = event.message,
+                    retryable = event.retryable
+                )
                 else -> Unit
             }
         }
