@@ -1154,6 +1154,15 @@ internal object FridayEngineeringCommandBridge {
                 .put("error_code", "resident_model_not_available")
                 .put("preflight", preflight)
         }
+        if (manager.loadedModelId(ModelTier.RESIDENT) != asset.id) {
+            return JSONObject()
+                .put("completed", false)
+                .put("skipped", true)
+                .put("tier", ModelTier.RESIDENT.name)
+                .put("model_id", asset.id)
+                .put("error_code", "resident_model_identity_mismatch")
+                .put("preflight", preflight)
+        }
         val startedAt = System.currentTimeMillis()
         return try {
             val result = withTimeoutOrNull(60_000L) {
