@@ -43,7 +43,7 @@ import ai.friday.assistant.ui.theme.FridayColors
 import ai.friday.assistant.ui.theme.FridayType
 
 /**
- * Task Inbox Screen — displays queued tasks awaiting execution.
+ * Task Inbox Screen — displays queued tasks and their local handling state.
  * Wired to the LocalTaskInbox backend.
  */
 @Composable
@@ -84,7 +84,12 @@ fun TaskInboxScreen(
         Text(
             text = "${openTaskCount} open task(s)",
             style = FridayType.Body.copy(fontSize = 14.sp),
-            modifier = Modifier.padding(bottom = 16.dp)
+            modifier = Modifier.padding(bottom = 8.dp)
+        )
+        Text(
+            text = "Inbox status describes local task handling or review; it is not proof that a code change was merged, released or installed.",
+            style = FridayType.Technical.copy(color = FridayColors.TextSecondary),
+            modifier = Modifier.testTag("task-inbox-status-scope").padding(bottom = 12.dp)
         )
 
         LazyColumn(
