@@ -44,6 +44,8 @@ class SessionsScreenInteractionInstrumentedTest {
             val active = runBlocking {
                 manager.startSession("current-fixture", "Current fixture message")
             }
+            assertEquals(1, archived.messageCount)
+            assertEquals(1, active.messageCount)
             compose.waitUntil(timeoutMillis = 5_000) {
                 manager.sessions.value.size == 2 && manager.activeSession.value?.id == active.id
             }
