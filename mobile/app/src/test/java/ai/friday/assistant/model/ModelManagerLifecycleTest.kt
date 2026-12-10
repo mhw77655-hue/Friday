@@ -390,6 +390,9 @@ class ModelManagerLifecycleTest {
         assertEquals(FailureCause.RESOURCE_EXHAUSTION, latest.failureCause)
         assertEquals(reason, latest.cause)
         assertTrue("the latest failure must retain its actionable reason", latest.userMessage.orEmpty().contains(reason))
+        val aggregate = surface.currentFailures.value.single()
+        assertEquals("the aggregate must not retain the obsolete native dependency", null, aggregate.dependency)
+        assertTrue("the aggregate must publish the latest actionable reason", aggregate.lastUserMessage.orEmpty().contains(reason))
     }
 
     @Test
