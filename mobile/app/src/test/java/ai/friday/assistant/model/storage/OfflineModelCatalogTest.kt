@@ -32,12 +32,12 @@ class OfflineModelCatalogTest {
         assertFalse(model.resident)
     }
 
-    @Test fun catalogContainsOnlyArchitecturesSupportedByTheActiveAssemblyEngine() {
+    @Test fun activeCatalogOffersOnlyTheVerifiedResidentArtifact() {
         assertEquals(
-            listOf(OfflineModelCatalog.resident.id, OfflineModelCatalog.reasoning.id),
+            listOf(OfflineModelCatalog.resident.id),
             OfflineModelCatalog.all.map { it.id }
         )
-        assertEquals(2, OfflineModelCatalog.all.map { it.id }.toSet().size)
+        assertEquals(1, OfflineModelCatalog.all.map { it.id }.toSet().size)
         assertTrue(OfflineModelCatalog.all.all { it.sha256?.matches(Regex("[0-9a-f]{64}")) == true })
     }
 
