@@ -4309,3 +4309,34 @@ No phone update is authorized.
 4. Build and sign a new candidate from the final accepted main SHA; verify signer, certificate fingerprint, checksum, source SHA and embedded plan; then owner-dispatch publication and install only after the physical acceptance gate.
 
 No phone update is authorized.
+
+
+## 48.24 Owner-directed correction: voice-first Presence, no user-facing chat sessions, and resident-model recovery — 2026-12-10
+
+**Authority:** the owner's explicit instruction in the active project conversation on 2026-12-10: remove the user-facing sessions experience and anything that makes Friday feel like a generic chatbot; fix the local neural model. This section supersedes earlier UI route inventories and Sessions acceptance statements wherever they conflict with this correction. Historical records remain unchanged.
+
+### Product surface correction
+
+- Remove the user-facing Sessions and Session Detail destinations, their More-menu entry, and the chat-style Conversation screen.
+- The primary interaction surface is **Presence**: voice-first, with no message transcript, chat bubbles, send composer, user-managed session list, or chatbot-style canned greeting.
+- Rename the Talk navigation entry and Home action to Presence.
+- Keep durable identity, memory and continuity internally. The owner is removing the chat/session product metaphor, not asking Friday to forget its accumulated context or restart its relationship on every launch.
+- Offline fallback wording must describe the actual local-model state plainly and must not present Friday as a generic AI assistant or imply neural generation is active.
+- Acceptance requires exercising microphone permission, start/stop listening, barge-in/interruption, speech output, app background/foreground, and voice-runtime failure. A visually correct Presence screen alone is insufficient.
+
+### Model root cause and corrective behavior
+
+- The enrolled device's imported Qwen3.5 2B file is not a valid active preset for the packaged worker. Its GGUF chat-template fingerprint is `0x407bbcdeb62737b7`; the packaged qwen35 adapter advertises `0xec78de75eacfb478`. The worker rejects the imported file before inference.
+- The same 2B file is also outside the current device budget: the latest live preflight required 2,438 MB including reserve while host memory was 2,004 MB; system available RAM was 2,163 MB, effective admission headroom 468 MB, and measured thermal level 2 (high). Do not bypass the resource or thermal governor.
+- The pinned Qwen3 0.6B Q4_K_M resident artifact is the active compatible seed model: repository `Qwen/Qwen3-0.6B-GGUF`, immutable revision `8e42d41f70cb6c571f58c3f31bd9287b372d97cc`, file `Qwen3-0.6B-Q4_K_M.gguf`, exact length 396,704,416 bytes, SHA-256 `b0638f08417a2d3c8652760462eb5407c6e30173cf9608ad0820757a281eea0e`.
+- The resident artifact is not installed on the enrolled device as of this evidence snapshot. Provisioning must be explicit, show the 397 MB transfer size, remain HTTPS-only, verify exact length and SHA-256, and pass through the existing private-vault GGUF validation before activation.
+- Do not advertise the incompatible Qwen3.5 2B artifact in the active catalog until its worker template support is implemented and independently tested.
+- If a reasoning-tier artifact is rejected by the worker or resource admission, the default cognitive path must fall back to the resident tier using the resident tier's own canonical model ID and saved selection. Explicit owner-selected model imports must fail closed rather than silently substitute another model.
+- Keep one canonical resident handle. The reasoning fallback must reuse it rather than loading a second copy of the same weights.
+
+### Evidence and release gate
+
+- PR #431 contains the current implementation candidate: voice-first Presence, removal of user-facing Sessions/Conversation UI, pinned resident-model provisioning, unsupported-preset exclusion, and model-tier fallback.
+- The PR is not accepted until exact-head JVM tests, Android build/lint, disposable-device instrumentation, and source audit pass.
+- Passing CI is not proof of actual neural generation. The owner must install the signed candidate, explicitly download the pinned resident model, and verify on-device model availability plus a real generated response with the heuristic provider inactive.
+- If thermal or memory admission defers activation, preserve the verified model file and report the exact runtime reason; retry only when the governor permits it. Do not claim the model is fixed or release-ready until a physical-device generation is observed.
