@@ -501,12 +501,12 @@ class SettingsScreenInteractionInstrumentedTest {
             .assertIsDisplayed()
 
         assertTrue(
-            "External providers must not be presented as the live conversation runtime.",
+            "External providers must not be presented as Friday's everyday voice or cognition runtime.",
             compose.onAllNodesWithText("live conversation provider", substring = true)
                 .fetchSemanticsNodes().isEmpty()
         )
         assertTrue(
-            "External providers must not be presented as the route for normal conversations.",
+            "External providers must not be presented as the route for ordinary Presence turns.",
             compose.onAllNodesWithText("normal conversations", substring = true)
                 .fetchSemanticsNodes().isEmpty()
         )
