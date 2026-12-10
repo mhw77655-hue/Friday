@@ -87,15 +87,15 @@ class HeuristicAdapter : ModelProvider {
     private fun generateHeuristicResponse(input: String): String {
         val lower = input.lowercase()
         return when {
-            lower.contains("status") -> "System status: All systems nominal. HumanCore active. Voice stack: Vosk + Sherpa + TTS. CompanionCore: Presence engine running."
-            lower.contains("hello") || lower.contains("hi ") || lower == "hi" -> "Hello. I'm FRIDAY, running in heuristic mode (offline fallback). How can I help?"
-            lower.contains("who are you") || lower.contains("what are you") -> "I am FRIDAY, an AI assistant. Currently running in heuristic offline mode with no model backend connected."
-            lower.contains("help") -> "Available: status, help, time, date. In heuristic mode, I can only respond to known patterns."
+            lower.contains("status") -> "Local fallback is active. No neural model is loaded."
+            lower.contains("hello") || lower.contains("hi ") || lower == "hi" -> "Hey. I'm Friday. My neural model isn't loaded yet."
+            lower.contains("who are you") || lower.contains("what are you") -> "I'm Friday, the presence on this device. My neural model isn't loaded, so I can only handle a few local functions."
+            lower.contains("help") -> "Local functions available: status, time and date. Neural generation is unavailable until the resident model is loaded."
             lower.contains("time") -> "Current time: ${java.time.LocalTime.now()}"
             lower.contains("date") -> "Today's date: ${java.time.LocalDate.now()}"
-            lower.contains("model") -> "Current model: Heuristic Fallback (offline). No LLM backend connected."
-            lower.contains("environment") -> "Current environment: Offline Persona (heuristic mode)."
-            else -> "I'm running in heuristic offline mode. I can answer: status, help, time, date. For full conversation, connect a model backend."
+            lower.contains("model") -> "No neural model is loaded. The local fallback is active."
+            lower.contains("environment") -> "Friday is running in the local offline environment."
+            else -> "My neural model isn't loaded. I can still report system status, time and date."
         }
     }
 }
