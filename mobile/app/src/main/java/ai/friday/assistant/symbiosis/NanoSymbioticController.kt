@@ -398,10 +398,14 @@ class NanoSymbioticController(
         liquidSymbiosis.observeHost(
             LiquidHostState(
                 availableMemoryMb = host.availableMemoryMb,
-                cpuLoad = host.cpuLoadPercent.takeIf { host.cpuLoadStatus == "available" } ?: 0.0,
+                cpuLoad = host.cpuLoadPercent,
                 thermalPressure = (host.thermalLevel / 2.0).coerceIn(0.0, 1.0),
                 batteryPercent = host.batteryPercent,
-                charging = host.isCharging
+                charging = host.isCharging,
+                cpuLoadMeasured = host.cpuLoadStatus == "available",
+                memoryPressureObserved = host.lowMemory ||
+                    host.systemMemoryPressureLevel?.let { it in 1..2 } == true ||
+                    host.recentOomKills > 0L
             )
         )
         mutablePlan.value = policy.plan(applyLearnedHostReserve(host))
