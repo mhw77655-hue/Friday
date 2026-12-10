@@ -386,7 +386,7 @@ class ModelManagerLifecycleTest {
             modelId = "friday-resident:latest"
         )
 
-        val latest = surface.recentFailures.value.last()
+        val latest = surface.recentFailures.value.first()
         assertEquals(FailureCause.RESOURCE_EXHAUSTION, latest.failureCause)
         assertEquals(reason, latest.cause)
         assertTrue("the latest failure must retain its actionable reason", latest.userMessage.orEmpty().contains(reason))
