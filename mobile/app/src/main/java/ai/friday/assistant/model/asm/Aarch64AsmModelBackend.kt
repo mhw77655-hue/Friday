@@ -8,6 +8,7 @@ import ai.friday.assistant.model.ModelBackendCapabilities
 import ai.friday.assistant.model.GenerationEvent
 import ai.friday.assistant.model.StreamingModelBackend
 import ai.friday.assistant.model.ModelGenerationOptions
+import ai.friday.assistant.model.ModelGenerationFinishReason
 import java.io.ByteArrayOutputStream
 import java.io.EOFException
 import java.io.File
@@ -201,14 +202,27 @@ class Aarch64AsmModelBackend(
         options: ModelGenerationOptions
     ): String {
         val generated = StringBuilder()
+        var completed = false
         generateStream(handle, prompt, options).collect { event ->
             when (event) {
                 is GenerationEvent.TextDelta -> generated.append(event.text)
-                is GenerationEvent.Failed -> throw IllegalStateException("\${event.code}: \${event.message}")
+                is GenerationEvent.Completed -> {
+                    if (event.finishReason == ModelGenerationFinishReason.CANCELLED) {
+                        throw CancellationException("AArch64 inference was cancelled.")
+                    }
+                    check(ModelGenerationFinishReason.isSuccessful(event.finishReason)) {
+                        "AArch64 worker ended without successful inference: ${event.finishReason}"
+                    }
+                    completed = true
+                }
+                is GenerationEvent.Failed -> throw IllegalStateException("${event.code}: ${event.message}")
                 else -> Unit
             }
         }
-        return generated.toString()
+        check(completed) { "AArch64 worker stream ended without a successful completion event." }
+        return generated.toString().also {
+            check(it.isNotBlank()) { "AArch64 worker completed without generated text." }
+        }
     }
 
     /**
