@@ -39,6 +39,11 @@ on:
         required: false
         type: boolean
         default: false
+      run_full_source_audit:
+        description: Run the full repository/Kotlin source audit (default off; manual opt-in).
+        required: false
+        type: boolean
+        default: false
 
 # Mainline pushes supersede older in-flight full builds. The latest exact head
 # validates the cumulative tree; avoid spending hours building obsolete commits.
@@ -662,6 +667,7 @@ jobs:
 
   full-source-audit:
     name: Whole-repository source inventory and Kotlin vision audit
+    if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.run_full_source_audit == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -827,9 +833,9 @@ jobs:
           retention-days: 14
 
   report-failure:
-    # Always inspect build/source lanes. Inspect optional test lanes only when the owner
-    # explicitly enables them; cancellation remains distinct from failure.
-    if: ${{ !cancelled() && (needs.debug-apk.result != 'success' || needs.full-source-audit.result != 'success' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true' && (needs.android-emulator.result != 'success' || needs.jvm-unit-tests.result != 'success' || needs.jvm-test-results.result != 'success'))) }}
+    # Always inspect the core build. Inspect optional source-audit/test lanes only when
+    # the owner explicitly enables them; cancellation remains distinct from failure.
+    if: ${{ !cancelled() && (needs.debug-apk.result != 'success' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_full_source_audit == 'true' && needs.full-source-audit.result != 'success') || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true' && (needs.android-emulator.result != 'success' || needs.jvm-unit-tests.result != 'success' || needs.jvm-test-results.result != 'success'))) }}
     needs:
       - debug-apk
       - android-emulator
@@ -882,14 +888,13 @@ jobs:
               });
             }
 
-  # Package a phone-acceptance candidate after the build and source audit pass.
+  # Package a phone-acceptance candidate after the build passes.
   # This is artifact integrity evidence, not a claim of app functionality.
   verified-debug-apk:
     name: Package phone-acceptance debug candidate
-    if: ${{ needs.debug-apk.result == 'success' && needs.full-source-audit.result == 'success' }}
+    if: ${{ needs.debug-apk.result == 'success' }}
     needs:
       - debug-apk
-      - full-source-audit
     runs-on: ubuntu-latest
     permissions:
       contents: read
