@@ -9,6 +9,7 @@ import ai.friday.assistant.model.GenerationEvent
 import ai.friday.assistant.model.StreamingModelBackend
 import ai.friday.assistant.model.ModelGenerationOptions
 import ai.friday.assistant.model.ModelGenerationFinishReason
+import ai.friday.assistant.model.ModelGenerationFailure
 import java.io.ByteArrayOutputStream
 import java.io.EOFException
 import java.io.File
@@ -210,8 +211,11 @@ class Aarch64AsmModelBackend(
                     if (event.finishReason == ModelGenerationFinishReason.CANCELLED) {
                         throw CancellationException("AArch64 inference was cancelled.")
                     }
-                    check(ModelGenerationFinishReason.isSuccessful(event.finishReason)) {
-                        "AArch64 worker ended without successful inference: ${event.finishReason}"
+                    if (!ModelGenerationFinishReason.isSuccessful(event.finishReason)) {
+                        throw ModelGenerationFailure(
+                            code = "UNSUCCESSFUL_WORKER_FINISH_REASON",
+                            message = "AArch64 worker ended without successful inference: ${event.finishReason}"
+                        )
                     }
                     completed = true
                 }
