@@ -805,8 +805,11 @@ class GitHubDevelopmentRepositoryClient(
     /** Read-only CI status inspection for a candidate commit. */
     fun inspectCandidateChecks(commitSha: String): CandidateChecks {
         require(commitSha.matches(Regex("[0-9a-f]{40}"))) { "Candidate commit SHA is invalid." }
-        val checks = getJson(apiRoot + "/commits/" + commitSha + "/check-runs?per_page=100")
-        val runs = checks.optJSONArray("check_runs") ?: JSONArray()
+        // Fine-grained PATs do not support the Checks API. Read the
+        // repository's Actions workflow runs for this commit instead; this
+        // uses the Actions: read permission already required for dispatch.
+        val workflowRuns = getJson(apiRoot + "/actions/runs?head_sha=" + commitSha + "&per_page=100")
+        val runs = workflowRuns.optJSONArray("workflow_runs") ?: JSONArray()
         val details = mutableListOf<String>()
         var completed = 0
         var failed = 0
