@@ -248,7 +248,7 @@ private fun ExternalProposalReviewCard(task: InboxTask, taskInbox: LocalTaskInbo
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(
-            "CHATGPT PROPOSAL · NOT EXECUTABLE",
+            "EXTERNAL PROPOSAL · NOT EXECUTABLE",
             style = FridayType.Technical.copy(fontSize = 10.sp, color = FridayColors.TextSecondary)
         )
         instructions?.takeIf { it.isNotBlank() }?.let {
