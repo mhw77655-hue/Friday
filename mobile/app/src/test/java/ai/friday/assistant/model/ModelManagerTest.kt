@@ -188,6 +188,35 @@ class ModelManagerTest {
         assertTrue(manager.isTierAvailable(ModelTier.RESIDENT))
     }
 
+    @Test
+    fun `reasoning fallback reuses the already loaded resident handle without loading duplicate weights`() = runBlocking {
+        val backend = ReasoningTemplateMismatchBackend()
+        val manager = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = backend,
+            autoSweep = false
+        )
+        val resident = manager.request(
+            role = OrganRole.RESIDENT,
+            task = "preload-resident",
+            modelId = "friday-resident:latest"
+        )
+
+        val wake = manager.wake(
+            role = OrganRole.REASONING,
+            task = "reasoning-reuses-resident"
+        )
+
+        assertEquals(ModelTier.RESIDENT, wake.servedTier)
+        assertEquals(resident.id, wake.handle.id)
+        assertEquals(
+            listOf("friday-resident:latest", "friday-reasoning:latest"),
+            backend.loadedModelIds
+        )
+        assertTrue(manager.isTierAvailable(ModelTier.RESIDENT))
+    }
+
     private class ReasoningTemplateMismatchBackend(
         private val delegate: FakeModelBackend = FakeModelBackend()
     ) : ModelBackend by delegate {
