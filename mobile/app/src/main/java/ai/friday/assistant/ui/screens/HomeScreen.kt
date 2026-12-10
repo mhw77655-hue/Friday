@@ -152,7 +152,7 @@ fun HomeScreen(
                 ) {
                     TextButton(onClick = onOpenObjectives) { Text("OBJECTIVES") }
                     TextButton(onClick = onOpenIndividual) { Text("INDIVIDUALITY") }
-                    TextButton(onClick = onOpenConversation) { Text("PRESENCE") }
+                    TextButton(onClick = onOpenPresence) { Text("PRESENCE") }
                 }
             }
         }
