@@ -22,8 +22,8 @@ internal fun videoShareSummary(mediaCount: Int, linkCount: Int): String {
     val messages = buildList {
         if (mediaCount > 0) {
             add(
-                "Imported $mediaCount video(s) into Friday's private library. " +
-                    "Keyframe extraction is attempted; visual model interpretation is not available yet."
+                "Imported $mediaCount video(s) into Friday's private storage. " +
+                    "Keyframe extraction is attempted; browsing and visual model interpretation are not available yet."
             )
         }
         if (linkCount > 0) {

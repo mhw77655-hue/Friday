@@ -10,8 +10,8 @@ class VideoShareSummaryTest {
     fun mediaImportDoesNotDirectOwnersToTheHiddenVideoExperience() {
         val summary = videoShareSummary(mediaCount = 2, linkCount = 0)
 
-        assertTrue(summary.contains("private library"))
-        assertTrue(summary.contains("visual model interpretation is not available yet"))
+        assertTrue(summary.contains("private storage"))
+        assertTrue(summary.contains("browsing and visual model interpretation are not available yet"))
         assertFalse(summary.contains("Video Experience"))
     }
 
