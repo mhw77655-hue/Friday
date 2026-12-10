@@ -113,13 +113,13 @@ class ChatGPTPlanSeat(
     }
 
     /**
-     * Foreground, owner-initiated Friday conversation using the already
-     * authorized ChatGPT plan. This is deliberately separate from [speak]:
-     * it does not use the background-consent path, and it never shares the
-     * conversation with background Builder automation. The request is
-     * non-persistent (store=false) and returns only after response.completed.
+     * Bounded networked reasoning request for Friday's machine-side research path.
+     * It is separate from the local human-side voice/cognition runtime and from
+     * [speak]'s explicit background-consent path. Only the supplied task prompt
+     * is sent; the request is non-persistent (store=false) and returns only
+     * after response.completed.
      */
-    suspend fun respondToFridayConversation(
+    suspend fun respondToExternalReasoningTask(
         systemPrompt: String,
         prompt: String,
         onDelta: (String) -> Unit = {}
@@ -196,6 +196,14 @@ class ChatGPTPlanSeat(
             ChatGPTPlanConversationResult(model = modelSlug, text = text)
         }
     }
+
+    @Deprecated("Use respondToExternalReasoningTask; ChatGPT is an external reasoning resource, not Friday's live turn runtime.")
+    suspend fun respondToFridayConversation(
+        systemPrompt: String,
+        prompt: String,
+        onDelta: (String) -> Unit = {}
+    ): ChatGPTPlanConversationResult =
+        respondToExternalReasoningTask(systemPrompt, prompt, onDelta)
 
     override suspend fun speak(request: SeatRequest): SeatReply = withContext(Dispatchers.IO) {
         if (request.dataClass != SeatDataClass.PUBLIC || !request.externallyShareable) {
