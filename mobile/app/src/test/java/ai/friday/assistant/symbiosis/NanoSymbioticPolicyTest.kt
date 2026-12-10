@@ -373,7 +373,7 @@ class NanoSymbioticPolicyTest {
     @Test
     fun `loaded model turn admission does not charge resident weights twice`() {
         val host = HostResourceState(
-            availableMemoryMb = 800,
+            availableMemoryMb = 900,
             cpuLoadPercent = 20.0,
             thermalLevel = 0,
             batteryPercent = 80,
@@ -387,6 +387,9 @@ class NanoSymbioticPolicyTest {
             auxiliaryBytes = 100L * 1024L * 1024L,
             complete = true
         )
+
+        val fullLoadAdmission = policy.admitModel(host, workingSet, 2048)
+        assertFalse(fullLoadAdmission.allowed)
 
         val admission = policy.admitLoadedModelTurn(host, workingSet, 2048)
 
