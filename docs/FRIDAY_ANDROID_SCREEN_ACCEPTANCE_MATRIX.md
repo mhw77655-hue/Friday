@@ -22,7 +22,7 @@ The user-facing Sessions, Session Detail, and chat-style Conversation destinatio
 | # | Route | Screen | Direct screen instrumentation | Current acceptance state | Next meaningful test |
 |---:|---|---|---|---|---|
 | 1 | `home` | Home | `HomeScreenInteractionInstrumentedTest` | R + I | Verify maintenance lane durable outcomes; queued work is not completion. |
-| 2 | `presence` | Presence | `PresenceScreenInteractionInstrumentedTest` (added in PR #431) | R + I (surface and action wiring only) | On-device microphone permission, real ASR, start/stop, barge-in, streamed speech, background/foreground and voice failure recovery. |
+| 2 | `presence` | Presence | `PresenceScreenInteractionInstrumentedTest` + `PresenceNavigationInstrumentedTest` (added in PR #431) | R + I (surface and action wiring only) | On-device microphone permission, real ASR, start/stop, barge-in, streamed speech, background/foreground and voice failure recovery. |
 | 3 | `missions` | Objectives | None found | R only | Plan sync, objective state, task dependency display and stale-plan handling. |
 | 4 | `memory` | Memory | None found | R only | Query/add/update behavior, persistence, privacy controls and restart recovery. |
 | 5 | `tools` | Capabilities | None found | R only | Distinguish declarations, runtime availability, granted permissions and accepted features; test every action. |
