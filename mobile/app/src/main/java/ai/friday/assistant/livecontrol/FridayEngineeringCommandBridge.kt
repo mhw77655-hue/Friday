@@ -495,13 +495,19 @@ internal object FridayEngineeringCommandBridge {
     private fun builderKick(context: Context, args: JSONObject): JSONObject {
         requireOnlyKeys(args, emptySet())
         val before = builderStatus(context, JSONObject())
-        if (!before.optBoolean("execution_ready")) {
+        // Planning/decomposition is local and does not publish source. Keep it
+        // available as soon as a real local model or eligible free resource is
+        // ready; the worker independently requires repository authorization
+        // before candidate creation, CI inspection, or any GitHub write.
+        if (!before.optBoolean("planning_ready")) {
             return before
                 .put("kick_requested", false)
-                .put("kick_blocked", "repository_credential_or_source_synthesis_unavailable")
+                .put("kick_blocked", "no_local_or_no_additional_payment_planning_resource")
         }
         ObjectiveExecutionWorker.enqueue(context)
-        return builderStatus(context, JSONObject()).put("kick_requested", true)
+        return builderStatus(context, JSONObject())
+            .put("kick_requested", true)
+            .put("kick_mode", if (before.optBoolean("execution_ready")) "FULL_EXECUTION" else "LOCAL_PLAN_ONLY")
     }
 
     internal fun summarizeBuilderReadiness(
@@ -521,6 +527,10 @@ internal object FridayEngineeringCommandBridge {
         val localModelLoaded = residentModelAvailable || reasoningModelAvailable
         val localModelAvailable = localModelLoaded && localGenerationOptionsAvailable
         val cloudResourcePoolReady = builderCloudResources.isNotEmpty()
+        // Local objective decomposition and evidence planning are safe to run
+        // without repository credentials. Publishing source, reading private
+        // repository data and candidate verification remain separately gated.
+        val planningReady = localModelAvailable || cloudResourcePoolReady
         val cloudExecutionReady = cloudResourcePoolReady && githubCredentialConfigured
         val sourceSynthesisReady = githubCredentialConfigured &&
             (localModelAvailable || cloudResourcePoolReady)
@@ -538,6 +548,13 @@ internal object FridayEngineeringCommandBridge {
             .put("chatgpt_plan_connected", chatGptConnected)
             .put("chatgpt_plan_semantics", "optional_provider_not_a_builder_readiness_requirement")
             .put("github_repository_credential_configured", githubCredentialConfigured)
+            .put("planning_ready", planningReady)
+            .put("planning_mode", when {
+                localModelAvailable && cloudResourcePoolReady -> "LOCAL_PREFERRED_CLOUD_FALLBACK"
+                localModelAvailable -> "LOCAL_ONLY"
+                cloudResourcePoolReady -> "CLOUD_ONLY"
+                else -> "UNAVAILABLE"
+            })
             .put("resident_model_available", residentModelAvailable)
             .put("reasoning_model_available", reasoningModelAvailable)
             .put("local_model_available", localModelAvailable)
