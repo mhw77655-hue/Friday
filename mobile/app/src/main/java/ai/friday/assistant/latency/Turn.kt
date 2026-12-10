@@ -1,0 +1,11 @@
+package ai.friday.assistant.latency
+
+/**
+ * Internal record of a completed or pending Friday turn.
+ * Provider success describes runtime delivery, not factual verification.
+ */
+data class Turn(
+    val fromFriday: Boolean,
+    val text: String,
+    val providerSucceeded: Boolean = false
+)
