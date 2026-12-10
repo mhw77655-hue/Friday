@@ -138,7 +138,7 @@ fun VoiceStudioScreen() {
                     if (referenceAvailable)
                         "Your reference sample stays local. Pocket TTS uses it only when its model files are already installed. If the pack is absent, reference cloning is unavailable; Friday will not silently substitute another voice."
                     else
-                        "Piper is used only when its model files are already installed. Otherwise Friday uses an installed offline Android voice. Friday never downloads voice packs during conversations."
+                        "Piper is used only when its model files are already installed. Otherwise Friday uses an installed offline Android voice. Friday never downloads voice packs automatically."
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
