@@ -143,6 +143,19 @@ class AndroidResourceSnapshot(private val context: Context) : ResourceSnapshot {
         val current = readProcStat()
         lastCpuSampleAtMs = now
         if (current == null) {
+            // Some Android builds deny the app UID direct /proc/stat access even
+            // while Friday's already-authorized Shizuku UserService can read the
+            // same aggregate counters. Reuse only a fresh, completed Shizuku CPU
+            // measurement; never substitute an estimate or a stale sample.
+            val kernelCpu = ShizukuMemoryTelemetry.current()
+                ?.takeIf { it.cpuLoadStatus == "available" }
+                ?.cpuLoadPercent
+            if (kernelCpu != null && kernelCpu.isFinite()) {
+                previousCpuSample = null
+                cachedCpuLoadPercent = kernelCpu.coerceIn(0.0, 100.0)
+                lastCpuLoadStatus = "available"
+                return cachedCpuLoadPercent
+            }
             lastCpuLoadStatus = "proc_stat_unreadable_or_malformed"
             return cachedCpuLoadPercent
         }
