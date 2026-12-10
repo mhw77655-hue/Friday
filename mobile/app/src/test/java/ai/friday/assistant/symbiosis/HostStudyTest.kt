@@ -30,7 +30,7 @@ class HostStudyTest {
         )
         val result = study.observe(
             HostResourceState(availableMemoryMb = 1100, cpuLoadPercent = 80.0,
-                thermalLevel = 2, batteryPercent = 34, isCharging = false),
+                thermalLevel = 2, batteryPercent = 34, isCharging = false, lowMemory = true),
             processPssMb = 910,
             observedAtMs = 200
         )
@@ -51,7 +51,7 @@ class HostStudyTest {
         repeat(5) {
             study.observe(
                 HostResourceState(availableMemoryMb = 900, cpuLoadPercent = 40.0,
-                    thermalLevel = 2, batteryPercent = 60, isCharging = false),
+                    thermalLevel = 2, batteryPercent = 60, isCharging = false, lowMemory = true),
                 processPssMb = 700,
                 observedAtMs = it.toLong() + 1L
             )
