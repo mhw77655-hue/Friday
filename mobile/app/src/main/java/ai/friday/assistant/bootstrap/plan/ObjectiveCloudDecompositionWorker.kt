@@ -234,6 +234,7 @@ class ObjectiveCloudDecompositionWorker(
                     30,
                     TimeUnit.SECONDS
                 )
+                .addTag(WORK_TAG_PREFIX)
                 .addTag(WORK_TAG_PREFIX + taskId)
                 .build()
             val uniqueName = WORK_TAG_PREFIX + taskId + "-safe-retry-" + attempt
@@ -259,6 +260,7 @@ class ObjectiveCloudDecompositionWorker(
                     30,
                     TimeUnit.SECONDS
                 )
+                .addTag(WORK_TAG_PREFIX)
                 .addTag(WORK_TAG_PREFIX + taskId)
                 .build()
             WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
