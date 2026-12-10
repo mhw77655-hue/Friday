@@ -163,7 +163,36 @@ class ModelManagerTest {
         assertEquals(0, backend.unaryCalls)
     }
 
-    private class StreamingTestBackend : StreamingModelBackend {
+    @Test
+    fun `unknown worker stop reason never counts as successful neural generation`() = runBlocking {
+        val backend = StreamingTestBackend(finishReason = "unknown_worker_stop")
+        val scope = CoroutineScope(Dispatchers.Default)
+        val manager = ModelManager(
+            context = null,
+            scope = scope,
+            backend = backend,
+            autoSweep = false
+        )
+        val handle = manager.request(OrganRole.RESIDENT, task = "unknown-finish-reason")
+        manager.noteTurnServe(handle)
+        manager.send("This must not be marked as a successful neural response.")
+
+        withTimeout(5_000L) {
+            manager.status.first { it.contains("brain unreachable after") }
+        }
+
+        assertTrue("Unknown finish reasons must not record a successful neural model.",
+            manager.lastNeuralModelId.value == null)
+        assertTrue("Failed inference must not publish generated text.",
+            manager.lastReply.value.isNotBlank())
+        assertTrue("The test must exercise the real streaming backend.",
+            backend.streamCalls > 0)
+        scope.cancel()
+    }
+
+    private class StreamingTestBackend(
+        private val finishReason: String = ModelGenerationFinishReason.EOS
+    ) : StreamingModelBackend {
         var streamCalls = 0
         var unaryCalls = 0
         private var handle: ModelHandle? = null
@@ -181,7 +210,7 @@ class ModelManagerTest {
                 streamCalls++
                 emit(GenerationEvent.TextDelta(0, "streamed:"))
                 emit(GenerationEvent.TextDelta(1, prompt))
-                emit(GenerationEvent.Completed(2, "eos"))
+                emit(GenerationEvent.Completed(2, finishReason))
             }
 
         override fun capabilities(): ModelBackendCapabilities = ModelBackendCapabilities(
