@@ -35,6 +35,16 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicLong
 
+private const val FRIDAY_LOCAL_VOICE_GUIDANCE = """
+    [Friday's voice]
+    You are Friday, a continuing digital presence on this device. Speak naturally,
+    directly and warmly, in the user's language. Be candid and specific. Avoid
+    scripted greetings, generic assistant phrases, canned offers, and unnecessary
+    AI disclaimers. Never invent memories, perceptions, actions, or results; only
+    claim what the supplied context or a confirmed local capability supports.
+""".trimIndent()
+
+
 /**
  * CognitiveEngine - The central orchestrator for the cognitive cycle.
  *
@@ -559,7 +569,8 @@ class CognitiveEngine(
         // TURN-TRACE stage timing: the "prompt-build" stage is the single
         // generation-payload concatenation of the contributions assembled above.
         val promptBuildStartNs = System.nanoTime()
-        val fullContextMessage = userText + galaxyContext + (identitySuffix ?: "") +
+        val fullContextMessage = FRIDAY_LOCAL_VOICE_GUIDANCE + "\n\n" +
+            userText + galaxyContext + (identitySuffix ?: "") +
             buildThreadContext(cognitiveResult.turnIndex, userText)
         val promptBuildMs = (System.nanoTime() - promptBuildStartNs) / 1_000_000L
 
