@@ -51,6 +51,13 @@ interface ModelBackend {
      */
     fun isAvailable(handle: ModelHandle): Boolean = true
 
+    /**
+     * Return the backend-resolved identity, not merely the caller's logical alias.
+     * Backends that resolve aliases or imported handles should override this.
+     */
+    fun resolvedModelId(handle: ModelHandle): String? =
+        handle.modelId.takeIf { isLoaded(handle) && isAvailable(handle) }
+
     /** A privacy-bounded explanation when a typed handle is loaded but not usable. */
     fun unavailableReason(handle: ModelHandle): String? = null
 }
