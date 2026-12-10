@@ -209,6 +209,16 @@ class NanoSymbioticPolicy {
         additionalReserveMb: Long = 0L
     ): ModelAdmission {
         val currentPlan = plan(host)
+        if (!workingSet.complete) {
+            return ModelAdmission(
+                allowed = false,
+                contextTokens = 0,
+                requiredMemoryMb = Long.MAX_VALUE,
+                reason = "Loaded GGUF memory profile is incomplete; refusing another inference turn rather than guessing scratch requirements.",
+                plan = currentPlan,
+                residentWeightsAlreadyLoaded = true
+            )
+        }
         val residentBytes = Math.addExact(
             Math.addExact(workingSet.directWeightBytes, workingSet.convertedWeightBytes),
             workingSet.auxiliaryBytes
@@ -217,21 +227,6 @@ class NanoSymbioticPolicy {
         val directWeightMb = ceil(workingSet.directWeightBytes.toDouble() / (1024.0 * 1024.0)).toLong()
         val convertedWeightMb = ceil(workingSet.convertedWeightBytes.toDouble() / (1024.0 * 1024.0)).toLong()
         val auxiliaryMemoryMb = ceil(workingSet.auxiliaryBytes.toDouble() / (1024.0 * 1024.0)).toLong()
-
-        if (!workingSet.complete) {
-            return ModelAdmission(
-                allowed = false,
-                contextTokens = 0,
-                requiredMemoryMb = Long.MAX_VALUE,
-                reason = "Loaded GGUF memory profile is incomplete; refusing another inference turn rather than guessing scratch requirements.",
-                plan = currentPlan,
-                estimatedResidentWeightMb = residentWeightMb,
-                directWeightMb = directWeightMb,
-                convertedWeightMb = convertedWeightMb,
-                auxiliaryMemoryMb = auxiliaryMemoryMb,
-                residentWeightsAlreadyLoaded = true
-            )
-        }
 
         val blockedReason = when {
             host.lowMemory || host.systemMemoryPressureLevel == 2 || host.recentOomKills > 0L ->
