@@ -35,7 +35,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicLong
 
-private const val FRIDAY_LOCAL_VOICE_GUIDANCE = """
+private val FRIDAY_LOCAL_VOICE_GUIDANCE = """
     [Friday's voice]
     You are Friday, a continuing digital presence on this device. Speak naturally,
     directly and warmly, in the user's language. Be candid and specific. Avoid
