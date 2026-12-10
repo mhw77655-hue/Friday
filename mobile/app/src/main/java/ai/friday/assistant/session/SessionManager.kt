@@ -14,12 +14,10 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicLong
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.asLiveData
 
 /**
- * SessionManager - manages conversation sessions locally.
- * Persists to filesDir/sessions/sessions.jsonl.
+ * Internal continuity store for Friday's durable interaction history.
+ * Persists owner-private records under filesDir/sessions/; no UI observes this store.
  *
  * Initialization is an explicit barrier: callers cannot mutate state while the
  * asynchronous disk snapshot is still loading. All compound state/file updates
@@ -252,12 +250,6 @@ class SessionManager(
         fileStorage.write(activeSessionFile, sessionId ?: "")
     }
 
-    /** UI-friendly observe method returning LiveData of all sessions. */
-    fun observeSessionsForUI(): LiveData<List<Session>> = sessions.asLiveData(Dispatchers.Main)
-
-    /** UI-friendly observe method returning LiveData of active session. */
-    fun observeActiveSessionForUI(): LiveData<Session?> = activeSession.asLiveData(Dispatchers.Main)
-
     companion object {
         fun create(context: Context = android.app.Application()): SessionManager = SessionManager(
             context = context,
@@ -267,7 +259,7 @@ class SessionManager(
     }
 }
 
-/** Conversation session */
+/** Internal continuity record; never exposed as a user-managed session. */
 data class Session(
     val id: String,
     val environmentId: String,
@@ -309,7 +301,7 @@ data class Session(
     }
 }
 
-/** Session message */
+/** Stored interaction event used only for continuity and learning. */
 data class SessionMessage(
     val id: String,
     val role: MessageRole,
