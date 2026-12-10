@@ -73,7 +73,33 @@ class OfflineModelLibrary(context: Context) {
     val state = mutableState.asStateFlow()
     val operationState = operationController.state
 
-    fun installedFile(asset: OfflineModelAsset): File = File(modelDir, asset.filename)
+    fun installedFile(asset: OfflineModelAsset): File {
+        validateAssetPath(asset)
+        return File(modelDir, asset.filename)
+    }
+
+    /**
+     * Model filenames are catalog data, never user paths. Resolve the canonical
+     * target before creating, deleting or promoting any vault file so a malformed
+     * descriptor cannot escape the private model directory or follow a symlink.
+     */
+    private fun validateAssetPath(asset: OfflineModelAsset) {
+        require(asset.id.matches(Regex("[A-Za-z0-9_.-]{1,80}")) && asset.id != "." && asset.id != "..") {
+            "The model catalog ID is invalid."
+        }
+        require(
+            asset.filename.matches(Regex("[A-Za-z0-9_.-]{1,180}")) &&
+                !asset.filename.startsWith(".") &&
+                asset.filename != ".."
+        ) {
+            "The model catalog filename is invalid."
+        }
+        val root = modelDir.canonicalFile
+        val target = File(root, asset.filename).canonicalFile
+        require(target.parentFile == root && target.name == asset.filename) {
+            "The model catalog filename must remain inside Friday's private model vault."
+        }
+    }
 
     /** Fast marker/header check; the cryptographic digest is checked by isVerifiedInstalled. */
     fun isInstalled(asset: OfflineModelAsset): Boolean {
@@ -118,6 +144,7 @@ class OfflineModelLibrary(context: Context) {
         candidates: List<OfflineModelAsset> = OfflineModelCatalog.all
     ): List<OfflineModelAsset> = withContext(Dispatchers.IO) {
         vaultMutex.withLock {
+            candidates.forEach(::validateAssetPath)
             if (mutableState.value.isActive) {
                 return@withLock candidates.filter(::isInstalled)
             }
@@ -214,6 +241,10 @@ class OfflineModelLibrary(context: Context) {
         asset: OfflineModelAsset,
         ownerConfirmed: Boolean
     ): File = operationController.execute("model.download", asset.id) {
+        validateAssetPath(asset)
+        require(pinnedAssets.any { it == asset }) {
+            "This model is not in Friday's pinned download catalog."
+        }
         vaultMutex.withLock {
             withContext(Dispatchers.IO) {
                 val partial = File(modelDir, asset.filename + ".downloading")
@@ -350,6 +381,10 @@ class OfflineModelLibrary(context: Context) {
      * byte progress and checks cancellation; reaching 100% copy is not completion.
      */
     suspend fun importFromUri(uri: Uri, asset: OfflineModelAsset): File = operationController.execute("model.import", asset.id) {
+        validateAssetPath(asset)
+        require(pinnedAssets.any { it == asset }) {
+            "Only a model in Friday's pinned catalog can be imported."
+        }
         vaultMutex.withLock {
         withContext(Dispatchers.IO) {
         val partial = File(modelDir, asset.filename + ".importing")
@@ -734,7 +769,10 @@ class OfflineModelLibrary(context: Context) {
         AtomicModelFilePromoter.replace(markerTemp, verifiedMarker(asset))
     }
 
-    private fun verifiedMarker(asset: OfflineModelAsset): File = File(modelDir, asset.filename + ".verified")
+    private fun verifiedMarker(asset: OfflineModelAsset): File {
+        validateAssetPath(asset)
+        return File(modelDir, asset.filename + ".verified")
+    }
 
     companion object {
         @Volatile private var sharedInstance: OfflineModelLibrary? = null
