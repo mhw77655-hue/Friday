@@ -28,6 +28,7 @@ data class HostFingerprint(
 data class HostStudyRecord(
     val fingerprint: HostFingerprint,
     val sampleCount: Long = 0L,
+    val cpuSampleCount: Long = 0L,
     val minimumAvailableMemoryMb: Long = Long.MAX_VALUE,
     val maximumCpuLoadPercent: Double = 0.0,
     val averageCpuLoadEmaPercent: Double = 0.0,
@@ -69,12 +70,16 @@ class HostStudy(fingerprint: HostFingerprint, restored: HostStudyRecord? = null)
     ): HostStudyRecord {
         val previous = current
         val nextSamples = previous.sampleCount + 1L
+        val cpuMeasured = host.cpuLoadStatus == "available"
         val cpu = host.cpuLoadPercent.coerceIn(0.0, 100.0)
         current = previous.copy(
             sampleCount = nextSamples,
+            cpuSampleCount = previous.cpuSampleCount + if (cpuMeasured) 1L else 0L,
             minimumAvailableMemoryMb = minOf(previous.minimumAvailableMemoryMb, host.availableMemoryMb),
-            maximumCpuLoadPercent = maxOf(previous.maximumCpuLoadPercent, cpu),
-            averageCpuLoadEmaPercent = if (previous.sampleCount == 0L) cpu
+            maximumCpuLoadPercent = if (cpuMeasured) maxOf(previous.maximumCpuLoadPercent, cpu)
+                else previous.maximumCpuLoadPercent,
+            averageCpuLoadEmaPercent = if (!cpuMeasured) previous.averageCpuLoadEmaPercent
+                else if (previous.cpuSampleCount == 0L) cpu
                 else previous.averageCpuLoadEmaPercent * 0.8 + cpu * 0.2,
             thermalPressureSamples = previous.thermalPressureSamples +
                 if (host.thermalLevel >= 1) 1L else 0L,
