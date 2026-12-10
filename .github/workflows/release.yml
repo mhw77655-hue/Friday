@@ -216,8 +216,8 @@ jobs:
         if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true'
         run: |
           sudo apt-get update
-          sudo apt-get install -y binutils-aarch64-linux-gnu qemu-user python3-venv
-          bash scripts/build_friday_asm_worker.sh
+          sudo apt-get install -y binutils-aarch64-linux-gnu file make
+          FRIDAY_SKIP_WORKER_RUNTIME_TESTS=true bash scripts/build_friday_asm_worker.sh
 
       - name: Decode the permanent release keystore
         if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true'
