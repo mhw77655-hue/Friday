@@ -895,18 +895,18 @@ private fun OfflineModelLibrary(
                                                         }
                                                         downloadStage = "Loading verified resident model"
                                                         val loadResult = runCatching {
-                                                            modelManager.request(
+                                                            val handle = modelManager.request(
                                                                 role = OrganRole.RESIDENT,
                                                                 task = "pinned-resident-download:${asset.id}",
                                                                 modelId = "friday-resident:latest"
                                                             )
-                                                            modelManager.isTierAvailable(ModelTier.RESIDENT)
+                                                            modelManager.isHandleAvailable(handle) to modelManager.unavailableReason(handle)
                                                         }
                                                         modelLoadMessages = modelLoadMessages + (
                                                             asset.id to loadResult.fold(
-                                                                { available ->
+                                                                { (available, reason) ->
                                                                     if (available) "Downloaded, SHA-256 verified and loaded in Friday's offline runtime."
-                                                                    else "Downloaded and verified. The local worker did not confirm model availability; check model diagnostics."
+                                                                    else "Downloaded and verified. Model loading is deferred: ${reason ?: "the local worker did not confirm availability"}"
                                                                 },
                                                                 { "Downloaded and verified, but model loading failed: ${it.message ?: it.javaClass.simpleName}" }
                                                             )
