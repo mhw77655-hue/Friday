@@ -444,7 +444,7 @@ class ModelManager(
         ModelTier.ON_DEMAND_REASONING -> TIER_MODEL_ID_REASONING
         else ->
             _activeProvider.value.config?.modelId?.takeIf { it.isNotBlank() } ?: when (tier) {
-                ModelTier.RESIDENT -> "resident"
+                ModelTier.RESIDENT -> TIER_MODEL_ID_RESIDENT
                 ModelTier.VOICE -> "voice"
                 ModelTier.VISION -> "vision"
                 ModelTier.ON_DEMAND_REASONING -> TIER_MODEL_ID_REASONING
@@ -473,7 +473,7 @@ class ModelManager(
         importedId: String,
         privateModelPath: String,
         role: OrganRole = OrganRole.REASONING,
-        allowTierFallback: Boolean = true
+        allowTierFallback: Boolean = false
     ): ModelHandle {
         require(importedId.isNotBlank()) { "Imported model ID is required." }
         val file = java.io.File(privateModelPath).canonicalFile
@@ -1213,6 +1213,7 @@ class ModelManager(
          * by the encrypted cloud connection settings; this handle ID is only
          * Friday's lifecycle key and never selects a handset model.
          */
+        internal const val TIER_MODEL_ID_RESIDENT = "friday-resident:latest"
         internal const val TIER_MODEL_ID_REASONING = "friday-reasoning:latest"
 
         // The failure-surface vocabulary for a dependency that is absent. The
