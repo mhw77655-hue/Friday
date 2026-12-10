@@ -14,7 +14,7 @@
 
 - Never bypass the resource governor, Android low-memory protection, severe kernel-pressure signals, or OOM recovery.
 - Preserve the distinct raw-memory and reserve-adjusted-headroom measurements.
-- Never call HEURISTIC neural generation.
+- Never treat HEURISTIC output as neural-model generation.
 - Owner-directed acceptance is on the physical phone only; do not run automated test suites or emulator jobs.
 - No network dependency for human Friday's ordinary runtime.
 
@@ -43,7 +43,10 @@
 - [x] **Step 2: Add `rawAvailableMemoryMb` to `ResourceSnapshot`.** Default it to `availableMemoryMb` so existing implementations remain source-compatible.
 - [x] **Step 3: Override `rawAvailableMemoryMb` in Nano's resource snapshot** with `raw.availableMemoryMb`; leave `availableMemoryMb` reserve-adjusted.
 - [x] **Step 4: Change `ModelManager.runCooldownSweep()`** so the resident tier is reclaimed only for actual Android low-memory state, raw host RAM below the reclaim floor, severe Shizuku pressure, or recent OOM kills. Do not use reserve-adjusted admission headroom as the raw-pressure signal. Keep on-demand cooldown behavior unchanged.
-- [ ] **Step 5: Build and lint the exact branch head.** Automated test suites and emulator jobs remain skipped per owner direction.
+- [x] **Step 5: Build and lint the exact branch head.** PR run `48620080133` on the then-current source head passed debug APK compilation, ARMv8.0 AArch64 worker compilation and Android Lint. Automated test suites and emulator jobs were skipped per owner direction.
 - [ ] **Step 6: Verify on the physical phone.** Install the signed candidate; load Qwen3 0.6B into RESIDENT; wait beyond the 20-second reclaim grace; confirm resident tier and inference backend remain available; exercise a real offline response; confirm no recent OOM kills. Also confirm genuine Android LOW_MEMORY / severe PSI still causes safe reclamation when those conditions can be observed without manufacturing pressure.
-- [ ] **Step 7: Record evidence and synchronize the canonical and bundled delivery plans.** Do not mark P1 complete until the owner observes real voice/conversation acceptance.
+- [x] **Step 7: Record evidence and synchronize the canonical and bundled delivery plans.** The root cause, repair and build evidence are recorded in both plan copies. Do not mark P1 complete until the owner observes real voice/conversation acceptance.
 
+
+
+**Self-review:** Manual review (no subagent tool available) found no Critical or Important issue in the three-file code change. The source-compatible default preserves existing implementations; Nano's provenance wrapper delegates the new raw-memory property; admission continues to use reserve-adjusted headroom; reclaim uses raw host RAM and independent OS/kernel pressure signals. Physical-phone verification remains the decisive gate.
