@@ -21,7 +21,9 @@ data class HostResourceState(
     /** Recent Android LOW_MEMORY exits and/or kernel OOM-kill delta; zero when neither source observes one. */
     val recentOomKills: Long = 0L,
     /** LOW_MEMORY and EXCESSIVE_RESOURCE exits for Friday's processes in the rolling 24-hour window. */
-    val recentResourceExitCount: Long = 0L
+    val recentResourceExitCount: Long = 0L,
+    /** CPU utilization provenance; unknown/stale samples must not trigger ECO mode. */
+    val cpuLoadStatus: String = "available"
 )
 
 enum class SymbioticMode { CRITICAL, ECO, BALANCED, PERFORMANCE }
@@ -222,7 +224,7 @@ class NanoSymbioticPolicy {
             else contexts.lastOrNull()?.let { required(it) } ?: Long.MAX_VALUE
         val reason = when {
             blockedReason != null -> blockedReason
-            selectedContext != null && host.cpuLoadPercent >= 92.0 ->
+            selectedContext != null && host.cpuLoadStatus == "available" && host.cpuLoadPercent >= 92.0 ->
                 "Admitted in ECO at $selectedContext tokens despite high device CPU load."
             selectedContext != null && selectedContext < requestedContextTokens ->
                 "Admitted with a reduced context of $selectedContext tokens to protect phone headroom."
@@ -258,7 +260,7 @@ class NanoSymbioticPolicy {
                 host.thermalLevel >= 2 || host.availableMemoryMb < 650L -> SymbioticMode.CRITICAL
             host.systemMemoryPressureLevel == 1 || host.recentResourceExitCount >= 2L ||
                 (!host.isCharging && host.batteryPercent in 0..19) ||
-                host.cpuLoadPercent >= 75.0 -> SymbioticMode.ECO
+                (host.cpuLoadStatus == "available" && host.cpuLoadPercent >= 75.0) -> SymbioticMode.ECO
             host.isCharging && host.batteryPercent >= 60 &&
                 host.availableMemoryMb >= 3000L && host.thermalLevel == 0 ->
                 SymbioticMode.PERFORMANCE
@@ -287,7 +289,7 @@ class NanoSymbioticPolicy {
             SymbioticMode.PERFORMANCE -> "The phone currently has headroom for deeper work."
         }
         val finalReason = reason +
-            (if (host.cpuLoadPercent >= 92.0 && mode == SymbioticMode.ECO) {
+            (if (host.cpuLoadStatus == "available" && host.cpuLoadPercent >= 92.0 && mode == SymbioticMode.ECO) {
                 " Device CPU is heavily loaded; Friday will use one expensive worker and avoid background consolidation."
             } else "") +
             (if (reliabilityPenalty > 0) " Recent workload failures reduced the working context." else "")
