@@ -44,7 +44,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import ai.friday.assistant.ui.screens.AlertsScreen
 import ai.friday.assistant.ui.screens.BootstrapScreen
-import ai.friday.assistant.ui.screens.ConversationScreen
+import ai.friday.assistant.ui.screens.PresenceScreen
 import ai.friday.assistant.ui.screens.EnvironmentScreen
 import ai.friday.assistant.ui.screens.HomeScreen
 import ai.friday.assistant.ui.screens.IndividualScreen
@@ -53,8 +53,6 @@ import ai.friday.assistant.ui.screens.MissionsScreen
 import ai.friday.assistant.ui.screens.ModelScreen
 import ai.friday.assistant.ui.screens.MoreSheet
 import ai.friday.assistant.ui.screens.SettingsScreen
-import ai.friday.assistant.ui.screens.SessionsScreen
-import ai.friday.assistant.ui.screens.SessionDetailScreen
 import ai.friday.assistant.ui.screens.SystemScreen
 import ai.friday.assistant.ui.screens.TaskInboxScreen
 import ai.friday.assistant.ui.screens.TaskDetailScreen
@@ -64,7 +62,7 @@ import ai.friday.assistant.ui.theme.FridayColors
 import ai.friday.assistant.ui.theme.FridayType
 
 private const val ROUTE_HOME = "home"
-private const val ROUTE_CONVERSATION = "conversation"
+private const val ROUTE_PRESENCE = "presence"
 private const val ROUTE_MISSIONS = "missions"
 private const val ROUTE_MEMORY = "memory"
 private const val ROUTE_TOOLS = "tools"
@@ -73,8 +71,6 @@ private const val ROUTE_SETTINGS = "settings"
 private const val ROUTE_TASK_INBOX = "task_inbox"
 private const val ROUTE_TASK_DETAIL = "task_detail/{taskId}"
 private const val ROUTE_ALERTS = "alerts"
-private const val ROUTE_SESSIONS = "sessions"
-private const val ROUTE_SESSION_DETAIL = "session_detail/{sessionId}"
 private const val ROUTE_BOOTSTRAP = "bootstrap"
 private const val ROUTE_ENVIRONMENT = "environment"
 private const val ROUTE_MODEL = "model"
@@ -119,19 +115,7 @@ fun FridayNavHost(showSetup: Boolean = false, onSetupComplete: () -> Unit = {}) 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
-    /**
-     * Fix: tab taps previously called plain navController.navigate(route),
-     * which pushes a brand-new backstack entry (and a brand-new
-     * ViewModelStore) every single time -- even when re-visiting a tab
-     * you'd already been on. That silently orphaned the previous entry
-     * and was the actual reason ConversationViewModel (and its message
-     * history) got recreated from scratch on every tab switch. This is
-     * the standard bottom-nav pattern: popUpTo the graph's start
-     * destination with saveState, launchSingleTop so re-tapping the
-     * same tab doesn't stack duplicates, and restoreState so returning
-     * to a tab reuses its saved entry (and ViewModelStore) instead of
-     * making a new one.
-     */
+    /** Preserve each destination's state when moving between the primary areas. */
     fun navigateToTab(route: String) {
         navController.navigate(route) {
             popUpTo(navController.graph.findStartDestination().id) {
@@ -149,7 +133,7 @@ fun FridayNavHost(showSetup: Boolean = false, onSetupComplete: () -> Unit = {}) 
                 currentRoute = currentRoute,
                 moreSelected = moreSheetOpen,
                 onHome = { navigateToTab(ROUTE_HOME) },
-                onConversation = { navigateToTab(ROUTE_CONVERSATION) },
+                onPresence = { navigateToTab(ROUTE_PRESENCE) },
                 onIndividual = { navigateToTab(ROUTE_INDIVIDUAL) },
                 onMore = { moreSheetOpen = true }
             )
@@ -167,12 +151,12 @@ fun FridayNavHost(showSetup: Boolean = false, onSetupComplete: () -> Unit = {}) 
             composable(ROUTE_HOME) {
                 HomeScreen(
                     onOpenTools = { navigateToTab(ROUTE_TOOLS) },
-                    onOpenConversation = { navigateToTab(ROUTE_CONVERSATION) },
+                    onOpenPresence = { navigateToTab(ROUTE_PRESENCE) },
                     onOpenObjectives = { navigateToTab(ROUTE_MISSIONS) },
                     onOpenIndividual = { navigateToTab(ROUTE_INDIVIDUAL) }
                 )
             }
-            composable(ROUTE_CONVERSATION) { ConversationScreen() }
+            composable(ROUTE_PRESENCE) { PresenceScreen() }
             composable(ROUTE_MISSIONS) { MissionsScreen() }
             composable(ROUTE_MEMORY) { MemoryScreen() }
             composable(ROUTE_TOOLS) { ToolsScreen() }
@@ -200,23 +184,6 @@ fun FridayNavHost(showSetup: Boolean = false, onSetupComplete: () -> Unit = {}) 
                 val store = slot.value
                 if (store == null) WakingSurface(slot.readiness)
                 else AlertsScreen(alertStore = store, onNavigate = ::navigateToTab)
-            }
-            composable(ROUTE_SESSIONS) {
-                val slot = EngineAccess.sessionManager()
-                val manager = slot.value
-                if (manager == null) WakingSurface(slot.readiness)
-                else SessionsScreen(sessionManager = manager, onNavigate = { route -> navController.navigate(route) })
-            }
-            composable(ROUTE_SESSION_DETAIL) { entry ->
-                val slot = EngineAccess.sessionManager()
-                val manager = slot.value
-                val sessionId = entry.arguments?.getString("sessionId").orEmpty()
-                if (manager == null) WakingSurface(slot.readiness)
-                else SessionDetailScreen(
-                    sessionManager = manager,
-                    sessionId = sessionId,
-                    onBack = { navController.popBackStack() }
-                )
             }
             composable(ROUTE_ENVIRONMENT) {
                 val slot = EngineAccess.environmentManager()
@@ -258,7 +225,7 @@ private fun FridayBottomBar(
     currentRoute: String?,
     moreSelected: Boolean,
     onHome: () -> Unit,
-    onConversation: () -> Unit,
+    onPresence: () -> Unit,
     onIndividual: () -> Unit,
     onMore: () -> Unit
 ) {
@@ -268,7 +235,7 @@ private fun FridayBottomBar(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             BottomBarItem("home", "Home", currentRoute == ROUTE_HOME, onHome, Modifier.weight(1f))
-            BottomBarItem("talk", "Talk", currentRoute == ROUTE_CONVERSATION, onConversation, Modifier.weight(1f))
+            BottomBarItem("presence", "Presence", currentRoute == ROUTE_PRESENCE, onPresence, Modifier.weight(1f))
             BottomBarItem("individual", "Individual", currentRoute == ROUTE_INDIVIDUAL, onIndividual, Modifier.weight(1f))
             BottomBarItem("more", "More", moreSelected, onMore, Modifier.weight(1f))
         }
@@ -313,7 +280,7 @@ private fun NavigationGlyph(kind: String, tint: Color) {
                 path.lineTo(w * 0.75f, h * 0.86f)
                 path.lineTo(w * 0.75f, h * 0.42f)
             }
-            "talk" -> {
+            "presence" -> {
                 path.moveTo(w * 0.14f, h * 0.18f)
                 path.lineTo(w * 0.86f, h * 0.18f)
                 path.lineTo(w * 0.86f, h * 0.72f)
