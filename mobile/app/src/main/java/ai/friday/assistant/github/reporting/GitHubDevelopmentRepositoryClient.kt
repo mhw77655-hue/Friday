@@ -49,7 +49,7 @@ class GitHubDevelopmentRepositoryClient(
         val plan = getFile(".ralph/FRIDAY_DELIVERY_PLAN.md", baseBranch)
         require(plan.isNotBlank()) { "Canonical plan read returned empty content." }
         return "Repository and canonical-plan read access verified at " + baseBranch + " (" + head.take(12) + "). " +
-            "This check performed no write action and does not prove Builder permissions. Builder requires Contents, Pull requests, Issues and Actions read/write; Checks and Commit statuses read; Metadata read. Workflow dispatch is validated only when an authorized workflow is dispatched."
+            "This check performed no write action and does not prove Builder permissions. Builder requires Contents, Pull requests, Issues and Actions read/write plus Commit statuses read; Metadata read is automatic. Candidate CI is inspected through Actions workflow runs, not the unsupported Checks API. Workflow dispatch is validated only when an authorized workflow is dispatched."
     }
 
     data class AgentTaskIssue(
@@ -805,8 +805,11 @@ class GitHubDevelopmentRepositoryClient(
     /** Read-only CI status inspection for a candidate commit. */
     fun inspectCandidateChecks(commitSha: String): CandidateChecks {
         require(commitSha.matches(Regex("[0-9a-f]{40}"))) { "Candidate commit SHA is invalid." }
-        val checks = getJson(apiRoot + "/commits/" + commitSha + "/check-runs?per_page=100")
-        val runs = checks.optJSONArray("check_runs") ?: JSONArray()
+        // Fine-grained PATs do not support the Checks API. Read the
+        // repository's Actions workflow runs for this commit instead; this
+        // uses the Actions: read permission already required for dispatch.
+        val workflowRuns = getJson(apiRoot + "/actions/runs?head_sha=" + commitSha + "&per_page=100")
+        val runs = workflowRuns.optJSONArray("workflow_runs") ?: JSONArray()
         val details = mutableListOf<String>()
         var completed = 0
         var failed = 0
