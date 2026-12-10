@@ -794,17 +794,18 @@ private fun OfflineModelLibrary(
                                     modelLoadMessages = modelLoadMessages + (asset.id to "Requesting Nano-admitted local model load…")
                                     scope.launch {
                                         try {
-                                            modelManager.request(
+                                            val handle = modelManager.request(
                                                 role = loadRole,
                                                 task = "model-screen-load:${asset.id}",
                                                 modelId = loadModelId
                                             )
-                                            val available = modelManager.isTierAvailable(loadRole.tier)
+                                            val available = modelManager.isHandleAvailable(handle)
+                                            val unavailableReason = modelManager.unavailableReason(handle)
                                             modelLoadMessages = modelLoadMessages + (
                                                 asset.id to if (available) {
                                                     "Loaded and independently confirmed available in Friday's local inference runtime."
                                                 } else {
-                                                    "Load was not confirmed. Nano may have deferred the model for this phone's current resources, or the native worker failed. Check Live Truth diagnostics."
+                                                    "Load deferred or rejected: ${unavailableReason ?: "the local worker did not confirm availability"}"
                                                 }
                                             )
                                             onRuntimeChanged()
