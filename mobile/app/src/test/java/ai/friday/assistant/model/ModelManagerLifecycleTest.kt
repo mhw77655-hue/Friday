@@ -262,7 +262,7 @@ class ModelManagerLifecycleTest {
         }
         assertTrue(
             "an unavailable model must not suppress Friday's offline provider",
-            manager.lastReply.value.contains("Hello. I'm FRIDAY", ignoreCase = true)
+            manager.lastReply.value.contains("Hey. I'm Friday", ignoreCase = true)
         )
     }
 
