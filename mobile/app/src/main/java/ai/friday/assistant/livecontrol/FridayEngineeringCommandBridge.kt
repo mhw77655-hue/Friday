@@ -361,7 +361,7 @@ internal object FridayEngineeringCommandBridge {
             "models.set_active_provider" -> setActiveProvider(args)
             "models.load_model" -> loadModel(context, args)
             "models.unload_model" -> unloadModel(args)
-            "models.refresh_health" -> refreshModelHealth(args)
+            "models.refresh_health" -> refreshModelHealth(context, args)
             "runtime.status" -> runtimeStatus(args)
             "diagnostics.status" -> diagnosticsStatus(args, context)
             "diagnostics.failures" -> diagnosticsFailures(args)
@@ -757,7 +757,8 @@ internal object FridayEngineeringCommandBridge {
 
     internal fun modelMemoryPreflightJson(
         profile: GgufRuntimeMemoryProfile,
-        admission: ModelAdmission?
+        admission: ModelAdmission?,
+        requestedContextTokens: Int = 4096
     ): JSONObject {
         fun mib(bytes: Long): Long =
             bytes / (1024L * 1024L) + if (bytes % (1024L * 1024L) == 0L) 0L else 1L
@@ -782,7 +783,7 @@ internal object FridayEngineeringCommandBridge {
             .put("converted_q8_weight_mb", mib(profile.convertedWeightBytes))
             .put("auxiliary_mb", mib(profile.auxiliaryBytes))
             .put("estimated_resident_mb", mib(residentBytes))
-            .put("requested_context_tokens", 4096)
+            .put("requested_context_tokens", requestedContextTokens)
             .put("allowed", admission?.allowed ?: false)
             .put("required_memory_mb", admission?.requiredMemoryMb ?: JSONObject.NULL)
             .put("admitted_context_tokens", admission?.contextTokens ?: JSONObject.NULL)
@@ -1078,7 +1079,7 @@ internal object FridayEngineeringCommandBridge {
         return JSONObject().put("provider_type", type.name).put("unload_requested", true)
     }
 
-    private suspend fun refreshModelHealth(args: JSONObject): JSONObject {
+    private suspend fun refreshModelHealth(context: Context, args: JSONObject): JSONObject {
         requireOnlyKeys(args, setOf("self_test"))
         if (args.has("self_test")) require(args.opt("self_test") is Boolean) {
             "self_test_flag_invalid"
@@ -1087,9 +1088,106 @@ internal object FridayEngineeringCommandBridge {
         manager.refreshHealth()
         val response = JSONObject().put("refresh_requested", true)
         if (args.optBoolean("self_test", false)) {
-            response.put("self_test", selfTestLocalModel(JSONObject()))
+            response.put("self_test", selfTestResidentModel(context))
         }
         return response
+    }
+
+    /**
+     * Verify the model Friday actually uses for offline conversation. The
+     * previous self-test only targeted the optional reasoning tier, which is
+     * often intentionally unloaded on phones. Preflight the pinned resident
+     * GGUF first so a diagnostic request never starts generation when Nano
+     * already knows the current host cannot admit its working set.
+     */
+    private suspend fun selfTestResidentModel(context: Context): JSONObject {
+        val manager = checkNotNull(FridayEngine.modelManager) { "model_manager_unavailable" }
+        val asset = OfflineModelCatalog.resident
+        val library = OfflineModelLibrary.shared(context)
+        val file = library.installedFile(asset)
+        if (!library.isVerifiedInstalled(asset) || !file.isFile || !file.canRead()) {
+            return JSONObject()
+                .put("completed", false)
+                .put("skipped", true)
+                .put("tier", ModelTier.RESIDENT.name)
+                .put("error_code", "resident_model_artifact_unavailable")
+        }
+        val profile = runCatching { GgufInspector.inspect(file).runtimeMemoryProfile }.getOrElse {
+            return JSONObject()
+                .put("completed", false)
+                .put("skipped", true)
+                .put("tier", ModelTier.RESIDENT.name)
+                .put("error_code", "resident_model_profile_invalid")
+        }
+        val workingSet = ModelWorkingSetEstimate(
+            modelFileBytes = file.length(),
+            directWeightBytes = profile.directWeightBytes,
+            convertedWeightBytes = profile.convertedWeightBytes,
+            auxiliaryBytes = profile.auxiliaryBytes,
+            complete = profile.hasCompleteEstimate
+        )
+        val admission = FridayEngine.nanoSymbiosis?.admitModel(
+            workingSet,
+            requestedContextTokens = 2048
+        )
+        val preflight = modelMemoryPreflightJson(
+            profile = profile,
+            admission = admission,
+            requestedContextTokens = 2048
+        )
+        if (admission?.allowed != true) {
+            return JSONObject()
+                .put("completed", false)
+                .put("skipped", true)
+                .put("tier", ModelTier.RESIDENT.name)
+                .put("model_id", asset.id)
+                .put("error_code", "resident_model_resource_admission_blocked")
+                .put("preflight", preflight)
+        }
+        if (!manager.isTierAvailable(ModelTier.RESIDENT)) {
+            return JSONObject()
+                .put("completed", false)
+                .put("skipped", true)
+                .put("tier", ModelTier.RESIDENT.name)
+                .put("model_id", asset.id)
+                .put("error_code", "resident_model_not_available")
+                .put("preflight", preflight)
+        }
+        val startedAt = System.currentTimeMillis()
+        return try {
+            val result = withTimeoutOrNull(60_000L) {
+                manager.generateOnTier(ModelTier.RESIDENT, "Reply with exactly READY.")
+            } ?: return JSONObject()
+                .put("completed", false)
+                .put("skipped", false)
+                .put("tier", ModelTier.RESIDENT.name)
+                .put("model_id", asset.id)
+                .put("latency_ms", (System.currentTimeMillis() - startedAt).coerceAtLeast(0L))
+                .put("error_code", "resident_model_generation_timeout")
+                .put("preflight", preflight)
+            val completed = result.finishReason != FinishReason.ERROR && result.content.isNotBlank()
+            JSONObject()
+                .put("completed", completed)
+                .put("skipped", false)
+                .put("tier", ModelTier.RESIDENT.name)
+                .put("model_id", asset.id)
+                .put("latency_ms", (System.currentTimeMillis() - startedAt).coerceAtLeast(0L))
+                .put("finish_reason", result.finishReason.name)
+                .put("output_matches_ready", result.content.trim().equals("READY", ignoreCase = true))
+                .put("output_characters", result.content.length.coerceAtMost(4096))
+                .put("error_code", if (completed) JSONObject.NULL else "resident_model_generation_failed")
+                .put("preflight", preflight)
+        } catch (error: Exception) {
+            JSONObject()
+                .put("completed", false)
+                .put("skipped", false)
+                .put("tier", ModelTier.RESIDENT.name)
+                .put("model_id", asset.id)
+                .put("latency_ms", (System.currentTimeMillis() - startedAt).coerceAtLeast(0L))
+                .put("error_code", "resident_model_generation_failed")
+                .put("failure_reason", error.message?.take(240) ?: "unknown")
+                .put("preflight", preflight)
+        }
     }
 
     private fun providerType(args: JSONObject): ModelProviderType {
