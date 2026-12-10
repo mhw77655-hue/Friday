@@ -225,7 +225,14 @@ class ReasoningTierServeGroundTruthTest {
             )
             assertEquals("pressure-degraded turn adds one resident generation", 3, backend.generations.size)
             assertEquals("resident model handles the degraded turn", resident.handle.modelId, backend.generations.last().modelId)
-            assertEquals("degraded turn's exact prompt reaches resident", "Why did that crash again?", backend.generations.last().prompt)
+            assertTrue(
+                "degraded turn preserves the original user payload",
+                backend.generations.last().prompt.startsWith("Why did that crash again?")
+            )
+            assertTrue(
+                "degraded resident prompt retains Friday's voice contract",
+                backend.generations.last().prompt.contains("Speak naturally")
+            )
             assertEquals("no second reasoning load under pressure", 2, backend.loadCount)
 
             // Final invariants: the resident tier is never auto-unloaded.
