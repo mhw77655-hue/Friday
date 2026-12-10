@@ -158,83 +158,9 @@ class ModelManagerTest {
         val reply = manager.sendWithContextAsync("Hello Friday", emptyList(), handle)
 
         assertEquals("streamed:Hello Friday", reply)
+        assertEquals(handle.modelId, manager.lastNeuralModelId.value)
         assertEquals(1, backend.streamCalls)
         assertEquals(0, backend.unaryCalls)
-    }
-
-    @Test
-    fun `unavailable reasoning artifact falls back to the loaded compatible resident model`() = runBlocking {
-        val backend = ReasoningTemplateMismatchBackend()
-        val manager = ModelManager(
-            context = null,
-            scope = CoroutineScope(Dispatchers.Default),
-            backend = backend,
-            autoSweep = false
-        )
-
-        val wake = manager.wake(
-            role = OrganRole.REASONING,
-            task = "reasoning-template-fallback"
-        )
-
-        assertEquals(ModelTier.ON_DEMAND_REASONING, wake.requestedTier)
-        assertEquals(ModelTier.RESIDENT, wake.servedTier)
-        assertEquals("friday-resident:latest", wake.handle.modelId)
-        assertEquals(
-            listOf("friday-reasoning:latest", "friday-resident:latest"),
-            backend.loadedModelIds
-        )
-        assertFalse(manager.isTierLoaded(ModelTier.ON_DEMAND_REASONING))
-        assertTrue(manager.isTierAvailable(ModelTier.RESIDENT))
-    }
-
-    @Test
-    fun `reasoning fallback reuses the already loaded resident handle without loading duplicate weights`() = runBlocking {
-        val backend = ReasoningTemplateMismatchBackend()
-        val manager = ModelManager(
-            context = null,
-            scope = CoroutineScope(Dispatchers.Default),
-            backend = backend,
-            autoSweep = false
-        )
-        val resident = manager.request(
-            role = OrganRole.RESIDENT,
-            task = "preload-resident",
-            modelId = "friday-resident:latest"
-        )
-
-        val wake = manager.wake(
-            role = OrganRole.REASONING,
-            task = "reasoning-reuses-resident"
-        )
-
-        assertEquals(ModelTier.RESIDENT, wake.servedTier)
-        assertEquals(resident.id, wake.handle.id)
-        assertEquals(
-            listOf("friday-resident:latest", "friday-reasoning:latest"),
-            backend.loadedModelIds
-        )
-        assertTrue(manager.isTierAvailable(ModelTier.RESIDENT))
-    }
-
-    private class ReasoningTemplateMismatchBackend(
-        private val delegate: FakeModelBackend = FakeModelBackend()
-    ) : ModelBackend by delegate {
-        val loadedModelIds = mutableListOf<String>()
-        private val rejectedHandles = mutableSetOf<ModelHandle>()
-
-        override suspend fun loadModel(config: ModelBackendConfig): ModelHandle =
-            delegate.loadModel(config).also { handle ->
-                loadedModelIds += config.modelId
-                if (config.modelId == "friday-reasoning:latest") rejectedHandles += handle
-            }
-
-        override fun isAvailable(handle: ModelHandle): Boolean =
-            handle !in rejectedHandles && delegate.isAvailable(handle)
-
-        override fun unavailableReason(handle: ModelHandle): String? =
-            if (handle in rejectedHandles) "unsupported GGUF chat template"
-            else delegate.unavailableReason(handle)
     }
 
     private class StreamingTestBackend : StreamingModelBackend {
@@ -291,6 +217,7 @@ class ModelManagerTest {
             kotlinx.coroutines.delay(10)
         }
         assertEquals("streamed:from production bridge", manager.lastReply.value)
+        assertEquals(admitted.modelId, manager.lastNeuralModelId.value)
         assertEquals(1, backend.streamCalls)
         assertEquals(0, backend.unaryCalls)
     }
@@ -315,6 +242,7 @@ class ModelManagerTest {
             kotlinx.coroutines.delay(10)
         }
         assertEquals("streamed:actual production bridge", manager.lastReply.value)
+        assertEquals(admitted.modelId, manager.lastNeuralModelId.value)
         assertEquals(1, backend.streamCalls)
         assertEquals(0, backend.unaryCalls)
     }
@@ -604,4 +532,86 @@ class ModelManagerTest {
         assertFalse(manager.supportsPerRequestGenerationOptions())
         scope.cancel()
     }
+
+
+    @Test
+    fun `unsupported reasoning artifact falls back to the compatible resident model`() = runBlocking {
+        val backend = ReasoningRejectedBackend()
+        val governor = object : ResourceGovernor() {
+            override fun admit(request: OrganWakeRequest): AdmissionDecision = AdmissionDecision.ALLOW
+        }
+        val manager = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = backend,
+            resourceGovernor = governor,
+            autoSweep = false
+        )
+
+        val wake = manager.wake(OrganRole.REASONING, task = "unsupported-reasoning-fallback")
+
+        assertEquals(ModelTier.ON_DEMAND_REASONING, wake.requestedTier)
+        assertEquals(ModelTier.RESIDENT, wake.servedTier)
+        assertEquals(ModelManager.TIER_MODEL_ID_RESIDENT, wake.handle.modelId)
+        assertTrue(manager.isTierAvailable(ModelTier.RESIDENT))
+        assertFalse(manager.isTierLoaded(ModelTier.ON_DEMAND_REASONING))
+        assertEquals(
+            listOf(ModelManager.TIER_MODEL_ID_REASONING, ModelManager.TIER_MODEL_ID_RESIDENT),
+            backend.loadedModelIds
+        )
+        assertEquals(1, backend.loaded.size)
+        assertEquals(ModelManager.TIER_MODEL_ID_RESIDENT, manager.loadedModelId(ModelTier.RESIDENT))
+    }
+
+    @Test
+    fun `unsupported reasoning artifact reuses an already loaded resident handle`() = runBlocking {
+        val backend = ReasoningRejectedBackend()
+        val governor = object : ResourceGovernor() {
+            override fun admit(request: OrganWakeRequest): AdmissionDecision = AdmissionDecision.ALLOW
+        }
+        val manager = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = backend,
+            resourceGovernor = governor,
+            autoSweep = false
+        )
+        val resident = manager.request(
+            role = OrganRole.RESIDENT,
+            task = "preload-resident",
+            modelId = ModelManager.TIER_MODEL_ID_RESIDENT
+        )
+
+        val wake = manager.wake(OrganRole.REASONING, task = "reuse-resident-after-rejection")
+
+        assertEquals(ModelTier.RESIDENT, wake.servedTier)
+        assertEquals(resident.id, wake.handle.id)
+        assertEquals(
+            listOf(ModelManager.TIER_MODEL_ID_RESIDENT, ModelManager.TIER_MODEL_ID_REASONING),
+            backend.loadedModelIds
+        )
+        assertEquals(1, backend.loaded.size)
+    }
+
+    private class ReasoningRejectedBackend(
+        private val delegate: FakeModelBackend = FakeModelBackend()
+    ) : ModelBackend by delegate {
+        val loadedModelIds = mutableListOf<String>()
+
+        override suspend fun loadModel(config: ModelBackendConfig): ModelHandle {
+            loadedModelIds += config.modelId
+            return delegate.loadModel(config)
+        }
+
+        override fun isAvailable(handle: ModelHandle): Boolean =
+            handle.modelId != ModelManager.TIER_MODEL_ID_REASONING && delegate.isAvailable(handle)
+
+        override fun unavailableReason(handle: ModelHandle): String? =
+            if (handle.modelId == ModelManager.TIER_MODEL_ID_REASONING) {
+                "Unsupported GGUF chat-template fingerprint."
+            } else {
+                delegate.unavailableReason(handle)
+            }
+    }
+
 }
