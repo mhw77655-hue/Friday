@@ -95,9 +95,12 @@ class OfflineModelLibrary(context: Context) {
             "The model catalog filename is invalid."
         }
         val root = modelDir.canonicalFile
-        val target = File(root, asset.filename).canonicalFile
-        require(target.parentFile == root && target.name == asset.filename) {
-            "The model catalog filename must remain inside Friday's private model vault."
+        listOf("", ".downloading", ".importing", ".verified", ".verified.tmp").forEach { suffix ->
+            val candidateName = asset.filename + suffix
+            val candidate = File(root, candidateName).canonicalFile
+            require(candidate.parentFile == root && candidate.name == candidateName) {
+                "The model catalog filename must remain inside Friday's private model vault."
+            }
         }
     }
 
