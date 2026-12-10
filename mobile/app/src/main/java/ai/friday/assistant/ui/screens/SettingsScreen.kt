@@ -130,7 +130,7 @@ fun SettingsScreen(
     var chatGptBackgroundConsent by remember { mutableStateOf(false) }
     var chatGptConsentSaving by remember { mutableStateOf(false) }
     var chatGptAccountLabel by remember { mutableStateOf("") }
-    var chatGptStatus by remember { mutableStateOf("Checking ChatGPT connection…") }
+    var chatGptStatus by remember { mutableStateOf("Checking OpenAI external reasoning resource…") }
     var chatGptBusy by remember { mutableStateOf(false) }
     var chatGptTestBusy by remember { mutableStateOf(false) }
     val anthropicKeyStore = remember(context) { AnthropicApiKeyStore(context) }
@@ -213,9 +213,9 @@ fun SettingsScreen(
         chatGptBackgroundConsent = settingsSnapshot.chatGptBackgroundConsent
         chatGptAccountLabel = settingsSnapshot.chatGptAccountLabel
         chatGptStatus = when {
-            settingsSnapshot.chatGptConnected -> "ChatGPT plan usage is authorized."
-            settingsSnapshot.chatGptSignedIn -> "Signed in to ChatGPT, but plan usage permission is not enabled."
-            else -> "ChatGPT is not connected."
+            settingsSnapshot.chatGptConnected -> "OpenAI external reasoning is authorized."
+            settingsSnapshot.chatGptSignedIn -> "Signed in to ChatGPT, but external reasoning access is not enabled."
+            else -> "OpenAI external reasoning is not connected."
         }
         updateStatus = settingsSnapshot.updateStatus
         stagedUpdate = settingsSnapshot.stagedUpdate
@@ -671,20 +671,20 @@ fun SettingsScreen(
         }
         SettingsGroup(
             "Live Control",
-            "One outbound, owner-controlled connection for ChatGPT inspection and typed engineering commands",
+            "One outbound, owner-controlled connection for external inspection and typed engineering commands",
             liveControlExpanded,
             { liveControlExpanded = !liveControlExpanded }
         ) {
             FridayLiveControlSettingsSection(context)
         }
-        SettingsGroup("ChatGPT connection", when {
-            chatGptConnected -> "Plan use enabled · " + chatGptAccountLabel
-            chatGptSignedIn -> "Signed in · plan use not enabled · " + chatGptAccountLabel
-            else -> "Not connected · sign-in alone does not start normal Friday replies"
+        SettingsGroup("OpenAI external reasoning", when {
+            chatGptConnected -> "Resource enabled · " + chatGptAccountLabel
+            chatGptSignedIn -> "Signed in · external reasoning not enabled · " + chatGptAccountLabel
+            else -> "Not connected · sign-in alone does not enable external reasoning"
         }, chatGptExpanded, { chatGptExpanded = !chatGptExpanded }) {
-        SectionLabel("AI TABLE — CHATGPT PLAN SEAT")
+        SectionLabel("EXTERNAL REASONING — OPENAI CHATGPT PLAN")
         Text(
-            text = "Connect your ChatGPT account as Friday’s preferred live language/reasoning provider as well as her AI Table resource. When plan usage is authorized, owner-initiated Friday conversations send the current turn and relevant context to OpenAI’s Responses API with store=false. ChatGPT supplies reasoning and language; Friday retains her identity, local continuity and action authority. Plan limits never trigger a silent paid-provider fallback. Restart Friday after connecting to activate ChatGPT in normal conversations. Background Builder sharing remains separately disabled until you enable it.",
+            text = "Connect your ChatGPT account as an optional external reasoning resource for bounded research and analysis tasks. This resource is not Friday’s everyday voice or cognition runtime: ordinary Presence, memory and continuity remain local and network-independent. When an authorized research task selects this provider, only the supplied task prompt and selected context are sent to OpenAI’s Responses API with store=false. Friday retains her identity, local continuity, memory authority and action permissions. Plan limits never trigger a silent paid-provider fallback. Restart Friday after connecting to refresh external-reasoning availability. Background Builder sharing remains separately disabled until you enable it.",
             style = FridayType.Label,
             modifier = Modifier.padding(bottom = 8.dp)
         )
@@ -703,7 +703,7 @@ fun SettingsScreen(
                             chatGptSignedIn = withContext(Dispatchers.IO) { chatGptAuth.isSignedIn() }
                             chatGptAccountLabel = withContext(Dispatchers.IO) { chatGptAuth.accountLabel() }
                             chatGptStatus = if (chatGptConnected) {
-                                "$signInResult Restart Friday to activate ChatGPT as her live conversation provider."
+                                "$signInResult Restart Friday to refresh ChatGPT external-reasoning availability."
                             } else signInResult
                             if (chatGptConnected && chatGptConsentStore.isEnabled()) {
                                 withContext(Dispatchers.IO) {
@@ -730,9 +730,9 @@ fun SettingsScreen(
         ) }
         Text(
             text = when {
-                chatGptConnected -> "ChatGPT plan use enabled: $chatGptAccountLabel"
-                chatGptSignedIn -> "Signed in: $chatGptAccountLabel · plan-use permission not granted"
-                else -> "No ChatGPT account is connected."
+                chatGptConnected -> "OpenAI external reasoning enabled: $chatGptAccountLabel"
+                chatGptSignedIn -> "Signed in: $chatGptAccountLabel · external-reasoning permission not granted"
+                else -> "No OpenAI external reasoning account is connected."
             },
             style = FridayType.Technical,
             modifier = Modifier.padding(vertical = 6.dp)
@@ -740,21 +740,21 @@ fun SettingsScreen(
         Button(
             onClick = {
                 chatGptTestBusy = true
-                chatGptStatus = "Testing a real ChatGPT Responses API request…"
+                chatGptStatus = "Testing the external reasoning resource through OpenAI Responses API…"
                 scope.launch {
                     val result = withContext(Dispatchers.IO) {
                         runCatching { ChatGPTPlanSeat(context).testConnection() }
                     }
                     chatGptStatus = result.fold(
                         onSuccess = { it },
-                        onFailure = { failure -> failure.message ?: "ChatGPT inference test failed." }
+                        onFailure = { failure -> failure.message ?: "External reasoning test failed." }
                     )
                     chatGptTestBusy = false
                 }
             },
             enabled = chatGptConnected && !chatGptBusy && !chatGptTestBusy,
             modifier = Modifier.fillMaxWidth()
-        ) { Text(if (chatGptTestBusy) "Testing ChatGPT…" else "Test ChatGPT response") }
+        ) { Text(if (chatGptTestBusy) "Testing external reasoning…" else "Test external reasoning") }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -763,7 +763,7 @@ fun SettingsScreen(
             Column(modifier = Modifier.weight(1f)) {
                 Text("Allow background Builder use", style = FridayType.Body)
                 Text(
-                    "Background Builder sharing sends only bounded public objective/task context and selected public repository source excerpts; it does not send private phone data, conversations, personal memories or files. Foreground Friday conversations are a separate use of the ChatGPT plan.",
+                    "Background Builder sharing sends only bounded public objective/task context and selected public repository source excerpts; it does not send private phone data, personal memories or files. This consent does not route Friday’s everyday voice or cognition through ChatGPT.",
                     style = FridayType.Label
                 )
             }
@@ -790,11 +790,11 @@ fun SettingsScreen(
                         result.onSuccess {
                             chatGptBackgroundConsent = enabled
                             chatGptStatus = if (!enabled) {
-                                "Background ChatGPT plan use is disabled."
+                                "Background external reasoning use is disabled."
                             } else if (scheduleResult.isSuccess) {
-                                "Background ChatGPT use is enabled. Friday's durable Builder queue has been scheduled now; candidate PR publication still requires the separate GitHub repository credential."
+                                "Background external-resource use is enabled. Friday's durable Builder queue has been scheduled now; candidate PR publication still requires the separate GitHub repository credential."
                             } else {
-                                "Background ChatGPT use was saved, but Builder scheduling failed. Friday's periodic recovery remains available."
+                                "Background external-resource consent was saved, but Builder scheduling failed. Friday's periodic recovery remains available."
                             }
                         }.onFailure { failure ->
                             chatGptStatus = "Background-use consent could not be saved: ${failure.javaClass.simpleName}."
@@ -805,7 +805,7 @@ fun SettingsScreen(
             )
         }
         Text(
-            text = "Friday does not gain access to your ChatGPT conversations or memories. The Builder sends only bounded, selected PUBLIC task context and source excerpts from this public repository. It can create isolated candidate PRs using your separately configured GitHub token; CI and independent review are required, and it cannot merge or release. Usage limits apply; no paid fallback is attempted.",
+            text = "Friday does not gain access to your ChatGPT conversations or memories. External reasoning receives only the bounded task prompt and context selected for that task. Background Builder sharing is separately consented and sends only bounded public task context and selected public repository excerpts. Friday’s everyday voice, cognition and continuity do not depend on this connection. Usage limits apply; no paid fallback is attempted.",
             style = FridayType.Label,
             modifier = Modifier.padding(vertical = 8.dp)
         )
@@ -815,7 +815,7 @@ fun SettingsScreen(
                 onClick = {
                     chatGptBackgroundConsent = false
                     chatGptBusy = true
-                    chatGptStatus = "Revoking background consent and the ChatGPT renewable session…"
+                    chatGptStatus = "Revoking background external-resource consent and the ChatGPT renewable session…"
                     scope.launch {
                         val consentResult = withContext(Dispatchers.IO) {
                             runCatching { chatGptConsentStore.setEnabled(false) }
@@ -840,10 +840,10 @@ fun SettingsScreen(
         Text(text = chatGptStatus, style = FridayType.Technical, modifier = Modifier.padding(bottom = 16.dp))
 
         }
-        SettingsGroup("Claude connection", if (anthropicConfigured) "Anthropic API key encrypted · ${anthropicModel}" else "Not connected · optional cloud conversation provider", anthropicExpanded, { anthropicExpanded = !anthropicExpanded }) {
-        SectionLabel("ANTHROPIC CLAUDE — CLOUD CONVERSATION & REASONING")
+        SettingsGroup("Anthropic external reasoning", if (anthropicConfigured) "API key encrypted · ${anthropicModel}" else "Not connected · optional external reasoning resource", anthropicExpanded, { anthropicExpanded = !anthropicExpanded }) {
+        SectionLabel("ANTHROPIC CLAUDE — EXTERNAL REASONING")
         Text(
-            text = "Claude can provide language and reasoning for Friday’s live conversations and separately approved engineering tasks. When cloud conversation is active, the current turn and relevant context Friday includes in its request are sent to Anthropic. Friday remains the individual; her local identity store, durable memory authority and phone-action permissions stay under Friday’s control. Claude receives no phone-control tools.",
+            text = "Claude is an optional external reasoning resource for bounded research and explicitly authorized engineering tasks. It is not Friday’s everyday voice or cognition runtime; ordinary Presence, memory and continuity remain local and network-independent. Only the task prompt and context selected for that task are sent to Anthropic. Friday remains the individual; her local identity store, durable memory authority and phone-action permissions stay under Friday’s control. Claude receives no phone-control tools.",
             style = FridayType.Label,
             modifier = Modifier.padding(bottom = 8.dp)
         )
@@ -878,7 +878,7 @@ fun SettingsScreen(
                     saved.onSuccess {
                         anthropicKey = ""
                         anthropicConfigured = true
-                        anthropicStatus = "Claude credentials encrypted locally. Restart Friday to register Claude as a live conversation provider and task-reasoning resource."
+                        anthropicStatus = "Claude credentials encrypted locally. Restart Friday to register Claude as an external reasoning resource for research tasks."
                     }.onFailure {
                         anthropicStatus = it.message ?: "Could not save Claude credentials."
                     }
