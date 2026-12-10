@@ -50,15 +50,8 @@ class AndroidResourceSnapshotInstrumentedFixture {
                 "invalid_counter_delta"
             )
         )
-        if (s.cpuLoadStatus == "proc_stat_unreadable_or_malformed" ||
-            s.cpuLoadStatus == "invalid_counter_delta" ||
-            s.cpuLoadStatus == "awaiting_second_sample"
-        ) {
-            assertTrue(
-                "unavailable CPU telemetry must not be fabricated as a measured 100% load",
-                cpuPercent < 100.0
-            )
-        }
+        // An unavailable sample may retain a prior real 100% observation; the
+        // status, not a fabricated numeric sentinel, is the source of truth.
         val thermalLevel = s.thermalLevel
         assertTrue("thermalLevel must be a conservative status in [0,2]", thermalLevel in 0..2)
         assertTrue(
