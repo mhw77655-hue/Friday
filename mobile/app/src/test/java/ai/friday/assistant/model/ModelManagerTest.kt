@@ -162,6 +162,52 @@ class ModelManagerTest {
         assertEquals(0, backend.unaryCalls)
     }
 
+    @Test
+    fun `unavailable reasoning artifact falls back to the loaded compatible resident model`() = runBlocking {
+        val backend = ReasoningTemplateMismatchBackend()
+        val manager = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = backend,
+            autoSweep = false
+        )
+
+        val wake = manager.wake(
+            role = OrganRole.REASONING,
+            task = "reasoning-template-fallback"
+        )
+
+        assertEquals(ModelTier.ON_DEMAND_REASONING, wake.requestedTier)
+        assertEquals(ModelTier.RESIDENT, wake.servedTier)
+        assertEquals("resident", wake.handle.modelId)
+        assertEquals(
+            listOf("friday-reasoning:latest", "resident"),
+            backend.loadedModelIds
+        )
+        assertFalse(manager.isTierLoaded(ModelTier.ON_DEMAND_REASONING))
+        assertTrue(manager.isTierAvailable(ModelTier.RESIDENT))
+    }
+
+    private class ReasoningTemplateMismatchBackend(
+        private val delegate: FakeModelBackend = FakeModelBackend()
+    ) : ModelBackend by delegate {
+        val loadedModelIds = mutableListOf<String>()
+        private val rejectedHandles = mutableSetOf<ModelHandle>()
+
+        override suspend fun loadModel(config: ModelBackendConfig): ModelHandle =
+            delegate.loadModel(config).also { handle ->
+                loadedModelIds += config.modelId
+                if (config.modelId == "friday-reasoning:latest") rejectedHandles += handle
+            }
+
+        override fun isAvailable(handle: ModelHandle): Boolean =
+            handle !in rejectedHandles && delegate.isAvailable(handle)
+
+        override fun unavailableReason(handle: ModelHandle): String? =
+            if (handle in rejectedHandles) "unsupported GGUF chat template"
+            else delegate.unavailableReason(handle)
+    }
+
     private class StreamingTestBackend : StreamingModelBackend {
         var streamCalls = 0
         var unaryCalls = 0
