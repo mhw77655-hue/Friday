@@ -61,7 +61,7 @@ fun PresenceScreen() {
         "THINKING", "RETRIEVING", "RESPONDING" -> "THINKING"
         "SPEAKING" -> "SPEAKING"
         "ERROR" -> "NEEDS ATTENTION"
-        else -> if (speaking) "SPEAKING" else "READY"
+        else -> if (speaking) "SPEAKING" else "IDLE"
     }
     val active = status in setOf("LISTENING", "THINKING", "SPEAKING")
     val voiceLevel = maxOf(
