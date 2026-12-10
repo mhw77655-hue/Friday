@@ -89,8 +89,11 @@ internal fun chooseBuilderSourceSynthesisRoute(
     cloudResourceAvailable: Boolean,
     repositoryPublic: Boolean
 ): BuilderSourceSynthesisRoute = when {
-    localModelAvailable -> BuilderSourceSynthesisRoute.LOCAL
+    // Public repository source is already externally available; prefer the
+    // dedicated no-additional-payment pool for stronger Builder synthesis.
+    // Private or unverified repositories remain strictly on-device.
     cloudResourceAvailable && repositoryPublic -> BuilderSourceSynthesisRoute.CLOUD
+    localModelAvailable -> BuilderSourceSynthesisRoute.LOCAL
     else -> BuilderSourceSynthesisRoute.BLOCKED
 }
 
@@ -164,10 +167,12 @@ internal class ObjectiveBuilderCandidateExecutor(
             !task.optBoolean("requires_owner_approval", true)
         ) { "The Builder only auto-executes low-risk reversible tasks." }
 
-        // Prefer an actually loaded local tier. Private source is never sent to cloud.
+        // Prefer the no-additional-payment resource pool for verified public
+        // repositories; keep private or unverified source on a genuinely loaded
+        // local tier. Visibility is checked before any repository context is read.
         val localTier = localSourceGenerator?.availableTier()
         val cloudAvailable = builderCloudRouter?.resourceIds()?.isNotEmpty() == true
-        val repositoryPublic = if (localTier == null && cloudAvailable) {
+        val repositoryPublic = if (cloudAvailable) {
             runCatching { repository.isRepositoryPublic() }.getOrDefault(false)
         } else false
         val synthesisRoute = chooseBuilderSourceSynthesisRoute(
