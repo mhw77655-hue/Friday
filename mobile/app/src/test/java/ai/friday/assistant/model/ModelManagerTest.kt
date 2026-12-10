@@ -622,6 +622,51 @@ class ModelManagerTest {
         assertEquals(1, backend.loaded.size)
     }
 
+    @Test
+    fun `only explicit worker success reasons count as neural output`() {
+        assertTrue(ModelGenerationFinishReason.isSuccessful(ModelGenerationFinishReason.EOS))
+        assertTrue(ModelGenerationFinishReason.isSuccessful(ModelGenerationFinishReason.MAX_TOKENS))
+        assertTrue(ModelGenerationFinishReason.isSuccessful(ModelGenerationFinishReason.CONTEXT_FULL))
+        assertFalse(ModelGenerationFinishReason.isSuccessful(ModelGenerationFinishReason.CANCELLED))
+        assertFalse(ModelGenerationFinishReason.isSuccessful("resource_admission_denied"))
+        assertFalse(ModelGenerationFinishReason.isSuccessful("model_unavailable"))
+        assertFalse(ModelGenerationFinishReason.isSuccessful("worker_stop_6"))
+    }
+
+    @Test
+    fun `unsuccessful worker completion never records a neural model identity`() = runBlocking {
+        val backend = NonSuccessfulFinishBackend("resource_admission_denied")
+        val governor = object : ResourceGovernor() {
+            override fun admit(request: OrganWakeRequest): AdmissionDecision = AdmissionDecision.ALLOW
+        }
+        val manager = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = backend,
+            resourceGovernor = governor,
+            autoSweep = false
+        )
+        val wake = manager.wake(OrganRole.RESIDENT, task = "non-success-finish-reason")
+
+        val response = manager.sendWithContextAsync("produce a local response", emptyList(), wake.handle)
+
+        assertEquals(MODEL_SERVER_UNREACHABLE_REPLY, response)
+        assertEquals(null, manager.lastNeuralModelId.value)
+    }
+
+    private class NonSuccessfulFinishBackend(
+        private val finishReason: String,
+        private val delegate: FakeModelBackend = FakeModelBackend()
+    ) : StreamingModelBackend, ModelBackend by delegate {
+        override fun capabilities(): ModelBackendCapabilities =
+            ModelBackendCapabilities(supported = setOf(ModelBackendCapability.STREAMING))
+
+        override fun generateStream(handle: ModelHandle, prompt: String): Flow<GenerationEvent> = flow {
+            emit(GenerationEvent.TextDelta(0, "partial text that must not be accepted"))
+            emit(GenerationEvent.Completed(1, finishReason))
+        }
+    }
+
     private class ReasoningRejectedBackend(
         private val delegate: FakeModelBackend = FakeModelBackend()
     ) : ModelBackend by delegate {
