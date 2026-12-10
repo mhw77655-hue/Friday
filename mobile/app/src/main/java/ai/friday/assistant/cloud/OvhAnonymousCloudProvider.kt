@@ -96,14 +96,25 @@ class OvhAnonymousCloudProvider(
 
         return try {
             http.newCall(request).execute().use { response ->
-                if (response.code == 429 || response.code == 402) {
+                if (response.code == 429) {
                     limitedUntilEpochMs = now + RATE_LIMIT_COOLDOWN_MS
                     wallet?.markRateLimited(id, limitedUntilEpochMs)
                     return@use CloudResult.Failure(
                         id,
-                        "Anonymous free quota is unavailable; no paid provider was attempted.",
+                        "Anonymous free quota is rate-limited; task remains resumable after cooldown.",
                         rateLimited = true,
                         fallbackAllowed = true
+                    )
+                }
+                if (response.code == 402) {
+                    // OVH documents 429 for anonymous rate-limit exhaustion.
+                    // 402 is not a quota signal: do not retry it as a cooldown
+                    // or silently route the task to any paid resource.
+                    return@use CloudResult.Failure(
+                        id,
+                        "OVHcloud rejected the request as payment-required; no paid provider was attempted.",
+                        rateLimited = false,
+                        fallbackAllowed = false
                     )
                 }
                 if (!response.isSuccessful) {
