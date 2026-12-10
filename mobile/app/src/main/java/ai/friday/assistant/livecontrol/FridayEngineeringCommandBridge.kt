@@ -913,15 +913,23 @@ internal object FridayEngineeringCommandBridge {
         var displayName = modelId
         var architecture = "unknown"
         var bytes = 0L
-        var servedTier = ModelTier.ON_DEMAND_REASONING
+        // A catalog asset's declared role is authoritative: the pinned resident
+        // model must occupy the RESIDENT tier, not the on-demand reasoning slot.
+        // Imported user models remain reasoning-tier by default unless a future
+        // explicit bundle-role contract says otherwise.
+        var requestedTier = ModelTier.ON_DEMAND_REASONING
+        var servedTier = requestedTier
         val handle = try {
             if (catalogAsset != null) {
                 val file = OfflineModelLibrary(context).installedFile(catalogAsset)
                 displayName = catalogAsset.displayName.take(160)
                 architecture = if (catalogAsset.id.contains("qwen3.5")) "qwen35" else "qwen3"
                 bytes = if (file.isFile) file.length() else 0L
+                val requestedRole = if (catalogAsset.resident) OrganRole.RESIDENT else OrganRole.REASONING
+                requestedTier = requestedRole.tier
+                servedTier = requestedTier
                 val wake = manager.wake(
-                    role = OrganRole.REASONING,
+                    role = requestedRole,
                     task = "loadLocalCatalogModel",
                     modelId = catalogAsset.id,
                     allowTierFallback = false
@@ -960,9 +968,11 @@ internal object FridayEngineeringCommandBridge {
                 .put("architecture", architecture.take(80))
                 .put("bytes", bytes)
                 .put("loaded", false)
-                .put("requested_tier", ModelTier.ON_DEMAND_REASONING.name)
+                .put("requested_tier", requestedTier.name)
                 .put("served_tier", JSONObject.NULL)
                 .put("degraded", false)
+                .put("resident_tier_loaded", manager.isTierLoaded(ModelTier.RESIDENT))
+                .put("resident_tier_available", manager.isTierAvailable(ModelTier.RESIDENT))
                 .put("reasoning_tier_loaded", manager.isTierLoaded(ModelTier.ON_DEMAND_REASONING))
                 .put("reasoning_tier_available", manager.isTierAvailable(ModelTier.ON_DEMAND_REASONING))
                 .put("unavailable_reason_code", "resource_governor_denied")
@@ -991,9 +1001,11 @@ internal object FridayEngineeringCommandBridge {
             .put("architecture", architecture)
             .put("bytes", bytes)
             .put("loaded", loaded)
-            .put("requested_tier", ModelTier.ON_DEMAND_REASONING.name)
+            .put("requested_tier", requestedTier.name)
             .put("served_tier", servedTier.name)
-            .put("degraded", servedTier != ModelTier.ON_DEMAND_REASONING)
+            .put("degraded", servedTier != requestedTier)
+            .put("resident_tier_loaded", manager.isTierLoaded(ModelTier.RESIDENT))
+            .put("resident_tier_available", manager.isTierAvailable(ModelTier.RESIDENT))
             .put("reasoning_tier_loaded", manager.isTierLoaded(ModelTier.ON_DEMAND_REASONING))
             .put("reasoning_tier_available", manager.isTierAvailable(ModelTier.ON_DEMAND_REASONING))
             .put("unavailable_reason_code", unavailableReasonCode ?: JSONObject.NULL)
