@@ -172,29 +172,38 @@ jobs:
       # SDK versions pinned by mobile/app/build.gradle.kts: compileSdk = 36,
       # ndkVersion = 27.3.13750724, externalNativeBuild cmake version 3.22.1,
       # AGP 8.10.0 default build-tools 35.0.0.
-      - name: Install Android SDK components into writable SDK root
+      - name: Install missing Android SDK components into writable SDK root
         id: install-sdk
         run: |
+          set -euo pipefail
           SDKMANAGER=/usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager
           mkdir -p "$ANDROID_HOME"
+          packages=()
+          [[ -s "$ANDROID_HOME/platforms/android-36/android.jar" ]] || packages+=("platforms;android-36")
+          [[ -x "$ANDROID_HOME/build-tools/35.0.0/aapt2" ]] || packages+=("build-tools;35.0.0")
+          [[ -s "$ANDROID_HOME/ndk/27.3.13750724/source.properties" ]] || packages+=("ndk;27.3.13750724")
+          [[ -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake" ]] || packages+=("cmake;3.22.1")
+          if [[ ${#packages[@]} -eq 0 ]]; then
+            echo "All pinned Android SDK components restored from cache; skipping sdkmanager."
+            exit 0
+          fi
+          echo "Installing missing SDK components: ${packages[*]}"
           yes | "$SDKMANAGER" --licenses --sdk_root="$ANDROID_HOME" >/dev/null 2>&1 || true
-          packages=(
-            "platforms;android-36"
-            "build-tools;35.0.0"
-            "ndk;27.3.13750724"
-            "cmake;3.22.1"
-          )
           for attempt in 1 2 3; do
             if "$SDKMANAGER" --install "${packages[@]}" --sdk_root="$ANDROID_HOME"; then
-              echo "Android build SDK installed on attempt $attempt"
+              echo "Missing Android build SDK components installed on attempt $attempt"
               exit 0
             fi
-            echo "::warning::SDK installation attempt $attempt failed; removing corrupt partial downloads before retry"
-            rm -rf "$ANDROID_HOME/.downloadIntermediates" "$ANDROID_HOME/.temp" \
-              "$ANDROID_HOME/platforms/android-36" \
-              "$ANDROID_HOME/build-tools/35.0.0" \
-              "$ANDROID_HOME/ndk/27.3.13750724" \
-              "$ANDROID_HOME/cmake/3.22.1"
+            echo "::warning::SDK installation attempt $attempt failed; removing only incomplete requested components"
+            rm -rf "$ANDROID_HOME/.downloadIntermediates" "$ANDROID_HOME/.temp"
+            for package in "${packages[@]}"; do
+              case "$package" in
+                "platforms;android-36") rm -rf "$ANDROID_HOME/platforms/android-36" ;;
+                "build-tools;35.0.0") rm -rf "$ANDROID_HOME/build-tools/35.0.0" ;;
+                "ndk;27.3.13750724") rm -rf "$ANDROID_HOME/ndk/27.3.13750724" ;;
+                "cmake;3.22.1") rm -rf "$ANDROID_HOME/cmake/3.22.1" ;;
+              esac
+            done
             sleep $((attempt * 8))
           done
           echo "::error::Android build SDK installation failed after three clean attempts"
