@@ -354,7 +354,7 @@ class ModelManagerLifecycleTest {
         val failure = surface.recentFailures.value.single()
         assertEquals(FailureCause.RESOURCE_EXHAUSTION, failure.failureCause)
         assertEquals(reason, failure.cause)
-        assertTrue("the failure surface should preserve the actionable reason", failure.userMessage.contains(reason))
+        assertTrue("the failure surface should preserve the actionable reason", failure.userMessage.orEmpty().contains(reason))
         assertEquals(null, failure.dependency)
     }
 
