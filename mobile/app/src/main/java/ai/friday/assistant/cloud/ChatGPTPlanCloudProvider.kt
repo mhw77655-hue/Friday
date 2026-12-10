@@ -10,17 +10,17 @@ import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
 /**
- * Foreground ChatGPT-plan provider for Friday's normal conversation.
+ * Optional ChatGPT-plan resource for Friday's machine-side research router.
  *
- * It reuses Friday's documented Sign in with ChatGPT OAuth and encrypted
- * Android Keystore credentials. It does not use an API key, does not consume
- * the separate background-Builder consent, and forbids silent paid-provider
- * fallback if the owner's ChatGPT plan request cannot complete.
+ * It is not injected into the human-side voice/cognition turn path. It reuses
+ * the documented Sign in with ChatGPT OAuth and encrypted Android Keystore
+ * credentials, does not consume the separate background-task consent, and
+ * forbids silent paid-provider fallback if the plan request cannot complete.
  */
 class ChatGPTPlanCloudProvider(context: Context) : CloudProvider {
     private val appContext = context.applicationContext
     private val credentials = ChatGPTPlanCredentialStore(appContext)
-    // Keep the foreground turn bounded below LatencyPipeline's reply deadline.
+    // Bound external reasoning requests; they do not hold the human-side turn open.
     // Background/Table operations use their own ChatGPTPlanSeat and longer budget.
     private val conversationHttp = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
@@ -57,14 +57,14 @@ class ChatGPTPlanCloudProvider(context: Context) : CloudProvider {
         if (!isConfigured) {
             return CloudResult.Failure(
                 providerId = id,
-                reason = "ChatGPT plan usage is not authorized in Friday Settings.",
+                reason = "ChatGPT external reasoning is not authorized in Friday Settings.",
                 rateLimited = false,
                 fallbackAllowed = false
             )
         }
         return try {
             val response = runBlocking {
-                seat.respondToFridayConversation(
+                seat.respondToExternalReasoningTask(
                     systemPrompt = FridayConversationPrompt.SYSTEM_INSTRUCTIONS,
                     prompt = prompt,
                     onDelta = onDelta
@@ -78,7 +78,7 @@ class ChatGPTPlanCloudProvider(context: Context) : CloudProvider {
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
-            val reason = failure.message ?: "ChatGPT plan conversation request failed."
+            val reason = failure.message ?: "ChatGPT external reasoning request failed."
             CloudResult.Failure(
                 providerId = id,
                 reason = reason,
