@@ -104,7 +104,7 @@ internal fun FridayAgentRelaySettingsSection(context: Context) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Public engineering task channel", style = FridayType.Body, color = FridayColors.TextPrimary)
         Text(
-            "This Friday repository is public. Task titles, issue bodies and replies are visible to anyone. This relay accepts public project engineering context only; never send private phone snapshots, personal details, conversations, memory, transcripts or credentials.",
+            "This Friday repository is public. Task titles, issue bodies and replies are visible to anyone. This relay accepts public project engineering context only; never send private phone snapshots, personal details, turn content, memory, voice transcripts or credentials.",
             style = FridayType.Label,
             color = FridayColors.TextPrimary
         )
