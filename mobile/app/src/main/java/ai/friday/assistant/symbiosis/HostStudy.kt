@@ -72,6 +72,12 @@ class HostStudy(fingerprint: HostFingerprint, restored: HostStudyRecord? = null)
         val nextSamples = previous.sampleCount + 1L
         val cpuMeasured = host.cpuLoadStatus == "available"
         val cpu = host.cpuLoadPercent.coerceIn(0.0, 100.0)
+        // A low MemAvailable estimate is not itself proof of memory pressure:
+        // reclaimable cache and device-specific reserves vary. Learn pressure
+        // from Android LMK state, fresh kernel PSI, and observed OOM events.
+        val memoryPressureObserved = host.lowMemory ||
+            host.systemMemoryPressureLevel in 1..2 ||
+            host.recentOomKills > 0L
         current = previous.copy(
             sampleCount = nextSamples,
             cpuSampleCount = previous.cpuSampleCount + if (cpuMeasured) 1L else 0L,
@@ -84,9 +90,9 @@ class HostStudy(fingerprint: HostFingerprint, restored: HostStudyRecord? = null)
             thermalPressureSamples = previous.thermalPressureSamples +
                 if (host.thermalLevel >= 1) 1L else 0L,
             lowMemorySamples = previous.lowMemorySamples +
-                if (host.availableMemoryMb < 1400L) 1L else 0L,
+                if (memoryPressureObserved) 1L else 0L,
             memoryPressureEma = previous.memoryPressureEma * 0.9 +
-                (if (host.availableMemoryMb < 1400L) 1.0 else 0.0) * 0.1,
+                (if (memoryPressureObserved) 1.0 else 0.0) * 0.1,
             thermalPressureEma = previous.thermalPressureEma * 0.9 +
                 (if (host.thermalLevel >= 1) 1.0 else 0.0) * 0.1,
             minimumBatteryPercent = if (host.batteryPercent in 0..100)
