@@ -29,7 +29,7 @@ class ModelManagerLifecycleTest {
     private var now = 0L
 
     private fun manager(
-        backend: FakeModelBackend,
+        backend: ModelBackend,
         governor: ResourceGovernor = ResourceGovernor(),
         cooldownMs: Long = 1_000L
     ): ModelManager = ModelManager(
@@ -96,6 +96,45 @@ class ModelManagerLifecycleTest {
         backend.available = true
         assertTrue("a recovered backend can make the handle usable again", m.isTierAvailable(ModelTier.RESIDENT))
         assertTrue(backend.isLoaded(handle))
+    }
+
+    @Test
+    fun `loaded model identity follows the live backend handle and clears after unload`() = runBlocking {
+        val backend = FakeModelBackend()
+        val m = manager(backend)
+        val handle = m.request(
+            OrganRole.REASONING,
+            task = "reasoning-identity",
+            modelId = "qwen3.5-2b-test"
+        )
+
+        assertEquals("qwen3.5-2b-test", m.loadedModelId(ModelTier.ON_DEMAND_REASONING))
+        backend.available = false
+        assertEquals(null, m.loadedModelId(ModelTier.ON_DEMAND_REASONING))
+        backend.available = true
+        assertEquals("qwen3.5-2b-test", m.loadedModelId(ModelTier.ON_DEMAND_REASONING))
+
+        now = 1_001L
+        m.runCooldownSweep()
+        assertFalse(backend.isLoaded(handle))
+        assertEquals(null, m.loadedModelId(ModelTier.ON_DEMAND_REASONING))
+    }
+
+    @Test
+    fun `loaded model identity reports backend resolved model rather than logical alias`() = runBlocking {
+        val delegate = FakeModelBackend()
+        val backend = object : ModelBackend by delegate {
+            override fun resolvedModelId(handle: ModelHandle): String? =
+                if (delegate.isLoaded(handle) && delegate.isAvailable(handle)) "qwen3-0.6b" else null
+        }
+        val m = manager(backend)
+        m.request(
+            OrganRole.RESIDENT,
+            task = "resident-resolved-identity",
+            modelId = "friday-resident:latest"
+        )
+
+        assertEquals("qwen3-0.6b", m.loadedModelId(ModelTier.RESIDENT))
     }
 
     @Test
