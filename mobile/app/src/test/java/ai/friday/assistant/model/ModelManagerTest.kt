@@ -710,6 +710,7 @@ class ModelManagerTest {
         private val delegate: FakeModelBackend = FakeModelBackend()
     ) : ModelBackend by delegate {
         val loadedModelIds = mutableListOf<String>()
+        val loaded: Set<ModelHandle> get() = delegate.loaded
 
         override suspend fun loadModel(config: ModelBackendConfig): ModelHandle {
             loadedModelIds += config.modelId
