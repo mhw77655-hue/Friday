@@ -311,7 +311,7 @@ class ModelManagerLifecycleTest {
         val manager = ModelManager(
             context = null,
             scope = CoroutineScope(Dispatchers.Default),
-            backend = UnavailableModelBackend("No compatible local GGUF model is selected."),
+            backend = UnavailableModelBackend(),
             resourceGovernor = ResourceGovernor(),
             failureSurface = surface,
             autoSweep = false
@@ -325,8 +325,36 @@ class ModelManagerLifecycleTest {
 
         val failure = surface.recentFailures.value.single()
         assertEquals(FailureCause.DEPENDENCY_FAILURE, failure.failureCause)
-        assertEquals("No compatible local GGUF model is selected.", failure.cause)
+        assertEquals(
+            "The Friday-owned offline model runtime is not installed or unavailable.",
+            failure.cause
+        )
         assertEquals("friday-native-offline-inference", failure.dependency)
+    }
+
+    @Test
+    fun `missing GGUF artifact is not mislabeled as a missing native runtime`() = runBlocking {
+        val reason = "No compatible local GGUF model is selected."
+        val surface = FailureSurface(nowMs = { now })
+        val manager = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = UnavailableModelBackend(reason),
+            resourceGovernor = ResourceGovernor(),
+            failureSurface = surface,
+            autoSweep = false
+        )
+
+        manager.request(
+            OrganRole.RESIDENT,
+            task = "missing-resident-artifact",
+            modelId = "friday-resident:latest"
+        )
+
+        val failure = surface.recentFailures.value.first()
+        assertEquals(FailureCause.DEPENDENCY_FAILURE, failure.failureCause)
+        assertEquals("offline-model-artifact", failure.dependency)
+        assertEquals(reason, failure.cause)
     }
 
     @Test
