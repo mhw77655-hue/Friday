@@ -819,10 +819,14 @@ internal object FridayEngineeringCommandBridge {
                 }
             })
             .put("in_app_tiers", summarizeInAppModelTiers(
-                residentLoaded = manager.isTierLoaded(ModelTier.RESIDENT),
-                reasoningLoaded = manager.isTierLoaded(ModelTier.ON_DEMAND_REASONING),
-                voiceLoaded = manager.isTierLoaded(ModelTier.VOICE),
-                visionLoaded = manager.isTierLoaded(ModelTier.VISION)
+                residentLoaded = manager.isTierAvailable(ModelTier.RESIDENT),
+                reasoningLoaded = manager.isTierAvailable(ModelTier.ON_DEMAND_REASONING),
+                voiceLoaded = manager.isTierAvailable(ModelTier.VOICE),
+                visionLoaded = manager.isTierAvailable(ModelTier.VISION),
+                residentHandleCached = manager.isTierLoaded(ModelTier.RESIDENT),
+                reasoningHandleCached = manager.isTierLoaded(ModelTier.ON_DEMAND_REASONING),
+                voiceHandleCached = manager.isTierLoaded(ModelTier.VOICE),
+                visionHandleCached = manager.isTierLoaded(ModelTier.VISION)
             ))
             .put("catalog_models", catalogModelInventory(context))
             .put("imported_models", importedModelsInventory(context, JSONObject()))
@@ -878,12 +882,24 @@ internal object FridayEngineeringCommandBridge {
         residentLoaded: Boolean,
         reasoningLoaded: Boolean,
         voiceLoaded: Boolean,
-        visionLoaded: Boolean
+        visionLoaded: Boolean,
+        residentHandleCached: Boolean = residentLoaded,
+        reasoningHandleCached: Boolean = reasoningLoaded,
+        voiceHandleCached: Boolean = voiceLoaded,
+        visionHandleCached: Boolean = visionLoaded
     ): JSONObject = JSONObject()
+        // "loaded" means the isolated backend confirms a live, usable model.
+        // A cached ModelHandle can survive a failed backend load and is not proof
+        // that the resident neural model can generate.
+        .put("loaded_semantics", "backend_handle_loaded_and_available")
         .put("resident_loaded", residentLoaded)
         .put("reasoning_loaded", reasoningLoaded)
         .put("voice_loaded", voiceLoaded)
         .put("vision_loaded", visionLoaded)
+        .put("resident_handle_cached", residentHandleCached)
+        .put("reasoning_handle_cached", reasoningHandleCached)
+        .put("voice_handle_cached", voiceHandleCached)
+        .put("vision_handle_cached", visionHandleCached)
 
     internal fun modelLoadResult(
         type: ModelProviderType,
