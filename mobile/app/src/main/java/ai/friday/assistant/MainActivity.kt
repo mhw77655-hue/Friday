@@ -19,7 +19,7 @@ import ai.friday.assistant.ui.theme.FridayTheme
 
 internal fun videoShareSummary(mediaCount: Int, linkCount: Int): String {
     require(mediaCount >= 0 && linkCount >= 0) { "Video counts cannot be negative." }
-    return buildList {
+    val messages = buildList {
         if (mediaCount > 0) {
             add(
                 "Imported $mediaCount video(s) into Friday's private library. " +
@@ -32,7 +32,9 @@ internal fun videoShareSummary(mediaCount: Int, linkCount: Int): String {
                     "share the actual video file to import it."
             )
         }
-    }.joinToString(" ")
+    }
+    return messages.takeIf { it.isNotEmpty() }?.joinToString(" ")
+        ?: "No supported video content was imported."
 }
 
 class MainActivity : ComponentActivity() {

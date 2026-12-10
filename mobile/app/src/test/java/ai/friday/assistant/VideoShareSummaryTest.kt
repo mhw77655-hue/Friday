@@ -24,6 +24,11 @@ class VideoShareSummaryTest {
     }
 
     @Test
+    fun emptyImportHasAnHonestFallbackMessage() {
+        assertEquals("No supported video content was imported.", videoShareSummary(0, 0))
+    }
+
+    @Test
     fun mixedImportReportsBothMediaAndLinks() {
         val summary = videoShareSummary(mediaCount = 1, linkCount = 2)
 
