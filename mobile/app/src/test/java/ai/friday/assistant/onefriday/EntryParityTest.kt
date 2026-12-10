@@ -47,16 +47,21 @@ class AndroidCompositionContractTest {
     }
 
     @Test
-    fun `typed and spoken input share one body-owned action router`() {
-        val conversation = source("src/main/java/ai/friday/assistant/ui/screens/ConversationScreen.kt")
-        val viewModel = source("src/main/java/ai/friday/assistant/ui/viewmodel/ConversationViewModel.kt")
+    fun `voice-only Presence enters the body-owned action router`() {
+        val presence = source("src/main/java/ai/friday/assistant/ui/screens/PresenceScreen.kt")
+        val navigation = source("src/main/java/ai/friday/assistant/ui/navigation/FridayNavHost.kt")
         val body = source("src/main/java/ai/friday/assistant/body/BodyCoordinator.kt")
 
-        assertTrue(conversation.contains("val message = input.trim()"))
-        assertTrue(conversation.contains("bodyCoordinator.submitText(message)"))
-        assertFalse(conversation.contains("conversationViewModel.send(input)"))
-        assertFalse(viewModel.contains("LatencyLayer.onUserInput(text)"))
-        assertTrue(body.contains("fun submitText(text: String)"))
+        assertTrue(presence.contains("EngineAccess.bodyCoordinator()"))
+        assertTrue(presence.contains("body.toggleListening()"))
+        assertFalse(presence.contains("body.submitText("))
+        assertFalse(navigation.contains("ConversationScreen"))
+        assertFalse(navigation.contains("ROUTE_CONVERSATION"))
+        assertFalse(navigation.contains("SessionsScreen"))
+        assertFalse(navigation.contains("ROUTE_SESSIONS"))
+        assertTrue(body.contains("fun toggleListening()"))
+        assertTrue(body.contains("is BodyEvent.SttResult"))
+        assertTrue(body.contains("inputTextToRoute = event.text.trim()"))
         assertTrue(body.contains("private suspend fun routeInputText(text: String)"))
         assertTrue(body.contains("PhoneCommandInterpreter.parse(text)"))
         assertTrue(body.contains("phoneActionPlanner.shouldHandle(text)"))

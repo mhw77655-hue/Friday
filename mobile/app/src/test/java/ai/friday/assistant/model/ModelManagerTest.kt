@@ -178,13 +178,13 @@ class ModelManagerTest {
         manager.send("This must not be marked as a successful neural response.")
 
         withTimeout(5_000L) {
-            manager.status.first { it.contains("brain unreachable after") }
+            manager.status.first { it.contains("UNSUCCESSFUL_FINISH_REASON") }
         }
 
         assertTrue("Unknown finish reasons must not record a successful neural model.",
             manager.lastNeuralModelId.value == null)
-        assertTrue("Failed inference must not publish generated text.",
-            manager.lastReply.value.isNotBlank())
+        assertEquals("Failed inference must publish only the bounded failure response.",
+            MODEL_SERVER_UNREACHABLE_REPLY, manager.lastReply.value)
         assertTrue("The test must exercise the real streaming backend.",
             backend.streamCalls > 0)
         scope.cancel()

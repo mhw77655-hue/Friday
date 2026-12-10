@@ -88,7 +88,7 @@ class HeuristicAdapter : ModelProvider {
         val lower = input.lowercase()
         return when {
             lower.contains("status") -> "Local fallback is active. No neural model is loaded."
-            lower.contains("hello") || lower.contains("hi ") || lower == "hi" -> "Hey. I'm Friday. My neural model isn't loaded yet."
+            lower.contains("hello") || lower.contains("hi ") || lower == "hi" -> "Hey. I'm Friday. My neural model isn't loaded yet; local offline fallback is active."
             lower.contains("who are you") || lower.contains("what are you") -> "I'm Friday, the presence on this device. My neural model isn't loaded, so I can only handle a few local functions."
             lower.contains("help") -> "Local functions available: status, time and date. Neural generation is unavailable until the resident model is loaded."
             lower.contains("time") -> "Current time: ${java.time.LocalTime.now()}"

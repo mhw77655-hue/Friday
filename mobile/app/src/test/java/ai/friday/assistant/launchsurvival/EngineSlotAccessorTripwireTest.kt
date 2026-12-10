@@ -57,7 +57,7 @@ class EngineSlotAccessorTripwireTest {
         // approvalQueue is intentionally absent while the display-only Approvals
         // route is hidden pending a verified one-shot approval-to-execution path.
         val requiredSlots = listOf(
-            "taskInbox", "alertStore", "sessionManager",
+            "taskInbox", "alertStore",
             "environmentManager", "modelManager", "bootstrapManager"
         )
         requiredSlots.forEach { accessor ->

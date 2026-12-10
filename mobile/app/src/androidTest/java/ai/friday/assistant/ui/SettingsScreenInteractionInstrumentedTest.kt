@@ -490,15 +490,22 @@ class SettingsScreenInteractionInstrumentedTest {
         compose.onNodeWithText("EXTERNAL REASONING — OPENAI CHATGPT PLAN")
             .performScrollTo()
             .assertIsDisplayed()
-        compose.onNodeWithText("ordinary Presence, memory and continuity remain local and network-independent.", substring = true)
-            .performScrollTo()
-            .assertIsDisplayed()
+        // Both external-provider descriptions intentionally repeat this local-first
+        // boundary; assert the two disclosures rather than using an ambiguous
+        // single-node selector.
+        assertTrue(
+            compose.onAllNodesWithText(
+                "ordinary Presence, memory and continuity remain local and network-independent.",
+                substring = true
+            ).fetchSemanticsNodes().size == 2
+        )
         compose.onNodeWithText("ANTHROPIC CLAUDE — EXTERNAL REASONING")
             .performScrollTo()
             .assertIsDisplayed()
-        compose.onNodeWithText("everyday voice or cognition runtime", substring = true)
-            .performScrollTo()
-            .assertIsDisplayed()
+        assertTrue(
+            compose.onAllNodesWithText("everyday voice or cognition runtime", substring = true)
+                .fetchSemanticsNodes().size == 2
+        )
 
         assertTrue(
             "External providers must not be presented as Friday's everyday voice or cognition runtime.",
