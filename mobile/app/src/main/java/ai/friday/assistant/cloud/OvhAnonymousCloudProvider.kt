@@ -12,12 +12,13 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
- * No-key, no-payment public inference resource for bounded Builder work.
+ * Anonymous OVH inference transport. No Authorization header is sent, but
+ * anonymous access alone does not imply zero charge: the default gpt-oss-120b
+ * model is billable and remains excluded from Builder's no-payment pool.
+ * Only OvhFreeAnonymousCloudProvider pins an OVH-catalogue model with a
+ * documented $0 input/$0 output price for Builder use.
  *
- * Optional anonymous adapter. It is deliberately excluded from the Builder's
- * no-additional-payment pool until OVH explicitly documents zero-charge API use;
- * anonymous access and rate limits alone do not prove that requests are free.
- * Never pass private repository or device data to this resource.
+ * Never pass private repository or device data to this transport.
  */
 class OvhAnonymousCloudProvider(
     private val wallet: SeatWalletStore? = null,
@@ -31,9 +32,11 @@ class OvhAnonymousCloudProvider(
         .retryOnConnectionFailure(false)
         .followRedirects(false)
         .followSslRedirects(false)
-        .build()
+        .build(),
+    private val providerId: String = "ovh-open-weight-builder",
+    private val responseFormat: String? = null
 ) : CloudProvider {
-    override val id: String = "ovh-open-weight-builder"
+    override val id: String = providerId
 
     @Volatile private var limitedUntilEpochMs: Long = 0L
 
@@ -82,6 +85,7 @@ class OvhAnonymousCloudProvider(
             .put("messages", messages)
             .put("max_tokens", MAX_OUTPUT_TOKENS)
             .put("temperature", 0.1)
+        responseFormat?.let { payload.put("response_format", JSONObject().put("type", it)) }
         val request = Request.Builder()
             .url(endpoint)
             .header("Accept", "application/json")
@@ -168,5 +172,42 @@ class OvhAnonymousCloudProvider(
         private val SECRET_PATTERN = Regex(
             "(?i)(github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|sk-(?:proj-)?[A-Za-z0-9_-]{20,}|bearer\\s+[A-Za-z0-9._-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)"
         )
+    }
+}
+
+
+/**
+ * Zero-price, anonymous OVHcloud Builder inference resource.
+ *
+ * This wrapper is the only OVH adapter admitted to Builder's no-additional-
+ * payment pool. Its fixed model is listed at $0 input/$0 output by OVHcloud.
+ * Anonymous access is rate-limited to 2 requests/minute per IP and model.
+ * BuilderCloudTaskWorker separately rejects anything except PUBLIC,
+ * shareable projections and there is no paid-provider fallback.
+ */
+class OvhFreeAnonymousCloudProvider(
+    wallet: SeatWalletStore? = null,
+    endpoint: String = OvhAnonymousSeat.ENDPOINT,
+    nowMs: () -> Long = { System.currentTimeMillis() },
+    http: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(150, TimeUnit.SECONDS)
+        .callTimeout(180, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(false)
+        .followRedirects(false)
+        .followSslRedirects(false)
+        .build()
+) : NoAdditionalPaymentCloudProvider by OvhAnonymousCloudProvider(
+    wallet = wallet,
+    endpoint = endpoint,
+    model = MODEL,
+    nowMs = nowMs,
+    http = http,
+    providerId = ID,
+    responseFormat = "json_object"
+) {
+    companion object {
+        const val ID = "ovh-free-olala-builder"
+        const val MODEL = "Olala-v1.0-mini-7A1B"
     }
 }
