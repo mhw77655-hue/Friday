@@ -311,7 +311,7 @@ class ModelManagerLifecycleTest {
         val manager = ModelManager(
             context = null,
             scope = CoroutineScope(Dispatchers.Default),
-            backend = UnavailableModelBackend(),
+            backend = UnavailableModelBackend("No compatible local GGUF model is selected."),
             resourceGovernor = ResourceGovernor(),
             failureSurface = surface,
             autoSweep = false
@@ -325,10 +325,7 @@ class ModelManagerLifecycleTest {
 
         val failure = surface.recentFailures.value.single()
         assertEquals(FailureCause.DEPENDENCY_FAILURE, failure.failureCause)
-        assertEquals(
-            "The Friday-owned offline model runtime is not installed or unavailable.",
-            failure.cause
-        )
+        assertEquals("No compatible local GGUF model is selected.", failure.cause)
         assertEquals("friday-native-offline-inference", failure.dependency)
     }
 
@@ -356,6 +353,31 @@ class ModelManagerLifecycleTest {
         assertEquals(reason, failure.cause)
         assertTrue("the failure surface should preserve the actionable reason", failure.userMessage.orEmpty().contains(reason))
         assertEquals(null, failure.dependency)
+    }
+
+    @Test
+    fun `unsupported model fingerprint is not reported as a missing dependency`() = runBlocking {
+        val reason = "The GGUF chat-template fingerprint is unsupported by this worker."
+        val surface = FailureSurface(nowMs = { now })
+        val manager = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = UnavailableModelBackend(reason),
+            resourceGovernor = ResourceGovernor(),
+            failureSurface = surface,
+            autoSweep = false
+        )
+
+        manager.request(
+            OrganRole.REASONING,
+            task = "unsupported-template",
+            modelId = "imported:unsupported-model"
+        )
+
+        val failure = surface.recentFailures.value.first()
+        assertEquals(FailureCause.UNSUPPORTED, failure.failureCause)
+        assertEquals(null, failure.dependency)
+        assertEquals(reason, failure.cause)
     }
 
     @Test
