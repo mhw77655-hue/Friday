@@ -575,15 +575,27 @@ class ModelManager(
         modelPath: String? = null,
         allowTierFallback: Boolean = true
     ): WakeResult {
-        var tier = role.tier
+        val requestedTier = role.tier
+        var tier = requestedTier
         while (true) {
+            val degraded = tier != requestedTier
             val cached = synchronized(lifecycleLock) { cachedByTier[tier] }
             val savedSelection = readSavedSelection(tier)
             val builtInDefaultId = defaultModelId(tier)
             val useSavedSelection = savedSelection != null &&
-                (modelId == null || modelId == builtInDefaultId || modelId == "friday-reasoning:latest")
-            val requestedModelId = if (useSavedSelection) savedSelection!!.first else modelId ?: builtInDefaultId
-            val requestedModelPath = modelPath ?: if (useSavedSelection) savedSelection!!.second else null
+                (degraded || modelId == null || modelId == builtInDefaultId || modelId == "friday-reasoning:latest")
+            // Once the governor drops a reasoning request to the resident tier,
+            // select the resident artifact (or its resident-tier saved choice),
+            // never keep trying to load the incompatible reasoning artifact.
+            val requestedModelId = when {
+                degraded -> if (useSavedSelection) savedSelection!!.first else builtInDefaultId
+                useSavedSelection -> savedSelection!!.first
+                else -> modelId ?: builtInDefaultId
+            }
+            val requestedModelPath = when {
+                degraded -> if (useSavedSelection) savedSelection?.second else null
+                else -> modelPath ?: if (useSavedSelection) savedSelection?.second else null
+            }
             if (cached != null && cached.modelId != requestedModelId) {
                 val replaced = synchronized(lifecycleLock) {
                     if (cachedByTier[tier] == cached) {
@@ -599,7 +611,7 @@ class ModelManager(
                 synchronized(lifecycleLock) {
                     if (cachedByTier[tier] == cached) lastUsedMs[tier] = clock()
                 }
-                return WakeResult(handle = cached, requestedTier = role.tier, servedTier = tier)
+                return WakeResult(handle = cached, requestedTier = requestedTier, servedTier = tier)
             }
             if (cached != null) {
                 // The backend may independently unload a model after its own
@@ -615,14 +627,25 @@ class ModelManager(
             }
             if (tier == ModelTier.RESIDENT) {
                 val handle = loadOnce(tier, modelId = requestedModelId, providerType = providerType, modelPath = requestedModelPath)
-                return WakeResult(handle = handle, requestedTier = role.tier, servedTier = tier)
+                return WakeResult(handle = handle, requestedTier = requestedTier, servedTier = tier)
             }
             when (val decision = resourceGovernor.admit(
                 OrganWakeRequest(organRole = role.name, tier = tier, essential = true)
             )) {
                 AdmissionDecision.ALLOW -> {
                     val handle = loadOnce(tier, modelId = requestedModelId, providerType = providerType, modelPath = requestedModelPath)
-                    return WakeResult(handle = handle, requestedTier = role.tier, servedTier = tier)
+                    if (modelBackend.isAvailable(handle)) {
+                        return WakeResult(handle = handle, requestedTier = requestedTier, servedTier = tier)
+                    }
+                    // A syntactically valid model can still be unusable by the
+                    // packaged worker (for example, an unsupported GGUF chat
+                    // template). Treat that as a failed tier admission and
+                    // continue down the same explicit fallback ladder.
+                    if (!allowTierFallback) {
+                        return WakeResult(handle = handle, requestedTier = requestedTier, servedTier = tier)
+                    }
+                    tier = tier.lowerTier
+                        ?: return WakeResult(handle = handle, requestedTier = requestedTier, servedTier = tier)
                 }
                 AdmissionDecision.DENY -> {
                     if (!allowTierFallback) {
