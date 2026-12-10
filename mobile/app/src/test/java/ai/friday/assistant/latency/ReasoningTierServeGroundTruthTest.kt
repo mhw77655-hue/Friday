@@ -141,7 +141,14 @@ class ReasoningTierServeGroundTruthTest {
             )
             assertEquals("resident model answered the ordinary turn", 1, backend.generations.size)
             assertEquals("ordinary turn used resident model", resident.handle.modelId, backend.generations.single().modelId)
-            assertEquals("ordinary turn used this prompt", "I really enjoyed the concert last night.", backend.generations.single().prompt)
+            assertTrue(
+                "ordinary turn keeps the original user payload at the start of the prompt",
+                backend.generations.single().prompt.startsWith("I really enjoyed the concert last night.")
+            )
+            assertTrue(
+                "ordinary turn carries Friday's voice contract",
+                backend.generations.single().prompt.contains("Speak naturally")
+            )
             assertEquals("low-doubt turn does not wake the reasoning organ", 1, backend.loadCount)
 
             // -----------------------------------------------------------------
@@ -176,7 +183,14 @@ class ReasoningTierServeGroundTruthTest {
             )
             val served = backend.generations.last()
             assertEquals("the distinct reasoning model answered the turn", "friday-reasoning:latest", served.modelId)
-            assertEquals("the reasoning model answered THIS turn's payload", "Why did that happen this time?", served.prompt)
+            assertTrue(
+                "the reasoning model answered THIS turn's payload",
+                served.prompt.startsWith("Why did that happen this time?")
+            )
+            assertTrue(
+                "reasoning prompt retains Friday's voice contract",
+                served.prompt.contains("Speak naturally")
+            )
             assertTrue("answer carries the fake echo prefix (zero real model claimed)", served.reply.startsWith("[fake-model-backend] echo:"))
 
             // release() + cooldown sweep auto-unload the reasoning organ.
