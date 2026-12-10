@@ -115,6 +115,14 @@ class OfflineModelLibraryInstrumentedTest {
             }
             assertEquals("keep-this-file", outside.readText())
             assertFalse(File(context.filesDir, outside.name + ".downloading").exists())
+
+            try {
+                library.remove(asset)
+                throw AssertionError("Removal must not follow an unsafe model filename.")
+            } catch (expected: IllegalArgumentException) {
+                assertTrue(expected.message.orEmpty().contains("filename"))
+            }
+            assertEquals("keep-this-file", outside.readText())
         } finally {
             outside.delete()
         }
