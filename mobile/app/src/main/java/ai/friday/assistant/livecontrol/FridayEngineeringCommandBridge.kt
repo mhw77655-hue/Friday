@@ -1182,7 +1182,7 @@ internal object FridayEngineeringCommandBridge {
             throw cancelled
         } catch (error: Exception) {
             val safeFailureReason = error.message
-                ?.replace(Regex("""(?i)/(?:data|storage)/[^\\s]+"""), "<private-path>")
+                ?.replace(Regex("""(?i)/(?:data|storage)/[^\s]+"""), "<private-path>")
                 ?.take(240) ?: "unknown"
             JSONObject()
                 .put("completed", false)
