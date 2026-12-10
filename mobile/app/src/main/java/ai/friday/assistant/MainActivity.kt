@@ -74,9 +74,9 @@ class MainActivity : ComponentActivity() {
         // FridayApplication.onCreate() — never re-initialized or released
         // here. That per-Activity churn was itself a crash source.
 
-        // Objective A is typed-first. Do not request microphone permission just
-        // because Friday was installed or opened; only an explicit voice entry
-        // point or the owner's MIC action may request it.
+        // Friday's human-facing surface is voice-first Presence. Do not request
+        // microphone permission just because Friday was installed or opened;
+        // only an explicit voice entry point or the owner's MIC action may request it.
         if (intent.getBooleanExtra(
                 ai.friday.assistant.voice.FridayVoiceInteractionSession.EXTRA_FRIDAY_VOICE_INVOCATION,
                 false
@@ -171,8 +171,8 @@ class MainActivity : ComponentActivity() {
     /**
      * Android shares are an input surface, not all video. Preserve the existing
      * video/TikTok intake path, but route ordinary shared text into the same
-     * BodyCoordinator path as typed conversation input. This also gives the
-     * owner a user-controlled way to hand a reply/report back into Friday.
+     * owner-supplied turn pipeline used for contextual input. This gives the
+     * owner a user-controlled way to hand a report or excerpt back into Friday.
      */
     private fun handleSharedContentIntent(intent: Intent?) {
         if (intent?.action != Intent.ACTION_SEND && intent?.action != Intent.ACTION_SEND_MULTIPLE) return
