@@ -7,6 +7,7 @@ import android.content.IntentFilter
 import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
+import android.os.SystemClock
 import ai.friday.assistant.diagnostics.ProcessExitDiagnostics
 import java.io.File
 
@@ -15,7 +16,7 @@ import java.io.File
  *
  * Reads live device values:
  *  - RAM: [ActivityManager.getMemoryInfo] available bytes
- *  - CPU load: two /proc/stat samples 200ms apart (busy-delta / total-delta)
+ *  - CPU load: cached, time-separated /proc/stat deltas; unavailable is never reported as 100%
  *  - Thermal: [PowerManager.getCurrentThermalStatus] mapped to 0/1/2
  *  - Battery level + charging: sticky [Intent.ACTION_BATTERY_CHANGED] broadcast
  *
@@ -31,10 +32,26 @@ class AndroidResourceSnapshot(private val context: Context) : ResourceSnapshot {
         return ActivityManager.MemoryInfo().also(manager::getMemoryInfo)
     }
 
-    override val availableMemoryMb: Long get() = memoryInfo().availMem / (1024 * 1024)
-    override val totalMemoryMb: Long get() = memoryInfo().totalMem / (1024 * 1024)
-    override val memoryThresholdMb: Long get() = memoryInfo().threshold / (1024 * 1024)
-    override val isLowMemory: Boolean get() = memoryInfo().lowMemory
+    // One coherent ActivityManager sample is shared briefly across all memory fields.
+    // This avoids mixing avail/total/threshold/lowMemory from different IPC snapshots.
+    @Volatile private var cachedMemoryInfo: ActivityManager.MemoryInfo? = null
+    @Volatile private var cachedMemoryCapturedAtMs: Long = 0L
+
+    @Synchronized
+    private fun currentMemoryInfo(): ActivityManager.MemoryInfo {
+        val now = SystemClock.elapsedRealtime()
+        val cached = cachedMemoryInfo
+        if (cached != null && now - cachedMemoryCapturedAtMs < MEMORY_SAMPLE_CACHE_MS) return cached
+        return memoryInfo().also {
+            cachedMemoryInfo = it
+            cachedMemoryCapturedAtMs = now
+        }
+    }
+
+    override val availableMemoryMb: Long get() = currentMemoryInfo().availMem / BYTES_PER_MB
+    override val totalMemoryMb: Long get() = currentMemoryInfo().totalMem / BYTES_PER_MB
+    override val memoryThresholdMb: Long get() = currentMemoryInfo().threshold / BYTES_PER_MB
+    override val isLowMemory: Boolean get() = currentMemoryInfo().lowMemory
 
     override val recentOomKills: Long
         get() = ProcessExitDiagnostics.recentLowMemoryKillCount(
@@ -99,31 +116,42 @@ class AndroidResourceSnapshot(private val context: Context) : ResourceSnapshot {
                 status == BatteryManager.BATTERY_STATUS_FULL
         }
 
-    // Delta against the previous sample; never sleep inside a model-admission
-    // call. The first sample seeds the counter and reports neutral load.
+    // CPU counters are cumulative. Sample no more than once per second so
+    // adjacent property reads cannot manufacture a zero-delta -> 100% reading.
+    // Unknown/invalid measurements retain the last value but carry an explicit
+    // non-available status; consumers must not treat that value as a measurement.
     @Volatile private var previousCpuSample: ProcStat? = null
+    @Volatile private var cachedCpuLoadPercent: Double = 0.0
+    @Volatile private var lastCpuSampleAtMs: Long = 0L
 
     @Synchronized
     private fun readCpuLoad(): Double {
+        val now = SystemClock.elapsedRealtime()
+        if (lastCpuSampleAtMs != 0L && now - lastCpuSampleAtMs < CPU_SAMPLE_INTERVAL_MS) {
+            return cachedCpuLoadPercent
+        }
         val current = readProcStat()
+        lastCpuSampleAtMs = now
         if (current == null) {
             lastCpuLoadStatus = "proc_stat_unreadable_or_malformed"
-            return 100.0 // Conservative admission fallback; status marks this as unknown, not measured load.
+            return cachedCpuLoadPercent
         }
         val previous = previousCpuSample
         previousCpuSample = current
         if (previous == null) {
             lastCpuLoadStatus = "awaiting_second_sample"
-            return 0.0
+            return cachedCpuLoadPercent
         }
         val idleDelta = current.idle - previous.idle
         val totalDelta = current.total - previous.total
-        if (totalDelta <= 0 || idleDelta < 0 || idleDelta > totalDelta) {
+        if (totalDelta <= 0L || idleDelta < 0L || idleDelta > totalDelta) {
             lastCpuLoadStatus = "invalid_counter_delta"
-            return 100.0 // Conservative admission fallback; status marks this as unknown, not measured load.
+            return cachedCpuLoadPercent
         }
+        cachedCpuLoadPercent = (((totalDelta - idleDelta) * 100.0) / totalDelta)
+            .coerceIn(0.0, 100.0)
         lastCpuLoadStatus = "available"
-        return (((totalDelta - idleDelta) * 100.0) / totalDelta).coerceIn(0.0, 100.0)
+        return cachedCpuLoadPercent
     }
 
     private data class ProcStat(val idle: Long, val total: Long)
@@ -131,6 +159,9 @@ class AndroidResourceSnapshot(private val context: Context) : ResourceSnapshot {
     companion object {
         private const val OOM_RECOVERY_WINDOW_MS = 15L * 60L * 1000L
         private const val RESOURCE_ADAPTATION_WINDOW_MS = 24L * 60L * 60L * 1000L
+        private const val BYTES_PER_MB = 1024L * 1024L
+        private const val MEMORY_SAMPLE_CACHE_MS = 1_000L
+        private const val CPU_SAMPLE_INTERVAL_MS = 1_000L
     }
 
     private fun readProcStat(): ProcStat? = try {
