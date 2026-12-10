@@ -141,4 +141,38 @@ class FridayEngineeringCommandBridgeBuilderReadinessTest {
         assertFalse(result.getBoolean("execution_ready"))
         assertFalse(result.getBoolean("local_generation_options_available"))
     }
+
+    @Test
+    fun cloudDecompositionWorkerIsIncludedInBuilderExecutionState() {
+        val running = FridayEngineeringCommandBridge.summarizeBuilderReadiness(
+            chatGptConsentEnabled = false,
+            chatGptConnected = false,
+            githubCredentialConfigured = true,
+            residentModelAvailable = false,
+            initialWorkStates = emptyList(),
+            periodicWorkStates = emptyList(),
+            builderCloudResources = listOf("ovh-free-olala-builder"),
+            cloudDecompositionWorkStates = listOf("RUNNING")
+        )
+
+        assertTrue(running.getBoolean("worker_active"))
+        assertTrue(running.getBoolean("cloud_decomposition_worker_active"))
+        assertEquals("RUNNING", running.getString("execution_state"))
+        assertEquals("RUNNING", running.getJSONArray("cloud_decomposition_work_states").getString(0))
+
+        val queued = FridayEngineeringCommandBridge.summarizeBuilderReadiness(
+            chatGptConsentEnabled = false,
+            chatGptConnected = false,
+            githubCredentialConfigured = true,
+            residentModelAvailable = false,
+            initialWorkStates = emptyList(),
+            periodicWorkStates = emptyList(),
+            builderCloudResources = listOf("ovh-free-olala-builder"),
+            cloudDecompositionWorkStates = listOf("ENQUEUED")
+        )
+        assertFalse(queued.getBoolean("worker_active"))
+        assertTrue(queued.getBoolean("worker_scheduled"))
+        assertEquals("SCHEDULED_NOT_RUNNING", queued.getString("execution_state"))
+    }
+
 }

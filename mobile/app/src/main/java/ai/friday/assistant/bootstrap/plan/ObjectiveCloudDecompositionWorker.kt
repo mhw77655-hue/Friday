@@ -161,7 +161,7 @@ class ObjectiveCloudDecompositionWorker(
         private const val KEY_SAFE_RETRY_ATTEMPT = "safe_retry_attempt"
         private const val MAX_SAFE_RETRIES = 6
         private const val SAFE_RETRY_DELAY_SECONDS = 60L
-        private const val UNIQUE_PREFIX = "friday-objective-cloud-decomposition-"
+        internal const val WORK_TAG_PREFIX = "friday-objective-cloud-decomposition-"
 
         internal fun buildProjection(parent: JSONObject, sourceRevision: String, now: Long = System.currentTimeMillis()): BuilderCloudTaskProjection {
             val taskId = parent.optString("task_id")
@@ -234,8 +234,10 @@ class ObjectiveCloudDecompositionWorker(
                     30,
                     TimeUnit.SECONDS
                 )
+                .addTag(WORK_TAG_PREFIX)
+                .addTag(WORK_TAG_PREFIX + taskId)
                 .build()
-            val uniqueName = UNIQUE_PREFIX + taskId + "-safe-retry-" + attempt
+            val uniqueName = WORK_TAG_PREFIX + taskId + "-safe-retry-" + attempt
             WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
                 uniqueName,
                 ExistingWorkPolicy.KEEP,
@@ -258,10 +260,11 @@ class ObjectiveCloudDecompositionWorker(
                     30,
                     TimeUnit.SECONDS
                 )
-                .addTag(UNIQUE_PREFIX + taskId)
+                .addTag(WORK_TAG_PREFIX)
+                .addTag(WORK_TAG_PREFIX + taskId)
                 .build()
             WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
-                UNIQUE_PREFIX + taskId,
+                WORK_TAG_PREFIX + taskId,
                 ExistingWorkPolicy.KEEP,
                 request
             )
