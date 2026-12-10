@@ -262,7 +262,7 @@ class NanoSymbioticController(
         return admission
     }
 
-    /** Current real host reading, adjusted only by a learned safety reserve. */
+    /** Exposes both reserve-adjusted admission headroom and raw host RAM for pressure decisions. */
     fun resourceSnapshot(): ResourceSnapshot {
         val raw = readHost()
         val currentPlan = policy.plan(applyLearnedHostReserve(raw))
@@ -272,6 +272,7 @@ class NanoSymbioticController(
             override val availableMemoryMb: Long =
                 (raw.availableMemoryMb - currentPlan.memoryReserveMb -
                     hostStudy.snapshot().additionalMemoryReserveMb - learnedReasoningReserve).coerceAtLeast(0L)
+            override val rawAvailableMemoryMb: Long = raw.availableMemoryMb
             override val cpuLoadPercent: Double = raw.cpuLoadPercent
             override val thermalLevel: Int = raw.thermalLevel
             override val batteryPercent: Int = raw.batteryPercent
