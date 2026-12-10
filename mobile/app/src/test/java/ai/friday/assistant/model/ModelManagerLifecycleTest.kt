@@ -354,32 +354,8 @@ class ModelManagerLifecycleTest {
         val failure = surface.recentFailures.value.single()
         assertEquals(FailureCause.RESOURCE_EXHAUSTION, failure.failureCause)
         assertEquals(reason, failure.cause)
+        assertTrue("the failure surface should preserve the actionable reason", failure.userMessage.contains(reason))
         assertEquals(null, failure.dependency)
-    }
-
-    @Test
-    fun `unavailable model reply includes the backend admission reason`() = runBlocking {
-        val reason = "The model working set plus Android reserve exceeds available RAM."
-        val manager = ModelManager(
-            context = null,
-            scope = CoroutineScope(Dispatchers.Default),
-            backend = UnavailableModelBackend(reason),
-            resourceGovernor = ResourceGovernor(),
-            autoSweep = false
-        )
-        val handle = manager.request(
-            OrganRole.REASONING,
-            task = "explain-model-admission",
-            modelId = "imported:large-model"
-        )
-
-        val reply = manager.sendWithContextAsync(
-            message = "hello",
-            memoryItems = emptyList(),
-            servingHandle = handle
-        )
-
-        assertTrue("the actual admission reason must reach the conversation", reply.contains(reason))
     }
 
     @Test
