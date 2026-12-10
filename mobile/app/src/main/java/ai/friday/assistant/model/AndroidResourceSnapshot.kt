@@ -71,7 +71,13 @@ class AndroidResourceSnapshot(private val context: Context) : ResourceSnapshot {
         get() = readCpuLoad()
 
     override val cpuLoadStatus: String
-        get() = lastCpuLoadStatus
+        get() {
+            // Status and value form one measurement contract. A status read
+            // must advance the sampler too, including ResourceGovernor's
+            // status-first short-circuit path.
+            readCpuLoad()
+            return lastCpuLoadStatus
+        }
 
     @Volatile private var lastThermalStatus: String = "not_sampled"
 
