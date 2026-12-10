@@ -52,7 +52,8 @@ concurrency:
 
 jobs:
   isolated-candidate-verification:
-    name: Isolated Android candidate verification
+    name: Build/lint-only Android candidate verification
+    if: inputs.test_profile == 'android-debug'
     runs-on: ubuntu-latest
     timeout-minutes: 150
     permissions:
