@@ -181,7 +181,7 @@ class ModelManagerTest {
         assertEquals(ModelTier.RESIDENT, wake.servedTier)
         assertEquals("friday-resident:latest", wake.handle.modelId)
         assertEquals(
-            listOf("friday-reasoning:latest", "resident"),
+            listOf("friday-reasoning:latest", "friday-resident:latest"),
             backend.loadedModelIds
         )
         assertFalse(manager.isTierLoaded(ModelTier.ON_DEMAND_REASONING))
