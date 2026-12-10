@@ -105,6 +105,7 @@ class OfflineModelLibraryInstrumentedTest {
                 assertTrue(expected.message.orEmpty().contains("filename"))
             }
             assertEquals("keep-this-file", outside.readText())
+            assertFalse(File(context.filesDir, outside.name + ".importing").exists())
 
             try {
                 library.downloadPinnedAsset(asset, ownerConfirmed = true)
@@ -113,6 +114,7 @@ class OfflineModelLibraryInstrumentedTest {
                 assertTrue(expected.message.orEmpty().contains("filename"))
             }
             assertEquals("keep-this-file", outside.readText())
+            assertFalse(File(context.filesDir, outside.name + ".downloading").exists())
         } finally {
             outside.delete()
         }
