@@ -232,7 +232,6 @@ class NanoSymbioticPolicy {
             host.lowMemory || host.systemMemoryPressureLevel == 2 || host.recentOomKills > 0L ->
                 "Android reports severe system-wide memory pressure or recent OOM kills."
             host.thermalLevel >= 2 -> "Thermal pressure is high; wait for the phone to cool."
-            host.availableMemoryMb < 650L -> "Available RAM is critically low."
             else -> null
         }
         val baseContext = min(requestedContextTokens.coerceAtLeast(512), currentPlan.contextTokenBudget)
