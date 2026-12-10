@@ -26,7 +26,7 @@ import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.resume
 
-enum class OfflineModelInstallPhase { IDLE, OPENING_SOURCE, COPYING, VERIFYING, PROMOTING, COMPLETE, FAILED, CANCELLED }
+enum class OfflineModelInstallPhase { IDLE, OPENING_SOURCE, DOWNLOADING, COPYING, VERIFYING, PROMOTING, COMPLETE, FAILED, CANCELLED }
 
 data class OfflineModelInstallState(
     val modelId: String? = null,
@@ -48,19 +48,28 @@ data class OfflineModelInstallState(
     val isActive: Boolean
         get() = phase in setOf(
             OfflineModelInstallPhase.OPENING_SOURCE,
+            OfflineModelInstallPhase.DOWNLOADING,
             OfflineModelInstallPhase.COPYING,
             OfflineModelInstallPhase.VERIFYING,
             OfflineModelInstallPhase.PROMOTING
         )
 }
 
-/** Local-only model vault with cancellable copy, integrity verification and atomic promotion. */
+/** Private model vault with local import and owner-confirmed, pinned downloads; never auto-downloads. */
 class OfflineModelLibrary(context: Context) {
     private val appContext = context.applicationContext
     private val modelDir = File(appContext.filesDir, "models").apply { mkdirs() }
     private val mutableState = MutableStateFlow(OfflineModelInstallState())
     private val operationController = ManagedOperationController()
     private val vaultMutex = Mutex()
+
+    /** Runtime dependencies are replaceable only by same-module tests. */
+    internal var pinnedDownloader: PinnedModelDownloader = HttpsPinnedModelDownloader()
+    internal var downloadNetworkPolicy: ModelDownloadNetworkPolicy =
+        AndroidUnmeteredModelNetworkPolicy(appContext)
+    internal var pinnedAssets: List<OfflineModelAsset> = OfflineModelCatalog.all
+    internal var runtimeCompatibilityAssetIds: Set<String> =
+        OfflineModelCatalog.all.map { it.id }.toSet()
     val state = mutableState.asStateFlow()
     val operationState = operationController.state
 
@@ -73,7 +82,13 @@ class OfflineModelLibrary(context: Context) {
         val marker = verifiedMarker(asset)
         return target.isFile && matchesPinnedModelSize(target.length(), asset) &&
             hasGgufHeader(target) && marker.isFile &&
-            runCatching { marker.readText().trim().equals(digest, ignoreCase = true) }.getOrDefault(false)
+            runCatching {
+                val record = marker.readLines()
+                record.getOrNull(0).equals(digest, ignoreCase = true) &&
+                    record.getOrNull(1) == runtimeValidationTag(asset) &&
+                    record.getOrNull(2) == target.length().toString() &&
+                    record.getOrNull(3) == target.lastModified().toString()
+            }.getOrDefault(false)
     }
 
     /**
@@ -105,6 +120,12 @@ class OfflineModelLibrary(context: Context) {
         vaultMutex.withLock {
             if (mutableState.value.isActive) {
                 return@withLock candidates.filter(::isInstalled)
+            }
+            // A process death can leave an uncommitted transfer/copy behind.
+            // These files are never trusted or resumed; discard them before reconciliation.
+            candidates.forEach { asset ->
+                File(modelDir, asset.filename + ".importing").delete()
+                File(modelDir, asset.filename + ".downloading").delete()
             }
             candidates.forEach { asset ->
                 if (!isInstalled(asset)) recoverPromotedAsset(asset)
@@ -148,6 +169,20 @@ class OfflineModelLibrary(context: Context) {
                 )
                 return false
             }
+            try {
+                validateRuntimeCompatibilityIfRequired(asset, target)
+            } catch (failure: Exception) {
+                mutableState.value = OfflineModelInstallState(
+                    modelId = asset.id,
+                    importedBytes = target.length(),
+                    expectedBytes = target.length(),
+                    error = failure.message ?: "The recovered model is not compatible with Friday's AArch64 worker.",
+                    phase = OfflineModelInstallPhase.FAILED,
+                    errorCode = "UNSUPPORTED_RUNTIME_MODEL",
+                    failurePhase = OfflineModelInstallPhase.VERIFYING.name
+                )
+                return false
+            }
             mutableState.value = mutableState.value.copy(phase = OfflineModelInstallPhase.PROMOTING)
             writeVerifiedMarker(asset, expected)
             check(isInstalled(asset)) {
@@ -168,6 +203,147 @@ class OfflineModelLibrary(context: Context) {
     }
 
     fun availableStorageBytes(): Long = StatFs(modelDir.absolutePath).availableBytes
+
+    /**
+     * Download only a catalog-pinned asset after explicit owner confirmation.
+     * The transfer is Wi-Fi/unmetered-only, bounded by the pinned byte count,
+     * checksum-verified, GGUF-inspected and atomically promoted. Inference never
+     * performs network access; this is a one-time provisioning operation.
+     */
+    suspend fun downloadPinnedAsset(
+        asset: OfflineModelAsset,
+        ownerConfirmed: Boolean
+    ): File = operationController.execute("model.download", asset.id) {
+        vaultMutex.withLock {
+            withContext(Dispatchers.IO) {
+                val partial = File(modelDir, asset.filename + ".downloading")
+                try {
+                    require(ownerConfirmed) {
+                        "An explicit owner confirmation is required before downloading model weights."
+                    }
+                    require(pinnedAssets.any { it == asset }) {
+                        "This model is not in Friday's pinned download catalog."
+                    }
+                    val expectedBytes = asset.expectedBytes?.takeIf { it > 0L }
+                        ?: throw IllegalArgumentException("This model has no pinned download size.")
+                    val expectedSha256 = asset.sha256?.takeIf { it.matches(Regex("[0-9a-fA-F]{64}")) }
+                        ?: throw IllegalArgumentException("Friday refuses to download a model without a pinned SHA-256 digest.")
+                    require(asset.revision.matches(Regex("[0-9a-fA-F]{40}"))) {
+                        "Friday refuses to download a model from a mutable source revision."
+                    }
+                    if (isVerifiedInstalledLocked(asset)) {
+                        val installed = installedFile(asset)
+                        commit { /* Existing verified installation is already committed. */ }
+                        mutableState.value = OfflineModelInstallState(
+                            modelId = asset.id, importedBytes = installed.length(),
+                            expectedBytes = installed.length(), installedPath = installed.absolutePath,
+                            complete = true, phase = OfflineModelInstallPhase.COMPLETE
+                        )
+                        return@withContext installed
+                    }
+                    val downloadNetwork = downloadNetworkPolicy.validatedUnmeteredWifiNetwork()
+                        ?: throw IllegalStateException(
+                            "Connect to validated, unmetered Wi-Fi to download this model. No mobile-data download was started."
+                        )
+                    check(availableStorageBytes() >= expectedBytes + MIN_FREE_BYTES) {
+                        "Not enough private storage for this model plus Friday's safety reserve."
+                    }
+                    check(!partial.exists() || partial.delete()) {
+                        "Friday could not clear an incomplete previous download."
+                    }
+
+                    stage("OPENING_SOURCE")
+                    mutableState.value = OfflineModelInstallState(
+                        modelId = asset.id, expectedBytes = expectedBytes,
+                        phase = OfflineModelInstallPhase.OPENING_SOURCE
+                    )
+                    stage("DOWNLOADING")
+                    var received = 0L
+                    mutableState.value = OfflineModelInstallState(
+                        modelId = asset.id, expectedBytes = expectedBytes,
+                        phase = OfflineModelInstallPhase.DOWNLOADING
+                    )
+                    val downloaded = pinnedDownloader.download(asset, partial, expectedBytes, downloadNetwork) { bytes ->
+                        received = bytes
+                        reportProgress(bytes, expectedBytes)
+                        mutableState.value = OfflineModelInstallState(
+                            modelId = asset.id, importedBytes = bytes, expectedBytes = expectedBytes,
+                            phase = OfflineModelInstallPhase.DOWNLOADING
+                        )
+                    }
+                    check(downloaded == expectedBytes && received == expectedBytes &&
+                        matchesPinnedModelSize(partial.length(), asset)
+                    ) {
+                        "The model download was incomplete or did not match Friday's pinned byte count."
+                    }
+                    check(hasGgufHeader(partial)) {
+                        "The downloaded file is not a valid GGUF model (missing GGUF header)."
+                    }
+
+                    stage("VERIFYING")
+                    mutableState.value = OfflineModelInstallState(
+                        modelId = asset.id, importedBytes = expectedBytes, expectedBytes = expectedBytes,
+                        phase = OfflineModelInstallPhase.VERIFYING
+                    )
+                    verify("The downloaded model SHA-256 does not match Friday's pinned asset.") {
+                        matchesSha256(partial, expectedSha256) { verified ->
+                            reportProgress(verified, expectedBytes)
+                            mutableState.value = OfflineModelInstallState(
+                                modelId = asset.id, importedBytes = verified, expectedBytes = expectedBytes,
+                                phase = OfflineModelInstallPhase.VERIFYING
+                            )
+                        }
+                    }
+                    validateRuntimeCompatibilityIfRequired(asset, partial)
+                    currentCoroutineContext().ensureActive()
+
+                    stage("PROMOTING")
+                    val target = installedFile(asset)
+                    mutableState.value = OfflineModelInstallState(
+                        modelId = asset.id, importedBytes = expectedBytes, expectedBytes = expectedBytes,
+                        phase = OfflineModelInstallPhase.PROMOTING
+                    )
+                    commit {
+                        AtomicModelFilePromoter.replace(partial, target)
+                        writeVerifiedMarker(asset, expectedSha256)
+                        check(target.isFile && target.length() == expectedBytes && isInstalled(asset)) {
+                            "Friday verified the download but could not commit the installed model."
+                        }
+                    }
+                    mutableState.value = OfflineModelInstallState(
+                        modelId = asset.id, importedBytes = target.length(), expectedBytes = target.length(),
+                        installedPath = target.absolutePath, complete = true,
+                        phase = OfflineModelInstallPhase.COMPLETE
+                    )
+                    target
+                } catch (cancelled: CancellationException) {
+                    partial.delete()
+                    val lastState = mutableState.value
+                    mutableState.value = OfflineModelInstallState(
+                        modelId = asset.id, importedBytes = lastState.importedBytes,
+                        expectedBytes = lastState.expectedBytes,
+                        error = "Download cancelled. The incomplete file was discarded; the previous installed model was left untouched.",
+                        phase = OfflineModelInstallPhase.CANCELLED,
+                        errorCode = "DOWNLOAD_CANCELLED",
+                        failurePhase = lastState.phase.name
+                    )
+                    throw cancelled
+                } catch (failure: Exception) {
+                    partial.delete()
+                    val lastState = mutableState.value
+                    mutableState.value = OfflineModelInstallState(
+                        modelId = asset.id, importedBytes = lastState.importedBytes,
+                        expectedBytes = lastState.expectedBytes,
+                        error = failure.message ?: "Pinned model download failed.",
+                        phase = OfflineModelInstallPhase.FAILED,
+                        errorCode = classifyImportFailure(failure, lastState.phase),
+                        failurePhase = lastState.phase.name
+                    )
+                    throw failure
+                }
+            }
+        }
+    }
 
     /**
      * Import phases are visible independently. Hash verification reports its own
@@ -221,6 +397,8 @@ class OfflineModelLibrary(context: Context) {
                         expectedBytes = existingTarget.length(),
                         phase = OfflineModelInstallPhase.PROMOTING
                     )
+                    validateRuntimeCompatibilityIfRequired(asset, existingTarget)
+                    mutableState.value = mutableState.value.copy(phase = OfflineModelInstallPhase.PROMOTING)
                     commit {
                         writeVerifiedMarker(asset, expectedSha256)
                         check(isInstalled(asset)) {
@@ -331,6 +509,7 @@ class OfflineModelLibrary(context: Context) {
             } finally {
                 ModelImportTrace.end("Friday.ModelImport.VerifySha256", verifyTrace)
             }
+            validateRuntimeCompatibilityIfRequired(asset, partial)
 
             coroutineContext.ensureActive()
             mutableState.value = OfflineModelInstallState(
@@ -395,12 +574,14 @@ class OfflineModelLibrary(context: Context) {
     fun remove(asset: OfflineModelAsset): Boolean {
         val target = installedFile(asset)
         val partial = File(modelDir, asset.filename + ".importing")
+        val downloadPartial = File(modelDir, asset.filename + ".downloading")
         val marker = verifiedMarker(asset)
         val targetRemoved = !target.exists() || target.delete()
         val partialRemoved = !partial.exists() || partial.delete()
+        val downloadPartialRemoved = !downloadPartial.exists() || downloadPartial.delete()
         val markerRemoved = !marker.exists() || marker.delete()
         if (mutableState.value.modelId == asset.id) mutableState.value = OfflineModelInstallState()
-        return targetRemoved && partialRemoved && markerRemoved
+        return targetRemoved && partialRemoved && downloadPartialRemoved && markerRemoved
     }
 
     /**
@@ -415,7 +596,16 @@ class OfflineModelLibrary(context: Context) {
     ): String {
         val message = failure.message.orEmpty().lowercase()
         return when {
+            message.contains("owner confirmation") -> "OWNER_CONFIRMATION_REQUIRED"
+            message.contains("unmetered wi-fi") -> "UNMETERED_NETWORK_REQUIRED"
             failure is SecurityException -> "SOURCE_ACCESS_DENIED"
+            message.contains("redirect") -> "UNTRUSTED_MODEL_REDIRECT"
+            message.contains("http ") -> "MODEL_SOURCE_HTTP_FAILURE"
+            message.contains("content-length") -> "MODEL_SOURCE_LENGTH_MISMATCH"
+            message.contains("download was incomplete") || message.contains("exceeded friday's pinned byte limit") ->
+                "MODEL_DOWNLOAD_INCOMPLETE"
+            message.contains("aarch64 worker") || message.contains("runtime memory estimate") ->
+                "UNSUPPORTED_RUNTIME_MODEL"
             message.contains("did not open") && message.contains("45 seconds") -> "SOURCE_OPEN_TIMEOUT"
             message.contains("stopped delivering bytes") -> "SOURCE_READ_TIMEOUT"
             message.contains("pinned sha-256 digest") -> "PINNED_DIGEST_NOT_CONFIGURED"
@@ -512,10 +702,33 @@ class OfflineModelLibrary(context: Context) {
         }
     }
 
+    private fun runtimeValidationTag(asset: OfflineModelAsset): String =
+        if (asset.id in runtimeCompatibilityAssetIds) "aarch64-runtime-v1" else "structure-only-v1"
+
+    /** Inspect the pinned model without loading its tensor payloads into memory. */
+    private fun validateRuntimeCompatibilityIfRequired(asset: OfflineModelAsset, file: File) {
+        if (asset.id !in runtimeCompatibilityAssetIds) return
+        val inspection = GgufInspector.inspect(file)
+        val rejection = Aarch64GgufRuntimeCapabilities.rejectionReason(inspection)
+        require(rejection == null) {
+            "The GGUF is not compatible with Friday's packaged AArch64 worker: ${rejection ?: "unsupported model"}"
+        }
+        require(inspection.runtimeMemoryProfile.hasCompleteEstimate) {
+            "The GGUF runtime memory estimate is incomplete; Friday refuses to install it."
+        }
+    }
+
     private fun writeVerifiedMarker(asset: OfflineModelAsset, digest: String) {
+        val target = installedFile(asset)
+        val record = listOf(
+            digest.lowercase(),
+            runtimeValidationTag(asset),
+            target.length().toString(),
+            target.lastModified().toString()
+        ).joinToString("\n", postfix = "\n")
         val markerTemp = File(modelDir, asset.filename + ".verified.tmp")
         FileOutputStream(markerTemp, false).use { output ->
-            output.write(digest.toByteArray(Charsets.UTF_8))
+            output.write(record.toByteArray(Charsets.UTF_8))
             output.fd.sync()
         }
         AtomicModelFilePromoter.replace(markerTemp, verifiedMarker(asset))
@@ -579,7 +792,7 @@ internal suspend fun readModelChunk(input: java.io.InputStream, buffer: ByteArra
         }
     } catch (timeout: kotlinx.coroutines.TimeoutCancellationException) {
         runCatching { input.close() }
-        throw IOException("The selected document stopped delivering bytes for 120 seconds.", timeout)
+        throw IOException("The model source stopped delivering bytes for 120 seconds.", timeout)
     } catch (cancelled: CancellationException) {
         runCatching { input.close() }
         throw cancelled
