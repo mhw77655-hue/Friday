@@ -9,7 +9,7 @@ import java.util.concurrent.atomic.AtomicLong
  * Nano-aware AArch64 backend instead.
  */
 internal class UnavailableModelBackend(
-    private val unavailableReasonText: String? = null
+    var unavailableReasonText: String? = null
 ) : ModelBackend {
     private val nextId = AtomicLong(0)
     private val loaded = ConcurrentHashMap.newKeySet<ModelHandle>()
