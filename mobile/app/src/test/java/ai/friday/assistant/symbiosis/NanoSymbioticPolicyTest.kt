@@ -436,7 +436,8 @@ class NanoSymbioticPolicyTest {
             thermalLevel = 0,
             batteryPercent = 80,
             isCharging = false,
-            availableStorageMb = 4096
+            availableStorageMb = 4096,
+            lowMemory = true
         )
         val workingSet = ModelWorkingSetEstimate(
             modelFileBytes = 1_500L * 1024L * 1024L,
@@ -450,7 +451,36 @@ class NanoSymbioticPolicyTest {
 
         assertFalse(admission.allowed)
         assertTrue(admission.shouldUnloadResidentModel)
-        assertTrue(admission.reason.contains("Available RAM is critically low"))
+        assertTrue(admission.reason.contains("severe system-wide memory pressure"))
+    }
+
+
+    @Test
+    fun `low free RAM without OS pressure defers a turn but keeps resident weights`() {
+        val host = HostResourceState(
+            availableMemoryMb = 640,
+            cpuLoadPercent = 20.0,
+            thermalLevel = 0,
+            batteryPercent = 80,
+            isCharging = false,
+            availableStorageMb = 4096,
+            lowMemory = false,
+            systemMemoryPressureLevel = 0,
+            recentOomKills = 0L
+        )
+        val workingSet = ModelWorkingSetEstimate(
+            modelFileBytes = 1_500L * 1024L * 1024L,
+            directWeightBytes = 900L * 1024L * 1024L,
+            convertedWeightBytes = 450L * 1024L * 1024L,
+            auxiliaryBytes = 100L * 1024L * 1024L,
+            complete = true
+        )
+
+        val admission = policy.admitLoadedModelTurn(host, workingSet, 2048)
+
+        assertFalse(admission.allowed)
+        assertFalse(admission.shouldUnloadResidentModel)
+        assertTrue(admission.requiredMemoryMb > host.availableMemoryMb)
     }
 
 }
