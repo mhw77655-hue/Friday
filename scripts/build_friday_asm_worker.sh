@@ -8,7 +8,11 @@ DEST_DIR="$ROOT/mobile/app/src/main/jniLibs/arm64-v8a"
 PORTABLE_DEST="$DEST_DIR/libfriday_asm_worker.so"
 FAST_DEST="$DEST_DIR/libfriday_asm_worker_fast.so"
 
-for tool in git make aarch64-linux-gnu-as aarch64-linux-gnu-ld readelf file qemu-aarch64 python3; do
+REQUIRED_TOOLS=(git make aarch64-linux-gnu-as aarch64-linux-gnu-ld readelf file)
+if [[ "${FRIDAY_SKIP_WORKER_RUNTIME_TESTS:-false}" != "true" ]]; then
+  REQUIRED_TOOLS+=(qemu-aarch64 python3)
+fi
+for tool in "${REQUIRED_TOOLS[@]}"; do
   command -v "$tool" >/dev/null || {
     echo "Missing required AArch64 worker build tool: $tool" >&2
     exit 2
@@ -59,6 +63,12 @@ validate_worker "$FAST_BIN"
 mkdir -p "$DEST_DIR"
 install -m 0755 "$PORTABLE_BIN" "$PORTABLE_DEST"
 install -m 0755 "$FAST_BIN" "$FAST_DEST"
+
+if [[ "${FRIDAY_SKIP_WORKER_RUNTIME_TESTS:-false}" == "true" ]]; then
+  echo "Compiled and ELF-validated both AArch64 workers. Runtime/QEMU checks are intentionally skipped; physical-phone inference is the acceptance gate."
+  sha256sum "$PORTABLE_DEST" "$FAST_DEST"
+  exit 0
+fi
 
 # Exercise the portable binary on an ARMv8.0 CPU model and the optimized
 # binary on QEMU's feature-rich AArch64 model. --help intentionally exits 1.
