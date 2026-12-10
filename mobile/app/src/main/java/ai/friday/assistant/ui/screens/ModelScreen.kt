@@ -29,7 +29,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
 import ai.friday.assistant.model.storage.OfflineModelCatalog
-import ai.friday.assistant.model.storage.PinnedModelDownloader
 import ai.friday.assistant.model.storage.OfflineModelLibrary as OfflineModelVault
 import ai.friday.assistant.model.storage.UniversalGgufImporter
 import ai.friday.assistant.model.storage.ResidentModelBootstrapWorker
@@ -64,15 +63,17 @@ import ai.friday.assistant.model.config.ProviderConfig
 import ai.friday.assistant.ui.theme.FridayColors
 import ai.friday.assistant.ui.theme.FridayType
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.File
 
 private data class ModelTierAvailability(
     val resident: Boolean,
+    val residentModelId: String?,
     val voice: Boolean,
+    val voiceModelId: String?,
     val vision: Boolean,
-    val reasoning: Boolean
+    val visionModelId: String?,
+    val reasoning: Boolean,
+    val reasoningModelId: String?
 ) {
     val anyNeuralTierLoaded: Boolean
         get() = resident || voice || vision || reasoning
@@ -80,9 +81,13 @@ private data class ModelTierAvailability(
 
 private fun readModelTierAvailability(manager: ModelManager) = ModelTierAvailability(
     resident = manager.isTierAvailable(ModelTier.RESIDENT),
+    residentModelId = manager.loadedModelId(ModelTier.RESIDENT),
     voice = manager.isTierAvailable(ModelTier.VOICE),
+    voiceModelId = manager.loadedModelId(ModelTier.VOICE),
     vision = manager.isTierAvailable(ModelTier.VISION),
-    reasoning = manager.isTierAvailable(ModelTier.ON_DEMAND_REASONING)
+    visionModelId = manager.loadedModelId(ModelTier.VISION),
+    reasoning = manager.isTierAvailable(ModelTier.ON_DEMAND_REASONING),
+    reasoningModelId = manager.loadedModelId(ModelTier.ON_DEMAND_REASONING)
 )
 
 /**
@@ -105,13 +110,14 @@ fun ModelScreen(
     val providerHealth by modelManager.providerHealth.collectAsStateWithLifecycle()
     val providerHealths by modelManager.providerHealths.collectAsStateWithLifecycle()
     val isLoading by modelManager.isLoading.collectAsStateWithLifecycle()
+    val lastNeuralModelId by modelManager.lastNeuralModelId.collectAsStateWithLifecycle()
     var tierAvailability by remember(modelManager) {
         mutableStateOf(readModelTierAvailability(modelManager))
     }
     val refreshTierAvailability = {
         tierAvailability = readModelTierAvailability(modelManager)
     }
-    LaunchedEffect(activeProvider, isLoading) { refreshTierAvailability() }
+    LaunchedEffect(activeProvider, isLoading, lastNeuralModelId) { refreshTierAvailability() }
 
     var selectedProvider by remember { mutableStateOf<ModelProvider?>(null) }
     var showConfigDialog by remember { mutableStateOf(false) }
@@ -147,7 +153,7 @@ fun ModelScreen(
             }
         }
 
-        item { ModelRuntimeTruthCard(activeProvider, tierAvailability) }
+        item { ModelRuntimeTruthCard(activeProvider, tierAvailability, lastNeuralModelId) }
 
         item {
             OfflineModelLibrary(
@@ -219,7 +225,8 @@ fun ModelScreen(
 @Composable
 private fun ModelRuntimeTruthCard(
     activeProvider: ModelProvider,
-    tiers: ModelTierAvailability
+    tiers: ModelTierAvailability,
+    lastNeuralModelId: String?
 ) {
     Card(
         modifier = Modifier
@@ -233,10 +240,30 @@ private fun ModelRuntimeTruthCard(
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Text("OFFLINE INFERENCE TRUTH", style = FridayType.Label)
-            Text("Resident: ${if (tiers.resident) "LOADED" else "not loaded"}", style = FridayType.Technical)
-            Text("Reasoning: ${if (tiers.reasoning) "LOADED" else "not loaded"}", style = FridayType.Technical)
-            Text("Voice: ${if (tiers.voice) "LOADED" else "not loaded"}", style = FridayType.Technical)
-            Text("Vision: ${if (tiers.vision) "LOADED" else "not loaded"}", style = FridayType.Technical)
+            Text(
+                if (tiers.resident) "Resident: LOADED · ${tiers.residentModelId ?: "identity unavailable"}"
+                else "Resident: not loaded",
+                style = FridayType.Technical
+            )
+            Text(
+                if (tiers.reasoning) "Reasoning: LOADED · ${tiers.reasoningModelId ?: "identity unavailable"}"
+                else "Reasoning: not loaded",
+                style = FridayType.Technical
+            )
+            Text(
+                if (tiers.voice) "Voice: LOADED · ${tiers.voiceModelId ?: "identity unavailable"}"
+                else "Voice: not loaded",
+                style = FridayType.Technical
+            )
+            Text(
+                if (tiers.vision) "Vision: LOADED · ${tiers.visionModelId ?: "identity unavailable"}"
+                else "Vision: not loaded",
+                style = FridayType.Technical
+            )
+            Text(
+                "Last neural model that generated a response: ${lastNeuralModelId ?: "none recorded"}",
+                style = FridayType.Technical
+            )
             Text("Legacy provider profile: ${activeProvider.providerType.name}", style = FridayType.Technical)
             Text(
                 when {
@@ -245,7 +272,7 @@ private fun ModelRuntimeTruthCard(
                     !tiers.anyNeuralTierLoaded ->
                         "No neural model tier is loaded. Provider selection alone does not prove neural inference."
                     else ->
-                        "At least one neural tier is loaded. This confirms availability, not which tier served the last turn."
+                        "Loaded neural model identities are shown above. The last neural identity is recorded only after a successful model-backed response; provider selection alone does not prove inference."
                 },
                 style = FridayType.Technical.copy(
                     fontSize = 11.sp,
@@ -511,9 +538,8 @@ fun getModelManager(): ModelManager? {
 
 
 /**
- * Friday can download the immutable, SHA-256-pinned resident artifact after an
- * explicit owner action, or import another GGUF from local device storage.
- * No model download starts automatically or bypasses private-vault validation.
+ * Friday imports pinned human-model weights from a user-selected local file.
+ * It never downloads model weights or routes this workflow through the network.
  */
 @Composable
 private fun OfflineModelLibrary(
@@ -528,10 +554,10 @@ private fun OfflineModelLibrary(
     var bootstrapNotice by remember { mutableStateOf<String?>(null) }
     var vaultReconciling by remember { mutableStateOf(true) }
     var importJob by remember { mutableStateOf<Job?>(null) }
-    var downloadJob by remember { mutableStateOf<Job?>(null) }
-    var downloadBytes by remember { mutableStateOf(0L) }
-    var downloadTotal by remember { mutableStateOf(0L) }
-    var downloadStage by remember { mutableStateOf<String?>(null) }
+    var pendingDownloadAsset by remember {
+        mutableStateOf<ai.friday.assistant.model.storage.OfflineModelAsset?>(null)
+    }
+    var showDownloadConfirmation by remember { mutableStateOf(false) }
 
     LaunchedEffect(library) {
         try {
@@ -614,7 +640,7 @@ private fun OfflineModelLibrary(
         ) {
             Text("LOCAL MODEL LIBRARY", style = FridayType.Label)
             Text(
-                "Download Friday's pinned resident model from its immutable source revision, or import another local GGUF. Every model is checked for exact size, integrity and runtime compatibility before activation.",
+                "Import a local GGUF, or explicitly approve a one-time Wi-Fi-only download of Friday's pinned resident model. Friday verifies exact size, SHA-256, GGUF structure and AArch64 worker compatibility before atomic installation. Normal inference remains offline; there are no automatic or first-use downloads.",
                 style = FridayType.Technical.copy(fontSize = 11.sp, color = FridayColors.TextSecondary)
             )
             Button(
@@ -749,7 +775,7 @@ private fun OfflineModelLibrary(
                             color = FridayColors.CoreWarning
                         )
                         Text(
-                            "This only means no bundled preset weights are installed. The local inference worker is a separate component. Imported GGUF files are listed above; each must pass the installed worker’s architecture, tensor-layout and chat-template checks before it can generate.",
+                            "No pinned resident model is installed yet. You can import a local GGUF or explicitly approve the one-time verified resident-model download below. The inference worker remains separate and will load only when resource admission is safe.",
                             style = FridayType.Technical
                         )
                         Text(
@@ -789,7 +815,7 @@ private fun OfflineModelLibrary(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Button(
-                                enabled = loadingModelId == null && !alreadyAvailable && downloadJob == null,
+                                enabled = loadingModelId == null && !alreadyAvailable,
                                 onClick = {
                                     loadingModelId = asset.id
                                     modelLoadMessages = modelLoadMessages + (asset.id to "Requesting Nano-admitted local model load…")
@@ -847,6 +873,7 @@ private fun OfflineModelLibrary(
                             active -> {
                                 val phaseLabel = when (importState.phase) {
                                     ai.friday.assistant.model.storage.OfflineModelInstallPhase.OPENING_SOURCE -> "Opening selected document"
+                                    ai.friday.assistant.model.storage.OfflineModelInstallPhase.DOWNLOADING -> "Downloading pinned model"
                                     ai.friday.assistant.model.storage.OfflineModelInstallPhase.COPYING -> "Copying"
                                     ai.friday.assistant.model.storage.OfflineModelInstallPhase.VERIFYING -> "Verifying SHA-256"
                                     ai.friday.assistant.model.storage.OfflineModelInstallPhase.PROMOTING -> "Installing"
@@ -857,16 +884,18 @@ private fun OfflineModelLibrary(
                                     style = FridayType.Technical
                                 )
                                 Spacer(Modifier.weight(1f))
-                                TextButton(onClick = { importJob?.cancel() }) { Text("Cancel") }
+                                TextButton(onClick = { importJob?.cancel() }) { Text("Cancel transfer") }
                                 CircularProgressIndicator(modifier = Modifier.size(20.dp))
                             }
                             else -> {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(
-                                        enabled = importJob == null && downloadJob == null,
+                                        enabled = importJob == null,
                                         onClick = {
                                             pendingAsset = asset
-                                            // Import a private copy immediately; no persistent URI grant is needed.
+                                            // This workflow imports a private copy immediately; Android recommends
+                                            // ACTION_GET_CONTENT for that use case. OPEN_DOCUMENT is
+                                            // intended for retaining long-lived access to the source URI.
                                             val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
                                                 addCategory(Intent.CATEGORY_OPENABLE)
                                                 type = "*/*"
@@ -875,80 +904,20 @@ private fun OfflineModelLibrary(
                                             importLauncher.launch(intent)
                                         }
                                     ) { Text("Import from device") }
-                                    if (asset.resident) {
-                                        Button(
-                                            enabled = importJob == null && downloadJob == null,
+                                    if (asset.resident && asset.expectedBytes != null && asset.sha256 != null) {
+                                        TextButton(
+                                            enabled = importJob == null && !vaultReconciling,
                                             onClick = {
-                                                importError = null
-                                                downloadBytes = 0L
-                                                downloadTotal = asset.expectedBytes ?: 0L
-                                                downloadStage = "Downloading pinned resident model"
-                                                downloadJob = scope.launch {
-                                                    try {
-                                                        PinnedModelDownloader().downloadAndImport(
-                                                            context = context,
-                                                            library = library,
-                                                            asset = asset
-                                                        ) { copied, total ->
-                                                            withContext(Dispatchers.Main.immediate) {
-                                                                downloadBytes = copied
-                                                                downloadTotal = total
-                                                            }
-                                                        }
-                                                        downloadStage = "Loading verified resident model"
-                                                        val loadResult = runCatching {
-                                                            val handle = modelManager.request(
-                                                                role = OrganRole.RESIDENT,
-                                                                task = "pinned-resident-download:${asset.id}",
-                                                                modelId = "friday-resident:latest"
-                                                            )
-                                                            modelManager.isHandleAvailable(handle) to modelManager.unavailableReason(handle)
-                                                        }
-                                                        modelLoadMessages = modelLoadMessages + (
-                                                            asset.id to loadResult.fold(
-                                                                { (available, reason) ->
-                                                                    if (available) "Downloaded, SHA-256 verified and loaded in Friday's offline runtime."
-                                                                    else "Downloaded and verified. Model loading is deferred: ${reason ?: "the local worker did not confirm availability"}"
-                                                                },
-                                                                { "Downloaded and verified, but model loading failed: ${it.message ?: it.javaClass.simpleName}" }
-                                                            )
-                                                        )
-                                                        runCatching { ResidentModelBootstrapWorker.enqueue(context) }
-                                                        onRuntimeChanged()
-                                                    } catch (cancelled: CancellationException) {
-                                                        throw cancelled
-                                                    } catch (failure: Exception) {
-                                                        importError = failure.message ?: "Pinned resident model download failed."
-                                                    } finally {
-                                                        downloadJob = null
-                                                        downloadStage = null
-                                                    }
-                                                }
+                                                pendingDownloadAsset = asset
+                                                showDownloadConfirmation = true
                                             }
-                                        ) { Text("Download & load · ${((asset.expectedBytes ?: 0L) + 999_999L) / 1_000_000L} MB") }
+                                        ) {
+                                            Text("Download (Wi-Fi) · ${(asset.expectedBytes + 999_999L) / 1_000_000L} MB")
+                                        }
                                     }
                                 }
                             }
                         }
-                    }
-                    if (downloadJob != null) {
-                        if (downloadStage == "Downloading pinned resident model" && downloadTotal > 0L) {
-                            val fraction = (downloadBytes.toFloat() / downloadTotal.toFloat()).coerceIn(0f, 1f)
-                            LinearProgressIndicator(
-                                progress = { fraction },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Text(
-                                "${downloadBytes / (1024L * 1024L)} / ${downloadTotal / (1024L * 1024L)} MB downloaded",
-                                style = FridayType.Technical.copy(fontSize = 10.sp, color = FridayColors.TextSecondary)
-                            )
-                        } else {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                CircularProgressIndicator(modifier = Modifier.size(18.dp))
-                                Text(downloadStage ?: "Working", style = FridayType.Technical)
-                            }
-                        }
-                        TextButton(onClick = { downloadJob?.cancel() }) { Text("Cancel download") }
                     }
                     if (active) {
                         if (importState.fraction != null) {
@@ -958,11 +927,14 @@ private fun OfflineModelLibrary(
                             )
                         }
                         Text(
-                            if (importState.phase == ai.friday.assistant.model.storage.OfflineModelInstallPhase.OPENING_SOURCE) {
-                                "Waiting for Android to open the selected document; no model bytes copied yet."
-                            } else {
-                                "${importState.importedBytes / (1024L * 1024L)} MB" +
-                                    if (importState.expectedBytes > 0) " / ${importState.expectedBytes / (1024L * 1024L)} MB" else " copied/verified"
+                            when (importState.phase) {
+                                ai.friday.assistant.model.storage.OfflineModelInstallPhase.OPENING_SOURCE ->
+                                    "Opening the selected source; no model bytes have been transferred yet."
+                                ai.friday.assistant.model.storage.OfflineModelInstallPhase.DOWNLOADING ->
+                                    "${importState.importedBytes / (1024L * 1024L)} MB / ${importState.expectedBytes / (1024L * 1024L)} MB downloaded"
+                                else ->
+                                    "${importState.importedBytes / (1024L * 1024L)} MB" +
+                                        if (importState.expectedBytes > 0) " / ${importState.expectedBytes / (1024L * 1024L)} MB copied/verified" else " copied/verified"
                             },
                             style = FridayType.Technical.copy(fontSize = 10.sp, color = FridayColors.TextSecondary)
                         )
@@ -983,5 +955,53 @@ private fun OfflineModelLibrary(
                 Text(it, color = FridayColors.TextSecondary, style = FridayType.Technical)
             }
         }
+    }
+
+    val downloadAsset = pendingDownloadAsset
+    if (showDownloadConfirmation && downloadAsset != null) {
+        val sizeMb = ((downloadAsset.expectedBytes ?: 0L) + 999_999L) / 1_000_000L
+        AlertDialog(
+            onDismissRequest = {
+                showDownloadConfirmation = false
+                pendingDownloadAsset = null
+            },
+            title = { Text("Download verified resident model?") },
+            text = {
+                Text(
+                    "One-time setup download: ${downloadAsset.displayName} (${sizeMb} MB) from the pinned Hugging Face revision ${downloadAsset.revision.take(12)}…. Friday uses validated unmetered Wi-Fi only and binds the transfer to that Wi-Fi network, so a disconnect fails instead of falling back to mobile data. It verifies exact size, SHA-256, GGUF structure and packaged AArch64 compatibility before atomic installation. Keep Friday open; interrupted transfers are discarded and can be restarted. Normal inference remains offline. No background or first-use download occurs."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDownloadConfirmation = false
+                    val selected = pendingDownloadAsset
+                    pendingDownloadAsset = null
+                    if (selected != null) {
+                        importError = null
+                        bootstrapNotice = null
+                        importJob = scope.launch {
+                            try {
+                                library.downloadPinnedAsset(selected, ownerConfirmed = true)
+                                ResidentModelBootstrapWorker.enqueue(context)
+                                bootstrapNotice = "The model was downloaded, SHA-256 verified, GGUF/runtime checked and atomically installed. Safe resident-model loading has been queued; Nano may defer it until resources permit."
+                                onRuntimeChanged()
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (failure: Exception) {
+                                importError = failure.message ?: "Pinned model download failed."
+                            } finally {
+                                importJob = null
+                            }
+                        }
+                    }
+                }) { Text("Download and verify") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showDownloadConfirmation = false
+                    pendingDownloadAsset = null
+                }) { Text("Cancel") }
+            }
+        )
     }
 }
