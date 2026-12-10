@@ -11,7 +11,6 @@ import ai.friday.assistant.model.ModelManager
 import ai.friday.assistant.model.OrganRole
 import ai.friday.assistant.model.ResourceGovernor
 import ai.friday.assistant.model.ResourceSnapshot
-import ai.friday.assistant.ui.viewmodel.Turn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
