@@ -835,11 +835,13 @@ class ModelManager(
             isMissingModelArtifact -> "offline_model_artifact_missing"
             else -> "offline_model_runtime_unavailable"
         }
+        // Ignore changing byte/MB figures within the same failure class so
+        // repeated turns do not spam the ledger; a changed class/dependency
+        // still refreshes the aggregate with its newer actionable reason.
         val signature = listOf(
             failureCause.name,
             dependency.orEmpty(),
-            state,
-            reason.orEmpty()
+            state
         ).joinToString("|")
         synchronized(gapLock) {
             gapReported = true
