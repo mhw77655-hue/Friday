@@ -305,7 +305,7 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          # Internal candidate only; never present it as installable before all gates pass.
+          # Internal install candidate only; physical-phone acceptance is still required.
           name: phone-acceptance-debug-candidate
           path: mobile/app/build/outputs/apk/debug/app-debug.apk
 
@@ -827,8 +827,8 @@ jobs:
           retention-days: 14
 
   report-failure:
-    # Inspect every required validation lane. A skipped/failed lane is not success;
-    # cancellation remains distinct and is not misreported as a test failure.
+    # Always inspect build/source lanes. Inspect optional test lanes only when the owner
+    # explicitly enables them; cancellation remains distinct from failure.
     if: ${{ !cancelled() && (needs.debug-apk.result != 'success' || needs.full-source-audit.result != 'success' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true' && (needs.android-emulator.result != 'success' || needs.jvm-unit-tests.result != 'success' || needs.jvm-test-results.result != 'success'))) }}
     needs:
       - debug-apk
@@ -861,7 +861,7 @@ jobs:
               `- Commit: ${context.sha}`,
               `- Trigger: ${context.eventName}`,
               '',
-              'Open the run and inspect the first failing step and uploaded JUnit results.',
+              'Open the run and inspect the first failing build/source step. JUnit evidence exists only when automated tests were explicitly enabled.',
               'This incident is diagnostic only; it does not authorize source changes, approval or release.'
             ].join('\\n');
             const match = existing.data.find(issue => issue.title === title && !issue.pull_request);
@@ -894,7 +894,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Download internal debug candidate
+      - name: Download phone-acceptance debug candidate
         uses: actions/download-artifact@v4
         with:
           name: phone-acceptance-debug-candidate
@@ -909,7 +909,7 @@ jobs:
           sha256sum "$APK" | tee candidate/SHA256SUMS
           echo "VERIFIED_SOURCE_COMMIT=$GITHUB_SHA" | tee candidate/SOURCE_COMMIT.txt
 
-      - name: Publish verified install candidate
+      - name: Publish phone-acceptance candidate
         uses: actions/upload-artifact@v4
         with:
           name: friday-phone-acceptance-debug-candidate
