@@ -212,7 +212,8 @@ class CognitiveEngineTest {
         })
 
         assertEquals(CognitiveEngine.TurnDecision.DIRECT_REPLY, turnResult.decision)
-        assertEquals("what time is it?", calledModelMessage)
+        assertTrue(calledModelMessage.orEmpty().contains("Speak naturally"))
+        assertTrue(calledModelMessage.orEmpty().contains("what time is it?"))
         assertEquals("It is 10:00 AM.", turnResult.responseText)
         assertEquals(1L, engine.getCurrentState().turnIndex)
     }
