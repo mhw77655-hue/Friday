@@ -294,6 +294,56 @@ class ModelManagerLifecycleTest {
     }
 
     @Test
+    fun `memory admission refusal preserves the real cause instead of reporting a missing dependency`() = runBlocking {
+        val reason = "The model working set plus Android reserve exceeds available RAM."
+        val surface = FailureSurface(nowMs = { now })
+        val manager = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = UnavailableModelBackend(reason),
+            resourceGovernor = ResourceGovernor(),
+            failureSurface = surface,
+            autoSweep = false
+        )
+
+        manager.request(
+            OrganRole.REASONING,
+            task = "memory-blocked-model",
+            modelId = "imported:large-model"
+        )
+
+        val failure = surface.recentFailures.value.single()
+        assertEquals(FailureCause.RESOURCE_EXHAUSTION, failure.failureCause)
+        assertEquals(reason, failure.cause)
+        assertEquals(null, failure.dependency)
+    }
+
+    @Test
+    fun `unavailable model reply includes the backend admission reason`() = runBlocking {
+        val reason = "The model working set plus Android reserve exceeds available RAM."
+        val manager = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = UnavailableModelBackend(reason),
+            resourceGovernor = ResourceGovernor(),
+            autoSweep = false
+        )
+        val handle = manager.request(
+            OrganRole.REASONING,
+            task = "explain-model-admission",
+            modelId = "imported:large-model"
+        )
+
+        val reply = manager.sendWithContextAsync(
+            message = "hello",
+            memoryItems = emptyList(),
+            servingHandle = handle
+        )
+
+        assertTrue("the actual admission reason must reach the conversation", reply.contains(reason))
+    }
+
+    @Test
     fun `on-demand tier loads once reuses the same handle and auto-unloads after cooldown`() = runBlocking {
         val backend = FakeModelBackend()
         val m = manager(backend)
