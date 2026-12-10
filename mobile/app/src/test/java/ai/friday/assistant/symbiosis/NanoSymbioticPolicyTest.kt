@@ -369,4 +369,118 @@ class NanoSymbioticPolicyTest {
         assertEquals(120_000L, nextNanoObservationRetryDelayMs(240_000L))
         assertEquals(120_000L, nextNanoObservationRetryDelayMs(Long.MAX_VALUE))
     }
+
+    @Test
+    fun `loaded model turn admission does not charge resident weights twice`() {
+        val host = HostResourceState(
+            availableMemoryMb = 900,
+            cpuLoadPercent = 20.0,
+            thermalLevel = 0,
+            batteryPercent = 80,
+            isCharging = false,
+            availableStorageMb = 4096
+        )
+        val workingSet = ModelWorkingSetEstimate(
+            modelFileBytes = 1_500L * 1024L * 1024L,
+            directWeightBytes = 900L * 1024L * 1024L,
+            convertedWeightBytes = 450L * 1024L * 1024L,
+            auxiliaryBytes = 100L * 1024L * 1024L,
+            complete = true
+        )
+
+        val fullLoadAdmission = policy.admitModel(host, workingSet, 2048)
+        assertFalse(fullLoadAdmission.allowed)
+
+        val admission = policy.admitLoadedModelTurn(host, workingSet, 2048)
+
+        assertTrue(admission.allowed)
+        assertEquals(2048, admission.contextTokens)
+        assertTrue(admission.residentWeightsAlreadyLoaded)
+        assertFalse(admission.shouldUnloadResidentModel)
+        assertEquals(1450L, admission.estimatedResidentWeightMb)
+        assertTrue(admission.requiredMemoryMb < host.availableMemoryMb)
+        assertTrue(admission.reason.contains("resident model weights are already allocated"))
+    }
+
+    @Test
+    fun `loaded model turn defers for scratch headroom without evicting healthy weights`() {
+        val host = HostResourceState(
+            availableMemoryMb = 700,
+            cpuLoadPercent = 20.0,
+            thermalLevel = 0,
+            batteryPercent = 80,
+            isCharging = false,
+            availableStorageMb = 4096
+        )
+        val workingSet = ModelWorkingSetEstimate(
+            modelFileBytes = 1_500L * 1024L * 1024L,
+            directWeightBytes = 900L * 1024L * 1024L,
+            convertedWeightBytes = 450L * 1024L * 1024L,
+            auxiliaryBytes = 100L * 1024L * 1024L,
+            complete = true
+        )
+
+        val admission = policy.admitLoadedModelTurn(host, workingSet, 2048)
+
+        assertFalse(admission.allowed)
+        assertTrue(admission.residentWeightsAlreadyLoaded)
+        assertFalse(admission.shouldUnloadResidentModel)
+        assertTrue(admission.requiredMemoryMb > host.availableMemoryMb)
+    }
+
+    @Test
+    fun `loaded model turn reclaims only under genuine low memory pressure`() {
+        val host = HostResourceState(
+            availableMemoryMb = 640,
+            cpuLoadPercent = 20.0,
+            thermalLevel = 0,
+            batteryPercent = 80,
+            isCharging = false,
+            availableStorageMb = 4096,
+            lowMemory = true
+        )
+        val workingSet = ModelWorkingSetEstimate(
+            modelFileBytes = 1_500L * 1024L * 1024L,
+            directWeightBytes = 900L * 1024L * 1024L,
+            convertedWeightBytes = 450L * 1024L * 1024L,
+            auxiliaryBytes = 100L * 1024L * 1024L,
+            complete = true
+        )
+
+        val admission = policy.admitLoadedModelTurn(host, workingSet, 2048)
+
+        assertFalse(admission.allowed)
+        assertTrue(admission.shouldUnloadResidentModel)
+        assertTrue(admission.reason.contains("severe system-wide memory pressure"))
+    }
+
+
+    @Test
+    fun `low free RAM without OS pressure defers a turn but keeps resident weights`() {
+        val host = HostResourceState(
+            availableMemoryMb = 640,
+            cpuLoadPercent = 20.0,
+            thermalLevel = 0,
+            batteryPercent = 80,
+            isCharging = false,
+            availableStorageMb = 4096,
+            lowMemory = false,
+            systemMemoryPressureLevel = 0,
+            recentOomKills = 0L
+        )
+        val workingSet = ModelWorkingSetEstimate(
+            modelFileBytes = 1_500L * 1024L * 1024L,
+            directWeightBytes = 900L * 1024L * 1024L,
+            convertedWeightBytes = 450L * 1024L * 1024L,
+            auxiliaryBytes = 100L * 1024L * 1024L,
+            complete = true
+        )
+
+        val admission = policy.admitLoadedModelTurn(host, workingSet, 2048)
+
+        assertFalse(admission.allowed)
+        assertFalse(admission.shouldUnloadResidentModel)
+        assertTrue(admission.requiredMemoryMb > host.availableMemoryMb)
+    }
+
 }

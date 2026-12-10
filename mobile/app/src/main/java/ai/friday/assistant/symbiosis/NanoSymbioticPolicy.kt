@@ -77,7 +77,11 @@ data class ModelAdmission(
     val estimatedResidentWeightMb: Long = 0L,
     val directWeightMb: Long = 0L,
     val convertedWeightMb: Long = 0L,
-    val auxiliaryMemoryMb: Long = 0L
+    val auxiliaryMemoryMb: Long = 0L,
+    /** True when this admission covers a turn using weights already resident in the worker. */
+    val residentWeightsAlreadyLoaded: Boolean = false,
+    /** Reclaim the resident worker only for genuine host-pressure blockers, not a small turn budget. */
+    val shouldUnloadResidentModel: Boolean = false
 )
 
 /**
@@ -189,6 +193,85 @@ class NanoSymbioticPolicy {
             convertedWeightMb = convertedWeightMb,
             auxiliaryMemoryMb = auxiliaryMemoryMb,
             estimateDescription = "GGUF resident"
+        )
+    }
+
+    /**
+     * Admit another inference turn for a model whose weights are already resident.
+     * The OS free-memory reading already accounts for those weights; counting them
+     * again here double-charges the same allocation and can make a loaded model
+     * impossible to use. Keep the full model-load gate unchanged.
+     */
+    fun admitLoadedModelTurn(
+        host: HostResourceState,
+        workingSet: ModelWorkingSetEstimate,
+        requestedContextTokens: Int,
+        additionalReserveMb: Long = 0L
+    ): ModelAdmission {
+        val currentPlan = plan(host)
+        if (!workingSet.complete) {
+            return ModelAdmission(
+                allowed = false,
+                contextTokens = 0,
+                requiredMemoryMb = Long.MAX_VALUE,
+                reason = "Loaded GGUF memory profile is incomplete; refusing another inference turn rather than guessing scratch requirements.",
+                plan = currentPlan,
+                residentWeightsAlreadyLoaded = true
+            )
+        }
+        val residentBytes = Math.addExact(
+            Math.addExact(workingSet.directWeightBytes, workingSet.convertedWeightBytes),
+            workingSet.auxiliaryBytes
+        )
+        val residentWeightMb = ceil(residentBytes.toDouble() / (1024.0 * 1024.0)).toLong()
+        val directWeightMb = ceil(workingSet.directWeightBytes.toDouble() / (1024.0 * 1024.0)).toLong()
+        val convertedWeightMb = ceil(workingSet.convertedWeightBytes.toDouble() / (1024.0 * 1024.0)).toLong()
+        val auxiliaryMemoryMb = ceil(workingSet.auxiliaryBytes.toDouble() / (1024.0 * 1024.0)).toLong()
+
+        val blockedReason = when {
+            host.lowMemory || host.systemMemoryPressureLevel == 2 || host.recentOomKills > 0L ->
+                "Android reports severe system-wide memory pressure or recent OOM kills."
+            host.thermalLevel >= 2 -> "Thermal pressure is high; wait for the phone to cool."
+            else -> null
+        }
+        val baseContext = min(requestedContextTokens.coerceAtLeast(512), currentPlan.contextTokenBudget)
+        val contexts = listOf(
+            baseContext,
+            min(baseContext, 2048),
+            min(baseContext, 1024),
+            min(baseContext, 768),
+            512
+        ).distinct().filter { it > 0 }.sortedDescending()
+        val reserveMb = max(512L, max(currentPlan.memoryReserveMb, additionalReserveMb.coerceAtLeast(0L)))
+        fun required(context: Int): Long = ceil(context * 0.06).toLong() + 192L + reserveMb
+
+        val selectedContext = if (blockedReason == null) {
+            contexts.firstOrNull { host.availableMemoryMb >= required(it) }
+        } else null
+        val requiredMb = selectedContext?.let(::required)
+            ?: contexts.lastOrNull()?.let(::required)
+            ?: Long.MAX_VALUE
+        val reason = when {
+            blockedReason != null -> blockedReason
+            selectedContext != null && selectedContext < requestedContextTokens ->
+                "Admitted with a reduced incremental inference context of $selectedContext tokens."
+            selectedContext != null ->
+                "Admitted incremental inference memory; resident model weights are already allocated."
+            else ->
+                "Incremental inference working memory plus Android reserve exceeds available RAM."
+        }
+        return ModelAdmission(
+            allowed = selectedContext != null,
+            contextTokens = selectedContext ?: 0,
+            requiredMemoryMb = requiredMb,
+            reason = reason,
+            plan = currentPlan,
+            estimatedResidentWeightMb = residentWeightMb,
+            directWeightMb = directWeightMb,
+            convertedWeightMb = convertedWeightMb,
+            auxiliaryMemoryMb = auxiliaryMemoryMb,
+            residentWeightsAlreadyLoaded = true,
+            shouldUnloadResidentModel = blockedReason != null
         )
     }
 

@@ -245,12 +245,18 @@ class NanoAwareAarch64AsmBackend(
                 "Nano's phone resource governor is unavailable."
             )
 
-        val gate = model.workingSet?.let { controller.admitModel(it, model.requestedContext) }
-            ?: controller.admitModel(model.file.length(), model.requestedContext)
+        val gate = model.workingSet?.let {
+            controller.admitLoadedModelTurn(it, model.requestedContext)
+        } ?: controller.admitModel(model.file.length(), model.requestedContext)
         if (!gate.allowed) {
-            worker.unloadModel(model.innerHandle)
-            active.remove(handle)
-            unavailable[handle] = modelAdmissionPauseDetail(gate.reason)
+            if (model.workingSet == null || gate.shouldUnloadResidentModel) {
+                worker.unloadModel(model.innerHandle)
+                active.remove(handle)
+                unavailable[handle] = modelAdmissionPauseDetail(gate.reason)
+            }
+            // A turn that cannot fit its incremental scratch/KV budget is
+            // deferred without evicting a healthy resident model. Genuine
+            // Android/kernel/thermal pressure still reclaims it above.
             throw ModelGenerationFailure(
                 "RESOURCE_ADMISSION_DENIED",
                 modelAdmissionPauseMessage(gate.reason)
@@ -258,16 +264,28 @@ class NanoAwareAarch64AsmBackend(
         }
 
         // The worker's thread pool and KV allocation are fixed at process load.
-        // Re-admit every turn and restart only when Nano's safe context/thread
-        // budget changes; otherwise the current worker would ignore a new mode.
+        // If the selected context/threads changed, unload first, then run the
+        // full model-load admission against the newly freed host memory.
         val revisedConfig = withAdmission(model.effectiveConfig, gate)
         val runtimeBudgetChanged =
             revisedConfig.params["context_window"] != model.effectiveConfig.params["context_window"] ||
                 revisedConfig.params["threads"] != model.effectiveConfig.params["threads"]
         if (runtimeBudgetChanged) {
             worker.unloadModel(model.innerHandle)
+            val reloadGate = model.workingSet?.let {
+                controller.admitModel(it, gate.contextTokens)
+            } ?: controller.admitModel(model.file.length(), gate.contextTokens)
+            if (!reloadGate.allowed) {
+                active.remove(handle)
+                unavailable[handle] = modelAdmissionPauseDetail(reloadGate.reason)
+                throw ModelGenerationFailure(
+                    "RESOURCE_BUDGET_RELOAD_FAILED",
+                    modelAdmissionPauseMessage(reloadGate.reason)
+                )
+            }
+            val reloadConfig = withAdmission(model.effectiveConfig, reloadGate)
             val reloaded = try {
-                worker.loadModel(revisedConfig)
+                worker.loadModel(reloadConfig)
             } catch (error: Exception) {
                 active.remove(handle)
                 unavailable[handle] = error.message ?: "Could not reload under the updated Nano budget."
@@ -279,8 +297,8 @@ class NanoAwareAarch64AsmBackend(
             }
             model = model.copy(
                 innerHandle = reloaded,
-                requestedContext = gate.contextTokens,
-                effectiveConfig = revisedConfig
+                requestedContext = reloadGate.contextTokens,
+                effectiveConfig = reloadConfig
             )
             active[handle] = model
         }
@@ -327,12 +345,14 @@ class NanoAwareAarch64AsmBackend(
         }
 
         val gate = model.workingSet?.let { workingSet ->
-            controller.admitModel(workingSet, model.requestedContext)
+            controller.admitLoadedModelTurn(workingSet, model.requestedContext)
         } ?: controller.admitModel(model.file.length(), model.requestedContext)
         if (!gate.allowed) {
-            worker.unloadModel(model.innerHandle)
-            active.remove(handle)
-            unavailable[handle] = modelAdmissionPauseDetail(gate.reason)
+            if (model.workingSet == null || gate.shouldUnloadResidentModel) {
+                worker.unloadModel(model.innerHandle)
+                active.remove(handle)
+                unavailable[handle] = modelAdmissionPauseDetail(gate.reason)
+            }
             emit(
                 GenerationEvent.Failed(
                     0,
@@ -349,8 +369,24 @@ class NanoAwareAarch64AsmBackend(
                 revisedConfig.params["threads"] != model.effectiveConfig.params["threads"]
         if (runtimeBudgetChanged) {
             worker.unloadModel(model.innerHandle)
+            val reloadGate = model.workingSet?.let {
+                controller.admitModel(it, gate.contextTokens)
+            } ?: controller.admitModel(model.file.length(), gate.contextTokens)
+            if (!reloadGate.allowed) {
+                active.remove(handle)
+                unavailable[handle] = modelAdmissionPauseDetail(reloadGate.reason)
+                emit(
+                    GenerationEvent.Failed(
+                        0,
+                        "RESOURCE_BUDGET_RELOAD_FAILED",
+                        modelAdmissionPauseMessage(reloadGate.reason)
+                    )
+                )
+                return@flow
+            }
+            val reloadConfig = withAdmission(model.effectiveConfig, reloadGate)
             val reloaded = try {
-                worker.loadModel(revisedConfig)
+                worker.loadModel(reloadConfig)
             } catch (error: Exception) {
                 active.remove(handle)
                 unavailable[handle] = error.message ?: "Could not reload under the updated Nano budget."
@@ -365,8 +401,8 @@ class NanoAwareAarch64AsmBackend(
             }
             model = model.copy(
                 innerHandle = reloaded,
-                requestedContext = gate.contextTokens,
-                effectiveConfig = revisedConfig
+                requestedContext = reloadGate.contextTokens,
+                effectiveConfig = reloadConfig
             )
             active[handle] = model
         }
