@@ -48,7 +48,7 @@ class OfflineModelLibraryInstrumentedTest {
             resident = true,
             sha256 = digest
         )
-        val library = OfflineModelLibrary(context)
+        val library = OfflineModelLibrary(context).apply { pinnedAssets = listOf(asset) }
         try {
             val installed = withTimeout(15_000) { library.importFromUri(Uri.fromFile(source), asset) }
             assertTrue(installed.isFile)
@@ -80,6 +80,45 @@ class OfflineModelLibraryInstrumentedTest {
     }
 
     @Test
+    fun unsafeCatalogFilenameCannotEscapePrivateModelVault() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<FridayApplication>()
+        val outside = File(context.filesDir, "friday-path-guard-preserve.txt")
+        outside.writeText("keep-this-file")
+        val asset = OfflineModelAsset(
+            id = "unsafe-path-test",
+            displayName = "Unsafe path fixture",
+            repository = "local-test",
+            revision = "test",
+            filename = "../friday-path-guard-preserve.txt",
+            license = "test",
+            description = "Path traversal regression fixture",
+            expectedMinimumBytes = 4L,
+            resident = true,
+            sha256 = "0".repeat(64)
+        )
+        val library = OfflineModelLibrary(context).apply { pinnedAssets = listOf(asset) }
+        try {
+            try {
+                library.importFromUri(Uri.fromFile(outside), asset)
+                throw AssertionError("A model filename must not escape the private vault.")
+            } catch (expected: IllegalArgumentException) {
+                assertTrue(expected.message.orEmpty().contains("filename"))
+            }
+            assertEquals("keep-this-file", outside.readText())
+
+            try {
+                library.downloadPinnedAsset(asset, ownerConfirmed = true)
+                throw AssertionError("A download filename must not escape the private vault.")
+            } catch (expected: IllegalArgumentException) {
+                assertTrue(expected.message.orEmpty().contains("filename"))
+            }
+            assertEquals("keep-this-file", outside.readText())
+        } finally {
+            outside.delete()
+        }
+    }
+
+    @Test
     fun startupReconciliationFindsPromotedModelWithoutRepeatingImport() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<FridayApplication>()
         val bytes = byteArrayOf('G'.code.toByte(), 'G'.code.toByte(), 'U'.code.toByte(), 'F'.code.toByte(), 7, 6, 5, 4)
@@ -98,7 +137,7 @@ class OfflineModelLibraryInstrumentedTest {
             resident = false,
             sha256 = digest
         )
-        val library = OfflineModelLibrary(context)
+        val library = OfflineModelLibrary(context).apply { pinnedAssets = listOf(asset) }
         val target = library.installedFile(asset)
         target.parentFile?.mkdirs()
         target.writeBytes(bytes) // The previous process completed the large copy but died before registration.
@@ -135,7 +174,7 @@ class OfflineModelLibraryInstrumentedTest {
             resident = false,
             sha256 = digest
         )
-        val library = OfflineModelLibrary(context)
+        val library = OfflineModelLibrary(context).apply { pinnedAssets = listOf(asset) }
         val target = library.installedFile(asset)
         target.parentFile?.mkdirs()
         target.writeBytes(bytes) // Simulate process death after model promotion, before marker commit.
@@ -171,7 +210,7 @@ class OfflineModelLibraryInstrumentedTest {
             resident = false,
             sha256 = "0".repeat(64)
         )
-        val library = OfflineModelLibrary(context)
+        val library = OfflineModelLibrary(context).apply { pinnedAssets = listOf(asset) }
         try {
             try {
                 library.importFromUri(Uri.fromFile(source), asset)
