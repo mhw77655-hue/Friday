@@ -198,15 +198,23 @@ class OvhFreeAnonymousCloudProvider(
         .followRedirects(false)
         .followSslRedirects(false)
         .build()
-) : NoAdditionalPaymentCloudProvider by OvhAnonymousCloudProvider(
-    wallet = wallet,
-    endpoint = endpoint,
-    model = MODEL,
-    nowMs = nowMs,
-    http = http,
-    providerId = ID,
-    responseFormat = "json_object"
-) {
+) : NoAdditionalPaymentCloudProvider {
+    // The delegate is a CloudProvider; this wrapper explicitly adds the
+    // no-additional-payment marker only for the fixed, catalogue-free model.
+    private val delegate = OvhAnonymousCloudProvider(
+        wallet = wallet,
+        endpoint = endpoint,
+        model = MODEL,
+        nowMs = nowMs,
+        http = http,
+        providerId = ID,
+        responseFormat = "json_object"
+    )
+
+    override val id: String = ID
+
+    override fun generate(prompt: String): CloudResult = delegate.generate(prompt)
+
     companion object {
         const val ID = "ovh-free-olala-builder"
         const val MODEL = "Olala-v1.0-mini-7A1B"
