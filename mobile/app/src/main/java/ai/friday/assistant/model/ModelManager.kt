@@ -434,11 +434,10 @@ class ModelManager(
 
     /**
      * REASONING-TIER-MODEL-GROUND-TRUTH-AND-WIRE: the ON_DEMAND_REASONING tier
-     * initially requests the DISTINCT [TIER_MODEL_ID_REASONING] model — never
-     * the active provider's resident modelId. If that artifact is unsupported
-     * or the resource governor degrades the request, wake() retries against the
-     * resident tier using its own selected artifact. The active-provider
-     * override applies only to the resident tier.
+     * always wakes the DISTINCT [TIER_MODEL_ID_REASONING] model — never the
+     * active provider's resident modelId. The active-provider override applies
+     * only to the resident tier. The reasoning tier has a distinct logical handle. If its artifact is not
+     * supported or admitted, the cognitive path may fall back to the resident tier.
      */
     private fun defaultModelId(tier: ModelTier): String = when (tier) {
         ModelTier.ON_DEMAND_REASONING -> TIER_MODEL_ID_REASONING
@@ -550,8 +549,7 @@ class ModelManager(
      * fall down the ladder and retry), and when the serve lands below the
      * requested tier [WakeResult.degraded] is true — the caller serves from
      * [WakeResult.servedTier] instead of throwing or hanging. The resident
-     * tier is always allowed. A loaded-but-unavailable model is also treated
-     * as a failed admission and follows the same fallback ladder when allowed.
+     * tier is always allowed.
      */
     private fun resourceDowngradeReason(lowerTier: ModelTier?): String {
         val snapshot = resourceGovernor.currentSnapshot()
@@ -576,26 +574,25 @@ class ModelManager(
         modelPath: String? = null,
         allowTierFallback: Boolean = true
     ): WakeResult {
-        val requestedTier = role.tier
-        var tier = requestedTier
+        var tier = role.tier
         while (true) {
-            val degraded = tier != requestedTier
             val cached = synchronized(lifecycleLock) { cachedByTier[tier] }
             val savedSelection = readSavedSelection(tier)
             val builtInDefaultId = defaultModelId(tier)
+            val degraded = tier != role.tier
             val useSavedSelection = savedSelection != null &&
                 (degraded || modelId == null || modelId == builtInDefaultId || modelId == "friday-reasoning:latest")
-            // Once the governor drops a reasoning request to the resident tier,
-            // select the resident artifact (or its resident-tier saved choice),
-            // never keep trying to load the incompatible reasoning artifact.
-            val requestedModelId = when {
-                degraded -> if (useSavedSelection) savedSelection!!.first else builtInDefaultId
-                useSavedSelection -> savedSelection!!.first
-                else -> modelId ?: builtInDefaultId
+            val requestedModelId = if (useSavedSelection) {
+                savedSelection!!.first
+            } else if (degraded) {
+                builtInDefaultId
+            } else {
+                modelId ?: builtInDefaultId
             }
-            val requestedModelPath = when {
-                degraded -> if (useSavedSelection) savedSelection?.second else null
-                else -> modelPath ?: if (useSavedSelection) savedSelection?.second else null
+            val requestedModelPath = if (degraded && !useSavedSelection) {
+                null
+            } else {
+                modelPath ?: if (useSavedSelection) savedSelection!!.second else null
             }
             if (cached != null && cached.modelId != requestedModelId) {
                 val replaced = synchronized(lifecycleLock) {
@@ -612,7 +609,7 @@ class ModelManager(
                 synchronized(lifecycleLock) {
                     if (cachedByTier[tier] == cached) lastUsedMs[tier] = clock()
                 }
-                return WakeResult(handle = cached, requestedTier = requestedTier, servedTier = tier)
+                return WakeResult(handle = cached, requestedTier = role.tier, servedTier = tier)
             }
             if (cached != null) {
                 // The backend may independently unload a model after its own
@@ -628,7 +625,7 @@ class ModelManager(
             }
             if (tier == ModelTier.RESIDENT) {
                 val handle = loadOnce(tier, modelId = requestedModelId, providerType = providerType, modelPath = requestedModelPath)
-                return WakeResult(handle = handle, requestedTier = requestedTier, servedTier = tier)
+                return WakeResult(handle = handle, requestedTier = role.tier, servedTier = tier)
             }
             when (val decision = resourceGovernor.admit(
                 OrganWakeRequest(organRole = role.name, tier = tier, essential = true)
@@ -636,17 +633,22 @@ class ModelManager(
                 AdmissionDecision.ALLOW -> {
                     val handle = loadOnce(tier, modelId = requestedModelId, providerType = providerType, modelPath = requestedModelPath)
                     if (modelBackend.isAvailable(handle)) {
-                        return WakeResult(handle = handle, requestedTier = requestedTier, servedTier = tier)
+                        return WakeResult(handle = handle, requestedTier = role.tier, servedTier = tier)
                     }
-                    // A syntactically valid model can still be unusable by the
-                    // packaged worker (for example, an unsupported GGUF chat
-                    // template). Treat that as a failed tier admission and
-                    // continue down the same explicit fallback ladder.
                     if (!allowTierFallback) {
-                        return WakeResult(handle = handle, requestedTier = requestedTier, servedTier = tier)
+                        return WakeResult(handle = handle, requestedTier = role.tier, servedTier = tier)
                     }
-                    tier = tier.lowerTier
-                        ?: return WakeResult(handle = handle, requestedTier = requestedTier, servedTier = tier)
+                    val lowerTier = tier.lowerTier
+                        ?: return WakeResult(handle = handle, requestedTier = role.tier, servedTier = tier)
+                    // A typed backend rejection (for example, an unsupported GGUF
+                    // chat-template fingerprint) is not a loaded model. Release its
+                    // unavailable handle before trying the resident tier.
+                    try {
+                        modelBackend.unloadModel(handle)
+                    } catch (_: Exception) {
+                        // Continue with the safe lower tier; no active model was admitted.
+                    }
+                    tier = lowerTier
                 }
                 AdmissionDecision.DENY -> {
                     if (!allowTierFallback) {
@@ -719,6 +721,13 @@ class ModelManager(
     fun isTierAvailable(tier: ModelTier): Boolean {
         val handle = synchronized(lifecycleLock) { cachedByTier[tier] } ?: return false
         return modelBackend.isLoaded(handle) && modelBackend.isAvailable(handle)
+    }
+
+    /** Exact model identity for a tier, returned only while its backend handle is usable. */
+    fun loadedModelId(tier: ModelTier): String? {
+        val handle = synchronized(lifecycleLock) { cachedByTier[tier] } ?: return null
+        if (!modelBackend.isLoaded(handle) || !modelBackend.isAvailable(handle)) return null
+        return modelBackend.resolvedModelId(handle)
     }
 
     /** Check the exact imported handle, including when admission served a lower tier. */
@@ -949,6 +958,10 @@ class ModelManager(
     private val _lastReply = MutableStateFlow("")
     val lastReply: StateFlow<String> = _lastReply.asStateFlow()
 
+    /** Updated only after a successful response generated by a real neural ModelHandle. */
+    private val _lastNeuralModelId = MutableStateFlow<String?>(null)
+    val lastNeuralModelId: StateFlow<String?> = _lastNeuralModelId.asStateFlow()
+
     /**
      * REASONING-TIER-MODEL-GROUND-TRUTH-AND-WIRE: turn-scoped booking of the
      * model that must answer the CURRENT turn's send(). When the CognitiveEngine
@@ -1100,6 +1113,10 @@ class ModelManager(
             }
             val content = result.content
             if (content.isNotBlank() && result.finishReason != FinishReason.ERROR) {
+                if (pinnedHandle != null) {
+                    _lastNeuralModelId.value =
+                        modelBackend.resolvedModelId(pinnedHandle.handle) ?: pinnedHandle.handle.modelId
+                }
                 _status.value = "ok ($providerLabel)"
                 notifyGeneration { listener?.onCompleted(generationId, attempt, content) }
                 _lastReply.value = content
@@ -1171,6 +1188,10 @@ class ModelManager(
                 MODEL_SERVER_UNREACHABLE_REPLY
             } else {
                 val content = generateBackendContent(pinned.handle, fullMessage)
+                if (content.isNotBlank()) {
+                    _lastNeuralModelId.value =
+                        modelBackend.resolvedModelId(pinned.handle) ?: pinned.handle.modelId
+                }
                 content.takeIf { it.isNotBlank() } ?: MODEL_SERVER_UNREACHABLE_REPLY
             }
         } catch (cancelled: CancellationException) {
@@ -1199,7 +1220,7 @@ class ModelManager(
             messages = listOf(Pair("user", fullMessage)),
             maxTokens = 200,
             timeoutMs = 10_000L
-        ) ?: "I'm having trouble thinking right now. Could you try again?"
+        ) ?: "Friday's local neural model is unavailable right now; the local fallback is still active."
     }
 
     internal companion object {
@@ -1209,12 +1230,11 @@ class ModelManager(
         /**
          * REASONING-TIER-MODEL-GROUND-TRUTH-AND-WIRE: the ON_DEMAND_REASONING
          * tier always wakes the distinct logical reasoning handle rather than
-         * reusing the resident handle. Strata's actual model identity is owned
-         * by the encrypted cloud connection settings; this handle ID is only
-         * Friday's lifecycle key and never selects a handset model.
+         * reusing the resident handle. The backend resolves this logical handle to the actual on-device artifact;
+         * the handle alone never proves that model weights are resident.
          */
-        internal const val TIER_MODEL_ID_RESIDENT = "friday-resident:latest"
         internal const val TIER_MODEL_ID_REASONING = "friday-reasoning:latest"
+        internal const val TIER_MODEL_ID_RESIDENT = "friday-resident:latest"
 
         // The failure-surface vocabulary for a dependency that is absent. The
         // message is a constant so the aggregate key (subsystem|operation|
@@ -1222,7 +1242,7 @@ class ModelManager(
         internal const val MODEL_SUBSYSTEM = "MODEL"
         internal const val MODEL_LOAD_OPERATION = "load"
         internal const val MODEL_GAP_MESSAGE =
-            "Friday's configured Strata inference host is unavailable or not configured."
+            "Friday's local neural model runtime is unavailable or not configured."
         internal const val MODEL_GAP_KEY = "$MODEL_SUBSYSTEM|$MODEL_LOAD_OPERATION|$MODEL_GAP_MESSAGE"
 
         const val MAX_RETRIES = 2
