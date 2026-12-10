@@ -53,6 +53,10 @@ class SessionManager(
             try {
                 loadSessionsFromDisk()
             } catch (cancelled: CancellationException) {
+                initializationFailure = IllegalStateException(
+                    "Session storage initialization was cancelled.",
+                    cancelled
+                )
                 throw cancelled
             } catch (failure: Exception) {
                 initializationFailure = failure
@@ -96,8 +100,8 @@ class SessionManager(
             )
             persistSession(session)
             val updated = _sessions.value + session
-            persistActiveSessionId(session.id)
             _sessions.value = updated
+            persistActiveSessionId(session.id)
             _activeSession.value = session
             session
         }
@@ -195,10 +199,12 @@ class SessionManager(
                 ?: return@withLock Result.failure(IllegalArgumentException("Session not found"))
             val updated = _sessions.value.filterNot { it.id == sessionId }
             val deletingActive = _activeSession.value?.id == sessionId
-            if (deletingActive) persistActiveSessionId(null)
+            if (deletingActive) {
+                persistActiveSessionId(null)
+                _activeSession.value = null
+            }
             rewriteAllSessions(updated)
             _sessions.value = updated
-            if (deletingActive) _activeSession.value = null
             Result.success(Unit)
         }
     }
