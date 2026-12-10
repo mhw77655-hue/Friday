@@ -12,12 +12,13 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
- * No-key, no-payment public inference resource for bounded Builder work.
+ * Anonymous OVH inference transport. No Authorization header is sent, but
+ * anonymous access alone does not imply zero charge: the default gpt-oss-120b
+ * model is billable and remains excluded from Builder's no-payment pool.
+ * Only OvhFreeAnonymousCloudProvider pins an OVH-catalogue model with a
+ * documented $0 input/$0 output price for Builder use.
  *
- * Optional anonymous adapter. It is deliberately excluded from the Builder's
- * no-additional-payment pool until OVH explicitly documents zero-charge API use;
- * anonymous access and rate limits alone do not prove that requests are free.
- * Never pass private repository or device data to this resource.
+ * Never pass private repository or device data to this transport.
  */
 class OvhAnonymousCloudProvider(
     private val wallet: SeatWalletStore? = null,
