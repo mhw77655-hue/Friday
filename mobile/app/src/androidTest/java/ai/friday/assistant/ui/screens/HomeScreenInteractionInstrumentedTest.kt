@@ -58,7 +58,7 @@ class HomeScreenInteractionInstrumentedTest {
             FridayTheme {
                 HomeScreen(
                     onOpenTools = {},
-                    onOpenConversation = {},
+                    onOpenPresence = {},
                     onOpenObjectives = {},
                     onOpenIndividual = {},
                     maintenanceStarter = {
