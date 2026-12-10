@@ -4343,3 +4343,142 @@ No phone update is authorized.
 - The PR is not accepted until exact-head JVM tests, Android build/lint, disposable-device instrumentation, and source audit pass.
 - Passing CI is not proof of actual neural generation. The owner must install the signed candidate, provision the pinned resident model by owner-confirmed unmetered-Wi-Fi download or local file import, and verify on-device model availability plus a real generated response with the heuristic provider inactive and the actual neural model identity recorded.
 - If thermal or memory admission defers activation, preserve the verified model file and report the exact runtime reason; retry only when the governor permits it. Do not claim the model is fixed or release-ready until a physical-device generation is observed.
+
+## 48.25 Owner-directed cognitive efficiency, Microbrain X and revised completion order — 2026-12-10
+
+**Authority:** the owner's 2026-12-10 direction to incorporate the full discussion of fast cognition / "thinking without thinking", Astra-like adaptive reasoning principles, NanoJev-inspired Microbrain X, and the previously discussed model, memory, context, and resource optimizations into the end-of-year outcome plan. This section is additive to the existing vision and supersedes any narrower interpretation of Microbrain as merely a tool router. It does not claim access to or knowledge of proprietary GPT-6/Astra internals.
+
+### 48.25.1 Intended cognitive outcome
+
+Friday must become faster and more capable through learned competence, useful representations, selective computation, memory and verified experience—not by blindly skipping reasoning or lowering answer quality.
+
+"Thinking without thinking" is the owner's shorthand for fast, low-latency cognition where learned capabilities make routine decisions directly, without generating a long natural-language reasoning trace for every small step. This is an engineering target, not a claim that computation is literally absent.
+
+Use general, publicly understood mechanisms as research directions: learned policies and representations; distillation from stronger reasoning systems; adaptive computation and task budgets; retrieval-first context construction; reusable/prefix/KV caching where supported; parallel typed decisions; calibrated confidence and abstention; tool execution with observation and correction; and outcome-based learning. Do not reverse-engineer or claim knowledge of private GPT-6/Astra architecture, weights, hidden prompts or proprietary training details.
+
+### 48.25.2 Microbrain X — a learned decision and prediction capability
+
+Microbrain X is a compact, fast, parallel decision model and training programme inspired by the general approach demonstrated by [NanoJev](https://github.com/tianyucodings/nanojev), but must become a broader Friday-owned capability. NanoJev is a research donor, not a drop-in Android implementation, not a rename target, and not proof of general intelligence. Its published benchmark claims remain limited to its reported tasks.
+
+Microbrain X must grow beyond a keyword classifier, hand-weighted score table or prompt-based tool router. Its target capability contract includes:
+
+- Encode the current task state and evaluate a variable set of explicit candidate actions or interpretations.
+- Produce parallel typed outputs: categorical choice distributions, Boolean decisions, ordinal/continuous scores, consequence estimates, confidence/calibration and an explicit abstain/escalate result.
+- Support independent batched decisions and dynamic candidate sets without generating paragraphs for every decision.
+- Predict likely consequences and resource/latency costs, not only classify intent.
+- Learn from independently verified execution outcomes and corrections, with provenance, task/domain boundaries, privacy minimization and protection against reward hacking.
+- Use a shared compact representation with specialist heads where evidence justifies them; do not freeze the final brain into a fixed atlas of models or agents.
+- Retain deterministic policy, permission, resource-admission and authorization gates outside the learned model. Model confidence never grants authority.
+- Provide a measured CPU-friendly Android path first; use accelerators only when device support and real measurements justify them. Cloud training/experimentation may produce candidate artifacts, but Friday's local cognitive core must remain network-independent.
+
+Before selecting a base checkpoint or runtime, inspect NanoJev's implementation, training data and scripts, model/weight licenses, checkpoint format, head architecture, inference dependencies and export path. Verify Android ABI/runtime compatibility, model footprint, memory peak, latency, energy and thermal effects. Do not assume a CUDA/Python service, Qwen checkpoint, safetensors weights or custom decision heads can run in the current GGUF/llama.cpp Android path without a demonstrated conversion or alternate runtime. Preserve all upstream attribution and license obligations.
+
+### 48.25.3 Dual-speed / adaptive cognition
+
+Build one Friday cognition with multiple computation costs—not separate identities:
+
+1. **Fast learned path — Microbrain X:** routine classification, retrieval choice, action ranking, resource/model routing, confidence checks, short-horizon predictions and familiar operational decisions.
+2. **Everyday generative path — resident lightweight model(s), including LFM where compatible:** natural interaction, interpretation, synthesis and ordinary planning.
+3. **Deep path — compatible reasoning model(s), including Qwen when actually loadable, or an authorized cloud resource:** novel, ambiguous, multi-step, high-impact or technically difficult work.
+
+A state-aware controller chooses the least expensive path that meets the task's quality and risk requirements. It must consider intent, task novelty/complexity, uncertainty, consequence severity, reversibility, privacy, available memory, measured CPU/RAM, thermal/battery state, network availability, latency and current model residency. It must escalate when uncertainty, novelty, risk or failed verification crosses a measured threshold; it may stop early only when confidence is calibrated and the task's verification contract is satisfied. Resource pressure may defer or reshape work but must not silently turn a high-stakes task into an unsafe low-quality answer.
+
+The current keyword/length-driven InferencePolicyLayer and deterministic weighted DecisionEngine are baselines, not the finished learned cognitive capability. Preserve deterministic policy as a safe fallback while introducing measured, replaceable learned assessment. Never report the heuristic provider as neural generation.
+
+### 48.25.4 Deep-to-fast learning loop
+
+For unfamiliar work, Friday may use deeper reasoning, specialists or authorized tools. The reusable learning loop is:
+
+1. Capture the minimum task state, candidate actions, relevant context and constraints.
+2. Produce a plan or prediction with source and model provenance.
+3. Execute only within the existing authority and safety gates.
+4. Observe the actual result and independently verify the outcome.
+5. Compare prediction with result; record uncertainty, error type, cost and recovery.
+6. Promote only evidence-backed lessons into retrieval, policy, training data or a candidate model.
+7. Evaluate the candidate against held-out and out-of-domain examples before promotion; preserve rollback and the prior known-good artifact.
+
+Do not train on unverified model self-reports as ground truth. Do not let a single success rewrite core policy. Separate private user content from reusable technical traces; apply retention, consent, redaction and forget/correction semantics. Keep immutable provenance for promoted knowledge and model versions.
+
+### 48.25.5 Context, memory and model-efficiency portfolio
+
+Integrate the previously discussed optimizations as measured, host-aware methods rather than mandatory technology choices:
+
+- Retrieval-first context: select only task-relevant memories, repository symbols, evidence and recent events; retain provenance and freshness.
+- Context compression and external task state: summarize completed work into durable structured state, preserve unresolved constraints and checkpoints, and avoid repeatedly sending full history.
+- Prefix/context/KV-cache reuse where the runtime supports it, with correct invalidation on model, tokenizer, prompt, policy or source changes.
+- Bounded generation and reasoning budgets, early stopping, cancellation, batching and reuse of shared computation where they preserve quality.
+- Disk-backed model vault and demand paging: hot/warm/cold residency, selective loading, eviction, prefetch, streaming and cache management. Never duplicate a large resident model unnecessarily.
+- Model portfolio: LFM/everyday cognition, Qwen/deep reasoning, Microbrain X/parallel decisions, plus specialist models and replaceable future candidates. Model names are examples, not claims of current device availability.
+- Quantization, distillation, low-bit kernels, KV-cache compression, tokenizer/context optimization, NPU/GPU/CPU placement and model conversion only after compatibility and quality/resource measurements.
+- Shared runtime services: model lifecycle manager, cognitive task scheduler, memory/context builder, event/trace bus, resource governor, cancellation and health/telemetry. Resource, thermal and battery governors must use source-provenanced measurements and represent unknown as unknown.
+- Reuse useful algorithmic principles across domains only when applicability contracts, costs, fallbacks and evidence support the transfer.
+
+### 48.25.6 Acceptance contract
+
+- Fast path demonstrably handles representative low-risk decisions without invoking long-form generation; difficult/novel/uncertain tasks demonstrably escalate.
+- Typed decision outputs include calibrated uncertainty and abstention; invalid, missing or stale evidence cannot authorize actions.
+- Deep-to-fast learning is backed by verified outcomes and measurable improvement over a frozen baseline, without regression in held-out cases.
+- Friday's Android runtime can load and execute the chosen artifact within measured memory, CPU, latency, battery and thermal limits; offline operation remains intact.
+- Model status distinguishes downloaded, validated, loadable, resident, generating and last-successfully-used neural model. A download button is not an active model.
+- The owner remains the final physical-device acceptance authority. **The owner's phone is the only product acceptance test.** Do not make automated test suites, emulators or simulated-device runs a user acceptance requirement or a reason to delay phone-ready delivery. Use source inspection, build/signing checks and focused engineering diagnostics only as necessary; report them separately from actual phone behavior.
+- Do not publish or call Microbrain trained, integrated, fast, or production-ready until its artifact, runtime and on-device behavior are observed and evidenced.
+
+### 48.25.7 Revised execution order — unblock reality before expanding cognition
+
+The following is the controlling order for remaining work. Independent lanes may proceed concurrently under §6.0.1, but dependencies and phone acceptance remain mandatory.
+
+**P0 — Restore a truthful, reproducible delivery baseline**
+- Reconcile the current canonical plan hash with Friday's on-device objective ledger; invalidate stale task decompositions and regenerate from the current plan without marking objectives complete.
+- Verify mainline, open PRs, current release candidate, signing identity, installed package/version and exact source revision.
+- Capture a fresh phone snapshot and reconcile CPU, Android RAM, kernel RAM, Friday PSS, model residency, inference provider, thermal/battery state and diagnostic provenance. Unknown telemetry must remain unknown.
+- Keep the installed 1.0.1279 state distinct from the latest mainline source. A successful build is not proof of phone behavior.
+
+**P1 — Make the installed Friday genuinely usable and continuously present**
+- Finish the 2026-12-10 voice-first Presence correction: no user-facing chat sessions, message transcript, chat composer or chatbot-style surface.
+- Repair resident-model acquisition, compatibility, admission, loading, inference and truthful model identity. The currently reported lack of a resident/reasoning model is a blocker; do not substitute HEURISTIC and call it neural.
+- Verify real offline voice interaction and real local neural generation on the owner's phone, including interruption and recovery. Respect thermal and memory admission; never bypass the governor.
+
+**P2 — Unblock Builder's real engineering execution**
+- The latest phone reports the GitHub repository credential configured, but no local model and no registered no-additional-payment cloud resource; Builder is BLOCKED. Re-check credential scope through an actual least-privilege repository read/write capability check without exposing secrets.
+- Find and register a genuinely available no-additional-payment execution resource or restore a supported resident local model. Do not treat GitHub Actions as an AI coding worker, a scheduled WorkManager job as an active worker, or a listed resource as reachable execution.
+- Demonstrate a bounded Builder task from source discovery through candidate change, isolated execution, review, exact-head verification and owner-controlled integration. Preserve public/private repository visibility gates, approvals, no-master-credential rules and no-unexpected-spend policy.
+
+**P3 — Establish Microbrain X and adaptive cognition**
+- Complete NanoJev source/license/runtime feasibility investigation and compare at least one CPU-feasible alternative if its deployment assumptions do not fit Android.
+- Define typed state/candidate/output/trace contracts; replace keyword-only tier classification with evidence-aware adaptive routing while retaining safe deterministic fallback.
+- Build the offline training/evaluation/export pipeline and one narrow, useful first decision domain (prefer model/resource scheduling or Builder action selection). Expand only after measured benefit.
+- Integrate deep-to-fast verified learning and calibration; do not let the model grant permissions or bypass policy.
+
+**P4 — Improve continuity, memory and context efficiency**
+- Connect episodic/semantic memory, retrieval, working state and task checkpoints to actual production decisions.
+- Add freshness-aware retrieval, context compression, bounded context budgets, cache reuse and provenance-preserving correction/forget behavior.
+- Ensure learned preferences, relationship continuity and developmental identity survive model swaps, process death, offline operation and supported updates.
+
+**P5 — Complete universal perception, understanding and action**
+- Integrate voice, visual/media, documents, web/video understanding and device/environment signals through a shared evidence/context interface.
+- Preserve source provenance, uncertainty, temporal alignment and modality-specific limitations.
+- Make tool and action selection outcome-aware, reversible where possible, and independently authorized.
+
+**P6 — Complete NAE / Liquid Symbiosis and adaptive methods**
+- Implement and measure model paging/residency, compute scheduling, caching, batching, prefetch/cancellation, quantization and host adaptation.
+- Compare quality, verified completion, latency, peak/resident memory, CPU/GPU/NPU use, energy, thermal impact, storage/network traffic, offline availability and recovery against a baseline.
+- Promote reusable method principles only when demonstrated in at least two materially different domains with explicit applicability and safe fallback.
+
+**P7 — Close developmental agency, immune system and delivery**
+- Integrate bounded initiative, self-observation, failure diagnosis, recovery, capability acquisition and continuous verified learning.
+- Ensure the immune/continuity trunk protects identity, authority, privacy, provenance, signing, checkpoints and rollback.
+- Finish with one coherent signed phone update and an owner-observed acceptance pass; defer frontier embodiment that does not improve the December seed.
+
+### 48.25.8 Current live checkpoint — 2026-12-10
+
+- GitHub repository: `mhw77655-hue/Friday`; default branch `main`; latest observed main commit `aec45ecf323d9dd8e593f63f4d6dd57e9d281e9a` (resource telemetry/provenance correction).
+- Latest observed phone: connected, enrolled, not revoked; installed app `1.0.1279`; fresh Live Control snapshot; reported source revision `aec45ecf323d9dd8e593f63f4d6dd57e9d281e9a`.
+- Latest Builder status: repository credential configured; planning unavailable; no resident, reasoning or local model available; zero registered cloud resources; cloud execution unauthorized; worker inactive though scheduled; execution BLOCKED by `no_local_or_no_additional_payment_builder_resource_available`.
+- Latest objective ledger: 7 objectives, 9 phases and 49 tasks; all objectives remain unassessed or require reassessment; prior task decompositions are stale when plan hash changes. This ledger is not evidence that objectives have been executed.
+- Latest observed open PR list includes PR #432, an environment custom-profile activation candidate; it is not merged and must be adjudicated on its own merits rather than assumed complete.
+- Latest workflow run observed: signed-release workflow run `48585323921` completed successfully for `aec45ecf323d9dd8e593f63f4d6dd57e9d281e9a`. This is build/release-pipeline evidence, not proof of a newly published release or phone acceptance.
+- The most recent published GitHub release observed is `friday-v1.0.1178` from 2026-12-07; the 1.0.1279 signed candidate must not be called a published release based solely on a successful workflow/artifact.
+- Source inspection confirms the current InferencePolicyLayer is still primarily keyword/length/threshold based, DecisionEngine uses deterministic weighted scoring, and ModelManager currently wires a heuristic adapter by default while native offline inference has explicit unsupported paths. These are the baseline seams to investigate and repair; they are not evidence of a functioning Microbrain or active neural runtime.
+- Superpowers is installed and enabled. Use its brainstorming, writing-plans, systematic-debugging, execution, review and verification workflows where applicable, while honoring the owner's explicit phone-only acceptance constraint and prohibition on unwanted automated test suites.
+- Do not infer that a device update, Builder resource, cloud worker, model, PR merge, release or capability exists unless freshly observed.
+
