@@ -481,4 +481,35 @@ class SettingsScreenInteractionInstrumentedTest {
         compose.onNodeWithText("Clear local journal").assertHasClickAction()
         compose.onNodeWithText("Remove key").assertHasClickAction()
     }
+    @Test
+    fun externalAiProvidersAreNotAdvertisedAsFridayLiveConversationRuntime() {
+        compose.setContent {
+            FridayTheme { SettingsScreen() }
+        }
+
+        compose.onNodeWithText("EXTERNAL REASONING — OPENAI CHATGPT PLAN")
+            .performScrollTo()
+            .assertIsDisplayed()
+        compose.onNodeWithText("ordinary Presence, memory and continuity remain local and network-independent.", substring = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+        compose.onNodeWithText("ANTHROPIC CLAUDE — EXTERNAL REASONING")
+            .performScrollTo()
+            .assertIsDisplayed()
+        compose.onNodeWithText("everyday voice or cognition runtime", substring = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+
+        assertTrue(
+            "External providers must not be presented as the live conversation runtime.",
+            compose.onAllNodesWithText("live conversation provider", substring = true)
+                .fetchSemanticsNodes().isEmpty()
+        )
+        assertTrue(
+            "External providers must not be presented as the route for normal conversations.",
+            compose.onAllNodesWithText("normal conversations", substring = true)
+                .fetchSemanticsNodes().isEmpty()
+        )
+    }
+
 }
