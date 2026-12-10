@@ -1144,6 +1144,17 @@ class ModelManager(
             _status.value = "cancelled"
             notifyGeneration { listener?.onCancelled(generationId, attempt) }
             throw cancelled
+        } catch (failure: ModelGenerationFailure) {
+            if (failure.retryable && attempt < maxRetries) {
+                delay(RETRY_DELAYS_MS.getOrElse(attempt) { RETRY_DELAYS_MS.last() })
+                attemptSend(message, attempt + 1, pinnedHandle, generationId, listener)
+            } else {
+                _status.value = "$providerLabel inference rejected (${failure.code})"
+                notifyGeneration {
+                    listener?.onFailed(generationId, attempt, failure.message ?: MODEL_SERVER_UNREACHABLE_REPLY)
+                }
+                _lastReply.value = MODEL_SERVER_UNREACHABLE_REPLY
+            }
         } catch (e: Exception) {
             if (attempt < maxRetries) {
                 delay(RETRY_DELAYS_MS.getOrElse(attempt) { RETRY_DELAYS_MS.last() })
