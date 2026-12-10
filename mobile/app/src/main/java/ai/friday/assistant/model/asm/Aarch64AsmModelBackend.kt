@@ -325,10 +325,10 @@ class Aarch64AsmModelBackend(
                                     emit(GenerationEvent.TextDelta(sequence++, finalText.substring(emittedChars)))
                                 }
                                 val reason = when (done.stopReason) {
-                                    1L -> "eos"
-                                    2L -> "max_tokens"
-                                    3L -> "context_full"
-                                    4L -> "cancelled"
+                                    1L -> ModelGenerationFinishReason.EOS
+                                    2L -> ModelGenerationFinishReason.MAX_TOKENS
+                                    3L -> ModelGenerationFinishReason.CONTEXT_FULL
+                                    4L -> ModelGenerationFinishReason.CANCELLED
                                     else -> "worker_stop_\${done.stopReason}"
                                 }
                                 emit(GenerationEvent.Completed(sequence, reason))
