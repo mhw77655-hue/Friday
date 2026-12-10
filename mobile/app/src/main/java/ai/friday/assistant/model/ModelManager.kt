@@ -1059,13 +1059,18 @@ class ModelManager(
                     if (event.finishReason == ModelGenerationFinishReason.CANCELLED) {
                         throw CancellationException("Local inference was cancelled.")
                     }
-                    check(ModelGenerationFinishReason.isSuccessful(event.finishReason)) {
-                        "Local inference ended with an unsuccessful or unknown finish reason."
+                    if (!ModelGenerationFinishReason.isSuccessful(event.finishReason)) {
+                        throw ModelGenerationFailure(
+                            code = "UNSUCCESSFUL_FINISH_REASON",
+                            message = "Local inference ended without successful neural output: ${event.finishReason}"
+                        )
                     }
                     completed = true
                 }
-                is GenerationEvent.Failed -> throw IllegalStateException(
-                    "${event.code}: ${event.message}"
+                is GenerationEvent.Failed -> throw ModelGenerationFailure(
+                    code = event.code,
+                    message = event.message,
+                    retryable = event.retryable
                 )
             }
         }
