@@ -1139,6 +1139,7 @@ internal object FridayEngineeringCommandBridge {
             ).length()
         )
         val kernel = ai.friday.assistant.model.ShizukuMemoryTelemetry.current()
+        val fridayHost = FridayEngine.nanoSymbiosis?.resourceDiagnostics()
         val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
         val androidMemory = android.app.ActivityManager.MemoryInfo().also(activityManager::getMemoryInfo)
         val processPssMb = android.os.Debug.getPss().toLong().coerceAtLeast(0L) / 1024L
@@ -1159,6 +1160,12 @@ internal object FridayEngineeringCommandBridge {
             .put("android_memory_threshold_mb", androidMemory.threshold / (1024L * 1024L))
             .put("android_low_memory", androidMemory.lowMemory)
             .put("friday_process_pss_mb", processPssMb)
+            .put("friday_resource_cpu_load_percent", fridayHost?.cpuLoadPercent ?: JSONObject.NULL)
+            .put("friday_resource_cpu_load_status", fridayHost?.cpuLoadStatus ?: "unavailable")
+            .put("friday_resource_available_memory_mb", fridayHost?.availableMemoryMb ?: JSONObject.NULL)
+            .put("friday_resource_android_available_memory_mb", fridayHost?.androidAvailableMemoryMb ?: JSONObject.NULL)
+            .put("friday_resource_kernel_available_memory_mb", fridayHost?.kernelAvailableMemoryMb ?: JSONObject.NULL)
+            .put("friday_resource_memory_reading_status", fridayHost?.memoryReadingStatus ?: "unavailable")
             .put("shizuku_pressure_level", kernel?.pressureLevel ?: JSONObject.NULL)
             .put("shizuku_psi_some_avg10", kernel?.psiSomeAvg10 ?: JSONObject.NULL)
             .put("shizuku_psi_full_avg10", kernel?.psiFullAvg10 ?: JSONObject.NULL)
