@@ -449,7 +449,7 @@ class ObjectiveExecutionWorker(
         const val UNIQUE_INITIAL_WORK = "friday-objective-execution-ledger-init"
         const val UNIQUE_PERIODIC_WORK = "friday-objective-execution-ledger-reconcile"
         private const val UNIQUE_FOLLOWUP_PREFIX = "friday-objective-decompose-after-"
-        private const val UNIQUE_FOLLOWUP_TAG = "friday-objective-decomposition"
+        internal const val UNIQUE_FOLLOWUP_TAG = "friday-objective-decomposition"
 
         fun enqueue(context: Context) {
             val manager = WorkManager.getInstance(context)
