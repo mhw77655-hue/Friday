@@ -1029,28 +1029,6 @@ internal object FridayEngineeringCommandBridge {
             .put("unavailable_reason", safeUnavailableReason ?: JSONObject.NULL)
     }
 
-    private suspend fun selfTestLocalModel(args: JSONObject): JSONObject {
-        requireOnlyKeys(args, emptySet())
-        val manager = checkNotNull(FridayEngine.modelManager) { "model_manager_unavailable" }
-        require(manager.isTierAvailable(ModelTier.ON_DEMAND_REASONING)) {
-            "reasoning_model_not_available"
-        }
-        val startedAt = System.currentTimeMillis()
-        val result = manager.generateOnTier(
-            ModelTier.ON_DEMAND_REASONING,
-            "Reply with exactly READY."
-        )
-        val elapsedMs = (System.currentTimeMillis() - startedAt).coerceAtLeast(0L)
-        val completed = result.finishReason != FinishReason.ERROR && result.content.isNotBlank()
-        return JSONObject()
-            .put("completed", completed)
-            .put("latency_ms", elapsedMs)
-            .put("finish_reason", result.finishReason.name)
-            .put("output_matches_ready", result.content.trim().equals("READY", ignoreCase = true))
-            .put("output_characters", result.content.length.coerceAtMost(4096))
-            .put("error_code", if (completed) JSONObject.NULL else "local_inference_failed")
-    }
-
     private suspend fun loadModel(context: Context, args: JSONObject): JSONObject {
         requireOnlyKeys(args, setOf("provider_type", "model_id"))
         if (requiredBoundedString(args, "provider_type", 40) == "LOCAL_GGUF") {
