@@ -46,7 +46,6 @@ class ResidentTierLoadTest {
                     autoSweep = false
                 )
 
-                // The exact call the anchor launch makes at boot.
                 // Explicitly request the legacy tier alias so the backend's
                 // registry resolver is tested independently of the canonical
                 // built-in resident ID used by normal startup.
@@ -59,7 +58,7 @@ class ResidentTierLoadTest {
                 assertEquals(
                     "the resident tier resolves to the registered resident model",
                     "friday-resident:latest",
-                    resident.modelId
+                    resident.handle.modelId
                 )
                 val resolution = backend.lastResolution
                 assertEquals(
