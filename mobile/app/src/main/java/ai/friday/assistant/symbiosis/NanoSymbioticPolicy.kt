@@ -23,7 +23,13 @@ data class HostResourceState(
     /** LOW_MEMORY and EXCESSIVE_RESOURCE exits for Friday's processes in the rolling 24-hour window. */
     val recentResourceExitCount: Long = 0L,
     /** CPU utilization provenance; unknown/stale samples must not trigger ECO mode. */
-    val cpuLoadStatus: String = "available"
+    val cpuLoadStatus: String = "available",
+    /** Independent ActivityManager reading, retained for diagnostics and source comparison. */
+    val androidAvailableMemoryMb: Long = availableMemoryMb,
+    /** Independent kernel MemAvailable reading; null means Shizuku telemetry unavailable. */
+    val kernelAvailableMemoryMb: Long? = null,
+    /** Which sources contributed to the conservative available-memory decision. */
+    val memoryReadingStatus: String = "android_activity_manager"
 )
 
 enum class SymbioticMode { CRITICAL, ECO, BALANCED, PERFORMANCE }
