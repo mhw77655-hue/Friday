@@ -4747,3 +4747,9 @@ The Builder's engineering execution is now explicitly independent of Friday's re
 - Added a direct, task-title-validated lookup by that returned run ID, and changed the candidate executor to use it before falling back to the idempotent run-list lookup. This removes an avoidable indexing race while retaining the existing duplicate-dispatch checkpoint behavior.
 - Source commits: `a5d1fa1ff171ce65efceb0032e093b5c2fef519a` (direct run lookup) and `28392434b421e136a5046f0fb86908aaf700654e` (executor uses returned run ID).
 - This remains source-only until exact-head build/lint and signed candidate verification complete. No real OpenCode run is claimed yet.
+
+### 48.25.34 — 2026-12-11 OpenCode run lookup transient fallback
+
+- Hardened the immediate run-ID lookup so a transient GitHub run-detail visibility error does not become a false task failure. Friday now attempts the response-provided run ID, then falls back to the stable task-ID workflow listing; if neither is visible, the existing pending checkpoint suppresses duplicate dispatch.
+- Source commit: `abe383172da86f97e140c7fce42be82039a14993`.
+- Exact-head build/lint and signed candidate verification remain pending; no OpenCode completion or candidate PR is claimed.
