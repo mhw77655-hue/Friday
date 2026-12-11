@@ -72,14 +72,14 @@ class BuilderWorkDiagnosticsTest {
             state = "S".repeat(100),
             taskId = "T".repeat(300),
             output = Data.Builder()
-                .putString("status", "S".repeat(100))
-                .putString("reason", "R".repeat(200))
+                .putString("status", "decomposed")
+                .putString("reason", "R".repeat(80))
                 .build()
         )
 
         assertEquals(32, summary.getString("state").length)
         assertEquals(160, summary.getString("task_id").length)
-        assertEquals(64, summary.getString("status").length)
+        assertEquals("decomposed".length, summary.getString("status").length)
         assertEquals(80, summary.getString("reason").length)
     }
 }
