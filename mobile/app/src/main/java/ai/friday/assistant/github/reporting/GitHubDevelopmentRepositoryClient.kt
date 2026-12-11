@@ -747,7 +747,7 @@ class GitHubDevelopmentRepositoryClient(
     fun findOpenCodeBuilderRun(taskId: String): OpenCodeBuilderRun? {
         require(taskId.matches(Regex("[A-Za-z0-9._-]{3,80}"))) { "OpenCode task id is malformed." }
         val json = getJson(
-            apiRoot + "/actions/workflows/opencode-builder.yml/runs?branch=main&event=workflow_dispatch&per_page=50"
+            apiRoot + "/actions/workflows/opencode-builder.yml/runs?branch=main&event=workflow_dispatch&per_page=100"
         )
         val runs = json.optJSONArray("workflow_runs") ?: JSONArray()
         val expectedTitle = "Friday OpenCode task " + taskId
