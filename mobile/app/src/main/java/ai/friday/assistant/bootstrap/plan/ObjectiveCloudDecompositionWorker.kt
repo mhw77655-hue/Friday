@@ -147,12 +147,14 @@ class ObjectiveCloudDecompositionWorker(
                 checkpointAfterFailure.isFailure ||
                 after?.state == ai.friday.assistant.aiworkforce.table.ChatGPTTaskResultStore.State.RUNNING ||
                 after?.state == ai.friday.assistant.aiworkforce.table.ChatGPTTaskResultStore.State.INCOMPLETE
+            val completedButRejected = after?.state ==
+                ai.friday.assistant.aiworkforce.table.ChatGPTTaskResultStore.State.COMPLETED
             val retryAttempt = inputData.getInt(KEY_SAFE_RETRY_ATTEMPT, 0)
-            val attempts = if (ambiguousCheckpoint) {
+            val attempts = if (ambiguousCheckpoint || completedButRejected) {
                 store.recordDecompositionBlocked(
                     taskId,
-                    failure.message ?: "Cloud request outcome is ambiguous; automatic replay is unsafe.",
-                    "DECOMPOSITION_AMBIGUOUS_REQUEST_OUTCOME"
+                    failure.message ?: "Cloud result could not be accepted; no automatic replay is safe.",
+                    if (completedButRejected) "DECOMPOSITION_OUTPUT_REJECTED" else "DECOMPOSITION_AMBIGUOUS_REQUEST_OUTCOME"
                 )
                 ObjectiveExecutionLedgerStore.MAX_AUTOMATIC_DECOMPOSITION_ATTEMPTS
             } else {
@@ -191,7 +193,12 @@ class ObjectiveCloudDecompositionWorker(
         internal const val WORK_TAG_PREFIX = "friday-objective-cloud-decomposition-"
 
         internal fun buildProjection(parent: JSONObject, sourceRevision: String, now: Long = System.currentTimeMillis()): BuilderCloudTaskProjection {
-            val taskId = parent.optString("task_id")
+            val parentTaskId = parent.optString("task_id")
+            val generation = parent.optInt("decomposition_generation", 0).coerceAtLeast(0)
+            // Each explicit owner resume gets a fresh journal identity. Automatic
+            // cooldown retries keep the same generation and therefore cannot duplicate
+            // an ambiguous request after process death.
+            val taskId = parentTaskId.take(80) + "-g" + generation
             val publicContext = JSONObject()
                 .put("objective_id", parent.optString("objective_id"))
                 .put("phase_id", parent.opt("phase_id") ?: JSONObject.NULL)
