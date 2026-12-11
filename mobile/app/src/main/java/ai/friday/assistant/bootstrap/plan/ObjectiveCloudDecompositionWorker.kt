@@ -144,6 +144,7 @@ class ObjectiveCloudDecompositionWorker(
             val checkpointAfterFailure = runCatching { cloud.latestCheckpoint(projection.taskId) }
             val after = checkpointAfterFailure.getOrNull()
             val ambiguousCheckpoint = !checkpointInspectionCompleted ||
+                checkpointAfterFailure.isFailure ||
                 after?.state == ai.friday.assistant.aiworkforce.table.ChatGPTTaskResultStore.State.RUNNING ||
                 after?.state == ai.friday.assistant.aiworkforce.table.ChatGPTTaskResultStore.State.INCOMPLETE
             val retryAttempt = inputData.getInt(KEY_SAFE_RETRY_ATTEMPT, 0)
