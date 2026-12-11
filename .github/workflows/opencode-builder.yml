@@ -98,6 +98,17 @@ jobs:
           git cat-file -e "${BASE_SHA}^{commit}"
           git merge-base --is-ancestor "$BASE_SHA" origin/main
 
+      - name: Reconfirm repository is public before model access
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          visibility="$(gh api "repos/$GITHUB_REPOSITORY" --jq .visibility)"
+          if [[ "$visibility" != "public" ]]; then
+            echo "::error::Repository is no longer public; no source will be sent to the model."
+            exit 1
+          fi
+
       - name: Create task-scoped working branch
         env:
           TASK_ID: ${{ inputs.task_id }}
