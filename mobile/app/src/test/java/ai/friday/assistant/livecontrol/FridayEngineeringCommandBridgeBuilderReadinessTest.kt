@@ -59,7 +59,7 @@ class FridayEngineeringCommandBridgeBuilderReadinessTest {
         assertFalse(result.getBoolean("source_synthesis_ready"))
         assertFalse(result.getBoolean("candidate_publication_ready"))
         assertTrue(result.getJSONArray("blockers").toString().contains("github_repository_credential_missing"))
-        assertFalse(result.getJSONArray("blockers").toString().contains("no_local_or_no_additional_payment_builder_resource_available"))
+        assertFalse(result.getJSONArray("blockers").toString().contains("no_cloud_builder_resource_available"))
         assertFalse(result.getBoolean("repository_visibility_verification_required"))
         assertEquals("NOT_CHECKED", result.getString("repository_visibility_state"))
     }
@@ -83,7 +83,7 @@ class FridayEngineeringCommandBridgeBuilderReadinessTest {
     }
 
     @Test
-    fun loadedResidentModelEnablesLocalSynthesisButRepositoryCredentialStillGatesExecution() {
+    fun loadedResidentModelDoesNotEnableBuilderWhenCloudResourcesAreMissing() {
         val result = FridayEngineeringCommandBridge.summarizeBuilderReadiness(
             chatGptConsentEnabled = false,
             chatGptConnected = false,
@@ -94,16 +94,18 @@ class FridayEngineeringCommandBridgeBuilderReadinessTest {
         )
 
         assertFalse(result.getBoolean("execution_ready"))
+        assertFalse(result.getBoolean("planning_ready"))
         assertFalse(result.getBoolean("cloud_execution_authorized"))
         assertTrue(result.getBoolean("local_investigation_available"))
-        assertTrue(result.getBoolean("local_source_synthesis_enabled"))
-        assertEquals("LOCAL_ONLY", result.getString("source_synthesis_environment"))
+        assertFalse(result.getBoolean("local_execution_authorized"))
+        assertFalse(result.getBoolean("local_source_synthesis_enabled"))
+        assertEquals("WAITING_FOR_CLOUD_RESOURCE", result.getString("source_synthesis_environment"))
         assertFalse(result.getBoolean("candidate_publication_ready"))
         assertTrue(result.getJSONArray("blockers").toString().contains("github_repository_credential_missing"))
     }
 
     @Test
-    fun loadedReasoningTierAndRepositoryCredentialEnableLocalBuilderWithoutCloud() {
+    fun localReasoningModelAndRepositoryCredentialCannotReplaceCloudBuilder() {
         val result = FridayEngineeringCommandBridge.summarizeBuilderReadiness(
             chatGptConsentEnabled = false,
             chatGptConnected = false,
@@ -114,16 +116,16 @@ class FridayEngineeringCommandBridgeBuilderReadinessTest {
             reasoningModelAvailable = true
         )
 
-        assertTrue(result.getBoolean("execution_ready"))
-        assertTrue(result.getBoolean("local_execution_authorized"))
-        assertTrue(result.getBoolean("local_source_synthesis_enabled"))
+        assertFalse(result.getBoolean("execution_ready"))
+        assertFalse(result.getBoolean("local_execution_authorized"))
+        assertFalse(result.getBoolean("local_source_synthesis_enabled"))
         assertFalse(result.getBoolean("cloud_execution_authorized"))
-        assertEquals("LOCAL_ONLY", result.getString("source_synthesis_environment"))
+        assertEquals("WAITING_FOR_CLOUD_RESOURCE", result.getString("source_synthesis_environment"))
         assertFalse(result.getBoolean("repository_visibility_verification_required"))
     }
 
     @Test
-    fun localModelIsPreferredWhenBothLocalAndCloudResourcesExist() {
+    fun cloudIsAlwaysTheBuilderExecutionPathEvenWhenLocalModelsAreLoaded() {
         val result = FridayEngineeringCommandBridge.summarizeBuilderReadiness(
             chatGptConsentEnabled = false,
             chatGptConnected = false,
@@ -131,13 +133,16 @@ class FridayEngineeringCommandBridgeBuilderReadinessTest {
             residentModelAvailable = true,
             initialWorkStates = emptyList(),
             periodicWorkStates = emptyList(),
-            builderCloudResources = listOf("kilo-anonymous-free")
+            builderCloudResources = listOf("ovh-free-olala-builder")
         )
 
         assertTrue(result.getBoolean("execution_ready"))
-        assertEquals("LOCAL_PREFERRED_CLOUD_FALLBACK", result.getString("source_synthesis_environment"))
+        assertEquals("CLOUD_ONLY", result.getString("source_synthesis_environment"))
+        assertEquals("CLOUD_ONLY", result.getString("planning_mode"))
         assertTrue(result.getBoolean("cloud_execution_authorized"))
-        assertFalse(result.getBoolean("repository_visibility_verification_required"))
+        assertFalse(result.getBoolean("local_execution_authorized"))
+        assertFalse(result.getBoolean("local_source_synthesis_enabled"))
+        assertTrue(result.getBoolean("repository_visibility_verification_required"))
     }
 
     @Test
