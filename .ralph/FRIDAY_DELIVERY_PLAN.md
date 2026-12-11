@@ -4662,3 +4662,9 @@ Next: finish exact-main compile/lint and workflow lint; fix any demonstrated fai
 - The explicit kick now orders verified plan synchronization before objective execution. A valid bundled/local plan remains usable when optional remote refresh is rate-limited or unavailable.
 - The OpenCode cloud route no longer downloads a second source projection onto the phone. The isolated public-only runner checks out the exact mainline source revision and reads the repository in its own disposable workspace.
 - These changes are in source, not yet phone-accepted. The exact latest mainline build/lint must pass before a signed candidate is produced. Automated test suites and emulator jobs remain skipped by owner direction; physical-phone acceptance remains mandatory.
+
+### 48.25.23 — 2026-12-11 OpenCode endpoint made router-pluggable
+
+- The OpenCode worker's OpenAI-compatible endpoint, model ID and display name are now supplied by GitHub Actions repository variables, with the existing anonymous OVH Olala endpoint as the default. An optional endpoint key can be supplied through the dedicated GitHub Actions secret; no key is required for the current OVH default.
+- This creates a clean insertion point for the later free-provider router without changing Friday's task dispatch contract. Any future router must expose an HTTPS OpenAI-compatible chat/tool-calling endpoint reachable from the GitHub-hosted runner. A router bound only to the Android phone's localhost or private LAN is not reachable from this cloud worker.
+- No provider failover is implemented in this checkpoint. The default remains one OVH model; the bounded execution and suspension rules remain in force.
