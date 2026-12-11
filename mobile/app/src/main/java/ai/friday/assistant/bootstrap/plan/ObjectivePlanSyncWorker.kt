@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import androidx.work.Constraints
+import androidx.work.Data
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
@@ -131,6 +132,7 @@ class ObjectivePlanSyncWorker(
     }
 
     private fun scheduleExecutionReconciliation() {
+        if (inputData.getBoolean(KEY_SKIP_EXECUTION_RECONCILIATION, false)) return
         runCatching {
             ObjectiveExecutionWorker.wakeAfterResourceChange(applicationContext)
         }
@@ -195,6 +197,7 @@ class ObjectivePlanSyncWorker(
 
     companion object {
         const val UNIQUE_WORK = "friday-canonical-objectives-plan-sync"
+        private const val KEY_SKIP_EXECUTION_RECONCILIATION = "skip_execution_reconciliation"
         private const val BUNDLED_PLAN_ASSET = "friday/FRIDAY_DELIVERY_PLAN.md"
         private const val CANONICAL_PLAN_URL =
             "https://raw.githubusercontent.com/mhw77655-hue/Friday/main/.ralph/FRIDAY_DELIVERY_PLAN.md"
@@ -226,6 +229,44 @@ class ObjectivePlanSyncWorker(
                 ExistingPeriodicWorkPolicy.KEEP,
                 refresh
             )
+        }
+
+        /**
+         * Explicit Builder kick path. Import/refresh the canonical plan first,
+         * then run the executor as a dependent WorkManager request. The sync
+         * worker suppresses its normal follow-up enqueue in this chain so there
+         * is exactly one ordered execution attempt.
+         */
+        fun enqueueThenBuilderExecution(context: Context) {
+            val constraints = Constraints.Builder()
+                .setRequiresBatteryNotLow(true)
+                .setRequiresStorageNotLow(true)
+                .build()
+            val sync = OneTimeWorkRequestBuilder<ObjectivePlanSyncWorker>()
+                .setInputData(
+                    Data.Builder()
+                        .putBoolean(KEY_SKIP_EXECUTION_RECONCILIATION, true)
+                        .build()
+                )
+                .addTag(UNIQUE_WORK)
+                .build()
+            val execution = OneTimeWorkRequestBuilder<ObjectiveExecutionWorker>()
+                .setConstraints(constraints)
+                .setBackoffCriteria(
+                    androidx.work.BackoffPolicy.EXPONENTIAL,
+                    15,
+                    TimeUnit.MINUTES
+                )
+                .addTag(ObjectiveExecutionWorker.UNIQUE_INITIAL_WORK)
+                .build()
+            WorkManager.getInstance(context)
+                .beginUniqueWork(
+                    ObjectiveExecutionWorker.UNIQUE_INITIAL_WORK,
+                    ExistingWorkPolicy.REPLACE,
+                    sync
+                )
+                .then(execution)
+                .enqueue()
         }
     }
 }
