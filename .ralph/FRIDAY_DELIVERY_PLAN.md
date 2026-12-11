@@ -4649,3 +4649,9 @@ The public-repository cloud coding path is being upgraded from model-generated J
 - Current evidence boundary: source commits and workflow definition exist on main, but the exact-head build/lint and actionlint workflow validation are still pending. No OpenCode job has yet completed a real task, no candidate PR from this workflow is claimed, and no phone behavior is accepted. Do not install or publish based on source presence alone. No automated test suite or emulator run is authorized.
 
 Next: finish exact-main compile/lint and workflow lint; fix any demonstrated failures; verify the Actions permission and workflow dispatch on a real low-risk public task; inspect its OpenCode run, candidate PR receipt and exact-commit build/lint evidence; then produce a signed unpublished app candidate for physical-phone acceptance. Keep provider failover as a separate follow-up and do not treat it as a blocker to validating this first worker.
+
+### 48.25.21 — 2026-12-11 OpenCode dispatch hardening
+
+- The OpenCode workflow now independently rechecks repository visibility immediately before model access. It uses a read-only token only in the verification step; that token is not passed to the agent process.
+- The Android executor now suppresses a second workflow dispatch after a remote-dispatch checkpoint has been recorded, even if the GitHub run listing is temporarily stale. The run lookup window covers up to 100 recent workflow runs for stable task IDs.
+- These changes harden privacy and duplicate-work prevention. They do not prove that the OpenCode CLI, anonymous OVH tool calling, workflow permissions, PR publication or candidate verification have succeeded end to end. Exact-head build/lint and workflow lint remain required; one real low-risk task is the first runtime acceptance.
