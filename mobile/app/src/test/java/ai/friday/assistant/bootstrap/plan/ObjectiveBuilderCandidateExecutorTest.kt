@@ -138,6 +138,19 @@ class ObjectiveBuilderCandidateExecutorTest {
     }
 
     @Test
+    fun unverifiedRepositoryVisibilityNeverFallsBackToLocalSourceSynthesis() {
+        assertEquals(
+            BuilderSourceSynthesisRoute.BLOCKED,
+            chooseBuilderSourceSynthesisRoute(
+                localModelAvailable = true,
+                cloudResourceAvailable = true,
+                repositoryPublic = false,
+                repositoryVisibilityVerified = false
+            )
+        )
+    }
+
+    @Test
     fun noLocalModelOrVerifiedPublicCloudRouteStaysBlocked() {
         assertEquals(
             BuilderSourceSynthesisRoute.BLOCKED,
