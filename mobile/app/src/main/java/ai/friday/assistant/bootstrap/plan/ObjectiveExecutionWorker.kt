@@ -21,13 +21,13 @@ import java.util.concurrent.TimeUnit
 import org.json.JSONObject
 
 /**
- * Local-first Objective plan reconciler and work decomposer.
+ * Cloud-independent-of-phone-model Objective reconciler and work decomposer.
  *
- * It imports the canonical objectives, maintains durable evidence packets and,
- * when a verified local resident model is loaded, decomposes one parent packet
- * into bounded child tasks and executes isolated source candidates through
- * ObjectiveBuilderCandidateExecutor. It never marks an objective complete or
- * claims CI/physical-device evidence without recorded verification.
+ * It imports canonical objectives, maintains durable evidence packets, delegates
+ * public plan decomposition to the cloud Builder resource pool, and executes
+ * public source candidates through the isolated OpenCode worker. Phone models
+ * are not prerequisites for engineering work and are never public-cloud fallbacks.
+ * It never marks an objective complete or claims verification without evidence.
  */
 class ObjectiveExecutionWorker(
     appContext: Context,
@@ -273,9 +273,9 @@ class ObjectiveExecutionWorker(
                 return@withContext Result.success()
             }
 
-            // Once parent packets have been decomposed, a resident model is preferred.
-            // Otherwise the same bounded candidate contract uses only the separate
-            // no-additional-payment Builder resource pool on public repository data.
+            // Public repository candidates always use the independent cloud
+            // coding agent. A local model may only serve a private, on-device
+            // task when repository visibility cannot be verified as public.
             val child = store.nextQueuedChildTask()
                 ?: return@withContext Result.success()
             if (token == null) {
