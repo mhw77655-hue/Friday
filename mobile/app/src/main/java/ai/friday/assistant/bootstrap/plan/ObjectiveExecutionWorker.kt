@@ -284,10 +284,10 @@ class ObjectiveExecutionWorker(
             }
             val taskId = child.optString("task_id")
             val repository = ai.friday.assistant.github.reporting.GitHubDevelopmentRepositoryClient(token)
-            val repositoryPublic = runCatching { repository.isRepositoryPublic() }.getOrDefault(false)
+            val repositoryVisibility = runCatching { repository.isRepositoryPublic() }.getOrNull()
             val cloudReady = FridayEngine.builderCloudModelRouter?.resourceIds()?.isNotEmpty() == true &&
-                repositoryPublic
-            val localPrivateOnlyReady = !repositoryPublic && FridayEngine.modelManager?.let {
+                repositoryVisibility == true
+            val localPrivateOnlyReady = repositoryVisibility == false && FridayEngine.modelManager?.let {
                 it.supportsPerRequestGenerationOptions() &&
                     (it.isTierAvailable(ai.friday.assistant.model.ModelTier.ON_DEMAND_REASONING) ||
                         it.isTierAvailable(ai.friday.assistant.model.ModelTier.RESIDENT))
