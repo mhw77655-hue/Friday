@@ -474,6 +474,25 @@ class ObjectiveExecutionWorker(
         }
 
         /**
+         * Explicit Builder kick: replace only a pending/blocked initial chain.
+         * The command bridge refuses to call this while any Builder worker is
+         * RUNNING, so a durable cloud request or candidate verification is not
+         * interrupted. REPLACE clears stale WorkManager prerequisites/backoff
+         * that KEEP would preserve forever.
+         */
+        fun kick(context: Context) {
+            val constraints = Constraints.Builder()
+                .setRequiresBatteryNotLow(true)
+                .setRequiresStorageNotLow(true)
+                .build()
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                UNIQUE_INITIAL_WORK,
+                ExistingWorkPolicy.REPLACE,
+                initialRequest(constraints)
+            )
+        }
+
+        /**
          * A resource/authorization change is an event, not a periodic poll.
          * Append a fresh run behind any in-flight initial run so a credential
          * saved just after a worker checked its old state cannot be lost.
