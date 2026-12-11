@@ -8,12 +8,11 @@ import org.json.JSONObject
  * diagnostics. Never serializes arbitrary input/output Data or provider text.
  */
 internal object BuilderWorkDiagnostics {
-    fun summarize(workInfo: WorkInfo): JSONObject {
-        val input = workInfo.inputData
+    fun summarize(workInfo: WorkInfo, taskId: String?): JSONObject {
         val output = workInfo.outputData
         return JSONObject()
             .put("state", workInfo.state.name)
-            .put("task_id", input.getString("task_id") ?: JSONObject.NULL)
+            .put("task_id", taskId ?: JSONObject.NULL)
             .put("status", output.getString("status") ?: JSONObject.NULL)
             .put("reason", output.getString("reason") ?: JSONObject.NULL)
             .put("automatic_retry_scheduled", output.getBoolean("automatic_retry_scheduled", false))

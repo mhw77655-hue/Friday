@@ -478,7 +478,11 @@ internal object FridayEngineeringCommandBridge {
         val cloudDecompositionStates = cloudDecompositionWork?.map { it.state.name }
         val cloudDecompositionItems = JSONArray().apply {
             cloudDecompositionWork.orEmpty().takeLast(25).forEach { workInfo ->
-                put(BuilderWorkDiagnostics.summarize(workInfo))
+                val taskId = workInfo.tags.firstOrNull { tag ->
+                    tag.startsWith(ObjectiveCloudDecompositionWorker.WORK_TAG_PREFIX) &&
+                        tag != ObjectiveCloudDecompositionWorker.WORK_TAG_PREFIX
+                }?.removePrefix(ObjectiveCloudDecompositionWorker.WORK_TAG_PREFIX)
+                put(BuilderWorkDiagnostics.summarize(workInfo, taskId))
             }
         }
         // Candidate execution and CI/sandbox/review polling use separate

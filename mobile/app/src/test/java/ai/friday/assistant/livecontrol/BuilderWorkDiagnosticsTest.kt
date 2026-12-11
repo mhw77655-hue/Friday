@@ -13,7 +13,6 @@ class BuilderWorkDiagnosticsTest {
     @Test
     fun `summary exposes task outcome without arbitrary provider payloads`() {
         val info = WorkInfo.Builder(UUID.randomUUID(), WorkInfo.State.FAILED)
-            .setInputData(Data.Builder().putString("task_id", "objective-B-assess-12345678").build())
             .setOutputData(
                 Data.Builder()
                     .putString("status", "deferred_or_blocked")
@@ -25,7 +24,7 @@ class BuilderWorkDiagnosticsTest {
             )
             .build()
 
-        val summary = BuilderWorkDiagnostics.summarize(info)
+        val summary = BuilderWorkDiagnostics.summarize(info, "objective-B-assess-12345678")
 
         assertEquals("FAILED", summary.getString("state"))
         assertEquals("objective-B-assess-12345678", summary.getString("task_id"))
@@ -40,12 +39,12 @@ class BuilderWorkDiagnosticsTest {
     @Test
     fun `missing output fields remain explicit and attempts never go negative`() {
         val info = WorkInfo.Builder(UUID.randomUUID(), WorkInfo.State.SUCCEEDED)
-            .setInputData(Data.Builder().putString("task_id", "objective-C-assess-12345678").build())
             .setOutputData(Data.Builder().putInt("total_failure_attempts", -7).build())
             .build()
 
-        val summary = BuilderWorkDiagnostics.summarize(info)
+        val summary = BuilderWorkDiagnostics.summarize(info, null)
 
+        assertEquals(JSONObject.NULL, summary.get("task_id"))
         assertEquals(JSONObject.NULL, summary.get("status"))
         assertEquals(JSONObject.NULL, summary.get("reason"))
         assertFalse(summary.getBoolean("automatic_retry_scheduled"))
