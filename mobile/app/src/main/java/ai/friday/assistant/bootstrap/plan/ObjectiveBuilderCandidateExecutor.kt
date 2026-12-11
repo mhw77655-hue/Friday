@@ -23,11 +23,12 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Provider-neutral, local-first Builder candidate executor.
+ * Local-first Builder candidate executor.
  * A genuinely loaded local resident/reasoning model keeps repository source on-device.
- * Only when no local model is available may the no-additional-payment cloud pool
- * receive a bounded projection, and only after public repository verification.
- * Candidates are validated and published to isolated PR branches; CI and review remain mandatory.
+ * For a verified public repository, the no-additional-payment cloud route delegates
+ * coding to an isolated OpenCode GitHub Actions worker. The worker returns a bounded
+ * candidate PR receipt; Friday still owns durable task state and CI/sandbox verification.
+ * Private or unverified repositories remain local-only. No task can merge or release.
  */
 /**
  * Fail closed before Builder source context is read or sent to any cloud resource.
