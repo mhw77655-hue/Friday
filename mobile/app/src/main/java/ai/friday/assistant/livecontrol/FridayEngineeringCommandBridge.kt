@@ -541,12 +541,17 @@ internal object FridayEngineeringCommandBridge {
                     }
                 )
         }
+        // An explicit owner kick grants one fresh bounded retry budget to
+        // previously blocked tasks. Periodic workers never perform this reset.
+        val resumedBlockedTasks = ai.friday.assistant.bootstrap.plan.ObjectiveExecutionLedgerStore(context)
+            .resumeBlockedTasksForOwnerKick()
         // Replace the stale pending chain with an ordered plan-sync → execute
         // chain. The sync step has no network constraint and can seed from APK.
         ObjectiveExecutionWorker.kick(context)
         return builderStatus(context, JSONObject())
             .put("kick_requested", true)
             .put("kick_mode", if (before.optBoolean("execution_ready")) "FULL_EXECUTION" else "CLOUD_PLANNING_ONLY")
+            .put("kick_resumed_blocked_tasks", resumedBlockedTasks)
             .put("kick_replaced_pending_chain", true)
     }
 
