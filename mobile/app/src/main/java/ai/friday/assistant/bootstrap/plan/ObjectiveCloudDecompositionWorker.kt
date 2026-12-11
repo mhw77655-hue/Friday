@@ -83,7 +83,12 @@ class ObjectiveCloudDecompositionWorker(
             checkpointBeforeAttempt = cloud.latestCheckpoint(projection.taskId)
             checkpointInspectionCompleted = true
             if (checkpointBeforeAttempt != null && checkpointBeforeAttempt?.contextDigest != digest) {
-                android.util.Log.w(TAG, "A different projection owns this durable task journal; preserving it without a duplicate.")
+                store.recordDecompositionBlocked(
+                    taskId,
+                    "A different projection owns this durable task journal; no duplicate request is safe.",
+                    "DECOMPOSITION_CHECKPOINT_DIGEST_MISMATCH"
+                )
+                android.util.Log.w(TAG, "A different projection owns this durable task journal; task blocked with its checkpoint preserved.")
                 return@withContext Result.success()
             }
             if (checkpointBeforeAttempt?.state ==
@@ -91,7 +96,12 @@ class ObjectiveCloudDecompositionWorker(
                 checkpointBeforeAttempt?.state ==
                     ai.friday.assistant.aiworkforce.table.ChatGPTTaskResultStore.State.INCOMPLETE
             ) {
-                android.util.Log.w(TAG, "Cloud decomposition has an ambiguous prior request; preserving it without an automatic duplicate.")
+                store.recordDecompositionBlocked(
+                    taskId,
+                    "The previous cloud request is RUNNING/INCOMPLETE and cannot be safely repeated.",
+                    "DECOMPOSITION_AMBIGUOUS_PRIOR_REQUEST"
+                )
+                android.util.Log.w(TAG, "Cloud decomposition has an ambiguous prior request; task blocked and checkpoint preserved.")
                 return@withContext Result.success()
             }
             val checkpoint = cloud.recoverCheckpoint(projection.taskId, digest)
@@ -127,17 +137,32 @@ class ObjectiveCloudDecompositionWorker(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
-            store.recordDecompositionFailure(taskId, failure.message ?: failure.javaClass.simpleName)
             // Retry automatically only when the journal proves no request was sent, or
             // every selected provider explicitly rejected before generation (quota).
-            // RUNNING/INCOMPLETE checkpoints remain ambiguous and are never repeated.
+            // The total failure budget lives in the objective ledger, so a later periodic
+            // worker cannot reset it and turn a deferred task into an infinite retry loop.
             val checkpointAfterFailure = runCatching { cloud.latestCheckpoint(projection.taskId) }
+            val after = checkpointAfterFailure.getOrNull()
+            val ambiguousCheckpoint = !checkpointInspectionCompleted ||
+                after?.state == ai.friday.assistant.aiworkforce.table.ChatGPTTaskResultStore.State.RUNNING ||
+                after?.state == ai.friday.assistant.aiworkforce.table.ChatGPTTaskResultStore.State.INCOMPLETE
             val retryAttempt = inputData.getInt(KEY_SAFE_RETRY_ATTEMPT, 0)
-            val retryScheduled = canRetrySafely(
-                checkpointInspectionCompleted,
-                checkpointBeforeAttempt,
-                checkpointAfterFailure.getOrNull(),
-                retryAttempt
+            val attempts = if (ambiguousCheckpoint) {
+                store.recordDecompositionBlocked(
+                    taskId,
+                    failure.message ?: "Cloud request outcome is ambiguous; automatic replay is unsafe.",
+                    "DECOMPOSITION_AMBIGUOUS_REQUEST_OUTCOME"
+                )
+                ObjectiveExecutionLedgerStore.MAX_AUTOMATIC_DECOMPOSITION_ATTEMPTS
+            } else {
+                store.recordDecompositionFailure(taskId, failure.message ?: failure.javaClass.simpleName)
+            }
+            val retryScheduled = canRetryAfterFailure(
+                totalFailureAttempts = attempts,
+                checkpointInspectionCompleted = checkpointInspectionCompleted,
+                before = checkpointBeforeAttempt,
+                after = after,
+                retryAttempt = retryAttempt
             )
             if (retryScheduled) {
                 enqueueSafeRetry(applicationContext, taskId, retryAttempt + 1)
@@ -197,6 +222,15 @@ class ObjectiveCloudDecompositionWorker(
             repositoryCredentialConfigured: Boolean,
             repositoryVisibilityVerifiedPublic: Boolean
         ): Boolean = repositoryCredentialConfigured && repositoryVisibilityVerifiedPublic
+
+        internal fun canRetryAfterFailure(
+            totalFailureAttempts: Int,
+            checkpointInspectionCompleted: Boolean,
+            before: ai.friday.assistant.aiworkforce.table.ChatGPTTaskResultStore.Checkpoint?,
+            after: ai.friday.assistant.aiworkforce.table.ChatGPTTaskResultStore.Checkpoint?,
+            retryAttempt: Int
+        ): Boolean = totalFailureAttempts in 1 until MAX_SAFE_RETRIES &&
+            canRetrySafely(checkpointInspectionCompleted, before, after, retryAttempt)
 
         internal fun canRetrySafely(
             checkpointInspectionCompleted: Boolean,
