@@ -94,6 +94,12 @@ class ObjectiveCloudDecompositionWorkerTest {
         )
         assertTrue(first.expiresAtEpochMs != later.expiresAtEpochMs)
         assertEquals(first.projectionDigest(), later.projectionDigest())
+        val resumedParent = JSONObject(parent.toString()).put("decomposition_generation", 1)
+        val resumed = ObjectiveCloudDecompositionWorker.buildProjection(
+            resumedParent, "0123456789abcdef0123456789abcdef01234567", 3_000L
+        )
+        assertTrue(first.taskId != resumed.taskId)
+        assertTrue(first.projectionDigest() != resumed.projectionDigest())
     }
 
     @Test
