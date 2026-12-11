@@ -604,6 +604,7 @@ internal object FridayEngineeringCommandBridge {
             .put("local_execution_authorized_semantics", "disabled_for_builder; local models are diagnostic/repair targets and never power cloud engineering")
             .put("local_investigation_available", localModelLoaded)
             .put("local_source_synthesis_enabled", false)
+            .put("local_private_source_synthesis_available", localModelAvailable)
             .put("source_synthesis_environment", if (cloudResourcePoolReady) "CLOUD_ONLY" else "WAITING_FOR_CLOUD_RESOURCE")
             .put("source_synthesis_ready", sourceSynthesisReady)
             .put("repository_visibility_verification_required", cloudExecutionReady)
