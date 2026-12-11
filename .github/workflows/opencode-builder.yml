@@ -317,7 +317,7 @@ jobs:
         env:
           TASK_ID: ${{ steps.validate.outputs.task_id }}
           BASE_SHA: ${{ steps.validate.outputs.base_sha }}
-          TASK_GOAL: ${{ steps.validate.outputs.goal }}
+          TASK_GOAL: ${{ steps.load_task.outputs.goal }}
         run: |
           set -euo pipefail
           OUT="$RUNNER_TEMP/friday-opencode-evidence"
