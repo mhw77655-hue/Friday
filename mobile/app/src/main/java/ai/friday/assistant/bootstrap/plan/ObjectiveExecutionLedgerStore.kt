@@ -293,7 +293,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
                 .put("reversible", item.getBoolean("reversible"))
                 .put("requires_owner_approval", item.getBoolean("requires_owner_approval"))
                 .put("status", "QUEUED")
-                .put("executor", "LOCAL_BUILDER")
+                .put("executor", PUBLIC_CLOUD_BUILDER_EXECUTOR)
                 .put("requires_repository_access", true)
                 .put("dependencies", childDependencies)
                 .put("dependency_state", item.optString("dependency_state", "UNRESOLVED"))
@@ -313,7 +313,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
             .put("updated_at_epoch_ms", System.currentTimeMillis())
         ledger.put("tasks", tasks)
             .put("updated_at_epoch_ms", System.currentTimeMillis())
-            .put("execution_state", "WORK_BREAKDOWN_READY_LOCAL_BUILDER")
+            .put("execution_state", "WORK_BREAKDOWN_READY_CLOUD_BUILDER")
         writeAtomically(ledgerFile, ledger.toString(2))
     }
 
@@ -824,6 +824,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
     companion object {
         private val TERMINAL_TASK_STATES = setOf("ACCEPTED", "REJECTED", "CANCELLED", "STALE_PLAN_CHANGED", "DECOMPOSED")
         private val PARENT_TASK_TYPES = setOf("PHASE_EVIDENCE_ASSESSMENT", "OBJECTIVE_SCOPE_ASSESSMENT")
+        internal const val PUBLIC_CLOUD_BUILDER_EXECUTOR = "CLOUD_OPENCODE"
         internal const val MAX_AUTOMATIC_BUILDER_ATTEMPTS = 3
         internal const val MAX_AUTOMATIC_DECOMPOSITION_ATTEMPTS = 6
         internal const val MAX_REMOTE_AGENT_POLL_ATTEMPTS = 40

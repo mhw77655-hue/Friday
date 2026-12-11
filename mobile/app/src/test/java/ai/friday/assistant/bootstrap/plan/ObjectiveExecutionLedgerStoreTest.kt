@@ -7,6 +7,11 @@ import org.junit.Test
 
 class ObjectiveExecutionLedgerStoreTest {
     @Test
+    fun publicCloudDecompositionNeverLabelsChildrenAsLocalBuilder() {
+        assertEquals("CLOUD_OPENCODE", ObjectiveExecutionLedgerStore.PUBLIC_CLOUD_BUILDER_EXECUTOR)
+    }
+
+    @Test
     fun objectiveScopeIsRegisteredOnlyOnceAcrossLedgerPasses() {
         val activeHashes = mutableSetOf<String>()
 
