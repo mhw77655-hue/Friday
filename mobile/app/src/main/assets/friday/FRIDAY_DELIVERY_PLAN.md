@@ -4702,3 +4702,10 @@ The Builder's engineering execution is now explicitly independent of Friday's re
 - A new explicit owner Builder kick may grant one fresh bounded budget to eligible blocked tasks. Parent decomposition resumes under a new journal generation ID; automatic cooldown retries keep the same generation and remain idempotent.
 - Existing OpenCode child-task budgets remain three failed remote runs, 40 status polls, and the existing 10/20-minute cooldowns. All automatic paths now terminate in BLOCKED rather than resetting themselves through periodic work.
 - Regression coverage was added for the persistent retry-budget policy and journal-generation identity. Source tests were updated but not executed. Build/lint and signed APK verification are still pending.
+
+### 48.25.28 — 2026-12-11 Builder milestone scheduling priority
+
+- Objective F (Builder, capability acquisition and autonomous self-development) is now the first parent objective selected by the durable ledger.
+- Once Objective F has produced eligible low-risk reversible child work, those F tasks run before decomposing unrelated roadmap objectives. Candidate CI, sandbox and review evidence still take precedence over generating additional patches.
+- This avoids spending the free provider's limited request budget on unrelated objectives while the Builder is still being repaired. Other objectives remain queued and are not discarded.
+- This scheduling change is source-only pending exact-head build/lint and phone acceptance. No automated test suites or emulator/device tests were run.
