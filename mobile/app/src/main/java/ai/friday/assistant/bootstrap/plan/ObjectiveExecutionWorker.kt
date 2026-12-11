@@ -56,7 +56,11 @@ class ObjectiveExecutionWorker(
                 android.util.Log.i(TAG, "Recovered $recoveredTasks interrupted Builder task(s) from durable checkpoints.")
             }
             store.ensurePhaseAssessmentPackets()
-            val parent = store.nextQueuedParentTask()
+            // Objective F is the Builder's own capability-acquisition milestone.
+            // Finish its ready child work before spending provider quota decomposing
+            // unrelated roadmap objectives.
+            val priorityBuilderChild = store.nextQueuedChildTask(preferredObjectiveId = "F")
+            val parent = if (priorityBuilderChild == null) store.nextQueuedParentTask() else null
             if (parent != null) {
                 // Builder planning is cloud-only. The local conversational/model
                 // stack is the repair target and must never be a prerequisite for
@@ -276,7 +280,7 @@ class ObjectiveExecutionWorker(
             // Public repository candidates always use the independent cloud
             // coding agent. A local model may only serve a private, on-device
             // task when repository visibility cannot be verified as public.
-            val child = store.nextQueuedChildTask()
+            val child = priorityBuilderChild ?: store.nextQueuedChildTask()
                 ?: return@withContext Result.success()
             if (token == null) {
                 android.util.Log.i(TAG, "Builder is blocked on repository authorization; the durable task remains queued for the credential event.")
