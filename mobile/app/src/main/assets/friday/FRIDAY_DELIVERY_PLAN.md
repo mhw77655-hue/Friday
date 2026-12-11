@@ -4655,3 +4655,10 @@ Next: finish exact-main compile/lint and workflow lint; fix any demonstrated fai
 - The OpenCode workflow now independently rechecks repository visibility immediately before model access. It uses a read-only token only in the verification step; that token is not passed to the agent process.
 - The Android executor now suppresses a second workflow dispatch after a remote-dispatch checkpoint has been recorded, even if the GitHub run listing is temporarily stale. The run lookup window covers up to 100 recent workflow runs for stable task IDs.
 - These changes harden privacy and duplicate-work prevention. They do not prove that the OpenCode CLI, anonymous OVH tool calling, workflow permissions, PR publication or candidate verification have succeeded end to end. Exact-head build/lint and workflow lint remain required; one real low-risk task is the first runtime acceptance.
+
+### 48.25.22 — 2026-12-11 Builder kick and model-admission integration
+
+- PR #459 was integrated into main as squash commit `9883a7e2e9af5ed0f24904b0ef959603749d7ea5`. It aligns the model-load and inference admission reserve envelope, prevents overlapping reserve signals from being subtracted twice, and makes Builder's explicit kick replace stale ENQUEUED/BLOCKED work only when no worker is active.
+- The explicit kick now orders verified plan synchronization before objective execution. A valid bundled/local plan remains usable when optional remote refresh is rate-limited or unavailable.
+- The OpenCode cloud route no longer downloads a second source projection onto the phone. The isolated public-only runner checks out the exact mainline source revision and reads the repository in its own disposable workspace.
+- These changes are in source, not yet phone-accepted. The exact latest mainline build/lint must pass before a signed candidate is produced. Automated test suites and emulator jobs remain skipped by owner direction; physical-phone acceptance remains mandatory.
