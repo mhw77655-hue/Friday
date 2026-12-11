@@ -172,7 +172,8 @@ jobs:
                   { "action": "shell", "resource": "git commit *", "effect": "deny" },
                   { "action": "shell", "resource": "gh *", "effect": "deny" },
                   { "action": "shell", "resource": "curl *", "effect": "deny" },
-                  { "action": "shell", "resource": "wget *", "effect": "deny" }
+                  { "action": "shell", "resource": "wget *", "effect": "deny" },
+                  { "action": "subagent", "resource": "*", "effect": "deny" }
                 ]
               }
             },
@@ -185,8 +186,7 @@ jobs:
               { "action": "tool.use", "resource": "shell:gh *", "effect": "deny" },
               { "action": "tool.use", "resource": "shell:sudo *", "effect": "deny" },
               { "action": "tool.use", "resource": "shell:curl *", "effect": "deny" },
-              { "action": "tool.use", "resource": "shell:wget *", "effect": "deny" },
-              { "action": "subagent", "resource": "*", "effect": "deny" }
+              { "action": "tool.use", "resource": "shell:wget *", "effect": "deny" }
             ]
           }
           JSON
