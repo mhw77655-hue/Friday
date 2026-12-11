@@ -290,6 +290,14 @@ jobs:
         if: ${{ !cancelled() && steps.setup-java.outcome == 'success' && steps.android-home.outcome == 'success' && steps.install-sdk.outcome == 'success' }}
         run: ./gradlew :mobile:app:lintDebug
 
+      - name: Run focused resolved-model identity regression test
+        if: ${{ !cancelled() && steps.setup-java.outcome == 'success' && steps.android-home.outcome == 'success' && steps.install-sdk.outcome == 'success' }}
+        run: ./gradlew :mobile:app:testDebugUnitTest --tests 'ai.friday.assistant.model.ResolvedModelIdentityStoreTest'
+
+      - name: Run focused Builder work-diagnostics regression test
+        if: ${{ !cancelled() && steps.setup-java.outcome == 'success' && steps.android-home.outcome == 'success' && steps.install-sdk.outcome == 'success' }}
+        run: ./gradlew :mobile:app:testDebugUnitTest --tests 'ai.friday.assistant.livecontrol.BuilderWorkDiagnosticsTest'
+
       - name: Upload Android Lint report
         if: always()
         uses: actions/upload-artifact@v4
@@ -298,10 +306,6 @@ jobs:
           path: mobile/app/build/reports/lint-results-debug.*
           if-no-files-found: warn
           retention-days: 14
-      - name: Run focused Builder work-diagnostics regression test
-        if: ${{ !cancelled() && steps.setup-java.outcome == 'success' && steps.android-home.outcome == 'success' && steps.install-sdk.outcome == 'success' }}
-        run: ./gradlew :mobile:app:testDebugUnitTest --tests 'ai.friday.assistant.livecontrol.BuilderWorkDiagnosticsTest'
-
 
       - name: Verify Friday launcher icon is packaged
         run: |
