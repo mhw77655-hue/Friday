@@ -97,3 +97,38 @@ class VoiceTurnLifecycleRecorder(
         const val MAX_LOCALE_LENGTH = 32
     }
 }
+
+
+/** Bounded process-local lifecycle evidence; no transcript, prompt, response, or audio content. */
+object VoiceTurnLifecycleDiagnostics {
+    const val DEFAULT_EXPORT_LIMIT = 40
+    private val allowedComponents = setOf("stt", "turn-path", "cognition", "voice-output", "voice-service")
+    val recorder = VoiceTurnLifecycleRecorder()
+
+    fun snapshotJson(
+        source: VoiceTurnLifecycleRecorder = recorder,
+        limit: Int = DEFAULT_EXPORT_LIMIT
+    ): org.json.JSONObject {
+        require(limit in 1..VoiceTurnLifecycleRecorder.DEFAULT_CAPACITY)
+        val retained = source.snapshot()
+        val events = retained.takeLast(limit)
+        return org.json.JSONObject()
+            .put("scope", "in_memory_bounded_content_free")
+            .put("retained_event_count", retained.size)
+            .put("returned_event_count", events.size)
+            .put("truncated", retained.size > events.size)
+            .put("events", org.json.JSONArray().apply {
+                events.forEach { event ->
+                    put(
+                        org.json.JSONObject()
+                            .put("turn_id", event.turnId)
+                            .put("sequence", event.sequence)
+                            .put("stage", event.stage.name)
+                            .put("locale_tag", event.localeTag ?: org.json.JSONObject.NULL)
+                            .put("component", event.component.takeIf { it in allowedComponents } ?: "other")
+                            .put("timestamp_ms", event.timestampMs)
+                    )
+                }
+            })
+    }
+}

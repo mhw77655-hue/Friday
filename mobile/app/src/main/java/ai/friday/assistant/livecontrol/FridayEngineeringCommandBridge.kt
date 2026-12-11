@@ -14,6 +14,7 @@ import ai.friday.assistant.FridayEngine
 import ai.friday.assistant.memory.MemoryNode
 import ai.friday.assistant.env.ModelProviderType
 import ai.friday.assistant.model.ModelTier
+import ai.friday.assistant.voice.VoiceTurnLifecycleDiagnostics
 import ai.friday.assistant.model.ModelAdmissionRejectedException
 import ai.friday.assistant.model.OrganRole
 import ai.friday.assistant.model.FinishReason
@@ -1390,6 +1391,7 @@ internal object FridayEngineeringCommandBridge {
             if (separator <= 0) null else field.substring(0, separator) to field.substring(separator + 1)
         }.toMap()
         return projection
+            .put("voice_turn_lifecycle", VoiceTurnLifecycleDiagnostics.snapshotJson())
             .put("shizuku_telemetry_available", kernel != null)
             .put("shizuku_telemetry_age_ms", kernel?.ageMs ?: JSONObject.NULL)
             .put("shizuku_available_memory_mb", kernel?.availableMemoryMb ?: JSONObject.NULL)

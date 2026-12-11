@@ -13,6 +13,8 @@ import ai.friday.assistant.voice.FridaySpeechRecognizer
 import ai.friday.assistant.voice.PlatformHotwordSupportPort
 import ai.friday.assistant.voice.HybridVoiceSpeechRecognizerPort
 import ai.friday.assistant.voice.PlatformSpeechRecognizerPort
+import ai.friday.assistant.voice.VoiceTurnLifecycleDiagnostics
+import ai.friday.assistant.voice.VoiceTurnStage
 import ai.friday.assistant.latency.LatencyLayer
 import ai.friday.assistant.companioncore.engine.FridayRuntimeIntegration
 import ai.friday.assistant.model.ModelManager
@@ -106,6 +108,11 @@ class BodyCoordinator(
     private var micJob: Job? = null
     private var speechRecognizer: FridaySpeechRecognizer? = null
     private var tts: FridayTts? = null
+    private val voiceTurnLifecycleRecorder = VoiceTurnLifecycleDiagnostics.recorder
+    @Volatile private var activeVoiceTurnId: String? = null
+    @Volatile private var voiceTurnRequiresCognition = false
+    @Volatile private var voiceTurnReplyDelivered = false
+    @Volatile private var voiceTurnTtsActive = false
     private var ttsRetryCount = 0
     private var modelRetryCount = 0
     private val phoneActionPlanner by lazy {
@@ -187,6 +194,7 @@ class BodyCoordinator(
                 if (assistantTurns.size > observedAssistantTurns) {
                     assistantTurns.drop(observedAssistantTurns).forEach { turn ->
                         if (turn.text.isNotBlank()) {
+                            recordVoiceTurnReplyDelivered()
                             _conversationContext.value = _conversationContext.value.copy(
                                 recentFridayTexts = (_conversationContext.value.recentFridayTexts + turn.text).takeLast(10)
                             )
@@ -200,15 +208,56 @@ class BodyCoordinator(
         }
     }
 
-    /** Attach the isolated voice output state to the body activity machine. */
+    /** Attach voice output state to the body activity machine and content-free turn evidence. */
     fun attachVoiceOutput(output: VoiceOutputPath) {
         backgroundScope.launch {
+            var wasSpeaking = false
+            var speakingTurnId: String? = null
             output.isSpeaking.collect { speaking ->
-                if (!speaking && _state.value == BodyState.SPEAKING) {
-                    emitEvent(BodyEvent.TtsEnd)
+                if (speaking && !wasSpeaking) {
+                    val turnId = activeVoiceTurnId
+                    speakingTurnId = turnId
+                    if (turnId != null) {
+                        voiceTurnLifecycleRecorder.record(turnId, VoiceTurnStage.TTS_STARTED, "voice-output")
+                        voiceTurnTtsActive = true
+                    }
+                } else if (!speaking && wasSpeaking) {
+                    val completedTurnId = speakingTurnId
+                    if (completedTurnId != null) {
+                        if (activeVoiceTurnId == completedTurnId && voiceTurnTtsActive) {
+                            voiceTurnLifecycleRecorder.record(
+                                completedTurnId,
+                                VoiceTurnStage.TTS_COMPLETED,
+                                "voice-output"
+                            )
+                        }
+                        // Late completion from an interrupted turn cannot clear a newer turn ID.
+                        clearVoiceTurnTracking(completedTurnId)
+                    }
+                    speakingTurnId = null
                 }
+                wasSpeaking = speaking
+                if (!speaking && _state.value == BodyState.SPEAKING) emitEvent(BodyEvent.TtsEnd)
             }
         }
+    }
+
+    private fun recordVoiceTurnReplyDelivered() {
+        val turnId = activeVoiceTurnId ?: return
+        if (voiceTurnReplyDelivered) return
+        if (voiceTurnRequiresCognition) {
+            voiceTurnLifecycleRecorder.record(turnId, VoiceTurnStage.COGNITION_COMPLETED, "cognition")
+        }
+        voiceTurnLifecycleRecorder.record(turnId, VoiceTurnStage.REPLY_DELIVERED, "turn-path")
+        voiceTurnReplyDelivered = true
+    }
+
+    private fun clearVoiceTurnTracking(turnId: String?) {
+        if (turnId == null || activeVoiceTurnId != turnId) return
+        activeVoiceTurnId = null
+        voiceTurnRequiresCognition = false
+        voiceTurnReplyDelivered = false
+        voiceTurnTtsActive = false
     }
 
     /** Initialize all voice subsystems and wire them. */
@@ -229,7 +278,22 @@ class BodyCoordinator(
                 hostProvider = { runCatching { FridayEngine.getVoiceOrganismHost() }.getOrNull() },
                 platformFallback = PlatformSpeechRecognizerPort(context) { r -> failureSurface.report(r) }
             ),
-            onStatusChanged = { s -> SpeechBridge.updateStatus(s) }
+            onStatusChanged = { s -> SpeechBridge.updateStatus(s) },
+            lifecycleRecorder = voiceTurnLifecycleRecorder,
+            onTurnIdCreated = { turnId ->
+                activeVoiceTurnId?.let { previousTurnId ->
+                    if (voiceTurnTtsActive) {
+                        voiceTurnLifecycleRecorder.record(previousTurnId, VoiceTurnStage.TTS_INTERRUPTED, "voice-output")
+                    } else if (!voiceTurnReplyDelivered) {
+                        voiceTurnLifecycleRecorder.record(previousTurnId, VoiceTurnStage.TURN_CANCELLED, "turn-path")
+                    }
+                    clearVoiceTurnTracking(previousTurnId)
+                }
+                activeVoiceTurnId = turnId
+                voiceTurnRequiresCognition = false
+                voiceTurnReplyDelivered = false
+                voiceTurnTtsActive = false
+            }
         )
         val sttAvailable = speechRecognizer?.isAvailable() ?: false
         SpeechBridge.updateStatus(if (sttAvailable) "ready; waiting for an explicit listening request" else "unavailable")
@@ -433,6 +497,7 @@ class BodyCoordinator(
         when (_state.value) {
             BodyState.LISTENING, BodyState.WAKE, BodyState.HEARING -> {
                 speechRecognizer?.cancel()
+                clearVoiceTurnTracking(activeVoiceTurnId)
                 SpeechBridge.clearPartialTranscript()
                 emitEvent(BodyEvent.Reset)
             }
@@ -465,7 +530,12 @@ class BodyCoordinator(
         when (event) {
             is BodyEvent.SttResult -> {
                 if (event.text.isNotBlank() && newState == BodyState.THINKING) {
+                    activeVoiceTurnId?.let { turnId ->
+                        voiceTurnLifecycleRecorder.record(turnId, VoiceTurnStage.TURN_ACCEPTED, "turn-path", event.language)
+                    }
                     inputTextToRoute = event.text.trim()
+                } else if (event.text.isBlank()) {
+                    clearVoiceTurnTracking(activeVoiceTurnId)
                 }
             }
             is BodyEvent.UserInput -> {
@@ -476,6 +546,12 @@ class BodyCoordinator(
                         currentState == BodyState.WAKE
                     ) {
                         speechRecognizer?.cancel()
+                        clearVoiceTurnTracking(activeVoiceTurnId)
+                    } else {
+                        activeVoiceTurnId?.let { turnId ->
+                            voiceTurnLifecycleRecorder.record(turnId, VoiceTurnStage.TURN_CANCELLED, "turn-path")
+                            clearVoiceTurnTracking(turnId)
+                        }
                     }
                     // Also route while already THINKING: a second typed turn
                     // must not disappear merely because the transport state
@@ -591,6 +667,7 @@ class BodyCoordinator(
                 handleError(trigger as? BodyEvent.ErrorOccurred)
             }
             BodyState.IDLE -> {
+                if (voiceTurnReplyDelivered && !voiceTurnTtsActive) clearVoiceTurnTracking(activeVoiceTurnId)
                 // The platform recognizer has released its microphone lease.
                 // Resume local capture only after the interaction returns idle.
                 startMic()
@@ -709,11 +786,20 @@ class BodyCoordinator(
      * does not create a second reasoning, Human Core or reply-styling route.
      */
     private fun generateResponse(text: String) {
+        if (activeVoiceTurnId != null) voiceTurnRequiresCognition = true
         LatencyLayer.onUserInput(text)
     }
 
     /** Handle interruption (barge-in). */
     private fun handleInterruption(trigger: BodyEvent) {
+        activeVoiceTurnId?.let { turnId ->
+            if (voiceTurnTtsActive) {
+                voiceTurnLifecycleRecorder.record(turnId, VoiceTurnStage.TTS_INTERRUPTED, "voice-output")
+            } else if (!voiceTurnReplyDelivered) {
+                voiceTurnLifecycleRecorder.record(turnId, VoiceTurnStage.TURN_CANCELLED, "turn-path")
+            }
+            clearVoiceTurnTracking(turnId)
+        }
         // Stop both sides of the response: output playback and the actual
         // in-flight model generation, including the isolated worker's CANCEL.
         modelManager.cancelCurrentGeneration()
