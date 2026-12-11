@@ -767,7 +767,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
                 .put(
                     "decomposition_generation",
                     task.optInt("decomposition_generation", 0).coerceAtLeast(0) +
-                        if (task.optString("task_type") in PARENT_TASK_TYPES) 1 else 0
+                        (if (task.optString("task_type") in PARENT_TASK_TYPES) 1 else 0)
                 )
                 .put("decomposition_attempts", 0)
                 .put("builder_attempts", 0)
