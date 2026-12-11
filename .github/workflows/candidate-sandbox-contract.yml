@@ -1,5 +1,5 @@
-name: Friday instrumented candidate sandbox contract
-run-name: Friday instrumented sandbox contract ${{ github.run_id }}
+name: Friday build/lint-only candidate sandbox contract
+run-name: Friday build/lint sandbox contract ${{ github.run_id }}
 
 on:
   push:
@@ -15,24 +15,24 @@ permissions:
   actions: read
 
 concurrency:
-  group: friday-instrumented-sandbox-contract-${{ github.sha }}
+  group: friday-build-only-sandbox-contract-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:
-  instrumented-candidate-sandbox:
-    name: Execute reusable exact-candidate instrumented sandbox
+  build-only-candidate-sandbox:
+    name: Execute reusable exact-candidate build/lint sandbox
     uses: ./.github/workflows/candidate-sandbox.yml
     with:
       task_id: sandbox-contract-${{ github.run_id }}
       candidate_sha: ${{ github.sha }}
-      test_profile: android-instrumented
+      test_profile: android-debug
       ci_failed: false
     permissions:
       contents: read
 
   verify-evidence:
-    name: Verify uploaded instrumented sandbox provenance
-    needs: instrumented-candidate-sandbox
+    name: Verify uploaded build/lint sandbox provenance
+    needs: build-only-candidate-sandbox
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -42,9 +42,9 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: friday-candidate-sandbox-${{ github.run_id }}
-          path: ${{ runner.temp }}/friday-instrumented-sandbox-contract
+          path: ${{ runner.temp }}/friday-build-only-sandbox-contract
 
-      - name: Validate exact candidate and instrumented execution
+      - name: Validate exact candidate and build/lint-only execution
         env:
           EXPECTED_SHA: ${{ github.sha }}
           SUMMARY_DIR: ${{ runner.temp }}/friday-instrumented-sandbox-contract
@@ -61,11 +61,12 @@ jobs:
           checks = {
               "expected commit": summary.get("expected_commit_sha") == expected_sha,
               "checked-out commit": summary.get("checked_out_commit_sha") == expected_sha,
-              "profile": summary.get("test_profile") == "android-instrumented",
+              "profile": summary.get("test_profile") == "android-debug",
               "sandbox status": summary.get("status") == "PASS",
               "verification outcome": summary.get("verification_step") == "success",
-              "KVM setup": summary.get("instrumented_kvm_outcome") == "success",
-              "instrumented run": summary.get("instrumented_outcome") == "success",
+              "no KVM/emulator": summary.get("instrumented_kvm_outcome") == "skipped",
+              "no instrumented run": summary.get("instrumented_outcome") == "skipped",
+              "no test suite": summary.get("test_failure_count") == 0 and summary.get("test_rerun_exit_code") == "skipped-by-owner-policy",
               "APK digest": bool(re.fullmatch(r"[0-9a-f]{64}", summary.get("apk_sha256", ""))),
           }
           failed = [name for name, passed in checks.items() if not passed]
@@ -76,6 +77,8 @@ jobs:
               "test_profile": summary["test_profile"],
               "apk_sha256": summary["apk_sha256"],
               "instrumented_outcome": summary["instrumented_outcome"],
+              "test_failure_count": summary["test_failure_count"],
+              "test_rerun_exit_code": summary["test_rerun_exit_code"],
               "instrumented_kvm_outcome": summary["instrumented_kvm_outcome"],
               "checks": checks,
           }, indent=2))

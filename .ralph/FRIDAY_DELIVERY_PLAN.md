@@ -4622,3 +4622,16 @@ This append-only correction supersedes the pre-merge status recorded in 48.25.17
 5. Confirm the new bundled plan hash/source revision on-device, reconcile stale objective tasks, then continue the remaining end-of-year objectives in dependency order.
 
 No public release is authorized. Build, signature and phone acceptance remain separate gates.
+
+### 48.25.19 — 2026-12-11 Builder sandbox owner-policy enforcement
+
+The owner's explicit physical-phone-only acceptance rule is now enforced in the Builder source path, not merely documented.
+
+- The previous candidate sandbox's `android-debug` profile also invoked `:mobile:app:testDebugUnitTest`, and failed instrumented/emulator checks could escalate selection to `android-instrumented`. Both behaviors conflict with the owner's direction that no automated test suites or emulator jobs be run.
+- `GitHubDevelopmentRepositoryClient.selectCandidateSandboxProfile` now always selects the build-only Android debug profile. A failed instrumentation/emulator check cannot escalate the Builder into automated testing.
+- `dispatchCandidateSandbox` rejects every profile except `android-debug` before any network request.
+- The candidate sandbox workflow exposes and validates only `android-debug`; it runs `:mobile:app:lintDebug` and `:mobile:app:assembleDebug` only. It does not invoke JVM tests, Android instrumented tests, or an emulator. The unit-test retry step is replaced by an explicit owner-policy record.
+- Regression coverage is updated to prove instrumented/emulator profiles are rejected and every check type resolves to build-only. These regression tests are source-only and are not executed.
+- Build/lint verification remains allowed; the physical phone remains the only runtime acceptance device.
+
+Next: integrate this guard before any Builder task is kicked on the phone. Then verify one real public-only OVH task, its generated candidate PR and its exact-commit build/lint sandbox evidence. No automated test suite or emulator run is authorized.
