@@ -4694,3 +4694,11 @@ The Builder's engineering execution is now explicitly independent of Friday's re
 - Regression tests were updated for cloud-only planning, public cloud routing, private-only local routing and unknown-visibility blocking. These tests are source changes only; they have not been run. No automated test suite or emulator job is authorized.
 - This fixes the circular dependency: the cloud Builder can work on Friday's model subsystem without requiring Friday's own resident model to plan or generate public-repository code. It still depends on the configured cloud endpoint and GitHub authorization; alternate-provider failover remains a later router addition.
 - Verification status: source changes are on main; exact-head Android build/lint and workflow-lint are pending. No real OpenCode task, candidate PR or task-specific CI has yet been proven. The next acceptance gate is an installed build reporting CLOUD_ONLY, followed by one real public-repository task that produces a candidate PR and exact-commit build/lint evidence.
+
+### 48.25.27 — 2026-12-11 Persisted decomposition retry budget
+
+- Cloud objective decomposition now has a durable six-failure budget in the objective ledger, not just a WorkManager input counter. Periodic reconciliation cannot reset the budget and restart the same failing provider request forever.
+- After six safe failures, the parent task becomes BLOCKED with its error and checkpoint preserved. A completed-but-rejected output or an ambiguous/uninspectable RUNNING/INCOMPLETE request is blocked immediately rather than replayed.
+- A new explicit owner Builder kick may grant one fresh bounded budget to eligible blocked tasks. Parent decomposition resumes under a new journal generation ID; automatic cooldown retries keep the same generation and remain idempotent.
+- Existing OpenCode child-task budgets remain three failed remote runs, 40 status polls, and the existing 10/20-minute cooldowns. All automatic paths now terminate in BLOCKED rather than resetting themselves through periodic work.
+- Regression coverage was added for the persistent retry-budget policy and journal-generation identity. Source tests were updated but not executed. Build/lint and signed APK verification are still pending.
