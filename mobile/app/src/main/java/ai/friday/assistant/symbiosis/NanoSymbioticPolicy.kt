@@ -33,36 +33,34 @@ data class HostResourceState(
 )
 
 /**
- * Convert raw host RAM into the headroom available to model admission.
- *
- * The controller reports host-study and learned Liquid Symbiosis reserves
- * separately from Nano's own reserve. Subtract those learned reserves once
- * before calling NanoSymbioticPolicy; the policy then applies its own Android
- * safety floor (at least 512 MB) and adaptive reserve. Passing raw RAM while
- * only taking max(reserves) lets the native loader over-admit and fail at
- * allocation time.
+ * The model gate combines overlapping safety signals by taking their maximum,
+ * not their sum. Nano's adaptive reserve, host-study reserve, Liquid reserve,
+ * and the Android floor all protect the same free-memory pool; subtracting
+ * them additively double-counts that protection and can starve model loading.
  */
-internal fun hostAfterModelAdmissionReserves(
-    host: HostResourceState,
+internal fun effectiveModelAdmissionReserveMb(
+    adaptiveReserveMb: Long,
     hostStudyReserveMb: Long,
     learnedReasoningReserveMb: Long
-): HostResourceState {
-    val afterHostStudy = (
-        host.availableMemoryMb.coerceAtLeast(0L) -
-            hostStudyReserveMb.coerceAtLeast(0L)
-        ).coerceAtLeast(0L)
-    val afterLiquid = (
-        afterHostStudy - learnedReasoningReserveMb.coerceAtLeast(0L)
-        ).coerceAtLeast(0L)
-    return host.copy(availableMemoryMb = afterLiquid)
-}
+): Long = maxOf(
+    512L,
+    adaptiveReserveMb.coerceAtLeast(0L),
+    hostStudyReserveMb.coerceAtLeast(0L),
+    learnedReasoningReserveMb.coerceAtLeast(0L)
+)
 
 internal fun effectiveModelAdmissionHeadroomMb(
-    availableAfterLearnedReservesMb: Long,
-    adaptiveReserveMb: Long
+    rawAvailableMemoryMb: Long,
+    adaptiveReserveMb: Long,
+    hostStudyReserveMb: Long,
+    learnedReasoningReserveMb: Long
 ): Long = (
-    availableAfterLearnedReservesMb.coerceAtLeast(0L) -
-        maxOf(512L, adaptiveReserveMb.coerceAtLeast(0L))
+    rawAvailableMemoryMb.coerceAtLeast(0L) -
+        effectiveModelAdmissionReserveMb(
+            adaptiveReserveMb,
+            hostStudyReserveMb,
+            learnedReasoningReserveMb
+        )
     ).coerceAtLeast(0L)
 
 enum class SymbioticMode { CRITICAL, ECO, BALANCED, PERFORMANCE }
