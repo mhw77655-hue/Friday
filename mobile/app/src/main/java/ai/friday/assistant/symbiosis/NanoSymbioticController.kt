@@ -233,14 +233,21 @@ class NanoSymbioticController(
     }
 
 
+    /** Build one consistent headroom view for model loads and inference turns. */
+    private fun modelAdmissionHost(raw: HostResourceState = readHost()): HostResourceState =
+        hostAfterModelAdmissionReserves(
+            host = raw,
+            hostStudyReserveMb = hostStudy.snapshot().additionalMemoryReserveMb,
+            learnedReasoningReserveMb =
+                liquidSymbiosis.additionalAdmissionReserveMb(SymbioticOrgan.REASONING)
+        )
+
     /** Live admission gate for large model loads and subsequent inference turns. */
     fun admitModel(modelBytes: Long, requestedContextTokens: Int): ModelAdmission {
-        val host = readHost()
         val admission = policy.admitModel(
-            host = host,
+            host = modelAdmissionHost(),
             modelBytes = modelBytes,
-            requestedContextTokens = requestedContextTokens,
-            additionalReserveMb = hostStudy.snapshot().additionalMemoryReserveMb
+            requestedContextTokens = requestedContextTokens
         )
         mutablePlan.value = admission.plan
         return admission
@@ -251,12 +258,10 @@ class NanoSymbioticController(
         workingSet: ModelWorkingSetEstimate,
         requestedContextTokens: Int
     ): ModelAdmission {
-        val host = readHost()
         val admission = policy.admitModel(
-            host = host,
+            host = modelAdmissionHost(),
             workingSet = workingSet,
-            requestedContextTokens = requestedContextTokens,
-            additionalReserveMb = hostStudy.snapshot().additionalMemoryReserveMb
+            requestedContextTokens = requestedContextTokens
         )
         mutablePlan.value = admission.plan
         return admission
@@ -267,27 +272,26 @@ class NanoSymbioticController(
         workingSet: ModelWorkingSetEstimate,
         requestedContextTokens: Int
     ): ModelAdmission {
-        val host = readHost()
         val admission = policy.admitLoadedModelTurn(
-            host = host,
+            host = modelAdmissionHost(),
             workingSet = workingSet,
-            requestedContextTokens = requestedContextTokens,
-            additionalReserveMb = hostStudy.snapshot().additionalMemoryReserveMb
+            requestedContextTokens = requestedContextTokens
         )
         mutablePlan.value = admission.plan
         return admission
     }
 
-    /** Exposes both reserve-adjusted admission headroom and raw host RAM for pressure decisions. */
+    /** Exposes the same effective headroom used by model admission, plus raw host RAM. */
     fun resourceSnapshot(): ResourceSnapshot {
         val raw = readHost()
-        val currentPlan = policy.plan(applyLearnedHostReserve(raw))
+        val admissionHost = modelAdmissionHost(raw)
+        val currentPlan = policy.plan(admissionHost)
         mutablePlan.value = currentPlan
-        val learnedReasoningReserve = liquidSymbiosis.additionalAdmissionReserveMb(SymbioticOrgan.REASONING)
         return object : ResourceSnapshot {
-            override val availableMemoryMb: Long =
-                (raw.availableMemoryMb - currentPlan.memoryReserveMb -
-                    hostStudy.snapshot().additionalMemoryReserveMb - learnedReasoningReserve).coerceAtLeast(0L)
+            override val availableMemoryMb: Long = effectiveModelAdmissionHeadroomMb(
+                admissionHost.availableMemoryMb,
+                currentPlan.memoryReserveMb
+            )
             override val rawAvailableMemoryMb: Long = raw.availableMemoryMb
             override val cpuLoadPercent: Double = raw.cpuLoadPercent
             override val thermalLevel: Int = raw.thermalLevel
