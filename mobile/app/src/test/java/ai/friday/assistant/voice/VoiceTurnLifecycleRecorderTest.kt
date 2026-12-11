@@ -73,4 +73,49 @@ class VoiceTurnLifecycleRecorderTest {
             assertTrue(true)
         }
     }
+
+    @Test
+    fun `diagnostic snapshot exports bounded allowlisted metadata without speech content`() {
+        val recorder = VoiceTurnLifecycleRecorder(
+            capacity = 4,
+            nowMs = { 100L },
+            newId = { "opaque-turn-id" }
+        )
+        val turnId = recorder.newTurnId()
+        recorder.record(turnId, VoiceTurnStage.FINAL_TRANSCRIPT_RECEIVED, "stt", "ar-EG")
+        recorder.record(turnId, VoiceTurnStage.TURN_ACCEPTED, "turn-path", "ar-EG")
+        recorder.record(turnId, VoiceTurnStage.REPLY_DELIVERED, "turn-path", "ar-EG")
+
+        val snapshot = VoiceTurnLifecycleDiagnostics.snapshotJson(recorder, limit = 2)
+        val events = snapshot.getJSONArray("events")
+        assertEquals(2, events.length())
+        assertEquals(3, snapshot.getInt("retained_event_count"))
+        assertEquals(2, snapshot.getInt("returned_event_count"))
+        assertTrue(snapshot.getBoolean("truncated"))
+        val event = events.getJSONObject(0)
+        assertEquals("opaque-turn-id", event.getString("turn_id"))
+        assertEquals("TURN_ACCEPTED", event.getString("stage"))
+        assertEquals("turn-path", event.getString("component"))
+        assertEquals("ar-EG", event.getString("locale_tag"))
+        val keys = mutableSetOf<String>()
+        val iterator = event.keys()
+        while (iterator.hasNext()) keys += iterator.next()
+        assertEquals(
+            setOf("turn_id", "sequence", "stage", "locale_tag", "component", "timestamp_ms"),
+            keys
+        )
+        assertFalse(snapshot.toString().contains("transcript"))
+        assertFalse(snapshot.toString().contains("prompt"))
+        assertFalse(snapshot.toString().contains("response"))
+    }
+
+    @Test
+    fun `diagnostic snapshot redacts unrecognized component labels`() {
+        val recorder = VoiceTurnLifecycleRecorder(newId = { "opaque-turn-id" })
+        val turnId = recorder.newTurnId()
+        recorder.record(turnId, VoiceTurnStage.TURN_ACCEPTED, "user-provided-private-label")
+        val event = VoiceTurnLifecycleDiagnostics.snapshotJson(recorder).getJSONArray("events").getJSONObject(0)
+        assertEquals("other", event.getString("component"))
+    }
+
 }

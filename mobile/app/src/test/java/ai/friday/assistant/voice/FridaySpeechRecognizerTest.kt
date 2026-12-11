@@ -10,9 +10,14 @@ class FridaySpeechRecognizerTest {
 
     @Test
     fun `speech recognizer emits privacy safe lifecycle evidence for a completed turn`() {
-        val recorder = VoiceTurnLifecycleRecorder()
+        val recorder = VoiceTurnLifecycleRecorder(newId = { "turn-test-1" })
         val port = FakeRecognizerPort(transcript = "افتح الإعدادات")
-        val recognizer = FridaySpeechRecognizer(port, lifecycleRecorder = recorder)
+        val createdTurnIds = mutableListOf<String>()
+        val recognizer = FridaySpeechRecognizer(
+            port,
+            lifecycleRecorder = recorder,
+            onTurnIdCreated = createdTurnIds::add
+        )
 
         recognizer.recognize(Locale("ar", "EG")) { }
 
@@ -28,6 +33,7 @@ class FridaySpeechRecognizerTest {
         assertTrue(events.all { it.localeTag == "ar-EG" })
         assertTrue(events.all { it.component == "stt" })
         assertTrue(events.all { it.turnId.isNotBlank() })
+        assertEquals(listOf(events.first().turnId), createdTurnIds)
     }
 
     @Test
