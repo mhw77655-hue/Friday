@@ -98,8 +98,12 @@ class ObjectivePlanSyncWorker(
             response.use { http ->
                 if (!http.isSuccessful) {
                     if (planChanged) scheduleExecutionReconciliation()
-                    if (http.code >= 500 || http.code == 429) Result.retry()
-                    else Result.success() // Keep the verified bundled/local snapshot.
+                    if (ObjectivePlanSyncPolicy.shouldRetryRemoteRefresh(
+                            httpStatusCode = http.code,
+                            localPlanVerified = hasVerifiedLocalPlan(planFile, ledgerFile)
+                        )
+                    ) Result.retry()
+                    else Result.success() // A verified bundled/local plan is sufficient for execution.
                 } else {
                     val markdown = http.body?.string().orEmpty()
                     validatePlan(markdown)
@@ -120,11 +124,10 @@ class ObjectivePlanSyncWorker(
         } catch (_: java.io.IOException) {
             if (planChanged) scheduleExecutionReconciliation()
             // If the bundled/local snapshot exists, offline operation remains valid.
-            val localPlan = File(
-                File(applicationContext.filesDir, "friday-development/plan"),
-                "canonical-delivery-plan.md"
-            )
-            if (localPlan.isFile) Result.success() else Result.retry()
+            val planDir = File(applicationContext.filesDir, "friday-development/plan")
+            val localPlan = File(planDir, "canonical-delivery-plan.md")
+            val localLedger = File(planDir, "objective-ledger.json")
+            if (hasVerifiedLocalPlan(localPlan, localLedger)) Result.success() else Result.retry()
         } catch (_: Exception) {
             if (planChanged) scheduleExecutionReconciliation()
             Result.failure()
@@ -180,6 +183,16 @@ class ObjectivePlanSyncWorker(
         val network = manager.activeNetwork
         network != null && manager.getNetworkCapabilities(network)
             ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+    }.getOrDefault(false)
+
+    private fun hasVerifiedLocalPlan(planFile: File, ledgerFile: File): Boolean = runCatching {
+        if (!planFile.isFile || !ledgerFile.isFile) return@runCatching false
+        val markdown = planFile.readText(Charsets.UTF_8)
+        validatePlan(markdown)
+        val metadata = JSONObject(ledgerFile.readText(Charsets.UTF_8))
+        metadata.optInt("schema_version") == 1 &&
+            metadata.optString("content_sha256") == sha256(markdown) &&
+            metadata.optString("source_revision_at_install") == ai.friday.assistant.BuildConfig.SOURCE_REVISION
     }.getOrDefault(false)
 
     private fun sha256(value: String): String = MessageDigest.getInstance("SHA-256")
