@@ -639,6 +639,15 @@ class GitHubDevelopmentRepositoryClient(
         ) { "Only the public Neomas HTTPS origin is currently enabled for this workflow." }
     }
 
+    data class OpenCodeBuilderRun(
+        val id: Long,
+        val title: String,
+        val status: String,
+        val conclusion: String?,
+        val url: String,
+        val headSha: String
+    )
+
     data class CandidateSandboxRun(
         val id: Long,
         val title: String,
@@ -647,6 +656,48 @@ class GitHubDevelopmentRepositoryClient(
         val url: String,
         val headSha: String
     )
+
+    /**
+     * Dispatch the isolated OpenCode coding worker for one already-authorized
+     * public, low-risk Builder task. The agent job receives no repository write
+     * credential; publication is performed by a separate workflow job.
+     */
+    fun dispatchOpenCodeBuilder(
+        taskId: String,
+        goal: String,
+        instructions: String,
+        acceptanceCriteria: String
+    ): Long? {
+        require(taskId.matches(Regex("[A-Za-z0-9._-]{3,80}"))) { "OpenCode task id is malformed." }
+        require(goal.isNotBlank() && goal.length <= 1_000) { "OpenCode task goal is invalid." }
+        require(instructions.isNotBlank() && instructions.length <= 4_000) { "OpenCode task instructions are invalid." }
+        require(acceptanceCriteria.isNotBlank() && acceptanceCriteria.length <= 6_000) {
+            "OpenCode acceptance criteria are empty or too large."
+        }
+        require(!SECRET_PATTERN.containsMatchIn(goal + "\n" + instructions + "\n" + acceptanceCriteria)) {
+            "OpenCode task envelope resembles a credential; no remote worker was dispatched."
+        }
+        findOpenCodeBuilderRun(taskId)?.let { return it.id }
+
+        val baseSha = validSha(getRef("main"), "mainline")
+        val payload = JSONObject()
+            .put("ref", "main")
+            .put("inputs", JSONObject()
+                .put("task_id", taskId)
+                .put("base_sha", baseSha)
+                .put("goal", goal)
+                .put("instructions", instructions)
+                .put("acceptance_criteria", acceptanceCriteria))
+        val response = request(
+            apiRoot + "/actions/workflows/opencode-builder.yml/dispatches",
+            "POST",
+            payload.toString()
+        )
+        response.use {
+            if (it.code == 204) return findOpenCodeBuilderRun(taskId)?.id
+            throw IOException(apiError(it.code, "dispatch the isolated OpenCode Builder worker"))
+        }
+    }
 
     /** Dispatch only Friday's fixed, secret-free Android candidate sandbox. */
     fun dispatchCandidateSandbox(
@@ -692,6 +743,35 @@ class GitHubDevelopmentRepositoryClient(
     @Suppress("UNUSED_PARAMETER")
     fun selectCandidateSandboxProfile(checkDetails: List<String>): String = "android-debug"
 
+    /** Find the durable workflow run for a stable Friday OpenCode task ID. */
+    fun findOpenCodeBuilderRun(taskId: String): OpenCodeBuilderRun? {
+        require(taskId.matches(Regex("[A-Za-z0-9._-]{3,80}"))) { "OpenCode task id is malformed." }
+        val json = getJson(
+            apiRoot + "/actions/workflows/opencode-builder.yml/runs?branch=main&event=workflow_dispatch&per_page=50"
+        )
+        val runs = json.optJSONArray("workflow_runs") ?: JSONArray()
+        val expectedTitle = "Friday OpenCode task " + taskId
+        for (index in 0 until runs.length()) {
+            val run = runs.optJSONObject(index) ?: continue
+            val title = run.optString("display_title").ifBlank { run.optString("name") }
+            if (title != expectedTitle) continue
+            val id = run.optLong("id", -1L)
+            val url = run.optString("html_url")
+            if (id <= 0L || !url.startsWith("https://github.com/")) continue
+            return OpenCodeBuilderRun(
+                id = id,
+                title = title,
+                status = run.optString("status", "unknown"),
+                conclusion = run.optString("conclusion").takeIf { value ->
+                    value.isNotBlank() && value != "null"
+                },
+                url = url,
+                headSha = run.optString("head_sha")
+            )
+        }
+        return null
+    }
+
     /** Match only the run-name generated from Friday's task identifier. */
     fun findCandidateSandboxRun(taskId: String): CandidateSandboxRun? {
         require(taskId.matches(Regex("[A-Za-z0-9._-]{3,80}"))) { "Sandbox task id is malformed." }
@@ -717,6 +797,77 @@ class GitHubDevelopmentRepositoryClient(
             )
         }
         return null
+    }
+
+    /** Retrieve the machine-readable PR receipt from the exact OpenCode workflow run. */
+    fun downloadOpenCodeBuilderSummary(runId: Long, taskId: String): String {
+        require(runId > 0L) { "OpenCode workflow run id is invalid." }
+        require(taskId.matches(Regex("[A-Za-z0-9._-]{3,80}"))) { "OpenCode task id is malformed." }
+        val json = getJson(apiRoot + "/actions/runs/" + runId + "/artifacts?per_page=100")
+        val artifacts = json.optJSONArray("artifacts") ?: JSONArray()
+        val expectedName = "friday-opencode-builder-" + runId
+        var artifactId = -1L
+        for (index in 0 until artifacts.length()) {
+            val artifact = artifacts.optJSONObject(index) ?: continue
+            if (artifact.optString("name") == expectedName && !artifact.optBoolean("expired", true)) {
+                artifactId = artifact.optLong("id", -1L)
+                break
+            }
+        }
+        require(artifactId > 0L) { "Completed OpenCode run has no available candidate receipt." }
+        val response = request(apiRoot + "/actions/artifacts/" + artifactId + "/zip", "GET", null)
+        val archive = response.use {
+            if (!it.isSuccessful) throw IOException(apiError(it.code, "download OpenCode candidate receipt"))
+            val body = it.body ?: throw IOException("GitHub returned an empty OpenCode candidate receipt.")
+            val contentLength = body.contentLength()
+            require(contentLength < 0L || contentLength <= 2L * 1024L * 1024L) {
+                "OpenCode candidate receipt archive exceeds the download limit."
+            }
+            body.byteStream().use { input ->
+                val output = ByteArrayOutputStream()
+                val buffer = ByteArray(4_096)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    require(total <= 2 * 1024 * 1024) { "OpenCode candidate receipt archive exceeds the download limit." }
+                    output.write(buffer, 0, count)
+                }
+                output.toByteArray()
+            }
+        }
+        ZipInputStream(ByteArrayInputStream(archive)).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                if (!entry.isDirectory && entry.name == "summary.json") {
+                    val output = ByteArrayOutputStream()
+                    val buffer = ByteArray(2_048)
+                    var total = 0
+                    while (true) {
+                        val count = zip.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        require(total <= 64 * 1024) { "OpenCode candidate receipt exceeds the size limit." }
+                        output.write(buffer, 0, count)
+                    }
+                    val summary = output.toString(StandardCharsets.UTF_8.name())
+                    val parsed = runCatching { JSONObject(summary) }
+                        .getOrElse { throw IOException("OpenCode candidate receipt is not valid JSON.") }
+                    require(parsed.optInt("schema_version", -1) == 1 &&
+                        parsed.optString("task_id") == taskId &&
+                        parsed.optInt("pr_number") > 0 &&
+                        parsed.optString("url").startsWith("https://github.com/") &&
+                        parsed.optString("branch").startsWith("friday/opencode/") &&
+                        parsed.optString("commit_sha").matches(Regex("[0-9a-f]{40}")) &&
+                        parsed.optInt("files") in 1..12
+                    ) { "OpenCode candidate receipt failed its task, PR, branch or revision checks." }
+                    return summary
+                }
+                zip.closeEntry()
+            }
+        }
+        throw IOException("OpenCode candidate artifact did not contain the exact root summary.json entry.")
     }
 
     /** Retrieve the exact root summary JSON from the sandbox run's bounded evidence artifact. */
