@@ -28,7 +28,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: friday-opencode-builder-${{ inputs.task_id }}
+  group: friday-opencode-builder-global
   cancel-in-progress: false
 
 jobs:
@@ -122,9 +122,26 @@ jobs:
           npm install --global @opencode/cli@2.5.1
           opencode --version
 
+      - name: Test and start serialized OVH free-model proxy
+        env:
+          FRIDAY_OPENCODE_UPSTREAM_BASE_URL: ${{ vars.FRIDAY_OPENCODE_BASE_URL || 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1' }}
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tools/friday-builder -p 'test_ovh_paced_proxy.py' -v
+          nohup python3 tools/friday-builder/ovh_paced_proxy.py --upstream-base-url "$FRIDAY_OPENCODE_UPSTREAM_BASE_URL" --host 127.0.0.1 --port 8765 > "$RUNNER_TEMP/friday-ovh-proxy.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/friday-ovh-proxy.pid"
+          python3 - <<'PY'
+          import time, urllib.request
+          for _ in range(40):
+              try:
+                  with urllib.request.urlopen('http://127.0.0.1:8765/healthz', timeout=1) as r:
+                      if r.status == 200: break
+              except Exception: time.sleep(0.25)
+          else: raise SystemExit('Serialized free-model proxy did not become healthy.')
+          PY
+
       - name: Configure bounded OpenAI-compatible Friday model endpoint
         env:
-          FRIDAY_OPENCODE_BASE_URL: ${{ vars.FRIDAY_OPENCODE_BASE_URL || 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1' }}
           FRIDAY_OPENCODE_MODEL_ID: ${{ vars.FRIDAY_OPENCODE_MODEL_ID || 'Olala-v1.0-mini-7A1B' }}
           FRIDAY_OPENCODE_MODEL_NAME: ${{ vars.FRIDAY_OPENCODE_MODEL_NAME || 'Olala-v1.0-mini-7A1B' }}
         run: |
@@ -133,11 +150,11 @@ jobs:
           mkdir -p "$CONFIG_DIR"
           python3 - <<'PY'
           import json, os, sys
-          base_url = os.environ["FRIDAY_OPENCODE_BASE_URL"].strip()
+          base_url = "http://127.0.0.1:8765/v1"
           model_id = os.environ["FRIDAY_OPENCODE_MODEL_ID"].strip()
           model_name = os.environ["FRIDAY_OPENCODE_MODEL_NAME"].strip()
-          if not base_url.startswith("https://") or len(base_url) > 512:
-              sys.exit("Friday OpenCode endpoint must be a bounded HTTPS URL.")
+          if base_url != "http://127.0.0.1:8765/v1":
+              sys.exit("OpenCode must use the local serialized inference proxy.")
           if not model_id or len(model_id) > 160 or any(ch.isspace() for ch in model_id):
               sys.exit("Friday OpenCode model ID is invalid.")
           if not model_name or len(model_name) > 160:

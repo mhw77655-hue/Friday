@@ -1,0 +1,191 @@
+#!/usr/bin/env python3
+"""Serialized loopback proxy for Friday's anonymous OVH Builder endpoint.
+
+Explicit HTTP 429 responses are safe quota rejections and receive bounded
+cooldown/retry. Ambiguous transport failures are never replayed.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+DEFAULT_UPSTREAM = "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1"
+MIN_SPACING_SECONDS = 35.0
+DEFAULT_COOLDOWN_SECONDS = 60.0
+MAX_QUOTA_RETRIES = 2
+MAX_REQUEST_BYTES = 2 * 1024 * 1024
+MAX_RESPONSE_BYTES = 8 * 1024 * 1024
+UPSTREAM_TIMEOUT_SECONDS = 180
+
+
+class RequestPacer:
+    def __init__(self, spacing=MIN_SPACING_SECONDS, clock=time.monotonic, sleeper=time.sleep):
+        if spacing < 1.0 or spacing > 120.0:
+            raise ValueError("spacing must be between 1 and 120 seconds")
+        self.spacing = spacing
+        self.clock = clock
+        self.sleeper = sleeper
+        self.lock = threading.Lock()
+        self.next_slot = 0.0
+
+    def wait_for_slot(self):
+        with self.lock:
+            now = self.clock()
+            delay = max(0.0, self.next_slot - now)
+            if delay:
+                self.sleeper(delay)
+                now = self.clock()
+            self.next_slot = now + self.spacing
+
+    def cooldown(self, seconds):
+        bounded = min(max(float(seconds), 1.0), 180.0)
+        with self.lock:
+            self.next_slot = max(self.next_slot, self.clock()) + bounded
+
+
+def retry_after_seconds(value, default=DEFAULT_COOLDOWN_SECONDS):
+    if not value:
+        return default
+    try:
+        return min(max(float(value.strip()), 1.0), 180.0)
+    except (TypeError, ValueError):
+        return default
+
+
+def validate_upstream_base_url(value):
+    parsed = urllib.parse.urlparse(value)
+    if (parsed.scheme != "https"
+            or parsed.hostname != "oai.endpoints.kepler.ai.cloud.ovh.net"
+            or parsed.path.rstrip("/") != "/v1"
+            or parsed.username or parsed.password
+            or parsed.query or parsed.fragment):
+        raise ValueError("Only the verified OVHcloud /v1 HTTPS endpoint is allowed.")
+    return value.rstrip("/")
+
+
+class ProxyServer(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+    def __init__(self, address, handler, upstream_base_url):
+        super().__init__(address, handler)
+        self.upstream_base_url = validate_upstream_base_url(upstream_base_url)
+        self.pacer = RequestPacer()
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    server: ProxyServer
+
+    def log_message(self, fmt, *args):
+        # Never log prompts, model output, request bodies or credentials.
+        print("ovh-proxy: " + (fmt % args), flush=True)
+
+    def do_GET(self):
+        if self.path != "/healthz":
+            self.send_json(404, {"error": "not_found"})
+            return
+        self.send_json(200, {"status": "ok", "queue": "serialized"})
+
+    def do_POST(self):
+        parsed = urllib.parse.urlparse(self.path)
+        if not parsed.path.startswith("/v1/") or parsed.query or parsed.fragment:
+            self.send_json(404, {"error": "unsupported_path"})
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            self.send_json(400, {"error": "invalid_content_length"})
+            return
+        if length <= 0 or length > MAX_REQUEST_BYTES:
+            self.send_json(413, {"error": "request_size_rejected"})
+            return
+        body = self.rfile.read(length)
+        if len(body) != length:
+            self.send_json(400, {"error": "incomplete_request"})
+            return
+
+        upstream_url = self.server.upstream_base_url + parsed.path[len("/v1"):]
+        headers = {
+            "Content-Type": self.headers.get("Content-Type", "application/json"),
+            "Accept": self.headers.get("Accept", "application/json"),
+            "User-Agent": "Friday-OpenCode-Paced-Proxy/1.0",
+        }
+        # Serialize the full upstream request so concurrent agent calls share one quota.
+        with self.server.pacer.lock:
+            for attempt in range(MAX_QUOTA_RETRIES + 1):
+                delay = max(0.0, self.server.pacer.next_slot - time.monotonic())
+                if delay:
+                    time.sleep(delay)
+                self.server.pacer.next_slot = time.monotonic() + self.server.pacer.spacing
+                request = urllib.request.Request(upstream_url, data=body, headers=headers, method="POST")
+                try:
+                    with urllib.request.urlopen(request, timeout=UPSTREAM_TIMEOUT_SECONDS) as response:
+                        response_body = response.read(MAX_RESPONSE_BYTES + 1)
+                        if len(response_body) > MAX_RESPONSE_BYTES:
+                            self.send_json(502, {"error": "upstream_response_too_large"})
+                            return
+                        self.send_upstream(response.status, response.headers, response_body)
+                        return
+                except urllib.error.HTTPError as error:
+                    response_body = error.read(MAX_RESPONSE_BYTES + 1)
+                    if error.code == 429 and attempt < MAX_QUOTA_RETRIES:
+                        cooldown = retry_after_seconds(error.headers.get("Retry-After"))
+                        self.server.pacer.next_slot = max(
+                            self.server.pacer.next_slot, time.monotonic() + cooldown
+                        )
+                        continue
+                    if len(response_body) > MAX_RESPONSE_BYTES:
+                        self.send_json(502, {"error": "upstream_error_response_too_large"})
+                    else:
+                        self.send_upstream(error.code, error.headers, response_body)
+                    return
+                except (urllib.error.URLError, TimeoutError, OSError):
+                    # The endpoint may have accepted the request. Never replay ambiguity.
+                    self.send_json(502, {"error": "upstream_outcome_unknown"})
+                    return
+
+    def send_upstream(self, status, headers, body):
+        self.send_response(status)
+        content_type = headers.get("Content-Type")
+        if content_type:
+            self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def send_json(self, status, payload):
+        body = json.dumps(payload, separators=(",", ":")).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--upstream-base-url", default=DEFAULT_UPSTREAM)
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8765)
+    args = parser.parse_args()
+    if args.host != "127.0.0.1" or not 1024 <= args.port <= 65535:
+        parser.error("Proxy must bind loopback on an unprivileged port.")
+    server = ProxyServer((args.host, args.port), Handler, args.upstream_base_url)
+    print("Serialized OVH model proxy listening on loopback.", flush=True)
+    try:
+        server.serve_forever(poll_interval=0.5)
+    finally:
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()
