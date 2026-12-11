@@ -346,7 +346,14 @@ class ObjectiveExecutionWorker(
                 )
                 if (shouldPollAgain) {
                     android.util.Log.i(TAG, "OpenCode task remains active remotely; checkpointed without consuming a failure attempt.")
-                    enqueueFollowUp(applicationContext, taskId, initialDelaySeconds = 90)
+                    // Remote runs can take many minutes. Back off phone-side status
+                    // checks instead of waking WorkManager every 90 seconds for a
+                    // long-running cloud agent. The ledger's durable poll budget
+                    // still bounds the total number of checks across restarts.
+                    val pollAttempt = child.optInt("remote_agent_poll_attempts", 0).coerceAtLeast(0) + 1
+                    val pollDelaySeconds = (90L * (1L shl (pollAttempt - 1).coerceIn(0, 5)))
+                        .coerceAtMost(1_800L)
+                    enqueueFollowUp(applicationContext, taskId, initialDelaySeconds = pollDelaySeconds)
                 } else {
                     android.util.Log.w(TAG, "OpenCode task status polling reached its hard limit; task is BLOCKED with the remote checkpoint preserved.")
                 }
