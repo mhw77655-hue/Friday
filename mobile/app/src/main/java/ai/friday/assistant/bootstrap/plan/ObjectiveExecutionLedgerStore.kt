@@ -221,6 +221,10 @@ class ObjectiveExecutionLedgerStore(context: Context) {
                 .put("checkpoint", JSONObject().put("stage", "NOT_STARTED"))
                 .put("created_at_epoch_ms", System.currentTimeMillis())
                 .put("updated_at_epoch_ms", System.currentTimeMillis()))
+            // Register the scope immediately. Without this, the next Builder
+            // pass sees no active hash and appends another identical parent
+            // assessment forever, starving child execution and burning quota.
+            activeObjectiveHashes += "$objectiveId:$hash"
         }
         ledger.put("tasks", tasks)
             .put("updated_at_epoch_ms", System.currentTimeMillis())
