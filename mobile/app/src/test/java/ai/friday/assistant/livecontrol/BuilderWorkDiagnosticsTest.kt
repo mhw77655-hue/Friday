@@ -50,6 +50,23 @@ class BuilderWorkDiagnosticsTest {
     }
 
     @Test
+    fun `unknown status and freeform reason are redacted`() {
+        val summary = BuilderWorkDiagnostics.summarize(
+            state = "SUCCEEDED",
+            taskId = "objective-D-assess-12345678",
+            output = Data.Builder()
+                .putString("status", "provider returned private text")
+                .putString("reason", "Bearer abcdefghijklmnopqrstuvwxyz123456")
+                .build()
+        )
+
+        assertEquals("unknown", summary.getString("status"))
+        assertEquals("unknown", summary.getString("reason"))
+        assertFalse(summary.toString().contains("private text"))
+        assertFalse(summary.toString().contains("abcdefghijklmnopqrstuvwxyz"))
+    }
+
+    @Test
     fun `summary bounds all externally supplied labels`() {
         val summary = BuilderWorkDiagnostics.summarize(
             state = "S".repeat(100),
