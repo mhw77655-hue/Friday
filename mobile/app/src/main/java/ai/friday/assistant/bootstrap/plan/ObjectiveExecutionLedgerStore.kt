@@ -700,20 +700,89 @@ class ObjectiveExecutionLedgerStore(context: Context) {
     }
 
     @Synchronized
-    fun recordDecompositionFailure(parentTaskId: String, reason: String) {
-        val ledger = snapshot() ?: return
-        val tasks = ledger.optJSONArray("tasks") ?: return
+    fun recordDecompositionFailure(parentTaskId: String, reason: String): Int {
+        val ledger = snapshot() ?: return 0
+        val tasks = ledger.optJSONArray("tasks") ?: return 0
+        var attempts = 0
         for (index in 0 until tasks.length()) {
             val task = tasks.optJSONObject(index) ?: continue
-            if (task.optString("task_id") == parentTaskId && task.optString("status") == "QUEUED") {
-                task.put("decomposition_attempts", task.optInt("decomposition_attempts", 0) + 1)
-                    .put("last_decomposition_error", reason.take(400))
-                    .put("updated_at_epoch_ms", System.currentTimeMillis())
-                break
-            }
+            if (task.optString("task_id") != parentTaskId || task.optString("status") != "QUEUED") continue
+            attempts = task.optInt("decomposition_attempts", 0).coerceAtLeast(0) + 1
+            val exhausted = attempts >= MAX_AUTOMATIC_DECOMPOSITION_ATTEMPTS
+            task.put("status", if (exhausted) "BLOCKED" else "QUEUED")
+                .put("decomposition_attempts", attempts)
+                .put("last_decomposition_error", reason.take(400))
+                .put("automatic_retry_exhausted", exhausted)
+                .put("resume_requires_owner_action", exhausted)
+                .put("checkpoint", JSONObject()
+                    .put("stage", if (exhausted) "DECOMPOSITION_RETRY_BUDGET_EXHAUSTED" else "DECOMPOSITION_RETRYABLE_FAILURE")
+                    .put("attempt", attempts)
+                    .put("maximum_automatic_attempts", MAX_AUTOMATIC_DECOMPOSITION_ATTEMPTS)
+                    .put("updated_at_epoch_ms", System.currentTimeMillis()))
+                .put("updated_at_epoch_ms", System.currentTimeMillis())
+            break
         }
         ledger.put("updated_at_epoch_ms", System.currentTimeMillis())
         writeAtomically(ledgerFile, ledger.toString(2))
+        return attempts
+    }
+
+    @Synchronized
+    fun recordDecompositionBlocked(parentTaskId: String, reason: String, stage: String): Boolean {
+        val ledger = snapshot() ?: return false
+        val tasks = ledger.optJSONArray("tasks") ?: return false
+        val task = (0 until tasks.length()).map { tasks.getJSONObject(it) }
+            .firstOrNull { it.optString("task_id") == parentTaskId } ?: return false
+        if (task.optString("status") != "QUEUED") return false
+        task.put("status", "BLOCKED")
+            .put("last_decomposition_error", reason.take(400))
+            .put("automatic_retry_exhausted", true)
+            .put("resume_requires_owner_action", true)
+            .put("checkpoint", JSONObject()
+                .put("stage", stage.take(80))
+                .put("updated_at_epoch_ms", System.currentTimeMillis()))
+            .put("updated_at_epoch_ms", System.currentTimeMillis())
+        ledger.put("updated_at_epoch_ms", System.currentTimeMillis())
+        writeAtomically(ledgerFile, ledger.toString(2))
+        return true
+    }
+
+    /** A new owner-issued Builder kick grants one fresh bounded retry budget. */
+    @Synchronized
+    fun resumeBlockedTasksForOwnerKick(): Int {
+        val ledger = snapshot() ?: return 0
+        val tasks = ledger.optJSONArray("tasks") ?: return 0
+        var resumed = 0
+        for (index in 0 until tasks.length()) {
+            val task = tasks.optJSONObject(index) ?: continue
+            if (task.optString("status") != "BLOCKED" ||
+                !task.optBoolean("resume_requires_owner_action", false)
+            ) continue
+            if (task.optString("task_type") == "BOUNDED_DEVELOPMENT_STEP" &&
+                (!task.optBoolean("reversible", false) ||
+                    task.optString("risk") != "LOW" ||
+                    task.optBoolean("requires_owner_approval", true))
+            ) continue
+            task.put("status", "QUEUED")
+                .put("decomposition_attempts", 0)
+                .put("builder_attempts", 0)
+                .put("remote_agent_attempts", 0)
+                .put("remote_agent_poll_attempts", 0)
+                .put("automatic_retry_exhausted", false)
+                .put("resume_requires_owner_action", false)
+                .put("last_owner_resume_at_epoch_ms", System.currentTimeMillis())
+                .put("checkpoint", JSONObject()
+                    .put("stage", "OWNER_KICK_GRANTED_FRESH_RETRY_BUDGET")
+                    .put("updated_at_epoch_ms", System.currentTimeMillis()))
+                .put("updated_at_epoch_ms", System.currentTimeMillis())
+            resumed++
+        }
+        if (resumed > 0) {
+            ledger.put("updated_at_epoch_ms", System.currentTimeMillis())
+                .put("execution_state", "OWNER_KICK_RESUMED_BLOCKED_TASKS")
+            writeAtomically(ledgerFile, ledger.toString(2))
+        }
+        return resumed
     }
 
     @Synchronized
@@ -739,6 +808,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         private val TERMINAL_TASK_STATES = setOf("ACCEPTED", "REJECTED", "CANCELLED", "STALE_PLAN_CHANGED", "DECOMPOSED")
         private val PARENT_TASK_TYPES = setOf("PHASE_EVIDENCE_ASSESSMENT", "OBJECTIVE_SCOPE_ASSESSMENT")
         internal const val MAX_AUTOMATIC_BUILDER_ATTEMPTS = 3
+        internal const val MAX_AUTOMATIC_DECOMPOSITION_ATTEMPTS = 6
         internal const val MAX_REMOTE_AGENT_POLL_ATTEMPTS = 40
         private const val EXECUTION_LEASE_STALE_MS = 6 * 60 * 60 * 1000L
     }
