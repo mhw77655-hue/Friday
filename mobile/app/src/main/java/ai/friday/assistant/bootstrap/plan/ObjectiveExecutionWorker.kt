@@ -522,6 +522,20 @@ class ObjectiveExecutionWorker(
         }
 
         /**
+         * Explicit Builder kick: replace only a pending/blocked initial chain.
+         * The command bridge refuses to call this while any Builder worker is
+         * RUNNING, so a durable cloud request or candidate verification is not
+         * interrupted. REPLACE clears stale WorkManager prerequisites/backoff
+         * that KEEP would preserve forever.
+         */
+        fun kick(context: Context) {
+            // Plan synchronization must finish before the objective executor
+            // validates the installed plan revision. A unique chain also
+            // replaces stale ENQUEUED/BLOCKED work left by earlier app builds.
+            ObjectivePlanSyncWorker.enqueueThenBuilderExecution(context)
+        }
+
+        /**
          * A resource/authorization change is an event, not a periodic poll.
          * Append a fresh run behind any in-flight initial run so a credential
          * saved just after a worker checked its old state cannot be lost.

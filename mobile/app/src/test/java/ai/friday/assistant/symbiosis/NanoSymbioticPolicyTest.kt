@@ -9,6 +9,55 @@ class NanoSymbioticPolicyTest {
     private val policy = NanoSymbioticPolicy()
 
     @Test
+    fun `model admission combines overlapping reserves without double counting`() {
+        val raw = HostResourceState(
+            availableMemoryMb = 1900,
+            cpuLoadPercent = 20.0,
+            thermalLevel = 0,
+            batteryPercent = 80,
+            isCharging = false,
+            availableStorageMb = 4096
+        )
+        val workingSet = ModelWorkingSetEstimate(
+            modelFileBytes = 700L * 1024L * 1024L,
+            directWeightBytes = 700L * 1024L * 1024L,
+            convertedWeightBytes = 0L,
+            auxiliaryBytes = 0L,
+            complete = true
+        )
+        val reserve = effectiveModelAdmissionReserveMb(
+            adaptiveReserveMb = 192,
+            hostStudyReserveMb = 300,
+            learnedReasoningReserveMb = 200
+        )
+        assertEquals(512L, reserve)
+
+        val headroom = effectiveModelAdmissionHeadroomMb(
+            rawAvailableMemoryMb = raw.availableMemoryMb,
+            adaptiveReserveMb = 192,
+            hostStudyReserveMb = 300,
+            learnedReasoningReserveMb = 200
+        )
+        assertEquals(1388L, headroom)
+
+        val admission = policy.admitModel(
+            host = raw,
+            workingSet = workingSet,
+            requestedContextTokens = 2048,
+            additionalReserveMb = maxOf(300L, 200L)
+        )
+        assertTrue(admission.allowed)
+        assertTrue(headroom >= admission.requiredMemoryMb - reserve)
+    }
+
+    @Test
+    fun `effective headroom uses the largest reserve and never goes negative`() {
+        assertEquals(888L, effectiveModelAdmissionHeadroomMb(1400L, 512L, 300L, 200L))
+        assertEquals(632L, effectiveModelAdmissionHeadroomMb(1400L, 768L, 512L, 400L))
+        assertEquals(0L, effectiveModelAdmissionHeadroomMb(400L, 192L, 0L, 0L))
+    }
+
+    @Test
     fun `nano admission adjustment preserves measured CPU and thermal provenance`() {
         val measured = ai.friday.assistant.model.FakeResourceSnapshot(
             availableMemoryMb = 2_000,

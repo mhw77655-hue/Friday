@@ -26,6 +26,10 @@ internal object ObjectivePlanSyncPolicy {
         currentSourceRevision = currentSourceRevision
     )
 
+    /** Remote refresh is optional when this APK already has a verified local plan. */
+    fun shouldRetryRemoteRefresh(httpStatusCode: Int, localPlanVerified: Boolean): Boolean =
+        (httpStatusCode >= 500 || httpStatusCode == 429) && !localPlanVerified
+
     fun oneTimeWorkName(baseName: String, sourceRevision: String): String {
         require(baseName.isNotBlank()) { "Plan sync work name must not be blank." }
         val revision = sourceRevision.filter { it.isLetterOrDigit() }

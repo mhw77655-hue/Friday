@@ -76,6 +76,15 @@ class ObjectivePlanSyncPolicyTest {
     }
 
     @Test
+    fun remoteRefreshFailureDoesNotBlockAVerifiedBundledPlan() {
+        assertFalse(ObjectivePlanSyncPolicy.shouldRetryRemoteRefresh(503, true))
+        assertFalse(ObjectivePlanSyncPolicy.shouldRetryRemoteRefresh(429, true))
+        assertTrue(ObjectivePlanSyncPolicy.shouldRetryRemoteRefresh(503, false))
+        assertTrue(ObjectivePlanSyncPolicy.shouldRetryRemoteRefresh(429, false))
+        assertFalse(ObjectivePlanSyncPolicy.shouldRetryRemoteRefresh(404, false))
+    }
+
+    @Test
     fun oneTimeWorkIdentityChangesWithAppSourceRevisionButIsStableWithinRevision() {
         val oldName = ObjectivePlanSyncPolicy.oneTimeWorkName(
             "friday-canonical-objectives-plan-sync",

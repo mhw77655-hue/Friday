@@ -526,11 +526,33 @@ internal object FridayEngineeringCommandBridge {
                 .put("kick_requested", false)
                 .put("kick_blocked", "no_local_or_no_additional_payment_planning_resource")
         }
-        ObjectiveExecutionWorker.enqueue(context)
+        if (!shouldKickBuilder(
+                workStatusAvailable = before.optBoolean("work_status_available"),
+                workerActive = before.optBoolean("worker_active")
+            )
+        ) {
+            return before
+                .put("kick_requested", false)
+                .put(
+                    "kick_blocked",
+                    if (!before.optBoolean("work_status_available")) {
+                        "builder_work_status_unavailable"
+                    } else {
+                        "builder_worker_already_running"
+                    }
+                )
+        }
+        // Replace the stale pending chain with an ordered plan-sync → execute
+        // chain. The sync step has no network constraint and can seed from APK.
+        ObjectiveExecutionWorker.kick(context)
         return builderStatus(context, JSONObject())
             .put("kick_requested", true)
             .put("kick_mode", if (before.optBoolean("execution_ready")) "FULL_EXECUTION" else "LOCAL_PLAN_ONLY")
+            .put("kick_replaced_pending_chain", true)
     }
+
+    internal fun shouldKickBuilder(workStatusAvailable: Boolean, workerActive: Boolean): Boolean =
+        workStatusAvailable && !workerActive
 
     internal fun summarizeBuilderReadiness(
         chatGptConsentEnabled: Boolean,

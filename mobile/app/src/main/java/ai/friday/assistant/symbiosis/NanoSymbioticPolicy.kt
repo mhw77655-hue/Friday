@@ -32,6 +32,37 @@ data class HostResourceState(
     val memoryReadingStatus: String = "android_activity_manager"
 )
 
+/**
+ * The model gate combines overlapping safety signals by taking their maximum,
+ * not their sum. Nano's adaptive reserve, host-study reserve, Liquid reserve,
+ * and the Android floor all protect the same free-memory pool; subtracting
+ * them additively double-counts that protection and can starve model loading.
+ */
+internal fun effectiveModelAdmissionReserveMb(
+    adaptiveReserveMb: Long,
+    hostStudyReserveMb: Long,
+    learnedReasoningReserveMb: Long
+): Long = maxOf(
+    512L,
+    adaptiveReserveMb.coerceAtLeast(0L),
+    hostStudyReserveMb.coerceAtLeast(0L),
+    learnedReasoningReserveMb.coerceAtLeast(0L)
+)
+
+internal fun effectiveModelAdmissionHeadroomMb(
+    rawAvailableMemoryMb: Long,
+    adaptiveReserveMb: Long,
+    hostStudyReserveMb: Long,
+    learnedReasoningReserveMb: Long
+): Long = (
+    rawAvailableMemoryMb.coerceAtLeast(0L) -
+        effectiveModelAdmissionReserveMb(
+            adaptiveReserveMb,
+            hostStudyReserveMb,
+            learnedReasoningReserveMb
+        )
+    ).coerceAtLeast(0L)
+
 enum class SymbioticMode { CRITICAL, ECO, BALANCED, PERFORMANCE }
 
 /** The current workload envelope NAE recommends for Friday's own organs. */

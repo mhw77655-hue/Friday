@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import androidx.work.Constraints
+import androidx.work.Data
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
@@ -97,8 +98,12 @@ class ObjectivePlanSyncWorker(
             response.use { http ->
                 if (!http.isSuccessful) {
                     if (planChanged) scheduleExecutionReconciliation()
-                    if (http.code >= 500 || http.code == 429) Result.retry()
-                    else Result.success() // Keep the verified bundled/local snapshot.
+                    if (ObjectivePlanSyncPolicy.shouldRetryRemoteRefresh(
+                            httpStatusCode = http.code,
+                            localPlanVerified = hasVerifiedLocalPlan(planFile, ledgerFile)
+                        )
+                    ) Result.retry()
+                    else Result.success() // A verified bundled/local plan is sufficient for execution.
                 } else {
                     val markdown = http.body?.string().orEmpty()
                     validatePlan(markdown)
@@ -119,11 +124,10 @@ class ObjectivePlanSyncWorker(
         } catch (_: java.io.IOException) {
             if (planChanged) scheduleExecutionReconciliation()
             // If the bundled/local snapshot exists, offline operation remains valid.
-            val localPlan = File(
-                File(applicationContext.filesDir, "friday-development/plan"),
-                "canonical-delivery-plan.md"
-            )
-            if (localPlan.isFile) Result.success() else Result.retry()
+            val planDir = File(applicationContext.filesDir, "friday-development/plan")
+            val localPlan = File(planDir, "canonical-delivery-plan.md")
+            val localLedger = File(planDir, "objective-ledger.json")
+            if (hasVerifiedLocalPlan(localPlan, localLedger)) Result.success() else Result.retry()
         } catch (_: Exception) {
             if (planChanged) scheduleExecutionReconciliation()
             Result.failure()
@@ -131,6 +135,7 @@ class ObjectivePlanSyncWorker(
     }
 
     private fun scheduleExecutionReconciliation() {
+        if (inputData.getBoolean(KEY_SKIP_EXECUTION_RECONCILIATION, false)) return
         runCatching {
             ObjectiveExecutionWorker.wakeAfterResourceChange(applicationContext)
         }
@@ -180,6 +185,16 @@ class ObjectivePlanSyncWorker(
             ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
     }.getOrDefault(false)
 
+    private fun hasVerifiedLocalPlan(planFile: File, ledgerFile: File): Boolean = runCatching {
+        if (!planFile.isFile || !ledgerFile.isFile) return@runCatching false
+        val markdown = planFile.readText(Charsets.UTF_8)
+        validatePlan(markdown)
+        val metadata = JSONObject(ledgerFile.readText(Charsets.UTF_8))
+        metadata.optInt("schema_version") == 1 &&
+            metadata.optString("content_sha256") == sha256(markdown) &&
+            metadata.optString("source_revision_at_install") == ai.friday.assistant.BuildConfig.SOURCE_REVISION
+    }.getOrDefault(false)
+
     private fun sha256(value: String): String = MessageDigest.getInstance("SHA-256")
         .digest(value.toByteArray(Charsets.UTF_8))
         .joinToString("") { byte -> "%02x".format(byte) }
@@ -195,6 +210,7 @@ class ObjectivePlanSyncWorker(
 
     companion object {
         const val UNIQUE_WORK = "friday-canonical-objectives-plan-sync"
+        private const val KEY_SKIP_EXECUTION_RECONCILIATION = "skip_execution_reconciliation"
         private const val BUNDLED_PLAN_ASSET = "friday/FRIDAY_DELIVERY_PLAN.md"
         private const val CANONICAL_PLAN_URL =
             "https://raw.githubusercontent.com/mhw77655-hue/Friday/main/.ralph/FRIDAY_DELIVERY_PLAN.md"
@@ -226,6 +242,44 @@ class ObjectivePlanSyncWorker(
                 ExistingPeriodicWorkPolicy.KEEP,
                 refresh
             )
+        }
+
+        /**
+         * Explicit Builder kick path. Import/refresh the canonical plan first,
+         * then run the executor as a dependent WorkManager request. The sync
+         * worker suppresses its normal follow-up enqueue in this chain so there
+         * is exactly one ordered execution attempt.
+         */
+        fun enqueueThenBuilderExecution(context: Context) {
+            val constraints = Constraints.Builder()
+                .setRequiresBatteryNotLow(true)
+                .setRequiresStorageNotLow(true)
+                .build()
+            val sync = OneTimeWorkRequestBuilder<ObjectivePlanSyncWorker>()
+                .setInputData(
+                    Data.Builder()
+                        .putBoolean(KEY_SKIP_EXECUTION_RECONCILIATION, true)
+                        .build()
+                )
+                .addTag(UNIQUE_WORK)
+                .build()
+            val execution = OneTimeWorkRequestBuilder<ObjectiveExecutionWorker>()
+                .setConstraints(constraints)
+                .setBackoffCriteria(
+                    androidx.work.BackoffPolicy.EXPONENTIAL,
+                    15,
+                    TimeUnit.MINUTES
+                )
+                .addTag(ObjectiveExecutionWorker.UNIQUE_INITIAL_WORK)
+                .build()
+            WorkManager.getInstance(context)
+                .beginUniqueWork(
+                    ObjectiveExecutionWorker.UNIQUE_INITIAL_WORK,
+                    ExistingWorkPolicy.REPLACE,
+                    sync
+                )
+                .then(execution)
+                .enqueue()
         }
     }
 }
