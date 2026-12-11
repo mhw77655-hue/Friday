@@ -231,15 +231,14 @@ class ObjectiveExecutionLedgerStore(context: Context) {
 
     @Synchronized
     fun nextQueuedParentTask(): JSONObject? {
-        val ledger = snapshot() ?: return null
-        val tasks = ledger.optJSONArray("tasks") ?: return null
-        for (index in 0 until tasks.length()) {
-            val task = tasks.optJSONObject(index) ?: continue
-            if (task.optString("status") == "QUEUED" &&
-                task.optString("task_type") in PARENT_TASK_TYPES
-            ) return JSONObject(task.toString())
+        val tasks = snapshot()?.optJSONArray("tasks") ?: return null
+        val queued = (0 until tasks.length()).mapNotNull { index ->
+            tasks.optJSONObject(index)?.takeIf {
+                it.optString("status") == "QUEUED" &&
+                    it.optString("task_type") in PARENT_TASK_TYPES
+            }
         }
-        return null
+        return prioritizeBuilderObjectiveTask(queued)?.let { JSONObject(it.toString()) }
     }
 
     @Synchronized
@@ -316,21 +315,25 @@ class ObjectiveExecutionLedgerStore(context: Context) {
 
 
     @Synchronized
-    fun nextQueuedChildTask(): JSONObject? {
+    fun nextQueuedChildTask(preferredObjectiveId: String? = null): JSONObject? {
         val tasks = snapshot()?.optJSONArray("tasks") ?: return null
-        for (index in 0 until tasks.length()) {
-            val task = tasks.optJSONObject(index) ?: continue
-            if (task.optString("task_type") != "BOUNDED_DEVELOPMENT_STEP" ||
-                task.optString("status") != "QUEUED" ||
-                !task.optBoolean("reversible", false) ||
-                task.optString("risk") != "LOW" ||
-                task.optBoolean("requires_owner_approval", true) ||
-                !ObjectiveTaskDependencyGate.areSatisfied(task, tasks)
-            ) continue
-            return JSONObject(task.toString())
+        val eligible = (0 until tasks.length()).mapNotNull { index ->
+            tasks.optJSONObject(index)?.takeIf { task ->
+                task.optString("task_type") == "BOUNDED_DEVELOPMENT_STEP" &&
+                    task.optString("status") == "QUEUED" &&
+                    task.optBoolean("reversible", false) &&
+                    task.optString("risk") == "LOW" &&
+                    !task.optBoolean("requires_owner_approval", true) &&
+                    ObjectiveTaskDependencyGate.areSatisfied(task, tasks)
+            }
         }
-        return null
+        val selected = if (preferredObjectiveId == null) eligible.firstOrNull()
+        else eligible.firstOrNull { it.optString("objective_id") == preferredObjectiveId }
+        return selected?.let { JSONObject(it.toString()) }
     }
+
+    internal fun prioritizeBuilderObjectiveTask(tasks: List<JSONObject>): JSONObject? =
+        tasks.firstOrNull { it.optString("objective_id") == "F" } ?: tasks.firstOrNull()
 
     @Synchronized
     fun recordCandidatePublished(taskId: String, candidate: JSONObject) {
