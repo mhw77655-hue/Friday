@@ -172,9 +172,9 @@ internal class ObjectiveBuilderCandidateExecutor(
             !task.optBoolean("requires_owner_approval", true)
         ) { "The Builder only auto-executes low-risk reversible tasks." }
 
-        // Prefer the no-additional-payment resource pool for verified public
-        // repositories; keep private or unverified source on a genuinely loaded
-        // local tier. Visibility is checked before any repository context is read.
+        // Verified public repositories use the independent cloud coding worker.
+        // Only positively verified private repositories may use the local-only path;
+        // unknown visibility blocks both routes before repository context is read.
         val localTier = localSourceGenerator?.availableTier()
         val cloudAvailable = builderCloudRouter?.resourceIds()?.isNotEmpty() == true
         val repositoryVisibility = runCatching { repository.isRepositoryPublic() }.getOrNull()
@@ -186,10 +186,12 @@ internal class ObjectiveBuilderCandidateExecutor(
             repositoryVisibilityVerified = repositoryVisibility != null
         )
         require(synthesisRoute != BuilderSourceSynthesisRoute.BLOCKED) {
-            if (cloudAvailable) {
-                "No loaded local model is available and the repository is not verified public; no source was sent to cloud."
+            if (repositoryVisibility == null) {
+                "Repository visibility could not be verified; Builder refused both cloud and local source routing."
+            } else if (repositoryPublic) {
+                "The public repository requires the independent cloud coding resource; no local-model fallback is permitted."
             } else {
-                "No loaded local resident/reasoning model or no-additional-payment cloud resource is available."
+                "The private repository requires a genuinely loaded local tier; no source was sent to cloud."
             }
         }
         if (synthesisRoute == BuilderSourceSynthesisRoute.CLOUD) {
