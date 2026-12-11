@@ -100,15 +100,26 @@ class InferenceService : Service() {
                             val activeBackend = requireBackend()
                             val handle = activeBackend.loadModel(config)
                             response.putLong(KEY_HANDLE_ID, handle.id)
-                            val available = activeBackend.isAvailable(handle)
+                            val backendAvailable = activeBackend.isAvailable(handle)
+                            val resolvedModelId = if (backendAvailable) {
+                                activeBackend.resolvedModelId(handle)?.takeIf { it.isNotBlank() }
+                            } else {
+                                null
+                            }
+                            val available = backendAvailable && resolvedModelId != null
                             response.putBoolean(KEY_AVAILABLE, available)
                             if (available) {
+                                response.putString(KEY_RESOLVED_MODEL_ID, resolvedModelId)
                                 handles[handle.id] = handle
                             } else {
                                 response.putString(
                                     KEY_UNAVAILABLE_REASON,
-                                    activeBackend.unavailableReason(handle)
-                                        ?: "The offline inference backend did not make the selected model available."
+                                    if (backendAvailable) {
+                                        "The offline inference backend did not report the resolved model identity."
+                                    } else {
+                                        activeBackend.unavailableReason(handle)
+                                            ?: "The offline inference backend did not make the selected model available."
+                                    }
                                 )
                                 activeBackend.unloadModel(handle)
                             }
@@ -304,6 +315,7 @@ class InferenceService : Service() {
         const val KEY_OK = "ok"
         const val KEY_ERROR = "error"
         const val KEY_MODEL_ID = "model_id"
+        const val KEY_RESOLVED_MODEL_ID = "resolved_model_id"
         const val KEY_MODEL_PATH = "model_path"
         const val KEY_PARAM_KEYS = "param_keys"
         const val KEY_PARAM_VALUES = "param_values"
