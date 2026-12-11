@@ -9,7 +9,7 @@ class NanoSymbioticPolicyTest {
     private val policy = NanoSymbioticPolicy()
 
     @Test
-    fun `model admission subtracts learned reserves before applying the Android reserve`() {
+    fun `model admission combines overlapping reserves without double counting`() {
         val raw = HostResourceState(
             availableMemoryMb = 1900,
             cpuLoadPercent = 20.0,
@@ -25,28 +25,36 @@ class NanoSymbioticPolicyTest {
             auxiliaryBytes = 0L,
             complete = true
         )
-
-        // The old raw-RAM path admitted this model (1,900 MB looked sufficient),
-        // although 500 MB was already committed to host-study and Liquid reserves.
-        assertTrue(policy.admitModel(raw, workingSet, 2048).allowed)
-
-        val admissionHost = hostAfterModelAdmissionReserves(
-            host = raw,
+        val reserve = effectiveModelAdmissionReserveMb(
+            adaptiveReserveMb = 192,
             hostStudyReserveMb = 300,
             learnedReasoningReserveMb = 200
         )
-        assertEquals(1400L, admissionHost.availableMemoryMb)
+        assertEquals(512L, reserve)
 
-        val admission = policy.admitModel(admissionHost, workingSet, 2048)
-        assertFalse(admission.allowed)
-        assertTrue(admission.requiredMemoryMb > admissionHost.availableMemoryMb)
+        val headroom = effectiveModelAdmissionHeadroomMb(
+            rawAvailableMemoryMb = raw.availableMemoryMb,
+            adaptiveReserveMb = 192,
+            hostStudyReserveMb = 300,
+            learnedReasoningReserveMb = 200
+        )
+        assertEquals(1388L, headroom)
+
+        val admission = policy.admitModel(
+            host = raw,
+            workingSet = workingSet,
+            requestedContextTokens = 2048,
+            additionalReserveMb = maxOf(300L, 200L)
+        )
+        assertTrue(admission.allowed)
+        assertTrue(headroom >= admission.requiredMemoryMb - reserve)
     }
 
     @Test
-    fun `effective headroom reports the same minimum reserve used by model admission`() {
-        assertEquals(888L, effectiveModelAdmissionHeadroomMb(1400L, 512L))
-        assertEquals(632L, effectiveModelAdmissionHeadroomMb(1400L, 768L))
-        assertEquals(0L, effectiveModelAdmissionHeadroomMb(400L, 192L))
+    fun `effective headroom uses the largest reserve and never goes negative`() {
+        assertEquals(888L, effectiveModelAdmissionHeadroomMb(1400L, 512L, 300L, 200L))
+        assertEquals(632L, effectiveModelAdmissionHeadroomMb(1400L, 768L, 512L, 400L))
+        assertEquals(0L, effectiveModelAdmissionHeadroomMb(400L, 192L, 0L, 0L))
     }
 
     @Test
