@@ -517,14 +517,13 @@ internal object FridayEngineeringCommandBridge {
     private fun builderKick(context: Context, args: JSONObject): JSONObject {
         requireOnlyKeys(args, emptySet())
         val before = builderStatus(context, JSONObject())
-        // Planning/decomposition is local and does not publish source. Keep it
-        // available as soon as a real local model or eligible free resource is
-        // ready; the worker independently requires repository authorization
-        // before candidate creation, CI inspection, or any GitHub write.
+        // Builder is an independent cloud engineering system. The phone's
+        // conversational/local models are repair targets, never prerequisites
+        // or fallbacks for Builder planning or public-repository coding.
         if (!before.optBoolean("planning_ready")) {
             return before
                 .put("kick_requested", false)
-                .put("kick_blocked", "no_local_or_no_additional_payment_planning_resource")
+                .put("kick_blocked", "no_cloud_builder_resource_available")
         }
         if (!shouldKickBuilder(
                 workStatusAvailable = before.optBoolean("work_status_available"),
@@ -568,23 +567,18 @@ internal object FridayEngineeringCommandBridge {
         followUpWorkStates: List<String> = emptyList()
     ): JSONObject {
         // ChatGPT is an optional review resource, not the Builder's identity.
-        // Local synthesis uses a real loaded resident/reasoning tier; cloud synthesis
-        // uses only the injected no-additional-payment provider pool.
+        // Local model signals are diagnostic only. The engineering Builder uses
+        // a separate cloud-only planning and coding path so it can repair Friday's
+        // conversational/model stack without depending on that stack.
         val localModelLoaded = residentModelAvailable || reasoningModelAvailable
         val localModelAvailable = localModelLoaded && localGenerationOptionsAvailable
         val cloudResourcePoolReady = builderCloudResources.isNotEmpty()
-        // Local objective decomposition and evidence planning are safe to run
-        // without repository credentials. Publishing source, reading private
-        // repository data and candidate verification remain separately gated.
-        val planningReady = localModelAvailable || cloudResourcePoolReady
+        val planningReady = cloudResourcePoolReady
         val cloudExecutionReady = cloudResourcePoolReady && githubCredentialConfigured
-        val sourceSynthesisReady = githubCredentialConfigured &&
-            (localModelAvailable || cloudResourcePoolReady)
+        val sourceSynthesisReady = cloudExecutionReady
         val executionReady = sourceSynthesisReady
         val blockers = JSONArray()
-        if (!localModelAvailable && !cloudResourcePoolReady) {
-            blockers.put("no_local_or_no_additional_payment_builder_resource_available")
-        }
+        if (!cloudResourcePoolReady) blockers.put("no_cloud_builder_resource_available")
         if (!githubCredentialConfigured) blockers.put("github_repository_credential_missing")
         val allStates = initialWorkStates + periodicWorkStates + cloudDecompositionWorkStates + followUpWorkStates
         val workerActive = allStates.any { it == "RUNNING" }
@@ -595,12 +589,7 @@ internal object FridayEngineeringCommandBridge {
             .put("chatgpt_plan_semantics", "optional_provider_not_a_builder_readiness_requirement")
             .put("github_repository_credential_configured", githubCredentialConfigured)
             .put("planning_ready", planningReady)
-            .put("planning_mode", when {
-                localModelAvailable && cloudResourcePoolReady -> "LOCAL_PREFERRED_CLOUD_FALLBACK"
-                localModelAvailable -> "LOCAL_ONLY"
-                cloudResourcePoolReady -> "CLOUD_ONLY"
-                else -> "UNAVAILABLE"
-            })
+            .put("planning_mode", if (cloudResourcePoolReady) "CLOUD_ONLY" else "WAITING_FOR_CLOUD_RESOURCE")
             .put("resident_model_available", residentModelAvailable)
             .put("reasoning_model_available", reasoningModelAvailable)
             .put("local_model_available", localModelAvailable)
@@ -611,21 +600,16 @@ internal object FridayEngineeringCommandBridge {
             .put("builder_cloud_resource_semantics", "registered_eligible_resources_not_proof_of_endpoint_reachability_or_task_completion")
             .put("cloud_execution_authorized", cloudExecutionReady)
             .put("cloud_execution_authorized_semantics", "eligible_no_additional_payment_pool_plus_repository_credential_for_public_visibility_check; worker_rechecks_visibility_before_dispatch")
-            .put("local_execution_authorized", localModelAvailable && githubCredentialConfigured)
-            .put("local_execution_authorized_semantics", "loaded_resident_or_reasoning_tier_plus_repository_credential; private source remains on-device; tasks remain low-risk and reversible")
+            .put("local_execution_authorized", false)
+            .put("local_execution_authorized_semantics", "disabled_for_builder; local models are diagnostic/repair targets and never power cloud engineering")
             .put("local_investigation_available", localModelLoaded)
-            .put("local_source_synthesis_enabled", localModelAvailable)
-            .put("source_synthesis_environment", when {
-                localModelAvailable && cloudResourcePoolReady -> "LOCAL_PREFERRED_CLOUD_FALLBACK"
-                localModelAvailable -> "LOCAL_ONLY"
-                cloudResourcePoolReady -> "CLOUD_ONLY"
-                else -> "UNAVAILABLE"
-            })
+            .put("local_source_synthesis_enabled", false)
+            .put("source_synthesis_environment", if (cloudResourcePoolReady) "CLOUD_ONLY" else "WAITING_FOR_CLOUD_RESOURCE")
             .put("source_synthesis_ready", sourceSynthesisReady)
-            .put("repository_visibility_verification_required", !localModelAvailable && cloudExecutionReady)
+            .put("repository_visibility_verification_required", cloudExecutionReady)
             .put("repository_visibility_state", when {
-                localModelAvailable -> "NOT_REQUIRED_FOR_LOCAL_SOURCE_SYNTHESIS"
                 cloudExecutionReady -> "CHECKED_AT_DISPATCH_NOT_BY_STATUS"
+                githubCredentialConfigured -> "WAITING_FOR_CLOUD_RESOURCE"
                 else -> "NOT_CHECKED"
             })
             .put("execution_ready", executionReady)
