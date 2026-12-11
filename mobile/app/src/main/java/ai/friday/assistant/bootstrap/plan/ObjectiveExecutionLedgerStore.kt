@@ -645,6 +645,39 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         return !pollBudgetExhausted
     }
 
+    /**
+     * A completed failed OpenCode run may be retried after a bounded cooldown.
+     * Each retry receives a new workflow task ID; the local objective task ID
+     * remains stable and the retry budget survives process restarts.
+     */
+    @Synchronized
+    fun recordChildTaskRemoteFailure(taskId: String, reason: String): Int {
+        val ledger = snapshot() ?: return 0
+        val tasks = ledger.optJSONArray("tasks") ?: return 0
+        val task = (0 until tasks.length()).map { tasks.getJSONObject(it) }
+            .firstOrNull { it.optString("task_id") == taskId } ?: return 0
+        val previousAttempts = task.optInt("remote_agent_attempts", 0).coerceAtLeast(0)
+        if (task.optString("status") != "EXECUTING") return previousAttempts
+
+        val attempts = previousAttempts + 1
+        val exhausted = attempts >= MAX_AUTOMATIC_BUILDER_ATTEMPTS
+        task.put("status", if (exhausted) "BLOCKED" else "QUEUED")
+            .put("last_builder_error", reason.take(400))
+            .put("remote_agent_attempts", attempts)
+            .put("remote_agent_poll_attempts", 0)
+            .put("automatic_retry_exhausted", exhausted)
+            .put("resume_requires_owner_action", exhausted)
+            .put("checkpoint", JSONObject()
+                .put("stage", if (exhausted) "REMOTE_AGENT_RETRY_BUDGET_EXHAUSTED" else "REMOTE_AGENT_RETRYABLE_FAILURE")
+                .put("attempt", attempts)
+                .put("maximum_automatic_attempts", MAX_AUTOMATIC_BUILDER_ATTEMPTS)
+                .put("updated_at_epoch_ms", System.currentTimeMillis()))
+            .put("updated_at_epoch_ms", System.currentTimeMillis())
+        ledger.put("updated_at_epoch_ms", System.currentTimeMillis())
+        writeAtomically(ledgerFile, ledger.toString(2))
+        return attempts
+    }
+
     /** Suspend a terminal remote-agent failure without scheduling another identical run. */
     @Synchronized
     fun recordChildTaskBlocked(taskId: String, reason: String, stage: String = "REMOTE_AGENT_FAILED"): Boolean {
