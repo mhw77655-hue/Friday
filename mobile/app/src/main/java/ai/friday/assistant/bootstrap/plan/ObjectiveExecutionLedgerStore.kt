@@ -619,6 +619,46 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         return attempts
     }
 
+    /** Return a running remote-agent task to QUEUED without charging a failure attempt. */
+    @Synchronized
+    fun recordChildTaskDeferred(taskId: String, reason: String, stage: String = "REMOTE_AGENT_RUNNING"): Boolean {
+        val ledger = snapshot() ?: return false
+        val tasks = ledger.optJSONArray("tasks") ?: return false
+        val task = (0 until tasks.length()).map { tasks.getJSONObject(it) }
+            .firstOrNull { it.optString("task_id") == taskId } ?: return false
+        if (task.optString("status") != "EXECUTING") return false
+        task.put("status", "QUEUED")
+            .put("last_builder_defer", reason.take(400))
+            .put("checkpoint", JSONObject()
+                .put("stage", stage.take(80))
+                .put("updated_at_epoch_ms", System.currentTimeMillis()))
+            .put("updated_at_epoch_ms", System.currentTimeMillis())
+        ledger.put("updated_at_epoch_ms", System.currentTimeMillis())
+        writeAtomically(ledgerFile, ledger.toString(2))
+        return true
+    }
+
+    /** Suspend a terminal remote-agent failure without scheduling another identical run. */
+    @Synchronized
+    fun recordChildTaskBlocked(taskId: String, reason: String, stage: String = "REMOTE_AGENT_FAILED"): Boolean {
+        val ledger = snapshot() ?: return false
+        val tasks = ledger.optJSONArray("tasks") ?: return false
+        val task = (0 until tasks.length()).map { tasks.getJSONObject(it) }
+            .firstOrNull { it.optString("task_id") == taskId } ?: return false
+        if (task.optString("status") != "EXECUTING") return false
+        task.put("status", "BLOCKED")
+            .put("last_builder_error", reason.take(400))
+            .put("automatic_retry_exhausted", true)
+            .put("resume_requires_owner_action", true)
+            .put("checkpoint", JSONObject()
+                .put("stage", stage.take(80))
+                .put("updated_at_epoch_ms", System.currentTimeMillis()))
+            .put("updated_at_epoch_ms", System.currentTimeMillis())
+        ledger.put("updated_at_epoch_ms", System.currentTimeMillis())
+        writeAtomically(ledgerFile, ledger.toString(2))
+        return true
+    }
+
     @Synchronized
     fun recordDecompositionFailure(parentTaskId: String, reason: String) {
         val ledger = snapshot() ?: return
