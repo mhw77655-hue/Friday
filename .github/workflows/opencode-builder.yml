@@ -371,27 +371,38 @@ jobs:
           FRIDAY_OPENCODE_MODEL_NAME: ${{ vars.FRIDAY_OPENCODE_MODEL_NAME || 'Olala-v1.0-mini-7A1B' }}
         run: |
           set -euo pipefail
-          cat > "$RUNNER_TEMP/friday-opencode-pr-body.md" <<EOF
-          ## Friday OpenCode candidate
+          python3 - <<'PY'
+          import os
+          output_path = os.path.join(os.environ["RUNNER_TEMP"], "friday-opencode-pr-body.md")
+          agent_path = os.path.join(os.environ["RUNNER_TEMP"], "friday-opencode-evidence", "agent-output.jsonl")
+          try:
+              with open(agent_path, "r", errors="replace") as handle:
+                  agent_output = handle.read()[-6000:]
+          except OSError:
+              agent_output = "(No agent output was captured.)"
+          body = f"""## Friday OpenCode candidate
 
-          - Task: `$TASK_ID`
-          - Base revision: `$BASE_SHA`
+          - Task: `{os.environ["TASK_ID"]}`
+          - Base revision: `{os.environ["BASE_SHA"]}`
           - Agent: OpenCode CLI 2.5.1
-          - Model: $FRIDAY_OPENCODE_MODEL_NAME via the configurable Friday endpoint (default: OVH Olala; no provider fallback in this first slice)
+          - Model: {os.environ["FRIDAY_OPENCODE_MODEL_NAME"]} via the configurable Friday endpoint (default: OVH Olala; no provider fallback in this first slice)
           - Verification: this workflow did not run tests or emulators. Pull-request CI and Friday's existing exact-commit build/lint sandbox remain separate gates.
 
           ### Goal
 
-          $TASK_GOAL
+          {os.environ["TASK_GOAL"]}
 
           ### Agent evidence
 
           ```
-          $(tail -c 6000 "$RUNNER_TEMP/friday-opencode-evidence/agent-output.jsonl" 2>/dev/null || true)
+          {agent_output}
           ```
 
           The patch was checked for path scope, credential-like content, size and whitespace errors before publication. This PR is not merged or released automatically.
-          EOF
+          """
+          with open(output_path, "w") as handle:
+              handle.write(body)
+          PY
           TITLE="[Friday Builder] $TASK_ID: ${TASK_GOAL:0:90}"
           gh pr create --base main --head "friday/opencode/$TASK_ID" --title "$TITLE" --body-file "$RUNNER_TEMP/friday-opencode-pr-body.md" > "$RUNNER_TEMP/friday-opencode-pr-url.txt"
           PR_URL="$(cat "$RUNNER_TEMP/friday-opencode-pr-url.txt")"
