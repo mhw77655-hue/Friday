@@ -211,19 +211,27 @@ internal class ObjectiveBuilderCandidateExecutor(
             .map { it.groupValues[1].trim() }
             .distinct()
             .filter { path -> runCatching { validateCandidatePath(path) }.isSuccess }
-        val contextFiles = (changedCandidateFiles + baseContextFiles).distinct()
-        val context = buildString {
-            contextFiles.forEach { path ->
-                val source = runCatching { repository.readSourceFile(path) }.getOrNull()
-                    ?: return@forEach
-                appendLine("===== REPOSITORY FILE: $path =====")
-                appendLine(source.take(MAX_CONTEXT_FILE_CHARS))
-                appendLine()
+        val context = if (synthesisRoute == BuilderSourceSynthesisRoute.LOCAL) {
+            val contextFiles = (changedCandidateFiles + baseContextFiles).distinct()
+            buildString {
+                contextFiles.forEach { path ->
+                    val source = runCatching { repository.readSourceFile(path) }.getOrNull()
+                        ?: return@forEach
+                    appendLine("===== REPOSITORY FILE: $path =====")
+                    appendLine(source.take(MAX_CONTEXT_FILE_CHARS))
+                    appendLine()
+                }
             }
+        } else {
+            // The isolated OpenCode worker checks out the repository itself.
+            // Do not download a second source projection onto the phone.
+            ""
         }
-        require(context.isNotBlank()) { "Friday could not obtain repository source context." }
-        require(!SECRET_PATTERN.containsMatchIn(context)) {
-            "Repository context resembles a credential; no source was sent to any model."
+        if (synthesisRoute == BuilderSourceSynthesisRoute.LOCAL) {
+            require(context.isNotBlank()) { "Friday could not obtain repository source context." }
+            require(!SECRET_PATTERN.containsMatchIn(context)) {
+                "Repository context resembles a credential; local source synthesis was blocked."
+            }
         }
 
         val sourceRevision = ai.friday.assistant.BuildConfig.SOURCE_REVISION
