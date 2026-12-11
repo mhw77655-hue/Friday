@@ -6,6 +6,7 @@ import ai.friday.assistant.cloud.CloudResourceRouter
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
 import java.util.UUID
 
 /**
@@ -19,13 +20,19 @@ import java.util.UUID
 class BuilderCloudTaskWorker internal constructor(
     private val router: CloudResourceRouter,
     private val journal: BuilderCloudTaskJournal,
-    private val nowMs: () -> Long
+    private val nowMs: () -> Long,
+    private val beforeProviderRequest: suspend () -> Unit = {}
 ) {
     constructor(
         context: Context,
         router: CloudResourceRouter,
         nowMs: () -> Long = { System.currentTimeMillis() }
-    ) : this(router, AndroidBuilderCloudTaskJournal(context), nowMs)
+    ) : this(
+        router,
+        AndroidBuilderCloudTaskJournal(context),
+        nowMs,
+        { BuilderCloudRequestPacer.awaitSlot(context.applicationContext) }
+    )
     fun authorizeDispatch(projection: BuilderCloudTaskProjection) {
         projection.validate(nowMs())
         journal.authorizeOnce(
@@ -65,6 +72,10 @@ class BuilderCloudTaskWorker internal constructor(
                 )
                 else -> Unit
             }
+            // Reserve a process-persistent provider slot before consuming the one-shot
+            // approval or marking the request RUNNING. If the app is killed while
+            // waiting, the durable task remains safely replayable.
+            beforeProviderRequest()
             check(journal.consume(projection.taskId, digest, nowMs())) {
                 "This exact public Builder task projection has no fresh one-shot approval."
             }
@@ -225,3 +236,41 @@ class BuilderCloudRateLimitedException(
 ) : Exception("Free Builder resources are rate-limited; the durable task will resume after cooldown.")
 
 class BuilderCloudTaskException(message: String) : Exception(message)
+
+
+/**
+ * Serializes Friday's anonymous OVH-backed Builder planner traffic across
+ * WorkManager jobs and process restarts. The 35-second spacing stays below
+ * the documented anonymous allowance of two requests/minute/model/IP.
+ */
+internal object BuilderCloudRequestPacer {
+    private const val PREFS = "friday_builder_cloud_request_pacer"
+    private const val NEXT_SLOT = "next_provider_slot_epoch_ms"
+    internal const val MIN_REQUEST_SPACING_MS = 35_000L
+    private val lock = Any()
+
+    internal data class Reservation(val delayMs: Long, val nextAllowedAtMs: Long)
+
+    internal fun reserve(nowMs: Long, nextAllowedAtMs: Long): Reservation {
+        val slot = maxOf(nowMs, nextAllowedAtMs)
+        return Reservation(
+            delayMs = (slot - nowMs).coerceAtLeast(0L),
+            nextAllowedAtMs = slot + MIN_REQUEST_SPACING_MS
+        )
+    }
+
+    suspend fun awaitSlot(context: Context) {
+        val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val reservation = synchronized(lock) {
+            val slot = reserve(
+                nowMs = System.currentTimeMillis(),
+                nextAllowedAtMs = preferences.getLong(NEXT_SLOT, 0L)
+            )
+            check(preferences.edit().putLong(NEXT_SLOT, slot.nextAllowedAtMs).commit()) {
+                "Could not persist the Builder cloud request slot."
+            }
+            slot
+        }
+        if (reservation.delayMs > 0L) delay(reservation.delayMs)
+    }
+}
