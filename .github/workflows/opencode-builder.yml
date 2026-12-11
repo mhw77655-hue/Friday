@@ -1,7 +1,14 @@
 name: Friday OpenCode Builder
-run-name: Friday OpenCode task ${{ inputs.task_id || github.run_id }}
+run-name: Friday OpenCode task ${{ inputs.task_id || github.sha }}
 
 on:
+  # Friday can enqueue a bounded task by committing one validated request file
+  # to main. This gives the installed app a durable dispatch path without
+  # requiring an Actions:write token on the phone.
+  push:
+    branches: [main]
+    paths:
+      - "builder-requests/*.json"
   workflow_dispatch:
     inputs:
       task_id:
@@ -42,56 +49,92 @@ jobs:
       agent_outcome: ${{ steps.run_agent.outcome }}
       base_sha: ${{ steps.validate.outputs.base_sha }}
       task_id: ${{ steps.validate.outputs.task_id }}
+      goal: ${{ steps.validate.outputs.goal }}
+      instructions: ${{ steps.validate.outputs.instructions }}
+      acceptance_criteria: ${{ steps.validate.outputs.acceptance_criteria }}
     steps:
       - name: Validate task envelope
         id: validate
         env:
-          TASK_ID: ${{ inputs.task_id }}
-          BASE_SHA: ${{ inputs.base_sha }}
-          TASK_GOAL: ${{ inputs.goal }}
-          TASK_INSTRUCTIONS: ${{ inputs.instructions }}
-          TASK_ACCEPTANCE: ${{ inputs.acceptance_criteria }}
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TASK_ID: ${{ inputs.task_id }}
+          INPUT_BASE_SHA: ${{ inputs.base_sha }}
+          INPUT_GOAL: ${{ inputs.goal }}
+          INPUT_INSTRUCTIONS: ${{ inputs.instructions }}
+          INPUT_ACCEPTANCE: ${{ inputs.acceptance_criteria }}
+          EVENT_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import os, re, sys
-          values = {
-              "task_id": os.environ["TASK_ID"],
-              "base_sha": os.environ["BASE_SHA"],
-              "goal": os.environ["TASK_GOAL"],
-              "instructions": os.environ["TASK_INSTRUCTIONS"],
-              "acceptance_criteria": os.environ["TASK_ACCEPTANCE"],
-          }
+          import json, os, re, subprocess, sys, uuid
+          event = os.environ["EVENT_NAME"]
+          if event == "workflow_dispatch":
+              values = {
+                  "task_id": os.environ["INPUT_TASK_ID"],
+                  "base_sha": os.environ["INPUT_BASE_SHA"],
+                  "goal": os.environ["INPUT_GOAL"],
+                  "instructions": os.environ["INPUT_INSTRUCTIONS"],
+                  "acceptance_criteria": os.environ["INPUT_ACCEPTANCE"],
+              }
+          elif event == "push":
+              changed = subprocess.check_output(
+                  ["git", "diff-tree", "--no-commit-id", "--name-only", "-r", os.environ["EVENT_SHA"]],
+                  text=True,
+              ).splitlines()
+              if len(changed) != 1 or not re.fullmatch(
+                  r"builder-requests/[A-Za-z0-9._-]{3,80}\.json", changed[0]
+              ):
+                  sys.exit("A Builder push must add exactly one task request JSON file.")
+              path = changed[0]
+              if subprocess.run(
+                  ["git", "cat-file", "-e", f"{os.environ['EVENT_SHA']}^{{commit}}"],
+                  check=False,
+              ).returncode:
+                  sys.exit("Builder request commit is unavailable.")
+              with open(path, encoding="utf-8") as handle:
+                  request = json.load(handle)
+              if set(request) != {"goal", "instructions", "acceptance_criteria"}:
+                  sys.exit("Builder request JSON must contain exactly goal, instructions and acceptance_criteria.")
+              values = {
+                  "task_id": path.rsplit("/", 1)[1][:-5],
+                  "base_sha": os.environ["EVENT_SHA"],
+                  **request,
+              }
+          else:
+              sys.exit("Unsupported Builder trigger.")
           if not re.fullmatch(r"[A-Za-z0-9._-]{3,80}", values["task_id"]):
               sys.exit("Invalid task identifier.")
           if not re.fullmatch(r"[0-9a-f]{40}", values["base_sha"]):
               sys.exit("Invalid source commit SHA.")
           limits = {"goal": 1000, "instructions": 4000, "acceptance_criteria": 6000}
           for key, limit in limits.items():
-              if not values[key].strip() or len(values[key]) > limit:
+              value = values[key]
+              if not isinstance(value, str) or not value.strip() or len(value) > limit:
                   sys.exit(f"Invalid {key}: empty or over {limit} characters.")
           secret = re.compile(
               r"(?i)(github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|"
-              r"sk-(?:proj-)?[A-Za-z0-9_-]{20,}|bearer\s+[A-Za-z0-9._-]{20,}|"
+              r"sk-(?:proj-)?[A-Za-z0-9_-]{20,}|bearer\\s+[A-Za-z0-9._-]{20,}|"
               r"-----BEGIN [A-Z ]*PRIVATE KEY-----)"
           )
           for key, value in values.items():
               if secret.search(value):
                   sys.exit(f"Credential-like content rejected in {key}.")
+          delimiter = "FRIDAY_" + uuid.uuid4().hex
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              for key, value in values.items():
+                  output.write(f"{key}<<{delimiter}\n{value}\n{delimiter}\n")
           PY
-          echo "task_id=$TASK_ID" >> "$GITHUB_OUTPUT"
-          echo "base_sha=$BASE_SHA" >> "$GITHUB_OUTPUT"
 
       - name: Checkout exact source revision without a write credential
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.base_sha }}
+          ref: ${{ steps.validate.outputs.base_sha }}
           fetch-depth: 0
           persist-credentials: false
 
       - name: Confirm source revision belongs to current mainline
         env:
-          BASE_SHA: ${{ inputs.base_sha }}
+          BASE_SHA: ${{ steps.validate.outputs.base_sha }}
         run: |
           set -euo pipefail
           git fetch --no-tags origin main
@@ -111,7 +154,7 @@ jobs:
 
       - name: Create task-scoped working branch
         env:
-          TASK_ID: ${{ inputs.task_id }}
+          TASK_ID: ${{ steps.validate.outputs.task_id }}
         run: |
           set -euo pipefail
           git switch --create "friday/opencode/$TASK_ID"
@@ -227,11 +270,11 @@ jobs:
         id: run_agent
         timeout-minutes: 30
         env:
-          TASK_ID: ${{ inputs.task_id }}
-          BASE_SHA: ${{ inputs.base_sha }}
-          TASK_GOAL: ${{ inputs.goal }}
-          TASK_INSTRUCTIONS: ${{ inputs.instructions }}
-          TASK_ACCEPTANCE: ${{ inputs.acceptance_criteria }}
+          TASK_ID: ${{ steps.validate.outputs.task_id }}
+          BASE_SHA: ${{ steps.validate.outputs.base_sha }}
+          TASK_GOAL: ${{ steps.validate.outputs.goal }}
+          TASK_INSTRUCTIONS: ${{ steps.validate.outputs.instructions }}
+          TASK_ACCEPTANCE: ${{ steps.validate.outputs.acceptance_criteria }}
           OPENCODE_DISABLE_AUTOUPDATE: "1"
         run: |
           set -euo pipefail
@@ -260,9 +303,9 @@ jobs:
       - name: Capture bounded candidate patch and agent evidence
         if: always()
         env:
-          TASK_ID: ${{ inputs.task_id }}
-          BASE_SHA: ${{ inputs.base_sha }}
-          TASK_GOAL: ${{ inputs.goal }}
+          TASK_ID: ${{ steps.validate.outputs.task_id }}
+          BASE_SHA: ${{ steps.validate.outputs.base_sha }}
+          TASK_GOAL: ${{ steps.validate.outputs.goal }}
         run: |
           set -euo pipefail
           OUT="$RUNNER_TEMP/friday-opencode-evidence"
@@ -332,6 +375,7 @@ jobs:
               "mobile/app/src/test/java/ai/friday/assistant/",
               "mobile/app/src/androidTest/java/ai/friday/assistant/",
               "mobile/app/src/main/assets/friday/",
+              "tools/friday-builder/",
               "docs/",
               ".ralph/",
           )
@@ -391,7 +435,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TASK_ID: ${{ needs.agent.outputs.task_id }}
-          TASK_GOAL: ${{ inputs.goal }}
+          TASK_GOAL: ${{ needs.agent.outputs.goal }}
           BASE_SHA: ${{ needs.agent.outputs.base_sha }}
           FRIDAY_OPENCODE_MODEL_NAME: ${{ vars.FRIDAY_OPENCODE_MODEL_NAME || 'Olala-v1.0-mini-7A1B' }}
         run: |
