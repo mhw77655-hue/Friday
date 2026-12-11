@@ -423,26 +423,25 @@ internal class ObjectiveBuilderCandidateExecutor(
             "OpenCode task envelope resembles a credential; no remote coding task was dispatched."
         }
 
-        var run = repository.findOpenCodeBuilderRun(taskId)
-        if (run == null) {
+        val remoteRun = repository.findOpenCodeBuilderRun(taskId) ?: run {
             repository.dispatchOpenCodeBuilder(taskId, goal, instructions, criteria)
-            run = repository.findOpenCodeBuilderRun(taskId)
+            repository.findOpenCodeBuilderRun(taskId)
                 ?: throw BuilderRemoteTaskPendingException(
                     "OpenCode task was dispatched; GitHub has not published its workflow run record yet."
                 )
         }
-        if (run.status != "completed") {
+        if (remoteRun.status != "completed") {
             throw BuilderRemoteTaskPendingException(
-                "OpenCode task is still ${run.status}; its durable GitHub workflow is " + run.url
+                "OpenCode task is still ${remoteRun.status}; its durable GitHub workflow is " + remoteRun.url
             )
         }
-        if (run.conclusion != "success") {
+        if (remoteRun.conclusion != "success") {
             throw BuilderRemoteTaskFailedException(
-                "OpenCode task finished with ${run.conclusion ?: "no conclusion"}; inspect " + run.url
+                "OpenCode task finished with ${remoteRun.conclusion ?: "no conclusion"}; inspect " + remoteRun.url
             )
         }
 
-        val receipt = JSONObject(repository.downloadOpenCodeBuilderSummary(run.id, taskId))
+        val receipt = JSONObject(repository.downloadOpenCodeBuilderSummary(remoteRun.id, taskId))
         return PublishedCandidate(
             number = receipt.getInt("pr_number"),
             url = receipt.getString("url"),
