@@ -694,8 +694,22 @@ class GitHubDevelopmentRepositoryClient(
             payload.toString()
         )
         response.use {
-            if (it.code == 204) return findOpenCodeBuilderRun(taskId)?.id
-            throw IOException(apiError(it.code, "dispatch the isolated OpenCode Builder worker"))
+            when (it.code) {
+                // GitHub's current workflow-dispatch API returns 200 with the
+                // newly-created run ID. Older API behavior returned 204; accept
+                // both so a successful dispatch is never misrecorded as failure.
+                200 -> {
+                    val body = runCatching { JSONObject(it.body?.string().orEmpty()) }
+                        .getOrElse {
+                            throw IOException("GitHub accepted the OpenCode dispatch but returned invalid run metadata.")
+                        }
+                    val runId = body.optLong("workflow_run_id", -1L)
+                    if (runId > 0L) return runId
+                    return findOpenCodeBuilderRun(taskId)?.id
+                }
+                204 -> return findOpenCodeBuilderRun(taskId)?.id
+                else -> throw IOException(apiError(it.code, "dispatch the isolated OpenCode Builder worker"))
+            }
         }
     }
 
