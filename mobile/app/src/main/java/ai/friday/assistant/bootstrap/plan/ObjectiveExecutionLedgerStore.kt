@@ -587,23 +587,36 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         return true
     }
 
+    /**
+     * Record one failed Builder execution and return its durable attempt count.
+     * After the bounded automatic budget, suspend the task instead of putting
+     * it back in QUEUED where every follow-up worker could retry forever.
+     */
     @Synchronized
-    fun recordChildTaskFailure(taskId: String, reason: String) {
-        val ledger = snapshot() ?: return
-        val tasks = ledger.optJSONArray("tasks") ?: return
+    fun recordChildTaskFailure(taskId: String, reason: String): Int {
+        val ledger = snapshot() ?: return 0
+        val tasks = ledger.optJSONArray("tasks") ?: return 0
         val task = (0 until tasks.length()).map { tasks.getJSONObject(it) }
-            .firstOrNull { it.optString("task_id") == taskId } ?: return
-        if (task.optString("status") == "EXECUTING") {
-            task.put("status", "QUEUED")
-                .put("last_builder_error", reason.take(400))
-                .put("builder_attempts", task.optInt("builder_attempts", 0) + 1)
-                .put("checkpoint", JSONObject()
-                    .put("stage", "RETRYABLE_FAILURE")
-                    .put("updated_at_epoch_ms", System.currentTimeMillis()))
-                .put("updated_at_epoch_ms", System.currentTimeMillis())
-            ledger.put("updated_at_epoch_ms", System.currentTimeMillis())
-            writeAtomically(ledgerFile, ledger.toString(2))
-        }
+            .firstOrNull { it.optString("task_id") == taskId } ?: return 0
+        val previousAttempts = task.optInt("builder_attempts", 0).coerceAtLeast(0)
+        if (task.optString("status") != "EXECUTING") return previousAttempts
+
+        val attempts = previousAttempts + 1
+        val exhausted = attempts >= MAX_AUTOMATIC_BUILDER_ATTEMPTS
+        task.put("status", if (exhausted) "BLOCKED" else "QUEUED")
+            .put("last_builder_error", reason.take(400))
+            .put("builder_attempts", attempts)
+            .put("automatic_retry_exhausted", exhausted)
+            .put("resume_requires_owner_action", exhausted)
+            .put("checkpoint", JSONObject()
+                .put("stage", if (exhausted) "AUTOMATIC_RETRY_BUDGET_EXHAUSTED" else "RETRYABLE_FAILURE")
+                .put("attempt", attempts)
+                .put("maximum_automatic_attempts", MAX_AUTOMATIC_BUILDER_ATTEMPTS)
+                .put("updated_at_epoch_ms", System.currentTimeMillis()))
+            .put("updated_at_epoch_ms", System.currentTimeMillis())
+        ledger.put("updated_at_epoch_ms", System.currentTimeMillis())
+        writeAtomically(ledgerFile, ledger.toString(2))
+        return attempts
     }
 
     @Synchronized
@@ -645,6 +658,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
     companion object {
         private val TERMINAL_TASK_STATES = setOf("ACCEPTED", "REJECTED", "CANCELLED", "STALE_PLAN_CHANGED", "DECOMPOSED")
         private val PARENT_TASK_TYPES = setOf("PHASE_EVIDENCE_ASSESSMENT", "OBJECTIVE_SCOPE_ASSESSMENT")
+        internal const val MAX_AUTOMATIC_BUILDER_ATTEMPTS = 3
         private const val EXECUTION_LEASE_STALE_MS = 6 * 60 * 60 * 1000L
     }
 }
