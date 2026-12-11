@@ -371,6 +371,19 @@ class ObjectiveExecutionWorker(
             } catch (cancelled: CancellationException) {
                 store.recordChildTaskFailure(taskId, "Builder operation was cancelled.")
                 throw cancelled
+            } catch (pending: BuilderRemoteTaskPendingException) {
+                store.recordChildTaskDeferred(taskId, pending.message ?: "OpenCode remote task is still running.")
+                android.util.Log.i(TAG, "OpenCode task remains active remotely; checkpointed without consuming a failure attempt.")
+                enqueueFollowUp(applicationContext, taskId, initialDelaySeconds = 90)
+                return@withContext Result.success()
+            } catch (remoteFailed: BuilderRemoteTaskFailedException) {
+                store.recordChildTaskBlocked(
+                    taskId,
+                    remoteFailed.message ?: "OpenCode remote task failed.",
+                    stage = "OPENCODE_REMOTE_TASK_FAILED"
+                )
+                android.util.Log.w(TAG, "OpenCode task failed; preserved its remote run evidence and suspended automatic execution.", remoteFailed)
+                return@withContext Result.success()
             } catch (rateLimited: BuilderCloudRateLimitedException) {
                 val attempts = store.recordChildTaskFailure(
                     taskId,
