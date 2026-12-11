@@ -52,6 +52,31 @@ class ObjectiveCloudDecompositionWorkerTest {
     }
 
     @Test
+    fun persistedFailureBudgetPreventsPeriodicWorkersFromRestartingCloudRetries() {
+        assertTrue(ObjectiveCloudDecompositionWorker.canRetryAfterFailure(
+            totalFailureAttempts = 5,
+            checkpointInspectionCompleted = true,
+            before = null,
+            after = null,
+            retryAttempt = 4
+        ))
+        assertTrue(!ObjectiveCloudDecompositionWorker.canRetryAfterFailure(
+            totalFailureAttempts = 6,
+            checkpointInspectionCompleted = true,
+            before = null,
+            after = null,
+            retryAttempt = 0
+        ))
+        assertTrue(!ObjectiveCloudDecompositionWorker.canRetryAfterFailure(
+            totalFailureAttempts = 1,
+            checkpointInspectionCompleted = false,
+            before = null,
+            after = null,
+            retryAttempt = 0
+        ))
+    }
+
+    @Test
     fun approvalExpiryDoesNotChangeTaskIdentityDigest() {
         val parent = JSONObject()
             .put("task_id", "objective-a-phase-0-assess-12345678")
