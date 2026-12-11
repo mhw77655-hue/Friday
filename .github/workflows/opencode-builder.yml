@@ -198,13 +198,13 @@ jobs:
           # This first slice intentionally uses an unauthenticated endpoint.
           # Do not expose provider credentials to the coding agent process.
           settings = {
-    "baseURL": base_url,
-    "transport": "http",
-    "headerTimeout": 210000,
-    "chunkTimeout": 210000,
-    "timeout": 600000,
-    "encoding": "none",
-}
+              "baseURL": base_url,
+              "transport": "http",
+              "headerTimeout": 210000,
+              "chunkTimeout": 210000,
+              "timeout": 600000,
+              "encoding": "none",
+          }
           config = {
               "$schema": "https://opencode.ai/config.json",
               "update": "disable",
