@@ -294,6 +294,10 @@ jobs:
         if: ${{ !cancelled() && steps.setup-java.outcome == 'success' && steps.android-home.outcome == 'success' && steps.install-sdk.outcome == 'success' }}
         run: ./gradlew :mobile:app:testDebugUnitTest --tests 'ai.friday.assistant.model.ResolvedModelIdentityStoreTest'
 
+      - name: Run focused Builder work-diagnostics regression test
+        if: ${{ !cancelled() && steps.setup-java.outcome == 'success' && steps.android-home.outcome == 'success' && steps.install-sdk.outcome == 'success' }}
+        run: ./gradlew :mobile:app:testDebugUnitTest --tests 'ai.friday.assistant.livecontrol.BuilderWorkDiagnosticsTest'
+
       - name: Upload Android Lint report
         if: always()
         uses: actions/upload-artifact@v4
