@@ -542,10 +542,8 @@ internal object FridayEngineeringCommandBridge {
                     }
                 )
         }
-        // Refresh the bundled/remote plan first. A previous ENQUEUED/BLOCKED
-        // initial chain must not make KEEP silently turn this explicit kick
-        // into a no-op.
-        ObjectivePlanSyncWorker.enqueue(context)
+        // Replace the stale pending chain with an ordered plan-sync → execute
+        // chain. The sync step has no network constraint and can seed from APK.
         ObjectiveExecutionWorker.kick(context)
         return builderStatus(context, JSONObject())
             .put("kick_requested", true)
