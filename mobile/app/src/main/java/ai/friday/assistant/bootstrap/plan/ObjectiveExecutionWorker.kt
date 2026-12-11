@@ -384,12 +384,25 @@ class ObjectiveExecutionWorker(
                 }
                 return@withContext Result.success()
             } catch (remoteFailed: BuilderRemoteTaskFailedException) {
-                store.recordChildTaskBlocked(
+                val attempts = store.recordChildTaskRemoteFailure(
                     taskId,
-                    remoteFailed.message ?: "OpenCode remote task failed.",
-                    stage = "OPENCODE_REMOTE_TASK_FAILED"
+                    remoteFailed.message ?: "OpenCode remote task failed."
                 )
-                android.util.Log.w(TAG, "OpenCode task failed; preserved its remote run evidence and suspended automatic execution.", remoteFailed)
+                if (attempts in 1 until ObjectiveExecutionLedgerStore.MAX_AUTOMATIC_BUILDER_ATTEMPTS) {
+                    val delaySeconds = 600L * (1L shl (attempts - 1).coerceAtMost(2))
+                    android.util.Log.w(
+                        TAG,
+                        "OpenCode run failed; preserving its evidence and scheduling bounded retry $attempts/${ObjectiveExecutionLedgerStore.MAX_AUTOMATIC_BUILDER_ATTEMPTS} after $delaySeconds seconds.",
+                        remoteFailed
+                    )
+                    enqueueFollowUp(applicationContext, taskId, initialDelaySeconds = delaySeconds)
+                } else {
+                    android.util.Log.w(
+                        TAG,
+                        "OpenCode remote retry budget exhausted; task is BLOCKED with its checkpoint preserved.",
+                        remoteFailed
+                    )
+                }
                 return@withContext Result.success()
             } catch (rateLimited: BuilderCloudRateLimitedException) {
                 val attempts = store.recordChildTaskFailure(
