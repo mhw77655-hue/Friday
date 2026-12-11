@@ -424,7 +424,15 @@ internal class ObjectiveBuilderCandidateExecutor(
             "OpenCode task envelope resembles a credential; no remote coding task was dispatched."
         }
 
-        val remoteRun = repository.findOpenCodeBuilderRun(taskId) ?: run {
+        val existingRun = repository.findOpenCodeBuilderRun(taskId)
+        val priorDispatchWasCheckpointed =
+            task.optInt("remote_agent_poll_attempts", 0) > 0 ||
+                task.optJSONObject("checkpoint")?.optString("stage") == "REMOTE_AGENT_RUNNING"
+        val remoteRun = existingRun ?: if (priorDispatchWasCheckpointed) {
+            throw BuilderRemoteTaskPendingException(
+                "The previously dispatched OpenCode run is not visible yet; duplicate dispatch is suppressed."
+            )
+        } else {
             repository.dispatchOpenCodeBuilder(taskId, goal, instructions, criteria)
             repository.findOpenCodeBuilderRun(taskId)
                 ?: throw BuilderRemoteTaskPendingException(
