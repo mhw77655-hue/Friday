@@ -481,15 +481,10 @@ class ObjectiveExecutionWorker(
          * that KEEP would preserve forever.
          */
         fun kick(context: Context) {
-            val constraints = Constraints.Builder()
-                .setRequiresBatteryNotLow(true)
-                .setRequiresStorageNotLow(true)
-                .build()
-            WorkManager.getInstance(context).enqueueUniqueWork(
-                UNIQUE_INITIAL_WORK,
-                ExistingWorkPolicy.REPLACE,
-                initialRequest(constraints)
-            )
+            // Plan synchronization must finish before the objective executor
+            // validates the installed plan revision. A unique chain also
+            // replaces stale ENQUEUED/BLOCKED work left by earlier app builds.
+            ObjectivePlanSyncWorker.enqueueThenBuilderExecution(context)
         }
 
         /**
