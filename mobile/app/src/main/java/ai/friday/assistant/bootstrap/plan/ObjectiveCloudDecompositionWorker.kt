@@ -69,6 +69,18 @@ class ObjectiveCloudDecompositionWorker(
         val nextParent = store.nextQueuedParentTask()
         val parent = nextParent?.takeIf { it.optString("task_id") == taskId }
         if (parent == null) {
+            val nextTaskId = nextParentTaskToEnqueue(
+                requestedTaskId = taskId,
+                nextQueuedParentTaskId = nextParent?.optString("task_id")
+            )
+            if (nextTaskId != null) {
+                // A stale/out-of-order WorkManager request must not silently consume
+                // the only wake-up for the durable queue head. Re-enqueue the actual
+                // next parent under its unique work name; KEEP deduplicates concurrent
+                // superseded workers and preserves any in-flight request.
+                enqueue(applicationContext, nextTaskId)
+                android.util.Log.i(TAG, "Superseded cloud work handed scheduling to the current queued parent.")
+            }
             val status = if (nextParent == null) "no_queued_parent" else "superseded_parent_not_next"
             return@withContext Result.success(
                 Data.Builder().putString("status", status).putString("task_id", taskId).build()
@@ -138,7 +150,9 @@ class ObjectiveCloudDecompositionWorker(
                 items = decomposition.items
             )
             android.util.Log.i(TAG, "Provider-neutral Builder cloud worker decomposed " + taskId + " into " + decomposition.items.length() + " bounded work items.")
-            ObjectiveExecutionWorker.enqueue(applicationContext)
+            // APPEND_OR_REPLACE guarantees a fresh executor pass even when an
+            // initial or periodic reconciliation is still finishing.
+            ObjectiveExecutionWorker.wakeAfterResourceChange(applicationContext)
             Result.success(
                 Data.Builder()
                     .putString("status", "decomposed")
@@ -244,6 +258,12 @@ class ObjectiveCloudDecompositionWorker(
                 expiresAtEpochMs = now + TimeUnit.HOURS.toMillis(1)
             ).also { it.validate(now) }
         }
+
+        internal fun nextParentTaskToEnqueue(
+            requestedTaskId: String,
+            nextQueuedParentTaskId: String?
+        ): String? = nextQueuedParentTaskId
+            ?.takeIf { it.isNotBlank() && it != requestedTaskId }
 
         internal fun mayDispatchPublicProjection(
             repositoryCredentialConfigured: Boolean,
