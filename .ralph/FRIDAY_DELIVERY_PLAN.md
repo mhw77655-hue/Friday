@@ -4740,3 +4740,10 @@ The Builder's engineering execution is now explicitly independent of Friday's re
 - Updated `GitHubDevelopmentRepositoryClient.dispatchOpenCodeBuilder` to accept both documented HTTP 200 (returning the validated positive `workflow_run_id`) and legacy HTTP 204 (then locating the run by the stable task ID). Invalid 200 response bodies or missing run IDs fall back to the idempotent run lookup; other HTTP codes remain explicit errors.
 - Source commit: `827d568fb299af151c450e6ff9b23f147ffbea86`. This is a source-level compatibility repair; it is not yet proof that the phone's configured GitHub token has Actions: write or that a live OpenCode run succeeds.
 - Exact-head build/lint and signed artifact verification are pending. No automated tests, emulator or instrumentation runs were started. The next physical-phone acceptance must confirm a real workflow run ID, OpenCode completion, candidate PR and exact-commit build/lint evidence.
+
+### 48.25.33 — 2026-12-11 Immediate OpenCode run-ID resolution
+
+- Follow-up review found that accepting GitHub's HTTP 200 dispatch response was not sufficient if Friday then immediately queried the workflow-run list before GitHub's index exposed the new run. The response already contains the authoritative `workflow_run_id`.
+- Added a direct, task-title-validated lookup by that returned run ID, and changed the candidate executor to use it before falling back to the idempotent run-list lookup. This removes an avoidable indexing race while retaining the existing duplicate-dispatch checkpoint behavior.
+- Source commits: `a5d1fa1ff171ce65efceb0032e093b5c2fef519a` (direct run lookup) and `28392434b421e136a5046f0fb86908aaf700654e` (executor uses returned run ID).
+- This remains source-only until exact-head build/lint and signed candidate verification complete. No real OpenCode run is claimed yet.
