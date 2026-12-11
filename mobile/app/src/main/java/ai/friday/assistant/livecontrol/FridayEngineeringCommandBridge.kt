@@ -640,6 +640,57 @@ internal object FridayEngineeringCommandBridge {
             .put("blockers", blockers)
     }
 
+    private fun summarizeBuilderTaskQueue(tasks: JSONArray): JSONObject {
+        val children = (0 until tasks.length()).mapNotNull { tasks.optJSONObject(it) }
+            .filter { it.optString("task_type") == "BOUNDED_DEVELOPMENT_STEP" }
+        val queued = children.filter { it.optString("status") == "QUEUED" }
+        val eligible = queued.filter { task ->
+            task.optBoolean("reversible", false) &&
+                task.optString("risk") == "LOW" &&
+                !task.optBoolean("requires_owner_approval", true) &&
+                ai.friday.assistant.bootstrap.plan.ObjectiveTaskDependencyGate.areSatisfied(task, tasks)
+        }
+        val parentQueued = (0 until tasks.length()).count { index ->
+            val task = tasks.optJSONObject(index) ?: return@count false
+            task.optString("status") == "QUEUED" &&
+                task.optString("task_type") in setOf("OBJECTIVE_SCOPE_ASSESSMENT", "PHASE_EVIDENCE_ASSESSMENT")
+        }
+        val statusCounts = JSONObject()
+        children.groupingBy { it.optString("status", "UNKNOWN") }.eachCount()
+            .forEach { (status, count) -> statusCounts.put(status, count) }
+        val reasons = JSONObject()
+            .put("not_low_risk", queued.count { it.optString("risk") != "LOW" })
+            .put("not_reversible", queued.count { !it.optBoolean("reversible", false) })
+            .put("owner_approval_required", queued.count { it.optBoolean("requires_owner_approval", true) })
+            .put("dependencies_unsatisfied", queued.count {
+                !ai.friday.assistant.bootstrap.plan.ObjectiveTaskDependencyGate.areSatisfied(it, tasks)
+            })
+        val sample = JSONArray()
+        queued.take(12).forEach { task ->
+            sample.put(JSONObject()
+                .put("task_id", task.optString("task_id").take(160))
+                .put("objective_id", task.optString("objective_id"))
+                .put("goal", task.optString("goal").take(180))
+                .put("risk", task.optString("risk", "UNKNOWN"))
+                .put("reversible", task.optBoolean("reversible", false))
+                .put("requires_owner_approval", task.optBoolean("requires_owner_approval", true))
+                .put("dependency_count", task.optJSONArray("dependencies")?.length() ?: 0)
+                .put("dependency_state", task.optString("dependency_state"))
+                .put("last_builder_error", task.optString("last_builder_error").take(300))
+                .put("last_builder_defer", task.optString("last_builder_defer").take(300))
+                .put("checkpoint_stage", task.optJSONObject("checkpoint")?.optString("stage") ?: "UNKNOWN"))
+        }
+        return JSONObject()
+            .put("bounded_child_count", children.size)
+            .put("queued_child_count", queued.size)
+            .put("eligible_child_count", eligible.size)
+            .put("queued_parent_count", parentQueued)
+            .put("child_status_counts", statusCounts)
+            .put("queued_ineligibility_counts", reasons)
+            .put("queued_child_sample", sample)
+            .put("eligibility_policy", "LOW_RISK_REVERSIBLE_NO_OWNER_APPROVAL_AND_DEPENDENCIES_SATISFIED")
+    }
+
     internal fun summarizeObjectiveLedger(ledger: JSONObject?): JSONObject {
         if (ledger == null) {
             return JSONObject().put("available", false).put("reason", "objective_ledger_not_initialized")
@@ -684,6 +735,7 @@ internal object FridayEngineeringCommandBridge {
                 }
             })
             .put("task_count", tasks.length())
+            .put("builder_task_queue", summarizeBuilderTaskQueue(tasks))
             .put("tasks", JSONArray().apply {
                 for (index in 0 until minOf(tasks.length(), 20)) {
                     val item = tasks.optJSONObject(index) ?: continue
