@@ -4675,3 +4675,10 @@ Next: finish exact-main compile/lint and workflow lint; fix any demonstrated fai
 - Root cause: an unquoted shell heredoc was used to interpolate Markdown and agent output. Repair: construct the PR body with a Python script that reads bounded environment values and the captured agent output; shell no longer interprets Markdown backticks or agent text. The next exact-head actionlint run is the required proof that this repair works.
 - Removed the optional provider API-key secret from the agent job. The first slice uses the unauthenticated OVH default or another unauthenticated HTTPS OpenAI-compatible endpoint. A future authenticated router must inject its credential through a separate isolated proxy; never place provider secrets in the coding agent's environment or readable config.
 - This failure is not hidden: the failed run never reached Android compile/lint because workflow lint failed first. No build or phone acceptance is claimed from that run.
+
+### 48.25.25 — 2026-12-11 Bounded retry for failed OpenCode runs
+
+- A completed failed OpenCode workflow is now retryable up to three total remote runs. Each run gets a distinct task-scoped workflow ID (`<task-id>-r1`, `-r2`, `-r3`) so a failed GitHub run cannot be mistaken for a new attempt.
+- Remote failures receive 10-minute then 20-minute cooldowns. The remote poll counter resets only when a run has conclusively failed; pending runs keep their existing ID and are never dispatched twice. After the third failed run, the objective is BLOCKED with its checkpoint and error retained.
+- This provides bounded single-provider rate-limit recovery before the later multi-provider router is added. It does not guarantee OVH capacity or bypass a provider's quota. No infinite model retry or remote status polling is permitted.
+- This retry refinement is source-only until the latest exact-main build/lint completes; no real OpenCode task or phone acceptance is claimed.
