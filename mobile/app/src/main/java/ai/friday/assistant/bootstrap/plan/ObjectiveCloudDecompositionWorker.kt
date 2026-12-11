@@ -171,7 +171,7 @@ class ObjectiveCloudDecompositionWorker(
                 enqueueSafeRetry(applicationContext, taskId, retryAttempt + 1)
                 android.util.Log.i(TAG, "Cloud decomposition was safely deferred; scheduled bounded automatic retry ${retryAttempt + 1}/$MAX_SAFE_RETRIES.")
             } else {
-                android.util.Log.w(TAG, "Cloud objective decomposition did not complete; the parent task remains queued and no ambiguous request was repeated.", failure)
+                android.util.Log.w(TAG, "Cloud objective decomposition did not complete; its persisted retry budget or checkpoint state now controls whether it remains queued or is blocked.", failure)
             }
             Result.success(
                 Data.Builder()
