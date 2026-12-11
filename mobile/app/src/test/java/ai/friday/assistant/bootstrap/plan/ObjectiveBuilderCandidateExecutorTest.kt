@@ -82,13 +82,37 @@ class ObjectiveBuilderCandidateExecutorTest {
     }
 
     @Test
-    fun localModelIsPreferredOverCloudEvenWhenRepositoryIsPrivate() {
+    fun privateRepositoryRemainsLocalEvenWhenCloudResourcesExist() {
         assertEquals(
             BuilderSourceSynthesisRoute.LOCAL,
             chooseBuilderSourceSynthesisRoute(
                 localModelAvailable = true,
                 cloudResourceAvailable = true,
                 repositoryPublic = false
+            )
+        )
+    }
+
+    @Test
+    fun verifiedPublicRepositoryAlwaysUsesCloudRegardlessOfLocalModelAvailability() {
+        assertEquals(
+            BuilderSourceSynthesisRoute.CLOUD,
+            chooseBuilderSourceSynthesisRoute(
+                localModelAvailable = true,
+                cloudResourceAvailable = true,
+                repositoryPublic = true
+            )
+        )
+    }
+
+    @Test
+    fun publicRepositoryNeverFallsBackToTheLocalModelWhenCloudIsUnavailable() {
+        assertEquals(
+            BuilderSourceSynthesisRoute.BLOCKED,
+            chooseBuilderSourceSynthesisRoute(
+                localModelAvailable = true,
+                cloudResourceAvailable = false,
+                repositoryPublic = true
             )
         )
     }
