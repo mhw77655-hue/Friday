@@ -121,6 +121,12 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(400, {"error": "incomplete_request"})
             return
 
+        try:
+            request_payload = json.loads(body)
+        except (TypeError, ValueError):
+            request_payload = {}
+        stream_requested = isinstance(request_payload, dict) and request_payload.get("stream") is True
+
         upstream_url = self.server.upstream_base_url + parsed.path[len("/v1"):]
         headers = {
             "Content-Type": self.headers.get("Content-Type", "application/json"),
@@ -134,6 +140,12 @@ class Handler(BaseHTTPRequestHandler):
                 request = urllib.request.Request(upstream_url, data=body, headers=headers, method="POST")
                 try:
                     with urllib.request.urlopen(request, timeout=UPSTREAM_TIMEOUT_SECONDS) as response:
+                        if stream_requested:
+                            # Send headers immediately, then relay SSE chunks as they
+                            # arrive. Buffering the entire stream made OpenCode's
+                            # response-header timer expire before it saw any headers.
+                            self.send_streaming_upstream(response)
+                            return
                         response_body = response.read(MAX_RESPONSE_BYTES + 1)
                         if len(response_body) > MAX_RESPONSE_BYTES:
                             self.send_json(502, {"error": "upstream_response_too_large"})
@@ -142,10 +154,13 @@ class Handler(BaseHTTPRequestHandler):
                         return
                 except urllib.error.HTTPError as error:
                     response_body = error.read(MAX_RESPONSE_BYTES + 1)
-                    if error.code == 429 and attempt < MAX_QUOTA_RETRIES:
+                    if error.code == 429:
+                        # Persist the provider's cooldown even on the final retry,
+                        # so a new SDK request cannot immediately hit the same quota.
                         cooldown = retry_after_seconds(error.headers.get("Retry-After"))
                         self.server.pacer.extend_cooldown_locked(cooldown)
-                        continue
+                        if attempt < MAX_QUOTA_RETRIES:
+                            continue
                     if len(response_body) > MAX_RESPONSE_BYTES:
                         self.send_json(502, {"error": "upstream_error_response_too_large"})
                     else:
@@ -156,11 +171,45 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json(502, {"error": "upstream_outcome_unknown"})
                     return
 
+    def send_streaming_upstream(self, response):
+        self.send_response(response.status)
+        content_type = response.headers.get("Content-Type")
+        if content_type:
+            self.send_header("Content-Type", content_type)
+        retry_after = response.headers.get("Retry-After")
+        if retry_after:
+            self.send_header("Retry-After", retry_after)
+        self.send_header("Cache-Control", "no-store")
+        # A close-delimited HTTP/1.1 body lets the client consume each SSE
+        # chunk immediately without buffering or inventing a content length.
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.close_connection = True
+        total = 0
+        try:
+            while True:
+                chunk = response.read1(16 * 1024)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > MAX_RESPONSE_BYTES:
+                    self.log_message("stream stopped after response size limit (%d bytes)", total)
+                    break
+                self.wfile.write(chunk)
+                self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError, TimeoutError, OSError) as error:
+            # Headers have already been sent; close the incomplete stream and
+            # let the bounded caller timeout/recovery path report the failure.
+            self.log_message("stream interrupted (%s)", type(error).__name__)
+
     def send_upstream(self, status, headers, body):
         self.send_response(status)
         content_type = headers.get("Content-Type")
         if content_type:
             self.send_header("Content-Type", content_type)
+        retry_after = headers.get("Retry-After")
+        if retry_after:
+            self.send_header("Retry-After", retry_after)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
