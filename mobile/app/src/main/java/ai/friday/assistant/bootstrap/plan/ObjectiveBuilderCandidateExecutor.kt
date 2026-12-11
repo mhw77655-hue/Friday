@@ -410,6 +410,8 @@ internal class ObjectiveBuilderCandidateExecutor(
             .replace(Regex("[^A-Za-z0-9._-]"), "-")
             .take(80)
             .padEnd(3, 'x')
+        val remoteAttempt = task.optInt("remote_agent_attempts", 0).coerceAtLeast(0) + 1
+        val workflowTaskId = taskId.take(74) + "-r" + remoteAttempt
         val goal = task.optString("goal").take(1_000)
         val instructions = buildString {
             appendLine(task.optString("instructions").take(2_500).ifBlank {
@@ -432,7 +434,7 @@ internal class ObjectiveBuilderCandidateExecutor(
             "OpenCode task envelope resembles a credential; no remote coding task was dispatched."
         }
 
-        val existingRun = repository.findOpenCodeBuilderRun(taskId)
+        val existingRun = repository.findOpenCodeBuilderRun(workflowTaskId)
         val priorDispatchWasCheckpointed =
             task.optInt("remote_agent_poll_attempts", 0) > 0 ||
                 task.optJSONObject("checkpoint")?.optString("stage") == "REMOTE_AGENT_RUNNING"
@@ -441,8 +443,8 @@ internal class ObjectiveBuilderCandidateExecutor(
                 "The previously dispatched OpenCode run is not visible yet; duplicate dispatch is suppressed."
             )
         } else {
-            repository.dispatchOpenCodeBuilder(taskId, goal, instructions, criteria)
-            repository.findOpenCodeBuilderRun(taskId)
+            repository.dispatchOpenCodeBuilder(workflowTaskId, goal, instructions, criteria)
+            repository.findOpenCodeBuilderRun(workflowTaskId)
                 ?: throw BuilderRemoteTaskPendingException(
                     "OpenCode task was dispatched; GitHub has not published its workflow run record yet."
                 )
@@ -458,7 +460,7 @@ internal class ObjectiveBuilderCandidateExecutor(
             )
         }
 
-        val receipt = JSONObject(repository.downloadOpenCodeBuilderSummary(remoteRun.id, taskId))
+        val receipt = JSONObject(repository.downloadOpenCodeBuilderSummary(remoteRun.id, workflowTaskId))
         return PublishedCandidate(
             number = receipt.getInt("pr_number"),
             url = receipt.getString("url"),
