@@ -1,30 +1,28 @@
 package ai.friday.assistant.livecontrol
 
 import androidx.work.Data
-import androidx.work.WorkInfo
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.util.UUID
 
 class BuilderWorkDiagnosticsTest {
     @Test
     fun `summary exposes task outcome without arbitrary provider payloads`() {
-        val info = WorkInfo.Builder(UUID.randomUUID(), WorkInfo.State.FAILED)
-            .setOutputData(
-                Data.Builder()
-                    .putString("status", "deferred_or_blocked")
-                    .putString("reason", "IOException")
-                    .putBoolean("automatic_retry_scheduled", true)
-                    .putInt("total_failure_attempts", 2)
-                    .putString("provider_response", "PRIVATE PROVIDER RESPONSE")
-                    .build()
-            )
+        val output = Data.Builder()
+            .putString("status", "deferred_or_blocked")
+            .putString("reason", "IOException")
+            .putBoolean("automatic_retry_scheduled", true)
+            .putInt("total_failure_attempts", 2)
+            .putString("provider_response", "PRIVATE PROVIDER RESPONSE")
             .build()
 
-        val summary = BuilderWorkDiagnostics.summarize(info, "objective-B-assess-12345678")
+        val summary = BuilderWorkDiagnostics.summarize(
+            state = "FAILED",
+            taskId = "objective-B-assess-12345678",
+            output = output
+        )
 
         assertEquals("FAILED", summary.getString("state"))
         assertEquals("objective-B-assess-12345678", summary.getString("task_id"))
@@ -38,16 +36,33 @@ class BuilderWorkDiagnosticsTest {
 
     @Test
     fun `missing output fields remain explicit and attempts never go negative`() {
-        val info = WorkInfo.Builder(UUID.randomUUID(), WorkInfo.State.SUCCEEDED)
-            .setOutputData(Data.Builder().putInt("total_failure_attempts", -7).build())
-            .build()
-
-        val summary = BuilderWorkDiagnostics.summarize(info, null)
+        val summary = BuilderWorkDiagnostics.summarize(
+            state = "SUCCEEDED",
+            taskId = null,
+            output = Data.Builder().putInt("total_failure_attempts", -7).build()
+        )
 
         assertEquals(JSONObject.NULL, summary.get("task_id"))
         assertEquals(JSONObject.NULL, summary.get("status"))
         assertEquals(JSONObject.NULL, summary.get("reason"))
         assertFalse(summary.getBoolean("automatic_retry_scheduled"))
         assertEquals(0, summary.getInt("total_failure_attempts"))
+    }
+
+    @Test
+    fun `summary bounds all externally supplied labels`() {
+        val summary = BuilderWorkDiagnostics.summarize(
+            state = "S".repeat(100),
+            taskId = "T".repeat(300),
+            output = Data.Builder()
+                .putString("status", "S".repeat(100))
+                .putString("reason", "R".repeat(200))
+                .build()
+        )
+
+        assertEquals(32, summary.getString("state").length)
+        assertEquals(160, summary.getString("task_id").length)
+        assertEquals(64, summary.getString("status").length)
+        assertEquals(80, summary.getString("reason").length)
     }
 }

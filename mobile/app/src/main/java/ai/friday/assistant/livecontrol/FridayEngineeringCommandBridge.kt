@@ -482,7 +482,13 @@ internal object FridayEngineeringCommandBridge {
                     tag.startsWith(ObjectiveCloudDecompositionWorker.WORK_TAG_PREFIX) &&
                         tag != ObjectiveCloudDecompositionWorker.WORK_TAG_PREFIX
                 }?.removePrefix(ObjectiveCloudDecompositionWorker.WORK_TAG_PREFIX)
-                put(BuilderWorkDiagnostics.summarize(workInfo, taskId))
+                put(
+                    BuilderWorkDiagnostics.summarize(
+                        state = workInfo.state.name,
+                        taskId = taskId,
+                        output = workInfo.outputData
+                    )
+                )
             }
         }
         // Candidate execution and CI/sandbox/review polling use separate
