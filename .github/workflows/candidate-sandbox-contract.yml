@@ -47,7 +47,7 @@ jobs:
       - name: Validate exact candidate and build/lint-only execution
         env:
           EXPECTED_SHA: ${{ github.sha }}
-          SUMMARY_DIR: ${{ runner.temp }}/friday-instrumented-sandbox-contract
+          SUMMARY_DIR: ${{ runner.temp }}/friday-build-only-sandbox-contract
         shell: bash
         run: |
           set -euo pipefail
@@ -71,7 +71,7 @@ jobs:
           }
           failed = [name for name, passed in checks.items() if not passed]
           if failed:
-              raise SystemExit("Instrumented sandbox contract failed: " + ", ".join(failed))
+              raise SystemExit("Build/lint-only sandbox contract failed: " + ", ".join(failed))
           print(json.dumps({
               "candidate_sha": expected_sha,
               "test_profile": summary["test_profile"],
