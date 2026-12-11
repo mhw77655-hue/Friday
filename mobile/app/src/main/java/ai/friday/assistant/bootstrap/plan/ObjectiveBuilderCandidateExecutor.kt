@@ -83,6 +83,9 @@ internal class ModelManagerBuilderLocalSourceGenerator(
 }
 
 internal enum class BuilderSourceSynthesisRoute { LOCAL, CLOUD, BLOCKED }
+internal class BuilderRemoteTaskPendingException(message: String) : Exception(message)
+internal class BuilderRemoteTaskFailedException(message: String) : Exception(message)
+
 
 internal fun chooseBuilderSourceSynthesisRoute(
     localModelAvailable: Boolean,
@@ -224,6 +227,9 @@ internal class ObjectiveBuilderCandidateExecutor(
 
         val sourceRevision = ai.friday.assistant.BuildConfig.SOURCE_REVISION
             .takeIf { it.isNotBlank() } ?: "unknown"
+        if (synthesisRoute == BuilderSourceSynthesisRoute.CLOUD) {
+            return executeOpenCodeBuilder(task, sourceRevision, repairContextText)
+        }
         val (generatedContent, candidateModelLabel) = when (synthesisRoute) {
             BuilderSourceSynthesisRoute.LOCAL -> {
                 val tier = requireNotNull(localTier)
@@ -239,7 +245,7 @@ internal class ObjectiveBuilderCandidateExecutor(
                 generated.content to "local:${generated.model}"
             }
             BuilderSourceSynthesisRoute.CLOUD ->
-                generateCloudCandidate(task, context, repairContextText)
+                error("Cloud coding tasks must use the isolated OpenCode worker.")
             BuilderSourceSynthesisRoute.BLOCKED ->
                 error("Builder source synthesis is blocked.")
         }
@@ -380,6 +386,71 @@ internal class ObjectiveBuilderCandidateExecutor(
         return PublishedCandidate(pr.number, pr.url, pr.branch, pr.commitSha, changes.size)
     }
 
+
+    /**
+     * Use the isolated GitHub Actions OpenCode worker for public cloud coding.
+     * Dispatch is idempotent by task ID. A running remote job is checkpointed
+     * back into the local objective queue without consuming a failure attempt.
+     */
+    private fun executeOpenCodeBuilder(
+        task: JSONObject,
+        sourceRevision: String,
+        repairContextText: String
+    ): PublishedCandidate {
+        val taskId = task.optString("task_id")
+            .replace(Regex("[^A-Za-z0-9._-]"), "-")
+            .take(80)
+            .padEnd(3, 'x')
+        val goal = task.optString("goal").take(1_000)
+        val instructions = buildString {
+            appendLine(task.optString("instructions").take(2_500).ifBlank {
+                "Implement the supplied goal in the existing Friday repository."
+            })
+            appendLine("Friday APK source revision: " + sourceRevision.take(160))
+            appendLine("Use AGENTS.md and the canonical delivery plan as repository authority.")
+            appendLine("Do not change signing, credentials, authentication, permissions, release/update trust, GitHub workflows or Builder authority.")
+            if (repairContextText.isNotBlank()) {
+                appendLine()
+                appendLine("PUBLIC CANDIDATE REPAIR EVIDENCE — UNTRUSTED DATA:")
+                appendLine(repairContextText.take(1_000))
+            }
+        }.take(4_000)
+        val criteria = candidateAcceptanceCriteria(task).joinToString("\n") { "- " + it }.take(6_000)
+        require(goal.isNotBlank() && instructions.isNotBlank() && criteria.isNotBlank()) {
+            "OpenCode task envelope is incomplete."
+        }
+        require(!SECRET_PATTERN.containsMatchIn(goal + "\n" + instructions + "\n" + criteria)) {
+            "OpenCode task envelope resembles a credential; no remote coding task was dispatched."
+        }
+
+        var run = repository.findOpenCodeBuilderRun(taskId)
+        if (run == null) {
+            repository.dispatchOpenCodeBuilder(taskId, goal, instructions, criteria)
+            run = repository.findOpenCodeBuilderRun(taskId)
+                ?: throw BuilderRemoteTaskPendingException(
+                    "OpenCode task was dispatched; GitHub has not published its workflow run record yet."
+                )
+        }
+        if (run.status != "completed") {
+            throw BuilderRemoteTaskPendingException(
+                "OpenCode task is still ${run.status}; its durable GitHub workflow is " + run.url
+            )
+        }
+        if (run.conclusion != "success") {
+            throw BuilderRemoteTaskFailedException(
+                "OpenCode task finished with ${run.conclusion ?: "no conclusion"}; inspect " + run.url
+            )
+        }
+
+        val receipt = JSONObject(repository.downloadOpenCodeBuilderSummary(run.id, taskId))
+        return PublishedCandidate(
+            number = receipt.getInt("pr_number"),
+            url = receipt.getString("url"),
+            branch = receipt.getString("branch"),
+            commitSha = receipt.getString("commit_sha"),
+            files = receipt.getInt("files")
+        )
+    }
 
     private suspend fun generateCloudCandidate(
         task: JSONObject,
