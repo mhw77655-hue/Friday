@@ -300,7 +300,42 @@ jobs:
           open(os.path.join(os.environ["RUNNER_TEMP"], "friday-opencode-prompt.md"), "w").write(prompt)
           PY
           PROMPT="$(cat "$RUNNER_TEMP/friday-opencode-prompt.md")"
-          timeout --signal=TERM --kill-after=20s 12m             opencode run --standalone --model friday/primary --agent friday-builder --auto --format json "$PROMPT"             > "$RUNNER_TEMP/friday-opencode-output.jsonl"             2> "$RUNNER_TEMP/friday-opencode-stderr.log"
+          # OpenCode 2.5.1 retries provider.rate-limit errors internally. Stop
+          # on the first retry event so Friday's durable task scheduler, not
+          # the agent process, owns cooldown and the bounded retry budget.
+          timeout --signal=TERM --kill-after=20s 12m python3 - <<'PY'
+          import json, os, subprocess, sys
+          output_path = os.path.join(os.environ["RUNNER_TEMP"], "friday-opencode-output.jsonl")
+          stderr_path = os.path.join(os.environ["RUNNER_TEMP"], "friday-opencode-stderr.log")
+          prompt_path = os.path.join(os.environ["RUNNER_TEMP"], "friday-opencode-prompt.md")
+          with open(prompt_path, encoding="utf-8") as handle:
+              prompt = handle.read()
+          command = [
+              "opencode", "run", "--standalone", "--model", "friday/primary",
+              "--agent", "friday-builder", "--auto", "--format", "json", prompt
+          ]
+          with open(output_path, "w", encoding="utf-8") as output, open(stderr_path, "w", encoding="utf-8") as errors:
+              process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=errors, text=True, bufsize=1)
+              for line in process.stdout:
+                  output.write(line)
+                  output.flush()
+                  try:
+                      event = json.loads(line)
+                  except (TypeError, ValueError):
+                      continue
+                  error = event.get("error") if isinstance(event, dict) else None
+                  if (event.get("type") == "retry" and isinstance(error, dict)
+                          and error.get("type") == "provider.rate-limit"):
+                      print("Provider rate limit detected; stopping OpenCode retries. Durable Builder cooldown owns the next attempt.", flush=True)
+                      process.terminate()
+                      try:
+                          process.wait(timeout=5)
+                      except subprocess.TimeoutExpired:
+                          process.kill()
+                          process.wait()
+                      sys.exit(75)
+              sys.exit(process.wait())
+          PY
 
       - name: Capture bounded candidate patch and agent evidence
         if: always()
