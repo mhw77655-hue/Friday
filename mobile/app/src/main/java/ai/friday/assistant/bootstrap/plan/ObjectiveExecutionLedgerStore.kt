@@ -136,7 +136,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
                     } else {
                         val hash = objectiveById[objectiveId]?.optString("content_sha256").orEmpty()
                         if (hash.isNotBlank() && task.optString("scope_content_sha256") == hash) {
-                            activeObjectiveHashes += "$objectiveId:$hash"
+                            registerObjectiveAssessmentScope(objectiveId, hash, activeObjectiveHashes)
                         }
                     }
                 }
@@ -830,3 +830,11 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         private const val EXECUTION_LEASE_STALE_MS = 6 * 60 * 60 * 1000L
     }
 }
+
+
+/** Returns true only once for each canonical objective scope in a ledger pass. */
+internal fun registerObjectiveAssessmentScope(
+    objectiveId: String,
+    contentHash: String,
+    activeObjectiveHashes: MutableSet<String>
+): Boolean = activeObjectiveHashes.add("$objectiveId:$contentHash")
