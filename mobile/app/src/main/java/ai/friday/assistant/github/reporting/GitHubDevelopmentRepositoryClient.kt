@@ -757,6 +757,27 @@ class GitHubDevelopmentRepositoryClient(
     @Suppress("UNUSED_PARAMETER")
     fun selectCandidateSandboxProfile(checkDetails: List<String>): String = "android-debug"
 
+    /** Read the exact run returned by workflow_dispatch before list indexing catches up. */
+    fun findOpenCodeBuilderRunById(runId: Long, taskId: String): OpenCodeBuilderRun? {
+        require(runId > 0L) { "OpenCode workflow run ID is invalid." }
+        require(taskId.matches(Regex("[A-Za-z0-9._-]{3,80}"))) { "OpenCode task id is malformed." }
+        val run = getJson(apiRoot + "/actions/runs/" + runId)
+        val title = run.optString("display_title").ifBlank { run.optString("name") }
+        if (title != "Friday OpenCode task " + taskId) return null
+        val url = run.optString("html_url")
+        if (!url.startsWith("https://github.com/")) return null
+        return OpenCodeBuilderRun(
+            id = run.optLong("id", -1L).takeIf { it > 0L } ?: return null,
+            title = title,
+            status = run.optString("status", "unknown"),
+            conclusion = run.optString("conclusion").takeIf { value ->
+                value.isNotBlank() && value != "null"
+            },
+            url = url,
+            headSha = run.optString("head_sha")
+        )
+    }
+
     /** Find the durable workflow run for a stable Friday OpenCode task ID. */
     fun findOpenCodeBuilderRun(taskId: String): OpenCodeBuilderRun? {
         require(taskId.matches(Regex("[A-Za-z0-9._-]{3,80}"))) { "OpenCode task id is malformed." }
