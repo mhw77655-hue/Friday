@@ -60,7 +60,11 @@ class ObjectiveExecutionWorker(
             // Finish its ready child work before spending provider quota decomposing
             // unrelated roadmap objectives.
             val priorityBuilderChild = store.nextQueuedChildTask(preferredObjectiveId = "F")
-            val parent = if (priorityBuilderChild == null) store.nextQueuedParentTask() else null
+            // Do not let additional decomposition starve already executable work
+            // from another objective. Objective F remains first, then any eligible
+            // child runs before the next parent consumes another cloud-planner call.
+            val nextEligibleChild = priorityBuilderChild ?: store.nextQueuedChildTask()
+            val parent = if (nextEligibleChild == null) store.nextQueuedParentTask() else null
             if (parent != null) {
                 // Builder planning is cloud-only. The local conversational/model
                 // stack is the repair target and must never be a prerequisite for
@@ -280,8 +284,7 @@ class ObjectiveExecutionWorker(
             // Public repository candidates always use the independent cloud
             // coding agent. A local model may only serve a positively verified
             // private, on-device task; unknown visibility blocks both routes.
-            val child = priorityBuilderChild ?: store.nextQueuedChildTask()
-                ?: return@withContext Result.success()
+            val child = nextEligibleChild ?: return@withContext Result.success()
             if (token == null) {
                 android.util.Log.i(TAG, "Builder is blocked on repository authorization; the durable task remains queued for the credential event.")
                 return@withContext Result.success()
