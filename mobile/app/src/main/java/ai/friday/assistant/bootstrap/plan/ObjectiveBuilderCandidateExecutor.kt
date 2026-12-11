@@ -23,12 +23,11 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Local-first Builder candidate executor.
- * A genuinely loaded local resident/reasoning model keeps repository source on-device.
- * For a verified public repository, the no-additional-payment cloud route delegates
- * coding to an isolated OpenCode GitHub Actions worker. The worker returns a bounded
- * candidate PR receipt; Friday still owns durable task state and CI/sandbox verification.
- * Private or unverified repositories remain local-only. No task can merge or release.
+ * Cloud-first Builder candidate executor.
+ * Verified public repositories are handled only by the isolated OpenCode cloud worker;
+ * local conversational models are never a fallback for public cloud engineering.
+ * Private or unverified repositories may use the local-only path so source never leaves
+ * the handset. Friday owns durable task state and CI/sandbox verification. No task merges or releases.
  */
 /**
  * Fail closed before Builder source context is read or sent to any cloud resource.
@@ -93,10 +92,11 @@ internal fun chooseBuilderSourceSynthesisRoute(
     cloudResourceAvailable: Boolean,
     repositoryPublic: Boolean
 ): BuilderSourceSynthesisRoute = when {
-    // Public repository source is already externally available; prefer the
-    // dedicated no-additional-payment pool for stronger Builder synthesis.
-    // Private or unverified repositories remain strictly on-device.
-    cloudResourceAvailable && repositoryPublic -> BuilderSourceSynthesisRoute.CLOUD
+    // Public repository engineering is cloud-only. If its cloud resource is
+    // unavailable, wait; never silently substitute the local model being repaired.
+    repositoryPublic && cloudResourceAvailable -> BuilderSourceSynthesisRoute.CLOUD
+    repositoryPublic -> BuilderSourceSynthesisRoute.BLOCKED
+    // Private or unverified source stays on-device and is never sent to cloud.
     localModelAvailable -> BuilderSourceSynthesisRoute.LOCAL
     else -> BuilderSourceSynthesisRoute.BLOCKED
 }
