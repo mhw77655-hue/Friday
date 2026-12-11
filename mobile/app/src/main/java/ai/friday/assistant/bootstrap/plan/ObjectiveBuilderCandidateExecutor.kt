@@ -451,8 +451,12 @@ internal class ObjectiveBuilderCandidateExecutor(
                 "The previously dispatched OpenCode run is not visible yet; duplicate dispatch is suppressed."
             )
         } else {
-            repository.dispatchOpenCodeBuilder(workflowTaskId, goal, instructions, criteria)
-            repository.findOpenCodeBuilderRun(workflowTaskId)
+            val dispatchedRunId = repository.dispatchOpenCodeBuilder(
+                workflowTaskId, goal, instructions, criteria
+            )
+            dispatchedRunId?.let {
+                repository.findOpenCodeBuilderRunById(it, workflowTaskId)
+            } ?: repository.findOpenCodeBuilderRun(workflowTaskId)
                 ?: throw BuilderRemoteTaskPendingException(
                     "OpenCode task was dispatched; GitHub has not published its workflow run record yet."
                 )
