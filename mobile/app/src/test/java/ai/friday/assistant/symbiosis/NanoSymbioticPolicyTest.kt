@@ -9,6 +9,47 @@ class NanoSymbioticPolicyTest {
     private val policy = NanoSymbioticPolicy()
 
     @Test
+    fun `model admission subtracts learned reserves before applying the Android reserve`() {
+        val raw = HostResourceState(
+            availableMemoryMb = 1900,
+            cpuLoadPercent = 20.0,
+            thermalLevel = 0,
+            batteryPercent = 80,
+            isCharging = false,
+            availableStorageMb = 4096
+        )
+        val workingSet = ModelWorkingSetEstimate(
+            modelFileBytes = 700L * 1024L * 1024L,
+            directWeightBytes = 700L * 1024L * 1024L,
+            convertedWeightBytes = 0L,
+            auxiliaryBytes = 0L,
+            complete = true
+        )
+
+        // The old raw-RAM path admitted this model (1,900 MB looked sufficient),
+        // although 500 MB was already committed to host-study and Liquid reserves.
+        assertTrue(policy.admitModel(raw, workingSet, 2048).allowed)
+
+        val admissionHost = hostAfterModelAdmissionReserves(
+            host = raw,
+            hostStudyReserveMb = 300,
+            learnedReasoningReserveMb = 200
+        )
+        assertEquals(1400L, admissionHost.availableMemoryMb)
+
+        val admission = policy.admitModel(admissionHost, workingSet, 2048)
+        assertFalse(admission.allowed)
+        assertTrue(admission.requiredMemoryMb > admissionHost.availableMemoryMb)
+    }
+
+    @Test
+    fun `effective headroom reports the same minimum reserve used by model admission`() {
+        assertEquals(888L, effectiveModelAdmissionHeadroomMb(1400L, 512L))
+        assertEquals(632L, effectiveModelAdmissionHeadroomMb(1400L, 768L))
+        assertEquals(0L, effectiveModelAdmissionHeadroomMb(400L, 192L))
+    }
+
+    @Test
     fun `nano admission adjustment preserves measured CPU and thermal provenance`() {
         val measured = ai.friday.assistant.model.FakeResourceSnapshot(
             availableMemoryMb = 2_000,
