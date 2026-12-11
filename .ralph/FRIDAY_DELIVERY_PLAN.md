@@ -4682,3 +4682,15 @@ Next: finish exact-main compile/lint and workflow lint; fix any demonstrated fai
 - Remote failures receive 10-minute then 20-minute cooldowns. The remote poll counter resets only when a run has conclusively failed; pending runs keep their existing ID and are never dispatched twice. After the third failed run, the objective is BLOCKED with its checkpoint and error retained.
 - This provides bounded single-provider rate-limit recovery before the later multi-provider router is added. It does not guarantee OVH capacity or bypass a provider's quota. No infinite model retry or remote status polling is permitted.
 - This retry refinement is source-only until the latest exact-main build/lint completes; no real OpenCode task or phone acceptance is claimed.
+
+### 48.25.26 — 2026-12-11 Cloud Builder independence correction
+
+The Builder's engineering execution is now explicitly independent of Friday's resident/conversational models.
+
+- Objective decomposition no longer prefers or invokes ObjectiveTaskDecomposer on the phone. Every queued public objective/phase packet is sent to the dedicated cloud Builder planner, which verifies GitHub repository visibility before sending the canonical public-only projection.
+- Public-repository source generation is cloud-only through the isolated OpenCode GitHub Actions worker. If the cloud resource is unavailable, the task waits; it cannot silently fall back to the phone's local model.
+- Local source synthesis is allowed only for positively verified private repositories, where source remains on-device. If repository visibility is unknown or the visibility check fails, execution is blocked rather than guessing that local fallback is safe.
+- Builder readiness now reports CLOUD_ONLY when the cloud resource is registered, reports local model availability only as diagnostic/private-path information, and does not count local models as planning or cloud execution prerequisites.
+- Regression tests were updated for cloud-only planning, public cloud routing, private-only local routing and unknown-visibility blocking. These tests are source changes only; they have not been run. No automated test suite or emulator job is authorized.
+- This fixes the circular dependency: the cloud Builder can work on Friday's model subsystem without requiring Friday's own resident model to plan or generate public-repository code. It still depends on the configured cloud endpoint and GitHub authorization; alternate-provider failover remains a later router addition.
+- Verification status: source changes are on main; exact-head Android build/lint and workflow-lint are pending. No real OpenCode task, candidate PR or task-specific CI has yet been proven. The next acceptance gate is an installed build reporting CLOUD_ONLY, followed by one real public-repository task that produces a candidate PR and exact-commit build/lint evidence.
