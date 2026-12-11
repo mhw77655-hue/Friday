@@ -228,7 +228,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         }
         ledger.put("tasks", tasks)
             .put("updated_at_epoch_ms", System.currentTimeMillis())
-            .put("execution_state", "ALL_OBJECTIVES_DECOMPOSED_AWAITING_EXECUTOR")
+            .put("execution_state", deriveObjectiveExecutionState(tasks))
         writeAtomically(ledgerFile, ledger.toString(2))
         return ledger
     }
@@ -313,7 +313,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
             .put("updated_at_epoch_ms", System.currentTimeMillis())
         ledger.put("tasks", tasks)
             .put("updated_at_epoch_ms", System.currentTimeMillis())
-            .put("execution_state", "WORK_BREAKDOWN_READY_CLOUD_BUILDER")
+            .put("execution_state", deriveObjectiveExecutionState(tasks))
         writeAtomically(ledgerFile, ledger.toString(2))
     }
 
@@ -839,3 +839,30 @@ internal fun registerObjectiveAssessmentScope(
     contentHash: String,
     activeObjectiveHashes: MutableSet<String>
 ): Boolean = activeObjectiveHashes.add("$objectiveId:$contentHash")
+
+
+/**
+ * Derive the ledger's summary from durable task states. Never label queued
+ * parent assessments as decomposed merely because reconciliation completed.
+ */
+internal fun deriveObjectiveExecutionState(tasks: JSONArray): String {
+    val parentTypes = setOf("PHASE_EVIDENCE_ASSESSMENT", "OBJECTIVE_SCOPE_ASSESSMENT")
+    val entries = (0 until tasks.length()).mapNotNull { tasks.optJSONObject(it) }
+    val parents = entries.filter { it.optString("task_type") in parentTypes }
+    val children = entries.filter { it.optString("task_type") == "BOUNDED_DEVELOPMENT_STEP" }
+    return when {
+        entries.any { it.optString("status") == "CANDIDATE_PUBLISHED" } ->
+            "CANDIDATE_PUBLISHED_AWAITING_INDEPENDENT_VERIFICATION"
+        children.any { it.optString("status") == "EXECUTING" } ->
+            "BUILDER_CHILD_EXECUTION_IN_PROGRESS"
+        parents.any { it.optString("status") == "QUEUED" } ->
+            "OBJECTIVE_ASSESSMENTS_QUEUED_AWAITING_DECOMPOSITION"
+        parents.any { it.optString("status") == "BLOCKED" } ->
+            "OBJECTIVE_DECOMPOSITION_BLOCKED"
+        children.any { it.optString("status") == "QUEUED" } ->
+            "WORK_BREAKDOWN_READY_CLOUD_BUILDER"
+        children.any { it.optString("status") == "BLOCKED" } ->
+            "BUILDER_CHILD_EXECUTION_BLOCKED"
+        else -> "ALL_OBJECTIVES_DECOMPOSED_AWAITING_EXECUTOR"
+    }
+}

@@ -7,6 +7,38 @@ import org.junit.Test
 
 class ObjectiveCloudDecompositionWorkerTest {
     @Test
+    fun supersededWorkRequeuesOnlyTheCurrentDurableQueueHead() {
+        assertEquals(
+            "objective-a-phase-0-assess-head",
+            ObjectiveCloudDecompositionWorker.nextParentTaskToEnqueue(
+                requestedTaskId = "objective-b-assess-later",
+                nextQueuedParentTaskId = "objective-a-phase-0-assess-head"
+            )
+        )
+        assertEquals(
+            null,
+            ObjectiveCloudDecompositionWorker.nextParentTaskToEnqueue(
+                requestedTaskId = "objective-a-phase-0-assess-head",
+                nextQueuedParentTaskId = "objective-a-phase-0-assess-head"
+            )
+        )
+        assertEquals(
+            null,
+            ObjectiveCloudDecompositionWorker.nextParentTaskToEnqueue(
+                requestedTaskId = "stale-parent",
+                nextQueuedParentTaskId = null
+            )
+        )
+        assertEquals(
+            null,
+            ObjectiveCloudDecompositionWorker.nextParentTaskToEnqueue(
+                requestedTaskId = "stale-parent",
+                nextQueuedParentTaskId = ""
+            )
+        )
+    }
+
+    @Test
     fun cloudProjectionRequiresCredentialAndVerifiedPublicRepositoryVisibility() {
         assertTrue(!ObjectiveCloudDecompositionWorker.mayDispatchPublicProjection(false, false))
         assertTrue(!ObjectiveCloudDecompositionWorker.mayDispatchPublicProjection(false, true))
@@ -119,7 +151,7 @@ class ObjectiveCloudDecompositionWorkerTest {
         )
         projection.validate(1_000L)
         assertEquals(BuilderCloudTaskProjection.Classification.PUBLIC, projection.classification)
-        assertEquals(parent.getString("task_id"), projection.taskId)
+        assertEquals(parent.getString("task_id") + "-g0", projection.taskId)
         assertTrue(projection.context.contains("Canonical public scope."))
         assertTrue(projection.context.contains("a".repeat(64)))
         assertTrue(projection.context.contains("source-backed evidence map"))
