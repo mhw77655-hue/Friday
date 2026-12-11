@@ -329,6 +329,85 @@ class GitHubDevelopmentRepositoryClientTest {
         }
     }
 
+    @Test fun `OpenCode dispatch creates a durable task request without Actions write scope`() {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"workflow_runs":[]}"""))
+        server.enqueue(MockResponse().setResponseCode(404).setBody("""{"message":"Not Found"}"""))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"commit":{"sha":"$sha1"}}"""))
+        server.start()
+        try {
+            val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
+            val client = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
+            assertEquals(null, client.dispatchOpenCodeBuilder(
+                "task-abc123", "Fix bounded issue", "Only edit the proxy and tests.", "Diff stays in scope."
+            ))
+            val lookup = server.takeRequest()
+            assertEquals("GET", lookup.method)
+            assertTrue(lookup.path!!.endsWith("/actions/workflows/opencode-builder.yml/runs?branch=main&per_page=100"))
+            val preflight = server.takeRequest()
+            assertEquals("GET", preflight.method)
+            assertEquals("/repos/mhw77655-hue/Friday/contents/builder-requests/task-abc123.json", preflight.path)
+            val create = server.takeRequest()
+            assertEquals("PUT", create.method)
+            assertEquals(preflight.path, create.path)
+            val payload = JSONObject(create.body.readUtf8())
+            assertEquals("main", payload.getString("branch"))
+            assertEquals("Friday OpenCode task task-abc123", payload.getString("message"))
+            val request = JSONObject(String(Base64.getDecoder().decode(payload.getString("content")), Charsets.UTF_8))
+            assertEquals("Fix bounded issue", request.getString("goal"))
+            assertEquals("Only edit the proxy and tests.", request.getString("instructions"))
+            assertEquals("Diff stays in scope.", request.getString("acceptance_criteria"))
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test fun `OpenCode dispatch reuses an identical durable request after an ambiguous prior response`() {
+        val taskDocument = JSONObject()
+            .put("goal", "Fix bounded issue")
+            .put("instructions", "Only edit the proxy and tests.")
+            .put("acceptance_criteria", "Diff stays in scope.")
+            .toString(2) + "\n"
+        val encoded = Base64.getEncoder().encodeToString(taskDocument.toByteArray(Charsets.UTF_8))
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"workflow_runs":[]}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody(
+            JSONObject().put("content", encoded).toString()
+        ))
+        server.start()
+        try {
+            val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
+            val client = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
+            assertEquals(null, client.dispatchOpenCodeBuilder(
+                "task-abc123", "Fix bounded issue", "Only edit the proxy and tests.", "Diff stays in scope."
+            ))
+            assertEquals(2, server.requestCount)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test fun `OpenCode task run lookup includes push-triggered request commits`() {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(200).setBody(
+            """{"workflow_runs":[{"name":"Friday OpenCode task task-abc123","display_title":"Friday OpenCode task task-abc123","id":654,"status":"in_progress","html_url":"https://github.com/mhw77655-hue/Friday/actions/runs/654","head_sha":"$sha1"}]}"""
+        ))
+        server.start()
+        try {
+            val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
+            val run = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
+                .findOpenCodeBuilderRun("task-abc123")
+            assertEquals(654L, run?.id)
+            assertEquals("in_progress", run?.status)
+            assertEquals(sha1, run?.headSha)
+            assertTrue(server.takeRequest().path!!.endsWith(
+                "/actions/workflows/opencode-builder.yml/runs?branch=main&per_page=100"
+            ))
+        } finally {
+            server.shutdown()
+        }
+    }
+
     @Test fun `candidate sandbox dispatch sends only typed task sha and fixed profile`() {
         val server = MockWebServer()
         server.enqueue(MockResponse().setResponseCode(200).setBody(

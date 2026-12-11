@@ -679,37 +679,55 @@ class GitHubDevelopmentRepositoryClient(
         }
         findOpenCodeBuilderRun(taskId)?.let { return it.id }
 
-        val baseSha = validSha(getRef("main"), "mainline")
+        // Use a narrowly-scoped Contents API commit as the durable queue signal.
+        // The agent workflow is triggered only by a new builder-requests/*.json
+        // file on main. This avoids requiring Actions:write on the handset.
+        val taskPath = "builder-requests/" + taskId + ".json"
+        val taskUrl = apiRoot + "/contents/" + encodePath(taskPath)
+        val taskDocument = JSONObject()
+            .put("goal", goal)
+            .put("instructions", instructions)
+            .put("acceptance_criteria", acceptanceCriteria)
+            .toString(2) + "\n"
+        if (existingOpenCodeTaskRequestMatches(taskUrl, taskDocument)) return null
+
         val payload = JSONObject()
-            .put("ref", "main")
-            .put("inputs", JSONObject()
-                .put("task_id", taskId)
-                .put("base_sha", baseSha)
-                .put("goal", goal)
-                .put("instructions", instructions)
-                .put("acceptance_criteria", acceptanceCriteria))
-        val response = request(
-            apiRoot + "/actions/workflows/opencode-builder.yml/dispatches",
-            "POST",
-            payload.toString()
-        )
+            .put("message", "Friday OpenCode task " + taskId)
+            .put(
+                "content",
+                Base64.getEncoder().encodeToString(taskDocument.toByteArray(StandardCharsets.UTF_8))
+            )
+            .put("branch", "main")
+        val response = request(taskUrl, "PUT", payload.toString())
         response.use {
             when (it.code) {
-                // GitHub's current workflow-dispatch API returns 200 with the
-                // newly-created run ID. Older API behavior returned 204; accept
-                // both so a successful dispatch is never misrecorded as failure.
-                200 -> {
-                    val body = runCatching { JSONObject(it.body?.string().orEmpty()) }
-                        .getOrElse {
-                            throw IOException("GitHub accepted the OpenCode dispatch but returned invalid run metadata.")
-                        }
-                    val runId = body.optLong("workflow_run_id", -1L)
-                    if (runId > 0L) return runId
-                    return findOpenCodeBuilderRun(taskId)?.id
-                }
-                204 -> return findOpenCodeBuilderRun(taskId)?.id
-                else -> throw IOException(apiError(it.code, "dispatch the isolated OpenCode Builder worker"))
+                200, 201 -> return null
+                // A concurrent/replayed create is safe only when the immutable
+                // task envelope already at this ID is byte-for-byte identical.
+                409, 422 -> if (existingOpenCodeTaskRequestMatches(taskUrl, taskDocument)) return null
+                else -> Unit
             }
+            throw IOException(apiError(it.code, "enqueue the isolated OpenCode Builder task"))
+        }
+    }
+
+    private fun existingOpenCodeTaskRequestMatches(taskUrl: String, expectedContent: String): Boolean {
+        val response = request(taskUrl, "GET", null)
+        response.use {
+            if (it.code == 404) return false
+            if (!it.isSuccessful) {
+                throw IOException(apiError(it.code, "inspect the existing OpenCode task request"))
+            }
+            val body = runCatching { JSONObject(it.body?.string().orEmpty()) }
+                .getOrElse { throw IOException("GitHub returned an unreadable OpenCode task request.") }
+            val encoded = body.optString("content").replace("\n", "")
+            val existing = runCatching {
+                String(Base64.getMimeDecoder().decode(encoded), StandardCharsets.UTF_8)
+            }.getOrElse { throw IOException("GitHub returned invalid task request encoding.") }
+            if (existing != expectedContent) {
+                throw IOException("The OpenCode task identifier already exists with a different immutable request.")
+            }
+            return true
         }
     }
 
@@ -757,7 +775,7 @@ class GitHubDevelopmentRepositoryClient(
     @Suppress("UNUSED_PARAMETER")
     fun selectCandidateSandboxProfile(checkDetails: List<String>): String = "android-debug"
 
-    /** Read the exact run returned by workflow_dispatch before list indexing catches up. */
+    /** Read the exact run returned by a workflow trigger before list indexing catches up. */
     fun findOpenCodeBuilderRunById(runId: Long, taskId: String): OpenCodeBuilderRun? {
         require(runId > 0L) { "OpenCode workflow run ID is invalid." }
         require(taskId.matches(Regex("[A-Za-z0-9._-]{3,80}"))) { "OpenCode task id is malformed." }
@@ -782,7 +800,7 @@ class GitHubDevelopmentRepositoryClient(
     fun findOpenCodeBuilderRun(taskId: String): OpenCodeBuilderRun? {
         require(taskId.matches(Regex("[A-Za-z0-9._-]{3,80}"))) { "OpenCode task id is malformed." }
         val json = getJson(
-            apiRoot + "/actions/workflows/opencode-builder.yml/runs?branch=main&event=workflow_dispatch&per_page=100"
+            apiRoot + "/actions/workflows/opencode-builder.yml/runs?branch=main&per_page=100"
         )
         val runs = json.optJSONArray("workflow_runs") ?: JSONArray()
         val expectedTitle = "Friday OpenCode task " + taskId

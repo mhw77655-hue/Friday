@@ -1,5 +1,5 @@
 name: Friday OpenCode Builder
-run-name: Friday OpenCode task ${{ inputs.task_id || github.sha }}
+run-name: ${{ inputs.task_id && format('Friday OpenCode task {0}', inputs.task_id) || github.event.head_commit.message || format('Friday OpenCode task {0}', github.sha) }}
 
 on:
   # Friday can enqueue a bounded task by committing one validated request file
