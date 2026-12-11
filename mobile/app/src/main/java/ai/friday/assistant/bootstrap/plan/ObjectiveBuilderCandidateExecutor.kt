@@ -455,7 +455,7 @@ internal class ObjectiveBuilderCandidateExecutor(
                 workflowTaskId, goal, instructions, criteria
             )
             dispatchedRunId?.let {
-                repository.findOpenCodeBuilderRunById(it, workflowTaskId)
+                runCatching { repository.findOpenCodeBuilderRunById(it, workflowTaskId) }.getOrNull()
             } ?: repository.findOpenCodeBuilderRun(workflowTaskId)
                 ?: throw BuilderRemoteTaskPendingException(
                     "OpenCode task was dispatched; GitHub has not published its workflow run record yet."
