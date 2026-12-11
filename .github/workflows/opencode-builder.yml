@@ -79,7 +79,7 @@ jobs:
               if len(added) != 1 or modified or removed:
                   sys.exit("A Builder push must add exactly one task request JSON file and change no other files.")
               task_file = added[0]
-              match = re.fullmatch(r"builder-requests/([A-Za-z0-9._-]{3,80})\\.json", task_file)
+              match = re.fullmatch(r"builder-requests/([A-Za-z0-9._-]{3,80})\.json", task_file)
               if not match:
                   sys.exit("Builder push path is not a valid task request.")
               task_id = match.group(1)
@@ -93,7 +93,7 @@ jobs:
           delimiter = "FRIDAY_" + uuid.uuid4().hex
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               for key, value in {"task_id": task_id, "base_sha": base_sha, "task_file": task_file}.items():
-                  output.write(f"{key}<<{delimiter}\\n{value}\\n{delimiter}\\n")
+                  output.write(f"{key}<<{delimiter}\n{value}\n{delimiter}\n")
           PY
 
       - name: Checkout exact source revision without a write credential
@@ -129,7 +129,7 @@ jobs:
           limits = {"goal": 1000, "instructions": 4000, "acceptance_criteria": 6000}
           secret = re.compile(
               r"(?i)(github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|"
-              r"sk-(?:proj-)?[A-Za-z0-9_-]{20,}|bearer\\s+[A-Za-z0-9._-]{20,}|"
+              r"sk-(?:proj-)?[A-Za-z0-9_-]{20,}|bearer\s+[A-Za-z0-9._-]{20,}|"
               r"-----BEGIN [A-Z ]*PRIVATE KEY-----)"
           )
           for key, limit in limits.items():
@@ -141,7 +141,7 @@ jobs:
           delimiter = "FRIDAY_" + uuid.uuid4().hex
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               for key, value in values.items():
-                  output.write(f"{key}<<{delimiter}\\n{value}\\n{delimiter}\\n")
+                  output.write(f"{key}<<{delimiter}\n{value}\n{delimiter}\n")
           PY
 
       - name: Confirm source revision belongs to current mainline
