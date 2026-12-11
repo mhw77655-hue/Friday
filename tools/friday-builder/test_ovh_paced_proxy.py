@@ -27,21 +27,41 @@ class FakeClock:
 class PacerTests(unittest.TestCase):
     def test_spaces_requests_by_minimum_interval(self):
         clock = FakeClock()
-        pacer = RequestPacer(spacing=35.0, clock=clock.now, sleeper=clock.sleep)
+        pacer = RequestPacer(spacing=60.0, clock=clock.now, sleeper=clock.sleep)
         with pacer.serialized_request():
             pacer.wait_for_slot_locked()
         with pacer.serialized_request():
             pacer.wait_for_slot_locked()
-        self.assertEqual(clock.sleeps, [35.0])
-        self.assertEqual(pacer.next_slot, 70.0)
+        self.assertEqual(clock.sleeps, [60.0])
+        self.assertEqual(pacer.next_slot, 120.0)
 
     def test_cooldown_extends_existing_slot(self):
         clock = FakeClock()
-        pacer = RequestPacer(spacing=35.0, clock=clock.now, sleeper=clock.sleep)
+        pacer = RequestPacer(spacing=60.0, clock=clock.now, sleeper=clock.sleep)
         with pacer.serialized_request():
             pacer.wait_for_slot_locked()
             pacer.extend_cooldown_locked(60.0)
         self.assertEqual(pacer.next_slot, 60.0)
+
+    def test_rate_limit_cooldown_is_rejected_without_sleeping(self):
+        clock = FakeClock()
+        pacer = RequestPacer(spacing=60.0, clock=clock.now, sleeper=clock.sleep)
+        with pacer.serialized_request():
+            pacer.extend_cooldown_locked(90.0)
+            self.assertEqual(pacer.quota_cooldown_remaining_locked(), 90.0)
+        clock.value = 30.0
+        with pacer.serialized_request():
+            self.assertEqual(pacer.quota_cooldown_remaining_locked(), 60.0)
+        self.assertEqual(clock.sleeps, [])
+
+    def test_startup_quota_window_delays_first_upstream_call(self):
+        clock = FakeClock()
+        pacer = RequestPacer(
+            spacing=60.0, clock=clock.now, sleeper=clock.sleep, initial_delay_seconds=60.0
+        )
+        with pacer.serialized_request():
+            pacer.wait_for_slot_locked()
+        self.assertEqual(clock.sleeps, [60.0])
 
     def test_retry_after_is_bounded(self):
         self.assertEqual(retry_after_seconds("90"), 90.0)
@@ -67,7 +87,7 @@ class PacerTests(unittest.TestCase):
 
             def __init__(self, handler):
                 self.handler = handler
-                self.chunks = [b"data: first\\n\\n", b"data: [DONE]\\n\\n", b""]
+                self.chunks = [b"data: first\n\n", b"data: [DONE]\n\n", b""]
 
             def read1(self, _size):
                 self.assert_headers_sent()

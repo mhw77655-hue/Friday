@@ -17,23 +17,26 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 DEFAULT_UPSTREAM = "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1"
-MIN_SPACING_SECONDS = 35.0
+MIN_SPACING_SECONDS = 60.0
 DEFAULT_COOLDOWN_SECONDS = 60.0
-MAX_QUOTA_RETRIES = 2
 MAX_REQUEST_BYTES = 2 * 1024 * 1024
 MAX_RESPONSE_BYTES = 8 * 1024 * 1024
 UPSTREAM_TIMEOUT_SECONDS = 180
 
 
 class RequestPacer:
-    def __init__(self, spacing=MIN_SPACING_SECONDS, clock=time.monotonic, sleeper=time.sleep):
+    def __init__(
+        self, spacing=MIN_SPACING_SECONDS, clock=time.monotonic, sleeper=time.sleep,
+        initial_delay_seconds=0.0
+    ):
         if spacing < 1.0 or spacing > 120.0:
             raise ValueError("spacing must be between 1 and 120 seconds")
         self.spacing = spacing
         self.clock = clock
         self.sleeper = sleeper
         self.lock = threading.Lock()
-        self.next_slot = 0.0
+        self.next_slot = self.clock() + max(0.0, float(initial_delay_seconds))
+        self.quota_blocked_until = 0.0
 
     @contextmanager
     def serialized_request(self):
@@ -52,11 +55,17 @@ class RequestPacer:
             now = self.clock()
         self.next_slot = now + self.spacing
 
+    def quota_cooldown_remaining_locked(self):
+        if not self.lock.locked():
+            raise RuntimeError("request pacing lock must be held")
+        return max(0.0, self.quota_blocked_until - self.clock())
+
     def extend_cooldown_locked(self, seconds):
         if not self.lock.locked():
             raise RuntimeError("request pacing lock must be held")
         bounded = min(max(float(seconds), 1.0), 180.0)
-        self.next_slot = max(self.next_slot, self.clock() + bounded)
+        self.quota_blocked_until = max(self.quota_blocked_until, self.clock() + bounded)
+        self.next_slot = max(self.next_slot, self.quota_blocked_until)
 
 
 def retry_after_seconds(value, default=DEFAULT_COOLDOWN_SECONDS):
@@ -86,7 +95,8 @@ class ProxyServer(ThreadingHTTPServer):
     def __init__(self, address, handler, upstream_base_url):
         super().__init__(address, handler)
         self.upstream_base_url = validate_upstream_base_url(upstream_base_url)
-        self.pacer = RequestPacer()
+        # Leave one full anonymous-provider quota window before the first call.
+        self.pacer = RequestPacer(initial_delay_seconds=60.0)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -135,41 +145,57 @@ class Handler(BaseHTTPRequestHandler):
         }
         # Serialize the full upstream request so concurrent agent calls share one quota.
         with self.server.pacer.serialized_request():
-            for attempt in range(MAX_QUOTA_RETRIES + 1):
-                self.server.pacer.wait_for_slot_locked()
-                request = urllib.request.Request(upstream_url, data=body, headers=headers, method="POST")
-                try:
-                    with urllib.request.urlopen(request, timeout=UPSTREAM_TIMEOUT_SECONDS) as response:
-                        if stream_requested:
-                            # Send headers immediately, then relay SSE chunks as they
-                            # arrive. Buffering the entire stream made OpenCode's
-                            # response-header timer expire before it saw any headers.
-                            self.send_streaming_upstream(response)
-                            return
-                        response_body = response.read(MAX_RESPONSE_BYTES + 1)
-                        if len(response_body) > MAX_RESPONSE_BYTES:
-                            self.send_json(502, {"error": "upstream_response_too_large"})
-                            return
-                        self.send_upstream(response.status, response.headers, response_body)
+            remaining = self.server.pacer.quota_cooldown_remaining_locked()
+            if remaining > 0:
+                retry_after = max(1, int(remaining + 0.999))
+                self.send_json(
+                    429,
+                    {"error": "provider_rate_limited", "retry_after_seconds": retry_after},
+                    retry_after_seconds=retry_after,
+                )
+                return
+            self.server.pacer.wait_for_slot_locked()
+            request = urllib.request.Request(upstream_url, data=body, headers=headers, method="POST")
+            try:
+                with urllib.request.urlopen(request, timeout=UPSTREAM_TIMEOUT_SECONDS) as response:
+                    if stream_requested:
+                        # Send headers immediately, then relay SSE chunks as they
+                        # arrive. Buffering the entire stream made OpenCode's
+                        # response-header timer expire before it saw any headers.
+                        self.send_streaming_upstream(response)
                         return
-                except urllib.error.HTTPError as error:
-                    response_body = error.read(MAX_RESPONSE_BYTES + 1)
-                    if error.code == 429:
-                        # Persist the provider's cooldown even on the final retry,
-                        # so a new SDK request cannot immediately hit the same quota.
-                        cooldown = retry_after_seconds(error.headers.get("Retry-After"))
-                        self.server.pacer.extend_cooldown_locked(cooldown)
-                        if attempt < MAX_QUOTA_RETRIES:
-                            continue
+                    response_body = response.read(MAX_RESPONSE_BYTES + 1)
+                    if len(response_body) > MAX_RESPONSE_BYTES:
+                        self.send_json(502, {"error": "upstream_response_too_large"})
+                        return
+                    self.send_upstream(response.status, response.headers, response_body)
+                    return
+            except urllib.error.HTTPError as error:
+                response_body = error.read(MAX_RESPONSE_BYTES + 1)
+                if error.code == 429:
+                    # Never replay a quota rejection inside the proxy. Return it
+                    # immediately and block subsequent calls until Retry-After.
+                    cooldown = retry_after_seconds(error.headers.get("Retry-After"))
+                    self.server.pacer.extend_cooldown_locked(cooldown)
                     if len(response_body) > MAX_RESPONSE_BYTES:
                         self.send_json(502, {"error": "upstream_error_response_too_large"})
                     else:
-                        self.send_upstream(error.code, error.headers, response_body)
+                        self.send_upstream(
+                            error.code,
+                            error.headers,
+                            response_body,
+                            retry_after_seconds=max(1, int(cooldown + 0.999)),
+                        )
                     return
-                except (urllib.error.URLError, TimeoutError, OSError):
-                    # The endpoint may have accepted the request. Never replay ambiguity.
-                    self.send_json(502, {"error": "upstream_outcome_unknown"})
-                    return
+                if len(response_body) > MAX_RESPONSE_BYTES:
+                    self.send_json(502, {"error": "upstream_error_response_too_large"})
+                else:
+                    self.send_upstream(error.code, error.headers, response_body)
+                return
+            except (urllib.error.URLError, TimeoutError, OSError):
+                # The endpoint may have accepted the request. Never replay ambiguity.
+                self.send_json(502, {"error": "upstream_outcome_unknown"})
+                return
 
     def send_streaming_upstream(self, response):
         self.send_response(response.status)
@@ -202,24 +228,26 @@ class Handler(BaseHTTPRequestHandler):
             # let the bounded caller timeout/recovery path report the failure.
             self.log_message("stream interrupted (%s)", type(error).__name__)
 
-    def send_upstream(self, status, headers, body):
+    def send_upstream(self, status, headers, body, retry_after_seconds=None):
         self.send_response(status)
         content_type = headers.get("Content-Type")
         if content_type:
             self.send_header("Content-Type", content_type)
-        retry_after = headers.get("Retry-After")
+        retry_after = retry_after_seconds if retry_after_seconds is not None else headers.get("Retry-After")
         if retry_after:
-            self.send_header("Retry-After", retry_after)
+            self.send_header("Retry-After", str(retry_after))
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(body)
 
-    def send_json(self, status, payload):
+    def send_json(self, status, payload, retry_after_seconds=None):
         body = json.dumps(payload, separators=(",", ":")).encode()
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
+        if retry_after_seconds is not None:
+            self.send_header("Retry-After", str(retry_after_seconds))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(body)

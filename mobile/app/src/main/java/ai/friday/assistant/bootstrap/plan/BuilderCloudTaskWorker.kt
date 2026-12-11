@@ -246,7 +246,7 @@ class BuilderCloudTaskException(message: String) : Exception(message)
 internal object BuilderCloudRequestPacer {
     private const val PREFS = "friday_builder_cloud_request_pacer"
     private const val NEXT_SLOT = "next_provider_slot_epoch_ms"
-    internal const val MIN_REQUEST_SPACING_MS = 35_000L
+    internal const val MIN_REQUEST_SPACING_MS = 60_000L
     internal const val RATE_LIMIT_COOLDOWN_MS = 60_000L
     private val lock = Any()
 
