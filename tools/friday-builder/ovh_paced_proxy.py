@@ -7,6 +7,7 @@ cooldown/retry. Ambiguous transport failures are never replayed.
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
 import json
 import threading
 import time
@@ -34,19 +35,28 @@ class RequestPacer:
         self.lock = threading.Lock()
         self.next_slot = 0.0
 
-    def wait_for_slot(self):
+    @contextmanager
+    def serialized_request(self):
+        # Hold the lock for the complete upstream exchange so parallel callers
+        # cannot race the free provider's per-IP/model request quota.
         with self.lock:
-            now = self.clock()
-            delay = max(0.0, self.next_slot - now)
-            if delay:
-                self.sleeper(delay)
-                now = self.clock()
-            self.next_slot = now + self.spacing
+            yield
 
-    def cooldown(self, seconds):
+    def wait_for_slot_locked(self):
+        if not self.lock.locked():
+            raise RuntimeError("request pacing lock must be held")
+        now = self.clock()
+        delay = max(0.0, self.next_slot - now)
+        if delay:
+            self.sleeper(delay)
+            now = self.clock()
+        self.next_slot = now + self.spacing
+
+    def extend_cooldown_locked(self, seconds):
+        if not self.lock.locked():
+            raise RuntimeError("request pacing lock must be held")
         bounded = min(max(float(seconds), 1.0), 180.0)
-        with self.lock:
-            self.next_slot = max(self.next_slot, self.clock()) + bounded
+        self.next_slot = max(self.next_slot, self.clock() + bounded)
 
 
 def retry_after_seconds(value, default=DEFAULT_COOLDOWN_SECONDS):
@@ -118,12 +128,9 @@ class Handler(BaseHTTPRequestHandler):
             "User-Agent": "Friday-OpenCode-Paced-Proxy/1.0",
         }
         # Serialize the full upstream request so concurrent agent calls share one quota.
-        with self.server.pacer.lock:
+        with self.server.pacer.serialized_request():
             for attempt in range(MAX_QUOTA_RETRIES + 1):
-                delay = max(0.0, self.server.pacer.next_slot - time.monotonic())
-                if delay:
-                    time.sleep(delay)
-                self.server.pacer.next_slot = time.monotonic() + self.server.pacer.spacing
+                self.server.pacer.wait_for_slot_locked()
                 request = urllib.request.Request(upstream_url, data=body, headers=headers, method="POST")
                 try:
                     with urllib.request.urlopen(request, timeout=UPSTREAM_TIMEOUT_SECONDS) as response:
@@ -137,9 +144,7 @@ class Handler(BaseHTTPRequestHandler):
                     response_body = error.read(MAX_RESPONSE_BYTES + 1)
                     if error.code == 429 and attempt < MAX_QUOTA_RETRIES:
                         cooldown = retry_after_seconds(error.headers.get("Retry-After"))
-                        self.server.pacer.next_slot = max(
-                            self.server.pacer.next_slot, time.monotonic() + cooldown
-                        )
+                        self.server.pacer.extend_cooldown_locked(cooldown)
                         continue
                     if len(response_body) > MAX_RESPONSE_BYTES:
                         self.send_json(502, {"error": "upstream_error_response_too_large"})

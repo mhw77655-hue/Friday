@@ -137,6 +137,9 @@ class ObjectiveCloudDecompositionWorker(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
+            if (failure is BuilderCloudRateLimitedException) {
+                BuilderCloudRequestPacer.markRateLimited(applicationContext)
+            }
             // Retry automatically only when the journal proves no request was sent, or
             // every selected provider explicitly rejected before generation (quota).
             // The total failure budget lives in the objective ledger, so a later periodic

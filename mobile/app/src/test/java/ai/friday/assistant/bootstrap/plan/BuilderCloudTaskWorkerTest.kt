@@ -35,6 +35,29 @@ class BuilderCloudTaskWorkerTest {
     }
 
     @Test
+    fun explicitQuotaCooldownOutlivesRequestSpacingAndProcessRestarts() {
+        assertEquals(
+            70_000L,
+            BuilderCloudRequestPacer.extendCooldown(
+                nowMs = 10_000L,
+                nextAllowedAtMs = 45_000L
+            )
+        )
+        assertEquals(
+            90_000L,
+            BuilderCloudRequestPacer.extendCooldown(
+                nowMs = 10_000L,
+                nextAllowedAtMs = 90_000L
+            )
+        )
+        val deferred = BuilderCloudRequestPacer.reserve(
+            nowMs = 10_000L,
+            nextAllowedAtMs = BuilderCloudRequestPacer.extendCooldown(10_000L, 45_000L)
+        )
+        assertEquals(60_000L, deferred.delayMs)
+    }
+
+    @Test
     fun completedOutputIsRecoveredWithoutAnotherProviderCall() {
         val calls = AtomicInteger()
         val provider = FakeProvider {

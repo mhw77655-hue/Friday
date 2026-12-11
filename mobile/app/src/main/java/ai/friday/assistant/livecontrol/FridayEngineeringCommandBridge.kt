@@ -749,6 +749,10 @@ internal object FridayEngineeringCommandBridge {
                         .put("executor", item.optString("executor"))
                         .put("dependency_state", item.optString("dependency_state"))
                         .put("checkpoint_stage", item.optJSONObject("checkpoint")?.optString("stage") ?: "UNKNOWN")
+                        .put("decomposition_attempts", item.optInt("decomposition_attempts", 0))
+                        .put("last_decomposition_error", item.optString("last_decomposition_error").take(300))
+                        .put("automatic_retry_exhausted", item.optBoolean("automatic_retry_exhausted", false))
+                        .put("resume_requires_owner_action", item.optBoolean("resume_requires_owner_action", false))
                         .put("created_at_epoch_ms", item.optLong("created_at_epoch_ms"))
                         .put("updated_at_epoch_ms", item.optLong("updated_at_epoch_ms")))
                 }

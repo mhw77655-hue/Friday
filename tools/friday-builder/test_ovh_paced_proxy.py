@@ -25,17 +25,20 @@ class PacerTests(unittest.TestCase):
     def test_spaces_requests_by_minimum_interval(self):
         clock = FakeClock()
         pacer = RequestPacer(spacing=35.0, clock=clock.now, sleeper=clock.sleep)
-        pacer.wait_for_slot()
-        pacer.wait_for_slot()
+        with pacer.serialized_request():
+            pacer.wait_for_slot_locked()
+        with pacer.serialized_request():
+            pacer.wait_for_slot_locked()
         self.assertEqual(clock.sleeps, [35.0])
         self.assertEqual(pacer.next_slot, 70.0)
 
     def test_cooldown_extends_existing_slot(self):
         clock = FakeClock()
         pacer = RequestPacer(spacing=35.0, clock=clock.now, sleeper=clock.sleep)
-        pacer.wait_for_slot()
-        pacer.cooldown(60.0)
-        self.assertEqual(pacer.next_slot, 95.0)
+        with pacer.serialized_request():
+            pacer.wait_for_slot_locked()
+            pacer.extend_cooldown_locked(60.0)
+        self.assertEqual(pacer.next_slot, 60.0)
 
     def test_retry_after_is_bounded(self):
         self.assertEqual(retry_after_seconds("90"), 90.0)

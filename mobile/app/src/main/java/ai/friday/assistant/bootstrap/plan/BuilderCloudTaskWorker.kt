@@ -247,6 +247,7 @@ internal object BuilderCloudRequestPacer {
     private const val PREFS = "friday_builder_cloud_request_pacer"
     private const val NEXT_SLOT = "next_provider_slot_epoch_ms"
     internal const val MIN_REQUEST_SPACING_MS = 35_000L
+    internal const val RATE_LIMIT_COOLDOWN_MS = 60_000L
     private val lock = Any()
 
     internal data class Reservation(val delayMs: Long, val nextAllowedAtMs: Long)
@@ -257,6 +258,26 @@ internal object BuilderCloudRequestPacer {
             delayMs = (slot - nowMs).coerceAtLeast(0L),
             nextAllowedAtMs = slot + MIN_REQUEST_SPACING_MS
         )
+    }
+
+    internal fun extendCooldown(
+        nowMs: Long,
+        nextAllowedAtMs: Long,
+        cooldownMs: Long = RATE_LIMIT_COOLDOWN_MS
+    ): Long = maxOf(nextAllowedAtMs, nowMs + cooldownMs.coerceAtLeast(0L))
+
+    /** Persist provider quota cooldown so periodic workers/process restarts cannot bypass it. */
+    fun markRateLimited(context: Context, nowMs: Long = System.currentTimeMillis()) {
+        val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        synchronized(lock) {
+            val nextAllowedAt = extendCooldown(
+                nowMs = nowMs,
+                nextAllowedAtMs = preferences.getLong(NEXT_SLOT, 0L)
+            )
+            check(preferences.edit().putLong(NEXT_SLOT, nextAllowedAt).commit()) {
+                "Could not persist the Builder provider quota cooldown."
+            }
+        }
     }
 
     suspend fun awaitSlot(context: Context) {

@@ -373,6 +373,7 @@ class ObjectiveExecutionWorker(
                 }
                 return@withContext Result.success()
             } catch (rateLimited: BuilderCloudRateLimitedException) {
+                BuilderCloudRequestPacer.markRateLimited(applicationContext)
                 val attempts = store.recordChildTaskFailure(
                     taskId,
                     "No-additional-payment Builder resources are rate-limited; durable work was deferred."
