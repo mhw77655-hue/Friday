@@ -263,7 +263,11 @@ private fun EnvironmentCard(
                         Icon(Icons.Filled.Delete, contentDescription = "Delete", tint = FridayColors.CoreWarning)
                     }
                 }
-            } else if (!isActive) {
+            }
+            // Custom profiles are just as activatable as built-ins. Previously
+            // their cards exposed edit/delete only, making registered profiles
+            // impossible to select from the Environment screen.
+            if (!isActive) {
                 Button(
                     onClick = onActivate,
                     modifier = Modifier
