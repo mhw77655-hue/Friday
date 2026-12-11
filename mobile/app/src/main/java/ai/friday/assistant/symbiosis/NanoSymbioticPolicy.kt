@@ -32,6 +32,39 @@ data class HostResourceState(
     val memoryReadingStatus: String = "android_activity_manager"
 )
 
+/**
+ * Convert raw host RAM into the headroom available to model admission.
+ *
+ * The controller reports host-study and learned Liquid Symbiosis reserves
+ * separately from Nano's own reserve. Subtract those learned reserves once
+ * before calling NanoSymbioticPolicy; the policy then applies its own Android
+ * safety floor (at least 512 MB) and adaptive reserve. Passing raw RAM while
+ * only taking max(reserves) lets the native loader over-admit and fail at
+ * allocation time.
+ */
+internal fun hostAfterModelAdmissionReserves(
+    host: HostResourceState,
+    hostStudyReserveMb: Long,
+    learnedReasoningReserveMb: Long
+): HostResourceState {
+    val afterHostStudy = (
+        host.availableMemoryMb.coerceAtLeast(0L) -
+            hostStudyReserveMb.coerceAtLeast(0L)
+        ).coerceAtLeast(0L)
+    val afterLiquid = (
+        afterHostStudy - learnedReasoningReserveMb.coerceAtLeast(0L)
+        ).coerceAtLeast(0L)
+    return host.copy(availableMemoryMb = afterLiquid)
+}
+
+internal fun effectiveModelAdmissionHeadroomMb(
+    availableAfterLearnedReservesMb: Long,
+    adaptiveReserveMb: Long
+): Long = (
+    availableAfterLearnedReservesMb.coerceAtLeast(0L) -
+        maxOf(512L, adaptiveReserveMb.coerceAtLeast(0L))
+    ).coerceAtLeast(0L)
+
 enum class SymbioticMode { CRITICAL, ECO, BALANCED, PERFORMANCE }
 
 /** The current workload envelope NAE recommends for Friday's own organs. */
