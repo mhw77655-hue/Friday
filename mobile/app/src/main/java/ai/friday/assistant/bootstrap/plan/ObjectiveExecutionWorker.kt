@@ -278,8 +278,8 @@ class ObjectiveExecutionWorker(
             }
 
             // Public repository candidates always use the independent cloud
-            // coding agent. A local model may only serve a private, on-device
-            // task when repository visibility cannot be verified as public.
+            // coding agent. A local model may only serve a positively verified
+            // private, on-device task; unknown visibility blocks both routes.
             val child = priorityBuilderChild ?: store.nextQueuedChildTask()
                 ?: return@withContext Result.success()
             if (token == null) {

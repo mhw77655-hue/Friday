@@ -26,8 +26,9 @@ import org.json.JSONObject
  * Cloud-first Builder candidate executor.
  * Verified public repositories are handled only by the isolated OpenCode cloud worker;
  * local conversational models are never a fallback for public cloud engineering.
- * Private or unverified repositories may use the local-only path so source never leaves
- * the handset. Friday owns durable task state and CI/sandbox verification. No task merges or releases.
+ * Only positively verified private repositories may use the local-only path so source never
+ * leaves the handset; unknown visibility is blocked. Friday owns durable task state and
+ * CI/sandbox verification. No task merges or releases.
  */
 /**
  * Fail closed before Builder source context is read or sent to any cloud resource.
@@ -175,9 +176,11 @@ internal class ObjectiveBuilderCandidateExecutor(
         // Verified public repositories use the independent cloud coding worker.
         // Only positively verified private repositories may use the local-only path;
         // unknown visibility blocks both routes before repository context is read.
-        val localTier = localSourceGenerator?.availableTier()
         val cloudAvailable = builderCloudRouter?.resourceIds()?.isNotEmpty() == true
         val repositoryVisibility = runCatching { repository.isRepositoryPublic() }.getOrNull()
+        // Do not even query the phone's model manager for public or unverified
+        // repositories. The cloud Builder is independent of conversational models.
+        val localTier = if (repositoryVisibility == false) localSourceGenerator?.availableTier() else null
         val repositoryPublic = repositoryVisibility == true
         val synthesisRoute = chooseBuilderSourceSynthesisRoute(
             localModelAvailable = localTier != null,
@@ -413,8 +416,10 @@ internal class ObjectiveBuilderCandidateExecutor(
             .replace(Regex("[^A-Za-z0-9._-]"), "-")
             .take(80)
             .padEnd(3, 'x')
+        val remoteGeneration = task.optInt("remote_agent_generation", 0).coerceAtLeast(0)
         val remoteAttempt = task.optInt("remote_agent_attempts", 0).coerceAtLeast(0) + 1
-        val workflowTaskId = taskId.take(74) + "-r" + remoteAttempt
+        val workflowSuffix = "-g" + remoteGeneration + "-r" + remoteAttempt
+        val workflowTaskId = taskId.take((80 - workflowSuffix.length).coerceAtLeast(3)) + workflowSuffix
         val goal = task.optString("goal").take(1_000)
         val instructions = buildString {
             appendLine(task.optString("instructions").take(2_500).ifBlank {

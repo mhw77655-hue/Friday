@@ -772,6 +772,11 @@ class ObjectiveExecutionLedgerStore(context: Context) {
                     task.optInt("decomposition_generation", 0).coerceAtLeast(0) +
                         (if (task.optString("task_type") in PARENT_TASK_TYPES) 1 else 0)
                 )
+                .put(
+                    "remote_agent_generation",
+                    task.optInt("remote_agent_generation", 0).coerceAtLeast(0) +
+                        (if (task.optString("task_type") == "BOUNDED_DEVELOPMENT_STEP") 1 else 0)
+                )
                 .put("decomposition_attempts", 0)
                 .put("builder_attempts", 0)
                 .put("remote_agent_attempts", 0)

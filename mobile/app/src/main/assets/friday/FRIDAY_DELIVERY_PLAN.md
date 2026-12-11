@@ -4709,3 +4709,10 @@ The Builder's engineering execution is now explicitly independent of Friday's re
 - Once Objective F has produced eligible low-risk reversible child work, those F tasks run before decomposing unrelated roadmap objectives. Candidate CI, sandbox and review evidence still take precedence over generating additional patches.
 - This avoids spending the free provider's limited request budget on unrelated objectives while the Builder is still being repaired. Other objectives remain queued and are not discarded.
 - This scheduling change is source-only pending exact-head build/lint and phone acceptance. No automated test suites or emulator/device tests were run.
+
+### 48.25.29 — 2026-12-11 Final cloud-agent scope and resume isolation
+
+- The OpenCode executor no longer even queries the handset's local model manager for public or unverified repositories. Local tier discovery is performed only after GitHub positively verifies that a repository is private; unknown visibility blocks both routes.
+- The OpenCode candidate path guard now protects actual security/update/runtime directories and credential/auth/signing/policy files without blanket-blocking model source files merely because their names contain ModelRuntime or ModelUpdate. This allows the agent to repair model diagnostics and model-update logic while keeping the app updater, runtime service directory and authority boundaries protected.
+- An explicit owner resume now increments a remote-agent generation for eligible child tasks. New OpenCode workflow IDs include generation and bounded attempt numbers, so an owner-approved retry cannot accidentally attach to an old failed or incomplete workflow run.
+- These changes preserve the cloud-only public Builder boundary and do not add provider failover. The exact-head build and signed candidate remain the acceptance gate; no real OpenCode task is claimed yet.

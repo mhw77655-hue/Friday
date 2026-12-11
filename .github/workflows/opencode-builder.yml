@@ -319,10 +319,15 @@ jobs:
               "docs/",
               ".ralph/",
           )
-          protected = (
-              "security", "credential", "secret", "sign", "update",
-              "permission", "manifest", "github", "auth", "policy", "runtime",
+          protected_file_fragments = (
+              "credential", "secret", "signing", "permission", "manifest",
+              "github", "auth", "policy",
           )
+          protected_directory_segments = {
+              "security", "credential", "credentials", "secret", "secrets",
+              "signing", "permission", "permissions", "manifest", "github",
+              "auth", "policy", "runtime", "update", "updates",
+          }
           forbidden_files = {
               "mobile/app/src/main/java/ai/friday/assistant/bootstrap/plan/ObjectiveExecutionWorker.kt",
               "mobile/app/src/main/java/ai/friday/assistant/bootstrap/plan/ObjectiveExecutionLedgerStore.kt",
@@ -331,7 +336,13 @@ jobs:
           }
           for path in paths:
               low = path.lower()
-              if not path.startswith(allowed) or any(x in low for x in protected) or path in forbidden_files:
+              segments = set(low.split("/"))
+              if (
+                  not path.startswith(allowed)
+                  or any(fragment in low for fragment in protected_file_fragments)
+                  or segments.intersection(protected_directory_segments)
+                  or path in forbidden_files
+              ):
                   sys.exit("Candidate touched a protected or out-of-scope path: " + path)
           diff = subprocess.check_output(["git", "diff", "--cached", "--binary"])
           if len(diff) > 524288:
