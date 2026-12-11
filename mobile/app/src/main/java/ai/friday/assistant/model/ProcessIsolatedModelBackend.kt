@@ -36,6 +36,7 @@ class ProcessIsolatedModelBackend(context: Context) : StreamingModelBackend, Mod
     private val streamChannels = ConcurrentHashMap<Int, Channel<GenerationEvent>>()
     private val knownHandles = ConcurrentHashMap<ModelHandle, Boolean>()
     private val unavailableReasons = ConcurrentHashMap<ModelHandle, String>()
+    private val resolvedModelIds = ResolvedModelIdentityStore()
 
     @Volatile private var remote: Messenger? = null
     @Volatile private var connection: ServiceConnection? = null
@@ -96,6 +97,7 @@ class ProcessIsolatedModelBackend(context: Context) : StreamingModelBackend, Mod
                         connection = null
                         knownHandles.clear()
                         unavailableReasons.clear()
+                        resolvedModelIds.clear()
                         val failure = IllegalStateException("Friday's isolated inference process stopped.")
                         pending.values.toList().forEach { it.resumeWithException(failure) }
                         pending.clear()
@@ -159,11 +161,32 @@ class ProcessIsolatedModelBackend(context: Context) : StreamingModelBackend, Mod
         }
         val response = request(InferenceService.MSG_LOAD, data)
         val handle = ModelHandle(response.getLong(InferenceService.KEY_HANDLE_ID), config.modelId)
-        val available = response.getBoolean(InferenceService.KEY_AVAILABLE, false)
-        knownHandles[handle] = available
-        if (available) unavailableReasons.remove(handle)
-        else unavailableReasons[handle] = response.getString(InferenceService.KEY_UNAVAILABLE_REASON)
-            ?: "The isolated inference service did not make the selected model available."
+        val serviceAvailable = response.getBoolean(InferenceService.KEY_AVAILABLE, false)
+        val resolvedModelId = response.getString(InferenceService.KEY_RESOLVED_MODEL_ID)
+        val identityRecorded = serviceAvailable && resolvedModelIds.record(handle, resolvedModelId)
+        knownHandles[handle] = identityRecorded
+        if (identityRecorded) {
+            unavailableReasons.remove(handle)
+        } else {
+            resolvedModelIds.remove(handle)
+            if (serviceAvailable) {
+                // Fail closed and release a service handle that cannot be tied to
+                // the concrete model selected by the production backend.
+                try {
+                    request(InferenceService.MSG_UNLOAD, Bundle().apply {
+                        putLong(InferenceService.KEY_HANDLE_ID, handle.id)
+                    })
+                } catch (_: Exception) {
+                    // The service may already have disconnected; its teardown owns cleanup.
+                }
+            }
+            unavailableReasons[handle] = response.getString(InferenceService.KEY_UNAVAILABLE_REASON)
+                ?: if (serviceAvailable) {
+                    "The isolated inference service did not report the resolved model identity."
+                } else {
+                    "The isolated inference service did not make the selected model available."
+                }
+        }
         return handle
     }
 
@@ -304,11 +327,15 @@ class ProcessIsolatedModelBackend(context: Context) : StreamingModelBackend, Mod
         })
         knownHandles.remove(handle)
         unavailableReasons.remove(handle)
+        resolvedModelIds.remove(handle)
     }
 
     override fun isLoaded(handle: ModelHandle): Boolean = knownHandles.containsKey(handle)
 
     override fun isAvailable(handle: ModelHandle): Boolean = knownHandles[handle] == true
+
+    override fun resolvedModelId(handle: ModelHandle): String? =
+        if (isLoaded(handle) && isAvailable(handle)) resolvedModelIds.resolve(handle) else null
 
     override fun unavailableReason(handle: ModelHandle): String? = unavailableReasons[handle]
 }
