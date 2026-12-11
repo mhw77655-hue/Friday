@@ -99,6 +99,7 @@ class FridayEngineeringCommandBridgeBuilderReadinessTest {
         assertTrue(result.getBoolean("local_investigation_available"))
         assertFalse(result.getBoolean("local_execution_authorized"))
         assertFalse(result.getBoolean("local_source_synthesis_enabled"))
+        assertTrue(result.getBoolean("local_private_source_synthesis_available"))
         assertEquals("WAITING_FOR_CLOUD_RESOURCE", result.getString("source_synthesis_environment"))
         assertFalse(result.getBoolean("candidate_publication_ready"))
         assertTrue(result.getJSONArray("blockers").toString().contains("github_repository_credential_missing"))
