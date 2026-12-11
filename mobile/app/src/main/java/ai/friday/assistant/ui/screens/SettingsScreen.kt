@@ -1218,6 +1218,10 @@ fun SettingsScreen(
 
         }
         SettingsGroup("GitHub and advanced development", "GitHub token, repository access, REA repair, memory and Builder controls", developmentExpanded, { developmentExpanded = !developmentExpanded }) {
+            var antiGemExpanded by remember { mutableStateOf(false) }
+            SettingsGroup("AntiGem coding environment", "Connect the installed Android IDE and hand it bounded coding tasks", antiGemExpanded, { antiGemExpanded = !antiGemExpanded }) {
+                AntiGemSettingsSection(context)
+            }
             var repositoryExpanded by remember { mutableStateOf(false) }
             var agentRelayExpanded by remember { mutableStateOf(false) }
             var reaExpanded by remember { mutableStateOf(false) }
