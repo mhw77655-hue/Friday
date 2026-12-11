@@ -7,6 +7,22 @@ import org.junit.Test
 
 class FridayEngineeringCommandBridgeBuilderReadinessTest {
     @Test
+    fun explicitKickReplacesOnlyObservableNonRunningWork() {
+        assertTrue(FridayEngineeringCommandBridge.shouldKickBuilder(
+            workStatusAvailable = true,
+            workerActive = false
+        ))
+        assertFalse(FridayEngineeringCommandBridge.shouldKickBuilder(
+            workStatusAvailable = true,
+            workerActive = true
+        ))
+        assertFalse(FridayEngineeringCommandBridge.shouldKickBuilder(
+            workStatusAvailable = false,
+            workerActive = false
+        ))
+    }
+
+    @Test
     fun freeBuilderPoolMakesCloudReadyWithoutChatGptConsent() {
         val result = FridayEngineeringCommandBridge.summarizeBuilderReadiness(
             chatGptConsentEnabled = false,
