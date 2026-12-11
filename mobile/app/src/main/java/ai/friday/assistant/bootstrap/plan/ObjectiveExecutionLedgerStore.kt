@@ -764,6 +764,11 @@ class ObjectiveExecutionLedgerStore(context: Context) {
                     task.optBoolean("requires_owner_approval", true))
             ) continue
             task.put("status", "QUEUED")
+                .put(
+                    "decomposition_generation",
+                    task.optInt("decomposition_generation", 0).coerceAtLeast(0) +
+                        if (task.optString("task_type") in PARENT_TASK_TYPES) 1 else 0
+                )
                 .put("decomposition_attempts", 0)
                 .put("builder_attempts", 0)
                 .put("remote_agent_attempts", 0)
