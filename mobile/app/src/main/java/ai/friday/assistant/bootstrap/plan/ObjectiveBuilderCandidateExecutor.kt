@@ -90,14 +90,15 @@ internal class BuilderRemoteTaskFailedException(message: String) : Exception(mes
 internal fun chooseBuilderSourceSynthesisRoute(
     localModelAvailable: Boolean,
     cloudResourceAvailable: Boolean,
-    repositoryPublic: Boolean
+    repositoryPublic: Boolean,
+    repositoryVisibilityVerified: Boolean = true
 ): BuilderSourceSynthesisRoute = when {
     // Public repository engineering is cloud-only. If its cloud resource is
     // unavailable, wait; never silently substitute the local model being repaired.
-    repositoryPublic && cloudResourceAvailable -> BuilderSourceSynthesisRoute.CLOUD
-    repositoryPublic -> BuilderSourceSynthesisRoute.BLOCKED
-    // Private or unverified source stays on-device and is never sent to cloud.
-    localModelAvailable -> BuilderSourceSynthesisRoute.LOCAL
+    repositoryVisibilityVerified && repositoryPublic && cloudResourceAvailable -> BuilderSourceSynthesisRoute.CLOUD
+    repositoryVisibilityVerified && repositoryPublic -> BuilderSourceSynthesisRoute.BLOCKED
+    // Local source synthesis is allowed only after repository privacy is positively verified.
+    repositoryVisibilityVerified && !repositoryPublic && localModelAvailable -> BuilderSourceSynthesisRoute.LOCAL
     else -> BuilderSourceSynthesisRoute.BLOCKED
 }
 
@@ -176,13 +177,13 @@ internal class ObjectiveBuilderCandidateExecutor(
         // local tier. Visibility is checked before any repository context is read.
         val localTier = localSourceGenerator?.availableTier()
         val cloudAvailable = builderCloudRouter?.resourceIds()?.isNotEmpty() == true
-        val repositoryPublic = if (cloudAvailable) {
-            runCatching { repository.isRepositoryPublic() }.getOrDefault(false)
-        } else false
+        val repositoryVisibility = runCatching { repository.isRepositoryPublic() }.getOrNull()
+        val repositoryPublic = repositoryVisibility == true
         val synthesisRoute = chooseBuilderSourceSynthesisRoute(
             localModelAvailable = localTier != null,
             cloudResourceAvailable = cloudAvailable,
-            repositoryPublic = repositoryPublic
+            repositoryPublic = repositoryPublic,
+            repositoryVisibilityVerified = repositoryVisibility != null
         )
         require(synthesisRoute != BuilderSourceSynthesisRoute.BLOCKED) {
             if (cloudAvailable) {
