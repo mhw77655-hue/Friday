@@ -149,7 +149,9 @@ jobs:
       - name: Lint all GitHub Actions workflows
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
-          "$(go env GOPATH)/bin/actionlint" -color
+          # actionlint currently rejects GitHub Actions' documented concurrency.queue key.
+          # Suppress only this known schema gap while retaining all other lint checks.
+          "$(go env GOPATH)/bin/actionlint" -color -ignore 'unexpected key "queue" for "concurrency" section'
 
       - name: Validate REA candidate investigation script syntax
         run: node --check tools/rea/inspect-candidate-apk.mjs
