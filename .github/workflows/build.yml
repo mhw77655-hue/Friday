@@ -294,9 +294,9 @@ jobs:
         if: ${{ !cancelled() && steps.setup-java.outcome == 'success' && steps.android-home.outcome == 'success' && steps.install-sdk.outcome == 'success' }}
         run: ./gradlew :mobile:app:testDebugUnitTest --tests 'ai.friday.assistant.model.ResolvedModelIdentityStoreTest'
 
-      - name: Run focused Builder diagnostics and scheduling regression tests
+      - name: Run focused Builder queue, state and diagnostics regression tests
         if: ${{ !cancelled() && steps.setup-java.outcome == 'success' && steps.android-home.outcome == 'success' && steps.install-sdk.outcome == 'success' }}
-        run: ./gradlew :mobile:app:testDebugUnitTest --tests 'ai.friday.assistant.livecontrol.BuilderWorkDiagnosticsTest' --tests 'ai.friday.assistant.bootstrap.plan.ObjectiveCloudDecompositionWorkerTest'
+        run: ./gradlew :mobile:app:testDebugUnitTest --tests 'ai.friday.assistant.livecontrol.BuilderWorkDiagnosticsTest' --tests 'ai.friday.assistant.bootstrap.plan.ObjectiveCloudDecompositionWorkerTest' --tests 'ai.friday.assistant.bootstrap.plan.ObjectiveExecutionLedgerStoreTest'
 
       - name: Upload Android Lint report
         if: always()
