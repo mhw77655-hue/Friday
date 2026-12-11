@@ -98,12 +98,18 @@ class ObjectivePlanSyncWorker(
             response.use { http ->
                 if (!http.isSuccessful) {
                     if (planChanged) scheduleExecutionReconciliation()
-                    if (ObjectivePlanSyncPolicy.shouldRetryRemoteRefresh(
-                            httpStatusCode = http.code,
-                            localPlanVerified = hasVerifiedLocalPlan(planFile, ledgerFile)
+                    val localPlanVerified = hasVerifiedLocalPlan(planFile, ledgerFile)
+                    val shouldRetry = ObjectivePlanSyncPolicy.shouldRetryRemoteRefresh(
+                        httpStatusCode = http.code,
+                        localPlanVerified = localPlanVerified
+                    )
+                    when {
+                        !shouldRetry -> Result.success() // A verified bundled/local plan is sufficient for execution.
+                        runAttemptCount < MAX_REMOTE_REFRESH_RETRIES -> Result.retry()
+                        else -> Result.failure(
+                            Data.Builder().putString("reason", "remote_plan_refresh_retry_budget_exhausted").build()
                         )
-                    ) Result.retry()
-                    else Result.success() // A verified bundled/local plan is sufficient for execution.
+                    }
                 } else {
                     val markdown = http.body?.string().orEmpty()
                     validatePlan(markdown)
@@ -127,7 +133,13 @@ class ObjectivePlanSyncWorker(
             val planDir = File(applicationContext.filesDir, "friday-development/plan")
             val localPlan = File(planDir, "canonical-delivery-plan.md")
             val localLedger = File(planDir, "objective-ledger.json")
-            if (hasVerifiedLocalPlan(localPlan, localLedger)) Result.success() else Result.retry()
+            when {
+                hasVerifiedLocalPlan(localPlan, localLedger) -> Result.success()
+                runAttemptCount < MAX_REMOTE_REFRESH_RETRIES -> Result.retry()
+                else -> Result.failure(
+                    Data.Builder().putString("reason", "remote_plan_refresh_io_retry_budget_exhausted").build()
+                )
+            }
         } catch (_: Exception) {
             if (planChanged) scheduleExecutionReconciliation()
             Result.failure()
@@ -210,6 +222,7 @@ class ObjectivePlanSyncWorker(
 
     companion object {
         const val UNIQUE_WORK = "friday-canonical-objectives-plan-sync"
+        private const val MAX_REMOTE_REFRESH_RETRIES = 3
         private const val KEY_SKIP_EXECUTION_RECONCILIATION = "skip_execution_reconciliation"
         private const val BUNDLED_PLAN_ASSET = "friday/FRIDAY_DELIVERY_PLAN.md"
         private const val CANONICAL_PLAN_URL =
