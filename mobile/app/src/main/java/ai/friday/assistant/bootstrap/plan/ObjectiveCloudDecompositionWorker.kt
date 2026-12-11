@@ -66,8 +66,14 @@ class ObjectiveCloudDecompositionWorker(
         }
 
         val store = ObjectiveExecutionLedgerStore(applicationContext)
-        val parent = store.nextQueuedParentTask()?.takeIf { it.optString("task_id") == taskId }
-            ?: return@withContext Result.success()
+        val nextParent = store.nextQueuedParentTask()
+        val parent = nextParent?.takeIf { it.optString("task_id") == taskId }
+        if (parent == null) {
+            val status = if (nextParent == null) "no_queued_parent" else "superseded_parent_not_next"
+            return@withContext Result.success(
+                Data.Builder().putString("status", status).putString("task_id", taskId).build()
+            )
+        }
         val revision = BuildConfig.SOURCE_REVISION.takeIf { it.isNotBlank() } ?: "unknown"
         val projection = buildProjection(parent, revision)
         val cloud = BuilderCloudTaskWorker(applicationContext, router)
@@ -89,7 +95,10 @@ class ObjectiveCloudDecompositionWorker(
                     "DECOMPOSITION_CHECKPOINT_DIGEST_MISMATCH"
                 )
                 android.util.Log.w(TAG, "A different projection owns this durable task journal; task blocked with its checkpoint preserved.")
-                return@withContext Result.success()
+                return@withContext Result.success(
+                    Data.Builder().putString("status", "blocked_checkpoint_digest_mismatch")
+                        .putString("task_id", taskId).build()
+                )
             }
             if (checkpointBeforeAttempt?.state ==
                     ai.friday.assistant.aiworkforce.table.ChatGPTTaskResultStore.State.RUNNING ||
@@ -102,7 +111,10 @@ class ObjectiveCloudDecompositionWorker(
                     "DECOMPOSITION_AMBIGUOUS_PRIOR_REQUEST"
                 )
                 android.util.Log.w(TAG, "Cloud decomposition has an ambiguous prior request; task blocked and checkpoint preserved.")
-                return@withContext Result.success()
+                return@withContext Result.success(
+                    Data.Builder().putString("status", "blocked_ambiguous_prior_request")
+                        .putString("task_id", taskId).build()
+                )
             }
             val checkpoint = cloud.recoverCheckpoint(projection.taskId, digest)
 

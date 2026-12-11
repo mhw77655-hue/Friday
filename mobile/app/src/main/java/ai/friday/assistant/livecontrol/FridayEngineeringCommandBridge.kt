@@ -470,11 +470,17 @@ internal object FridayEngineeringCommandBridge {
         }.getOrNull()
         // Cloud decomposition has its own tagged one-time work chain, including
         // bounded retries. Observe it independently of the local/periodic reconciler.
-        val cloudDecompositionStates = runCatching {
+        val cloudDecompositionWork = runCatching {
             WorkManager.getInstance(context).getWorkInfosByTag(
                 ObjectiveCloudDecompositionWorker.WORK_TAG_PREFIX
-            ).get(5, TimeUnit.SECONDS).map { it.state.name }
+            ).get(5, TimeUnit.SECONDS)
         }.getOrNull()
+        val cloudDecompositionStates = cloudDecompositionWork?.map { it.state.name }
+        val cloudDecompositionItems = JSONArray().apply {
+            cloudDecompositionWork.orEmpty().takeLast(25).forEach { workInfo ->
+                put(BuilderWorkDiagnostics.summarize(workInfo))
+            }
+        }
         // Candidate execution and CI/sandbox/review polling use separate
         // one-time follow-up work. Include it or Builder can look idle while
         // its actual development cycle is queued or running.
@@ -506,6 +512,7 @@ internal object FridayEngineeringCommandBridge {
             cloudDecompositionWorkStates = cloudDecompositionStates.orEmpty(),
             followUpWorkStates = followUpStates.orEmpty()
         )
+        readiness.put("cloud_decomposition_work_items", cloudDecompositionItems)
         readiness.put(
             "work_status_available",
             initialStates != null && periodicStates != null && cloudDecompositionStates != null && followUpStates != null
