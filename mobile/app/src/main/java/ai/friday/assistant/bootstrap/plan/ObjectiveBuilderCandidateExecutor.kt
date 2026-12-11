@@ -435,12 +435,7 @@ internal class ObjectiveBuilderCandidateExecutor(
             }
         }.take(4_000)
         val criteria = candidateAcceptanceCriteria(task).joinToString("\n") { "- " + it }.take(6_000)
-        require(goal.isNotBlank() && instructions.isNotBlank() && criteria.isNotBlank()) {
-            "OpenCode task envelope is incomplete."
-        }
-        require(!SECRET_PATTERN.containsMatchIn(goal + "\n" + instructions + "\n" + criteria)) {
-            "OpenCode task envelope resembles a credential; no remote coding task was dispatched."
-        }
+        validateOpenCodeTaskEnvelope(goal, instructions, criteria)
 
         val existingRun = repository.findOpenCodeBuilderRun(workflowTaskId)
         val priorDispatchWasCheckpointed =
@@ -494,6 +489,15 @@ internal class ObjectiveBuilderCandidateExecutor(
         private val SECRET_PATTERN = Regex(
             "(?i)(github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|sk-(?:proj-)?[A-Za-z0-9_-]{20,}|bearer\\s+[A-Za-z0-9._-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)"
         )
+
+        internal fun validateOpenCodeTaskEnvelope(goal: String, instructions: String, criteria: String) {
+            require(goal.isNotBlank() && instructions.isNotBlank() && criteria.isNotBlank()) {
+                "OpenCode task envelope is incomplete."
+            }
+            require(!SECRET_PATTERN.containsMatchIn(goal + "\n" + instructions + "\n" + criteria)) {
+                "OpenCode task envelope resembles a credential; no remote coding task was dispatched."
+            }
+        }
 
         internal fun candidateAcceptanceCriteria(task: JSONObject): List<String> {
             val criteria = mutableListOf<String>()

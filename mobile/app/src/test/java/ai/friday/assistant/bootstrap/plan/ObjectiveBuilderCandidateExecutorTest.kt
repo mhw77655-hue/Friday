@@ -38,32 +38,38 @@ class ObjectiveBuilderCandidateExecutorTest {
     }
 
     @Test
-    fun cloudCandidateProjectionIsPublicAndBoundToSourceAndAcceptance() {
-        val projection = ObjectiveBuilderCandidateExecutor.buildCloudProjection(
-            task = task(),
-            repositoryContext = "===== SOURCE =====\nclass FridayFeature",
-            repairContextText = "CI: failing test evidence",
-            sourceRevision = "0123456789abcdef0123456789abcdef01234567",
-            now = 1_000L
+    fun candidateAcceptanceCriteriaIncludesExplicitAcceptanceAndEvidence() {
+        val criteria = ObjectiveBuilderCandidateExecutor.candidateAcceptanceCriteria(task())
+        assertEquals(
+            listOf(
+                "The regression test fails before the fix and passes after it.",
+                "Evidence: Android unit test output tied to the candidate commit."
+            ),
+            criteria
         )
-        projection.validate(1_000L)
-        assertEquals(BuilderCloudTaskProjection.Classification.PUBLIC, projection.classification)
-        assertTrue(projection.taskId.startsWith("friday-builder-"))
-        assertTrue(projection.context.contains("class FridayFeature"))
-        assertTrue(projection.context.contains("failing test evidence"))
-        assertTrue(projection.acceptanceCriteria.any { it.contains("regression test") })
-        assertEquals("0123456789abcdef0123456789abcdef01234567", projection.sourceRevision)
     }
 
     @Test
-    fun cloudCandidateProjectionRejectsCredentialLikeContext() {
+    fun candidateAcceptanceCriteriaRejectsAnEmptyEnvelopeAndCapsItsSize() {
+        val empty = task().put("acceptance_criteria", JSONArray()).put("evidence_needed", JSONArray())
         val failure = runCatching {
-            ObjectiveBuilderCandidateExecutor.buildCloudProjection(
-                task = task(),
-                repositoryContext = "Authorization: Bearer abcdefghijklmnopqrstuvwxyz123456",
-                repairContextText = "",
-                sourceRevision = "0123456789abcdef0123456789abcdef01234567",
-                now = 1_000L
+            ObjectiveBuilderCandidateExecutor.candidateAcceptanceCriteria(empty)
+        }.exceptionOrNull()
+        assertTrue(failure is IllegalArgumentException)
+
+        val oversized = task()
+            .put("acceptance_criteria", JSONArray().apply { repeat(10) { put("criterion-$it") } })
+            .put("evidence_needed", JSONArray().apply { repeat(10) { put("evidence-$it") } })
+        assertEquals(12, ObjectiveBuilderCandidateExecutor.candidateAcceptanceCriteria(oversized).size)
+    }
+
+    @Test
+    fun openCodeTaskEnvelopeRejectsCredentialLikeMaterial() {
+        val failure = runCatching {
+            ObjectiveBuilderCandidateExecutor.validateOpenCodeTaskEnvelope(
+                goal = "Implement the bounded task.",
+                instructions = "Authorization: Bearer abcdefghijklmnopqrstuvwxyz123456",
+                criteria = "The focused test passes."
             )
         }.exceptionOrNull()
         assertTrue(failure is IllegalArgumentException)
