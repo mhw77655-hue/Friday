@@ -546,7 +546,7 @@ internal object FridayEngineeringCommandBridge {
         ObjectiveExecutionWorker.kick(context)
         return builderStatus(context, JSONObject())
             .put("kick_requested", true)
-            .put("kick_mode", if (before.optBoolean("execution_ready")) "FULL_EXECUTION" else "LOCAL_PLAN_ONLY")
+            .put("kick_mode", if (before.optBoolean("execution_ready")) "FULL_EXECUTION" else "CLOUD_PLANNING_ONLY")
             .put("kick_replaced_pending_chain", true)
     }
 
@@ -613,7 +613,7 @@ internal object FridayEngineeringCommandBridge {
                 else -> "NOT_CHECKED"
             })
             .put("execution_ready", executionReady)
-            .put("execution_ready_semantics", "configured repository credential plus loaded local tier or no-additional-payment cloud pool; does not prove write scope or candidate completion")
+            .put("execution_ready_semantics", "configured no-additional-payment cloud Builder resource plus repository credential; does not prove endpoint reachability, GitHub write scope or candidate completion")
             .put("candidate_publication_ready", executionReady && githubCredentialConfigured)
             .put("candidate_publication_ready_semantics", "repository credential and synthesis resource preconditions; GitHub write permission is verified by the actual publication attempt")
             .put("worker_active", workerActive)
