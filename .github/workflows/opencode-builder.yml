@@ -149,6 +149,7 @@ jobs:
               settings["apiKey"] = api_key
           config = {
               "$schema": "https://opencode.ai/config.json",
+              "update": "disable",
               "model": "friday/primary",
               "providers": {
                   "friday": {
@@ -376,7 +377,7 @@ jobs:
           - Task: `$TASK_ID`
           - Base revision: `$BASE_SHA`
           - Agent: OpenCode CLI 2.5.1
-          - Model: Friday OpenAI-compatible endpoint (default: OVH Olala; no provider fallback in this first slice)
+          - Model: $FRIDAY_OPENCODE_MODEL_NAME via the configurable Friday endpoint (default: OVH Olala; no provider fallback in this first slice)
           - Verification: this workflow did not run tests or emulators. Pull-request CI and Friday's existing exact-commit build/lint sandbox remain separate gates.
 
           ### Goal
@@ -399,6 +400,7 @@ jobs:
       - name: Publish machine-readable candidate receipt
         env:
           TASK_ID: ${{ needs.agent.outputs.task_id }}
+          FRIDAY_OPENCODE_MODEL_NAME: ${{ vars.FRIDAY_OPENCODE_MODEL_NAME || 'Olala-v1.0-mini-7A1B' }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
