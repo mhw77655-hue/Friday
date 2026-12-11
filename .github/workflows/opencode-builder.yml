@@ -127,7 +127,6 @@ jobs:
           FRIDAY_OPENCODE_BASE_URL: ${{ vars.FRIDAY_OPENCODE_BASE_URL || 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1' }}
           FRIDAY_OPENCODE_MODEL_ID: ${{ vars.FRIDAY_OPENCODE_MODEL_ID || 'Olala-v1.0-mini-7A1B' }}
           FRIDAY_OPENCODE_MODEL_NAME: ${{ vars.FRIDAY_OPENCODE_MODEL_NAME || 'Olala-v1.0-mini-7A1B' }}
-          FRIDAY_OPENCODE_API_KEY: ${{ secrets.FRIDAY_OPENCODE_API_KEY }}
         run: |
           set -euo pipefail
           CONFIG_DIR="$HOME/.config/opencode"
@@ -143,10 +142,9 @@ jobs:
               sys.exit("Friday OpenCode model ID is invalid.")
           if not model_name or len(model_name) > 160:
               sys.exit("Friday OpenCode model name is invalid.")
+          # This first slice intentionally uses an unauthenticated endpoint.
+          # Do not expose provider credentials to the coding agent process.
           settings = {"baseURL": base_url}
-          api_key = os.environ.get("FRIDAY_OPENCODE_API_KEY", "").strip()
-          if api_key:
-              settings["apiKey"] = api_key
           config = {
               "$schema": "https://opencode.ai/config.json",
               "update": "disable",
