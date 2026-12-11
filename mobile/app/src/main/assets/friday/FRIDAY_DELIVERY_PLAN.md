@@ -4753,3 +4753,12 @@ The Builder's engineering execution is now explicitly independent of Friday's re
 - Hardened the immediate run-ID lookup so a transient GitHub run-detail visibility error does not become a false task failure. Friday now attempts the response-provided run ID, then falls back to the stable task-ID workflow listing; if neither is visible, the existing pending checkpoint suppresses duplicate dispatch.
 - Source commit: `abe383172da86f97e140c7fce42be82039a14993`.
 - Exact-head build/lint and signed candidate verification remain pending; no OpenCode completion or candidate PR is claimed.
+
+### 48.25.35 — 2026-12-11 Builder quota control and truthful failure reporting
+
+- The isolated OpenCode runner now routes anonymous OVH inference through a loopback-only serialized proxy. It enforces at least 35 seconds between upstream requests, a bounded 60-second default cooldown for HTTP 429, at most two quota retries, a single global OpenCode workflow concurrency group, and no replay after ambiguous transport failures. The proxy accepts only the verified OVH HTTPS endpoint and does not log prompts or model output.
+- The Android Builder now persists a 60-second provider rate-limit cooldown in local preferences, so periodic work and process restarts cannot bypass a provider's cooldown. The existing durable six-failure decomposition budget remains the upper bound; no periodic path resets it.
+- A decomposition attempt that failed is now represented as WorkManager failure even when a separate bounded retry was queued; it no longer reports success for a failed model request. The live objective snapshot exposes bounded decomposition attempt/error and owner-resume fields for diagnosis.
+- The OpenCode runner remains single-provider in this checkpoint. No alternate-provider failover is implemented; the router insertion point remains configurable for a later free-provider pool.
+- Exact-head build/lint verification on parent source `465230b463db5aa5d5d9c4f1cd3c7cc11d3884` passed Android compilation, AArch64 worker build, workflow lint and Android Lint. The quota-persistence/failure-reporting follow-up is prepared on top of that commit and awaits its own exact-head build/lint. No automated tests, emulator or instrumentation runs were started, per owner direction.
+- No real OpenCode workflow execution, candidate PR, candidate-specific CI evidence or physical-phone acceptance is claimed. The first runtime acceptance remains one real low-risk Objective F task producing a bounded candidate PR and exact-commit build/lint evidence.
