@@ -1,7 +1,6 @@
 package ai.friday.assistant.bootstrap.plan
 
 import ai.friday.assistant.FridayEngine
-import ai.friday.assistant.model.ModelTier
 import android.content.Context
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -56,65 +55,24 @@ class ObjectiveExecutionWorker(
             if (recoveredTasks > 0) {
                 android.util.Log.i(TAG, "Recovered $recoveredTasks interrupted Builder task(s) from durable checkpoints.")
             }
-            val ledger = store.ensurePhaseAssessmentPackets()
-            val manager = FridayEngine.modelManager
+            store.ensurePhaseAssessmentPackets()
             val parent = store.nextQueuedParentTask()
             if (parent != null) {
-                val localPlannerAvailable = manager?.let {
-                    it.supportsPerRequestGenerationOptions() &&
-                        (it.isTierAvailable(ModelTier.ON_DEMAND_REASONING) ||
-                            it.isTierAvailable(ModelTier.RESIDENT))
-                } == true
-                if (!localPlannerAvailable || manager == null) {
-                    val builderRouter = FridayEngine.builderCloudModelRouter
-                    if (builderRouter != null && builderRouter.resourceIds().isNotEmpty()) {
-                        ObjectiveCloudDecompositionWorker.enqueue(applicationContext, parent.getString("task_id"))
-                        android.util.Log.i(TAG, "No resident model is installed; dispatched this PUBLIC objective digest to Friday's no-additional-payment cloud resource pool.")
-                    } else {
-                        android.util.Log.i(TAG, "Plan ledger ready; no eligible no-additional-payment cloud resource is available. The durable task remains queued.")
-                    }
-                    return@withContext Result.success()
-                }
-                try {
-                    val decomposition = ObjectiveTaskDecomposer(manager).decompose(parent)
-                    store.recordDecomposition(
-                        parentTaskId = parent.getString("task_id"),
-                        modelId = decomposition.modelId,
-                        items = decomposition.items
-                    )
+                // Builder planning is cloud-only. The local conversational/model
+                // stack is the repair target and must never be a prerequisite for
+                // the engineering system that repairs it.
+                val builderRouter = FridayEngine.builderCloudModelRouter
+                if (builderRouter != null && builderRouter.resourceIds().isNotEmpty()) {
+                    ObjectiveCloudDecompositionWorker.enqueue(applicationContext, parent.getString("task_id"))
                     android.util.Log.i(
                         TAG,
-                        "Locally decomposed task " + parent.getString("task_id") +
-                            " into " + decomposition.items.length() + " bounded work items."
+                        "Dispatched a PUBLIC objective projection to the independent cloud Builder planner; local model availability is not consulted."
                     )
-                    enqueueFollowUp(applicationContext, parent.getString("task_id"))
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (planningFailure: Exception) {
-                    val parentTaskId = parent.optString("task_id")
-                    store.recordDecompositionFailure(
-                        parentTaskId = parentTaskId,
-                        reason = planningFailure.message ?: planningFailure.javaClass.simpleName
+                } else {
+                    android.util.Log.i(
+                        TAG,
+                        "Cloud-only Builder planner is waiting for an eligible no-additional-payment provider; the durable parent task remains queued."
                     )
-                    val freeRouter = FridayEngine.builderCloudModelRouter
-                    if (freeRouter != null && freeRouter.resourceIds().isNotEmpty()) {
-                        // A loaded but underpowered or transiently failing local
-                        // model must not strand the task while a no-additional-
-                        // payment resource exists. The cloud worker independently
-                        // verifies repository visibility and sends only a PUBLIC
-                        // canonical-plan projection; it has no paid fallback.
-                        ObjectiveCloudDecompositionWorker.enqueue(applicationContext, parentTaskId)
-                        android.util.Log.i(
-                            TAG,
-                            "Local decomposition did not complete; queued the bounded public-only no-additional-payment cloud fallback."
-                        )
-                    } else {
-                        android.util.Log.w(
-                            TAG,
-                            "Local task decomposition was deferred; no eligible free cloud fallback is registered.",
-                            planningFailure
-                        )
-                    }
                 }
                 return@withContext Result.success()
             }
@@ -325,23 +283,26 @@ class ObjectiveExecutionWorker(
                 return@withContext Result.success()
             }
             val taskId = child.optString("task_id")
-            val localModelReady = manager?.let {
+            val repository = ai.friday.assistant.github.reporting.GitHubDevelopmentRepositoryClient(token)
+            val repositoryPublic = runCatching { repository.isRepositoryPublic() }.getOrDefault(false)
+            val cloudReady = FridayEngine.builderCloudModelRouter?.resourceIds()?.isNotEmpty() == true &&
+                repositoryPublic
+            val localPrivateOnlyReady = !repositoryPublic && FridayEngine.modelManager?.let {
                 it.supportsPerRequestGenerationOptions() &&
-                    (it.isTierAvailable(ModelTier.ON_DEMAND_REASONING) ||
-                        it.isTierAvailable(ModelTier.RESIDENT))
+                    (it.isTierAvailable(ai.friday.assistant.model.ModelTier.ON_DEMAND_REASONING) ||
+                        it.isTierAvailable(ai.friday.assistant.model.ModelTier.RESIDENT))
             } == true
-            val cloudReady = !localModelReady &&
-                FridayEngine.builderCloudModelRouter?.resourceIds()?.isNotEmpty() == true &&
-                runCatching { ai.friday.assistant.github.reporting.GitHubDevelopmentRepositoryClient(token).isRepositoryPublic() }.getOrDefault(false)
-            if (!localModelReady && !cloudReady) {
-                android.util.Log.i(TAG, "Builder candidate has no eligible generation resource currently authorized; the durable task remains queued for a resource-authorization event.")
+            if (!cloudReady && !localPrivateOnlyReady) {
+                android.util.Log.i(
+                    TAG,
+                    "Builder candidate is waiting: public repositories require the independent cloud coding worker; local models are never a fallback for public cloud work."
+                )
                 return@withContext Result.success()
             }
             if (!store.markChildTaskExecuting(taskId, PROCESS_INSTANCE_ID)) {
                 return@withContext Result.success()
             }
             try {
-                val repository = ai.friday.assistant.github.reporting.GitHubDevelopmentRepositoryClient(token)
                 val recoveryTitle = "Friday candidate: " + child.optString("goal").take(120)
                 val recovered = repository.recoverExistingCandidate(
                     taskId = taskId,
