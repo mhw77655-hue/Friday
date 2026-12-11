@@ -45,11 +45,11 @@ on:
         type: boolean
         default: false
 
-# Mainline pushes supersede older in-flight full builds. The latest exact head
-# validates the cumulative tree; avoid spending hours building obsolete commits.
+# Preserve every mainline verification run. Do not cancel an in-flight
+# Android build when another small repair lands; queue up to GitHub's limit.
 concurrency:
   group: friday-android-ci-${{ github.ref }}
-  cancel-in-progress: true
+  queue: max
 
 permissions: {}
 
