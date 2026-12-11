@@ -4716,3 +4716,10 @@ The Builder's engineering execution is now explicitly independent of Friday's re
 - The OpenCode candidate path guard now protects actual security/update/runtime directories and credential/auth/signing/policy files without blanket-blocking model source files merely because their names contain ModelRuntime or ModelUpdate. This allows the agent to repair model diagnostics and model-update logic while keeping the app updater, runtime service directory and authority boundaries protected.
 - An explicit owner resume now increments a remote-agent generation for eligible child tasks. New OpenCode workflow IDs include generation and bounded attempt numbers, so an owner-approved retry cannot accidentally attach to an old failed or incomplete workflow run.
 - These changes preserve the cloud-only public Builder boundary and do not add provider failover. The exact-head build and signed candidate remain the acceptance gate; no real OpenCode task is claimed yet.
+
+### 48.25.30 — 2026-12-11 Signed-candidate trigger correction
+
+- The first exact-head cloud-Builder update build, workflow lint, Android debug APK compilation, AArch64 worker build, Android Lint, and launcher-icon package check all passed on source revision d269319666a252eae3437939270624f9b35bd9a0.
+- The release workflow was nevertheless skipped at the job-level condition. Its workflow_run trigger already filters to the build workflow, completed events and main branch; the extra checks of upstream event-name and head_branch duplicated that filter and could suppress valid successful builds.
+- Removed the redundant event-name/branch checks while retaining the successful-upstream-build requirement. The next push will verify whether the signed-release job now starts; no signed APK or installable update is claimed until signature verification and artifact retrieval succeed.
+- No JVM, instrumentation, emulator or automated test suites were run.
