@@ -4733,3 +4733,10 @@ The Builder's engineering execution is now explicitly independent of Friday's re
 - Exact source commits: `fc2af6ce20f0a4e7a23ea4a2ae3da3ea2c1a8203` (executor scheduling) and `4560fee5852364e7ed4582eddbf888209a86fb98` (queue diagnostics).
 - Verification boundary at this checkpoint: latest mainline build/lint run `48707096335` is in progress. Automated test suites, emulator and instrumentation jobs remain disabled per owner direction. No OpenCode workflow run, candidate PR, candidate build/lint evidence or new phone acceptance is claimed yet.
 - Next: complete exact-head build/lint and signed-candidate verification; install the resulting candidate only after artifact/signature verification; read the live queue diagnostics; correct any ineligible decomposition output or permission/dispatch blocker based on observed evidence; then execute one real OpenCode task and verify its candidate PR and exact-commit build/lint.
+
+### 48.25.32 — 2026-12-11 GitHub workflow-dispatch response compatibility
+
+- Current GitHub REST documentation specifies HTTP 200 with a `workflow_run_id` and run URLs for a successful `workflow_dispatch` request. The Android OpenCode dispatcher previously accepted only HTTP 204, so a valid 200 response would be classified as a dispatch failure.
+- Updated `GitHubDevelopmentRepositoryClient.dispatchOpenCodeBuilder` to accept both documented HTTP 200 (returning the validated positive `workflow_run_id`) and legacy HTTP 204 (then locating the run by the stable task ID). Invalid 200 response bodies or missing run IDs fall back to the idempotent run lookup; other HTTP codes remain explicit errors.
+- Source commit: `827d568fb299af151c450e6ff9b23f147ffbea86`. This is a source-level compatibility repair; it is not yet proof that the phone's configured GitHub token has Actions: write or that a live OpenCode run succeeds.
+- Exact-head build/lint and signed artifact verification are pending. No automated tests, emulator or instrumentation runs were started. The next physical-phone acceptance must confirm a real workflow run ID, OpenCode completion, candidate PR and exact-commit build/lint evidence.
