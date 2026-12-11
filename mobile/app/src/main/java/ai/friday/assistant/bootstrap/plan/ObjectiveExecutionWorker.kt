@@ -41,8 +41,14 @@ class ObjectiveExecutionWorker(
                 // The plan sync worker owns import and remote refresh. Never
                 // race it or create a second plan snapshot in the executor.
                 ObjectivePlanSyncWorker.enqueue(applicationContext)
-                android.util.Log.i(TAG, "Canonical plan synchronization is pending; Builder execution will retry after the verified plan is ready.")
-                return@withContext Result.retry()
+                if (runAttemptCount < MAX_TRANSIENT_WORKER_RETRIES) {
+                    android.util.Log.i(TAG, "Canonical plan synchronization is pending; bounded Builder retry ${runAttemptCount + 1}/$MAX_TRANSIENT_WORKER_RETRIES.")
+                    return@withContext Result.retry()
+                }
+                android.util.Log.w(TAG, "Canonical plan is still unavailable after bounded retries; execution is suspended until a plan-sync/resource event.")
+                return@withContext Result.failure(
+                    Data.Builder().putString("reason", "canonical_plan_unavailable_after_bounded_retries").build()
+                )
             }
             store.reconcile()
             val recoveredTasks = store.recoverInterruptedTasks(PROCESS_INSTANCE_ID)
@@ -365,20 +371,36 @@ class ObjectiveExecutionWorker(
                 store.recordChildTaskFailure(taskId, "Builder operation was cancelled.")
                 throw cancelled
             } catch (rateLimited: BuilderCloudRateLimitedException) {
-                store.recordChildTaskFailure(
+                val attempts = store.recordChildTaskFailure(
                     taskId,
                     "No-additional-payment Builder resources are rate-limited; durable work was deferred."
                 )
-                android.util.Log.i(TAG, "Builder task remains queued; scheduling a resumable retry after free-resource cooldown.")
-                enqueueFollowUp(applicationContext, taskId, initialDelaySeconds = 600)
+                if (attempts in 1 until ObjectiveExecutionLedgerStore.MAX_AUTOMATIC_BUILDER_ATTEMPTS) {
+                    val delaySeconds = 600L * (1L shl (attempts - 1).coerceAtMost(2))
+                    android.util.Log.i(
+                        TAG,
+                        "Builder task rate-limited; scheduling bounded retry $attempts/${ObjectiveExecutionLedgerStore.MAX_AUTOMATIC_BUILDER_ATTEMPTS} after $delaySeconds seconds."
+                    )
+                    enqueueFollowUp(applicationContext, taskId, initialDelaySeconds = delaySeconds)
+                } else {
+                    android.util.Log.w(
+                        TAG,
+                        "Builder task reached its automatic retry budget and is BLOCKED with its checkpoint preserved; no further request will be sent."
+                    )
+                }
                 return@withContext Result.success()
             } catch (builderFailure: Exception) {
-                store.recordChildTaskFailure(
+                val attempts = store.recordChildTaskFailure(
                     taskId,
                     builderFailure.message ?: builderFailure.javaClass.simpleName
                 )
-                android.util.Log.w(TAG, "Builder candidate was not published; task remains resumable.", builderFailure)
-                if (runAttemptCount < 3) return@withContext Result.retry()
+                android.util.Log.w(TAG, "Builder candidate was not published; its durable failure checkpoint was preserved.", builderFailure)
+                if (attempts in 1 until ObjectiveExecutionLedgerStore.MAX_AUTOMATIC_BUILDER_ATTEMPTS) {
+                    val delaySeconds = 60L * (1L shl (attempts - 1).coerceAtMost(2))
+                    enqueueFollowUp(applicationContext, taskId, initialDelaySeconds = delaySeconds)
+                } else {
+                    android.util.Log.w(TAG, "Builder task is suspended after exhausting its automatic retry budget.")
+                }
             }
             Result.success()
         } catch (invalidPlan: IllegalArgumentException) {
@@ -392,7 +414,11 @@ class ObjectiveExecutionWorker(
                 Result.failure()
             }
         } catch (failure: java.io.IOException) {
-            Result.retry()
+            if (runAttemptCount < MAX_TRANSIENT_WORKER_RETRIES) Result.retry()
+            else {
+                android.util.Log.w(TAG, "Transient GitHub/IO work exhausted its bounded worker retry budget.", failure)
+                Result.failure(Data.Builder().putString("reason", "io_retry_budget_exhausted").build())
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
@@ -445,6 +471,7 @@ class ObjectiveExecutionWorker(
 
     companion object {
         private const val TAG = "FridayObjectivePlan"
+        private const val MAX_TRANSIENT_WORKER_RETRIES = 3
         private val PROCESS_INSTANCE_ID = java.util.UUID.randomUUID().toString()
         const val UNIQUE_INITIAL_WORK = "friday-objective-execution-ledger-init"
         const val UNIQUE_PERIODIC_WORK = "friday-objective-execution-ledger-reconcile"
