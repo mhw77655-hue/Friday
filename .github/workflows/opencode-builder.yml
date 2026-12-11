@@ -89,7 +89,7 @@ jobs:
                   text=True,
               ).splitlines()
               if len(changed) != 1 or not re.fullmatch(
-                  r"builder-requests/[A-Za-z0-9._-]{3,80}\\.json", changed[0]
+                  r"builder-requests/[A-Za-z0-9._-]{3,80}\.json", changed[0]
               ):
                   sys.exit("A Builder push must add exactly one task request JSON file.")
               path = changed[0]
@@ -111,7 +111,7 @@ jobs:
           limits = {"goal": 1000, "instructions": 4000, "acceptance_criteria": 6000}
           secret = re.compile(
               r"(?i)(github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|"
-              r"sk-(?:proj-)?[A-Za-z0-9_-]{20,}|bearer\\s+[A-Za-z0-9._-]{20,}|"
+              r"sk-(?:proj-)?[A-Za-z0-9_-]{20,}|bearer\s+[A-Za-z0-9._-]{20,}|"
               r"-----BEGIN [A-Z ]*PRIVATE KEY-----)"
           )
           for key, limit in limits.items():
@@ -123,7 +123,7 @@ jobs:
           delimiter = "FRIDAY_" + uuid.uuid4().hex
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               for key, value in values.items():
-                  output.write(f"{key}<<{delimiter}\\n{value}\\n{delimiter}\\n")
+                  output.write(f"{key}<<{delimiter}\n{value}\n{delimiter}\n")
           PY
 
       - name: Confirm source revision belongs to current mainline
