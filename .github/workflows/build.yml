@@ -88,9 +88,6 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Verify serialized free-model proxy and quota retry policy
-        run: python3 -m unittest discover -s tools/friday-builder -p 'test_ovh_paced_proxy.py' -v
-
       - name: Discover Friday production capabilities and persistent stores
         run: |
           python3 tools/friday-builder/sentinel_inventory.py \

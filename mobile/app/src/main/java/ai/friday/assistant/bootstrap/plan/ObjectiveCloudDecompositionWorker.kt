@@ -176,12 +176,16 @@ class ObjectiveCloudDecompositionWorker(
             } else {
                 android.util.Log.w(TAG, "Cloud objective decomposition did not complete; its persisted retry budget or checkpoint state now controls whether it remains queued or is blocked.", failure)
             }
-            Result.success(
+            // This attempt did not decompose the objective. Mark it failed in
+            // WorkManager even when a separate, bounded retry was queued; SUCCESS
+            // here hid rate-limit and provider failures from operational status.
+            Result.failure(
                 Data.Builder()
-                    .putString("status", if (retryScheduled) "safe_retry_scheduled" else "deferred")
+                    .putString("status", if (retryScheduled) "safe_retry_scheduled" else "deferred_or_blocked")
                     .putString("task_id", taskId)
                     .putString("reason", failure.javaClass.simpleName)
                     .putBoolean("automatic_retry_scheduled", retryScheduled)
+                    .putInt("total_failure_attempts", attempts)
                     .build()
             )
         }

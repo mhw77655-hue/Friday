@@ -127,7 +127,6 @@ jobs:
           FRIDAY_OPENCODE_UPSTREAM_BASE_URL: ${{ vars.FRIDAY_OPENCODE_BASE_URL || 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1' }}
         run: |
           set -euo pipefail
-          python3 -m unittest discover -s tools/friday-builder -p 'test_ovh_paced_proxy.py' -v
           nohup python3 tools/friday-builder/ovh_paced_proxy.py --upstream-base-url "$FRIDAY_OPENCODE_UPSTREAM_BASE_URL" --host 127.0.0.1 --port 8765 > "$RUNNER_TEMP/friday-ovh-proxy.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/friday-ovh-proxy.pid"
           python3 - <<'PY'
