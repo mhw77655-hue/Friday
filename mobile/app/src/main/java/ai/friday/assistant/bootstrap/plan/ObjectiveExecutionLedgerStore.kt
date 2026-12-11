@@ -627,15 +627,22 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         val task = (0 until tasks.length()).map { tasks.getJSONObject(it) }
             .firstOrNull { it.optString("task_id") == taskId } ?: return false
         if (task.optString("status") != "EXECUTING") return false
-        task.put("status", "QUEUED")
+        val polls = task.optInt("remote_agent_poll_attempts", 0).coerceAtLeast(0) + 1
+        val pollBudgetExhausted = polls >= MAX_REMOTE_AGENT_POLL_ATTEMPTS
+        task.put("status", if (pollBudgetExhausted) "BLOCKED" else "QUEUED")
             .put("last_builder_defer", reason.take(400))
+            .put("remote_agent_poll_attempts", polls)
+            .put("automatic_retry_exhausted", pollBudgetExhausted)
+            .put("resume_requires_owner_action", pollBudgetExhausted)
             .put("checkpoint", JSONObject()
-                .put("stage", stage.take(80))
+                .put("stage", if (pollBudgetExhausted) "REMOTE_AGENT_POLL_BUDGET_EXHAUSTED" else stage.take(80))
+                .put("poll_attempt", polls)
+                .put("maximum_poll_attempts", MAX_REMOTE_AGENT_POLL_ATTEMPTS)
                 .put("updated_at_epoch_ms", System.currentTimeMillis()))
             .put("updated_at_epoch_ms", System.currentTimeMillis())
         ledger.put("updated_at_epoch_ms", System.currentTimeMillis())
         writeAtomically(ledgerFile, ledger.toString(2))
-        return true
+        return !pollBudgetExhausted
     }
 
     /** Suspend a terminal remote-agent failure without scheduling another identical run. */
@@ -699,6 +706,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         private val TERMINAL_TASK_STATES = setOf("ACCEPTED", "REJECTED", "CANCELLED", "STALE_PLAN_CHANGED", "DECOMPOSED")
         private val PARENT_TASK_TYPES = setOf("PHASE_EVIDENCE_ASSESSMENT", "OBJECTIVE_SCOPE_ASSESSMENT")
         internal const val MAX_AUTOMATIC_BUILDER_ATTEMPTS = 3
+        internal const val MAX_REMOTE_AGENT_POLL_ATTEMPTS = 40
         private const val EXECUTION_LEASE_STALE_MS = 6 * 60 * 60 * 1000L
     }
 }
