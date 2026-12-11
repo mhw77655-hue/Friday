@@ -14,6 +14,27 @@ import java.util.concurrent.atomic.AtomicInteger
 
 class BuilderCloudTaskWorkerTest {
     @Test
+    fun anonymousProviderReservationsAreSerializedWithSafeSpacing() {
+        val first = BuilderCloudRequestPacer.reserve(nowMs = 10_000L, nextAllowedAtMs = 0L)
+        assertEquals(0L, first.delayMs)
+        assertEquals(45_000L, first.nextAllowedAtMs)
+
+        val concurrent = BuilderCloudRequestPacer.reserve(
+            nowMs = 10_000L,
+            nextAllowedAtMs = first.nextAllowedAtMs
+        )
+        assertEquals(35_000L, concurrent.delayMs)
+        assertEquals(80_000L, concurrent.nextAllowedAtMs)
+
+        val afterCooldown = BuilderCloudRequestPacer.reserve(
+            nowMs = 100_000L,
+            nextAllowedAtMs = concurrent.nextAllowedAtMs
+        )
+        assertEquals(0L, afterCooldown.delayMs)
+        assertEquals(135_000L, afterCooldown.nextAllowedAtMs)
+    }
+
+    @Test
     fun completedOutputIsRecoveredWithoutAnotherProviderCall() {
         val calls = AtomicInteger()
         val provider = FakeProvider {
