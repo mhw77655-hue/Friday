@@ -372,9 +372,16 @@ class ObjectiveExecutionWorker(
                 store.recordChildTaskFailure(taskId, "Builder operation was cancelled.")
                 throw cancelled
             } catch (pending: BuilderRemoteTaskPendingException) {
-                store.recordChildTaskDeferred(taskId, pending.message ?: "OpenCode remote task is still running.")
-                android.util.Log.i(TAG, "OpenCode task remains active remotely; checkpointed without consuming a failure attempt.")
-                enqueueFollowUp(applicationContext, taskId, initialDelaySeconds = 90)
+                val shouldPollAgain = store.recordChildTaskDeferred(
+                    taskId,
+                    pending.message ?: "OpenCode remote task is still running."
+                )
+                if (shouldPollAgain) {
+                    android.util.Log.i(TAG, "OpenCode task remains active remotely; checkpointed without consuming a failure attempt.")
+                    enqueueFollowUp(applicationContext, taskId, initialDelaySeconds = 90)
+                } else {
+                    android.util.Log.w(TAG, "OpenCode task status polling reached its hard limit; task is BLOCKED with the remote checkpoint preserved.")
+                }
                 return@withContext Result.success()
             } catch (remoteFailed: BuilderRemoteTaskFailedException) {
                 store.recordChildTaskBlocked(
