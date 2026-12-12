@@ -6,7 +6,6 @@ import ai.friday.assistant.cloud.CloudResourceRouter
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.delay
 import java.util.UUID
 
 /**
@@ -31,7 +30,7 @@ class BuilderCloudTaskWorker internal constructor(
         router,
         AndroidBuilderCloudTaskJournal(context),
         nowMs,
-        { BuilderCloudRequestPacer.awaitSlot(context.applicationContext) }
+        {}
     )
     fun authorizeDispatch(projection: BuilderCloudTaskProjection) {
         projection.validate(nowMs())
@@ -233,65 +232,6 @@ data class BuilderCloudTaskProjection(
 
 class BuilderCloudRateLimitedException(
     val providers: List<String>
-) : Exception("Free Builder resources are rate-limited; the durable task will resume after cooldown.")
+) : Exception("OmniRoute subscription quota is unavailable; the durable task will resume after bounded backoff without billed fallback.")
 
 class BuilderCloudTaskException(message: String) : Exception(message)
-
-
-/**
- * Serializes Friday's anonymous OVH-backed Builder planner traffic across
- * WorkManager jobs and process restarts. The 35-second spacing stays below
- * the documented anonymous allowance of two requests/minute/model/IP.
- */
-internal object BuilderCloudRequestPacer {
-    private const val PREFS = "friday_builder_cloud_request_pacer"
-    private const val NEXT_SLOT = "next_provider_slot_epoch_ms"
-    internal const val MIN_REQUEST_SPACING_MS = 60_000L
-    internal const val RATE_LIMIT_COOLDOWN_MS = 60_000L
-    private val lock = Any()
-
-    internal data class Reservation(val delayMs: Long, val nextAllowedAtMs: Long)
-
-    internal fun reserve(nowMs: Long, nextAllowedAtMs: Long): Reservation {
-        val slot = maxOf(nowMs, nextAllowedAtMs)
-        return Reservation(
-            delayMs = (slot - nowMs).coerceAtLeast(0L),
-            nextAllowedAtMs = slot + MIN_REQUEST_SPACING_MS
-        )
-    }
-
-    internal fun extendCooldown(
-        nowMs: Long,
-        nextAllowedAtMs: Long,
-        cooldownMs: Long = RATE_LIMIT_COOLDOWN_MS
-    ): Long = maxOf(nextAllowedAtMs, nowMs + cooldownMs.coerceAtLeast(0L))
-
-    /** Persist provider quota cooldown so periodic workers/process restarts cannot bypass it. */
-    fun markRateLimited(context: Context, nowMs: Long = System.currentTimeMillis()) {
-        val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        synchronized(lock) {
-            val nextAllowedAt = extendCooldown(
-                nowMs = nowMs,
-                nextAllowedAtMs = preferences.getLong(NEXT_SLOT, 0L)
-            )
-            check(preferences.edit().putLong(NEXT_SLOT, nextAllowedAt).commit()) {
-                "Could not persist the Builder provider quota cooldown."
-            }
-        }
-    }
-
-    suspend fun awaitSlot(context: Context) {
-        val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val reservation = synchronized(lock) {
-            val slot = reserve(
-                nowMs = System.currentTimeMillis(),
-                nextAllowedAtMs = preferences.getLong(NEXT_SLOT, 0L)
-            )
-            check(preferences.edit().putLong(NEXT_SLOT, slot.nextAllowedAtMs).commit()) {
-                "Could not persist the Builder cloud request slot."
-            }
-            slot
-        }
-        if (reservation.delayMs > 0L) delay(reservation.delayMs)
-    }
-}
