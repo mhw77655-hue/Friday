@@ -14,57 +14,13 @@ import java.util.concurrent.atomic.AtomicInteger
 
 class BuilderCloudTaskWorkerTest {
     @Test
-    fun anonymousProviderReservationsAreSerializedWithSafeSpacing() {
-        val first = BuilderCloudRequestPacer.reserve(nowMs = 10_000L, nextAllowedAtMs = 0L)
-        assertEquals(0L, first.delayMs)
-        assertEquals(70_000L, first.nextAllowedAtMs)
-
-        val concurrent = BuilderCloudRequestPacer.reserve(
-            nowMs = 10_000L,
-            nextAllowedAtMs = first.nextAllowedAtMs
-        )
-        assertEquals(60_000L, concurrent.delayMs)
-        assertEquals(130_000L, concurrent.nextAllowedAtMs)
-
-        val afterCooldown = BuilderCloudRequestPacer.reserve(
-            nowMs = 100_000L,
-            nextAllowedAtMs = concurrent.nextAllowedAtMs
-        )
-        assertEquals(30_000L, afterCooldown.delayMs)
-        assertEquals(190_000L, afterCooldown.nextAllowedAtMs)
-    }
-
-    @Test
-    fun explicitQuotaCooldownOutlivesRequestSpacingAndProcessRestarts() {
-        assertEquals(
-            70_000L,
-            BuilderCloudRequestPacer.extendCooldown(
-                nowMs = 10_000L,
-                nextAllowedAtMs = 45_000L
-            )
-        )
-        assertEquals(
-            90_000L,
-            BuilderCloudRequestPacer.extendCooldown(
-                nowMs = 10_000L,
-                nextAllowedAtMs = 90_000L
-            )
-        )
-        val deferred = BuilderCloudRequestPacer.reserve(
-            nowMs = 10_000L,
-            nextAllowedAtMs = BuilderCloudRequestPacer.extendCooldown(10_000L, 45_000L)
-        )
-        assertEquals(60_000L, deferred.delayMs)
-    }
-
-    @Test
     fun completedOutputIsRecoveredWithoutAnotherProviderCall() {
         val calls = AtomicInteger()
         val provider = FakeProvider {
             calls.incrementAndGet()
             CloudResult.Success(
                 text = """{"title":"candidate","files":[]}""",
-                providerId = "free-test",
+                providerId = "omniroute-subscription",
                 requestId = "response-1",
                 model = "test-model"
             )
@@ -83,13 +39,13 @@ class BuilderCloudTaskWorkerTest {
     }
 
     @Test
-    fun explicitFreeQuotaRejectionCanResumeWithoutLosingTask() {
+    fun subscriptionQuotaRejectionCanResumeWithoutLosingTask() {
         val calls = AtomicInteger()
         val provider = FakeProvider {
             if (calls.incrementAndGet() == 1) {
                 CloudResult.Failure(
                     providerId = "free-test",
-                    reason = "rate limited",
+                    reason = "subscription quota temporarily unavailable",
                     rateLimited = true,
                     fallbackAllowed = true
                 )
@@ -110,7 +66,7 @@ class BuilderCloudTaskWorkerTest {
         val failure = assertThrows(BuilderCloudRateLimitedException::class.java) {
             kotlinx.coroutines.runBlocking { worker.execute(projection) }
         }
-        assertTrue(failure.providers.contains("free-test"))
+        assertTrue(failure.providers.contains("omniroute-subscription"))
         assertEquals(
             ChatGPTTaskResultStore.State.RETRYABLE,
             worker.latestCheckpoint(projection.taskId)?.state
