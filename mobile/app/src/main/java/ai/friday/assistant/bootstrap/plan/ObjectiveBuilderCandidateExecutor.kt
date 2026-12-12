@@ -9,6 +9,7 @@ import ai.friday.assistant.github.reporting.GitHubDevelopmentRepositoryClient
 import ai.friday.assistant.cloud.CloudResourceRouter
 import ai.friday.assistant.cloud.CloudResult
 import ai.friday.assistant.FridayEngine
+import ai.friday.assistant.integration.antigem.AntiGemDiagnosticReportStore
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -40,6 +41,34 @@ internal fun chooseBuilderSourceSynthesisRoute(
     !repositoryPublic -> BuilderSourceSynthesisRoute.BLOCKED
     cloudResourceAvailable -> BuilderSourceSynthesisRoute.CLOUD
     else -> BuilderSourceSynthesisRoute.BLOCKED
+}
+
+/**
+ * Attach owner-shared, redacted AntiGem evidence only to a task whose goal explicitly
+ * names AntiGem. Existing structured repair evidence is preserved.
+ */
+internal fun attachAntiGemDiagnosticEvidence(
+    task: JSONObject,
+    existingRepairContext: String,
+    evidence: String?
+): String {
+    val targetText = listOf(
+        task.optString("goal"),
+        task.optString("instructions"),
+        task.optString("objective_id"),
+        task.optString("phase_id")
+    ).joinToString(" ")
+    if (!Regex("(?i)anti[\\s_-]?gem").containsMatchIn(targetText)) return existingRepairContext
+    val safeEvidence = evidence?.trim()?.takeIf { it.isNotEmpty() }?.take(2_400) ?: return existingRepairContext
+    val repair = if (existingRepairContext.isBlank()) {
+        JSONObject()
+    } else {
+        runCatching { JSONObject(existingRepairContext) }.getOrElse {
+            JSONObject().put("prior_repair_context", existingRepairContext.take(3_000))
+        }
+    }
+    repair.put("antigem_diagnostic_evidence", safeEvidence)
+    return repair.toString()
 }
 
 internal class ObjectiveBuilderCandidateExecutor(
@@ -96,7 +125,12 @@ internal class ObjectiveBuilderCandidateExecutor(
             "mobile/app/src/main/java/ai/friday/assistant/bootstrap/plan/ObjectiveExecutionLedgerStore.kt",
             "mobile/app/src/main/java/ai/friday/assistant/bootstrap/plan/ObjectiveTaskDecomposer.kt"
         )
-        val repairContextText = task.optString("repair_context").take(CandidateRepairPlanner.MAX_REPAIR_CONTEXT_CHARS)
+        val existingRepairContext = task.optString("repair_context").take(CandidateRepairPlanner.MAX_REPAIR_CONTEXT_CHARS)
+        val antigemEvidence = if (taskMentionsAntiGem(task)) {
+            AntiGemDiagnosticReportStore(androidContext).readBuilderEvidence()
+        } else null
+        val repairContextText = attachAntiGemDiagnosticEvidence(task, existingRepairContext, antigemEvidence)
+            .take(CandidateRepairPlanner.MAX_REPAIR_CONTEXT_CHARS)
         val repairContext = repairContextText.takeIf { it.isNotBlank() }
             ?.let { runCatching { JSONObject(it) }.getOrNull() }
         val candidateDiff = repairContext?.optJSONObject("failure_evidence")
@@ -417,5 +451,10 @@ internal class ObjectiveBuilderCandidateExecutor(
         receivedAtEpochMs = System.currentTimeMillis(),
         error = reason
     )
-
 }
+
+private fun taskMentionsAntiGem(task: JSONObject): Boolean = Regex("(?i)anti[\\s_-]?gem")
+    .containsMatchIn(
+        listOf(task.optString("goal"), task.optString("instructions"), task.optString("objective_id"), task.optString("phase_id"))
+            .joinToString(" ")
+    )
