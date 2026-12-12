@@ -50,10 +50,15 @@ class MemoryImportanceScorer(
      * @param currentContext the current conversation context (for relevance)
      * @param now current timestamp (injectable for testing)
      */
-    fun score(node: MemoryNode, currentContext: String, now: Long = nowMs()): Float {
+    fun score(
+        node: MemoryNode,
+        currentContext: String,
+        now: Long = nowMs(),
+        useSemanticRelevance: Boolean = true
+    ): Float {
         val recency = recencyScore(node.validFrom, now)
         val frequency = frequencyScore(node.accessCount)
-        val relevance = relevanceScore(node, currentContext)
+        val relevance = if (useSemanticRelevance) relevanceScore(node, currentContext) else lexicalSimilarity(node.`object`, currentContext)
         val salience = node.salience.coerceIn(0f, 1f)
 
         return W_RECENCY * recency +
