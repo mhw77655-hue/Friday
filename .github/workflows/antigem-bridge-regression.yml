@@ -1,0 +1,64 @@
+name: AntiGem bridge regression
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "mobile/app/src/main/java/ai/friday/assistant/integration/antigem/**"
+      - "mobile/app/src/test/java/ai/friday/assistant/integration/antigem/**"
+      - ".github/workflows/antigem-bridge-regression.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: antigem-bridge-regression
+  cancel-in-progress: false
+
+jobs:
+  focused-unit-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Configure Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Set writable Android SDK root
+        run: |
+          echo "ANDROID_HOME=${{ runner.temp }}/android-sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=${{ runner.temp }}/android-sdk" >> "$GITHUB_ENV"
+
+      - name: Install pinned Android SDK components
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER=/usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager
+          mkdir -p "$ANDROID_HOME"
+          yes | "$SDKMANAGER" --licenses --sdk_root="$ANDROID_HOME" >/dev/null 2>&1 || true
+          "$SDKMANAGER" --install "platforms;android-36" "build-tools;35.0.0" --sdk_root="$ANDROID_HOME"
+
+      - name: Run AntiGem bridge regression tests
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-configuration-cache :mobile:app:testDebugUnitTest --tests 'ai.friday.assistant.integration.antigem.AntiGemBridgeClientTest'
+
+      - name: Preserve JUnit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: antigem-bridge-junit
+          path: mobile/app/build/test-results/testDebugUnitTest/TEST-*.xml
+          if-no-files-found: warn
+          retention-days: 7
