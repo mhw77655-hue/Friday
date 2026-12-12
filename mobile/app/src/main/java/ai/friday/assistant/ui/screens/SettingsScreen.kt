@@ -68,6 +68,8 @@ import ai.friday.assistant.aiworkforce.table.ChatGPTPlanBackgroundConsentStore
 import ai.friday.assistant.cloud.AnthropicApiKeyStore
 import ai.friday.assistant.cloud.AnthropicMessagesProvider
 import ai.friday.assistant.cloud.CloudResult
+import ai.friday.assistant.cloud.OmniRouteCloudProvider
+import ai.friday.assistant.cloud.OmniRouteCredentialStore
 import ai.friday.assistant.update.FridayPackageInstaller
 import ai.friday.assistant.update.FridayShizukuPackageInstaller
 import ai.friday.assistant.update.FridayUpdateClient
@@ -133,6 +135,14 @@ fun SettingsScreen(
     var chatGptStatus by remember { mutableStateOf("Checking OpenAI external reasoning resource…") }
     var chatGptBusy by remember { mutableStateOf(false) }
     var chatGptTestBusy by remember { mutableStateOf(false) }
+    val omniRouteStore = remember(context) { OmniRouteCredentialStore(context) }
+    var omniRouteUrl by remember { mutableStateOf(omniRouteStore.readBaseUrl() ?: OmniRouteCredentialStore.DEFAULT_BASE_URL) }
+    var omniRouteKey by remember { mutableStateOf("") }
+    var omniRouteConnected by remember { mutableStateOf(omniRouteStore.isConfigured()) }
+    var omniRouteBusy by remember { mutableStateOf(false) }
+    var omniRouteTesting by remember { mutableStateOf(false) }
+    var omniRouteStatus by remember { mutableStateOf(if (omniRouteStore.isConfigured()) "OmniRoute credentials are encrypted locally. Test the subscription route." else "Builder is waiting for an OmniRoute API key.") }
+    var omniRouteExpanded by remember { mutableStateOf(true) }
     val anthropicKeyStore = remember(context) { AnthropicApiKeyStore(context) }
     val anthropicPrefs = remember(context) { context.getSharedPreferences("friday_anthropic_secure", Context.MODE_PRIVATE) }
     var anthropicKey by remember { mutableStateOf("") }
@@ -839,6 +849,105 @@ fun SettingsScreen(
         }
         Text(text = chatGptStatus, style = FridayType.Technical, modifier = Modifier.padding(bottom = 16.dp))
 
+        }
+        SettingsGroup("Friday Builder — OmniRoute", if (omniRouteConnected) "Connected · subscription-only routing" else "Not connected · Builder waits for cloud resource", omniRouteExpanded, { omniRouteExpanded = !omniRouteExpanded }) {
+        SectionLabel("OMNIROUTE — MACHINE-SIDE BUILDER")
+        Text(
+            text = "Friday uses this gateway for engineering work, not for her everyday identity, memory or offline conversation. The Builder is pinned to auto/subscription: live-verified included plan quota only. If no subscription quota is available, the task waits; there is no billed API fallback.",
+            style = FridayType.Label,
+            modifier = Modifier.padding(bottom = 8.dp)
+        )
+        OutlinedTextField(
+            value = omniRouteUrl,
+            onValueChange = { omniRouteUrl = it.trim().take(240) },
+            label = { Text("OmniRoute server URL") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = omniRouteKey,
+            onValueChange = { omniRouteKey = it.take(512) },
+            label = { Text(if (omniRouteConnected) "Replace OmniRoute API key" else "OmniRoute API key") },
+            visualTransformation = PasswordVisualTransformation(),
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Button(
+            enabled = !omniRouteBusy && !omniRouteTesting && omniRouteUrl.isNotBlank() && omniRouteKey.isNotBlank(),
+            onClick = {
+                omniRouteBusy = true
+                scope.launch {
+                    val saved = withContext(Dispatchers.IO) {
+                        runCatching { omniRouteStore.save(omniRouteUrl, omniRouteKey) }
+                    }
+                    saved.onSuccess {
+                        omniRouteKey = ""
+                        omniRouteConnected = true
+                        val wake = withContext(Dispatchers.IO) {
+                            runCatching {
+                                ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker.wakeAfterResourceChange(context)
+                            }
+                        }
+                        omniRouteStatus = if (wake.isSuccess) {
+                            "OmniRoute credentials encrypted locally. Friday's Builder queue has been woken."
+                        } else {
+                            "Credentials saved securely, but Builder could not be woken: ${wake.exceptionOrNull()?.javaClass?.simpleName ?: "unknown error"}."
+                        }
+                    }.onFailure { failure ->
+                        omniRouteStatus = failure.message ?: "OmniRoute credentials could not be saved."
+                    }
+                    omniRouteBusy = false
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(if (omniRouteBusy) "Saving securely…" else "Save OmniRoute connection") }
+        Button(
+            enabled = omniRouteConnected && !omniRouteBusy && !omniRouteTesting,
+            onClick = {
+                omniRouteTesting = true
+                omniRouteStatus = "Testing the subscription-only route with a small request…"
+                scope.launch {
+                    val result = withContext(Dispatchers.IO) {
+                        OmniRouteCloudProvider(omniRouteStore).generate(
+                            "Return exactly this text and nothing else: FRIDAY_OMNIROUTE_CONNECTION_OK"
+                        )
+                    }
+                    omniRouteStatus = when (result) {
+                        is CloudResult.Success -> "OmniRoute responded · ${result.model ?: OmniRouteCloudProvider.SUBSCRIPTION_ONLY_MODEL} · input ${result.usage?.inputTokens ?: 0} tokens · output ${result.usage?.outputTokens ?: 0}. No billed fallback is enabled."
+                        is CloudResult.Failure -> result.reason
+                    }
+                    omniRouteTesting = false
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(if (omniRouteTesting) "Testing OmniRoute…" else "Test subscription route") }
+        if (omniRouteConnected) {
+            TextButton(
+                enabled = !omniRouteBusy && !omniRouteTesting,
+                onClick = {
+                    omniRouteBusy = true
+                    scope.launch {
+                        val cleared = withContext(Dispatchers.IO) {
+                            runCatching { omniRouteStore.clear() }
+                        }
+                        cleared.onSuccess {
+                            omniRouteConnected = false
+                            omniRouteKey = ""
+                            omniRouteStatus = "OmniRoute key deleted from Android Keystore-backed storage."
+                            withContext(Dispatchers.IO) {
+                                runCatching {
+                                    ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker.wakeAfterResourceChange(context)
+                                }
+                            }
+                        }.onFailure {
+                            omniRouteStatus = it.message ?: "OmniRoute credentials could not be cleared."
+                        }
+                        omniRouteBusy = false
+                    }
+                }
+            ) { Text("Disconnect OmniRoute") }
+        }
+        Text(text = omniRouteStatus, style = FridayType.Technical, modifier = Modifier.padding(bottom = 16.dp))
         }
         SettingsGroup("Anthropic external reasoning", if (anthropicConfigured) "API key encrypted · ${anthropicModel}" else "Not connected · optional external reasoning resource", anthropicExpanded, { anthropicExpanded = !anthropicExpanded }) {
         SectionLabel("ANTHROPIC CLAUDE — EXTERNAL REASONING")
