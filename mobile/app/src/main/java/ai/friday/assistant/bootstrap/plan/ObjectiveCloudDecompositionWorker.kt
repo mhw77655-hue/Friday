@@ -20,8 +20,8 @@ import java.util.concurrent.TimeUnit
  * Cloud-only objective decomposition for the engineering Builder.
  *
  * Phone-resident models are deliberately not consulted. Only the canonical
- * public objective/phase digest is sent. This worker uses the dedicated
- * no-additional-payment Builder resource pool; ChatGPT
+ * public objective/phase digest is sent. This worker uses Friday's dedicated
+ * OmniRoute subscription-only resource; ChatGPT
  * background-use consent is not a prerequisite. Its digest-bound dispatch
  * authorization derives from the owner-approved canonical plan. It never
  * gives a cloud model execution, repository-write, merge or release authority.
@@ -36,7 +36,7 @@ class ObjectiveCloudDecompositionWorker(
             ?: return@withContext Result.failure(Data.Builder().putString("reason", "missing_task_id").build())
         val router = FridayEngine.builderCloudModelRouter
         if (router == null || router.resourceIds().isEmpty()) {
-            android.util.Log.i(TAG, "No eligible no-additional-payment Builder resource is currently registered.")
+            android.util.Log.i(TAG, "No configured OmniRoute subscription route is currently available.")
             return@withContext Result.success(
                 Data.Builder().putString("status", "waiting_for_builder_resource").putString("task_id", taskId).build()
             )
