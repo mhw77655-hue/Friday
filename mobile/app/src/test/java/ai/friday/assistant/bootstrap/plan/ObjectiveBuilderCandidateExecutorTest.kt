@@ -17,24 +17,14 @@ class ObjectiveBuilderCandidateExecutorTest {
         .put("requires_owner_approval", false)
 
     @Test
-    fun independentReviewDoesNotFallBackToUnverifiedCostAnonymousProviderWithoutChatGptConsent() {
-        val request = ai.friday.assistant.aiworkforce.table.SeatRequest(
-            turnId = "builder-review-test",
-            digest = "public candidate diff",
-            delta = "Review this exact candidate.",
-            roleCard = ai.friday.assistant.aiworkforce.table.SeatRoleCard(
-                role = "independent reviewer",
-                instruction = "Identify concrete defects."
-            ),
-            dataClass = ai.friday.assistant.aiworkforce.table.SeatDataClass.PUBLIC,
-            externallyShareable = true
+    fun builderNoLongerRequiresTheChatGPTBackgroundConsentSeat() {
+        assertEquals(
+            BuilderSourceSynthesisRoute.CLOUD,
+            chooseBuilderSourceSynthesisRoute(
+                cloudResourceAvailable = true,
+                repositoryPublic = true
+            )
         )
-        val result = kotlinx.coroutines.runBlocking {
-            consultOpenAiOnlyReview(request, chatGptSeat = null)
-        }
-        assertEquals("not-sent-no-consent", result.transport)
-        assertEquals(ai.friday.assistant.aiworkforce.table.SeatPresence.DISABLED, result.presence)
-        assertTrue(result.error.orEmpty().contains("explicitly consented"))
     }
 
     @Test
@@ -64,9 +54,9 @@ class ObjectiveBuilderCandidateExecutorTest {
     }
 
     @Test
-    fun openCodeTaskEnvelopeRejectsCredentialLikeMaterial() {
+    fun cloudTaskEnvelopeRejectsCredentialLikeMaterial() {
         val failure = runCatching {
-            ObjectiveBuilderCandidateExecutor.validateOpenCodeTaskEnvelope(
+            ObjectiveBuilderCandidateExecutor.validateCloudTaskEnvelope(
                 goal = "Implement the bounded task.",
                 instructions = "Authorization: Bearer abcdefghijklmnopqrstuvwxyz123456",
                 criteria = "The focused test passes."
@@ -76,35 +66,10 @@ class ObjectiveBuilderCandidateExecutorTest {
     }
 
     @Test
-    fun loadedLocalModelCanSynthesizeForPrivateRepositoryWithoutCloud() {
-        assertEquals(
-            BuilderSourceSynthesisRoute.LOCAL,
-            chooseBuilderSourceSynthesisRoute(
-                localModelAvailable = true,
-                cloudResourceAvailable = false,
-                repositoryPublic = false
-            )
-        )
-    }
-
-    @Test
-    fun privateRepositoryRemainsLocalEvenWhenCloudResourcesExist() {
-        assertEquals(
-            BuilderSourceSynthesisRoute.LOCAL,
-            chooseBuilderSourceSynthesisRoute(
-                localModelAvailable = true,
-                cloudResourceAvailable = true,
-                repositoryPublic = false
-            )
-        )
-    }
-
-    @Test
-    fun verifiedPublicRepositoryAlwaysUsesCloudRegardlessOfLocalModelAvailability() {
+    fun verifiedPublicRepositoryUsesOmniRouteWhenSubscriptionResourceIsAvailable() {
         assertEquals(
             BuilderSourceSynthesisRoute.CLOUD,
             chooseBuilderSourceSynthesisRoute(
-                localModelAvailable = true,
                 cloudResourceAvailable = true,
                 repositoryPublic = true
             )
@@ -112,11 +77,10 @@ class ObjectiveBuilderCandidateExecutorTest {
     }
 
     @Test
-    fun publicRepositoryNeverFallsBackToTheLocalModelWhenCloudIsUnavailable() {
+    fun missingOmniRouteResourceBlocksPublicBuilderWithoutLocalModelFallback() {
         assertEquals(
             BuilderSourceSynthesisRoute.BLOCKED,
             chooseBuilderSourceSynthesisRoute(
-                localModelAvailable = true,
                 cloudResourceAvailable = false,
                 repositoryPublic = true
             )
@@ -124,19 +88,10 @@ class ObjectiveBuilderCandidateExecutorTest {
     }
 
     @Test
-    fun cloudSynthesisRequiresBothAnEligibleResourceAndPublicRepository() {
-        assertEquals(
-            BuilderSourceSynthesisRoute.CLOUD,
-            chooseBuilderSourceSynthesisRoute(
-                localModelAvailable = false,
-                cloudResourceAvailable = true,
-                repositoryPublic = true
-            )
-        )
+    fun privateRepositoryNeverFallsBackToLocalModelsOrSharesSourceWithoutAuthorization() {
         assertEquals(
             BuilderSourceSynthesisRoute.BLOCKED,
             chooseBuilderSourceSynthesisRoute(
-                localModelAvailable = false,
                 cloudResourceAvailable = true,
                 repositoryPublic = false
             )
@@ -144,11 +99,10 @@ class ObjectiveBuilderCandidateExecutorTest {
     }
 
     @Test
-    fun unverifiedRepositoryVisibilityNeverFallsBackToLocalSourceSynthesis() {
+    fun unverifiedRepositoryVisibilityBlocksCloudSynthesis() {
         assertEquals(
             BuilderSourceSynthesisRoute.BLOCKED,
             chooseBuilderSourceSynthesisRoute(
-                localModelAvailable = true,
                 cloudResourceAvailable = true,
                 repositoryPublic = false,
                 repositoryVisibilityVerified = false
@@ -157,32 +111,20 @@ class ObjectiveBuilderCandidateExecutorTest {
     }
 
     @Test
-    fun noLocalModelOrVerifiedPublicCloudRouteStaysBlocked() {
-        assertEquals(
-            BuilderSourceSynthesisRoute.BLOCKED,
-            chooseBuilderSourceSynthesisRoute(
-                localModelAvailable = false,
-                cloudResourceAvailable = false,
-                repositoryPublic = true
-            )
-        )
-    }
-
-    @Test
-    fun localPromptIncludesAcceptanceCriteriaAndRejectsCredentialLikeSource() {
-        val prompt = ObjectiveBuilderCandidateExecutor.buildLocalCandidatePrompt(
+    fun cloudPromptIncludesAcceptanceCriteriaAndRejectsCredentialLikeSource() {
+        val prompt = ObjectiveBuilderCandidateExecutor.buildCloudCandidatePrompt(
             task = task(),
             repositoryContext = "class FridayFeature",
             repairContextText = "Prior failing assertion",
             sourceRevision = "0123456789abcdef",
             maxContextChars = 4_500
         )
-        assertTrue(prompt.contains("KEEP ON DEVICE"))
+        assertTrue(prompt.contains("PUBLIC REPOSITORY SOURCE"))
         assertTrue(prompt.contains("regression test"))
         assertTrue(prompt.contains("class FridayFeature"))
 
         val rejected = runCatching {
-            ObjectiveBuilderCandidateExecutor.buildLocalCandidatePrompt(
+            ObjectiveBuilderCandidateExecutor.buildCloudCandidatePrompt(
                 task = task(),
                 repositoryContext = "Authorization: Bearer abcdefghijklmnopqrstuvwxyz123456",
                 repairContextText = "",
