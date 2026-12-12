@@ -103,13 +103,6 @@ class NanoAwareAarch64AsmBackend(
             residentAlias -> listOf(OfflineModelCatalog.resident.id)
             else -> listOf(config.modelId)
         }
-        val residentTier = when (config.tier) {
-            ai.friday.assistant.model.ModelTier.RESIDENT -> true
-            ai.friday.assistant.model.ModelTier.ON_DEMAND_REASONING -> false
-            null -> residentAlias ||
-                config.modelId.equals(OfflineModelCatalog.resident.id, ignoreCase = true)
-            else -> false
-        }
         // Imported IDs (imported:<uuid>) carry no tier semantics. Use the
         // ModelManager's explicit lifecycle tier, or a validated per-load
         // override, rather than silently assigning every imported resident a
@@ -512,11 +505,12 @@ class NanoAwareAarch64AsmBackend(
                     ai.friday.assistant.model.ModelTier.RESIDENT -> 2048
                     ai.friday.assistant.model.ModelTier.ON_DEMAND_REASONING -> 4096
                     else -> {
-                        val residentAlias = config.modelPath.isNullOrBlank() && (
-                            config.modelId.equals("friday-resident:latest", ignoreCase = true) ||
-                                config.modelId.equals("resident", ignoreCase = true) ||
-                                config.modelId.equals(OfflineModelCatalog.resident.id, ignoreCase = true)
-                            )
+                        val residentAlias =
+                            config.modelId.equals(OfflineModelCatalog.resident.id, ignoreCase = true) ||
+                                (config.modelPath.isNullOrBlank() && (
+                                    config.modelId.equals("friday-resident:latest", ignoreCase = true) ||
+                                        config.modelId.equals("resident", ignoreCase = true)
+                                    ))
                         if (residentAlias) 2048 else 4096
                     }
                 }
