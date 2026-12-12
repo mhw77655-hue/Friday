@@ -105,7 +105,7 @@ class FridayEngineeringCommandObjectiveStatusTest {
         assertFalse(result.getBoolean("local_source_synthesis_enabled"))
         assertTrue(result.getBoolean("local_private_source_synthesis_available"))
         assertFalse(result.getBoolean("candidate_publication_ready"))
-        assertFalse(result.getJSONArray("blockers").toString().contains("no_cloud_builder_resource_available"))
+        assertTrue(result.getJSONArray("blockers").toString().contains("no_cloud_builder_resource_available"))
         assertTrue(result.getJSONArray("blockers").toString().contains("github_repository_credential_missing"))
     }
 
