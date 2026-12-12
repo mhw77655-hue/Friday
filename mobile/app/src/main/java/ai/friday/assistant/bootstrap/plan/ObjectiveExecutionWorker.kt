@@ -239,8 +239,8 @@ class ObjectiveExecutionWorker(
             }
 
             // A green CI result is not the final review. Inspect the exact
-            // published diff with a separate public Seat, only when repository
-            // visibility permits disclosure. The Seat cannot merge or promote.
+            // published diff with a separate OmniRoute subscription pass.
+            // The reviewer cannot merge or promote.
             val pendingReview = store.nextCandidateForReview()
             if (pendingReview != null) {
                 val candidate = pendingReview.optJSONObject("candidate")
@@ -282,9 +282,9 @@ class ObjectiveExecutionWorker(
                 return@withContext Result.success()
             }
 
-            // Public repository candidates always use the independent cloud
-            // coding agent. A local model may only serve a positively verified
-            // private, on-device task; unknown visibility blocks both routes.
+            // Builder candidate synthesis is cloud-only and requires verified
+            // public repository visibility plus a configured OmniRoute resource.
+            // Local conversational models are never consulted or used as fallback.
             val child = nextEligibleChild ?: return@withContext Result.success()
             if (token == null) {
                 android.util.Log.i(TAG, "Builder is blocked on repository authorization; the durable task remains queued for the credential event.")
@@ -295,15 +295,10 @@ class ObjectiveExecutionWorker(
             val repositoryVisibility = runCatching { repository.isRepositoryPublic() }.getOrNull()
             val cloudReady = FridayEngine.builderCloudModelRouter?.resourceIds()?.isNotEmpty() == true &&
                 repositoryVisibility == true
-            val localPrivateOnlyReady = repositoryVisibility == false && FridayEngine.modelManager?.let {
-                it.supportsPerRequestGenerationOptions() &&
-                    (it.isTierAvailable(ai.friday.assistant.model.ModelTier.ON_DEMAND_REASONING) ||
-                        it.isTierAvailable(ai.friday.assistant.model.ModelTier.RESIDENT))
-            } == true
-            if (!cloudReady && !localPrivateOnlyReady) {
+            if (!cloudReady) {
                 android.util.Log.i(
                     TAG,
-                    "Builder candidate is waiting: public repositories require the independent cloud coding worker; local models are never a fallback for public cloud work."
+                    "Builder candidate is waiting for verified public repository visibility and an available OmniRoute subscription route; local models are never a Builder fallback."
                 )
                 return@withContext Result.success()
             }
@@ -340,57 +335,17 @@ class ObjectiveExecutionWorker(
             } catch (cancelled: CancellationException) {
                 store.recordChildTaskFailure(taskId, "Builder operation was cancelled.")
                 throw cancelled
-            } catch (pending: BuilderRemoteTaskPendingException) {
-                val shouldPollAgain = store.recordChildTaskDeferred(
-                    taskId,
-                    pending.message ?: "OpenCode remote task is still running."
-                )
-                if (shouldPollAgain) {
-                    android.util.Log.i(TAG, "OpenCode task remains active remotely; checkpointed without consuming a failure attempt.")
-                    // Remote runs can take many minutes. Back off phone-side status
-                    // checks instead of waking WorkManager every 90 seconds for a
-                    // long-running cloud agent. The ledger's durable poll budget
-                    // still bounds the total number of checks across restarts.
-                    val pollAttempt = child.optInt("remote_agent_poll_attempts", 0).coerceAtLeast(0) + 1
-                    val pollDelaySeconds = (90L * (1L shl (pollAttempt - 1).coerceIn(0, 5)))
-                        .coerceAtMost(1_800L)
-                    enqueueFollowUp(applicationContext, taskId, initialDelaySeconds = pollDelaySeconds)
-                } else {
-                    android.util.Log.w(TAG, "OpenCode task status polling reached its hard limit; task is BLOCKED with the remote checkpoint preserved.")
-                }
-                return@withContext Result.success()
-            } catch (remoteFailed: BuilderRemoteTaskFailedException) {
-                val attempts = store.recordChildTaskRemoteFailure(
-                    taskId,
-                    remoteFailed.message ?: "OpenCode remote task failed."
-                )
-                if (attempts in 1 until ObjectiveExecutionLedgerStore.MAX_AUTOMATIC_BUILDER_ATTEMPTS) {
-                    val delaySeconds = 600L * (1L shl (attempts - 1).coerceAtMost(2))
-                    android.util.Log.w(
-                        TAG,
-                        "OpenCode run failed; preserving its evidence and scheduling bounded retry $attempts/${ObjectiveExecutionLedgerStore.MAX_AUTOMATIC_BUILDER_ATTEMPTS} after $delaySeconds seconds.",
-                        remoteFailed
-                    )
-                    enqueueFollowUp(applicationContext, taskId, initialDelaySeconds = delaySeconds)
-                } else {
-                    android.util.Log.w(
-                        TAG,
-                        "OpenCode remote retry budget exhausted; task is BLOCKED with its checkpoint preserved.",
-                        remoteFailed
-                    )
-                }
-                return@withContext Result.success()
             } catch (rateLimited: BuilderCloudRateLimitedException) {
                 BuilderCloudRequestPacer.markRateLimited(applicationContext)
                 val attempts = store.recordChildTaskFailure(
                     taskId,
-                    "No-additional-payment Builder resources are rate-limited; durable work was deferred."
+                    "OmniRoute subscription quota is temporarily unavailable; durable work was deferred without billed fallback."
                 )
                 if (attempts in 1 until ObjectiveExecutionLedgerStore.MAX_AUTOMATIC_BUILDER_ATTEMPTS) {
                     val delaySeconds = 600L * (1L shl (attempts - 1).coerceAtMost(2))
                     android.util.Log.i(
                         TAG,
-                        "Builder task rate-limited; scheduling bounded retry $attempts/${ObjectiveExecutionLedgerStore.MAX_AUTOMATIC_BUILDER_ATTEMPTS} after $delaySeconds seconds."
+                        "OmniRoute subscription route unavailable; scheduling bounded retry $attempts/${ObjectiveExecutionLedgerStore.MAX_AUTOMATIC_BUILDER_ATTEMPTS} after $delaySeconds seconds."
                     )
                     enqueueFollowUp(applicationContext, taskId, initialDelaySeconds = delaySeconds)
                 } else {
