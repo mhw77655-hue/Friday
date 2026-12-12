@@ -1,15 +1,13 @@
 package ai.friday.assistant.cloud
 
+import android.content.Context
+
 /**
- * Explicit Builder inference policy.
- *
- * OVHcloud's Olala-v1.0-mini-7A1B is listed at $0 input/$0 output and permits
- * anonymous API requests. It is the sole no-additional-payment Builder
- * inference resource. The worker accepts PUBLIC/shareable projections only,
- * applies a 429 cooldown, and has no paid-provider fallback. GitHub remains
- * the separate repository/CI execution connection.
+ * Builder inference is routed through Friday's self-hosted OmniRoute gateway.
+ * The adapter pins auto/subscription, so it can consume only live-verified
+ * included plan quota and never falls through to billed API models.
  */
 internal object BuilderCloudProviderPolicy {
-    fun configuredProviders(): List<NoAdditionalPaymentCloudProvider> =
-        listOf(OvhFreeAnonymousCloudProvider())
+    fun configuredProviders(context: Context): List<NoAdditionalPaymentCloudProvider> =
+        listOf(OmniRouteCloudProvider(OmniRouteCredentialStore(context.applicationContext)))
 }
