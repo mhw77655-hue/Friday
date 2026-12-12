@@ -70,15 +70,13 @@ jobs:
               core.info("No stale-run cleanup is needed for this event.");
               return;
             }
-            const workflowRuns = await github.paginate(
-              github.rest.actions.listWorkflowRuns,
-              {
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                workflow_id: "build.yml",
-                per_page: 100
-              }
-            );
+            const response = await github.rest.actions.listWorkflowRuns({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              workflow_id: "build.yml",
+              per_page: 100
+            });
+            const workflowRuns = response.data.workflow_runs;
             const isSameRef = run => {
               if (context.eventName === "pull_request") {
                 return run.event === "pull_request" &&
