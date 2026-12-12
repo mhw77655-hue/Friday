@@ -1,0 +1,116 @@
+package ai.friday.assistant.cloud
+
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class OmniRouteCloudProviderTest {
+    private class Credentials(
+        private val baseUrl: String?,
+        private val apiKey: String?
+    ) : OmniRouteCredentialSource {
+        override fun readBaseUrl(): String? = baseUrl
+        override fun readApiKey(): String? = apiKey
+    }
+
+    @Test
+    fun `uses subscription only route and bearer credential`() {
+        val server = MockWebServer()
+        server.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "application/json")
+                .setBody(
+                    """{"id":"omni_req_1","model":"provider/model","choices":[{"message":{"content":"{\"files\":[],\"summary\":\"No safe change.\"}"}}],"usage":{"prompt_tokens":21,"completion_tokens":9}}"""
+                )
+        )
+        server.start()
+        try {
+            val provider = OmniRouteCloudProvider(
+                credentials = Credentials(server.url("/").toString(), "omni-test-api-key-1234567890")
+            )
+            assertTrue(provider.isAvailable)
+            val result = provider.generate("Create a bounded candidate.")
+            assertTrue(result is CloudResult.Success)
+            result as CloudResult.Success
+            assertEquals("omni_req_1", result.requestId)
+            assertEquals("provider/model", result.model)
+            assertEquals(21, result.usage?.inputTokens)
+            assertEquals(9, result.usage?.outputTokens)
+
+            val request = server.takeRequest()
+            assertEquals("Bearer omni-test-api-key-1234567890", request.getHeader("Authorization"))
+            assertEquals("/v1/chat/completions", request.path)
+            val body = request.body.readUtf8()
+            assertTrue(body.contains("\"model\":\"auto/subscription\""))
+            assertTrue(body.contains("Create a bounded candidate."))
+            assertFalse(body.contains("omni-test-api-key-1234567890"))
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun `missing credentials do not advertise the provider or make a request`() {
+        val server = MockWebServer()
+        server.start()
+        try {
+            val provider = OmniRouteCloudProvider(Credentials(server.url("/").toString(), null))
+            assertFalse(provider.isAvailable)
+            val result = provider.generate("Task")
+            assertTrue(result is CloudResult.Failure)
+            assertEquals(0, server.requestCount)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun `subscription quota exhaustion is resumable and never authorizes paid fallback`() {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(503).setBody("provider details are private"))
+        server.start()
+        try {
+            val result = OmniRouteCloudProvider(
+                Credentials(server.url("/").toString(), "omni-test-api-key-1234567890")
+            ).generate("Task")
+            assertTrue(result is CloudResult.Failure)
+            result as CloudResult.Failure
+            assertTrue(result.rateLimited)
+            assertTrue(result.fallbackAllowed)
+            assertFalse(result.reason.contains("provider details are private"))
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun `payment required never falls back to billed model routes`() {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(402).setBody("payment required"))
+        server.start()
+        try {
+            val result = OmniRouteCloudProvider(
+                Credentials(server.url("/").toString(), "omni-test-api-key-1234567890")
+            ).generate("Task")
+            assertTrue(result is CloudResult.Failure)
+            result as CloudResult.Failure
+            assertFalse(result.fallbackAllowed)
+            assertFalse(result.rateLimited)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun `non tls remote endpoints are rejected before transmission`() {
+        val provider = OmniRouteCloudProvider(
+            Credentials("http://example.com", "omni-test-api-key-1234567890")
+        )
+        assertFalse(provider.isAvailable)
+        val result = provider.generate("Task")
+        assertTrue(result is CloudResult.Failure)
+    }
+}

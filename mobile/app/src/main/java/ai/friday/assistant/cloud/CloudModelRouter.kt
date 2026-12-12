@@ -61,29 +61,30 @@ class CloudModelRouter(
     ): PoolResult = submitInternal(request, onDelta)
 
     val supportsStreaming: Boolean
-        get() = pool.any { it.supportsStreaming }
+        get() = pool.any { it.isAvailable && it.supportsStreaming }
 
     private fun submitInternal(
         request: CloudReasoningRequest,
         onDelta: ((String) -> Unit)?
     ): PoolResult {
         val failures = mutableListOf<CloudResult.Failure>()
-        if (pool.isEmpty()) {
+        val availablePool = pool.filter { it.isAvailable }
+        if (availablePool.isEmpty()) {
             return PoolResult(
                 text = null,
                 succeededProviderId = null,
-                failures = listOf(CloudResult.Failure("cloud-pool", "No cloud providers are configured.", false))
+                failures = listOf(CloudResult.Failure("cloud-pool", "No configured cloud provider is currently available.", false, false))
             )
         }
 
-        val preferred = preferredProviderId?.let { id -> pool.firstOrNull { it.id == id } }
+        val preferred = preferredProviderId?.let { id -> availablePool.firstOrNull { it.id == id } }
         val order = if (preferred != null) {
-            listOf(preferred) + pool.filterNot { it.id == preferred.id }
+            listOf(preferred) + availablePool.filterNot { it.id == preferred.id }
         } else {
-            val startCursor = rotationCursor
-            rotationCursor = (rotationCursor + 1) % pool.size
-            (0 until pool.size).map { rotationIndex ->
-                pool[(startCursor + rotationIndex) % pool.size]
+            val startCursor = rotationCursor % availablePool.size
+            rotationCursor = (startCursor + 1) % availablePool.size
+            (0 until availablePool.size).map { rotationIndex ->
+                availablePool[(startCursor + rotationIndex) % availablePool.size]
             }
         }
 
@@ -213,7 +214,7 @@ class CloudModelRouter(
         )
     }
 
-    fun poolMembers(): List<String> = pool.map { it.id }
+    fun poolMembers(): List<String> = pool.filter { it.isAvailable }.map { it.id }
 
     /**
      * Whether [text] carries one of the exhaustion/rate-limit markers that

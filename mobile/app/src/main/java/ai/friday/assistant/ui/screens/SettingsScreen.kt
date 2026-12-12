@@ -68,6 +68,8 @@ import ai.friday.assistant.aiworkforce.table.ChatGPTPlanBackgroundConsentStore
 import ai.friday.assistant.cloud.AnthropicApiKeyStore
 import ai.friday.assistant.cloud.AnthropicMessagesProvider
 import ai.friday.assistant.cloud.CloudResult
+import ai.friday.assistant.cloud.OmniRouteCloudProvider
+import ai.friday.assistant.cloud.OmniRouteCredentialStore
 import ai.friday.assistant.update.FridayPackageInstaller
 import ai.friday.assistant.update.FridayShizukuPackageInstaller
 import ai.friday.assistant.update.FridayUpdateClient
@@ -133,6 +135,14 @@ fun SettingsScreen(
     var chatGptStatus by remember { mutableStateOf("Checking OpenAI external reasoning resource…") }
     var chatGptBusy by remember { mutableStateOf(false) }
     var chatGptTestBusy by remember { mutableStateOf(false) }
+    val omniRouteStore = remember(context) { OmniRouteCredentialStore(context) }
+    var omniRouteUrl by remember { mutableStateOf(omniRouteStore.readBaseUrl() ?: OmniRouteCredentialStore.DEFAULT_BASE_URL) }
+    var omniRouteKey by remember { mutableStateOf("") }
+    var omniRouteConnected by remember { mutableStateOf(omniRouteStore.isConfigured()) }
+    var omniRouteBusy by remember { mutableStateOf(false) }
+    var omniRouteTesting by remember { mutableStateOf(false) }
+    var omniRouteStatus by remember { mutableStateOf(if (omniRouteStore.isConfigured()) "OmniRoute credentials are encrypted locally. Test the subscription route." else "Builder is waiting for an OmniRoute API key.") }
+    var omniRouteExpanded by remember { mutableStateOf(true) }
     val anthropicKeyStore = remember(context) { AnthropicApiKeyStore(context) }
     val anthropicPrefs = remember(context) { context.getSharedPreferences("friday_anthropic_secure", Context.MODE_PRIVATE) }
     var anthropicKey by remember { mutableStateOf("") }
@@ -684,7 +694,7 @@ fun SettingsScreen(
         }, chatGptExpanded, { chatGptExpanded = !chatGptExpanded }) {
         SectionLabel("EXTERNAL REASONING — OPENAI CHATGPT PLAN")
         Text(
-            text = "Connect your ChatGPT account as an optional external reasoning resource for bounded research and analysis tasks. This resource is not Friday’s everyday voice or cognition runtime: ordinary Presence, memory and continuity remain local and network-independent. When an authorized research task selects this provider, only the supplied task prompt and selected context are sent to OpenAI’s Responses API with store=false. Friday retains her identity, local continuity, memory authority and action permissions. Plan limits never trigger a silent paid-provider fallback. Restart Friday after connecting to refresh external-reasoning availability. Background Builder sharing remains separately disabled until you enable it.",
+            text = "Connect your ChatGPT account as an optional external reasoning resource for bounded research and analysis tasks. This resource is not Friday’s everyday voice or cognition runtime: ordinary Presence, memory and continuity remain local and network-independent. When an authorized research task selects this provider, only the supplied task prompt and selected context are sent to OpenAI’s Responses API with store=false. Friday retains her identity, local continuity, memory authority and action permissions. Plan limits never trigger a silent paid-provider fallback. Restart Friday after connecting to refresh external-reasoning availability. Friday Builder uses the separate OmniRoute gateway and does not depend on this account or its background-consent setting.",
             style = FridayType.Label,
             modifier = Modifier.padding(bottom = 8.dp)
         )
@@ -705,11 +715,6 @@ fun SettingsScreen(
                             chatGptStatus = if (chatGptConnected) {
                                 "$signInResult Restart Friday to refresh ChatGPT external-reasoning availability."
                             } else signInResult
-                            if (chatGptConnected && chatGptConsentStore.isEnabled()) {
-                                withContext(Dispatchers.IO) {
-                                    ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker.wakeAfterResourceChange(context)
-                                }
-                            }
                         } catch (failure: Exception) {
                             chatGptStatus = failure.message?.take(240) ?: "ChatGPT sign-in did not complete."
                         } finally {
@@ -761,9 +766,9 @@ fun SettingsScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Allow background Builder use", style = FridayType.Body)
+                Text("Allow background ChatGPT reasoning", style = FridayType.Body)
                 Text(
-                    "Background Builder sharing sends only bounded public objective/task context and selected public repository source excerpts; it does not send private phone data, personal memories or files. This consent does not route Friday’s everyday voice or cognition through ChatGPT.",
+                    "This consent only permits bounded background research and analysis tasks to use your connected ChatGPT plan. Friday Builder uses OmniRoute instead and does not read this setting. Private phone data, personal memories and files are not sent.",
                     style = FridayType.Label
                 )
             }
@@ -776,25 +781,12 @@ fun SettingsScreen(
                         val result = withContext(Dispatchers.IO) {
                             runCatching { chatGptConsentStore.setEnabled(enabled) }
                         }
-                        val scheduleResult = if (enabled && result.isSuccess) {
-                            withContext(Dispatchers.IO) {
-                                runCatching {
-                                    // Consent is an event boundary, not a six-hour polling
-                                    // dependency: wake the durable Builder queue immediately.
-                                    ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker.wakeAfterResourceChange(context)
-                                }
-                            }
-                        } else {
-                            runCatching { Unit }
-                        }
                         result.onSuccess {
                             chatGptBackgroundConsent = enabled
-                            chatGptStatus = if (!enabled) {
-                                "Background external reasoning use is disabled."
-                            } else if (scheduleResult.isSuccess) {
-                                "Background external-resource use is enabled. Friday's durable Builder queue has been scheduled now; candidate PR publication still requires the separate GitHub repository credential."
+                            chatGptStatus = if (enabled) {
+                                "Background ChatGPT reasoning consent enabled. Friday Builder is unaffected."
                             } else {
-                                "Background external-resource consent was saved, but Builder scheduling failed. Friday's periodic recovery remains available."
+                                "Background ChatGPT reasoning consent disabled. Friday Builder is unaffected."
                             }
                         }.onFailure { failure ->
                             chatGptStatus = "Background-use consent could not be saved: ${failure.javaClass.simpleName}."
@@ -805,7 +797,7 @@ fun SettingsScreen(
             )
         }
         Text(
-            text = "Friday does not access your ChatGPT account history or saved memories. External reasoning receives only the bounded task prompt and context selected for that task. Background Builder sharing is separately consented and sends only bounded public task context and selected public repository excerpts. Friday’s everyday voice, cognition and continuity do not depend on this connection. Usage limits apply; no paid fallback is attempted.",
+            text = "Friday does not access your ChatGPT account history or saved memories. External reasoning receives only the bounded task prompt and context selected for that task. Background ChatGPT reasoning is separately consented and receives only bounded research context selected for that task. Friday Builder uses OmniRoute and is independent of this setting. Friday’s everyday voice, cognition and continuity do not depend on this connection. Usage limits apply; no paid fallback is attempted.",
             style = FridayType.Label,
             modifier = Modifier.padding(vertical = 8.dp)
         )
@@ -839,6 +831,109 @@ fun SettingsScreen(
         }
         Text(text = chatGptStatus, style = FridayType.Technical, modifier = Modifier.padding(bottom = 16.dp))
 
+        }
+        SettingsGroup("Friday Builder — OmniRoute", if (omniRouteConnected) "Credentials saved · test subscription route" else "Not configured · Builder waits for OmniRoute", omniRouteExpanded, { omniRouteExpanded = !omniRouteExpanded }) {
+        SectionLabel("OMNIROUTE — MACHINE-SIDE BUILDER")
+        Text("Open the OmniRoute dashboard, connect an eligible subscription provider, create an API key, then paste it here. The Builder uses included plan quota only; no pay-as-you-go or free/keyless route is enabled.", style = FridayType.Label, modifier = Modifier.padding(bottom = 8.dp))
+        Button(onClick = { val uri = android.net.Uri.parse(omniRouteUrl); if (uri.scheme == "https" && !uri.host.isNullOrBlank()) runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }.onFailure { omniRouteStatus = "Could not open the OmniRoute dashboard." } else omniRouteStatus = "Enter a valid HTTPS OmniRoute dashboard URL first." }, modifier = Modifier.fillMaxWidth()) { Text("Open OmniRoute dashboard") }
+        Text(
+            text = "Friday uses this gateway for engineering work, not for her everyday identity, memory or offline conversation. The Builder is pinned to auto/subscription: live-verified included plan quota only. If no subscription quota is available, the task waits; there is no billed API fallback.",
+            style = FridayType.Label,
+            modifier = Modifier.padding(bottom = 8.dp)
+        )
+        OutlinedTextField(
+            value = omniRouteUrl,
+            onValueChange = { omniRouteUrl = it.trim().take(240) },
+            label = { Text("OmniRoute server URL") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = omniRouteKey,
+            onValueChange = { omniRouteKey = it.take(512) },
+            label = { Text(if (omniRouteConnected) "Replace OmniRoute API key" else "OmniRoute API key") },
+            visualTransformation = PasswordVisualTransformation(),
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Button(
+            enabled = !omniRouteBusy && !omniRouteTesting && omniRouteUrl.isNotBlank() && omniRouteKey.isNotBlank(),
+            onClick = {
+                omniRouteBusy = true
+                scope.launch {
+                    val endpoint = omniRouteUrl
+                    val apiKey = omniRouteKey
+                    val saved = withContext(Dispatchers.IO) {
+                        runCatching { omniRouteStore.save(endpoint, apiKey) }
+                    }
+                    if (saved.isSuccess) {
+                        omniRouteKey = ""
+                        omniRouteConnected = true
+                        val wake = withContext(Dispatchers.IO) {
+                            runCatching {
+                                ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker.wakeAfterResourceChange(context)
+                            }
+                        }
+                        omniRouteStatus = if (wake.isSuccess) {
+                            "OmniRoute credentials encrypted locally. Friday's Builder queue has been woken."
+                        } else {
+                            "Credentials saved securely, but Builder could not be woken: ${wake.exceptionOrNull()?.javaClass?.simpleName ?: "unknown error"}."
+                        }
+                    } else {
+                        omniRouteStatus = saved.exceptionOrNull()?.message ?: "OmniRoute credentials could not be saved."
+                    }
+                    omniRouteBusy = false
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(if (omniRouteBusy) "Saving securely…" else "Save OmniRoute connection") }
+        Button(
+            enabled = omniRouteConnected && !omniRouteBusy && !omniRouteTesting,
+            onClick = {
+                omniRouteTesting = true
+                omniRouteStatus = "Testing the subscription-only route with a small request…"
+                scope.launch {
+                    val result = withContext(Dispatchers.IO) {
+                        OmniRouteCloudProvider(omniRouteStore).generate(
+                            "Return exactly this text and nothing else: FRIDAY_OMNIROUTE_CONNECTION_OK"
+                        )
+                    }
+                    omniRouteStatus = when (result) {
+                        is CloudResult.Success -> "OmniRoute responded · ${result.model ?: OmniRouteCloudProvider.SUBSCRIPTION_ONLY_MODEL} · input ${result.usage?.inputTokens ?: 0} tokens · output ${result.usage?.outputTokens ?: 0}. No billed fallback is enabled."
+                        is CloudResult.Failure -> result.reason
+                    }
+                    omniRouteTesting = false
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(if (omniRouteTesting) "Testing OmniRoute…" else "Test subscription route") }
+        if (omniRouteConnected) {
+            TextButton(
+                enabled = !omniRouteBusy && !omniRouteTesting,
+                onClick = {
+                    omniRouteBusy = true
+                    scope.launch {
+                        val cleared = withContext(Dispatchers.IO) {
+                            runCatching { omniRouteStore.clear() }
+                        }
+                        if (cleared.isSuccess) {
+                            omniRouteConnected = false
+                            omniRouteKey = ""
+                            omniRouteStatus = "OmniRoute key deleted from Android Keystore-backed storage."
+                            withContext(Dispatchers.IO) {
+                                runCatching {
+                                    ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker.wakeAfterResourceChange(context)
+                                }
+                            }
+                        } else {
+                            omniRouteStatus = cleared.exceptionOrNull()?.message ?: "OmniRoute credentials could not be cleared."
+                        }
+                        omniRouteBusy = false
+                    }
+                }
+            ) { Text("Disconnect OmniRoute") }
+        }
+        Text(text = omniRouteStatus, style = FridayType.Technical, modifier = Modifier.padding(bottom = 16.dp))
         }
         SettingsGroup("Anthropic external reasoning", if (anthropicConfigured) "API key encrypted · ${anthropicModel}" else "Not connected · optional external reasoning resource", anthropicExpanded, { anthropicExpanded = !anthropicExpanded }) {
         SectionLabel("ANTHROPIC CLAUDE — EXTERNAL REASONING")

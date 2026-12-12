@@ -356,7 +356,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
                 .put("updated_at_epoch_ms", System.currentTimeMillis()))
             .put("updated_at_epoch_ms", System.currentTimeMillis())
         ledger.put("updated_at_epoch_ms", System.currentTimeMillis())
-            .put("execution_state", "CANDIDATE_PUBLISHED_AWAITING_INDEPENDENT_VERIFICATION")
+            .put("execution_state", "CANDIDATE_PUBLISHED_AWAITING_CI_SANDBOX_AND_SECOND_PASS_REVIEW")
         writeAtomically(ledgerFile, ledger.toString(2))
     }
 
@@ -470,7 +470,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         require(task.optString("status") in setOf(
             "CI_PASSED_AWAITING_REVIEW",
             "SANDBOX_PASSED_AWAITING_REVIEW"
-        )) { "Candidate is not awaiting independent review." }
+        )) { "Candidate is not awaiting the second-pass model review." }
         val stance = review.optString("stance")
         val nextStatus = when (stance) {
             "AGREE" -> "VERIFIED_CANDIDATE_AWAITING_OWNER_REVIEW"
@@ -478,7 +478,8 @@ class ObjectiveExecutionLedgerStore(context: Context) {
             else -> "REVIEW_INCOMPLETE"
         }
         task.put("status", nextStatus)
-            .put("independent_review", review)
+            .put("second_pass_review", review)
+            .put("review_independence", "NOT_INDEPENDENT")
             .put("checkpoint", JSONObject()
                 .put("stage", nextStatus)
                 .put("updated_at_epoch_ms", System.currentTimeMillis()))
@@ -487,7 +488,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
             tasks,
             task,
             JSONObject()
-                .put("trigger", "independent_candidate_review")
+                .put("trigger", "second_pass_model_review")
                 .put("ci", task.optJSONObject("ci") ?: JSONObject())
                 .put("sandbox", task.optJSONObject("sandbox") ?: JSONObject())
                 .put("review", review)
@@ -653,7 +654,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
     }
 
     /**
-     * A completed failed OpenCode run may be retried after a bounded cooldown.
+     * A completed failed cloud Builder request may be retried after a bounded cooldown.
      * Each retry receives a new workflow task ID; the local objective task ID
      * remains stable and the retry budget survives process restarts.
      */
@@ -824,7 +825,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
     companion object {
         private val TERMINAL_TASK_STATES = setOf("ACCEPTED", "REJECTED", "CANCELLED", "STALE_PLAN_CHANGED", "DECOMPOSED")
         private val PARENT_TASK_TYPES = setOf("PHASE_EVIDENCE_ASSESSMENT", "OBJECTIVE_SCOPE_ASSESSMENT")
-        internal const val PUBLIC_CLOUD_BUILDER_EXECUTOR = "CLOUD_OPENCODE"
+        internal const val PUBLIC_CLOUD_BUILDER_EXECUTOR = "CLOUD_OMNIROUTE"
         internal const val MAX_AUTOMATIC_BUILDER_ATTEMPTS = 3
         internal const val MAX_AUTOMATIC_DECOMPOSITION_ATTEMPTS = 6
         internal const val MAX_REMOTE_AGENT_POLL_ATTEMPTS = 40
