@@ -121,7 +121,7 @@ class FridayEngineeringCommandObjectiveStatusTest {
         )
         assertFalse(result.getBoolean("execution_ready"))
         assertFalse(result.getBoolean("candidate_publication_ready"))
-        assertTrue(result.getJSONArray("blockers").toString().contains("no_local_or_no_additional_payment_builder_resource_available"))
+        assertTrue(result.getJSONArray("blockers").toString().contains("no_cloud_builder_resource_available"))
         assertFalse(result.getBoolean("worker_active"))
         assertEquals("BLOCKED", result.getString("execution_state"))
     }
