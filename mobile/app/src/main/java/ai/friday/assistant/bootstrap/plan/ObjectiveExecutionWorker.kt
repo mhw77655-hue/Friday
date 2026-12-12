@@ -12,7 +12,6 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import androidx.work.NetworkType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -25,9 +24,9 @@ import org.json.JSONObject
  * Cloud-independent-of-phone-model Objective reconciler and work decomposer.
  *
  * It imports canonical objectives, maintains durable evidence packets, delegates
- * public plan decomposition to the cloud Builder resource pool, and executes
- * public source candidates through the isolated OpenCode worker. Phone models
- * are not prerequisites for engineering work and are never public-cloud fallbacks.
+ * public plan decomposition and bounded candidate synthesis through Friday's
+ * subscription-only OmniRoute gateway. Phone models are not prerequisites for
+ * engineering work and are never public-cloud fallbacks.
  * It never marks an objective complete or claims verification without evidence.
  */
 class ObjectiveExecutionWorker(
@@ -75,12 +74,12 @@ class ObjectiveExecutionWorker(
                     ObjectiveCloudDecompositionWorker.enqueue(applicationContext, parent.getString("task_id"))
                     android.util.Log.i(
                         TAG,
-                        "Dispatched a PUBLIC objective projection to the independent cloud Builder planner; local model availability is not consulted."
+                        "Dispatched a PUBLIC objective projection to OmniRoute's subscription-only Builder planner; local model availability is not consulted."
                     )
                 } else {
                     android.util.Log.i(
                         TAG,
-                        "Cloud-only Builder planner is waiting for an eligible no-additional-payment provider; the durable parent task remains queued."
+                        "Cloud-only Builder planner is waiting for a configured OmniRoute subscription route; the durable parent task remains queued."
                     )
                 }
                 return@withContext Result.success()
