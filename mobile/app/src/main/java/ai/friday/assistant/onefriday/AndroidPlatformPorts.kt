@@ -306,13 +306,9 @@ class AndroidPlatformPorts(
         return providers
     }
 
-    /**
-     * No third-party cloud inference provider is configured for Builder.
-     * GitHub is the sole external Builder connection; source synthesis requires
-     * an actually loaded local reasoning/resident model and fails closed otherwise.
-     */
+    /** Friday's machine-side Builder uses the owner-configured, subscription-only OmniRoute gateway. */
     override fun builderCloudProviders(): List<ai.friday.assistant.cloud.NoAdditionalPaymentCloudProvider> =
-        ai.friday.assistant.cloud.BuilderCloudProviderPolicy.configuredProviders()
+        ai.friday.assistant.cloud.BuilderCloudProviderPolicy.configuredProviders(context)
 
     override fun hasLanguageModel(modelManager: ai.friday.assistant.model.ModelManager): Boolean =
         // Human-Friday conversation uses the isolated local inference backend.
