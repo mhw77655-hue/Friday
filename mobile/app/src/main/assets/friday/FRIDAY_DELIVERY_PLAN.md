@@ -4793,3 +4793,28 @@ The Builder's engineering execution is now explicitly independent of Friday's re
 3. Open the OmniRoute dashboard, connect an eligible subscription provider, create an API key, enter it in Friday Settings, and pass the in-app subscription-route test.
 4. Verify live `builder.status` lists only OmniRoute and confirms cloud-only planning; then issue an explicit owner `builder.kick`.
 5. Verify Objective F is selected first, complete a low-risk task through a bounded candidate PR, and collect exact-commit CI, sandbox, and advisory second-pass evidence. Require owner review before any merge or promotion.
+
+
+## 48.25.38 — Builder queue recovery after WorkManager supersession (2026-12-12)
+
+- PR #463 is merged into `main`. It repairs the queue wake-up race in which a stale/superseded WorkManager request could consume the unique work wake-up while the actual parent objective remained queued. The worker now recovers the queued parent after the superseded request and keeps the execution ledger aligned with task state.
+- PR-head verification run `48871756858` passed its focused Builder queue regression, debug APK compilation, ARM64 worker build and Android Lint. Mainline full verification is tracked separately; a passing focused PR run is not treated as a live-device acceptance result.
+- No manual Builder kick is authorized against the old installed app. The phone still needs the new signed candidate before its queue is read, reconciled, and explicitly resumed.
+
+## 48.25.39 — AntiGem diagnostic report ingestion for Builder (2026-12-12)
+
+- PR #470, `feat/antigem-report-builder-ingestion`, adds on-demand authenticated retrieval of AntiGem's read-only `GET /api/debug/report?log=0` endpoint. It never requests log output, external network probes, or the optional AGY binary scan.
+- The response is projected into an allowlist containing bounded bridge version/OS/architecture, uptime, fixed hub status, numeric memory/swap/disk measurements, and port-open/latency values. Process arguments, PIDs, executable/workspace paths, environment values, logs/crash output, tokens, CSRF values, AGY metadata and voice content are discarded; the raw response is not persisted.
+- Fetching the report only displays the sanitized summary locally. A separate owner action stores the sanitized evidence for Builder. The evidence is attached only to tasks that explicitly mention AntiGem, is limited to 2,400 characters, and expires after 24 hours. Unrelated Builder objectives do not receive it.
+- PR head `361784db04a95e2e6b4ca1625f078d81a8cdcfe6` has corrected Kotlin test identifiers and a one-day evidence-expiry regression. Exact-head build run `49032350007` is the current verification gate; this section records implementation in review, not merged or tested functionality.
+- AntiGem's report schema and loopback bridge API were checked against the upstream `standalone` branch. The pairing credential remains in Android Keystore; the connection stays on `127.0.0.1:1236`. Owner pairing and a live report fetch must still be verified on the updated phone.
+
+**Outstanding acceptance sequence after source verification**
+
+1. Finish PR #470's exact-head CI, repair any failures, merge only when green, and complete mainline build/instrumentation/source-audit verification.
+2. Produce a new signed, same-signature update candidate from the verified mainline commit; do not publish a public release.
+3. Owner signs in to the existing OmniRoute dashboard, connects at least one eligible subscription-plan provider, creates an endpoint API key, then enters it in Friday Settings. The running gateway currently reports zero synced providers, so no successful OmniRoute inference is claimed yet.
+4. Install the new signed Friday candidate and verify installed version, source revision, signer, fresh live-control snapshot, and health.
+5. Pair AntiGem in Friday Settings, fetch its redacted diagnostic report, explicitly share it with Builder, and verify the evidence is present only for AntiGem tasks.
+6. Verify live Builder status shows only OmniRoute, `planning_mode=CLOUD_ONLY`, `local_execution_authorized=false`, and `local_source_synthesis_enabled=false`; reconcile stale objectives, then issue an explicit owner kick.
+7. Verify a bounded candidate PR, exact-commit CI, sandbox and advisory second-pass results. Keep owner review required; no auto-merge or release.
