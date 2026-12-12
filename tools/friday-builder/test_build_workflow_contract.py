@@ -18,7 +18,7 @@ class BuildWorkflowContractTests(unittest.TestCase):
         ids = self.job_ids()
         self.assertEqual(
             ids,
-            ["cancel-stale-runs", "debug-apk", "jvm-unit-tests", "jvm-test-results", "android-emulator", "full-source-audit", "report-failure", "verified-debug-apk"],
+            ["cancel-stale-runs", "debug-apk", "jvm-unit-tests", "jvm-test-results", "android-emulator", "full-source-audit", "mainline-release-gate", "report-failure", "verified-debug-apk"],
         )
         self.assertEqual(len(ids), len(set(ids)))
 
@@ -128,6 +128,16 @@ class BuildWorkflowContractTests(unittest.TestCase):
         self.assertIn(":mobile:app:dependencies --configuration releaseRuntimeClasspath", debug)
         self.assertIn("name: friday-gradle-structure", debug)
         self.assertIn("Upload Gradle structure evidence", debug)
+
+    def test_manual_main_dispatch_cannot_bypass_full_signing_gates(self):
+        gate = self.workflow.split("  mainline-release-gate:", 1)[1].split("\n  report-failure:", 1)[0]
+        self.assertIn("github.event_name == 'workflow_dispatch'", gate)
+        self.assertIn("github.ref == 'refs/heads/main'", gate)
+        for job in ("cancel-stale-runs", "debug-apk", "android-emulator", "full-source-audit", "jvm-unit-tests", "jvm-test-results"):
+            self.assertIn(f"- {job}", gate)
+            self.assertIn(f"needs.{job}.result", gate)
+        reporter = self.workflow.split("  report-failure:", 1)[1]
+        self.assertIn("needs.mainline-release-gate.result != 'success'", reporter)
 
     def test_mainline_release_trigger_runs_full_verification(self):
         # release.yml signs successful main builds, so main must execute the
