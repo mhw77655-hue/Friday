@@ -73,7 +73,7 @@ class CloudModelRouter(
             return PoolResult(
                 text = null,
                 succeededProviderId = null,
-                failures = listOf(CloudResult.Failure("cloud-pool", "No configured cloud provider is currently available.", false, false))
+                failures = listOf(CloudResult.Failure("cloud-pool", "No cloud providers are configured.", false, false))
             )
         }
 
