@@ -44,7 +44,7 @@ class BuilderCloudTaskWorkerTest {
         val provider = FakeProvider {
             if (calls.incrementAndGet() == 1) {
                 CloudResult.Failure(
-                    providerId = "free-test",
+                    providerId = "omniroute-subscription",
                     reason = "subscription quota temporarily unavailable",
                     rateLimited = true,
                     fallbackAllowed = true
@@ -52,7 +52,7 @@ class BuilderCloudTaskWorkerTest {
             } else {
                 CloudResult.Success(
                     text = """{"work_items":[]}""",
-                    providerId = "free-test",
+                    providerId = "omniroute-subscription",
                     requestId = "response-2",
                     model = "test-model"
                 )
@@ -84,7 +84,7 @@ class BuilderCloudTaskWorkerTest {
         val provider = FakeProvider {
             calls.incrementAndGet()
             CloudResult.Failure(
-                providerId = "free-test",
+                providerId = "omniroute-subscription",
                 reason = "request outcome unknown",
                 rateLimited = false,
                 fallbackAllowed = false
@@ -134,7 +134,7 @@ class BuilderCloudTaskWorkerTest {
     private class FakeProvider(
         private val response: () -> CloudResult
     ) : CloudProvider {
-        override val id: String = "free-test"
+        override val id: String = "omniroute-subscription"
         override fun generate(prompt: String): CloudResult {
             assertTrue(prompt.contains("PUBLIC CONTEXT"))
             return response()
