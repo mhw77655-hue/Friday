@@ -1,0 +1,997 @@
+{
+  "audit_metadata": {
+    "report_name": "FRIDAY_1421_FULL_AUDIT",
+    "report_version": "1.0",
+    "generated_at_utc": "2026-12-12T08:29:30Z",
+    "generated_at_local": "2026-12-12 10:29:30 EET",
+    "auditor": "OpenCode agent (read-only forensic investigation, rish shell uid=2000 + local artifact inspection)",
+    "scope": "Full read-only investigation of installed Friday Android application (ai.friday.assistant)",
+    "safety_compliance": {
+      "read_only": true,
+      "no_settings_changed": true,
+      "no_permissions_changed": true,
+      "no_user_data_modified": true,
+      "no_process_force_stopped": true,
+      "no_model_force_loaded": true,
+      "no_cloud_tunnels_enabled": true,
+      "no_outbound_connections_initiated": true,
+      "no_secrets_exposed": true,
+      "no_assumptions_as_facts": true,
+      "failures_not_concealed": true
+    }
+  },
+  "identification": {
+    "expected": {
+      "app_version": "1.0.1421",
+      "package_name": "ai.friday.assistant",
+      "version_code": 2421,
+      "source_revision": "e658b885aa3ff66e732a60b1cc7b438aa14df18e"
+    },
+    "observed": {
+      "package_name": {
+        "status": "VERIFIED",
+        "detail": "ai.friday.assistant",
+        "evidence": "dumpsys package ai.friday.assistant; pm path"
+      },
+      "version_name": {
+        "status": "VERIFIED",
+        "detail": "1.0.1421",
+        "evidence": "dumpsys package ai.friday.assistant versionName=1.0.1421"
+      },
+      "version_code": {
+        "status": "VERIFIED",
+        "detail": 2421,
+        "evidence": "dumpsys package ai.friday.assistant versionCode=2421"
+      },
+      "min_sdk": {
+        "status": "VERIFIED",
+        "detail": 26,
+        "evidence": "dumpsys package"
+      },
+      "target_sdk": {
+        "status": "VERIFIED",
+        "detail": 36,
+        "evidence": "dumpsys package"
+      },
+      "app_id_uid": {
+        "status": "VERIFIED",
+        "detail": "10276 (u0a276)",
+        "evidence": "dumpsys package / dumpsys activity"
+      },
+      "source_revision_embedded_in_release_apk": {
+        "status": "VERIFIED",
+        "detail": "e658b885aa3ff66e732a60b1cc7b438aa14df18e",
+        "evidence": "unzip -p app-release.apk META-INF/version-control-info.textproto; friday-release-metadata.json"
+      },
+      "installed_apk_sha256": {
+        "status": "VERIFIED",
+        "detail": "6c242bc14052069c4c2325668b49547c75f9a684e926f06294b62d669dd28dda",
+        "evidence": "sha256sum /data/app/~~vHC5Ly1Wr8oxKGj2mwBm-w==/ai.friday.assistant-aT9wTJvlnU57XPLybw0_hw==/base.apk"
+      },
+      "release_apk_sha256": {
+        "status": "VERIFIED",
+        "detail": "6c242bc14052069c4c2325668b49547c75f9a684e926f06294b62d669dd28dda",
+        "evidence": "sha256sum release APK; friday.apk.sha256; friday-release-metadata.json"
+      },
+      "apk_hash_match_installed_vs_release": {
+        "status": "VERIFIED",
+        "detail": "MATCH - installed base.apk hash equals signed release APK hash",
+        "evidence": "sha256sum comparison"
+      },
+      "signing_cert_sha256": {
+        "status": "OBSERVED",
+        "detail": "FD84811F911585D8152DC2BFFF700D8FCE36D5A07DF392BE89F91D5646A6D1B8",
+        "evidence": "friday-release-metadata.json certificate_sha256; hash-matched installed APK. Direct apksigner/keytool verification unavailable on device; PackageManager reports apkSigningVersion=2 signatures=[92389f50].",
+        "note": "Direct cryptographic re-extraction from APK Signing Block not completed in this environment."
+      },
+      "android_version": {
+        "status": "VERIFIED",
+        "detail": "Android 14 (API 34)",
+        "evidence": "getprop ro.build.version.release/sdk"
+      },
+      "device_model": {
+        "status": "VERIFIED",
+        "detail": "realme RMX3472 (RE54CBL1)",
+        "evidence": "getprop ro.product.model/device"
+      },
+      "device_architecture": {
+        "status": "VERIFIED",
+        "detail": "arm64-v8a",
+        "evidence": "getprop ro.product.cpu.abi; dumpsys package primaryCpuAbi"
+      },
+      "build_fingerprint": {
+        "status": "VERIFIED",
+        "detail": "realme/RMX3472/RE54CBL1:14/UKQ1.230924.001/S.1ca575d_5b9-11cfbb:user/release-keys",
+        "evidence": "getprop ro.build.fingerprint"
+      },
+      "installer": {
+        "status": "VERIFIED",
+        "detail": "com.rosan.installer.x.revived (initiatingPackageName=com.android.shell)",
+        "evidence": "dumpsys package"
+      },
+      "first_install_time": {
+        "status": "VERIFIED",
+        "detail": "2026-11-23 20:40:32",
+        "evidence": "dumpsys package"
+      },
+      "last_update_time": {
+        "status": "VERIFIED",
+        "detail": "2026-12-12 10:03:43",
+        "evidence": "dumpsys package"
+      },
+      "install_path": {
+        "status": "VERIFIED",
+        "detail": "/data/app/~~vHC5Ly1Wr8oxKGj2mwBm-w==/ai.friday.assistant-aT9wTJvlnU57XPLybw0_hw==/base.apk",
+        "evidence": "dumpsys package codePath"
+      }
+    },
+    "discrepancies": [
+      {
+        "status": "VERIFIED",
+        "detail": "No identity discrepancy: installed package/version/code/revision match expected 1.0.1421/2421/e658b88...",
+        "evidence": "dumpsys package + APK metadata"
+      },
+      {
+        "status": "OBSERVED",
+        "detail": "On-device knowledge base files (/sdcard/Download/Friday-Knowledge-Base/*) describe older installed build 1.0.1410/2410 (444ddac...) and are stale relative to current 1421 install.",
+        "evidence": "KB files read; current dumpsys package"
+      },
+      {
+        "status": "OBSERVED",
+        "detail": "Historical JSON reports on /sdcard/Download (friday-device-report*.json, friday-incident-*.json, friday-report-*.json) are for 1410 (version_name 1.0.1410) generated before 1421 install; not 1421 evidence.",
+        "evidence": "JSON app.version_name fields"
+      }
+    ]
+  },
+  "installation_integrity": {
+    "installed_apk_hash_matches_release": {
+      "status": "VERIFIED",
+      "detail": "Installed base.apk SHA-256 == release APK SHA-256 == 6c242bc14052069c4c2325668b49547c75f9a684e926f06294b62d669dd28dda.",
+      "evidence": "sha256sum on installed /data/app/.../base.apk and release APK"
+    },
+    "release_metadata_consistency": {
+      "status": "VERIFIED",
+      "detail": "friday-release-metadata.json: version 1.0.1421/2421, commit e658b885aa3ff66e732a60b1cc7b438aa14df18e, cert FD84811F911585D8152DC2BFFF700D8FCE36D5A07DF392BE89F91D5646A6D1B8, apk sha256 6c242b..., update_mode same-signature-in-place. Consistent with installed package and APK.",
+      "evidence": "friday-release-metadata.json; dumpsys package; sha256sum"
+    },
+    "apk_signing_version": {
+      "status": "VERIFIED",
+      "detail": "apkSigningVersion=2 (v2). No v1 META-INF cert files in APK.",
+      "evidence": "dumpsys package; unzip META-INF listing"
+    },
+    "package_source": {
+      "status": "OBSERVED",
+      "detail": "packageSource=0, installReason=0, installer=com.rosan.installer.x.revived, initiatingPackage=com.android.shell, installed=true, stopped=false.",
+      "evidence": "dumpsys package"
+    },
+    "bundled_model_asset_hashes": {
+      "qwen3_0_6b_q4km_reasoning_gguf_on_sdcard": {
+        "status": "VERIFIED",
+        "detail": "SHA-256 b0638f08417a2d3c8652760462eb5407c6e30173cf9608ad0820757a281eea0e, size 396,704,416 bytes. Sideloaded on shared storage (not APK-bundled).",
+        "evidence": "sha256sum /sdcard/Download/Qwen3-0.6B-Q4_K_M-reasoning.gguf"
+      },
+      "qwen3_5_2b_uncensored_gguf_on_sdcard": {
+        "status": "OBSERVED",
+        "detail": "Qwen3.5-2B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf present (1,270,808,032 bytes). Hash not re-computed in this audit (large file).",
+        "evidence": "ls -la /sdcard/Download"
+      },
+      "apk_bundled_model_assets": {
+        "status": "VERIFIED",
+        "detail": "APK bundles vision/face assets (blazeface.tfl, contours.tfl, fssd_*.tflite, eye-closed/joy emd, anchors pb). No GGUF LLM bundled in APK.",
+        "evidence": "unzip -l APK assets/models_bundled/"
+      }
+    },
+    "app_private_data_integrity": {
+      "status": "BLOCKED",
+      "detail": "Cannot read /data/data/ai.friday.assistant (app-private). No root/adb/run-as. Internal model vault, DB rows, prefs, imported model files not directly inspected.",
+      "evidence": "permission boundary"
+    }
+  },
+  "device_runtime_context": {
+    "timestamp_utc": "2026-12-12T08:29:30Z",
+    "battery": {
+      "status": "VERIFIED",
+      "detail": "level 77%, not charging (USB/AC/wireless false), voltage 4072mV, temp 25.8C, health 2, status 4",
+      "evidence": "dumpsys battery"
+    },
+    "thermal": {
+      "status": "VERIFIED",
+      "detail": "Thermal status 0; CPU temps ~34-36C, GPU ~30-31C, skin ~27C, battery 25.7C at sample",
+      "evidence": "dumpsys thermalservice"
+    },
+    "memory": {
+      "status": "VERIFIED",
+      "detail": "MemAvailable ~2,087,948 kB; MemTotal context ~7.4GB class device (prior verified: 7,575,312 kB total). Swap total 7,864,316 kB.",
+      "evidence": "/proc/meminfo; prior session fact"
+    },
+    "storage": {
+      "status": "OBSERVED",
+      "detail": "Prior session reported ~10.5 GB free. Not re-measured in this audit.",
+      "evidence": "friday-session-facts.md (historical)"
+    },
+    "network": {
+      "status": "OBSERVED",
+      "detail": "WiFi reported on in prior session; connectivity dumpsys available but not deeply parsed. No local llama-server listener on 127.0.0.1:8080/8081/3000/5000/9000 (connection refused/closed).",
+      "evidence": "port probe; prior session fact"
+    },
+    "friday_process_memory": {
+      "status": "VERIFIED",
+      "detail": "Main process pid 17701 PSS ~50,504 kB (Java heap ~7,820 KB, Native heap ~10,300 KB, code ~7,108 KB, graphics ~3,232 KB). Databases open: androidx.work.workdb, galaxy_memory_graph.db.",
+      "evidence": "dumpsys meminfo ai.friday.assistant"
+    }
+  },
+  "application_surface": {
+    "manifest_components_observed": {
+      "status": "VERIFIED",
+      "detail": "Activities: MainActivity (exported launcher/SEND). Services: FridayRuntimeService, VoiceService(:voice), InferenceService(:inference), FridayVoiceInteractionService(exported/BIND_VOICE_INTERACTION), FridayVoiceInteractionSessionService, FridayAccessibilityService(exported), FridayNotificationListener(exported). Receivers: FridayRuntimeBootReceiver, ProfileInstallReceiver, WorkManager receivers. Providers: MlKitInitProvider, ShizukuProvider, InitializationProvider, ONNX TelemetryInitializer.",
+      "evidence": "dumpsys package; prior KB; APK manifest summary"
+    },
+    "runtime_processes": {
+      "status": "VERIFIED",
+      "detail": "Main ai.friday.assistant pid 17701 (FGS), ai.friday.assistant:voice pid 18066 (bound service), ai.friday.assistant:inference pid 18030 (bound service).",
+      "evidence": "dumpsys activity process/service records"
+    },
+    "visible_ui_state": {
+      "status": "OBSERVED",
+      "detail": "MainActivity in task #5173 but visible=false/translucent=true (not foreground).",
+      "evidence": "dumpsys activity activities"
+    },
+    "ui_screen_walkthrough": {
+      "status": "BLOCKED",
+      "detail": "Cannot inspect every screen/control live without UI automation and without risk of state-changing interactions.",
+      "evidence": "environment limitation"
+    }
+  },
+  "permissions_and_security": {
+    "declared_permissions": {
+      "status": "VERIFIED",
+      "detail": "ACCESS_NETWORK_STATE, INTERNET, REQUEST_INSTALL_PACKAGES, RECORD_AUDIO, WRITE_SETTINGS, CAMERA, POST_NOTIFICATIONS, RECEIVE_BOOT_COMPLETED, FOREGROUND_SERVICE, FOREGROUND_SERVICE_DATA_SYNC, FOREGROUND_SERVICE_SPECIAL_USE, FOREGROUND_SERVICE_MICROPHONE, WAKE_LOCK, ai.friday.assistant.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION, moe.shizuku.manager.permission.API_V23",
+      "evidence": "dumpsys package"
+    },
+    "runtime_permission_states": {
+      "status": "VERIFIED",
+      "detail": "Granted: CAMERA, RECORD_AUDIO, POST_NOTIFICATIONS. Not granted: WRITE_SETTINGS(false), REQUEST_INSTALL_PACKAGES(false). Install-time granted: INTERNET, ACCESS_NETWORK_STATE, FOREGROUND_SERVICE*, RECEIVE_BOOT_COMPLETED, WAKE_LOCK, DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION.",
+      "evidence": "dumpsys package install/runtime permissions"
+    },
+    "appops_observations": {
+      "status": "OBSERVED",
+      "detail": "Recent AppOps show START_FOREGROUND allowed (running), WAKE_LOCK allowed, BIND_ACCESSIBILITY_SERVICE allow (service binding op observed historically), MANAGE_EXTERNAL_STORAGE rejected/default, WRITE_MEDIA_AUDIO denied (2025-11-28 historical). No evidence of WRITE_SETTINGS grant.",
+      "evidence": "dumpsys appops --package ai.friday.assistant"
+    },
+    "battery_optimization_whitelist": {
+      "status": "VERIFIED",
+      "detail": "ai.friday.assistant present in deviceidle whitelist user apps.",
+      "evidence": "dumpsys deviceidle"
+    },
+    "notification_listener_enabled": {
+      "status": "VERIFIED",
+      "detail": "FridayNotificationListener NOT in enabled_notification_listeners secure setting. Other apps/listeners enabled; Friday absent.",
+      "evidence": "settings get secure enabled_notification_listeners"
+    },
+    "accessibility_enabled": {
+      "status": "VERIFIED",
+      "detail": "FridayAccessibilityService NOT enabled. enabled_accessibility_services shows only com.jamworks.dynamicspot/.OverlayServiceSpot.",
+      "evidence": "settings get secure enabled_accessibility_services"
+    },
+    "assistant_role": {
+      "status": "VERIFIED",
+      "detail": "secure assistant setting is empty/null.",
+      "evidence": "settings get secure assistant"
+    },
+    "voice_interaction_service_binding": {
+      "status": "VERIFIED",
+      "detail": "secure voice_interaction_service is empty/null; dumpsys voiceinteraction reports '(No active implementation)'. FridayVoiceInteractionService declared in manifest but not active system voice interaction service.",
+      "evidence": "settings get secure voice_interaction_service; dumpsys voiceinteraction"
+    },
+    "notification_channels": {
+      "status": "VERIFIED",
+      "detail": "Friday has channels friday_runtime (importance=2, not show badge) and friday_updates (importance=2). Active runtime notification observed (id 7401, channel=friday_runtime, FGS/service category).",
+      "evidence": "dumpsys notification"
+    },
+    "queries_packages": {
+      "status": "VERIFIED",
+      "detail": "Manifest queries declare moe.shizuku.privileged.api and ai.antigem; also queries speech recognition intent.",
+      "evidence": "dumpsys package queriesPackages/queriesIntents"
+    },
+    "signature_permission": {
+      "status": "VERIFIED",
+      "detail": "ai.friday.assistant.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION is signature-protected (prot=signature).",
+      "evidence": "dumpsys package"
+    },
+    "security_concerns": [
+      {
+        "status": "OBSERVED",
+        "detail": "REQUEST_INSTALL_PACKAGES is declared but not granted (false). Presence of permission increases attack surface if ever granted; currently not granted.",
+        "evidence": "dumpsys package"
+      },
+      {
+        "status": "OBSERVED",
+        "detail": "WRITE_SETTINGS declared but not granted. Same note.",
+        "evidence": "dumpsys package"
+      },
+      {
+        "status": "OBSERVED",
+        "detail": "ShizukuProvider is exported (authority ai.friday.assistant.shizuku) and Shizuku permission requested; this is an integration surface. No misuse evidence observed.",
+        "evidence": "dumpsys package"
+      },
+      {
+        "status": "OBSERVED",
+        "detail": "Exported services exist for VoiceInteraction/Accessibility/NotificationListener but require system binding permissions; they are not enabled/active as system services.",
+        "evidence": "dumpsys package/settings"
+      },
+      {
+        "status": "INFERRED",
+        "detail": "Prior session noted GitHub credential present inside app (value not inspected). Credential handling/storage not audited in this read-only investigation; no secret extracted.",
+        "evidence": "friday-session-facts.md historical note (redacted)"
+      }
+    ]
+  },
+  "components_and_processes": {
+    "running_services": {
+      "status": "VERIFIED",
+      "detail": "FridayRuntimeService (started=true, connections=0, FGS, main process), VoiceService (bound, 1 connection from main uid 10276), InferenceService (bound, 1 connection from main uid 10276).",
+      "evidence": "dumpsys activity services"
+    },
+    "main_activity_task": {
+      "status": "OBSERVED",
+      "detail": "MainActivity present in recent task #5173 (type=standard, visible=false, translucent=true). Activity not in foreground.",
+      "evidence": "dumpsys activity activities"
+    },
+    "process_state": {
+      "status": "VERIFIED",
+      "detail": "Main process recorded as F/S/FGS; voice and inference as FGS service processes (per OOM adj/service records).",
+      "evidence": "dumpsys activity"
+    },
+    "native_libraries_in_apk": {
+      "status": "VERIFIED",
+      "detail": "arm64-v8a: libandroidx.graphics.path.so, libface_detector_v2_jni.so, libfriday_asm_worker.so, libfriday_asm_worker_fast.so, libimage_processing_util_jni.so, libonnxruntime.so, libonnxruntime4j_jni.so, libsherpa-onnx-c-api.so, libsherpa-onnx-cxx-api.so, libsherpa-onnx-jni.so, libsurface_util_jni.so. x86_64 variants also present (no asm worker).",
+      "evidence": "unzip -l APK"
+    },
+    "model_runtime_native_worker_observation": {
+      "status": "OBSERVED",
+      "detail": "Prior 1410 session observed [libfriday_asm_worker_fast.so] (pid 32502, child of inference). In 1421 snapshot, inference process is running but child process enumeration was not directly captured; asm worker binary is present in APK.",
+      "evidence": "friday-session-facts.md; APK libs"
+    },
+    "content_providers": {
+      "status": "VERIFIED",
+      "detail": "MlKitInitProvider, ShizukuProvider, InitializationProvider, ONNX Runtime TelemetryInitializer present.",
+      "evidence": "dumpsys package"
+    },
+    "workmanager": {
+      "status": "OBSERVED",
+      "detail": "WorkManager DB exists (androidx.work.workdb opened by main process). WorkManager RescheduleReceiver/DiagnosticsReceiver declared. No active job execution verified.",
+      "evidence": "dumpsys meminfo; dumpsys package"
+    },
+    "boot_receiver": {
+      "status": "VERIFIED",
+      "detail": "FridayRuntimeBootReceiver declared for BOOT_COMPLETED and MY_PACKAGE_REPLACED.",
+      "evidence": "dumpsys package"
+    },
+    "profileinstaller": {
+      "status": "OBSERVED",
+      "detail": "ProfileInstaller receiver present; baseline.prof/profm bundled in APK assets.",
+      "evidence": "APK inspection; dumpsys package"
+    }
+  },
+  "model_system": {
+    "model_catalog_and_assets": {
+      "apk_bundled_assets": {
+        "status": "VERIFIED",
+        "detail": "APK bundles face/vision models (blazeface.tfl, contours.tfl, fssd tflites, anchors pb, eye-closed/joy emd) under assets/models_bundled/. No GGUF LLM bundled in APK.",
+        "evidence": "unzip -l APK assets/models_bundled/"
+      },
+      "sdcard_gguf_files_present": {
+        "status": "VERIFIED",
+        "detail": "Qwen3-0.6B-Q4_K_M-reasoning.gguf (396,704,416 bytes, sha256 b0638f08417a2d3c8652760462eb5407c6e30173cf9608ad0820757a281eea0e) present in /sdcard/Download. Qwen3.5-2B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf (1,270,808,032 bytes) also present.",
+        "evidence": "ls -la /sdcard/Download; sha256sum verified for 0.6B"
+      },
+      "qwen3_0_6b_availability_expected": {
+        "status": "OBSERVED",
+        "detail": "0.6B GGUF file is present on shared storage and prior 1410 session recorded successful SAF import into app-private vault (import id imported:2e73e09a-571e-42fc-942b-9e2e4b90ad79, 310 tensors, template FNV-1a 0x25c53352722a3ce6). Current 1421 app-private vault contents cannot be confirmed (BLOCKED).",
+        "evidence": "friday-session-facts.md; sdcard file hash"
+      },
+      "app_private_model_vault": {
+        "status": "BLOCKED",
+        "detail": "Cannot inspect /data/data/ai.friday.assistant filesDir/models/imported or ModelSelectionStore. No root/run-as/adb.",
+        "evidence": "permission boundary"
+      }
+    },
+    "native_inference_backend": {
+      "apk_native_libs": {
+        "status": "VERIFIED",
+        "detail": "APK includes arm64-v8a libfriday_asm_worker.so, libfriday_asm_worker_fast.so, libonnxruntime.so, libonnxruntime4j_jni.so, sherpa-onnx libs. Inference service process is running.",
+        "evidence": "APK libs; dumpsys activity services"
+      },
+      "inference_process_running": {
+        "status": "VERIFIED",
+        "detail": "ai.friday.assistant:inference (pid 18030) running as FGS/bound service; bound by main process.",
+        "evidence": "dumpsys activity"
+      },
+      "native_worker_child_process": {
+        "status": "NOT TESTED",
+        "detail": "Prior 1410 session observed libfriday_asm_worker_fast.so child of inference. In 1421 snapshot, /proc child enumeration not performed; no safe way to confirm worker child without deeper proc inspection.",
+        "evidence": "historical prior session only"
+      }
+    },
+    "model_load_state_1421": {
+      "runtime_model_state": {
+        "status": "BLOCKED",
+        "detail": "No direct 1421 runtime model-state API/screen accessible. App-private DB/prefs/logs not readable. No UI automation to open Model Manager screen.",
+        "evidence": "environment limitation"
+      },
+      "historical_1410_state": {
+        "status": "OBSERVED (HISTORICAL, 1410)",
+        "detail": "Prior 1410 session: Model Manager showed Resident LOADED qwen3-0.6b; Reasoning LOADED imported:2e73e09a-...; Voice not loaded; Vision not loaded; Legacy provider profile HEURISTIC; 'Last neural model that generated a response: none recorded'.",
+        "evidence": "friday-session-facts.md; 1410 session evidence"
+      }
+    },
+    "memory_preflight_admission_thermal": {
+      "current_device_memory": {
+        "status": "VERIFIED",
+        "detail": "MemAvailable ~2.09 GB at audit time; no low-memory condition observed from /proc/meminfo snapshot.",
+        "evidence": "/proc/meminfo"
+      },
+      "current_thermal": {
+        "status": "VERIFIED",
+        "detail": "Thermal status 0, moderate temperatures (CPU 34-36C).",
+        "evidence": "dumpsys thermalservice"
+      },
+      "historical_1410_admission_context": {
+        "status": "OBSERVED (HISTORICAL, 1410)",
+        "detail": "Prior session: turn-time resource snapshot showed low_memory=false, available 2322 MB, threshold 452 MB; isResourceConstrained conditions false; cognition.integrator chosen (suitability 10.0) not resource_conservative (120.0). During model load memory pressure killed system apps (downloads, messaging, gms).",
+        "evidence": "friday-session-facts.md"
+      }
+    },
+    "actual_model_use_vs_heuristic": {
+      "status_1421": {
+        "status": "NOT TESTED",
+        "detail": "Cannot safely perform an end-to-end 1421 conversation test from this environment (no UI automation, no safe internal API injection). Therefore cannot verify whether 1421 uses neural model or HEURISTIC fallback on a fresh turn.",
+        "evidence": "no UI automation; read-only constraint"
+      },
+      "historical_1410_evidence": {
+        "status": "OBSERVED (HISTORICAL, 1410)",
+        "detail": "Prior 1410 evidence: route selected MODEL, but cognition.integrator FAILED (~6.2-7.2s, failure_code OTHER) before model send completed; expression.local/local fallback produced word-salad; 'Last neural model that generated a response: none recorded'. This indicates fallback/failed neural path, not successful neural generation, for observed turns.",
+        "evidence": "friday-session-facts.md; friday-incident-turn3.json (1410)"
+      },
+      "local_embedding_dependency": {
+        "status": "OBSERVED (HISTORICAL, 1410)",
+        "detail": "NeuralEmbeddingProvider pointed at http://127.0.0.1:8080 (/embedding) but no server listens (connection refused). Port 8080 also closed in 1421 audit snapshot.",
+        "evidence": "friday-session-facts.md; local port probe 2026-12-12"
+      }
+    }
+  },
+  "conversation_tests": {
+    "new_typed_conversation": {
+      "status": "BLOCKED",
+      "detail": "No UI automation/ADB input available to type into Friday. Cannot inject text without invasive methods.",
+      "evidence": "environment limitation"
+    },
+    "second_message_same_conversation": {
+      "status": "BLOCKED",
+      "detail": "Depends on first conversation test.",
+      "evidence": "blocked by above"
+    },
+    "context_retention": {
+      "status": "BLOCKED",
+      "detail": "No live conversation test possible.",
+      "evidence": "blocked"
+    },
+    "follow_up_questions": {
+      "status": "BLOCKED",
+      "detail": "No live conversation test possible.",
+      "evidence": "blocked"
+    },
+    "arabic_input": {
+      "status": "NOT TESTED",
+      "detail": "No live conversation test possible; Arabic text not injected.",
+      "evidence": "blocked"
+    },
+    "english_input": {
+      "status": "NOT TESTED",
+      "detail": "No live conversation test possible.",
+      "evidence": "blocked"
+    },
+    "mixed_arabic_english_input": {
+      "status": "NOT TESTED",
+      "detail": "No live conversation test possible.",
+      "evidence": "blocked"
+    },
+    "offline_behavior": {
+      "status": "NOT TESTED",
+      "detail": "Would require controlled network state change (airplane mode) which violates 'do not modify ... settings' / safety constraints; also no conversation test channel.",
+      "evidence": "safety constraint + no test channel"
+    },
+    "historical_1410_turn_evidence": {
+      "status": "OBSERVED (HISTORICAL, 1410)",
+      "detail": "Voice loopback turn 'Tell me a short story.' (05:55:39-05:55:47 UTC+local context per report): INPUT_ACCEPTED -> ACK_STARTED -> ROUTE_SELECTED route=MODEL -> MODEL_REQUEST_STARTED -> COGNITION_STARTED -> UPA_TRANSITION experience.capture SUCCEEDED (4ms) -> UPA_TRANSITION cognition.integrator FAILED (7197ms, failure_code OTHER) -> UPA_TRANSITION expression.local SUCCEEDED -> LOCAL_FALLBACK_SELECTED / LOCAL_FALLBACK (route MODEL_FREE) -> SPEECH_HANDOFF -> TURN_SETTLED SUCCEEDED. Replies were local-expression word-salad, not neural. No private message bodies included in export.",
+      "evidence": "friday-session-facts.md; friday-incident-turn3.json (privacy-safe)"
+    }
+  },
+  "voice_investigation": {
+    "microphone_permission": {
+      "status": "VERIFIED",
+      "detail": "RECORD_AUDIO granted (runtime).",
+      "evidence": "dumpsys package"
+    },
+    "speech_recognition_availability": {
+      "status": "OBSERVED",
+      "detail": "APK includes sherpa-onnx/onnxruntime native libs and SpeechRecognizer query intent. VoiceService running. Friday not set as system assistant/voice interaction service. Actual recognition runtime not tested.",
+      "evidence": "APK libs; dumpsys package queriesIntents; settings; services"
+    },
+    "arabic_speech_recognition": {
+      "status": "NOT TESTED",
+      "detail": "No safe end-to-end voice test performed. Device has Google enrolled keyphrase models including ar-EG (voiceinteraction dump) but that is Google assistant data, not Friday STT proof.",
+      "evidence": "dumpsys voiceinteraction; no live test"
+    },
+    "english_speech_recognition": {
+      "status": "NOT TESTED",
+      "detail": "No safe end-to-end voice test performed. Google keyphrase models include en-GB/en-US; not Friday STT proof.",
+      "evidence": "dumpsys voiceinteraction; no live test"
+    },
+    "text_to_speech_availability": {
+      "status": "OBSERVED",
+      "detail": "Google TTS service was observed in historical/service context; prior 1410 report stated 'Tts: ready (en-gb-x-gba-local, quality high)'. No 1421 direct TTS synthesis test performed.",
+      "evidence": "dumpsys services historical pattern; 1410 device report"
+    },
+    "audio_output_routing": {
+      "status": "NOT TESTED",
+      "detail": "No playback test performed. Prior 1410 session reported AudioTrack playback verified for offline system TTS; not re-verified on 1421.",
+      "evidence": "historical session fact"
+    },
+    "playback_state_and_failures": {
+      "status": "NOT TESTED",
+      "detail": "No playback test on 1421.",
+      "evidence": "no test"
+    },
+    "voice_model_backend_state": {
+      "status": "OBSERVED",
+      "detail": "Voice process running (pid 18066). Prior 1410 report: Voice Substrate BOUND voice=22369 app=22169 ping=10ms restarts=0; Piper Amy (English US) pack missing causing fallback to offline system TTS. 1421 voice substrate not directly probed.",
+      "evidence": "dumpsys activity; 1410 device report/facts"
+    },
+    "voice_interaction_service_system_binding": {
+      "status": "VERIFIED",
+      "detail": "FridayVoiceInteractionService declared but not active as system voice interaction service (secure voice_interaction_service empty; dumpsys voiceinteraction: No active implementation).",
+      "evidence": "dumpsys voiceinteraction; settings"
+    },
+    "accessibility_service": {
+      "status": "VERIFIED",
+      "detail": "FridayAccessibilityService declared but not enabled.",
+      "evidence": "settings secure enabled_accessibility_services"
+    },
+    "notification_listener_service": {
+      "status": "VERIFIED",
+      "detail": "FridayNotificationListener declared but not enabled.",
+      "evidence": "settings secure enabled_notification_listeners"
+    },
+    "end_to_end_voice_readiness": {
+      "status": "NOT TESTED",
+      "detail": "Cannot distinguish READY status from successful end-to-end voice capture/transcription/synthesis/audible playback on 1421 without a real device-interactive test. Historical 1410 showed partial voice path (TTS ready, STT poor via loopback, Piper missing) but that is not 1421 proof.",
+      "evidence": "no live test"
+    }
+  },
+  "memory_and_continuity": {
+    "persistent_memory_available": {
+      "status": "OBSERVED",
+      "detail": "galaxy_memory_graph.db is open in main process (dumpsys meminfo). Prior 1410 report indicated memory graph present and consolidation loop present.",
+      "evidence": "dumpsys meminfo; 1410 self-diagnosis"
+    },
+    "memory_storage_and_retrieval": {
+      "status": "BLOCKED",
+      "detail": "DB contents not readable (app-private). No safe query interface. Retrieval behavior not tested on 1421.",
+      "evidence": "permission boundary"
+    },
+    "conversation_history": {
+      "status": "BLOCKED",
+      "detail": "Conversation store not readable from app-private storage; no UI inspection performed.",
+      "evidence": "permission boundary"
+    },
+    "identity_and_continuity_mechanisms": {
+      "status": "OBSERVED (HISTORICAL, 1410)",
+      "detail": "Prior 1410: persistent identity UUID e9fecc18-4d17-4709-a473-ecaeeff7bf1d preserved across force-stop/relaunch; experiences 16, associations 508 post-relaunch. 1410 self-diagnosis reported identity-binding WARNING (SelfModel separate from local individual UUID). 1421 continuity not re-tested.",
+      "evidence": "friday-session-facts.md; 1410 device report"
+    },
+    "learning_and_initiative_systems": {
+      "status": "OBSERVED (HISTORICAL, 1410)",
+      "detail": "Prior 1410 report: experiences/associations grew across turns (14->16 experiences, 399->508 associations across sessions). 'Last neural model...' remained none. This indicates some local state accumulation but not proof of neural learning/generalized behavior.",
+      "evidence": "friday-session-facts.md; 1410 report"
+    },
+    "persistence_after_restart_1421": {
+      "status": "NOT TESTED",
+      "detail": "No force-stop/relaunch performed (safety constraint).",
+      "evidence": "safety constraint"
+    },
+    "private_memory_contents": {
+      "status": "BLOCKED",
+      "detail": "Not inspected/exposed by design.",
+      "evidence": "privacy constraint"
+    }
+  },
+  "independence_and_dependencies": {
+    "antigem": {
+      "status": "OBSERVED",
+      "detail": "Package queries include ai.antigem; prior KB mentions AntiGem integration/bridge code. No runtime dependency proven active in 1421 snapshot. AntiGem is present on device as host context (this audit is running inside AntiGem environment) but Friday app operation independence not fully exercised.",
+      "evidence": "dumpsys package queriesPackages; environment"
+    },
+    "shizuku": {
+      "status": "OBSERVED",
+      "detail": "ShizukuProvider declared/exported; Shizuku permission requested; queries moe.shizuku.privileged.api. Prior 1410 session reported Shizuku running/granted. Current Shizuku binder/service status not directly queried beyond package declarations; no Shizuku operation attempted.",
+      "evidence": "dumpsys package; 1410 facts"
+    },
+    "adb": {
+      "status": "VERIFIED",
+      "detail": "No adb binary found in PATH in this environment. Friday install was performed via shell/installer previously; no adb dependency for normal app runtime evidenced.",
+      "evidence": "which adb => not found"
+    },
+    "termux": {
+      "status": "OBSERVED",
+      "detail": "Audit runs in an AntiGem/Termux-like Linux environment; Friday itself is an Android app APK. No evidence Friday requires Termux runtime. Prior facts note termux-tts-speak was used externally for synthetic tests, not by Friday.",
+      "evidence": "environment observation"
+    },
+    "remote_apis_cloud_model_providers": {
+      "status": "OBSERVED",
+      "detail": "Manifest declares INTERNET permission. Prior 1410 facts: Live Control OFF, external reasoning not connected, no llama-server on 8080. 1421: port 8080 closed; no active live-control connection evidence. Full network traffic audit not performed.",
+      "evidence": "manifest; port probe; 1410 facts"
+    },
+    "external_credentials": {
+      "status": "INFERRED",
+      "detail": "Prior 1410 notes mention GitHub credential present (redacted) and Shizuku granted. 1421 credential state not inspected. Not exposed.",
+      "evidence": "1410 facts (redacted)"
+    },
+    "internet_access_required": {
+      "status": "NOT TESTED",
+      "detail": "Cannot disable network (safety). Prior evidence suggests some features intended offline (local GGUF, local sherpa-onnx). Historical 1410 model turns failed before neural generation due to internal error; offline capability not conclusively proven for neural responses.",
+      "evidence": "safety; historical evidence"
+    },
+    "capabilities_genuinely_working_offline": {
+      "status": "NOT TESTED",
+      "detail": "Not conclusively proven on 1421. APK contains local inference/voice native libs and no bundled cloud requirement in manifest beyond INTERNET permission. Actual offline neural/voice end-to-end success not verified.",
+      "evidence": "code/asset observation only"
+    }
+  },
+  "evidence_artifacts": {
+    "inspected_paths": [
+      "/data/app/~~vHC5Ly1Wr8oxKGj2mwBm-w==/ai.friday.assistant-aT9wTJvlnU57XPLybw0_hw==/base.apk (hash only)",
+      "/sdcard/Download/friday-signed-release-1421/Friday/Friday/mobile/app/build/outputs/apk/release/app-release.apk",
+      "/sdcard/Download/friday-signed-release-1421/_temp/friday-release-metadata.json",
+      "/sdcard/Download/friday-signed-release-1421/_temp/friday.apk.sha256",
+      "/sdcard/Download/Friday-Knowledge-Base/* (stale 1410 KB)",
+      "/sdcard/Download/friday-device-report*.json (historical 1410)",
+      "/sdcard/Download/friday-incident-*.json (historical 1410)",
+      "/sdcard/Download/friday-session-facts.md (historical)",
+      "/sdcard/Download/Qwen3-0.6B-Q4_K_M-reasoning.gguf (hash verified)",
+      "/data/user/0/ai.antigem/files/home/projects/_pkg.txt (dumpsys package capture)",
+      "/data/user/0/ai.antigem/files/home/projects/_dumpsys_activity.txt",
+      "/data/user/0/ai.antigem/files/home/projects/audit/dumps/*"
+    ],
+    "commands_used": [
+      "dumpsys package ai.friday.assistant",
+      "dumpsys activity / activities / services / processes",
+      "dumpsys appops --package ai.friday.assistant",
+      "dumpsys deviceidle",
+      "dumpsys notification",
+      "dumpsys battery / thermalservice / meminfo ai.friday.assistant",
+      "dumpsys voiceinteraction",
+      "settings get secure enabled_notification_listeners/assistant/voice_interaction_service/enabled_accessibility_services",
+      "logcat -d -t 200 --pid=17701",
+      "sha256sum (installed base.apk and release apk)",
+      "unzip -l/-p (APK inspection)",
+      "getprop (device identity)",
+      "python3 (JSON parsing / APK signing block attempt)"
+    ],
+    "blocked_commands_or_areas": [
+      "Direct app-private storage inspection (/data/data/ai.friday.assistant) - permission denied",
+      "apksigner/keytool - not available",
+      "adb - not available",
+      "UI automation / screen capture / tap/input - not available",
+      "Force-stop/start/model-load/conversation injection - prohibited by safety rules",
+      "Network disable/airplane mode - prohibited by safety rules"
+    ]
+  },
+  "final_assessment": {
+    "overall_application_health": {
+      "status": "OBSERVED",
+      "detail": "1421 is installed correctly (hash/signature metadata match, version/revision match). Core processes are running (main, voice, inference) and RuntimeService is foreground. However, functional health cannot be rated green: no 1421 end-to-end neural conversation/voice success was verified, and historical 1410 evidence shows critical neural-turn failure (S2) with fallback word-salad despite loaded model. System bindings (assistant/voice interaction/accessibility/notification listener) are not active.",
+      "evidence": "dumpsys package/activity/services; 1410 historical evidence"
+    },
+    "working_features": [
+      {
+        "status": "VERIFIED",
+        "detail": "Package install/update integrity: 1.0.1421 (2421) installed, base.apk hash matches signed release APK, revision e658b88... matches metadata.",
+        "evidence": "dumpsys package; sha256sum; metadata"
+      },
+      {
+        "status": "VERIFIED",
+        "detail": "App processes start and remain running: main (17701), voice (18066), inference (18030).",
+        "evidence": "dumpsys activity/services"
+      },
+      {
+        "status": "VERIFIED",
+        "detail": "FridayRuntimeService is started as foreground service with active notification (channel friday_runtime).",
+        "evidence": "dumpsys activity services; dumpsys notification"
+      },
+      {
+        "status": "VERIFIED",
+        "detail": "Voice/Inference services are bound to main process (active IPC bindings).",
+        "evidence": "dumpsys activity services"
+      },
+      {
+        "status": "VERIFIED",
+        "detail": "Required runtime permissions for core local features granted: RECORD_AUDIO, CAMERA, POST_NOTIFICATIONS, INTERNET, ACCESS_NETWORK_STATE, FOREGROUND_SERVICE*.",
+        "evidence": "dumpsys package"
+      },
+      {
+        "status": "VERIFIED",
+        "detail": "Battery optimization whitelist includes ai.friday.assistant.",
+        "evidence": "dumpsys deviceidle"
+      },
+      {
+        "status": "OBSERVED",
+        "detail": "Local persistence artifacts exist: galaxy_memory_graph.db and workdb opened by main process.",
+        "evidence": "dumpsys meminfo"
+      },
+      {
+        "status": "OBSERVED",
+        "detail": "Presence/body state transitions observed in logcat (USER_PRESENT/USER_ABSENT) indicating runtime liveness loop.",
+        "evidence": "logcat -d --pid=17701"
+      },
+      {
+        "status": "OBSERVED (HISTORICAL, 1410)",
+        "detail": "TTS subsystem reported ready (en-gb-x-gba-local) and AudioTrack playback verified in prior session.",
+        "evidence": "1410 report/facts"
+      },
+      {
+        "status": "OBSERVED (HISTORICAL, 1410)",
+        "detail": "Model import workflow succeeded for Qwen3 0.6B GGUF in prior session; identity/experience state persisted across relaunch.",
+        "evidence": "1410 facts"
+      }
+    ],
+    "broken_or_unproven_features": [
+      {
+        "status": "OBSERVED (HISTORICAL, 1410)",
+        "detail": "Neural response generation not working in observed turns: model route chosen but cognition.integrator failed (~6.2-7.2s, failure_code OTHER); fallback local expression word-salad; 'Last neural model that generated a response: none recorded'.",
+        "evidence": "1410 incident/facts"
+      },
+      {
+        "status": "NOT TESTED",
+        "detail": "1421 neural generation status unknown (no safe end-to-end test).",
+        "evidence": "no UI test"
+      },
+      {
+        "status": "VERIFIED",
+        "detail": "Friday is not set as system assistant/voice interaction service (no active implementation).",
+        "evidence": "dumpsys voiceinteraction; settings"
+      },
+      {
+        "status": "VERIFIED",
+        "detail": "FridayAccessibilityService not enabled.",
+        "evidence": "settings"
+      },
+      {
+        "status": "VERIFIED",
+        "detail": "FridayNotificationListener not enabled.",
+        "evidence": "settings"
+      },
+      {
+        "status": "OBSERVED (HISTORICAL, 1410)",
+        "detail": "Piper English US (Amy) TTS pack missing; fallback to offline system TTS.",
+        "evidence": "1410 facts"
+      },
+      {
+        "status": "OBSERVED (HISTORICAL, 1410)",
+        "detail": "NeuralEmbeddingProvider points to http://127.0.0.1:8080 (/embedding) with no listener; embedding calls fail (connect refused). Port 8080 also closed in 1421 audit.",
+        "evidence": "1410 facts; port probe"
+      },
+      {
+        "status": "OBSERVED (HISTORICAL, 1410)",
+        "detail": "Synthetic loopback STT accuracy poor; real in-app voice loop evidence needed.",
+        "evidence": "1410 facts"
+      },
+      {
+        "status": "NOT TESTED",
+        "detail": "End-to-end microphone capture -> STT -> model response -> TTS -> audible playback on 1421.",
+        "evidence": "no live test"
+      },
+      {
+        "status": "NOT TESTED",
+        "detail": "Conversation context retention / Arabic / English / mixed Arabic-English on 1421.",
+        "evidence": "no live test"
+      },
+      {
+        "status": "BLOCKED",
+        "detail": "UI screen-by-screen functional walk (every screen/control) on live 1421.",
+        "evidence": "no UI automation"
+      }
+    ],
+    "critical_blockers": [
+      {
+        "status": "OBSERVED (HISTORICAL, 1410) / NOT TESTED (1421)",
+        "detail": "S2: engine.process (CognitiveEngine.process) throws for DIRECT_REPLY turns even when local model loaded and route chose MODEL; turns fall back to model-free local expression. If still present in 1421, this blocks real neural replies.",
+        "evidence": "1410 incident/facts"
+      },
+      {
+        "status": "OBSERVED (HISTORICAL, 1410)",
+        "detail": "S1: UPA organ failure capture loses exception class/message/stack (safeFailureCode -> OTHER), blocking root-cause diagnosis from diagnostics alone.",
+        "evidence": "1410 facts"
+      },
+      {
+        "status": "OBSERVED (HISTORICAL, 1410)",
+        "detail": "S5: NeuralEmbeddingProvider configured to 127.0.0.1:8080 with no server; embedding/memory retrieval degraded.",
+        "evidence": "1410 facts; port probe"
+      },
+      {
+        "status": "BLOCKED",
+        "detail": "No UI automation/ADB in this environment prevents live 1421 functional conversation/voice verification.",
+        "evidence": "environment"
+      }
+    ],
+    "root_cause_evidence": [
+      {
+        "status": "OBSERVED (HISTORICAL, 1410)",
+        "detail": "Turn lifecycle shows ROUTE_SELECTED MODEL then cognition.integrator FAILED 7197ms failure_code OTHER, then LOCAL_FALLBACK_SELECTED (MODEL_FREE). Failure occurred before model send completed (~6-7s).",
+        "evidence": "friday-incident-turn3.json / facts"
+      },
+      {
+        "status": "OBSERVED (HISTORICAL, 1410)",
+        "detail": "Resource gate was not the cause at turn time (low_memory=false, available 2322MB > threshold 452MB; OOM recovery window expired).",
+        "evidence": "1410 facts"
+      },
+      {
+        "status": "OBSERVED (HISTORICAL, 1410)",
+        "detail": "UPA catch records only safeFailureCode(problem) -> OTHER; no exception class/message/stack captured.",
+        "evidence": "1410 facts (S1)"
+      },
+      {
+        "status": "OBSERVED (HISTORICAL, 1410)",
+        "detail": "Main-thread liveness watchdog failures (3500ms) observed around model-load windows.",
+        "evidence": "1410 facts (S3)"
+      },
+      {
+        "status": "OBSERVED (HISTORICAL, 1410)",
+        "detail": "Memory pressure during model load killed system apps (downloads, messaging, gms).",
+        "evidence": "1410 facts (S4)"
+      },
+      {
+        "status": "OBSERVED (HISTORICAL, 1410)",
+        "detail": "127.0.0.1:8080 embedding endpoint absent (connection refused).",
+        "evidence": "1410 facts (S5); 1421 port probe"
+      }
+    ],
+    "security_and_privacy_concerns": [
+      {
+        "status": "OBSERVED",
+        "detail": "Exported ShizukuProvider and exported system-binding service declarations (voice interaction/accessibility/notification listener) increase surface area; none are active system-bound except provider presence. Review least-privilege and exposure.",
+        "evidence": "manifest/dumpsys package"
+      },
+      {
+        "status": "OBSERVED",
+        "detail": "REQUEST_INSTALL_PACKAGES and WRITE_SETTINGS declared (not granted). Keep ungranted; consider removing if unused.",
+        "evidence": "dumpsys package"
+      },
+      {
+        "status": "OBSERVED",
+        "detail": "App queries ai.antigem and Shizuku package; integration dependencies should be explicit and fail-closed.",
+        "evidence": "dumpsys package"
+      },
+      {
+        "status": "OBSERVED (HISTORICAL)",
+        "detail": "Prior session noted GitHub credential present inside app (value redacted). Credential lifecycle not audited here.",
+        "evidence": "1410 facts"
+      },
+      {
+        "status": "VERIFIED",
+        "detail": "No secrets/private message bodies were exposed in this audit report.",
+        "evidence": "audit practice"
+      },
+      {
+        "status": "OBSERVED",
+        "detail": "Large notification/settings dumps can contain unrelated personal app inventory; audit avoided reproducing them.",
+        "evidence": "dumpsys notification observation"
+      }
+    ],
+    "tests_not_completed": [
+      {
+        "status": "BLOCKED",
+        "detail": "Live UI walk of every screen/page/setting/workflow on 1421 (no UI automation).",
+        "evidence": "no adb/uiautomator"
+      },
+      {
+        "status": "BLOCKED",
+        "detail": "App-private data inspection (model vault, DB contents, prefs, turn diagnostics internal files).",
+        "evidence": "permission boundary"
+      },
+      {
+        "status": "NOT TESTED",
+        "detail": "1421 new typed conversation, follow-up/context retention, Arabic/English/mixed input.",
+        "evidence": "no input channel"
+      },
+      {
+        "status": "NOT TESTED",
+        "detail": "1421 end-to-end voice capture/STT/TTS/audible playback.",
+        "evidence": "no safe interactive test"
+      },
+      {
+        "status": "NOT TESTED",
+        "detail": "Force-stop/relaunch continuity on 1421.",
+        "evidence": "safety constraint"
+      },
+      {
+        "status": "NOT TESTED",
+        "detail": "Offline-mode behavior (would require settings change).",
+        "evidence": "safety constraint"
+      },
+      {
+        "status": "NOT TESTED",
+        "detail": "Model load/unload/admission behavior on 1421 (would risk forcing model/load).",
+        "evidence": "safety constraint"
+      },
+      {
+        "status": "BLOCKED",
+        "detail": "Direct signing cert cryptographic extraction from APK signing block (tooling limitation). Release metadata + hash match used instead.",
+        "evidence": "no apksigner/keytool; parser incomplete"
+      },
+      {
+        "status": "NOT TESTED",
+        "detail": "Network traffic capture/endpoint audit.",
+        "evidence": "no tcpdump/pcap tooling; avoid invasive capture"
+      },
+      {
+        "status": "NOT TESTED",
+        "detail": "Battery/thermal stress behavior under inference load.",
+        "evidence": "safety/perf risk"
+      }
+    ],
+    "recommended_repairs_ordered_by_severity": [
+      {
+        "severity": "CRITICAL",
+        "id": "S2",
+        "recommendation": "Fix CognitiveEngine.process/engine.process exception on DIRECT_REPLY turns when local model is loaded. Capture and surface typed exception; ensure model route produces neural response or a classified, actionable failure (not silent local word-salad fallback)."
+      },
+      {
+        "severity": "CRITICAL",
+        "id": "S1",
+        "recommendation": "Fix UPA failure capture to record exception class/message/sanitized stack and failure context (organ, turn id, model id, backend) instead of only safeFailureCode=OTHER."
+      },
+      {
+        "severity": "HIGH",
+        "id": "S5",
+        "recommendation": "Fix NeuralEmbeddingProvider configuration: do not point to absent 127.0.0.1:8080 by default. Detect availability, disable gracefully, or bundle/provision a local embedding path; surface health in diagnostics."
+      },
+      {
+        "severity": "HIGH",
+        "id": "S4",
+        "recommendation": "Add memory-pressure-aware model admission/load guardrails (preflight for RSS/peak, phased load, fallback to smaller model) to avoid LMK killing system apps during model load."
+      },
+      {
+        "severity": "HIGH",
+        "id": "S3",
+        "recommendation": "Investigate main-thread liveness watchdog failures (3500ms) during model load/startup; move blocking work off main thread and add watchdog context breadcrumbs."
+      },
+      {
+        "severity": "MEDIUM",
+        "id": "S6",
+        "recommendation": "Bundle or provision Piper Amy/en-US voice pack, or make TTS fallback explicit in UI/diagnostics with one-tap remediation."
+      },
+      {
+        "severity": "MEDIUM",
+        "id": "S7",
+        "recommendation": "Improve STT accuracy evaluation path: add in-app voice loop test harness and capture recognition confidence/alternatives in privacy-safe diagnostics."
+      },
+      {
+        "severity": "MEDIUM",
+        "id": "KB-STALE",
+        "recommendation": "Update on-device Friday-Knowledge-Base and session facts after 1421 install; stale 1410 KB can mislead operators."
+      },
+      {
+        "severity": "LOW",
+        "id": "BINDINGS",
+        "recommendation": "Clarify product intent for VoiceInteractionService/AccessibilityService/NotificationListener: if not supported, hide/disable affordances; if supported, provide setup flow and health checks."
+      },
+      {
+        "severity": "LOW",
+        "id": "PERMS",
+        "recommendation": "Review necessity of REQUEST_INSTALL_PACKAGES and WRITE_SETTINGS declarations; remove if unused to reduce surface."
+      }
+    ],
+    "overall_label": "PARTIALLY OPERATIONAL / VERIFICATION INCOMPLETE FOR 1421 (integrity+processes OK; neural end-to-end unproven on 1421; historical 1410 shows critical neural-turn failure)"
+  }
+}
