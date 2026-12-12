@@ -8,7 +8,7 @@ import org.junit.Test
 class ObjectiveExecutionLedgerStoreTest {
     @Test
     fun publicCloudDecompositionNeverLabelsChildrenAsLocalBuilder() {
-        assertEquals("CLOUD_OPENCODE", ObjectiveExecutionLedgerStore.PUBLIC_CLOUD_BUILDER_EXECUTOR)
+        assertEquals("CLOUD_OMNIROUTE", ObjectiveExecutionLedgerStore.PUBLIC_CLOUD_BUILDER_EXECUTOR)
     }
 
     @Test

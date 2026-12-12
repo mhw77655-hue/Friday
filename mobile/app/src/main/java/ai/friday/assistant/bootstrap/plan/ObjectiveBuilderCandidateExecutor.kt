@@ -185,7 +185,7 @@ internal class ObjectiveBuilderCandidateExecutor(
                 presence = SeatPresence.AWAY,
                 transport = "review-after-ci-and-sandbox",
                 receivedAtEpochMs = System.currentTimeMillis(),
-                error = "The independent post-CI review is scheduled after exact-commit CI and sandbox evidence."
+                error = "The second-pass model review is scheduled after exact-commit CI and sandbox evidence; independent owner review remains required before merge."
             )
         )
         effectiveGuestReplies.forEach { guestReply ->
@@ -225,7 +225,7 @@ internal class ObjectiveBuilderCandidateExecutor(
             appendLine("## Required verification")
             appendLine("- Latest-head Android build and unit tests")
             appendLine("- Source/security audit")
-            appendLine("- Independent review against the task acceptance criteria")
+            appendLine("- Second-pass model review against the task acceptance criteria (advisory only); independent owner review remains required before merge.")
             appendLine("- No merge or release is performed by this publisher")
         }
         val pr = repository.publishCandidate(taskId, title, body, changes)

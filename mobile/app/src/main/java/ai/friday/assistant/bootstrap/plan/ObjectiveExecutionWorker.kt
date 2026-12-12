@@ -240,15 +240,15 @@ class ObjectiveExecutionWorker(
             }
 
             // A green CI result is not the final review. Inspect the exact
-            // published diff with a separate OmniRoute subscription pass.
-            // The reviewer cannot merge or promote.
+            // published diff with a separate OmniRoute second-pass model request.
+            // This is advisory, not independent; owner review is still required before merge.
             val pendingReview = store.nextCandidateForReview()
             if (pendingReview != null) {
                 val candidate = pendingReview.optJSONObject("candidate")
                 val commitSha = candidate?.optString("commit_sha").orEmpty()
                 val reviewTaskId = pendingReview.optString("task_id")
                 if (token == null) {
-                    android.util.Log.i(TAG, "Independent review is blocked on repository authorization; the durable review task remains queued for the credential event.")
+                    android.util.Log.i(TAG, "Second-pass model review is blocked on repository authorization; the durable review task remains queued for the credential event.")
                     return@withContext Result.success()
                 }
                 try {
@@ -275,9 +275,9 @@ class ObjectiveExecutionWorker(
                         )
                     }
                     enqueueFollowUp(applicationContext, reviewTaskId)
-                    android.util.Log.i(TAG, "Candidate independent review recorded: " + review.stance.name)
+                    android.util.Log.i(TAG, "Candidate second-pass model review recorded: " + review.stance.name)
                 } catch (reviewFailure: Exception) {
-                    android.util.Log.w(TAG, "Independent candidate review deferred.", reviewFailure)
+                    android.util.Log.w(TAG, "Second-pass model review deferred.", reviewFailure)
                     enqueueFollowUp(applicationContext, reviewTaskId, initialDelaySeconds = 600)
                 }
                 return@withContext Result.success()
@@ -311,7 +311,7 @@ class ObjectiveExecutionWorker(
                 val recovered = repository.recoverExistingCandidate(
                     taskId = taskId,
                     title = recoveryTitle,
-                    recoveryBody = "Recovered the exact existing immutable candidate branch after an interrupted Android execution. No source was regenerated. Re-run CI and independent review before any promotion."
+                    recoveryBody = "Recovered the exact existing immutable candidate branch after an interrupted Android execution. No source was regenerated. Re-run CI, sandbox and second-pass model review; independent owner review remains required before any promotion."
                 )
                 if (recovered != null) {
                     val recoveredRecord = org.json.JSONObject()
