@@ -694,7 +694,7 @@ fun SettingsScreen(
         }, chatGptExpanded, { chatGptExpanded = !chatGptExpanded }) {
         SectionLabel("EXTERNAL REASONING — OPENAI CHATGPT PLAN")
         Text(
-            text = "Connect your ChatGPT account as an optional external reasoning resource for bounded research and analysis tasks. This resource is not Friday’s everyday voice or cognition runtime: ordinary Presence, memory and continuity remain local and network-independent. When an authorized research task selects this provider, only the supplied task prompt and selected context are sent to OpenAI’s Responses API with store=false. Friday retains her identity, local continuity, memory authority and action permissions. Plan limits never trigger a silent paid-provider fallback. Restart Friday after connecting to refresh external-reasoning availability. Background Builder sharing remains separately disabled until you enable it.",
+            text = "Connect your ChatGPT account as an optional external reasoning resource for bounded research and analysis tasks. This resource is not Friday’s everyday voice or cognition runtime: ordinary Presence, memory and continuity remain local and network-independent. When an authorized research task selects this provider, only the supplied task prompt and selected context are sent to OpenAI’s Responses API with store=false. Friday retains her identity, local continuity, memory authority and action permissions. Plan limits never trigger a silent paid-provider fallback. Restart Friday after connecting to refresh external-reasoning availability. Friday Builder uses the separate OmniRoute gateway and does not depend on this account or its background-consent setting.",
             style = FridayType.Label,
             modifier = Modifier.padding(bottom = 8.dp)
         )
@@ -771,9 +771,9 @@ fun SettingsScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Allow background Builder use", style = FridayType.Body)
+                Text("Allow background ChatGPT reasoning", style = FridayType.Body)
                 Text(
-                    "Background Builder sharing sends only bounded public objective/task context and selected public repository source excerpts; it does not send private phone data, personal memories or files. This consent does not route Friday’s everyday voice or cognition through ChatGPT.",
+                    "This consent only permits bounded background research and analysis tasks to use your connected ChatGPT plan. Friday Builder uses OmniRoute instead and does not read this setting. Private phone data, personal memories and files are not sent.",
                     style = FridayType.Label
                 )
             }
@@ -815,7 +815,7 @@ fun SettingsScreen(
             )
         }
         Text(
-            text = "Friday does not access your ChatGPT account history or saved memories. External reasoning receives only the bounded task prompt and context selected for that task. Background Builder sharing is separately consented and sends only bounded public task context and selected public repository excerpts. Friday’s everyday voice, cognition and continuity do not depend on this connection. Usage limits apply; no paid fallback is attempted.",
+            text = "Friday does not access your ChatGPT account history or saved memories. External reasoning receives only the bounded task prompt and context selected for that task. Background ChatGPT reasoning is separately consented and receives only bounded research context selected for that task. Friday Builder uses OmniRoute and is independent of this setting. Friday’s everyday voice, cognition and continuity do not depend on this connection. Usage limits apply; no paid fallback is attempted.",
             style = FridayType.Label,
             modifier = Modifier.padding(vertical = 8.dp)
         )
@@ -850,8 +850,10 @@ fun SettingsScreen(
         Text(text = chatGptStatus, style = FridayType.Technical, modifier = Modifier.padding(bottom = 16.dp))
 
         }
-        SettingsGroup("Friday Builder — OmniRoute", if (omniRouteConnected) "Connected · subscription-only routing" else "Not connected · Builder waits for cloud resource", omniRouteExpanded, { omniRouteExpanded = !omniRouteExpanded }) {
+        SettingsGroup("Friday Builder — OmniRoute", if (omniRouteConnected) "Credentials saved · test subscription route" else "Not configured · Builder waits for OmniRoute", omniRouteExpanded, { omniRouteExpanded = !omniRouteExpanded }) {
         SectionLabel("OMNIROUTE — MACHINE-SIDE BUILDER")
+        Text("Open the OmniRoute dashboard, connect an eligible subscription provider, create an API key, then paste it here. The Builder uses included plan quota only; no pay-as-you-go or free/keyless route is enabled.", style = FridayType.Label, modifier = Modifier.padding(bottom = 8.dp))
+        Button(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(omniRouteUrl))) }, modifier = Modifier.fillMaxWidth()) { Text("Open OmniRoute dashboard") }
         Text(
             text = "Friday uses this gateway for engineering work, not for her everyday identity, memory or offline conversation. The Builder is pinned to auto/subscription: live-verified included plan quota only. If no subscription quota is available, the task waits; there is no billed API fallback.",
             style = FridayType.Label,
