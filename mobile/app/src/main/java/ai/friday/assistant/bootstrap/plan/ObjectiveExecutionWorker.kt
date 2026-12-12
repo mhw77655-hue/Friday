@@ -11,6 +11,8 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import androidx.work.WorkInfo
+import androidx.work.OneTimeWorkRequest
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -402,11 +404,7 @@ class ObjectiveExecutionWorker(
             .build()
         val uniqueName = UNIQUE_FOLLOWUP_PREFIX + completedParentTaskId +
             if (initialDelaySeconds > 0L) "-retry-" + (System.currentTimeMillis() / 60_000L) else ""
-        WorkManager.getInstance(context).enqueueUniqueWork(
-            uniqueName,
-            ExistingWorkPolicy.KEEP,
-            request
-        )
+        enqueueUniqueWorkReplacingBlocked(WorkManager.getInstance(context), uniqueName, request)
     }
 
     private fun hasVerifiedCanonicalPlan(context: Context): Boolean = runCatching {
@@ -443,17 +441,13 @@ class ObjectiveExecutionWorker(
             val manager = WorkManager.getInstance(context)
             val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
             val initial = initialRequest(constraints)
-            manager.enqueueUniqueWork(
-                UNIQUE_INITIAL_WORK,
-                ExistingWorkPolicy.KEEP,
-                initial
-            )
+            enqueueUniqueWorkReplacingBlocked(manager, UNIQUE_INITIAL_WORK, initial)
             val periodic = PeriodicWorkRequestBuilder<ObjectiveExecutionWorker>(
                 6, TimeUnit.HOURS
             ).setConstraints(constraints).addTag(UNIQUE_PERIODIC_WORK).build()
             manager.enqueueUniquePeriodicWork(
                 UNIQUE_PERIODIC_WORK,
-                ExistingPeriodicWorkPolicy.KEEP,
+                ExistingPeriodicWorkPolicy.UPDATE,
                 periodic
             )
         }
@@ -479,10 +473,32 @@ class ObjectiveExecutionWorker(
          */
         fun wakeAfterResourceChange(context: Context) {
             val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
-            WorkManager.getInstance(context).enqueueUniqueWork(
+            enqueueUniqueWorkReplacingBlocked(
+                WorkManager.getInstance(context),
                 UNIQUE_INITIAL_WORK,
-                ExistingWorkPolicy.APPEND_OR_REPLACE,
                 initialRequest(constraints)
+            )
+        }
+
+        /**
+         * WorkManager persists constraints with an existing request. Refresh a
+         * stale ENQUEUED/BLOCKED request after this app version removes the old
+         * battery/storage gates, but never cancel a request already RUNNING.
+         */
+        private fun enqueueUniqueWorkReplacingBlocked(
+            manager: WorkManager,
+            uniqueName: String,
+            request: OneTimeWorkRequest
+        ) {
+            val alreadyRunning = runCatching {
+                manager.getWorkInfosForUniqueWork(uniqueName)
+                    .get(5, TimeUnit.SECONDS)
+                    .any { it.state == WorkInfo.State.RUNNING }
+            }.getOrDefault(true)
+            manager.enqueueUniqueWork(
+                uniqueName,
+                if (alreadyRunning) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.REPLACE,
+                request
             )
         }
 
