@@ -99,6 +99,23 @@ class BlendedMemoryRetriever(
         }
     }
 
+    private fun safeEmbed(text: String): FloatArray? =
+        try {
+            embeddingProvider.embed(text).takeIf { it.size == embeddingProvider.dimension }
+        } catch (_: Exception) {
+            null
+        }
+
+    private fun lexicalSimilarity(query: String, candidate: String): Float {
+        val queryTokens = query.lowercase().split(Regex("[^\\p{L}\\p{N}]+"))
+            .filter { it.length > 1 }.toSet()
+        val candidateTokens = candidate.lowercase().split(Regex("[^\\p{L}\\p{N}]+"))
+            .filter { it.length > 1 }.toSet()
+        if (queryTokens.isEmpty() || candidateTokens.isEmpty()) return 0f
+        val overlap = queryTokens.intersect(candidateTokens).size.toFloat()
+        return (2f * overlap / (queryTokens.size + candidateTokens.size)).coerceIn(0f, 1f)
+    }
+
     /**
      * Retrieve ranked cross-session memories for [query].
      *
@@ -115,16 +132,33 @@ class BlendedMemoryRetriever(
         val allNodes = graphStore.query(asOfTime = now)
         if (allNodes.isEmpty()) return emptyList()
 
-        // ── STEP 1: binary-quantized Hamming seeds ────────────────────────
-        val queryQuant = EmbeddingMath.binaryQuantize(embeddingProvider.embed(query))
-        val seeds = allNodes
-            .map { node ->
-                val vec = node.embedding ?: embeddingProvider.embed(node.`object`)
-                node to EmbeddingMath.hammingDistance(queryQuant, EmbeddingMath.binaryQuantize(vec))
-            }
-            .sortedBy { it.second }
-            .take(seedCount)
-            .map { it.first }
+        // ── STEP 1: binary-quantized Hamming seeds with a local fallback ──
+        // Embeddings improve recall, but they are an optional memory capability:
+        // an unavailable loopback embedding service must never abort cognition.
+        val queryEmbedding = safeEmbed(query)
+        val seeds = if (queryEmbedding != null) {
+            val queryQuant = EmbeddingMath.binaryQuantize(queryEmbedding)
+            val semantic = allNodes.mapNotNull { node ->
+                val vector = node.embedding ?: safeEmbed(node.`object`)
+                vector?.let {
+                    node to EmbeddingMath.hammingDistance(
+                        queryQuant,
+                        EmbeddingMath.binaryQuantize(it)
+                    )
+                }
+            }.sortedBy { it.second }.take(seedCount).map { it.first }
+            val selected = semantic.mapTo(mutableSetOf()) { it.id }
+            val lexicalFill = allNodes.asSequence()
+                .filterNot { it.id in selected }
+                .sortedByDescending { lexicalSimilarity(query, it.`object`) }
+                .take((seedCount - semantic.size).coerceAtLeast(0))
+                .toList()
+            (semantic + lexicalFill).take(seedCount)
+        } else {
+            // Deterministic token-overlap retrieval works without a model/server.
+            allNodes.sortedByDescending { lexicalSimilarity(query, it.`object`) }
+                .take(seedCount)
+        }
 
         // ── STEP 2: weighted multi-hop spreading activation from seeds ─────
         val activation = mutableMapOf<String, Float>()
