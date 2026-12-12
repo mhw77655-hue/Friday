@@ -48,9 +48,10 @@ on:
 # Preserve every mainline verification run. Do not cancel an in-flight
 # Android build when another small repair lands; queue up to GitHub's limit.
 concurrency:
-  # Isolate the latest CI generation from the obsolete queue-all backlog.
-  group: friday-android-ci-current-v3-${{ github.ref }}
-  cancel-in-progress: true
+  # Every run gets a short-lived cleanup slot; the first job cancels older
+  # runs for the same PR/main ref before any expensive build or test starts.
+  group: friday-android-ci-${{ github.ref }}-${{ github.run_id }}
+  cancel-in-progress: false
 
 permissions: {}
 
