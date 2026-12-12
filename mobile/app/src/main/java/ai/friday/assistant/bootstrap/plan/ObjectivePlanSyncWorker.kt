@@ -252,7 +252,7 @@ class ObjectivePlanSyncWorker(
             ).setConstraints(constraints).addTag(UNIQUE_WORK).build()
             workManager.enqueueUniquePeriodicWork(
                 "${UNIQUE_WORK}-refresh",
-                ExistingPeriodicWorkPolicy.KEEP,
+                ExistingPeriodicWorkPolicy.UPDATE,
                 refresh
             )
         }
