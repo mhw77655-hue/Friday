@@ -287,7 +287,7 @@ internal class ObjectiveBuilderCandidateExecutor(
                     appendLine(repairContextText.take((maxContextChars / 3).coerceAtMost(3_000)))
                 }
             }.take(maxContextChars)
-            require(!SECRET_PATTERN.containsMatchIn(localContext)) {
+            require(!SECRET_PATTERN.containsMatchIn(boundedContext)) {
                 "Builder context resembles a credential; source synthesis was blocked."
             }
             return buildString {
@@ -300,7 +300,7 @@ internal class ObjectiveBuilderCandidateExecutor(
                 appendLine("ACCEPTANCE CRITERIA:")
                 criteria.forEach { appendLine("- " + it) }
                 appendLine("PUBLIC REPOSITORY CONTEXT:")
-                appendLine(localContext)
+                appendLine(boundedContext)
             }
         }
 
