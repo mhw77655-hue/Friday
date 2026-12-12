@@ -38,14 +38,15 @@ class BuildWorkflowContractTests(unittest.TestCase):
         self.assertIn("- jvm-unit-tests", gate)
         self.assertIn("- jvm-test-results", gate)
 
-    def test_mainline_builds_coalesce_only_within_the_same_git_ref(self):
+    def test_mainline_builds_are_queued_independently_by_git_ref(self):
         self.assertNotIn("cancel-stale-runs:", self.workflow)
         self.assertNotIn("github.rest.actions.cancelWorkflowRun", self.workflow)
         self.assertNotIn("needs: cancel-stale-runs", self.workflow)
         self.assertNotIn("actions: write", self.workflow)
         concurrency = self.workflow.split("concurrency:", 1)[1].split("permissions:", 1)[0]
         self.assertIn("group: friday-android-ci-${{ github.ref }}", concurrency)
-        self.assertIn("cancel-in-progress: true", concurrency)
+        self.assertIn("queue: max", concurrency)
+        self.assertNotIn("cancel-in-progress: true", concurrency)
         self.assertIn("workflow_dispatch:", self.workflow)
 
     def test_apk_bundled_delivery_plan_matches_canonical_source(self):
