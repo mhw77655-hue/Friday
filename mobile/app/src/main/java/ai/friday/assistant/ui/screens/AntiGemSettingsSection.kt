@@ -21,6 +21,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import ai.friday.assistant.integration.antigem.AntiGemBridgeClient
 import ai.friday.assistant.integration.antigem.AntiGemCredentialStore
+import ai.friday.assistant.integration.antigem.AntiGemDiagnosticReport
+import ai.friday.assistant.integration.antigem.AntiGemDiagnosticReportStore
 import ai.friday.assistant.integration.antigem.AntiGemHandoff
 import ai.friday.assistant.ui.theme.FridayColors
 import ai.friday.assistant.ui.theme.FridayType
@@ -32,15 +34,19 @@ import kotlinx.coroutines.withContext
 internal fun AntiGemSettingsSection(context: Context) {
     val appContext = context.applicationContext
     val credentials = remember(appContext) { AntiGemCredentialStore(appContext) }
+    val diagnosticStore = remember(appContext) { AntiGemDiagnosticReportStore(appContext) }
     val scope = rememberCoroutineScope()
     var framedHeader by remember { mutableStateOf("") }
     var task by remember { mutableStateOf("") }
     var configured by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("AntiGem is not paired with Friday.") }
+    var diagnosticReport by remember { mutableStateOf<AntiGemDiagnosticReport?>(null) }
+    var sharedWithBuilder by remember { mutableStateOf(false) }
 
     LaunchedEffect(appContext) {
         configured = withContext(Dispatchers.IO) { credentials.isConfigured() }
+        sharedWithBuilder = withContext(Dispatchers.IO) { diagnosticStore.isAvailableForBuilder() }
         status = if (configured) {
             "Pairing is saved in Android Keystore. Open AntiGem, then test the local bridge."
         } else {
@@ -50,7 +56,7 @@ internal fun AntiGemSettingsSection(context: Context) {
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            "Friday connects only to AntiGem's local bridge on this phone. The pairing header is encrypted with Android Keystore. Friday's first integration is read-only bridge diagnostics plus an explicit task handoff into AntiGem; it does not silently run an agent, approve commands, or grant file/shell access.",
+            "Friday connects only to AntiGem's local bridge on this phone. The pairing header is encrypted with Android Keystore. Report retrieval is on-demand and read-only. Only numeric resource metrics and fixed status fields are retained; logs, paths, process arguments, environment values and secrets are discarded.",
             style = FridayType.Label,
             color = FridayColors.TextPrimary
         )
@@ -121,6 +127,70 @@ internal fun AntiGemSettingsSection(context: Context) {
                 enabled = configured && !busy,
                 modifier = Modifier.weight(1f)
             ) { Text(if (busy) "Checking…" else "Test bridge") }
+        }
+
+        Button(
+            onClick = {
+                busy = true
+                scope.launch {
+                    try {
+                        val header = withContext(Dispatchers.IO) {
+                            credentials.readFramedHeader() ?: error("Save AntiGem's security header first.")
+                        }
+                        val report = withContext(Dispatchers.IO) {
+                            AntiGemBridgeClient(framedHeader = header).fetchDiagnosticReport()
+                        }
+                        diagnosticReport = report
+                        sharedWithBuilder = false
+                        status = "Redacted AntiGem report fetched locally. Nothing has been sent to Builder."
+                    } catch (failure: Exception) {
+                        status = failure.message ?: "Could not fetch AntiGem diagnostic report."
+                    } finally {
+                        busy = false
+                    }
+                }
+            },
+            enabled = configured && !busy,
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(if (busy) "Fetching report…" else "Fetch redacted diagnostic report") }
+
+        diagnosticReport?.let { report ->
+            Text(report.toDisplaySummary(), style = FridayType.Technical, color = FridayColors.TextPrimary)
+            Button(
+                onClick = {
+                    busy = true
+                    scope.launch {
+                        status = withContext(Dispatchers.IO) {
+                            runCatching { diagnosticStore.saveForBuilder(report) }
+                                .fold(
+                                    { "Sanitized report made available to Builder for AntiGem-related tasks only." },
+                                    { it.message ?: "Could not share report with Builder." }
+                                )
+                        }
+                        sharedWithBuilder = withContext(Dispatchers.IO) { diagnosticStore.isAvailableForBuilder() }
+                        busy = false
+                    }
+                },
+                enabled = !busy && !sharedWithBuilder,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (sharedWithBuilder) "Sanitized report available to Builder" else "Make sanitized report available to Builder") }
+        }
+
+        if (sharedWithBuilder) {
+            TextButton(
+                onClick = {
+                    busy = true
+                    scope.launch {
+                        status = withContext(Dispatchers.IO) {
+                            runCatching { diagnosticStore.clearBuilderEvidence() }
+                                .fold({ "AntiGem diagnostic evidence removed from Builder context." }, { it.message ?: "Could not clear Builder evidence." })
+                        }
+                        sharedWithBuilder = false
+                        busy = false
+                    }
+                },
+                enabled = !busy
+            ) { Text("Remove report from Builder context") }
         }
 
         OutlinedTextField(
