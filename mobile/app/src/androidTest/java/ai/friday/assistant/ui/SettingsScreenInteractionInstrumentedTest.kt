@@ -236,7 +236,12 @@ class SettingsScreenInteractionInstrumentedTest {
             compose.onAllNodesWithText("Keep Friday alive").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("Keep Friday alive").performScrollTo().assertIsDisplayed()
+        // Scroll the actual interactive node, not just its sibling label. On a
+        // long Settings surface, a row can be only partially visible after the
+        // preceding expansion/recomposition; Compose may otherwise tap a clipped
+        // switch without dispatching its checked-change callback.
         compose.onNodeWithTag("friday_runtime_toggle")
+            .performScrollTo()
             .assertIsDisplayed()
             .assertIsOff()
             .performClick()
