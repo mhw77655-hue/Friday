@@ -1,0 +1,1139 @@
+{
+  "schema": "friday-turn-lifecycle-v1",
+  "generated_at_utc": "2026-12-12T03:56:30.173Z",
+  "app_version": "1.0.1410",
+  "source_revision": "444ddacacd661a673d8f87e225d6072bcfb70e15",
+  "android_api": 34,
+  "event_count": 112,
+  "events": [
+    {
+      "at_epoch_ms": 1796362704127,
+      "exchange_id": 1,
+      "stage": "INPUT_ACCEPTED",
+      "route": "UNKNOWN",
+      "outcome": "OBSERVED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1796362704142,
+      "exchange_id": 1,
+      "stage": "ACK_STARTED",
+      "route": "UNKNOWN",
+      "outcome": "STARTED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1796362704508,
+      "exchange_id": 1,
+      "stage": "ROUTE_SELECTED",
+      "route": "MODEL_FREE",
+      "outcome": "OBSERVED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1796362704512,
+      "exchange_id": 1,
+      "stage": "LOCAL_FALLBACK_SELECTED",
+      "route": "MODEL_FREE",
+      "outcome": "OBSERVED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1796362704598,
+      "exchange_id": 1,
+      "stage": "TURN_SETTLED",
+      "route": "MODEL_FREE",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1796362715057,
+      "exchange_id": 2,
+      "stage": "INPUT_ACCEPTED",
+      "route": "UNKNOWN",
+      "outcome": "OBSERVED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1796362715064,
+      "exchange_id": 2,
+      "stage": "ACK_STARTED",
+      "route": "UNKNOWN",
+      "outcome": "STARTED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1796362715137,
+      "exchange_id": 2,
+      "stage": "ROUTE_SELECTED",
+      "route": "MODEL_FREE",
+      "outcome": "OBSERVED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1796362715171,
+      "exchange_id": 2,
+      "stage": "LOCAL_FALLBACK_SELECTED",
+      "route": "MODEL_FREE",
+      "outcome": "OBSERVED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1796362715255,
+      "exchange_id": 2,
+      "stage": "TURN_SETTLED",
+      "route": "MODEL_FREE",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1796515100201,
+      "exchange_id": 1,
+      "stage": "INPUT_ACCEPTED",
+      "route": "UNKNOWN",
+      "outcome": "OBSERVED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1796515100211,
+      "exchange_id": 1,
+      "stage": "ACK_STARTED",
+      "route": "UNKNOWN",
+      "outcome": "STARTED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1796515100625,
+      "exchange_id": 2650937859219610404,
+      "stage": "DURABLE_RECORD_ACKNOWLEDGED",
+      "route": "UNKNOWN",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": 16,
+      "component_id": "local-turn-journal",
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1796515100642,
+      "exchange_id": 1,
+      "stage": "ROUTE_SELECTED",
+      "route": "MODEL_FREE",
+      "outcome": "OBSERVED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1796515100644,
+      "exchange_id": 1,
+      "stage": "LOCAL_FALLBACK_SELECTED",
+      "route": "MODEL_FREE",
+      "outcome": "OBSERVED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1796515100675,
+      "exchange_id": 1,
+      "stage": "UPA_TRANSITION",
+      "route": "UNKNOWN",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": 12,
+      "component_id": "experience.capture",
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1796515100719,
+      "exchange_id": 1,
+      "stage": "UPA_TRANSITION",
+      "route": "UNKNOWN",
+      "outcome": "FAILED",
+      "elapsed_ms": 24,
+      "component_id": "cognition.integrator",
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1796515100733,
+      "exchange_id": 2650937859219610405,
+      "stage": "DURABLE_RECORD_ACKNOWLEDGED",
+      "route": "UNKNOWN",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": 1,
+      "component_id": "local-turn-journal",
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1796515100734,
+      "exchange_id": 1,
+      "stage": "TURN_SETTLED",
+      "route": "MODEL_FREE",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1796515116876,
+      "exchange_id": 2,
+      "stage": "INPUT_ACCEPTED",
+      "route": "UNKNOWN",
+      "outcome": "OBSERVED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1796515116884,
+      "exchange_id": 2,
+      "stage": "ACK_STARTED",
+      "route": "UNKNOWN",
+      "outcome": "STARTED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1796515116994,
+      "exchange_id": 2650937859219610406,
+      "stage": "DURABLE_RECORD_ACKNOWLEDGED",
+      "route": "UNKNOWN",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": 12,
+      "component_id": "local-turn-journal",
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1796515117004,
+      "exchange_id": 2,
+      "stage": "ROUTE_SELECTED",
+      "route": "MODEL_FREE",
+      "outcome": "OBSERVED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1796515117006,
+      "exchange_id": 2,
+      "stage": "LOCAL_FALLBACK_SELECTED",
+      "route": "MODEL_FREE",
+      "outcome": "OBSERVED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1796515117019,
+      "exchange_id": 2,
+      "stage": "UPA_TRANSITION",
+      "route": "UNKNOWN",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": 5,
+      "component_id": "experience.capture",
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1796515117065,
+      "exchange_id": 2,
+      "stage": "UPA_TRANSITION",
+      "route": "UNKNOWN",
+      "outcome": "FAILED",
+      "elapsed_ms": 21,
+      "component_id": "cognition.integrator",
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1796515117092,
+      "exchange_id": 2650937859219610407,
+      "stage": "DURABLE_RECORD_ACKNOWLEDGED",
+      "route": "UNKNOWN",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": 13,
+      "component_id": "local-turn-journal",
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1796515117102,
+      "exchange_id": 2,
+      "stage": "TURN_SETTLED",
+      "route": "MODEL_FREE",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797045909202,
+      "exchange_id": 1,
+      "stage": "INPUT_ACCEPTED",
+      "route": "UNKNOWN",
+      "outcome": "OBSERVED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797045909205,
+      "exchange_id": 1,
+      "stage": "ACK_STARTED",
+      "route": "UNKNOWN",
+      "outcome": "STARTED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797045909681,
+      "exchange_id": 3316558189108507806,
+      "stage": "DURABLE_RECORD_ACKNOWLEDGED",
+      "route": "UNKNOWN",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": 15,
+      "component_id": "local-turn-journal",
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797045909685,
+      "exchange_id": 1,
+      "stage": "ROUTE_SELECTED",
+      "route": "MODEL",
+      "outcome": "OBSERVED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797045909688,
+      "exchange_id": 1,
+      "stage": "MODEL_REQUEST_STARTED",
+      "route": "MODEL",
+      "outcome": "STARTED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797045909696,
+      "exchange_id": 1,
+      "stage": "COGNITION_STARTED",
+      "route": "MODEL",
+      "outcome": "OBSERVED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797045909725,
+      "exchange_id": 1,
+      "stage": "UPA_TRANSITION",
+      "route": "UNKNOWN",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": 3,
+      "component_id": "experience.capture",
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797045909820,
+      "exchange_id": 1,
+      "stage": "UPA_TRANSITION",
+      "route": "UNKNOWN",
+      "outcome": "FAILED",
+      "elapsed_ms": 77,
+      "component_id": "cognition.integrator",
+      "failure_code": "OTHER"
+    },
+    {
+      "at_epoch_ms": 1797045909848,
+      "exchange_id": 1,
+      "stage": "UPA_TRANSITION",
+      "route": "UNKNOWN",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": 0,
+      "component_id": "expression.local",
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797045909867,
+      "exchange_id": 1,
+      "stage": "UPA_TRANSITION",
+      "route": "UNKNOWN",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": 3,
+      "component_id": "learning.outcome",
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797045909885,
+      "exchange_id": 1,
+      "stage": "LOCAL_FALLBACK_SELECTED",
+      "route": "MODEL_FREE",
+      "outcome": "OBSERVED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797045909923,
+      "exchange_id": 3316558189108507807,
+      "stage": "DURABLE_RECORD_ACKNOWLEDGED",
+      "route": "UNKNOWN",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": 34,
+      "component_id": "local-turn-journal",
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797045909926,
+      "exchange_id": 1,
+      "stage": "SPEECH_HANDOFF",
+      "route": "MODEL_FREE",
+      "outcome": "STARTED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797045909960,
+      "exchange_id": 1,
+      "stage": "TURN_SETTLED",
+      "route": "MODEL_FREE",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797046065816,
+      "exchange_id": 2,
+      "stage": "INPUT_ACCEPTED",
+      "route": "UNKNOWN",
+      "outcome": "OBSERVED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797046065824,
+      "exchange_id": 2,
+      "stage": "ACK_STARTED",
+      "route": "UNKNOWN",
+      "outcome": "STARTED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797046065915,
+      "exchange_id": 3316558189108507808,
+      "stage": "DURABLE_RECORD_ACKNOWLEDGED",
+      "route": "UNKNOWN",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": 8,
+      "component_id": "local-turn-journal",
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797046065927,
+      "exchange_id": 2,
+      "stage": "ROUTE_SELECTED",
+      "route": "MODEL",
+      "outcome": "OBSERVED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797046065929,
+      "exchange_id": 2,
+      "stage": "MODEL_REQUEST_STARTED",
+      "route": "MODEL",
+      "outcome": "STARTED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797046065933,
+      "exchange_id": 2,
+      "stage": "COGNITION_STARTED",
+      "route": "MODEL",
+      "outcome": "OBSERVED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797046065956,
+      "exchange_id": 2,
+      "stage": "UPA_TRANSITION",
+      "route": "UNKNOWN",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": 2,
+      "component_id": "experience.capture",
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797046066088,
+      "exchange_id": 2,
+      "stage": "UPA_TRANSITION",
+      "route": "UNKNOWN",
+      "outcome": "FAILED",
+      "elapsed_ms": 112,
+      "component_id": "cognition.integrator",
+      "failure_code": "OTHER"
+    },
+    {
+      "at_epoch_ms": 1797046066116,
+      "exchange_id": 2,
+      "stage": "UPA_TRANSITION",
+      "route": "UNKNOWN",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": 0,
+      "component_id": "expression.local",
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797046066147,
+      "exchange_id": 2,
+      "stage": "UPA_TRANSITION",
+      "route": "UNKNOWN",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": 5,
+      "component_id": "learning.outcome",
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797046066173,
+      "exchange_id": 2,
+      "stage": "LOCAL_FALLBACK_SELECTED",
+      "route": "MODEL_FREE",
+      "outcome": "OBSERVED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797046066190,
+      "exchange_id": 3316558189108507809,
+      "stage": "DURABLE_RECORD_ACKNOWLEDGED",
+      "route": "UNKNOWN",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": 8,
+      "component_id": "local-turn-journal",
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797046066219,
+      "exchange_id": 2,
+      "stage": "SPEECH_HANDOFF",
+      "route": "MODEL_FREE",
+      "outcome": "STARTED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797046066280,
+      "exchange_id": 2,
+      "stage": "TURN_SETTLED",
+      "route": "MODEL_FREE",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797046349154,
+      "exchange_id": 3,
+      "stage": "INPUT_ACCEPTED",
+      "route": "UNKNOWN",
+      "outcome": "OBSERVED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797046349159,
+      "exchange_id": 3,
+      "stage": "ACK_STARTED",
+      "route": "UNKNOWN",
+      "outcome": "STARTED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797046349262,
+      "exchange_id": 3316558189108507810,
+      "stage": "DURABLE_RECORD_ACKNOWLEDGED",
+      "route": "UNKNOWN",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": 11,
+      "component_id": "local-turn-journal",
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797046349265,
+      "exchange_id": 3,
+      "stage": "ROUTE_SELECTED",
+      "route": "MODEL",
+      "outcome": "OBSERVED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797046349267,
+      "exchange_id": 3,
+      "stage": "MODEL_REQUEST_STARTED",
+      "route": "MODEL",
+      "outcome": "STARTED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797046349270,
+      "exchange_id": 3,
+      "stage": "COGNITION_STARTED",
+      "route": "MODEL",
+      "outcome": "OBSERVED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797046349295,
+      "exchange_id": 3,
+      "stage": "UPA_TRANSITION",
+      "route": "UNKNOWN",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": 3,
+      "component_id": "experience.capture",
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797046349363,
+      "exchange_id": 3,
+      "stage": "UPA_TRANSITION",
+      "route": "UNKNOWN",
+      "outcome": "FAILED",
+      "elapsed_ms": 50,
+      "component_id": "cognition.integrator",
+      "failure_code": "OTHER"
+    },
+    {
+      "at_epoch_ms": 1797046349380,
+      "exchange_id": 3,
+      "stage": "UPA_TRANSITION",
+      "route": "UNKNOWN",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": 0,
+      "component_id": "expression.local",
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797046349405,
+      "exchange_id": 3,
+      "stage": "UPA_TRANSITION",
+      "route": "UNKNOWN",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": 2,
+      "component_id": "learning.outcome",
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797046349421,
+      "exchange_id": 3,
+      "stage": "LOCAL_FALLBACK_SELECTED",
+      "route": "MODEL_FREE",
+      "outcome": "OBSERVED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797046349426,
+      "exchange_id": 3316558189108507811,
+      "stage": "DURABLE_RECORD_ACKNOWLEDGED",
+      "route": "UNKNOWN",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": 1,
+      "component_id": "local-turn-journal",
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797046349428,
+      "exchange_id": 3,
+      "stage": "SPEECH_HANDOFF",
+      "route": "MODEL_FREE",
+      "outcome": "STARTED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797046349477,
+      "exchange_id": 3,
+      "stage": "TURN_SETTLED",
+      "route": "MODEL_FREE",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797047003889,
+      "exchange_id": 4,
+      "stage": "INPUT_ACCEPTED",
+      "route": "UNKNOWN",
+      "outcome": "OBSERVED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797047003893,
+      "exchange_id": 4,
+      "stage": "ACK_STARTED",
+      "route": "UNKNOWN",
+      "outcome": "STARTED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797047004229,
+      "exchange_id": 3316558189108507812,
+      "stage": "DURABLE_RECORD_ACKNOWLEDGED",
+      "route": "UNKNOWN",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": 7,
+      "component_id": "local-turn-journal",
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797047004233,
+      "exchange_id": 4,
+      "stage": "ROUTE_SELECTED",
+      "route": "MODEL",
+      "outcome": "OBSERVED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797047004236,
+      "exchange_id": 4,
+      "stage": "MODEL_REQUEST_STARTED",
+      "route": "MODEL",
+      "outcome": "STARTED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797047004239,
+      "exchange_id": 4,
+      "stage": "COGNITION_STARTED",
+      "route": "MODEL",
+      "outcome": "OBSERVED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797047004275,
+      "exchange_id": 4,
+      "stage": "UPA_TRANSITION",
+      "route": "UNKNOWN",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": 5,
+      "component_id": "experience.capture",
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797047004399,
+      "exchange_id": 4,
+      "stage": "UPA_TRANSITION",
+      "route": "UNKNOWN",
+      "outcome": "FAILED",
+      "elapsed_ms": 105,
+      "component_id": "cognition.integrator",
+      "failure_code": "OTHER"
+    },
+    {
+      "at_epoch_ms": 1797047004427,
+      "exchange_id": 4,
+      "stage": "UPA_TRANSITION",
+      "route": "UNKNOWN",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": 1,
+      "component_id": "expression.local",
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797047004447,
+      "exchange_id": 4,
+      "stage": "UPA_TRANSITION",
+      "route": "UNKNOWN",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": 3,
+      "component_id": "learning.outcome",
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797047004480,
+      "exchange_id": 4,
+      "stage": "LOCAL_FALLBACK_SELECTED",
+      "route": "MODEL_FREE",
+      "outcome": "OBSERVED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797047004492,
+      "exchange_id": 3316558189108507813,
+      "stage": "DURABLE_RECORD_ACKNOWLEDGED",
+      "route": "UNKNOWN",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": 2,
+      "component_id": "local-turn-journal",
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797047004506,
+      "exchange_id": 4,
+      "stage": "SPEECH_HANDOFF",
+      "route": "MODEL_FREE",
+      "outcome": "STARTED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797047004554,
+      "exchange_id": 4,
+      "stage": "TURN_SETTLED",
+      "route": "MODEL_FREE",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797047296683,
+      "exchange_id": 5,
+      "stage": "INPUT_ACCEPTED",
+      "route": "UNKNOWN",
+      "outcome": "OBSERVED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797047296687,
+      "exchange_id": 5,
+      "stage": "ACK_STARTED",
+      "route": "UNKNOWN",
+      "outcome": "STARTED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797047297049,
+      "exchange_id": 3316558189108507814,
+      "stage": "DURABLE_RECORD_ACKNOWLEDGED",
+      "route": "UNKNOWN",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": 10,
+      "component_id": "local-turn-journal",
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797047297052,
+      "exchange_id": 5,
+      "stage": "ROUTE_SELECTED",
+      "route": "MODEL",
+      "outcome": "OBSERVED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797047297055,
+      "exchange_id": 5,
+      "stage": "MODEL_REQUEST_STARTED",
+      "route": "MODEL",
+      "outcome": "STARTED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797047297058,
+      "exchange_id": 5,
+      "stage": "COGNITION_STARTED",
+      "route": "MODEL",
+      "outcome": "OBSERVED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797047297086,
+      "exchange_id": 5,
+      "stage": "UPA_TRANSITION",
+      "route": "UNKNOWN",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": 4,
+      "component_id": "experience.capture",
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797047303365,
+      "exchange_id": 5,
+      "stage": "UPA_TRANSITION",
+      "route": "UNKNOWN",
+      "outcome": "FAILED",
+      "elapsed_ms": 6261,
+      "component_id": "cognition.integrator",
+      "failure_code": "OTHER"
+    },
+    {
+      "at_epoch_ms": 1797047303387,
+      "exchange_id": 5,
+      "stage": "UPA_TRANSITION",
+      "route": "UNKNOWN",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": 1,
+      "component_id": "expression.local",
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797047303420,
+      "exchange_id": 5,
+      "stage": "UPA_TRANSITION",
+      "route": "UNKNOWN",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": 15,
+      "component_id": "learning.outcome",
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797047303458,
+      "exchange_id": 5,
+      "stage": "LOCAL_FALLBACK_SELECTED",
+      "route": "MODEL_FREE",
+      "outcome": "OBSERVED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797047303466,
+      "exchange_id": 3316558189108507815,
+      "stage": "DURABLE_RECORD_ACKNOWLEDGED",
+      "route": "UNKNOWN",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": 1,
+      "component_id": "local-turn-journal",
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797047303470,
+      "exchange_id": 5,
+      "stage": "SPEECH_HANDOFF",
+      "route": "MODEL_FREE",
+      "outcome": "STARTED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797047303485,
+      "exchange_id": 5,
+      "stage": "TURN_SETTLED",
+      "route": "MODEL_FREE",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797047739719,
+      "exchange_id": 6,
+      "stage": "INPUT_ACCEPTED",
+      "route": "UNKNOWN",
+      "outcome": "OBSERVED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797047739728,
+      "exchange_id": 6,
+      "stage": "ACK_STARTED",
+      "route": "UNKNOWN",
+      "outcome": "STARTED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797047739938,
+      "exchange_id": 3316558189108507816,
+      "stage": "DURABLE_RECORD_ACKNOWLEDGED",
+      "route": "UNKNOWN",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": 12,
+      "component_id": "local-turn-journal",
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797047739942,
+      "exchange_id": 6,
+      "stage": "ROUTE_SELECTED",
+      "route": "MODEL",
+      "outcome": "OBSERVED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797047739948,
+      "exchange_id": 6,
+      "stage": "MODEL_REQUEST_STARTED",
+      "route": "MODEL",
+      "outcome": "STARTED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797047739954,
+      "exchange_id": 6,
+      "stage": "COGNITION_STARTED",
+      "route": "MODEL",
+      "outcome": "OBSERVED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797047739980,
+      "exchange_id": 6,
+      "stage": "UPA_TRANSITION",
+      "route": "UNKNOWN",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": 4,
+      "component_id": "experience.capture",
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797047747195,
+      "exchange_id": 6,
+      "stage": "UPA_TRANSITION",
+      "route": "UNKNOWN",
+      "outcome": "FAILED",
+      "elapsed_ms": 7197,
+      "component_id": "cognition.integrator",
+      "failure_code": "OTHER"
+    },
+    {
+      "at_epoch_ms": 1797047747212,
+      "exchange_id": 6,
+      "stage": "UPA_TRANSITION",
+      "route": "UNKNOWN",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": 0,
+      "component_id": "expression.local",
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797047747255,
+      "exchange_id": 6,
+      "stage": "UPA_TRANSITION",
+      "route": "UNKNOWN",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": 19,
+      "component_id": "learning.outcome",
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797047747274,
+      "exchange_id": 6,
+      "stage": "LOCAL_FALLBACK_SELECTED",
+      "route": "MODEL_FREE",
+      "outcome": "OBSERVED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797047747287,
+      "exchange_id": 3316558189108507817,
+      "stage": "DURABLE_RECORD_ACKNOWLEDGED",
+      "route": "UNKNOWN",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": 3,
+      "component_id": "local-turn-journal",
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797047747290,
+      "exchange_id": 6,
+      "stage": "SPEECH_HANDOFF",
+      "route": "MODEL_FREE",
+      "outcome": "STARTED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    },
+    {
+      "at_epoch_ms": 1797047747299,
+      "exchange_id": 6,
+      "stage": "TURN_SETTLED",
+      "route": "MODEL_FREE",
+      "outcome": "SUCCEEDED",
+      "elapsed_ms": null,
+      "component_id": null,
+      "failure_code": null
+    }
+  ],
+  "privacy": {
+    "message_bodies_included": false,
+    "prompts_included": false,
+    "transcripts_included": false,
+    "audio_included": false,
+    "personal_memory_included": false,
+    "exception_messages_included": false,
+    "credentials_included": false
+  }
+}
