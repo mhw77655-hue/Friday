@@ -78,7 +78,7 @@ class FridayEngineeringCommandBridgeBuilderReadinessTest {
 
         assertFalse(result.getBoolean("execution_ready"))
         assertFalse(result.getBoolean("cloud_execution_authorized"))
-        assertTrue(result.getJSONArray("blockers").toString().contains("no_local_or_no_additional_payment_builder_resource_available"))
+        assertTrue(result.getJSONArray("blockers").toString().contains("no_cloud_builder_resource_available"))
         assertFalse(result.getJSONArray("blockers").toString().contains("chatgpt"))
     }
 
