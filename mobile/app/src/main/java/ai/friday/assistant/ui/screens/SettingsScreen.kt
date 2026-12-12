@@ -877,10 +877,12 @@ fun SettingsScreen(
             onClick = {
                 omniRouteBusy = true
                 scope.launch {
+                    val endpoint = omniRouteUrl
+                    val apiKey = omniRouteKey
                     val saved = withContext(Dispatchers.IO) {
-                        runCatching { omniRouteStore.save(omniRouteUrl, omniRouteKey) }
+                        runCatching { omniRouteStore.save(endpoint, apiKey) }
                     }
-                    saved.onSuccess {
+                    if (saved.isSuccess) {
                         omniRouteKey = ""
                         omniRouteConnected = true
                         val wake = withContext(Dispatchers.IO) {
@@ -893,8 +895,8 @@ fun SettingsScreen(
                         } else {
                             "Credentials saved securely, but Builder could not be woken: ${wake.exceptionOrNull()?.javaClass?.simpleName ?: "unknown error"}."
                         }
-                    }.onFailure { failure ->
-                        omniRouteStatus = failure.message ?: "OmniRoute credentials could not be saved."
+                    } else {
+                        omniRouteStatus = saved.exceptionOrNull()?.message ?: "OmniRoute credentials could not be saved."
                     }
                     omniRouteBusy = false
                 }
@@ -930,7 +932,7 @@ fun SettingsScreen(
                         val cleared = withContext(Dispatchers.IO) {
                             runCatching { omniRouteStore.clear() }
                         }
-                        cleared.onSuccess {
+                        if (cleared.isSuccess) {
                             omniRouteConnected = false
                             omniRouteKey = ""
                             omniRouteStatus = "OmniRoute key deleted from Android Keystore-backed storage."
@@ -939,8 +941,8 @@ fun SettingsScreen(
                                     ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker.wakeAfterResourceChange(context)
                                 }
                             }
-                        }.onFailure {
-                            omniRouteStatus = it.message ?: "OmniRoute credentials could not be cleared."
+                        } else {
+                            omniRouteStatus = cleared.exceptionOrNull()?.message ?: "OmniRoute credentials could not be cleared."
                         }
                         omniRouteBusy = false
                     }
