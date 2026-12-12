@@ -347,7 +347,7 @@ jobs:
         # The destructive mutation campaign deliberately rebuilds/reruns seven
         # suites repeatedly. Keep it on explicit deep-validation runs rather
         # than delaying every install-candidate APK and its normal test gates.
-        if: ${{ (github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true')) && !cancelled() && steps.setup-java.outcome == 'success' && steps.android-home.outcome == 'success' && steps.install-sdk.outcome == 'success' }}
+        if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true' && !cancelled() && steps.setup-java.outcome == 'success' && steps.android-home.outcome == 'success' && steps.install-sdk.outcome == 'success' }}
         run: bash tools/friday-builder/verify_mutation_sensitivity.sh
 
       # The production signed-release workflow performs the authoritative
