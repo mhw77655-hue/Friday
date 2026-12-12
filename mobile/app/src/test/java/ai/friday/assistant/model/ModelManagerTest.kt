@@ -1,5 +1,7 @@
 package ai.friday.assistant.model
 
+import ai.friday.assistant.model.asm.NanoAwareAarch64AsmBackend
+
 import ai.friday.assistant.env.ModelProviderType
 import ai.friday.assistant.model.adapters.HeuristicAdapter
 import ai.friday.assistant.model.config.ProviderConfig
