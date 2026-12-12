@@ -3,6 +3,7 @@ package ai.friday.assistant.bootstrap.plan
 import ai.friday.assistant.FridayEngine
 import android.content.Context
 import androidx.work.Constraints
+import androidx.work.NetworkType
 import androidx.work.CoroutineWorker
 import androidx.work.Data
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -441,10 +442,7 @@ class ObjectiveExecutionWorker(
         val request = OneTimeWorkRequestBuilder<ObjectiveExecutionWorker>()
             .setInitialDelay(initialDelaySeconds, TimeUnit.SECONDS)
             .setConstraints(
-                Constraints.Builder()
-                    .setRequiresBatteryNotLow(true)
-                    .setRequiresStorageNotLow(true)
-                    .build()
+                Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
             )
             .setBackoffCriteria(androidx.work.BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
             .addTag(UNIQUE_FOLLOWUP_TAG)
@@ -490,10 +488,7 @@ class ObjectiveExecutionWorker(
 
         fun enqueue(context: Context) {
             val manager = WorkManager.getInstance(context)
-            val constraints = Constraints.Builder()
-                .setRequiresBatteryNotLow(true)
-                .setRequiresStorageNotLow(true)
-                .build()
+            val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
             val initial = initialRequest(constraints)
             manager.enqueueUniqueWork(
                 UNIQUE_INITIAL_WORK,
@@ -530,10 +525,7 @@ class ObjectiveExecutionWorker(
          * saved just after a worker checked its old state cannot be lost.
          */
         fun wakeAfterResourceChange(context: Context) {
-            val constraints = Constraints.Builder()
-                .setRequiresBatteryNotLow(true)
-                .setRequiresStorageNotLow(true)
-                .build()
+            val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
             WorkManager.getInstance(context).enqueueUniqueWork(
                 UNIQUE_INITIAL_WORK,
                 ExistingWorkPolicy.APPEND_OR_REPLACE,
