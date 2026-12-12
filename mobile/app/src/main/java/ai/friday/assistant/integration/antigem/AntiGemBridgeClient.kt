@@ -52,6 +52,20 @@ class AntiGemBridgeClient(
         )
     }
 
+    /**
+     * On-demand, read-only report request. It explicitly disables log collection and
+     * never requests network probes or the optional large AGY binary scan.
+     * The returned JSONObject is immediately reduced to an allowlisted data class.
+     */
+    fun fetchDiagnosticReport(): AntiGemDiagnosticReport {
+        val raw = get("/api/debug/report?log=0", authenticated = true)
+        return try {
+            AntiGemDiagnosticReport.fromJson(raw)
+        } catch (failure: Exception) {
+            throw IOException("AntiGem diagnostic report could not be safely interpreted.", failure)
+        }
+    }
+
     fun claudeCodeAvailable(): Boolean =
         get("/api/claude/status", authenticated = true).optBoolean("installed", false)
 
