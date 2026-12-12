@@ -49,7 +49,7 @@ on:
 # Android build when another small repair lands; queue up to GitHub's limit.
 concurrency:
   # Isolate the latest CI generation from the obsolete queue-all backlog.
-  group: friday-android-ci-current-${{ github.ref }}
+  group: friday-android-ci-current-v2-${{ github.ref }}
   cancel-in-progress: true
 
 permissions: {}
@@ -540,7 +540,7 @@ jobs:
   # tests, or produced any JUnit failure/error. Matrix green alone is not enough.
   jvm-test-results:
     name: Aggregate JVM test evidence
-    if: ${{ always() && (github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true')) }}
+    if: ${{ !cancelled() && always() && (github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true')) }}
     needs:
       - cancel-stale-runs
       - jvm-unit-tests
