@@ -34,13 +34,15 @@ class BuildWorkflowContractTests(unittest.TestCase):
         self.assertIn("Verify this shard executed tests and retained JUnit evidence", self.workflow)
         self.assertIn("This JVM shard matched zero tests.", self.workflow)
         self.assertIn("Aggregate JVM test evidence", self.workflow)
+        evidence_job = self.workflow.split("  jvm-test-results:", 1)[1].split("\n  android-emulator:", 1)[0]
+        self.assertIn("!cancelled() && always()", evidence_job)
         gate = self.workflow.split("  verified-debug-apk:", 1)[1]
         self.assertIn("- jvm-unit-tests", gate)
         self.assertIn("- jvm-test-results", gate)
 
     def test_stale_runs_are_cancelled_and_latest_ref_is_prioritized(self):
         concurrency = self.workflow.split("concurrency:", 1)[1].split("permissions:", 1)[0]
-        self.assertIn("group: friday-android-ci-current-${{ github.ref }}", concurrency)
+        self.assertIn("group: friday-android-ci-current-v2-${{ github.ref }}", concurrency)
         self.assertIn("cancel-in-progress: true", concurrency)
         self.assertNotIn("queue: max", concurrency)
         self.assertIn("cancel-stale-runs:", self.workflow)
