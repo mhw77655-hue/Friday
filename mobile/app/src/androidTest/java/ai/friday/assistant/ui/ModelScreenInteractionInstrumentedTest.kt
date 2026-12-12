@@ -57,8 +57,9 @@ class ModelScreenInteractionInstrumentedTest {
             compose.onNodeWithText("Import any GGUF model")
                 .performScrollTo()
                 .assertIsDisplayed()
+            compose.onNodeWithTag("model-manager-list")
+                .performScrollToNode(hasText("Qwen3 0.6B Resident · Q4_K_M"))
             compose.onNodeWithText("Qwen3 0.6B Resident · Q4_K_M")
-                .performScrollTo()
                 .assertIsDisplayed()
             // LazyColumn only composes off-screen items as they enter the viewport.
             // Scroll the list by its semantics instead of querying an item that
