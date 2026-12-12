@@ -232,10 +232,12 @@ class BlendedMemoryRetrieverTest {
         addNode(store, "relevant", "user", "prefers", "concise direct answers", salience = 0.8f)
         addNode(store, "unrelated", "project", "contains", "Kotlin build configuration", salience = 0.2f)
 
+        var embeddingAttempts = 0
         val unavailableProvider = object : EmbeddingProvider {
             override val dimension: Int = 256
             override val modelId: String = "unavailable-test-provider"
             override fun embed(text: String): FloatArray {
+                embeddingAttempts++
                 throw java.net.ConnectException("connection refused")
             }
         }
@@ -256,6 +258,7 @@ class BlendedMemoryRetrieverTest {
 
         assertEquals("lexical fallback should still select the relevant memory", "relevant", results.single().node.id)
         assertTrue("fallback result must retain a finite score", results.single().score.isFinite())
+        assertEquals("a failed embedding probe must not be repeated once per memory", 1, embeddingAttempts)
     }
 
     @Test
