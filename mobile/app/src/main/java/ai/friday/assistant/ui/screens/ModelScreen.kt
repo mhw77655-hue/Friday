@@ -683,6 +683,10 @@ private fun OfflineModelLibrary(
                     style = FridayType.Technical.copy(fontSize = 10.sp, color = FridayColors.TextSecondary)
                 )
                 Text(
+                    "Choose resident for everyday replies or reasoning for heavier on-demand work. The resident tier uses a smaller context and lower memory budget.",
+                    style = FridayType.Technical.copy(fontSize = 10.sp, color = FridayColors.TextSecondary)
+                )
+                Text(
                     when {
                         model.chatTemplateFnv1a64 != null ->
                             "Chat template FNV-1a 0x${model.chatTemplateFnv1a64} · ${model.chatTemplateBytes ?: 0L} bytes"
@@ -700,46 +704,65 @@ private fun OfflineModelLibrary(
                         style = FridayType.Technical.copy(fontSize = 10.sp)
                     )
                 }
-                Button(
-                    enabled = importedLoadMessages[model.id] != "LOADING" &&
-                        importedLoadMessages[model.id] != "VERIFYING PRIVATE MODEL" &&
-                        runtimeRejection == null,
-                    onClick = {
-                        importedLoadMessages = importedLoadMessages + (model.id to "VERIFYING PRIVATE MODEL")
-                        scope.launch {
-                            val result = runCatching {
-                                val modelFile = File(context.filesDir, "models/imported/${model.fileName}")
-                                val registered = universalImporter.verifyRegistered(model.id, modelFile)
-                                    ?: error("The model no longer matches its registered private-vault record. Re-import it before activation.")
-                                val rejection = ai.friday.assistant.model.storage.Aarch64GgufRuntimeCapabilities
-                                    .rejectionReason(
-                                        architecture = registered.architecture,
-                                        tensorTypes = registered.quantizationTypes.toSet(),
-                                        q4kEmbeddingUnsupported = registered.q4kEmbeddingUnsupported,
-                                        chatTemplateFnv1a64 = registered.chatTemplateFnv1a64,
-                                        chatTemplateFormat = registered.chatTemplateFormat
-                                    )
-                                if (rejection != null) error(rejection)
-                                importedLoadMessages = importedLoadMessages + (model.id to "LOADING VERIFIED MODEL")
-                                modelManager.loadImportedModel(
-                                    importedId = model.id,
-                                    privateModelPath = modelFile.absolutePath
+                fun activateImportedModel(role: OrganRole) {
+                    val roleLabel = if (role == OrganRole.RESIDENT) "resident" else "reasoning"
+                    importedLoadMessages = importedLoadMessages + (model.id to "VERIFYING ${role.name}")
+                    scope.launch {
+                        val result = runCatching {
+                            val modelFile = File(context.filesDir, "models/imported/${model.fileName}")
+                            val registered = universalImporter.verifyRegistered(model.id, modelFile)
+                                ?: error("The model no longer matches its registered private-vault record. Re-import it before activation.")
+                            val rejection = ai.friday.assistant.model.storage.Aarch64GgufRuntimeCapabilities
+                                .rejectionReason(
+                                    architecture = registered.architecture,
+                                    tensorTypes = registered.quantizationTypes.toSet(),
+                                    q4kEmbeddingUnsupported = registered.q4kEmbeddingUnsupported,
+                                    chatTemplateFnv1a64 = registered.chatTemplateFnv1a64,
+                                    chatTemplateFormat = registered.chatTemplateFormat
                                 )
-                            }
-                            importedLoadMessages = importedLoadMessages + (
-                                model.id to result.fold(
-                                    { if (modelManager.isHandleAvailable(it)) "LOADED — selected for the next reasoning turn" else "LOAD FAILED — ${modelManager.unavailableReason(it) ?: "runtime did not become available"}" },
-                                    { "LOAD FAILED — ${it.message ?: it.javaClass.simpleName}" }
-                                )
+                            if (rejection != null) error(rejection)
+                            importedLoadMessages = importedLoadMessages + (model.id to "LOADING ${role.name}")
+                            modelManager.loadImportedModel(
+                                importedId = model.id,
+                                privateModelPath = modelFile.absolutePath,
+                                role = role
                             )
-                            onRuntimeChanged()
                         }
+                        importedLoadMessages = importedLoadMessages + (
+                            model.id to result.fold(
+                                { if (modelManager.isHandleAvailable(it)) "LOADED — selected for the next $roleLabel turn" else "LOAD FAILED — ${modelManager.unavailableReason(it) ?: "runtime did not become available"}" },
+                                { "LOAD FAILED — ${it.message ?: it.javaClass.simpleName}" }
+                            )
+                        )
+                        onRuntimeChanged()
                     }
-                ) { Text(when (importedLoadMessages[model.id]) {
-                    "VERIFYING PRIVATE MODEL" -> "Verifying…"
-                    "LOADING VERIFIED MODEL" -> "Loading…"
-                    else -> "Load for reasoning"
-                }) }
+                }
+                val loading = importedLoadMessages[model.id]?.startsWith("VERIFYING ") == true ||
+                    importedLoadMessages[model.id]?.startsWith("LOADING ") == true
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        enabled = !loading && runtimeRejection == null,
+                        onClick = { activateImportedModel(OrganRole.RESIDENT) },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            if (importedLoadMessages[model.id] == "VERIFYING RESIDENT" ||
+                                importedLoadMessages[model.id] == "LOADING RESIDENT"
+                            ) "Loading…" else "Load as resident"
+                        )
+                    }
+                    Button(
+                        enabled = !loading && runtimeRejection == null,
+                        onClick = { activateImportedModel(OrganRole.REASONING) },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            if (importedLoadMessages[model.id] == "VERIFYING ON_DEMAND_REASONING" ||
+                                importedLoadMessages[model.id] == "LOADING ON_DEMAND_REASONING"
+                            ) "Loading…" else "Load for reasoning"
+                        )
+                    }
+                }
                 importedLoadMessages[model.id]?.let { message ->
                     Text(message, style = FridayType.Technical.copy(fontSize = 10.sp, color = if (message.startsWith("LOAD FAILED")) FridayColors.CoreWarning else FridayColors.TextSecondary))
                 }
