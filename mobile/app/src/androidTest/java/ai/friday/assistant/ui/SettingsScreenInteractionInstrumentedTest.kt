@@ -249,7 +249,11 @@ class SettingsScreenInteractionInstrumentedTest {
         // Re-query after recomposition and assert the actual switch state before
         // toggling back. This prevents a stale semantics handle from making the
         // second click a no-op on slower/emulator-backed Compose test runners.
+        // The live-status copy expands after enabling the service, which can move
+        // the switch below the viewport on a slow emulator. Re-scroll before the
+        // second tap so the test exercises the real control rather than a clipped node.
         compose.onNodeWithTag("friday_runtime_toggle")
+            .performScrollTo()
             .assertIsOn()
             .performClick()
         // The second transition crosses the foreground-service stop path. On
