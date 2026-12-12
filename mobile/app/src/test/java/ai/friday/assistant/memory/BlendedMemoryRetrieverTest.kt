@@ -227,6 +227,38 @@ class BlendedMemoryRetrieverTest {
     // ── Empty graph / basic sanity ────────────────────────────────────────
 
     @Test
+    fun `retrieval remains available when the neural embedding service is unavailable`() {
+        val store = FakeMemoryGraphStore()
+        addNode(store, "relevant", "user", "prefers", "concise direct answers", salience = 0.8f)
+        addNode(store, "unrelated", "project", "contains", "Kotlin build configuration", salience = 0.2f)
+
+        val unavailableProvider = object : EmbeddingProvider {
+            override val dimension: Int = 256
+            override val modelId: String = "unavailable-test-provider"
+            override fun embed(text: String): FloatArray {
+                throw java.net.ConnectException("connection refused")
+            }
+        }
+        val unavailableScorer = MemoryImportanceScorer(
+            embeddingProvider = unavailableProvider,
+            salienceFloor = 0.1f,
+            baseHalfLifeMs = 3_600_000L
+        )
+        val retriever = BlendedMemoryRetriever(
+            graphStore = store,
+            embeddingProvider = unavailableProvider,
+            scorer = unavailableScorer,
+            seedCount = 1,
+            maxHops = 0
+        )
+
+        val results = retriever.retrieve("concise direct answers", now = 1_000L)
+
+        assertEquals("lexical fallback should still select the relevant memory", "relevant", results.single().node.id)
+        assertTrue("fallback result must retain a finite score", results.single().score.isFinite())
+    }
+
+    @Test
     fun `retrieve returns empty list for empty graph`() {
         val store = FakeMemoryGraphStore()
         val retriever = createRetriever(store)
