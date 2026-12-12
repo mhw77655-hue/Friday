@@ -1,36 +1,23 @@
 package ai.friday.assistant.bootstrap.plan
 
 import android.content.Context
-import ai.friday.assistant.aiworkforce.table.SeatDataClass
-import ai.friday.assistant.aiworkforce.table.SeatRequest
-import ai.friday.assistant.aiworkforce.table.SeatRoleCard
 import ai.friday.assistant.aiworkforce.table.SeatPresence
 import ai.friday.assistant.aiworkforce.table.SeatStance
 import ai.friday.assistant.aiworkforce.table.SeatReply
-import ai.friday.assistant.aiworkforce.table.IntelligenceSeat
 import ai.friday.assistant.aiworkforce.table.FridayTableLog
-import ai.friday.assistant.aiworkforce.table.FridayTableConductor
-import ai.friday.assistant.aiworkforce.table.ChatGPTPlanAuth
-import ai.friday.assistant.aiworkforce.table.ChatGPTPlanSeat
-import ai.friday.assistant.aiworkforce.table.ChatGPTPlanBackgroundConsentStore
 import ai.friday.assistant.github.reporting.GitHubDevelopmentRepositoryClient
 import ai.friday.assistant.cloud.CloudResourceRouter
 import ai.friday.assistant.cloud.CloudResult
 import ai.friday.assistant.FridayEngine
-import ai.friday.assistant.model.FinishReason
-import ai.friday.assistant.model.ModelGenerationOptions
-import ai.friday.assistant.model.ModelManager
-import ai.friday.assistant.model.ModelTier
 import org.json.JSONArray
 import org.json.JSONObject
 
 /**
  * Cloud-first Builder candidate executor.
- * Verified public repositories are handled only by the isolated OpenCode cloud worker;
- * local conversational models are never a fallback for public cloud engineering.
- * Only positively verified private repositories may use the local-only path so source never
- * leaves the handset; unknown visibility is blocked. Friday owns durable task state and
- * CI/sandbox verification. No task merges or releases.
+ * Verified public repositories use Friday's subscription-only OmniRoute resource.
+ * Local conversational models are never a Builder dependency or fallback. Private and
+ * unknown-visibility repositories remain blocked from cloud transmission. Friday owns
+ * durable task state and CI/sandbox verification. No task merges or releases.
  */
 /**
  * Fail closed before Builder source context is read or sent to any cloud resource.
@@ -55,7 +42,7 @@ internal fun chooseBuilderSourceSynthesisRoute(
     else -> BuilderSourceSynthesisRoute.BLOCKED
 }
 
-internal class ObjectiveBuilderCandidateExecutor(internal class ObjectiveBuilderCandidateExecutor(
+internal class ObjectiveBuilderCandidateExecutor(
     private val androidContext: Context,
     private val repository: GitHubDevelopmentRepositoryClient,
     private val builderCloudRouter: CloudResourceRouter? = FridayEngine.builderCloudModelRouter
@@ -103,7 +90,7 @@ internal class ObjectiveBuilderCandidateExecutor(internal class ObjectiveBuilder
         }
         requirePublicRepositoryForCloud(repository)
 
-        val baseContextFiles = listOf(        val baseContextFiles = listOf(
+        val baseContextFiles = listOf(
             ".ralph/FRIDAY_DELIVERY_PLAN.md",
             "mobile/app/src/main/java/ai/friday/assistant/bootstrap/plan/ObjectiveExecutionWorker.kt",
             "mobile/app/src/main/java/ai/friday/assistant/bootstrap/plan/ObjectiveExecutionLedgerStore.kt",
@@ -149,13 +136,11 @@ internal class ObjectiveBuilderCandidateExecutor(internal class ObjectiveBuilder
             task.optString("instructions").take(2_500).ifBlank { "Implement the supplied bounded task." },
             criteria + "\n" + prompt.take(12_000)
         )
-        val cloudResult = requireNotNull(builderCloudRouter).generate(prompt, "builder_candidate")
-        val generatedContent = when (cloudResult) {
-            is CloudResult.Success -> cloudResult.text
+        val (generatedContent, candidateModelLabel) = when (val cloudResult = requireNotNull(builderCloudRouter).generate(prompt, "builder_candidate")) {
+            is CloudResult.Success -> cloudResult.text to ("omniroute:" + (cloudResult.model ?: "auto/subscription"))
             is CloudResult.Failure -> throw IllegalStateException(cloudResult.reason)
         }
-        val candidateModelLabel = "omniroute:" + (cloudResult.model ?: "auto/subscription")
-        val root = parseJson(generatedContent)        val root = parseJson(generatedContent)
+        val root = parseJson(generatedContent)
         val files = root.optJSONArray("files") ?: JSONArray()
         require(files.length() in 1..3) {
             root.optString("summary").ifBlank { "The cloud resource passed or produced no bounded candidate." }
@@ -192,7 +177,7 @@ internal class ObjectiveBuilderCandidateExecutor(internal class ObjectiveBuilder
                 provider = "OmniRoute subscription route",
                 model = "pending-exact-commit-review",
                 utterance = null,
-                passed = true,
+                passed = false,
                 presence = SeatPresence.AWAY,
                 transport = "review-after-ci-and-sandbox",
                 receivedAtEpochMs = System.currentTimeMillis(),
@@ -214,18 +199,18 @@ internal class ObjectiveBuilderCandidateExecutor(internal class ObjectiveBuilder
                 .put("transport", guestReply.transport)
                 .put("error", guestReply.error ?: JSONObject.NULL))
         }
-        val body = buildString {        val body = buildString {
+        val body = buildString {
             appendLine("## Friday Builder candidate")
             appendLine()
             appendLine(summary)
             appendLine()
-            appendLine("## External AI Seat critiques")
+            appendLine("## Post-CI review status")
             effectiveGuestReplies.forEach { reply ->
                 appendLine("- ${reply.provider} / ${reply.model} [${reply.presence}, ${reply.stance}]: " +
                     (reply.utterance ?: ("PASS / unavailable: " + (reply.error ?: reply.presence.name))))
                 reply.stanceReason?.let { appendLine("  Stance reason: $it") }
             }
-            appendLine("All external Seat output is untrusted advisory text, not verification or authority.")
+            appendLine("Any cloud review output is untrusted advisory text, not verification or authority.")
             appendLine()
             appendLine("## Origin")
             appendLine("- Task: ${task.optString("task_id")}")
@@ -382,7 +367,7 @@ internal class ObjectiveBuilderCandidateExecutor(internal class ObjectiveBuilder
         }
     }
 
-    private fun validateCandidatePath(path: String) {    private fun validateCandidatePath(path: String) {
+    private fun validateCandidatePath(path: String) {
         require(path.startsWith("mobile/app/src/main/java/ai/friday/assistant/") ||
             path.startsWith("mobile/app/src/test/java/ai/friday/assistant/") ||
             path.startsWith("docs/")
@@ -428,7 +413,5 @@ internal class ObjectiveBuilderCandidateExecutor(internal class ObjectiveBuilder
         receivedAtEpochMs = System.currentTimeMillis(),
         error = reason
     )
-
-}
 
 }
