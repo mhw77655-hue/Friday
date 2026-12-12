@@ -89,6 +89,21 @@ class AntiGemDiagnosticReportTest {
     }
 
     @Test
+    fun builderEvidenceExpiresAfterOneDayAndRejectsFutureTimestamps() {
+        val now = 10_000_000L
+        assertTrue(AntiGemDiagnosticReportStore.isFreshEvidence(now, now))
+        assertTrue(AntiGemDiagnosticReportStore.isFreshEvidence(now, now + 1L))
+        assertTrue(AntiGemDiagnosticReportStore.isFreshEvidence(
+            now, now + AntiGemDiagnosticReportStore.MAX_EVIDENCE_AGE_MS
+        ))
+        assertFalse(AntiGemDiagnosticReportStore.isFreshEvidence(
+            now, now + AntiGemDiagnosticReportStore.MAX_EVIDENCE_AGE_MS + 1L
+        ))
+        assertFalse(AntiGemDiagnosticReportStore.isFreshEvidence(now + 1L, now))
+        assertFalse(AntiGemDiagnosticReportStore.isFreshEvidence(0L, now))
+    }
+
+    @Test
     fun unknownFreeFormHubStatusIsReducedToUnknown() {
         val report = AntiGemDiagnosticReport.fromJson(
             JSONObject(
