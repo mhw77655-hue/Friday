@@ -12,6 +12,11 @@ import java.util.concurrent.TimeUnit
 class AntiGemBridgeClientTest {
     private val header = "x-ag0123456789ab_9qx"
 
+    @Test fun defaultsToTheStandaloneAntiGemReleasePorts() {
+        assertEquals("http://127.0.0.1:1236", AntiGemBridgeClient.DEFAULT_BASE_URL)
+        assertEquals("1237", AntiGemBridgeClient.DEFAULT_HUB_PORT)
+    }
+
     @Test fun acceptsOnlyTheAntiGemFramedHeaderShape() {
         assertTrue(AntiGemCredentialStore.isValidFramedHeader(header))
         assertTrue(AntiGemCredentialStore.isValidFramedHeader(header.uppercase()))
@@ -21,18 +26,18 @@ class AntiGemBridgeClientTest {
     }
 
     @Test fun restrictsConnectionToThisPhonesLoopbackBridge() {
-        assertEquals("http://127.0.0.1:1234",
-            AntiGemBridgeClient.normalizeBaseUrl("http://127.0.0.1:1234/"))
-        assertTrue(runCatching { AntiGemBridgeClient.normalizeBaseUrl("http://192.168.1.5:1234") }.isFailure)
-        assertTrue(runCatching { AntiGemBridgeClient.normalizeBaseUrl("https://127.0.0.1:1234") }.isFailure)
-        assertTrue(runCatching { AntiGemBridgeClient.normalizeBaseUrl("http://127.0.0.1:1234/path") }.isFailure)
+        assertEquals("http://127.0.0.1:1236",
+            AntiGemBridgeClient.normalizeBaseUrl("http://127.0.0.1:1236/"))
+        assertTrue(runCatching { AntiGemBridgeClient.normalizeBaseUrl("http://192.168.1.5:1236") }.isFailure)
+        assertTrue(runCatching { AntiGemBridgeClient.normalizeBaseUrl("https://127.0.0.1:1236") }.isFailure)
+        assertTrue(runCatching { AntiGemBridgeClient.normalizeBaseUrl("http://127.0.0.1:1236/path") }.isFailure)
     }
 
     @Test fun healthThenAuthenticatedStatusUsesTheFramedHeaderAndDiscardsSecrets() {
         val server = MockWebServer()
         server.enqueue(MockResponse().setBody("""{"status":"ok","version":"2.4.0"}"""))
         server.enqueue(MockResponse().setBody(
-            """{"status":"ok","uptime":17,"hub":{"active":true,"status":"online","port":"1235","csrf_token":"must-not-escape","logs":["private"]}}"""
+            """{"status":"ok","uptime":17,"hub":{"active":true,"status":"online","port":"1237","csrf_token":"must-not-escape","logs":["private"]}}"""
         ))
         server.start()
         try {
@@ -46,6 +51,7 @@ class AntiGemBridgeClientTest {
             assertEquals(17L, result.uptimeSeconds)
             assertTrue(result.hubActive)
             assertEquals("online", result.hubStatus)
+            assertEquals("1237", result.hubPort)
             assertEquals(null, server.takeRequest().getHeader(header))
             assertEquals("true", server.takeRequest().getHeader(header))
             assertFalse(result.toString().contains("must-not-escape"))
