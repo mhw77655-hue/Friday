@@ -48,7 +48,7 @@ class AntiGemBridgeClient(
             uptimeSeconds = status.optDouble("uptime", 0.0).toLong().coerceAtLeast(0L),
             hubActive = hub.optBoolean("active", false),
             hubStatus = hub.optString("status", "unknown"),
-            hubPort = hub.optString("port", "1235")
+            hubPort = hub.optString("port", DEFAULT_HUB_PORT)
         )
     }
 
@@ -74,7 +74,10 @@ class AntiGemBridgeClient(
     }
 
     companion object {
-        const val DEFAULT_BASE_URL = "http://127.0.0.1:1234"
+        // AntiGem's standalone ai.antigem release uses 1236/1237.
+        // Ports 1234/1235 belong to the legacy com.termux build.
+        const val DEFAULT_BASE_URL = "http://127.0.0.1:1236"
+        const val DEFAULT_HUB_PORT = "1237"
         private const val MAX_RESPONSE_CHARS = 256 * 1024
 
         internal fun normalizeBaseUrl(value: String): String {
