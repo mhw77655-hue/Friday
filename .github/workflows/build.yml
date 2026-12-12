@@ -336,7 +336,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           # Internal install candidate only; physical-phone acceptance is still required.
-          name: phone-acceptance-debug-candidate
+          name: unverified-debug-apk-candidate
           path: mobile/app/build/outputs/apk/debug/app-debug.apk
 
       # Mutation probe: prove the exhaustive authorization truth-table tests
@@ -692,7 +692,7 @@ jobs:
 
   full-source-audit:
     name: Whole-repository source inventory and Kotlin vision audit
-    if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.run_full_source_audit == 'true' }}
+    if: ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_full_source_audit == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -860,7 +860,7 @@ jobs:
   report-failure:
     # Always inspect the core build. Inspect optional source-audit/test lanes only when
     # the owner explicitly enables them; cancellation remains distinct from failure.
-    if: ${{ !cancelled() && (needs.debug-apk.result != 'success' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_full_source_audit == 'true' && needs.full-source-audit.result != 'success') || ((github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true')) && (needs.android-emulator.result != 'success' || needs.jvm-unit-tests.result != 'success' || needs.jvm-test-results.result != 'success'))) }}
+    if: ${{ !cancelled() && (needs.debug-apk.result != 'success' || ((github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_full_source_audit == 'true')) && needs.full-source-audit.result != 'success') || ((github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true')) && (needs.android-emulator.result != 'success' || needs.jvm-unit-tests.result != 'success' || needs.jvm-test-results.result != 'success'))) }}
     needs:
       - debug-apk
       - android-emulator
@@ -917,9 +917,13 @@ jobs:
   # This is artifact integrity evidence, not a claim of app functionality.
   verified-debug-apk:
     name: Package phone-acceptance debug candidate
-    if: ${{ needs.debug-apk.result == 'success' }}
+    if: ${{ needs.debug-apk.result == 'success' && needs.android-emulator.result == 'success' && needs.full-source-audit.result == 'success' && needs.jvm-unit-tests.result == 'success' && needs.jvm-test-results.result == 'success' }}
     needs:
       - debug-apk
+      - android-emulator
+      - full-source-audit
+      - jvm-unit-tests
+      - jvm-test-results
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -927,7 +931,7 @@ jobs:
       - name: Download phone-acceptance debug candidate
         uses: actions/download-artifact@v4
         with:
-          name: phone-acceptance-debug-candidate
+          name: unverified-debug-apk-candidate
           path: candidate
 
       - name: Verify APK archive and compute immutable identity
@@ -942,7 +946,7 @@ jobs:
       - name: Publish phone-acceptance candidate
         uses: actions/upload-artifact@v4
         with:
-          name: friday-phone-acceptance-debug-candidate
+          name: friday-verified-debug-apk
           path: |
             candidate/app-debug.apk
             candidate/SHA256SUMS
