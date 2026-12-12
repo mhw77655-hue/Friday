@@ -266,6 +266,52 @@ class BlendedMemoryRetrieverTest {
     }
 
     @Test
+    fun `scorer does not re-probe a failed embedding service for every memory`() {
+        val store = FakeMemoryGraphStore()
+        addNode(store, "a", "user", "prefers", "concise direct answers", salience = 0.8f)
+        addNode(store, "b", "project", "uses", "Friday memory retrieval", salience = 0.6f)
+        addNode(store, "c", "owner", "discusses", "Friday project continuity", salience = 0.7f)
+
+        var embeddingAttempts = 0
+        val intermittentProvider = object : EmbeddingProvider {
+            override val dimension: Int = 256
+            override val modelId: String = "intermittently-unavailable-test-provider"
+            override fun embed(text: String): FloatArray {
+                embeddingAttempts++
+                if (embeddingAttempts == 1) return provider.embed(text)
+                throw java.net.ConnectException("connection refused after initial query embedding")
+            }
+        }
+        val intermittentScorer = MemoryImportanceScorer(
+            embeddingProvider = intermittentProvider,
+            salienceFloor = 0.1f,
+            baseHalfLifeMs = 3_600_000L
+        )
+        val retriever = BlendedMemoryRetriever(
+            graphStore = store,
+            embeddingProvider = intermittentProvider,
+            scorer = intermittentScorer,
+            seedCount = 3,
+            maxHops = 0,
+            monotonicNowMs = { 1_000L },
+            embeddingFailureCooldownMs = 60_000L
+        )
+
+        val results = retriever.retrieve(
+            "Friday project memory",
+            "current conversation about Friday",
+            now = 1_000L
+        )
+
+        assertEquals("all lexical/semantic seed candidates remain available", 3, results.size)
+        assertEquals(
+            "one successful query embedding plus one failed context probe; no per-memory retries",
+            2,
+            embeddingAttempts
+        )
+    }
+
+    @Test
     fun `retrieval remains available when the neural embedding service is unavailable`() {
         val store = FakeMemoryGraphStore()
         addNode(store, "relevant", "user", "prefers", "concise direct answers", salience = 0.8f)

@@ -54,11 +54,15 @@ class MemoryImportanceScorer(
         node: MemoryNode,
         currentContext: String,
         now: Long = nowMs(),
-        useSemanticRelevance: Boolean = true
+        useSemanticRelevance: Boolean = true,
+        /** Optional semantic score computed by a caller that owns provider health/caching. */
+        semanticRelevanceOverride: Float? = null
     ): Float {
         val recency = recencyScore(node.validFrom, now)
         val frequency = frequencyScore(node.accessCount)
-        val relevance = if (useSemanticRelevance) relevanceScore(node, currentContext) else lexicalSimilarity(node.`object`, currentContext)
+        val relevance = semanticRelevanceOverride?.coerceIn(0f, 1f)
+            ?: if (useSemanticRelevance) relevanceScore(node, currentContext)
+            else lexicalSimilarity(node.`object`, currentContext)
         val salience = node.salience.coerceIn(0f, 1f)
 
         return W_RECENCY * recency +

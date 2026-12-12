@@ -158,10 +158,14 @@ class BlendedMemoryRetriever(
         // Embeddings improve recall, but they are an optional memory capability:
         // an unavailable loopback embedding service must never abort cognition.
         val queryEmbedding = safeEmbed(query)
+        // Keep the exact vectors used for seed selection so ranking never
+        // makes a second, uncoordinated request to the embedding service.
+        val nodeEmbeddings = mutableMapOf<String, FloatArray?>()
         val seeds = if (queryEmbedding != null) {
             val queryQuant = EmbeddingMath.binaryQuantize(queryEmbedding)
             val semantic = allNodes.mapNotNull { node ->
                 val vector = node.embedding ?: safeEmbed(node.`object`)
+                nodeEmbeddings[node.id] = vector
                 vector?.let {
                     node to EmbeddingMath.hammingDistance(
                         queryQuant,
@@ -201,13 +205,39 @@ class BlendedMemoryRetriever(
         }
 
         // ── STEP 3: rank the activated set by composite score ─────────────
+        // Compute context embedding once. The retriever owns the bounded
+        // provider and cooldown; the scorer must not independently re-probe
+        // a failed service once per activated memory.
+        val contextEmbedding = if (queryEmbedding != null && context.isNotBlank()) {
+            safeEmbed(context)
+        } else {
+            null
+        }
+        val contextQuantized = contextEmbedding?.let { EmbeddingMath.binaryQuantize(it) }
         val seedIds = seeds.mapTo(mutableSetOf()) { it.id }
         return activation.keys
             .mapNotNull { id -> allNodes.find { it.id == id } }
             .map { node ->
+                val nodeVector = nodeEmbeddings[node.id] ?: node.embedding
+                val semanticRelevance = if (contextQuantized != null && nodeVector != null &&
+                    nodeVector.size == contextEmbedding?.size
+                ) {
+                    EmbeddingMath.hammingSimilarity(
+                        EmbeddingMath.binaryQuantize(nodeVector),
+                        contextQuantized
+                    )
+                } else {
+                    null
+                }
                 RankedMemory(
                     node = node,
-                    score = scorer.score(node, context, now = now, useSemanticRelevance = queryEmbedding != null),
+                    score = scorer.score(
+                        node,
+                        context,
+                        now = now,
+                        useSemanticRelevance = false,
+                        semanticRelevanceOverride = semanticRelevance
+                    ),
                     source = if (node.id in seedIds) {
                         RankedMemory.MatchSource.HAMMING_SEED
                     } else {
