@@ -715,11 +715,6 @@ fun SettingsScreen(
                             chatGptStatus = if (chatGptConnected) {
                                 "$signInResult Restart Friday to refresh ChatGPT external-reasoning availability."
                             } else signInResult
-                            if (chatGptConnected && chatGptConsentStore.isEnabled()) {
-                                withContext(Dispatchers.IO) {
-                                    ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker.wakeAfterResourceChange(context)
-                                }
-                            }
                         } catch (failure: Exception) {
                             chatGptStatus = failure.message?.take(240) ?: "ChatGPT sign-in did not complete."
                         } finally {
@@ -786,25 +781,12 @@ fun SettingsScreen(
                         val result = withContext(Dispatchers.IO) {
                             runCatching { chatGptConsentStore.setEnabled(enabled) }
                         }
-                        val scheduleResult = if (enabled && result.isSuccess) {
-                            withContext(Dispatchers.IO) {
-                                runCatching {
-                                    // Consent is an event boundary, not a six-hour polling
-                                    // dependency: wake the durable Builder queue immediately.
-                                    ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker.wakeAfterResourceChange(context)
-                                }
-                            }
-                        } else {
-                            runCatching { Unit }
-                        }
                         result.onSuccess {
                             chatGptBackgroundConsent = enabled
-                            chatGptStatus = if (!enabled) {
-                                "Background external reasoning use is disabled."
-                            } else if (scheduleResult.isSuccess) {
-                                "Background external-resource use is enabled. Friday's durable Builder queue has been scheduled now; candidate PR publication still requires the separate GitHub repository credential."
+                            chatGptStatus = if (enabled) {
+                                "Background ChatGPT reasoning consent enabled. Friday Builder is unaffected."
                             } else {
-                                "Background external-resource consent was saved, but Builder scheduling failed. Friday's periodic recovery remains available."
+                                "Background ChatGPT reasoning consent disabled. Friday Builder is unaffected."
                             }
                         }.onFailure { failure ->
                             chatGptStatus = "Background-use consent could not be saved: ${failure.javaClass.simpleName}."
@@ -853,7 +835,7 @@ fun SettingsScreen(
         SettingsGroup("Friday Builder — OmniRoute", if (omniRouteConnected) "Credentials saved · test subscription route" else "Not configured · Builder waits for OmniRoute", omniRouteExpanded, { omniRouteExpanded = !omniRouteExpanded }) {
         SectionLabel("OMNIROUTE — MACHINE-SIDE BUILDER")
         Text("Open the OmniRoute dashboard, connect an eligible subscription provider, create an API key, then paste it here. The Builder uses included plan quota only; no pay-as-you-go or free/keyless route is enabled.", style = FridayType.Label, modifier = Modifier.padding(bottom = 8.dp))
-        Button(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(omniRouteUrl))) }, modifier = Modifier.fillMaxWidth()) { Text("Open OmniRoute dashboard") }
+        Button(onClick = { val uri = android.net.Uri.parse(omniRouteUrl); if (uri.scheme == "https" && !uri.host.isNullOrBlank()) runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }.onFailure { omniRouteStatus = "Could not open the OmniRoute dashboard." } else omniRouteStatus = "Enter a valid HTTPS OmniRoute dashboard URL first." }, modifier = Modifier.fillMaxWidth()) { Text("Open OmniRoute dashboard") }
         Text(
             text = "Friday uses this gateway for engineering work, not for her everyday identity, memory or offline conversation. The Builder is pinned to auto/subscription: live-verified included plan quota only. If no subscription quota is available, the task waits; there is no billed API fallback.",
             style = FridayType.Label,
