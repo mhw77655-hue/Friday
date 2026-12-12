@@ -378,6 +378,36 @@ class ModelManagerTest {
     }
 
     @Test
+    fun `imported compact model can be selected as resident and persists the resident tier`() = runBlocking {
+        val root = Files.createTempDirectory("friday-imported-resident").toFile()
+        val vault = File(root, "models/imported").apply { mkdirs() }
+        val model = File(vault, "qwen-06b.gguf").apply { writeBytes(byteArrayOf(1, 2, 3, 4)) }
+        val store = TestModelSelectionStore(vault)
+        val backend = FakeModelBackend()
+        val manager = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = backend,
+            modelSelectionStore = store,
+            autoSweep = false
+        )
+
+        val handle = manager.loadImportedModel(
+            importedId = "qwen-06b",
+            privateModelPath = model.absolutePath,
+            role = OrganRole.RESIDENT
+        )
+
+        assertTrue(manager.isHandleAvailable(handle))
+        assertEquals(ModelTier.RESIDENT, backend.lastLoadConfig?.tier)
+        assertEquals(
+            "imported:qwen-06b",
+            store.readSelection(ModelTier.RESIDENT)?.modelId
+        )
+        assertEquals(null, store.readSelection(ModelTier.ON_DEMAND_REASONING))
+    }
+
+    @Test
     fun `offline unavailable backend preserves typed gap instead of claiming model availability`() = runBlocking {
         val backend = UnavailableModelBackend()
         val m = manager(backend)
