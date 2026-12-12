@@ -7,6 +7,9 @@ package ai.friday.assistant.cloud
 interface CloudProvider {
     val id: String
 
+    /** Dynamic credential/endpoint readiness; unavailable resources are not advertised or selected. */
+    val isAvailable: Boolean get() = true
+
     /** Grounded capability/context metadata; null means Friday must not guess. */
     val operationalProfile: ModelProfile? get() = null
 
@@ -27,8 +30,7 @@ interface CloudProvider {
 
 /**
  * Compile-time safety marker for Builder resources. The Builder's pool accepts
- * only providers that cannot incur a separate API bill; subscription quota or
- * free-tier throttling is handled as a resumable resource condition.
+ * only providers that cannot incur a separate API bill; subscription quota exhaustion is handled as a resumable resource condition.
  */
 interface NoAdditionalPaymentCloudProvider : CloudProvider
 

@@ -4,11 +4,11 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import androidx.work.Constraints
+import androidx.work.NetworkType
 import androidx.work.Data
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
-import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
@@ -252,7 +252,7 @@ class ObjectivePlanSyncWorker(
             ).setConstraints(constraints).addTag(UNIQUE_WORK).build()
             workManager.enqueueUniquePeriodicWork(
                 "${UNIQUE_WORK}-refresh",
-                ExistingPeriodicWorkPolicy.KEEP,
+                ExistingPeriodicWorkPolicy.UPDATE,
                 refresh
             )
         }
@@ -264,10 +264,7 @@ class ObjectivePlanSyncWorker(
          * is exactly one ordered execution attempt.
          */
         fun enqueueThenBuilderExecution(context: Context) {
-            val constraints = Constraints.Builder()
-                .setRequiresBatteryNotLow(true)
-                .setRequiresStorageNotLow(true)
-                .build()
+            val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
             val sync = OneTimeWorkRequestBuilder<ObjectivePlanSyncWorker>()
                 .setInputData(
                     Data.Builder()

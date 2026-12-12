@@ -11,6 +11,7 @@ class CloudModelRouterTest {
     private class FakeCloudProvider(
         override val id: String,
         override val operationalProfile: ModelProfile? = null,
+        override val isAvailable: Boolean = true,
         private val behavior: (String) -> CloudResult
     ) : CloudProvider {
         var calls: Int = 0
@@ -25,6 +26,24 @@ class CloudModelRouterTest {
 
     private fun succeeding(id: String, echo: String) =
         FakeCloudProvider(id) { CloudResult.Success("[$echo] reply to request", id) }
+
+    @Test
+    fun `unconfigured resources are hidden until credentials become available`() {
+        var ready = false
+        val provider = object : CloudProvider {
+            override val id = "omniroute"
+            override val isAvailable: Boolean get() = ready
+            override fun generate(prompt: String) = CloudResult.Success("answer", id)
+        }
+        val router = CloudModelRouter(listOf(provider))
+
+        assertTrue(router.resourceIds().isEmpty())
+        assertFalse(router.submit(CloudReasoningRequest("before setup")).succeeded)
+
+        ready = true
+        assertEquals(listOf("omniroute"), router.resourceIds())
+        assertTrue(router.submit(CloudReasoningRequest("after setup")).succeeded)
+    }
 
     @Test
     fun `pool tries members in order`() {

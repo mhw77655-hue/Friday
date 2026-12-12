@@ -6,7 +6,6 @@ import android.content.Context
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.Data
-import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
@@ -21,8 +20,8 @@ import java.util.concurrent.TimeUnit
  * Cloud-only objective decomposition for the engineering Builder.
  *
  * Phone-resident models are deliberately not consulted. Only the canonical
- * public objective/phase digest is sent. This worker uses the dedicated
- * no-additional-payment Builder resource pool; ChatGPT
+ * public objective/phase digest is sent. This worker uses Friday's dedicated
+ * OmniRoute subscription-only resource; ChatGPT
  * background-use consent is not a prerequisite. Its digest-bound dispatch
  * authorization derives from the owner-approved canonical plan. It never
  * gives a cloud model execution, repository-write, merge or release authority.
@@ -37,7 +36,7 @@ class ObjectiveCloudDecompositionWorker(
             ?: return@withContext Result.failure(Data.Builder().putString("reason", "missing_task_id").build())
         val router = FridayEngine.builderCloudModelRouter
         if (router == null || router.resourceIds().isEmpty()) {
-            android.util.Log.i(TAG, "No eligible no-additional-payment Builder resource is currently registered.")
+            android.util.Log.i(TAG, "No configured OmniRoute subscription route is currently available.")
             return@withContext Result.success(
                 Data.Builder().putString("status", "waiting_for_builder_resource").putString("task_id", taskId).build()
             )
@@ -149,9 +148,6 @@ class ObjectiveCloudDecompositionWorker(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
-            if (failure is BuilderCloudRateLimitedException) {
-                BuilderCloudRequestPacer.markRateLimited(applicationContext)
-            }
             // Retry automatically only when the journal proves no request was sent, or
             // every selected provider explicitly rejected before generation (quota).
             // The total failure budget lives in the objective ledger, so a later periodic
@@ -288,7 +284,6 @@ class ObjectiveCloudDecompositionWorker(
                 .setConstraints(
                     Constraints.Builder()
                         .setRequiredNetworkType(NetworkType.CONNECTED)
-                        .setRequiresStorageNotLow(true)
                         .build()
                 )
                 .setBackoffCriteria(
@@ -300,9 +295,9 @@ class ObjectiveCloudDecompositionWorker(
                 .addTag(WORK_TAG_PREFIX + taskId)
                 .build()
             val uniqueName = WORK_TAG_PREFIX + taskId + "-safe-retry-" + attempt
-            WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
+            ObjectiveExecutionWorker.enqueueUniqueWorkReplacingBlocked(
+                WorkManager.getInstance(context.applicationContext),
                 uniqueName,
-                ExistingWorkPolicy.KEEP,
                 request
             )
         }
@@ -314,7 +309,6 @@ class ObjectiveCloudDecompositionWorker(
                 .setConstraints(
                     Constraints.Builder()
                         .setRequiredNetworkType(NetworkType.CONNECTED)
-                        .setRequiresStorageNotLow(true)
                         .build()
                 )
                 .setBackoffCriteria(
@@ -325,9 +319,9 @@ class ObjectiveCloudDecompositionWorker(
                 .addTag(WORK_TAG_PREFIX)
                 .addTag(WORK_TAG_PREFIX + taskId)
                 .build()
-            WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
+            ObjectiveExecutionWorker.enqueueUniqueWorkReplacingBlocked(
+                WorkManager.getInstance(context.applicationContext),
                 WORK_TAG_PREFIX + taskId,
-                ExistingWorkPolicy.KEEP,
                 request
             )
         }
