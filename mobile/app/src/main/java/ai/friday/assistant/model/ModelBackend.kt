@@ -83,7 +83,9 @@ data class ModelBackendConfig(
     val modelId: String,
     val modelPath: String? = null,
     val providerType: ModelProviderType? = null,
-    val params: Map<String, String> = emptyMap()
+    val params: Map<String, String> = emptyMap(),
+    /** The lifecycle tier requesting this load; model IDs alone cannot reveal it for imported GGUFs. */
+    val tier: ModelTier? = null
 )
 
 /**
