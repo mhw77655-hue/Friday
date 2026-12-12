@@ -30,8 +30,7 @@ interface CloudProvider {
 
 /**
  * Compile-time safety marker for Builder resources. The Builder's pool accepts
- * only providers that cannot incur a separate API bill; subscription quota or
- * free-tier throttling is handled as a resumable resource condition.
+ * only providers that cannot incur a separate API bill; subscription quota exhaustion is handled as a resumable resource condition.
  */
 interface NoAdditionalPaymentCloudProvider : CloudProvider
 
