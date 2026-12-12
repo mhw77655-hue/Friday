@@ -9,7 +9,7 @@ import kotlinx.coroutines.withContext
 import java.util.UUID
 
 /**
- * Provider-neutral durable task worker for Builder cloud resources.
+ * Provider-neutral durable task worker for Friday's subscription-routed Builder resources.
  *
  * The encrypted journal and digest-bound one-shot approval stores predate this
  * worker and retain their on-disk identity for migration safety. Their contents
