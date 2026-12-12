@@ -247,7 +247,7 @@ internal class ObjectiveBuilderCandidateExecutor(
                 "OmniRoute task envelope is incomplete."
             }
             require(!SECRET_PATTERN.containsMatchIn(goal + "\n" + instructions + "\n" + criteria)) {
-                "OpenCode task envelope resembles a credential; no remote coding task was dispatched."
+                "OmniRoute task envelope resembles a credential; no remote coding task was dispatched."
             }
         }
 
