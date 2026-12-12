@@ -149,7 +149,7 @@ class CloudModelRouterTest {
         assertFalse(result.succeeded)
         assertEquals(1, result.failures.size)
         assertEquals("cloud-pool", result.failures.single().providerId)
-        assertTrue(result.failures.single().reason.contains("No cloud providers"))
+        assertTrue(result.failures.single().reason.contains("No configured cloud provider"))
     }
 
     @Test
