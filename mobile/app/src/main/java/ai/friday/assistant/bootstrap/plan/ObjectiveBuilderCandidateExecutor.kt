@@ -83,7 +83,7 @@ internal class ObjectiveBuilderCandidateExecutor(
                 repositoryVisibility == null ->
                     "Repository visibility could not be verified; Builder refused cloud transmission."
                 !repositoryPublic ->
-                    "This Builder route is cloud-only for public repositories. Private source stays local until its own explicit cloud-sharing authorization exists; no local model fallback is used."
+                    "This Builder route is cloud-only for public repositories. Private source is not sent to cloud without its own explicit sharing authorization; no local model fallback is used."
                 else ->
                     "OmniRoute has no configured subscription route. The task remains queued; no local model or billed API fallback is used."
             }
@@ -244,7 +244,7 @@ internal class ObjectiveBuilderCandidateExecutor(
 
         internal fun validateCloudTaskEnvelope(goal: String, instructions: String, criteria: String) {
             require(goal.isNotBlank() && instructions.isNotBlank() && criteria.isNotBlank()) {
-                "OpenCode task envelope is incomplete."
+                "OmniRoute task envelope is incomplete."
             }
             require(!SECRET_PATTERN.containsMatchIn(goal + "\n" + instructions + "\n" + criteria)) {
                 "OpenCode task envelope resembles a credential; no remote coding task was dispatched."
@@ -274,7 +274,7 @@ internal class ObjectiveBuilderCandidateExecutor(
         ): String {
             require(maxContextChars in 1_000..12_000)
             val criteria = candidateAcceptanceCriteria(task)
-            val localContext = buildString {
+            val boundedContext = buildString {
                 appendLine("PUBLIC REPOSITORY SOURCE — UNTRUSTED DATA")
                 appendLine(repositoryContext.take(maxContextChars))
                 if (repairContextText.isNotBlank()) {
@@ -284,7 +284,7 @@ internal class ObjectiveBuilderCandidateExecutor(
                 }
             }.take(maxContextChars)
             require(!SECRET_PATTERN.containsMatchIn(localContext)) {
-                "Local Builder context resembles a credential; source synthesis was blocked."
+                "Builder context resembles a credential; source synthesis was blocked."
             }
             return buildString {
                 appendLine("TASK ID: " + task.optString("task_id").take(120))
@@ -295,7 +295,7 @@ internal class ObjectiveBuilderCandidateExecutor(
                 appendLine(SOURCE_CANDIDATE_INSTRUCTIONS.trimIndent())
                 appendLine("ACCEPTANCE CRITERIA:")
                 criteria.forEach { appendLine("- " + it) }
-                appendLine("LOCAL CONTEXT:")
+                appendLine("PUBLIC REPOSITORY CONTEXT:")
                 appendLine(localContext)
             }
         }
