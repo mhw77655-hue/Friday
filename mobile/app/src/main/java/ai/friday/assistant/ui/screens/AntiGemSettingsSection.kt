@@ -141,7 +141,6 @@ internal fun AntiGemSettingsSection(context: Context) {
                             AntiGemBridgeClient(framedHeader = header).fetchDiagnosticReport()
                         }
                         diagnosticReport = report
-                        sharedWithBuilder = false
                         status = "Redacted AntiGem report fetched locally. Nothing has been sent to Builder."
                     } catch (failure: Exception) {
                         status = failure.message ?: "Could not fetch AntiGem diagnostic report."
@@ -171,9 +170,9 @@ internal fun AntiGemSettingsSection(context: Context) {
                         busy = false
                     }
                 },
-                enabled = !busy && !sharedWithBuilder,
+                enabled = !busy,
                 modifier = Modifier.fillMaxWidth()
-            ) { Text(if (sharedWithBuilder) "Sanitized report available to Builder" else "Make sanitized report available to Builder") }
+            ) { Text(if (sharedWithBuilder) "Update Builder's sanitized AntiGem report" else "Make sanitized report available to Builder") }
         }
 
         if (sharedWithBuilder) {
@@ -218,10 +217,14 @@ internal fun AntiGemSettingsSection(context: Context) {
                     busy = true
                     scope.launch {
                         status = withContext(Dispatchers.IO) {
-                            runCatching { credentials.clear() }
-                                .fold({ "AntiGem pairing cleared from Friday." }, { it.message ?: "Could not clear pairing." })
+                            runCatching {
+                                credentials.clear()
+                                diagnosticStore.clearBuilderEvidence()
+                            }.fold({ "AntiGem pairing and its saved Builder diagnostic evidence were cleared from Friday." }, { it.message ?: "Could not clear AntiGem pairing." })
                         }
                         configured = withContext(Dispatchers.IO) { credentials.isConfigured() }
+                        sharedWithBuilder = withContext(Dispatchers.IO) { diagnosticStore.isAvailableForBuilder() }
+                        diagnosticReport = null
                         busy = false
                     }
                 },
