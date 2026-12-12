@@ -103,9 +103,19 @@ class NanoAwareAarch64AsmBackend(
             residentAlias -> listOf(OfflineModelCatalog.resident.id)
             else -> listOf(config.modelId)
         }
-        val residentTier = residentAlias ||
-            config.modelId.equals(OfflineModelCatalog.resident.id, ignoreCase = true)
-        val requestedContext = if (residentTier) 2048 else 4096
+        val residentTier = when (config.tier) {
+            ai.friday.assistant.model.ModelTier.RESIDENT -> true
+            ai.friday.assistant.model.ModelTier.ON_DEMAND_REASONING -> false
+            null -> residentAlias ||
+                config.modelId.equals(OfflineModelCatalog.resident.id, ignoreCase = true)
+            else -> false
+        }
+        // Imported IDs (imported:<uuid>) carry no tier semantics. Use the
+        // ModelManager's explicit lifecycle tier, or a validated per-load
+        // override, rather than silently assigning every imported resident a
+        // 4096-token reasoning context. This materially changes KV/workspace
+        // admission on constrained phones.
+        val requestedContext = requestedContextTokens(config)
         var selectedFile: File? = null
         var selectedId = config.modelId
         var admission: ModelAdmission? = null
@@ -494,4 +504,21 @@ class NanoAwareAarch64AsmBackend(
     private fun elapsedMs(startedAtNs: Long): Long =
         ((System.nanoTime() - startedAtNs) / 1_000_000L).coerceAtLeast(0L)
 
+    internal companion object {
+        /** Keep context admission aligned with the tier ModelManager actually requested. */
+        fun requestedContextTokens(config: ModelBackendConfig): Int =
+            config.params["context_window"]?.toIntOrNull()?.coerceIn(512, 8192)
+                ?: when (config.tier) {
+                    ai.friday.assistant.model.ModelTier.RESIDENT -> 2048
+                    ai.friday.assistant.model.ModelTier.ON_DEMAND_REASONING -> 4096
+                    else -> {
+                        val residentAlias = config.modelPath.isNullOrBlank() && (
+                            config.modelId.equals("friday-resident:latest", ignoreCase = true) ||
+                                config.modelId.equals("resident", ignoreCase = true) ||
+                                config.modelId.equals(OfflineModelCatalog.resident.id, ignoreCase = true)
+                            )
+                        if (residentAlias) 2048 else 4096
+                    }
+                }
+    }
 }
