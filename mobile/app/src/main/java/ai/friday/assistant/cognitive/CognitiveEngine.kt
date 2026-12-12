@@ -35,6 +35,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicLong
 
+private const val UNADMITTED_LOCAL_MODEL_REPLY =
+    "I couldn't start a local neural reply because no local model was admitted for this turn. No neural response was generated."
+
 private val FRIDAY_LOCAL_VOICE_GUIDANCE = """
     [Friday's voice]
     You are Friday, a continuing digital presence on this device. Speak naturally,
@@ -585,15 +588,25 @@ class CognitiveEngine(
         val generateStartNs = System.nanoTime()
         val responseText = when (decision) {
             TurnDecision.DIRECT_REPLY -> {
-                if (sendBlock != null) {
-                    sendBlock(fullContextMessage)
-                    null
-                } else if (modelCall != null) {
-                    modelCall(fullContextMessage)
-                } else if (modelManager != null) {
-                    modelManager.sendWithContextAsync(fullContextMessage, memoryItems, admissionOutcome?.servedHandle)
-                } else {
-                    null
+                when {
+                    // A denied wake is a hard boundary: do not dispatch an
+                    // unbooked send that would fall through ModelManager's
+                    // heuristic provider. UPA may select its model-free
+                    // expression capability for this turn instead.
+                    !allowModelWake -> null
+                    sendBlock != null && (modelManager == null || admissionOutcome?.servedHandle != null) -> {
+                        sendBlock(fullContextMessage)
+                        null
+                    }
+                    // Production's bridge send() is valid only after the
+                    // admission gate booked the exact local handle. Never
+                    // mistake a fire-and-forget callback for proof of one.
+                    sendBlock != null -> UNADMITTED_LOCAL_MODEL_REPLY
+                    modelCall != null -> modelCall(fullContextMessage)
+                    modelManager != null && admissionOutcome?.servedHandle != null ->
+                        modelManager.sendWithContextAsync(fullContextMessage, memoryItems, admissionOutcome.servedHandle)
+                    modelManager != null -> UNADMITTED_LOCAL_MODEL_REPLY
+                    else -> null
                 }
             }
             TurnDecision.CAPABILITY_CALL, TurnDecision.PLAN -> {
@@ -606,12 +619,17 @@ class CognitiveEngine(
                         "Respond naturally if this is a conversational request. If it requires an action, clearly say you have NOT executed it. " +
                         "Never imply that an action occurred or that a result was verified."
                     when {
-                        sendBlock != null -> {
+                        // This branch has no turn-booked handle: planning may
+                        // have released its temporary reasoning tier already.
+                        // Do not let a conversational fallback use an unpinned
+                        // heuristic/legacy provider send.
+                        !allowModelWake -> UNADMITTED_LOCAL_MODEL_REPLY
+                        modelCall != null -> modelCall(safeConversationPrompt)
+                        sendBlock != null && modelManager == null -> {
                             sendBlock(safeConversationPrompt)
                             null
                         }
-                        modelCall != null -> modelCall(safeConversationPrompt)
-                        modelManager != null -> modelManager.sendWithContextAsync(safeConversationPrompt, memoryItems)
+                        sendBlock != null || modelManager != null -> UNADMITTED_LOCAL_MODEL_REPLY
                         else -> "I could not execute this request because no matching local capability is available. I have not performed the action."
                     }
                 }
