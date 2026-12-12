@@ -48,15 +48,68 @@ on:
 # Preserve every mainline verification run. Do not cancel an in-flight
 # Android build when another small repair lands; queue up to GitHub's limit.
 concurrency:
-  group: friday-android-ci-${{ github.ref }}
-  queue: max
+  # Isolate the latest CI generation from the obsolete queue-all backlog.
+  group: friday-android-ci-current-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions: {}
 
 jobs:
+  cancel-stale-runs:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Cancel older runs for this exact PR or main ref
+        uses: actions/github-script@v7
+        continue-on-error: true
+        with:
+          script: |
+            if (!["pull_request", "push"].includes(context.eventName)) {
+              core.info("No stale-run cleanup is needed for this event.");
+              return;
+            }
+            const workflowRuns = await github.paginate(
+              github.rest.actions.listWorkflowRuns,
+              {
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                workflow_id: "build.yml",
+                per_page: 100
+              }
+            );
+            const isSameRef = run => {
+              if (context.eventName === "pull_request") {
+                return run.event === "pull_request" &&
+                  (run.pull_requests || []).some(pr => pr.number === context.issue.number);
+              }
+              return run.event === "push" && run.head_branch === "main";
+            };
+            const stale = workflowRuns.filter(run =>
+              run.id !== context.runId &&
+              run.run_number < context.runNumber &&
+              ["queued", "in_progress", "waiting", "requested", "pending"].includes(run.status) &&
+              isSameRef(run)
+            );
+            for (const run of stale) {
+              try {
+                await github.rest.actions.cancelWorkflowRun({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  run_id: run.id
+                });
+                core.info(`Cancelled superseded run ${run.id} (${run.head_sha}).`);
+              } catch (error) {
+                core.warning(`Could not cancel superseded run ${run.id}: ${error.message}`);
+              }
+            }
+            core.info(`Inspected ${workflowRuns.length} runs; cancelled ${stale.length} older run(s) for this ref.`);
+
   # Build the canonical main commit. Runtime behavior is accepted on the owner's
   # physical phone; automated test suites are explicit opt-in only.
   debug-apk:
+    needs: cancel-stale-runs
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -395,6 +448,7 @@ jobs:
   # over an hour. Discover source packages, balance them deterministically,
   # and execute six disjoint Gradle test-filter shards on separate runners.
   jvm-unit-tests:
+    needs: cancel-stale-runs
     name: JVM unit tests (shard ${{ matrix.shard }})
     if: ${{ (github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true')) }}
     runs-on: ubuntu-latest
@@ -488,6 +542,7 @@ jobs:
     name: Aggregate JVM test evidence
     if: ${{ always() && (github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true')) }}
     needs:
+      - cancel-stale-runs
       - jvm-unit-tests
     runs-on: ubuntu-latest
     permissions:
@@ -532,6 +587,7 @@ jobs:
           PY
 
   android-emulator:
+    needs: cancel-stale-runs
     name: Disposable Android phone twin (instrumented)
     if: ${{ (github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true')) }}
     runs-on: ubuntu-latest
@@ -691,6 +747,7 @@ jobs:
           retention-days: 7
 
   full-source-audit:
+    needs: cancel-stale-runs
     name: Whole-repository source inventory and Kotlin vision audit
     if: ${{ github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_full_source_audit == 'true') }}
     runs-on: ubuntu-latest
@@ -862,6 +919,7 @@ jobs:
     # the owner explicitly enables them; cancellation remains distinct from failure.
     if: ${{ !cancelled() && (needs.debug-apk.result != 'success' || ((github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_full_source_audit == 'true')) && needs.full-source-audit.result != 'success') || ((github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true')) && (needs.android-emulator.result != 'success' || needs.jvm-unit-tests.result != 'success' || needs.jvm-test-results.result != 'success'))) }}
     needs:
+      - cancel-stale-runs
       - debug-apk
       - android-emulator
       - full-source-audit
@@ -919,6 +977,7 @@ jobs:
     name: Package phone-acceptance debug candidate
     if: ${{ needs.debug-apk.result == 'success' && needs.android-emulator.result == 'success' && needs.full-source-audit.result == 'success' && needs.jvm-unit-tests.result == 'success' && needs.jvm-test-results.result == 'success' }}
     needs:
+      - cancel-stale-runs
       - debug-apk
       - android-emulator
       - full-source-audit
