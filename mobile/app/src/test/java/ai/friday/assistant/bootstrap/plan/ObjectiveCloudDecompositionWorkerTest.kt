@@ -119,7 +119,7 @@ class ObjectiveCloudDecompositionWorkerTest {
         )
         projection.validate(1_000L)
         assertEquals(BuilderCloudTaskProjection.Classification.PUBLIC, projection.classification)
-        assertEquals(parent.getString("task_id"), projection.taskId)
+        assertEquals(parent.getString("task_id") + "-g0", projection.taskId)
         assertTrue(projection.context.contains("Canonical public scope."))
         assertTrue(projection.context.contains("a".repeat(64)))
         assertTrue(projection.context.contains("source-backed evidence map"))

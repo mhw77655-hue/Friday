@@ -48,15 +48,67 @@ on:
 # Preserve every mainline verification run. Do not cancel an in-flight
 # Android build when another small repair lands; queue up to GitHub's limit.
 concurrency:
-  group: friday-android-ci-${{ github.ref }}
-  queue: max
+  # Every run gets a short-lived cleanup slot; the first job cancels older
+  # runs for the same PR/main ref before any expensive build or test starts.
+  group: friday-android-ci-${{ github.ref }}-${{ github.run_id }}
+  cancel-in-progress: false
 
 permissions: {}
 
 jobs:
+  cancel-stale-runs:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Cancel older runs for this exact PR or main ref
+        uses: actions/github-script@v7
+        continue-on-error: true
+        with:
+          script: |
+            if (!["pull_request", "push"].includes(context.eventName)) {
+              core.info("No stale-run cleanup is needed for this event.");
+              return;
+            }
+            const response = await github.rest.actions.listWorkflowRuns({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              workflow_id: "build.yml",
+              per_page: 100
+            });
+            const workflowRuns = response.data.workflow_runs;
+            const isSameRef = run => {
+              if (context.eventName === "pull_request") {
+                return run.event === "pull_request" &&
+                  (run.pull_requests || []).some(pr => pr.number === context.issue.number);
+              }
+              return run.event === "push" && run.head_branch === "main";
+            };
+            const stale = workflowRuns.filter(run =>
+              run.id !== context.runId &&
+              run.run_number < context.runNumber &&
+              ["queued", "in_progress", "waiting", "requested", "pending"].includes(run.status) &&
+              isSameRef(run)
+            );
+            for (const run of stale) {
+              try {
+                await github.rest.actions.cancelWorkflowRun({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  run_id: run.id
+                });
+                core.info(`Cancelled superseded run ${run.id} (${run.head_sha}).`);
+              } catch (error) {
+                core.warning(`Could not cancel superseded run ${run.id}: ${error.message}`);
+              }
+            }
+            core.info(`Inspected ${workflowRuns.length} runs; cancelled ${stale.length} older run(s) for this ref.`);
+
   # Build the canonical main commit. Runtime behavior is accepted on the owner's
   # physical phone; automated test suites are explicit opt-in only.
   debug-apk:
+    needs: cancel-stale-runs
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -108,7 +160,7 @@ jobs:
           retention-days: 30
 
       - name: Test Android harness and build contracts
-        if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true' }}
+        if: ${{ (github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true')) }}
         id: harness-contracts
         # Keep APK compilation and device validation running even when a
         # fast harness contract test fails. The failure is re-enforced below,
@@ -117,7 +169,7 @@ jobs:
         run: python3 -m unittest discover -s tools/friday-builder -p 'test_*.py' -v
 
       - name: Measure Python line and branch coverage
-        if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true' }}
+        if: ${{ (github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true')) }}
         id: python-coverage
         # This repeats the fast harness suite under coverage. Keep independent
         # Android compilation running if either invocation exposes a test bug;
@@ -302,6 +354,17 @@ jobs:
         if: ${{ !cancelled() && steps.setup-java.outcome == 'success' && steps.android-home.outcome == 'success' && steps.install-sdk.outcome == 'success' }}
         run: ./gradlew :mobile:app:testDebugUnitTest --tests 'ai.friday.assistant.integration.antigem.AntiGemBridgeClientTest'
 
+      - name: Run Galaxy Memory embedding-outage regression tests
+        if: ${{ !cancelled() && steps.setup-java.outcome == 'success' && steps.android-home.outcome == 'success' && steps.install-sdk.outcome == 'success' }}
+        run: ./gradlew :mobile:app:testDebugUnitTest --tests 'ai.friday.assistant.memory.BlendedMemoryRetrieverTest'
+
+      - name: Run cognition and continuity production-path regression tests
+        if: ${{ !cancelled() && steps.setup-java.outcome == 'success' && steps.android-home.outcome == 'success' && steps.install-sdk.outcome == 'success' }}
+        run: |
+          ./gradlew :mobile:app:testDebugUnitTest \
+            --tests 'ai.friday.assistant.cognitive.CognitiveEngineTest' \
+            --tests 'ai.friday.assistant.continuity.ContinuityGateProductionPathTest'
+
       - name: Upload Android Lint report
         if: always()
         uses: actions/upload-artifact@v4
@@ -325,7 +388,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           # Internal install candidate only; physical-phone acceptance is still required.
-          name: phone-acceptance-debug-candidate
+          name: unverified-debug-apk-candidate
           path: mobile/app/build/outputs/apk/debug/app-debug.apk
 
       # Mutation probe: prove the exhaustive authorization truth-table tests
@@ -371,7 +434,7 @@ jobs:
             mobile/app/build/outputs/apk/release/app-release.apk
 
       - name: Enforce Android harness and build contract results
-        if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true' && !cancelled() }}
+        if: ${{ (github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true')) && !cancelled() }}
         run: |
           if [[ "${{ steps.harness-contracts.outcome }}" != "success" || "${{ steps.python-coverage.outcome }}" != "success" ]]; then
             echo "::error::Android harness/build contract or covered Python tests failed. APK and emulator evidence may be collected, but this candidate is not releasable."
@@ -384,8 +447,9 @@ jobs:
   # over an hour. Discover source packages, balance them deterministically,
   # and execute six disjoint Gradle test-filter shards on separate runners.
   jvm-unit-tests:
+    needs: cancel-stale-runs
     name: JVM unit tests (shard ${{ matrix.shard }})
-    if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true' }}
+    if: ${{ (github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -475,8 +539,9 @@ jobs:
   # tests, or produced any JUnit failure/error. Matrix green alone is not enough.
   jvm-test-results:
     name: Aggregate JVM test evidence
-    if: ${{ always() && github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true' }}
+    if: ${{ !cancelled() && always() && (github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true')) }}
     needs:
+      - cancel-stale-runs
       - jvm-unit-tests
     runs-on: ubuntu-latest
     permissions:
@@ -521,8 +586,9 @@ jobs:
           PY
 
   android-emulator:
+    needs: cancel-stale-runs
     name: Disposable Android phone twin (instrumented)
-    if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true' }}
+    if: ${{ (github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -680,8 +746,9 @@ jobs:
           retention-days: 7
 
   full-source-audit:
+    needs: cancel-stale-runs
     name: Whole-repository source inventory and Kotlin vision audit
-    if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.run_full_source_audit == 'true' }}
+    if: ${{ github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_full_source_audit == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -792,7 +859,7 @@ jobs:
           PY
 
       - name: Test whole-app source tracer
-        if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true' }}
+        if: ${{ (github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true')) }}
         run: python3 -m unittest discover -s tools/friday-builder -p 'test_code_trace.py' -v
 
       - name: Index source symbols and cross-file call relationships
@@ -846,16 +913,54 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  report-failure:
-    # Always inspect the core build. Inspect optional source-audit/test lanes only when
-    # the owner explicitly enables them; cancellation remains distinct from failure.
-    if: ${{ !cancelled() && (needs.debug-apk.result != 'success' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_full_source_audit == 'true' && needs.full-source-audit.result != 'success') || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true' && (needs.android-emulator.result != 'success' || needs.jvm-unit-tests.result != 'success' || needs.jvm-test-results.result != 'success'))) }}
+  mainline-release-gate:
+    name: Enforce full verification before mainline signing
+    if: ${{ always() && !cancelled() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
     needs:
+      - cancel-stale-runs
       - debug-apk
       - android-emulator
       - full-source-audit
       - jvm-unit-tests
       - jvm-test-results
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Refuse signing unless every required gate passed
+        env:
+          CLEANUP_RESULT: ${{ needs.cancel-stale-runs.result }}
+          BUILD_RESULT: ${{ needs.debug-apk.result }}
+          EMULATOR_RESULT: ${{ needs.android-emulator.result }}
+          SOURCE_AUDIT_RESULT: ${{ needs.full-source-audit.result }}
+          JVM_RESULT: ${{ needs.jvm-unit-tests.result }}
+          JVM_EVIDENCE_RESULT: ${{ needs.jvm-test-results.result }}
+        run: |
+          set -euo pipefail
+          failed=()
+          [[ "$CLEANUP_RESULT" == "success" ]] || failed+=("stale-run cleanup=$CLEANUP_RESULT")
+          [[ "$BUILD_RESULT" == "success" ]] || failed+=("debug build=$BUILD_RESULT")
+          [[ "$EMULATOR_RESULT" == "success" ]] || failed+=("Android emulator=$EMULATOR_RESULT")
+          [[ "$SOURCE_AUDIT_RESULT" == "success" ]] || failed+=("full source audit=$SOURCE_AUDIT_RESULT")
+          [[ "$JVM_RESULT" == "success" ]] || failed+=("JVM tests=$JVM_RESULT")
+          [[ "$JVM_EVIDENCE_RESULT" == "success" ]] || failed+=("JVM evidence=$JVM_EVIDENCE_RESULT")
+          if (( ${#failed[@]} > 0 )); then
+            printf '::error::Mainline signing blocked; required verification did not pass: %s\n' "${failed[*]}"
+            exit 1
+          fi
+          echo "All required mainline signing gates passed for $GITHUB_SHA."
+
+  report-failure:
+    # Always inspect the core build. Inspect optional source-audit/test lanes only when
+    # the owner explicitly enables them; cancellation remains distinct from failure.
+    if: ${{ !cancelled() && (needs.debug-apk.result != 'success' || ((github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_full_source_audit == 'true')) && needs.full-source-audit.result != 'success') || (github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && needs.mainline-release-gate.result != 'success') || ((github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true')) && (needs.android-emulator.result != 'success' || needs.jvm-unit-tests.result != 'success' || needs.jvm-test-results.result != 'success'))) }}
+    needs:
+      - cancel-stale-runs
+      - debug-apk
+      - android-emulator
+      - full-source-audit
+      - jvm-unit-tests
+      - jvm-test-results
+      - mainline-release-gate
     runs-on: ubuntu-latest
     permissions:
       issues: write
@@ -906,9 +1011,14 @@ jobs:
   # This is artifact integrity evidence, not a claim of app functionality.
   verified-debug-apk:
     name: Package phone-acceptance debug candidate
-    if: ${{ needs.debug-apk.result == 'success' }}
+    if: ${{ needs.debug-apk.result == 'success' && needs.android-emulator.result == 'success' && needs.full-source-audit.result == 'success' && needs.jvm-unit-tests.result == 'success' && needs.jvm-test-results.result == 'success' }}
     needs:
+      - cancel-stale-runs
       - debug-apk
+      - android-emulator
+      - full-source-audit
+      - jvm-unit-tests
+      - jvm-test-results
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -916,7 +1026,7 @@ jobs:
       - name: Download phone-acceptance debug candidate
         uses: actions/download-artifact@v4
         with:
-          name: phone-acceptance-debug-candidate
+          name: unverified-debug-apk-candidate
           path: candidate
 
       - name: Verify APK archive and compute immutable identity
@@ -931,7 +1041,7 @@ jobs:
       - name: Publish phone-acceptance candidate
         uses: actions/upload-artifact@v4
         with:
-          name: friday-phone-acceptance-debug-candidate
+          name: friday-verified-debug-apk
           path: |
             candidate/app-debug.apk
             candidate/SHA256SUMS

@@ -113,7 +113,7 @@ class PacerTests(unittest.TestCase):
         self.assertIn(("Content-Type", "text/event-stream"), sent_headers)
         self.assertIn(("Connection", "close"), sent_headers)
         self.assertNotIn("Content-Length", [key for key, _ in sent_headers])
-        self.assertEqual(writer.parts, [b"data: first\\n\\n", b"data: [DONE]\\n\\n"])
+        self.assertEqual(writer.parts, [b"data: first\n\n", b"data: [DONE]\n\n"])
         self.assertEqual(writer.flushes, 2)
 
     def test_buffered_upstream_response_forwards_retry_after_header(self):

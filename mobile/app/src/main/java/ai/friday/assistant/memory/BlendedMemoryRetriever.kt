@@ -74,7 +74,11 @@ class BlendedMemoryRetriever(
      */
     private val edgeWeight: (MemoryNode, MemoryNode) -> Float = ::defaultBlendedEdgeWeight,
     /** Shared host clock used when a caller does not supply an explicit as-of time. */
-    private val nowMs: () -> Long = { System.currentTimeMillis() }
+    private val nowMs: () -> Long = { System.currentTimeMillis() },
+    /** Monotonic clock for retry throttling; independent of wall-clock changes. */
+    private val monotonicNowMs: () -> Long = { System.nanoTime() / 1_000_000L },
+    /** A failed optional embedding service is probed at most once per cooldown window. */
+    private val embeddingFailureCooldownMs: Long = 60_000L
 ) {
 
     companion object {
@@ -99,6 +103,41 @@ class BlendedMemoryRetriever(
         }
     }
 
+    @Volatile
+    private var embeddingUnavailableUntilMs: Long = 0L
+    private val embeddingLock = Any()
+
+    private fun safeEmbed(text: String): FloatArray? = synchronized(embeddingLock) {
+        val now = monotonicNowMs()
+        if (now < embeddingUnavailableUntilMs) return@synchronized null
+
+        try {
+            val vector = embeddingProvider.embed(text)
+            if (vector.size != embeddingProvider.dimension) {
+                embeddingUnavailableUntilMs = monotonicNowMs() + embeddingFailureCooldownMs
+                null
+            } else {
+                embeddingUnavailableUntilMs = 0L
+                vector
+            }
+        } catch (_: Exception) {
+            // The service is optional. Do not make every subsequent user turn
+            // pay its connection timeout while the loopback worker is absent.
+            embeddingUnavailableUntilMs = monotonicNowMs() + embeddingFailureCooldownMs
+            null
+        }
+    }
+
+    private fun lexicalSimilarity(query: String, candidate: String): Float {
+        val queryTokens = query.lowercase().split(Regex("[^\\p{L}\\p{N}]+"))
+            .filter { it.length > 1 }.toSet()
+        val candidateTokens = candidate.lowercase().split(Regex("[^\\p{L}\\p{N}]+"))
+            .filter { it.length > 1 }.toSet()
+        if (queryTokens.isEmpty() || candidateTokens.isEmpty()) return 0f
+        val overlap = queryTokens.intersect(candidateTokens).size.toFloat()
+        return (2f * overlap / (queryTokens.size + candidateTokens.size)).coerceIn(0f, 1f)
+    }
+
     /**
      * Retrieve ranked cross-session memories for [query].
      *
@@ -115,16 +154,33 @@ class BlendedMemoryRetriever(
         val allNodes = graphStore.query(asOfTime = now)
         if (allNodes.isEmpty()) return emptyList()
 
-        // ── STEP 1: binary-quantized Hamming seeds ────────────────────────
-        val queryQuant = EmbeddingMath.binaryQuantize(embeddingProvider.embed(query))
-        val seeds = allNodes
-            .map { node ->
-                val vec = node.embedding ?: embeddingProvider.embed(node.`object`)
-                node to EmbeddingMath.hammingDistance(queryQuant, EmbeddingMath.binaryQuantize(vec))
-            }
-            .sortedBy { it.second }
-            .take(seedCount)
-            .map { it.first }
+        // ── STEP 1: binary-quantized Hamming seeds with a local fallback ──
+        // Embeddings improve recall, but they are an optional memory capability:
+        // an unavailable loopback embedding service must never abort cognition.
+        val queryEmbedding = safeEmbed(query)
+        val seeds = if (queryEmbedding != null) {
+            val queryQuant = EmbeddingMath.binaryQuantize(queryEmbedding)
+            val semantic = allNodes.mapNotNull { node ->
+                val vector = node.embedding ?: safeEmbed(node.`object`)
+                vector?.let {
+                    node to EmbeddingMath.hammingDistance(
+                        queryQuant,
+                        EmbeddingMath.binaryQuantize(it)
+                    )
+                }
+            }.sortedBy { it.second }.take(seedCount).map { it.first }
+            val selected = semantic.mapTo(mutableSetOf()) { it.id }
+            val lexicalFill = allNodes.asSequence()
+                .filterNot { it.id in selected }
+                .sortedByDescending { lexicalSimilarity(query, it.`object`) }
+                .take((seedCount - semantic.size).coerceAtLeast(0))
+                .toList()
+            (semantic + lexicalFill).take(seedCount)
+        } else {
+            // Deterministic token-overlap retrieval works without a model/server.
+            allNodes.sortedByDescending { lexicalSimilarity(query, it.`object`) }
+                .take(seedCount)
+        }
 
         // ── STEP 2: weighted multi-hop spreading activation from seeds ─────
         val activation = mutableMapOf<String, Float>()
@@ -151,7 +207,7 @@ class BlendedMemoryRetriever(
             .map { node ->
                 RankedMemory(
                     node = node,
-                    score = scorer.score(node, context, now = now),
+                    score = scorer.score(node, context, now = now, useSemanticRelevance = queryEmbedding != null),
                     source = if (node.id in seedIds) {
                         RankedMemory.MatchSource.HAMMING_SEED
                     } else {
