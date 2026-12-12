@@ -912,10 +912,9 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  report-failure:
-    # Always inspect the core build. Inspect optional source-audit/test lanes only when
-    # the owner explicitly enables them; cancellation remains distinct from failure.
-    if: ${{ !cancelled() && (needs.debug-apk.result != 'success' || ((github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_full_source_audit == 'true')) && needs.full-source-audit.result != 'success') || ((github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true')) && (needs.android-emulator.result != 'success' || needs.jvm-unit-tests.result != 'success' || needs.jvm-test-results.result != 'success'))) }}
+  mainline-release-gate:
+    name: Enforce full verification before mainline signing
+    if: ${{ always() && !cancelled() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
     needs:
       - cancel-stale-runs
       - debug-apk
@@ -923,6 +922,44 @@ jobs:
       - full-source-audit
       - jvm-unit-tests
       - jvm-test-results
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Refuse signing unless every required gate passed
+        env:
+          CLEANUP_RESULT: ${{ needs.cancel-stale-runs.result }}
+          BUILD_RESULT: ${{ needs.debug-apk.result }}
+          EMULATOR_RESULT: ${{ needs.android-emulator.result }}
+          SOURCE_AUDIT_RESULT: ${{ needs.full-source-audit.result }}
+          JVM_RESULT: ${{ needs.jvm-unit-tests.result }}
+          JVM_EVIDENCE_RESULT: ${{ needs.jvm-test-results.result }}
+        run: |
+          set -euo pipefail
+          failed=()
+          [[ "$CLEANUP_RESULT" == "success" ]] || failed+=("stale-run cleanup=$CLEANUP_RESULT")
+          [[ "$BUILD_RESULT" == "success" ]] || failed+=("debug build=$BUILD_RESULT")
+          [[ "$EMULATOR_RESULT" == "success" ]] || failed+=("Android emulator=$EMULATOR_RESULT")
+          [[ "$SOURCE_AUDIT_RESULT" == "success" ]] || failed+=("full source audit=$SOURCE_AUDIT_RESULT")
+          [[ "$JVM_RESULT" == "success" ]] || failed+=("JVM tests=$JVM_RESULT")
+          [[ "$JVM_EVIDENCE_RESULT" == "success" ]] || failed+=("JVM evidence=$JVM_EVIDENCE_RESULT")
+          if (( ${#failed[@]} > 0 )); then
+            printf '::error::Mainline signing blocked; required verification did not pass: %s\n' "${failed[*]}"
+            exit 1
+          fi
+          echo "All required mainline signing gates passed for $GITHUB_SHA."
+
+  report-failure:
+    # Always inspect the core build. Inspect optional source-audit/test lanes only when
+    # the owner explicitly enables them; cancellation remains distinct from failure.
+    if: ${{ !cancelled() && (needs.debug-apk.result != 'success' || ((github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_full_source_audit == 'true')) && needs.full-source-audit.result != 'success') || (github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && needs.mainline-release-gate.result != 'success') || ((github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true')) && (needs.android-emulator.result != 'success' || needs.jvm-unit-tests.result != 'success' || needs.jvm-test-results.result != 'success'))) }}
+    needs:
+      - cancel-stale-runs
+      - debug-apk
+      - android-emulator
+      - full-source-audit
+      - jvm-unit-tests
+      - jvm-test-results
+      - mainline-release-gate
     runs-on: ubuntu-latest
     permissions:
       issues: write
