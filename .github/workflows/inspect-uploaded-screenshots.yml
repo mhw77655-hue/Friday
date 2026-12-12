@@ -1,0 +1,93 @@
+name: Inspect uploaded app screenshots
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/inspect-uploaded-screenshots.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: inspect-uploaded-screenshots
+  cancel-in-progress: false
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Verify and safely extract all four screenshot archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, zipfile
+          archives = [
+              "New Folder 1.zip",
+              "New Folder 2.zip",
+              "New Folder 3.zip",
+              "New folder.zip",
+          ]
+          out = pathlib.Path("screenshot-review")
+          out.mkdir(exist_ok=True)
+          manifest = {"archives": [], "files": []}
+          image_exts = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff", ".heic"}
+          for archive_name in archives:
+              archive = pathlib.Path(archive_name)
+              if not archive.is_file():
+                  raise SystemExit(f"Missing required archive: {archive_name}")
+              entry = {"archive": archive_name, "bytes": archive.stat().st_size,
+                       "sha256": hashlib.sha256(archive.read_bytes()).hexdigest()}
+              dest = out / archive.stem
+              dest.mkdir(parents=True, exist_ok=True)
+              with zipfile.ZipFile(archive) as zf:
+                  bad = zf.testzip()
+                  if bad:
+                      raise SystemExit(f"CRC failure in {archive_name}: {bad}")
+                  for info in zf.infolist():
+                      if info.is_dir():
+                          continue
+                      target = (dest / info.filename).resolve()
+                      if not target.is_relative_to(dest.resolve()):
+                          raise SystemExit(f"Unsafe ZIP path in {archive_name}: {info.filename}")
+                      target.parent.mkdir(parents=True, exist_ok=True)
+                      with zf.open(info) as src, open(target, "wb") as dst:
+                          while chunk := src.read(1024 * 1024):
+                              dst.write(chunk)
+                      rel = target.relative_to(out).as_posix()
+                      record = {"archive": archive_name, "path": rel,
+                                "bytes": target.stat().st_size,
+                                "extension": target.suffix.lower()}
+                      manifest["files"].append(record)
+                      if target.suffix.lower() in image_exts:
+                          entry.setdefault("images", []).append(rel)
+              entry["file_count"] = sum(1 for f in manifest["files"] if f["archive"] == archive_name)
+              entry["image_count"] = len(entry.get("images", []))
+              manifest["archives"].append(entry)
+          manifest["total_files"] = len(manifest["files"])
+          manifest["total_images"] = sum(a["image_count"] for a in manifest["archives"])
+          (out / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+          (out / "manifest.txt").write_text(
+              "\n".join([f'{a["archive"]}: {a["file_count"]} files, {a["image_count"]} images'
+                         for a in manifest["archives"]]) +
+              f'\nTOTAL: {manifest["total_files"]} files, {manifest["total_images"]} images\n',
+              encoding="utf-8")
+          print((out / "manifest.txt").read_text())
+          PY
+
+      - name: Upload extracted screenshots and inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: friday-screenshot-review
+          path: screenshot-review/
+          if-no-files-found: error
+          retention-days: 7
