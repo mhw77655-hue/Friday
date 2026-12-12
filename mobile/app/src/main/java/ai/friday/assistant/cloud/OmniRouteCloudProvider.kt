@@ -185,7 +185,7 @@ class OmniRouteCloudProvider(
             .header("Accept", "application/json")
             .header("Content-Type", "application/json")
             .header("User-Agent", "Friday-Android-Builder")
-            .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
+            .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE.toMediaType()))
             .build()
 
         return try {
