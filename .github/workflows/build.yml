@@ -49,7 +49,7 @@ on:
 # Android build when another small repair lands; queue up to GitHub's limit.
 concurrency:
   # Isolate the latest CI generation from the obsolete queue-all backlog.
-  group: friday-android-ci-current-v2-${{ github.ref }}
+  group: friday-android-ci-current-v3-${{ github.ref }}
   cancel-in-progress: true
 
 permissions: {}
