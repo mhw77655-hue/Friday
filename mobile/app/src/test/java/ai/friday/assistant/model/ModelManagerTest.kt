@@ -146,6 +146,44 @@ class ModelManagerTest {
     }
 
     @Test
+    fun `model manager carries the requested lifecycle tier into backend load config`() = runBlocking {
+        val backend = FakeModelBackend()
+        val manager = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = backend,
+            autoSweep = false
+        )
+
+        manager.request(OrganRole.RESIDENT, task = "resident-tier-contract")
+        assertEquals(ModelTier.RESIDENT, backend.lastLoadConfig?.tier)
+
+        manager.request(OrganRole.REASONING, task = "reasoning-tier-contract")
+        assertEquals(ModelTier.ON_DEMAND_REASONING, backend.lastLoadConfig?.tier)
+    }
+
+    @Test
+    fun `imported resident model receives resident context budget not reasoning budget`() {
+        val resident = NanoAwareAarch64AsmBackend.requestedContextTokens(
+            ModelBackendConfig(
+                modelId = "imported:owner-qwen-06b",
+                modelPath = "/private/models/imported/qwen.gguf",
+                tier = ModelTier.RESIDENT
+            )
+        )
+        val reasoning = NanoAwareAarch64AsmBackend.requestedContextTokens(
+            ModelBackendConfig(
+                modelId = "imported:owner-qwen-06b",
+                modelPath = "/private/models/imported/qwen.gguf",
+                tier = ModelTier.ON_DEMAND_REASONING
+            )
+        )
+
+        assertEquals(2048, resident)
+        assertEquals(4096, reasoning)
+    }
+
+    @Test
     fun `production conversation consumes the selected model through its real stream`() = runBlocking {
         val backend = StreamingTestBackend()
         val manager = ModelManager(
