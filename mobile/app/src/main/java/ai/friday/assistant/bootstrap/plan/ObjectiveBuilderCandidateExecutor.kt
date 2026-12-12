@@ -138,7 +138,11 @@ internal class ObjectiveBuilderCandidateExecutor(
         )
         val (generatedContent, candidateModelLabel) = when (val cloudResult = requireNotNull(builderCloudRouter).generate(prompt, "builder_candidate")) {
             is CloudResult.Success -> cloudResult.text to ("omniroute:" + (cloudResult.model ?: "auto/subscription"))
-            is CloudResult.Failure -> throw IllegalStateException(cloudResult.reason)
+            is CloudResult.Failure -> if (cloudResult.rateLimited) {
+                throw BuilderCloudRateLimitedException(listOf(cloudResult.providerId))
+            } else {
+                throw IllegalStateException(cloudResult.reason)
+            }
         }
         val root = parseJson(generatedContent)
         val files = root.optJSONArray("files") ?: JSONArray()
