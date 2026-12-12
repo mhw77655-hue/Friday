@@ -485,7 +485,7 @@ class ObjectiveExecutionWorker(
          * stale ENQUEUED/BLOCKED request after this app version removes the old
          * battery/storage gates, but never cancel a request already RUNNING.
          */
-        private fun enqueueUniqueWorkReplacingBlocked(
+        internal fun enqueueUniqueWorkReplacingBlocked(
             manager: WorkManager,
             uniqueName: String,
             request: OneTimeWorkRequest
