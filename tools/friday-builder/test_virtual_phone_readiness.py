@@ -112,5 +112,24 @@ class AndroidSystemReadinessTests(unittest.TestCase):
         self.assertEqual(4, run.call_count)
 
 
+    def test_emulator_failure_diagnostics_and_post_launch_probes_are_bounded(self):
+        script = Path(__file__).with_name("run_virtual_phone_tests.sh").read_text()
+        capture = script.split("capture_boot_diagnostics() {", 1)[1].split("\n}", 1)[0]
+        trap = script.split("trap '", 1)[1].split("' EXIT", 1)[0]
+        self.assertIn("timeout --signal=TERM --kill-after=3s", script)
+        self.assertIn("run_bounded_diagnostic", capture)
+        self.assertNotRegex(capture, r"(?m)^\s*adb\s")
+        self.assertIn("run_bounded_diagnostic", trap)
+        self.assertNotRegex(trap, r"(?m)^\s*adb\s")
+        for command in (
+            'timeout 20s adb shell pm path ai.friday.assistant',
+            'timeout 20s adb shell dumpsys activity activities',
+            'timeout 20s adb shell dumpsys activity top',
+            'timeout 15s adb shell pidof ai.friday.assistant',
+            'timeout 30s adb exec-out screencap -p',
+        ):
+            self.assertIn(command, script)
+
+
 if __name__ == "__main__":
     unittest.main()

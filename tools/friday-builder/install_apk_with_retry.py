@@ -71,15 +71,17 @@ def install_with_retry(
     max_attempts: int = 24,
     retry_interval_seconds: float = 5.0,
     max_storage_timeouts: int = 2,
+    max_storage_race_retries: int = 2,
     runner: Callable[..., subprocess.CompletedProcess] = subprocess.run,
     sleep: Callable[[float], None] = time.sleep,
     diagnostic_reader: Callable[[str], str] = read_storage_diagnostics,
     adb: str = "adb",
 ) -> bool:
-    if max_attempts < 1 or retry_interval_seconds < 0 or max_storage_timeouts < 0:
+    if max_attempts < 1 or retry_interval_seconds < 0 or max_storage_timeouts < 0 or max_storage_race_retries < 0:
         raise ValueError("attempts must be positive and retry budgets non-negative")
 
     storage_timeouts = 0
+    storage_race_retries = 0
     for attempt in range(1, max_attempts + 1):
         try:
             result = runner(
@@ -105,6 +107,14 @@ def install_with_retry(
                 )
                 return False
 
+            storage_race_retries += 1
+            if storage_race_retries > max_storage_race_retries:
+                print(
+                    "ANDROID_INSTALL_FAILED: PackageManagerInternal storage race persisted "
+                    f"after {max_storage_race_retries} retries on attempt={attempt}\n{output[-4000:]}",
+                    file=sys.stderr,
+                )
+                return False
             reason = "PackageInstaller reached StorageManager before PackageManagerInternal was ready"
         except subprocess.TimeoutExpired as timeout:
             output = "\n".join((_text(timeout.stdout), _text(timeout.stderr)))
@@ -114,6 +124,14 @@ def install_with_retry(
                 diagnostics = f"storage diagnostic failed: {type(failure).__name__}: {failure}"
             combined = output + "\n" + diagnostics
             if is_transient_storage_race(combined):
+                storage_race_retries += 1
+                if storage_race_retries > max_storage_race_retries:
+                    print(
+                        "ANDROID_INSTALL_FAILED: PackageManagerInternal storage race persisted "
+                        f"after {max_storage_race_retries} retries on attempt={attempt}\n{combined[-4000:]}",
+                        file=sys.stderr,
+                    )
+                    return False
                 reason = "PackageInstaller reached StorageManager before PackageManagerInternal was ready"
             elif is_transient_storage_session_failure(combined):
                 storage_timeouts += 1
@@ -155,12 +173,14 @@ def main() -> int:
     parser.add_argument("--max-attempts", type=int, default=24)
     parser.add_argument("--retry-interval-seconds", type=float, default=5.0)
     parser.add_argument("--max-storage-timeouts", type=int, default=2)
+    parser.add_argument("--max-storage-race-retries", type=int, default=2)
     args = parser.parse_args()
     return 0 if install_with_retry(
         args.apk,
         max_attempts=args.max_attempts,
         retry_interval_seconds=args.retry_interval_seconds,
         max_storage_timeouts=args.max_storage_timeouts,
+        max_storage_race_retries=args.max_storage_race_retries,
     ) else 21
 
 
