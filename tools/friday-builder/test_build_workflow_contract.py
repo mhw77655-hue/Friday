@@ -42,8 +42,8 @@ class BuildWorkflowContractTests(unittest.TestCase):
 
     def test_stale_runs_are_cancelled_and_latest_ref_is_prioritized(self):
         concurrency = self.workflow.split("concurrency:", 1)[1].split("permissions:", 1)[0]
-        self.assertIn("group: friday-android-ci-current-v3-${{ github.ref }}", concurrency)
-        self.assertIn("cancel-in-progress: true", concurrency)
+        self.assertIn("group: friday-android-ci-${{ github.ref }}-${{ github.run_id }}", concurrency)
+        self.assertIn("cancel-in-progress: false", concurrency)
         self.assertNotIn("queue: max", concurrency)
         self.assertIn("cancel-stale-runs:", self.workflow)
         self.assertIn("github.rest.actions.cancelWorkflowRun", self.workflow)
@@ -160,7 +160,7 @@ class BuildWorkflowContractTests(unittest.TestCase):
         concurrency = self.workflow.split("concurrency:", 1)[1].split("permissions:", 1)[0]
         # GitHub assigns a distinct github.ref to main and to each PR number.
         # Same-ref retries may supersede one another; unrelated PRs cannot.
-        self.assertIn("group: friday-android-ci-current-v3-${{ github.ref }}", concurrency)
+        self.assertIn("group: friday-android-ci-${{ github.ref }}-${{ github.run_id }}", concurrency)
         self.assertNotIn("group: friday-android-ci-${{ github.workflow }}", concurrency)
         self.assertIn("cancelWorkflowRun", self.workflow)
         self.assertIn("workflow_dispatch:", self.workflow)
