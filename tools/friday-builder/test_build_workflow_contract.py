@@ -124,6 +124,17 @@ class BuildWorkflowContractTests(unittest.TestCase):
         self.assertIn("name: friday-gradle-structure", debug)
         self.assertIn("Upload Gradle structure evidence", debug)
 
+    def test_mainline_release_trigger_runs_full_verification(self):
+        # release.yml signs successful main builds, so main must execute the
+        # same source audit, JVM suite and emulator gates as a pull request.
+        self.assertIn("github.event_name == 'push'", self.workflow)
+        reporter = self.workflow.split("  report-failure:", 1)[1]
+        for job in ("android-emulator", "full-source-audit", "jvm-unit-tests", "jvm-test-results"):
+            self.assertIn(f"needs.{job}.result != 'success'", reporter)
+        gate = self.workflow.split("  verified-debug-apk:", 1)[1]
+        for job in ("debug-apk", "android-emulator", "full-source-audit", "jvm-unit-tests", "jvm-test-results"):
+            self.assertIn(f"- {job}", gate)
+
     def test_manual_workflow_dispatch_is_available_for_recovery(self):
         self.assertIn("workflow_dispatch:", self.workflow)
 
