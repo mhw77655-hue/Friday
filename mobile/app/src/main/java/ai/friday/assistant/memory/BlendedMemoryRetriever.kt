@@ -185,7 +185,7 @@ class BlendedMemoryRetriever(
             .map { node ->
                 RankedMemory(
                     node = node,
-                    score = scorer.score(node, context, now = now),
+                    score = scorer.score(node, context, now = now, useSemanticRelevance = queryEmbedding != null),
                     source = if (node.id in seedIds) {
                         RankedMemory.MatchSource.HAMMING_SEED
                     } else {
