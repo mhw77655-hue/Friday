@@ -6,7 +6,7 @@ import org.junit.Test
 
 class ObjectiveBuilderAntiGemEvidenceTest {
     @Test
-    fun \`sanitized AntiGem evidence is attached only to an AntiGem task\`() {
+    fun sanitizedAntiGemEvidenceIsAttachedOnlyToAntiGemTasks() {
         val task = JSONObject()
             .put("goal", "Investigate the AntiGem bridge diagnostic")
             .put("instructions", "Use the local AntiGem report.")
@@ -17,14 +17,14 @@ class ObjectiveBuilderAntiGemEvidenceTest {
     }
 
     @Test
-    fun \`unrelated Builder tasks never receive AntiGem evidence\`() {
+    fun unrelatedBuilderTasksNeverReceiveAntiGemEvidence() {
         val task = JSONObject().put("goal", "Improve the Friday settings screen")
         val original = """{"repair":"existing"}"""
         assertEquals(original, attachAntiGemDiagnosticEvidence(task, original, "safe report"))
     }
 
     @Test
-    fun \`missing evidence leaves repair context unchanged\`() {
+    fun missingEvidenceLeavesRepairContextUnchanged() {
         val task = JSONObject().put("goal", "Fix AntiGem bridge")
         val original = """{"repair":"existing"}"""
         assertEquals(original, attachAntiGemDiagnosticEvidence(task, original, null))
