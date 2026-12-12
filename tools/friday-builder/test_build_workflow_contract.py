@@ -47,6 +47,8 @@ class BuildWorkflowContractTests(unittest.TestCase):
         self.assertNotIn("queue: max", concurrency)
         self.assertIn("cancel-stale-runs:", self.workflow)
         self.assertIn("github.rest.actions.cancelWorkflowRun", self.workflow)
+        self.assertIn("per_page: 100", self.workflow)
+        self.assertNotIn("github.paginate(", self.workflow)
         self.assertIn("run.run_number < context.runNumber", self.workflow)
         self.assertIn("pr.number === context.issue.number", self.workflow)
         self.assertIn('run.head_branch === "main"', self.workflow)
