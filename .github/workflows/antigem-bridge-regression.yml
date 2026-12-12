@@ -5,7 +5,9 @@ on:
     branches: [main]
     paths:
       - "mobile/app/src/main/java/ai/friday/assistant/integration/antigem/**"
+      - "mobile/app/src/main/java/ai/friday/assistant/bootstrap/plan/ObjectiveBuilderCandidateExecutor.kt"
       - "mobile/app/src/test/java/ai/friday/assistant/integration/antigem/**"
+      - "mobile/app/src/test/java/ai/friday/assistant/bootstrap/plan/ObjectiveBuilderAntiGemEvidenceTest.kt"
       - ".github/workflows/antigem-bridge-regression.yml"
   workflow_dispatch:
 
@@ -52,7 +54,10 @@ jobs:
       - name: Run AntiGem bridge regression tests
         run: |
           chmod +x ./gradlew
-          ./gradlew --no-configuration-cache :mobile:app:testDebugUnitTest --tests 'ai.friday.assistant.integration.antigem.AntiGemBridgeClientTest'
+          ./gradlew --no-configuration-cache :mobile:app:testDebugUnitTest \
+            --tests 'ai.friday.assistant.integration.antigem.AntiGemBridgeClientTest' \
+            --tests 'ai.friday.assistant.integration.antigem.AntiGemDiagnosticReportTest' \
+            --tests 'ai.friday.assistant.bootstrap.plan.ObjectiveBuilderAntiGemEvidenceTest'
 
       - name: Preserve JUnit evidence
         if: always()

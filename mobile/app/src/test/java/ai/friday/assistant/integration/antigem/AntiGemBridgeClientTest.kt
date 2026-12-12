@@ -60,4 +60,42 @@ class AntiGemBridgeClientTest {
             server.shutdown()
         }
     }
+
+    @Test fun fetchesOnDemandReportWithoutLogsAndKeepsOnlyRedactedMetadata() {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setBody(
+            """{
+              "success":true,
+              "report_version":1,
+              "bridge":{"version":"2.0.9-beta.4","os":"android","arch":"aarch64","uptime_s":44,"agents_off":false,"hub_enabled":true,"home":"/secret/home"},
+              "system":{"memtotal_mb":4096,"memavailable_mb":1024,"home_disk_free_mb":2000},
+              "ports":{"bridge":{"open":true,"ms":3},"hub":{"open":true,"ms":4}},
+              "hub":{"running":true,"status":"online","last_error":"private-error","crash_lines":["private-log"],"agy_bin":"/secret/agy"},
+              "processes":[{"args":"token=private"}],
+              "log":["private-log"]
+            }"""
+        ))
+        server.start()
+        try {
+            val client = AntiGemBridgeClient(
+                baseUrl = "http://127.0.0.1:" + server.port,
+                framedHeader = header,
+                http = OkHttpClient.Builder().readTimeout(2, TimeUnit.SECONDS).build()
+            )
+            val report = client.fetchDiagnosticReport()
+            val request = server.takeRequest()
+            assertEquals("/api/debug/report?log=0", request.path)
+            assertEquals("true", request.getHeader(header))
+            assertEquals("2.0.9-beta.4", report.bridgeVersion)
+            assertEquals(1024L, report.availableMemoryMb)
+            assertTrue(report.bridgePortOpen == true)
+            val safe = report.toBuilderEvidence()
+            assertFalse(safe.contains("secret"))
+            assertFalse(safe.contains("private"))
+            assertFalse(safe.contains("processes"))
+            assertFalse(safe.contains("agy_bin"))
+        } finally {
+            server.shutdown()
+        }
+    }
 }
