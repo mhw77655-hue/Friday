@@ -8,7 +8,7 @@ import org.junit.Test
 
 class AntiGemDiagnosticReportTest {
     @Test
-    fun \`parser keeps only allowlisted bounded fields and discards private report sections\`() {
+    fun parserKeepsOnlyAllowlistedBoundedFieldsAndDiscardsPrivateSections() {
         val report = AntiGemDiagnosticReport.fromJson(
             JSONObject(
                 """
@@ -79,7 +79,7 @@ class AntiGemDiagnosticReportTest {
     }
 
     @Test
-    fun \`parser rejects unsuccessful or unknown report versions\`() {
+    fun parserRejectsUnsuccessfulOrUnknownReportVersions() {
         assertTrue(runCatching {
             AntiGemDiagnosticReport.fromJson(JSONObject("""{"success":false,"report_version":1}"""))
         }.isFailure)
@@ -89,7 +89,7 @@ class AntiGemDiagnosticReportTest {
     }
 
     @Test
-    fun \`unknown free form hub status is reduced to unknown\`() {
+    fun unknownFreeFormHubStatusIsReducedToUnknown() {
         val report = AntiGemDiagnosticReport.fromJson(
             JSONObject(
                 """{"success":true,"report_version":1,"bridge":{},"hub":{"status":"secret path and token"}}"""
