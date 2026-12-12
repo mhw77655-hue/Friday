@@ -336,7 +336,6 @@ class ObjectiveExecutionWorker(
                 store.recordChildTaskFailure(taskId, "Builder operation was cancelled.")
                 throw cancelled
             } catch (rateLimited: BuilderCloudRateLimitedException) {
-                BuilderCloudRequestPacer.markRateLimited(applicationContext)
                 val attempts = store.recordChildTaskFailure(
                     taskId,
                     "OmniRoute subscription quota is temporarily unavailable; durable work was deferred without billed fallback."
