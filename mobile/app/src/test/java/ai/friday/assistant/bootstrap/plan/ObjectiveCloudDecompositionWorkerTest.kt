@@ -7,6 +7,38 @@ import org.junit.Test
 
 class ObjectiveCloudDecompositionWorkerTest {
     @Test
+    fun supersededWorkRequeuesOnlyTheCurrentDurableQueueHead() {
+        assertEquals(
+            "objective-a-phase-0-assess-head",
+            ObjectiveCloudDecompositionWorker.nextParentTaskToEnqueue(
+                requestedTaskId = "objective-b-assess-later",
+                nextQueuedParentTaskId = "objective-a-phase-0-assess-head"
+            )
+        )
+        assertEquals(
+            null,
+            ObjectiveCloudDecompositionWorker.nextParentTaskToEnqueue(
+                requestedTaskId = "objective-a-phase-0-assess-head",
+                nextQueuedParentTaskId = "objective-a-phase-0-assess-head"
+            )
+        )
+        assertEquals(
+            null,
+            ObjectiveCloudDecompositionWorker.nextParentTaskToEnqueue(
+                requestedTaskId = "stale-parent",
+                nextQueuedParentTaskId = null
+            )
+        )
+        assertEquals(
+            null,
+            ObjectiveCloudDecompositionWorker.nextParentTaskToEnqueue(
+                requestedTaskId = "stale-parent",
+                nextQueuedParentTaskId = ""
+            )
+        )
+    }
+
+    @Test
     fun cloudProjectionRequiresCredentialAndVerifiedPublicRepositoryVisibility() {
         assertTrue(!ObjectiveCloudDecompositionWorker.mayDispatchPublicProjection(false, false))
         assertTrue(!ObjectiveCloudDecompositionWorker.mayDispatchPublicProjection(false, true))
