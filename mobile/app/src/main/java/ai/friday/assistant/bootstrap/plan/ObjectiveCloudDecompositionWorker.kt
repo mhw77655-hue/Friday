@@ -6,7 +6,6 @@ import android.content.Context
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.Data
-import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
@@ -296,9 +295,9 @@ class ObjectiveCloudDecompositionWorker(
                 .addTag(WORK_TAG_PREFIX + taskId)
                 .build()
             val uniqueName = WORK_TAG_PREFIX + taskId + "-safe-retry-" + attempt
-            WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
+            ObjectiveExecutionWorker.enqueueUniqueWorkReplacingBlocked(
+                WorkManager.getInstance(context.applicationContext),
                 uniqueName,
-                ExistingWorkPolicy.KEEP,
                 request
             )
         }
@@ -320,9 +319,9 @@ class ObjectiveCloudDecompositionWorker(
                 .addTag(WORK_TAG_PREFIX)
                 .addTag(WORK_TAG_PREFIX + taskId)
                 .build()
-            WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
+            ObjectiveExecutionWorker.enqueueUniqueWorkReplacingBlocked(
+                WorkManager.getInstance(context.applicationContext),
                 WORK_TAG_PREFIX + taskId,
-                ExistingWorkPolicy.KEEP,
                 request
             )
         }
