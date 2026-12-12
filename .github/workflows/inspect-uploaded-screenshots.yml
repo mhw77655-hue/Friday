@@ -18,54 +18,59 @@ concurrency:
 jobs:
   extract:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          lfs: true
 
       - name: Verify and safely extract all four screenshot archives
         shell: bash
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import hashlib, json, os, pathlib, zipfile
+          import hashlib, json, pathlib, zipfile
           archives = [
               "New Folder 1.zip",
               "New Folder 2.zip",
               "New Folder 3.zip",
               "New folder.zip",
           ]
-          out = pathlib.Path("screenshot-review")
+          out = pathlib.Path("screenshot-review").resolve()
           out.mkdir(exist_ok=True)
           manifest = {"archives": [], "files": []}
           image_exts = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff", ".heic"}
+          total_uncompressed = 0
           for archive_name in archives:
               archive = pathlib.Path(archive_name)
               if not archive.is_file():
                   raise SystemExit(f"Missing required archive: {archive_name}")
-              entry = {"archive": archive_name, "bytes": archive.stat().st_size,
-                       "sha256": hashlib.sha256(archive.read_bytes()).hexdigest()}
+              digest = hashlib.sha256()
+              with archive.open("rb") as stream:
+                  for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                      digest.update(chunk)
+              entry = {"archive": archive_name, "bytes": archive.stat().st_size, "sha256": digest.hexdigest()}
               dest = out / archive.stem
               dest.mkdir(parents=True, exist_ok=True)
               with zipfile.ZipFile(archive) as zf:
+                  infos = [i for i in zf.infolist() if not i.is_dir()]
+                  if len(infos) > 10000:
+                      raise SystemExit(f"Too many files in {archive_name}: {len(infos)}")
+                  total_uncompressed += sum(i.file_size for i in infos)
+                  if total_uncompressed > 2_000_000_000:
+                      raise SystemExit("Combined uncompressed archive size exceeds 2 GB safety limit")
                   bad = zf.testzip()
                   if bad:
                       raise SystemExit(f"CRC failure in {archive_name}: {bad}")
-                  for info in zf.infolist():
-                      if info.is_dir():
-                          continue
+                  for info in infos:
                       target = (dest / info.filename).resolve()
                       if not target.is_relative_to(dest.resolve()):
                           raise SystemExit(f"Unsafe ZIP path in {archive_name}: {info.filename}")
                       target.parent.mkdir(parents=True, exist_ok=True)
-                      with zf.open(info) as src, open(target, "wb") as dst:
+                      with zf.open(info) as src, target.open("wb") as dst:
                           while chunk := src.read(1024 * 1024):
                               dst.write(chunk)
                       rel = target.relative_to(out).as_posix()
-                      record = {"archive": archive_name, "path": rel,
-                                "bytes": target.stat().st_size,
+                      record = {"archive": archive_name, "path": rel, "bytes": target.stat().st_size,
                                 "extension": target.suffix.lower()}
                       manifest["files"].append(record)
                       if target.suffix.lower() in image_exts:
