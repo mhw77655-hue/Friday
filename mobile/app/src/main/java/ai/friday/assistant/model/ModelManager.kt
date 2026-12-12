@@ -947,7 +947,8 @@ class ModelManager(
                         ModelBackendConfig(
                             modelId = modelId,
                             modelPath = modelPath,
-                            providerType = providerType ?: _activeProvider.value.providerType
+                            providerType = providerType ?: _activeProvider.value.providerType,
+                            tier = tier
                         )
                     )
                 } catch (e: Exception) {

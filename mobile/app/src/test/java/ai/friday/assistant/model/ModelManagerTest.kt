@@ -1,5 +1,7 @@
 package ai.friday.assistant.model
 
+import ai.friday.assistant.model.asm.NanoAwareAarch64AsmBackend
+
 import ai.friday.assistant.env.ModelProviderType
 import ai.friday.assistant.model.adapters.HeuristicAdapter
 import ai.friday.assistant.model.config.ProviderConfig
@@ -143,6 +145,44 @@ class ModelManagerTest {
         assertFalse(m.providerHealths.value.containsKey(ModelProviderType.CLOUD))
         assertFalse(m.providerHealths.value.containsKey(ModelProviderType.REMOTE_FRIDAY))
         assertTrue(m.providerHealths.value.getValue(ModelProviderType.HEURISTIC).isHealthy)
+    }
+
+    @Test
+    fun `model manager carries the requested lifecycle tier into backend load config`() = runBlocking {
+        val backend = FakeModelBackend()
+        val manager = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = backend,
+            autoSweep = false
+        )
+
+        manager.request(OrganRole.RESIDENT, task = "resident-tier-contract")
+        assertEquals(ModelTier.RESIDENT, backend.lastLoadConfig?.tier)
+
+        manager.request(OrganRole.REASONING, task = "reasoning-tier-contract")
+        assertEquals(ModelTier.ON_DEMAND_REASONING, backend.lastLoadConfig?.tier)
+    }
+
+    @Test
+    fun `imported resident model receives resident context budget not reasoning budget`() {
+        val resident = NanoAwareAarch64AsmBackend.requestedContextTokens(
+            ModelBackendConfig(
+                modelId = "imported:owner-qwen-06b",
+                modelPath = "/private/models/imported/qwen.gguf",
+                tier = ModelTier.RESIDENT
+            )
+        )
+        val reasoning = NanoAwareAarch64AsmBackend.requestedContextTokens(
+            ModelBackendConfig(
+                modelId = "imported:owner-qwen-06b",
+                modelPath = "/private/models/imported/qwen.gguf",
+                tier = ModelTier.ON_DEMAND_REASONING
+            )
+        )
+
+        assertEquals(2048, resident)
+        assertEquals(4096, reasoning)
     }
 
     @Test
@@ -335,6 +375,36 @@ class ModelManagerTest {
 
         override fun isLoaded(handle: ModelHandle): Boolean = loaded == handle
         override fun isAvailable(handle: ModelHandle): Boolean = loaded == handle
+    }
+
+    @Test
+    fun `imported compact model can be selected as resident and persists the resident tier`() = runBlocking {
+        val root = Files.createTempDirectory("friday-imported-resident").toFile()
+        val vault = File(root, "models/imported").apply { mkdirs() }
+        val model = File(vault, "qwen-06b.gguf").apply { writeBytes(byteArrayOf(1, 2, 3, 4)) }
+        val store = TestModelSelectionStore(vault)
+        val backend = FakeModelBackend()
+        val manager = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = backend,
+            modelSelectionStore = store,
+            autoSweep = false
+        )
+
+        val handle = manager.loadImportedModel(
+            importedId = "qwen-06b",
+            privateModelPath = model.absolutePath,
+            role = OrganRole.RESIDENT
+        )
+
+        assertTrue(manager.isHandleAvailable(handle))
+        assertEquals(ModelTier.RESIDENT, backend.lastLoadConfig?.tier)
+        assertEquals(
+            "imported:qwen-06b",
+            store.readSelection(ModelTier.RESIDENT)?.modelId
+        )
+        assertEquals(null, store.readSelection(ModelTier.ON_DEMAND_REASONING))
     }
 
     @Test

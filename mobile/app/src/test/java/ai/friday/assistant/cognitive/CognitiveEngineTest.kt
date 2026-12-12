@@ -278,6 +278,54 @@ class CognitiveEngineTest {
     }
 
     @Test
+    fun `direct reply does not dispatch a model when local model wake is denied`() = runBlocking {
+        var bridgeCalls = 0
+        var modelCalls = 0
+        val result = engine.process(
+            "what can you do?",
+            sendBlock = { bridgeCalls++ },
+            modelCall = {
+                modelCalls++
+                "unexpected neural answer"
+            },
+            allowModelWake = false
+        )
+
+        assertEquals(CognitiveEngine.TurnDecision.DIRECT_REPLY, result.decision)
+        assertEquals(null, result.responseText)
+        assertEquals("a denied local wake must not dispatch an unbooked bridge send", 0, bridgeCalls)
+        assertEquals("a denied local wake must not call an injected model", 0, modelCalls)
+    }
+
+    @Test
+    fun `production bridge refuses to send without an admitted local model handle`() = runBlocking {
+        val manager = ai.friday.assistant.model.ModelManager(
+            context = null,
+            scope = scope,
+            autoSweep = false
+        )
+        val guardedEngine = CognitiveEngine(
+            scope = scope,
+            memoryStore = memoryStore,
+            modelManager = manager
+        )
+        var bridgeCalls = 0
+
+        val result = guardedEngine.process(
+            "what can you do?",
+            sendBlock = { bridgeCalls++ }
+        )
+
+        assertEquals(CognitiveEngine.TurnDecision.DIRECT_REPLY, result.decision)
+        assertEquals(0, bridgeCalls)
+        assertEquals(
+            "the missing handle must be reported instead of falling through to heuristic generation",
+            "I couldn't start a local neural reply because no local model was admitted for this turn. No neural response was generated.",
+            result.responseText
+        )
+    }
+
+    @Test
     fun `command executes only an operation registered in the local capability fabric`() = runBlocking {
         var invocations = 0
         val fabric = ai.friday.assistant.cognitive.capability.CapabilityFabric(
