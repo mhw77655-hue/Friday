@@ -1243,7 +1243,7 @@ class ModelManager(
                 reportGenerationFailure("attempt_send", failure)
                 _lastReply.value = MODEL_SERVER_UNREACHABLE_REPLY
                 notifyGeneration {
-                    listener?.onFailed(generationId, attempt, failure.message ?: MODEL_SERVER_UNREACHABLE_REPLY)
+                    listener?.onFailed(generationId, attempt, failure.code)
                 }
                 _status.value = "$providerLabel inference rejected (${failure.code})"
             }
@@ -1255,7 +1255,7 @@ class ModelManager(
                 reportGenerationFailure("attempt_send", e)
                 _lastReply.value = MODEL_SERVER_UNREACHABLE_REPLY
                 notifyGeneration {
-                    listener?.onFailed(generationId, attempt, e.message ?: MODEL_SERVER_UNREACHABLE_REPLY)
+                    listener?.onFailed(generationId, attempt, e.javaClass.simpleName)
                 }
                 _status.value =
                     "$providerLabel brain unreachable after ${attempt + 1} attempts (${e.javaClass.simpleName})"
