@@ -160,7 +160,9 @@ fun SettingsScreen(
     DisposableEffect(omniRouteManager) {
         onDispose {
             omniRouteManager.clearSession()
-            CookieManager.getInstance().removeAllCookies(null)
+            CookieManager.getInstance().removeAllCookies {
+                CookieManager.getInstance().flush()
+            }
         }
     }
 
@@ -1040,8 +1042,9 @@ fun SettingsScreen(
                             omniRouteProviderSetupOpen = false
                             omniRouteDashboardCookies = emptyList()
                             omniRouteManager.clearSession()
-                            CookieManager.getInstance().removeAllCookies(null)
-                            CookieManager.getInstance().flush()
+                            CookieManager.getInstance().removeAllCookies {
+                                CookieManager.getInstance().flush()
+                            }
                             "OmniRoute subscription route verified · ${result.model ?: OmniRouteCloudProvider.SUBSCRIPTION_ONLY_MODEL} · input ${result.usage?.inputTokens ?: 0} tokens · output ${result.usage?.outputTokens ?: 0}. No billed or local-model fallback is enabled."
                         }
                         is CloudResult.Failure -> result.reason
@@ -1065,8 +1068,9 @@ fun SettingsScreen(
                             omniRouteDashboardCookies = emptyList()
                             omniRouteProviderSetupOpen = false
                             omniRouteManager.clearSession()
-                            CookieManager.getInstance().removeAllCookies(null)
-                            CookieManager.getInstance().flush()
+                            CookieManager.getInstance().removeAllCookies {
+                                CookieManager.getInstance().flush()
+                            }
                             omniRouteStatus = "Friday's OmniRoute inference key was deleted from Android Keystore-backed storage."
                             withContext(Dispatchers.IO) {
                                 runCatching {
