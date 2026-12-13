@@ -77,6 +77,7 @@ import ai.friday.assistant.ui.components.OmniRouteEmbeddedBrowser
 import ai.friday.assistant.cloud.OmniRouteManagementLoginResult
 import ai.friday.assistant.cloud.OmniRouteCredentialStore
 import ai.friday.assistant.update.FridayPackageInstaller
+import ai.friday.assistant.runtime.OmniRouteRuntimeService
 import ai.friday.assistant.update.FridayShizukuPackageInstaller
 import ai.friday.assistant.update.FridayUpdateClient
 import ai.friday.assistant.update.FridayUpdateNotifications
@@ -143,7 +144,6 @@ fun SettingsScreen(
     var chatGptTestBusy by remember { mutableStateOf(false) }
     val omniRouteStore = remember(context) { OmniRouteCredentialStore(context) }
     val omniRouteManager = remember(context) { OmniRouteManagementClient() }
-    var omniRouteManagementPassword by remember { mutableStateOf("") }
     var omniRouteMfaCode by remember { mutableStateOf("") }
     var omniRouteMfaRequired by remember { mutableStateOf(false) }
     var omniRouteDashboardCookies by remember { mutableStateOf(emptyList<String>()) }
@@ -152,7 +152,7 @@ fun SettingsScreen(
     var omniRouteConnected by remember { mutableStateOf(omniRouteStore.isConfigured()) }
     var omniRouteBusy by remember { mutableStateOf(false) }
     var omniRouteTesting by remember { mutableStateOf(false) }
-    var omniRouteStatus by remember { mutableStateOf(if (omniRouteStore.isConfigured()) "Friday's inference key is encrypted locally. Sign in to manage subscription providers." else "Builder is waiting for an OmniRoute connection.") }
+    var omniRouteStatus by remember { mutableStateOf(if (omniRouteStore.isConfigured()) "Friday's inference key is encrypted locally. Sign in to manage subscription providers." else "Builder is waiting for Friday’s embedded OmniRoute runtime.") }
     var omniRouteExpanded by remember { mutableStateOf(true) }
 
     DisposableEffect(omniRouteManager) {
@@ -910,23 +910,24 @@ fun SettingsScreen(
             modifier = Modifier.padding(bottom = 8.dp)
         )
         if (!omniRouteMfaRequired) {
-            OutlinedTextField(
-                value = omniRouteManagementPassword,
-                onValueChange = { omniRouteManagementPassword = it.take(1024) },
-                label = { Text("OmniRoute management password") },
-                visualTransformation = PasswordVisualTransformation(),
-                singleLine = true,
-                enabled = !omniRouteBusy,
-                modifier = Modifier.fillMaxWidth()
-            )
             Button(
-                enabled = !omniRouteBusy && !omniRouteTesting && omniRouteManagementPassword.isNotBlank(),
+                enabled = !omniRouteBusy && !omniRouteTesting,
                 onClick = {
                     omniRouteBusy = true
-                    omniRouteStatus = "Signing in to OmniRoute securely…"
-                    val password = omniRouteManagementPassword
-                    omniRouteManagementPassword = ""
+                    omniRouteStatus = "Starting Friday’s embedded OmniRoute runtime…"
                     scope.launch {
+                        val ready = withContext(Dispatchers.IO) {
+                            OmniRouteRuntimeService.start(context) &&
+                                OmniRouteRuntimeService.awaitReady(context, 180_000L)
+                        }
+                        if (!ready) {
+                            omniRouteStatus = "Friday could not start its embedded OmniRoute runtime. The runtime status contains the startup failure."
+                            omniRouteBusy = false
+                            return@launch
+                        }
+                        val password = withContext(Dispatchers.IO) {
+                            OmniRouteRuntimeService.managementPassword(context)
+                        }
                         val login = withContext(Dispatchers.IO) {
                             omniRouteManager.login(OmniRouteCredentialStore.DEFAULT_BASE_URL, password)
                         }
@@ -942,7 +943,7 @@ fun SettingsScreen(
                     }
                 },
                 modifier = Modifier.fillMaxWidth()
-            ) { Text(if (omniRouteBusy) "Signing in…" else if (omniRouteConnected) "Sign in and manage providers" else "Connect OmniRoute inside Friday") }
+            ) { Text(if (omniRouteBusy) "Starting embedded OmniRoute…" else if (omniRouteConnected) "Start Friday’s OmniRoute and manage providers" else "Install and start OmniRoute inside Friday") }
         } else {
             OutlinedTextField(
                 value = omniRouteMfaCode,
@@ -1072,6 +1073,7 @@ fun SettingsScreen(
                                     omniRouteProviderSetupOpen = false
                                     omniRouteWebViewContainer = null
                                     omniRouteManager.clearSession()
+                                    OmniRouteRuntimeService.stop(context)
                                     CookieManager.getInstance().removeAllCookies {
                                         CookieManager.getInstance().flush()
                                     }
