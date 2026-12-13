@@ -4920,7 +4920,7 @@ No public release is authorized by this section; retain a signed candidate until
 - Node Mobile cannot use `child_process` or `cluster` and supports one Node instance per process. Friday therefore hosts exactly one Node runtime in a dedicated Android `:omniroute` process and disables/replaces unsupported optional process-spawning features.
 - The Android full SDK's built-in `node:sqlite` is the selected database driver; no Linux `better-sqlite3` binary or external Redis service is required.
 
-### Implemented in draft PR #472 — `feat/omniroute-embedded-runtime`
+### Implemented and merged via PR #472 — `feat/omniroute-embedded-runtime`
 
 - Replaces the retired Railway default with Friday's private loopback endpoint and removes the editable remote OmniRoute URL from Settings.
 - On upgrade, detects and clears encrypted credentials that were paired with the retired remote gateway; it does not silently reuse an old remote API key against the new local server.
@@ -4940,17 +4940,18 @@ No public release is authorized by this section; retain a signed candidate until
 
 ### Current verification status — do not overstate
 
-- PR #472 remains a draft and is not merged.
-- The latest GitHub Actions run observed at this checkpoint is `49065344435` for branch head `0e30c33bad36e78eb576d8ccdcc9ee05cfdc89d9`; the embedded runtime preparation and JVM/source-audit jobs were still running. Earlier runs were cancelled after additional fixes. No green full CI result is claimed.
-- The Android emulator instrumentation suite has not yet completed against the latest head. The signed release workflow has not built an APK containing this embedded runtime.
-- No physical-device install, runtime health acceptance, provider authorization, real `auto/subscription` inference, or Builder task execution is verified.
+- PR #472 was marked ready for review and merged into `main` as commit `e8759b9a26aced37996046c04c42aa057deb6f39`.
+- PR verification run `49082693972` on head `61404111223a2e24803d4c359e2bee693bbf8327` completed successfully: embedded runtime packaging, all six JVM shards, aggregate JVM evidence, whole-repository source/Kotlin audit, disposable Android phone-twin instrumentation, debug APK build, and phone-acceptance candidate packaging all passed.
+- The separate Lean 4 formal-contract workflow `49128667283` for the merged main commit also completed successfully.
+- Mainline build run `49128667529` for `e8759b9a26aced37996046c04c42aa057deb6f39` is running its own runtime packaging, JVM and source-audit gates. Its completion and the subsequent signed-release workflow remain pending.
+- No production-signed APK containing this embedded-runtime merge has yet been generated. No physical-device install, live provider authorization, real `auto/subscription` inference, or Builder task execution is verified.
 - The source-level AntiGem pairing/report/handoff implementation and its JVM regression tests exist on mainline, but no current-device AntiGem pairing, redacted report retrieval, or independent AntiGem regression round trip has been verified for this embedded-runtime candidate.
 - The latest credential migration explicitly clears old remote gateway keys. The owner must sign in to an eligible subscription provider inside Friday after installing the new candidate; the new local runtime does not inherit provider accounts from the deleted service.
 
 ### Required completion sequence
 
-1. Finish PR #472's runtime packaging, JVM tests, Android emulator/instrumentation tests, APK size inspection and full CI. Fix actual failures; do not merge on build-only evidence.
-2. Merge only after the complete CI suite is green and the mobile compatibility profile has been reviewed. Let mainline CI trigger the production-signed candidate workflow; preserve the candidate and do not publish a public release yet.
+1. PR #472's full CI and disposable Android instrumentation completed successfully; its implementation is merged. Continue to require the independent mainline build run `49128667529` to finish green.
+2. After mainline CI succeeds, verify that the signed-release workflow consumes the exact mainline runtime artifact and produces a production-signed candidate. Preserve it privately; do not publish a public release yet.
 3. Verify the candidate's package ID, version code, source revision, signing certificate and APK hash against the previous installed Friday signature.
 4. Restore the approved Live Control/update path and install the candidate in place on the enrolled phone. Do not uninstall Friday or clear app data. Verify the running local server, all loopback listeners, authenticated health and Friday Settings flow.
 5. Inside Friday, authorize an eligible subscription provider and run a real `auto/subscription` inference. Confirm Builder lists embedded OmniRoute as its only cloud provider and cannot fall back to local models or billed providers.
