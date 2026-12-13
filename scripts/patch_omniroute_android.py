@@ -114,7 +114,9 @@ replace_once(
 ''',
 )
 
-# Upstream already sets images.unoptimized=true; preserve that setting.\n\nreplace_once(
+# Upstream already sets images.unoptimized=true; preserve that setting.
+
+replace_once(
     "src/lib/services/ServiceSupervisor.ts",
     "  async start(): Promise<ServiceStatus> {\n",
     "  async start(): Promise<ServiceStatus> {\n    if (process.env.FRIDAY_ANDROID_EMBEDDED === \"1\") throw new Error(\"Sidecar processes are disabled in Friday's embedded Android runtime.\");\n",
