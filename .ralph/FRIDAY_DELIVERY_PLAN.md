@@ -4932,7 +4932,8 @@ No public release is authorized by this section; retain a signed candidate until
 - Requires bearer API keys for inference requests. Dashboard/provider management uses the local authenticated management session. Runtime secrets and the generated management password are protected with Android Keystore.
 - Adds an Android mobile compatibility profile for unsupported child-process features. The patch covers direct imports and dynamic child-process requires, including the container-provider loader; the build fails if an unpatched child-process import remains in OmniRoute application source.
 - The runtime packaging script rejects unexpected native addons and host ELF executables in the Android server bundle; only the pinned Android wreq binding is allowed.
-- Routes Friday Builder cloud tasks through embedded OmniRoute using `auto/subscription`; Builder has no local-model or billed-provider fallback.
+- Wires `AndroidPlatformPorts.cloudProviders()` to `OmniRouteCloudProvider` for Friday's external reasoning/research path, while the human conversation's selected local inference path remains separate.
+- Routes Friday Builder cloud tasks through the same embedded OmniRoute runtime using `auto/subscription` via the separate `BuilderCloudProviderPolicy`; Builder has no local-model or billed-provider fallback and does not inherit direct provider API-key resources.
 - Adds instrumentation coverage for server startup/health, local management login, anonymous inference rejection, restricted inference-key creation/revocation, and migration away from the retired remote gateway.
 - Adds CI enforcement that production Android source cannot contain the retired Railway OmniRoute hostname or an editable remote-server URL field.
 - Synchronizes the canonical delivery plan and the APK-bundled plan.
