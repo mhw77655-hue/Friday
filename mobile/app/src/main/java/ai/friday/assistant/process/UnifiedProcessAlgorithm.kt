@@ -319,7 +319,7 @@ class UnifiedProcessAlgorithm(
                     ?.replace(Regex("(?i)(token|password|secret|authorization)\\s*[:=]\\s*\\S+"), "$1=[REDACTED]")
                     ?.take(240)
                     ?: ""
-                val boundedStack = problem.stackTrace.take(8).joinToString("\\n") {
+                val boundedStack = problem.stackTrace.take(8).joinToString("\n") {
                     "${it.className}.${it.methodName}(${it.fileName ?: "Unknown"}:${it.lineNumber})"
                 }.take(1600)
                 val evidence = linkedMapOf(
