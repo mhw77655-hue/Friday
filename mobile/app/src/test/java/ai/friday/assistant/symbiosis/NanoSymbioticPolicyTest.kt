@@ -291,17 +291,7 @@ class NanoSymbioticPolicyTest {
     }
 
     @Test
-    fun `Qwen 0.6B load is denied at observed 1.86 GiB headroom to protect Android`() {
-        val host = HostResourceState(
-            availableMemoryMb = 1_860,
-            cpuLoadPercent = 20.0,
-            thermalLevel = 0,
-            batteryPercent = 80,
-            isCharging = false,
-            availableStorageMb = 8192,
-            totalMemoryMb = 7_397,
-            memoryThresholdMb = 452
-        )
+    fun `Qwen 0.6B load is denied at both observed memory snapshots to protect Android`() {
         val workingSet = ModelWorkingSetEstimate(
             modelFileBytes = 396_704_416L,
             directWeightBytes = 396_704_416L,
@@ -310,12 +300,28 @@ class NanoSymbioticPolicyTest {
             complete = true
         )
 
-        val admission = policy.admitModel(host, workingSet, requestedContextTokens = 2048)
+        // DEVICE_EVIDENCE_LOG.md records ~1.86 GiB during model load and
+        // 2,322 MiB at turn time on the same 7.23 GiB handset.
+        for (availableMemoryMb in listOf(1_860L, 2_322L)) {
+            val host = HostResourceState(
+                availableMemoryMb = availableMemoryMb,
+                cpuLoadPercent = 20.0,
+                thermalLevel = 0,
+                batteryPercent = 80,
+                isCharging = false,
+                availableStorageMb = 8192,
+                totalMemoryMb = 7_397,
+                memoryThresholdMb = 452
+            )
 
-        assertFalse(admission.allowed)
+            val admission = policy.admitModel(host, workingSet, requestedContextTokens = 2048)
+
+            assertFalse("must refuse at $availableMemoryMb MiB", admission.allowed)
+            assertTrue(admission.requiredMemoryMb > host.availableMemoryMb)
+            assertTrue(admission.reason.contains("Android reserve"))
+        }
         assertEquals(1536L, effectiveModelAdmissionReserveMb(0L, 0L, 0L, 7_397L, 452L))
-        assertTrue(admission.requiredMemoryMb > host.availableMemoryMb)
-        assertTrue(admission.reason.contains("Android reserve"))
+        assertEquals(512L, MODEL_LOAD_RUNTIME_OVERHEAD_MB)
     }
 
     @Test
