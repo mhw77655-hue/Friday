@@ -64,6 +64,22 @@ class FridayLiveControlInstrumentedTest {
     }
 
     @Test
+    fun serverRevocationDetachesTheCachedTransport() {
+        val store = FridayLiveControlStore(context)
+        store.saveEnrollment("https://127.0.0.1:1", "00000000-0000-4000-8000-000000000005")
+        assertTrue(store.setEnabled(true))
+        assertTrue(FridayLiveControlRuntime.start(context))
+        assertTrue(FridayLiveControlRuntime.hasClientInstance())
+
+        AndroidFridayLiveControlHost(context).onRevokedByServer()
+
+        assertFalse("server revocation must detach the cached transport", FridayLiveControlRuntime.hasClientInstance())
+        assertFalse(FridayLiveControlRuntime.isRunning(context))
+        assertFalse(store.isEnabled())
+        assertEquals("revoked", FridayLiveControlRuntime.statusCode(context))
+    }
+
+    @Test
     fun keystoreIdentitySignsChallengeVerifiableWithItsPublicKey() {
         val keys = FridayLiveControlDeviceKeyStore()
         val message = FridayLiveControlClient.signedChallenge("nonce", "00000000-0000-4000-8000-000000000004", 123L)
