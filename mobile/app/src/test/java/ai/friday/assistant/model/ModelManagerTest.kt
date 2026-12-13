@@ -262,10 +262,12 @@ class ModelManagerTest {
     fun `fire and forget failure publishes fallback before failure status`() = runBlocking {
         val backend = StreamingTestBackend(streamFailure = IllegalStateException("private backend detail"))
         val scope = CoroutineScope(Dispatchers.Unconfined)
+        val failureSurface = ai.friday.assistant.failure.FailureSurface()
         val manager = ModelManager(
             context = null,
             scope = scope,
             backend = backend,
+            failureSurface = failureSurface,
             autoSweep = false
         )
         val observedReplyAtFailureStatus = CompletableDeferred<String>()
@@ -285,6 +287,10 @@ class ModelManagerTest {
             MODEL_SERVER_UNREACHABLE_REPLY,
             withTimeout(5_000L) { observedReplyAtFailureStatus.await() }
         )
+        val report = failureSurface.recentFailures.value.first()
+        assertEquals("attempt_send", report.operation)
+        assertEquals(IllegalStateException::class.java.name, report.cause)
+        assertFalse(report.metadata["stack"].isNullOrBlank())
         observer.cancel()
         scope.cancel()
     }
@@ -293,10 +299,12 @@ class ModelManagerTest {
     fun `context failure publishes fallback before failure status`() = runBlocking {
         val backend = StreamingTestBackend(streamFailure = IllegalStateException("private backend detail"))
         val scope = CoroutineScope(Dispatchers.Unconfined)
+        val failureSurface = ai.friday.assistant.failure.FailureSurface()
         val manager = ModelManager(
             context = null,
             scope = scope,
             backend = backend,
+            failureSurface = failureSurface,
             autoSweep = false
         )
         val observedReplyAtFailureStatus = CompletableDeferred<String>()
@@ -316,6 +324,10 @@ class ModelManagerTest {
             MODEL_SERVER_UNREACHABLE_REPLY,
             withTimeout(5_000L) { observedReplyAtFailureStatus.await() }
         )
+        val report = failureSurface.recentFailures.value.first()
+        assertEquals("send_with_context_async", report.operation)
+        assertEquals(IllegalStateException::class.java.name, report.cause)
+        assertFalse(report.metadata["stack"].isNullOrBlank())
         observer.cancel()
         scope.cancel()
     }
