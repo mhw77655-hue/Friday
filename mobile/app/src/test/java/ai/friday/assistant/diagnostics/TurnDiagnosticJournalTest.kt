@@ -20,7 +20,9 @@ class TurnDiagnosticJournalTest {
             outcome = TurnDiagnosticJournal.Outcome.FAILED,
             elapsedMs = 17,
             componentId = "cognition.integrator",
-            failureCode = "ILLEGAL_STATE")
+            failureCode = "ILLEGAL_STATE",
+            failureClass = "java.net.ConnectException",
+            failureStack = "okhttp3.internal.connection.RealCall#execute:66\njava.net.Socket#connect:123")
 
         val recovered = TurnDiagnosticJournal(directory, maxEvents = 10, clock = { 200L }).snapshot()
         assertEquals(4, recovered.size)
@@ -32,6 +34,8 @@ class TurnDiagnosticJournalTest {
         assertEquals("cognition.integrator", recovered.last().componentId)
         assertEquals(17L, recovered.last().elapsedMs)
         assertEquals("ILLEGAL_STATE", recovered.last().failureCode)
+        assertEquals("java.net.ConnectException", recovered.last().failureClass)
+        assertTrue(recovered.last().failureStack.orEmpty().contains("RealCall#execute:66"))
     }
 
     @Test
@@ -51,6 +55,8 @@ class TurnDiagnosticJournalTest {
         assertFalse(exported.contains("transcript text"))
         assertFalse(json.getJSONObject("privacy").getBoolean("message_bodies_included"))
         assertFalse(json.getJSONObject("privacy").getBoolean("transcripts_included"))
+        assertTrue(json.getJSONObject("privacy").getBoolean("exception_classes_included"))
+        assertTrue(json.getJSONObject("privacy").getBoolean("exception_stack_frames_included"))
     }
 
     @Test
