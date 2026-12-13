@@ -49,3 +49,10 @@ node_modules/
 /*.log
 /friday-incident-evidence.json
 /friday-fixes.zip
+
+# Generated Android Node/OmniRoute runtime payload (rebuilt and checksum-verified in CI)
+mobile/app/src/main/jniLibs/*/libnode.so
+mobile/app/src/main/jniLibs/*/libc++_shared.so
+mobile/app/src/main/cpp/node-include/
+mobile/app/src/main/assets/omniroute-runtime.zip
+/friday-omniroute-android-runtime.zip
