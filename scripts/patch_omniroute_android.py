@@ -175,4 +175,56 @@ replace_once(
 ''',
 )
 
+# nodejs-mobile intentionally does not ship node:child_process or cluster.
+# Rewrite every application-runtime import to a fail-closed shim so the Next.js
+# server can load its normal routing modules without attempting an OS subprocess.
+mobile_shim = ROOT / "src/lib/mobile/childProcessUnavailable.ts"
+mobile_shim.parent.mkdir(parents=True, exist_ok=True)
+mobile_shim.write_text(
+    '''import type { ChildProcess as NodeChildProcess } from "node:child_process";
+
+export type ChildProcess = NodeChildProcess;
+type UnsupportedCall = (...args: any[]) => any;
+
+function unavailable(api: string): never {
+  throw new Error(`OmniRoute ${api} is unavailable in Friday's embedded Android runtime.`);
+}
+
+export const spawn: UnsupportedCall = (..._args) => unavailable("child_process.spawn");
+export const fork: UnsupportedCall = (..._args) => unavailable("child_process.fork");
+export const exec: UnsupportedCall = (..._args) => unavailable("child_process.exec");
+export const execFile: UnsupportedCall = (..._args) => unavailable("child_process.execFile");
+export const execSync: UnsupportedCall = (..._args) => unavailable("child_process.execSync");
+export const execFileSync: UnsupportedCall = (..._args) => unavailable("child_process.execFileSync");
+export const spawnSync: UnsupportedCall = (..._args) => unavailable("child_process.spawnSync");
+''',
+    encoding="utf-8",
+)
+
+import re
+for source_root in (ROOT / "src", ROOT / "open-sse"):
+    for source_file in source_root.rglob("*"):
+        if source_file.suffix not in {".ts", ".tsx", ".js", ".mjs"}:
+            continue
+        source = source_file.read_text(encoding="utf-8")
+        patched = re.sub(
+            r'from\\s+([\"\\\'])(?:node:)?child_process\\1',
+            'from "@/lib/mobile/childProcessUnavailable"',
+            source,
+        )
+        if patched != source:
+            source_file.write_text(patched, encoding="utf-8")
+
+# These two optional sandbox adapters used createRequire() to load the absent
+# built-in module, bypassing the static-import rewrite above.
+for relative in ("src/lib/skills/sandbox.ts", "src/lib/skills/agentSandboxProvider.ts"):
+    target = ROOT / relative
+    source = target.read_text(encoding="utf-8")
+    source = source.replace('import { createRequire } from "module";\\n', "")
+    source = source.replace('const require = createRequire(import.meta.url);\\nconst childProcess = require("child_process") as typeof import("child_process");',
+                            'import * as childProcess from "@/lib/mobile/childProcessUnavailable";')
+    if 'require("child_process")' in source:
+        raise SystemExit(f"Unpatched child_process dynamic require remains in {relative}")
+    target.write_text(source, encoding="utf-8")
+
 print("OmniRoute Android mobile profile patches applied.")
