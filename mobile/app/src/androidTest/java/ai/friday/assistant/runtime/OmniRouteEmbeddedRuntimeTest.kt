@@ -1,0 +1,47 @@
+package ai.friday.assistant.runtime
+
+import android.content.Context
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class OmniRouteEmbeddedRuntimeTest {
+    @Test
+    fun embeddedOmniRouteStartsFromFridayAssetsAndServesOnlyItsLocalEndpoint() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        try {
+            assertTrue(
+                "Friday should start its bundled OmniRoute service",
+                OmniRouteRuntimeService.start(context)
+            )
+            assertTrue(
+                "The embedded Node/OmniRoute server should become healthy",
+                OmniRouteRuntimeService.awaitReady(context, 180_000L)
+            )
+
+            val runtimeDirectory = File(context.noBackupFilesDir, "omniroute-runtime")
+            assertTrue(File(runtimeDirectory, "server.js").isFile)
+            assertTrue(File(context.noBackupFilesDir, "omniroute-data").isDirectory)
+
+            val connection = URL("http://127.0.0.1:20128/").openConnection() as HttpURLConnection
+            connection.connectTimeout = 5_000
+            connection.readTimeout = 5_000
+            connection.instanceFollowRedirects = false
+            try {
+                assertTrue(connection.responseCode in 200..399)
+            } finally {
+                connection.disconnect()
+            }
+            assertTrue(OmniRouteRuntimeService.isReady(context))
+        } finally {
+            OmniRouteRuntimeService.stop(context)
+        }
+    }
+}
