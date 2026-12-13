@@ -550,7 +550,10 @@ class LatencyPipeline(
                     ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
                         id, ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.TURN_SETTLED,
                         ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Route.MODEL_FREE,
-                        ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.SUCCEEDED
+                        if (processResult.success) ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.SUCCEEDED
+                        else ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.FAILED,
+                        failureCode = processResult.transitions.firstOrNull { !it.success }?.evidence?.get("failure_code"),
+                        failureClass = processResult.transitions.firstOrNull { !it.success }?.failureClass
                     )
                     _phase.value = LatencyLayer.Phase.IDLE
                     reactorUtteranceDone()
