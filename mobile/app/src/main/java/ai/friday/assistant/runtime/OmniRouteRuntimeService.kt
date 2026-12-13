@@ -273,6 +273,29 @@ class OmniRouteRuntimeService : Service() {
     private fun stateFile() = File(noBackupFilesDir, "omniroute-runtime-state.json")
 
     companion object {
+        /**
+         * Persist startup failures before Android has necessarily created the service instance.
+         * This companion-level path is used by start(), which can fail before onCreate().
+         */
+        private fun writeState(context: Context, state: String, message: String) {
+            runCatching {
+                val file = File(context.noBackupFilesDir, "omniroute-runtime-state.json")
+                file.parentFile?.mkdirs()
+                val temporary = File(file.parentFile, file.name + ".tmp")
+                temporary.writeText(
+                    JSONObject()
+                        .put("state", state)
+                        .put("message", message.take(500))
+                        .put("updated_at", System.currentTimeMillis())
+                        .toString()
+                )
+                if (!temporary.renameTo(file)) {
+                    file.writeText(temporary.readText())
+                    temporary.delete()
+                }
+            }
+        }
+
         private const val TAG = "FridayOmniRoute"
         private const val CHANNEL_ID = "friday_embedded_omniroute"
         private const val NOTIFICATION_ID = 20128
