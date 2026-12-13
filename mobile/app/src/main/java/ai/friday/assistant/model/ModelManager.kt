@@ -1216,19 +1216,23 @@ class ModelManager(
                     _lastNeuralModelId.value =
                         modelBackend.resolvedModelId(pinnedHandle.handle) ?: pinnedHandle.handle.modelId
                 }
-                _status.value = "ok ($providerLabel)"
-                notifyGeneration { listener?.onCompleted(generationId, attempt, content) }
+                // Publish the reply before any terminal status or completion
+                // callback can cause observers to render the completed turn.
                 _lastReply.value = content
+                notifyGeneration { listener?.onCompleted(generationId, attempt, content) }
+                _status.value = "ok ($providerLabel)"
             } else {
                 if (attempt < maxRetries) {
                     delay(RETRY_DELAYS_MS.getOrElse(attempt) { RETRY_DELAYS_MS.last() })
                     attemptSend(message, attempt + 1, pinnedHandle, generationId, listener)
                 } else {
-                    _status.value = "$providerLabel brain unreachable after ${attempt + 1} attempts"
+                    // Make the user-visible fallback authoritative before
+                    // publishing failure to status observers or listeners.
+                    _lastReply.value = MODEL_SERVER_UNREACHABLE_REPLY
                     notifyGeneration {
                         listener?.onFailed(generationId, attempt, MODEL_SERVER_UNREACHABLE_REPLY)
                     }
-                    _lastReply.value = MODEL_SERVER_UNREACHABLE_REPLY
+                    _status.value = "$providerLabel brain unreachable after ${attempt + 1} attempts"
                 }
             }
         } catch (cancelled: CancellationException) {
