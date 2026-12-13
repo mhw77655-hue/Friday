@@ -103,6 +103,8 @@ if [[ -f node_modules/esbuild/install.js ]]; then
 fi
 
 echo "[Friday OmniRoute] Building the standalone Next.js server with Android-safe profile"
+FRIDAY_ANDROID_EMBEDDED=1 \
+OMNIROUTE_DISABLE_BACKGROUND_SERVICES=true \
 OMNIROUTE_BUILD_PROFILE=minimal \
 OMNIROUTE_MITM_STUB=1 \
 OMNIROUTE_BETTER_SQLITE3_STUB=1 \
@@ -185,12 +187,13 @@ EOF
 rm -f "$ROOT/mobile/app/src/main/assets/omniroute-runtime.zip"
 (
   cd "$STAGING"
-  zip -q -9 -r "$ROOT/mobile/app/src/main/assets/omniroute-runtime.zip" .
+  echo "[Friday OmniRoute] Compressing the self-contained runtime bundle"
+  zip -q -1 -r "$ROOT/mobile/app/src/main/assets/omniroute-runtime.zip" .
 )
 
 cd "$ROOT"
 rm -f "$OUT"
-zip -q -r "$OUT" \
+zip -q -0 -r "$OUT" \
   mobile/app/src/main/jniLibs/arm64-v8a \
   mobile/app/src/main/jniLibs/x86_64 \
   mobile/app/src/main/cpp/node-include \
