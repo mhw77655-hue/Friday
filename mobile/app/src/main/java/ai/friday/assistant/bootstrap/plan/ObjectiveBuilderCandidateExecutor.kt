@@ -9,9 +9,12 @@ import ai.friday.assistant.github.reporting.GitHubDevelopmentRepositoryClient
 import ai.friday.assistant.cloud.CloudResourceRouter
 import ai.friday.assistant.cloud.CloudResult
 import ai.friday.assistant.FridayEngine
+import ai.friday.assistant.runtime.OmniRouteRuntimeService
 import ai.friday.assistant.integration.antigem.AntiGemDiagnosticReportStore
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Cloud-first Builder candidate executor.
@@ -118,6 +121,13 @@ internal class ObjectiveBuilderCandidateExecutor(
             }
         }
         requirePublicRepositoryForCloud(repository)
+
+        val embeddedRuntimeReady = withContext(Dispatchers.IO) {
+            OmniRouteRuntimeService.ensureStarted(androidContext.applicationContext)
+        }
+        require(embeddedRuntimeReady) {
+            "Friday's embedded OmniRoute runtime is unavailable. Builder did not use a local-model or billed API fallback."
+        }
 
         val baseContextFiles = listOf(
             ".ralph/FRIDAY_DELIVERY_PLAN.md",
