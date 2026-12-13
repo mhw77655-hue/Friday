@@ -24,7 +24,7 @@ class OmniRouteEmbeddedRuntimeTest {
                 OmniRouteRuntimeService.start(context)
             )
             assertTrue(
-                "The embedded Node/OmniRoute server should become healthy",
+                "The embedded Node/OmniRoute server should become healthy. Runtime error: ${OmniRouteRuntimeService.lastError(context)}",
                 OmniRouteRuntimeService.awaitReady(context, 180_000L)
             )
 
