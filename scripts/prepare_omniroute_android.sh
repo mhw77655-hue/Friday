@@ -22,6 +22,7 @@ command -v git >/dev/null
 command -v python3 >/dev/null
 command -v npm >/dev/null
 command -v sha256sum >/dev/null
+python3 -m py_compile "$ROOT/scripts/patch_omniroute_android.py"
 
 rm -rf "$WORK" "$ROOT/mobile/app/src/main/cpp/node-include"
 mkdir -p "$SDK_DIR" "$STAGING" \
