@@ -293,6 +293,13 @@ class OmniRouteRuntimeService : Service() {
                 true
             } catch (failure: Exception) {
                 Log.e(TAG, "Could not start embedded OmniRoute", failure)
+                runCatching {
+                    writeState(
+                        context.applicationContext,
+                        "error",
+                        failure.message ?: failure.javaClass.simpleName
+                    )
+                }
                 false
             }
         }
