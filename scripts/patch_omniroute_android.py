@@ -114,4 +114,65 @@ replace_once(
 ''',
 )
 
-# Upstream already sets images.unoptimized=true; preserve that setting.\n\nprint("OmniRoute Android mobile profile patches applied.")
+# Upstream already sets images.unoptimized=true; preserve that setting.\n\n# Desktop-only process managers, container sandboxes and ACP child processes
+# are not part of Friday's embedded inference surface.
+replace_once(
+    "src/lib/versionManager/processManager.ts",
+    '''export async function startProcess(
+  binaryPath: string,
+  port?: number,
+  configDir?: string
+): Promise<{ pid: number; port: number }> {
+''',
+    '''export async function startProcess(
+  binaryPath: string,
+  port?: number,
+  configDir?: string
+): Promise<{ pid: number; port: number }> {
+  if (process.env.FRIDAY_ANDROID_EMBEDDED === "1") {
+    throw new Error("External process managers are disabled in Friday's embedded Android runtime.");
+  }
+''',
+)
+replace_once(
+    "src/lib/acp/manager.ts",
+    '''  spawn(agentId: string, options: AcpSpawnOptions = {}): AcpSession {
+    options = parseSpawnOptions(options);
+''',
+    '''  spawn(agentId: string, options: AcpSpawnOptions = {}): AcpSession {
+    if (process.env.FRIDAY_ANDROID_EMBEDDED === "1") {
+      throw new Error("ACP child processes are not available in Friday's embedded Android runtime.");
+    }
+    options = parseSpawnOptions(options);
+''',
+)
+replace_once(
+    "src/lib/skills/sandbox.ts",
+    '''  async run(
+    image: string,
+    command: string[],
+    env: Record<string, string> = {},
+    configOverride: Partial<SandboxConfig> = {}
+  ): Promise<SandboxResult> {
+''',
+    '''  async run(
+    image: string,
+    command: string[],
+    env: Record<string, string> = {},
+    configOverride: Partial<SandboxConfig> = {}
+  ): Promise<SandboxResult> {
+    if (process.env.FRIDAY_ANDROID_EMBEDDED === "1") {
+      throw new Error("Container-based skill sandboxes are disabled in Friday's embedded Android runtime.");
+    }
+''',
+)
+replace_once(
+    "src/lib/opencodeFreeRelay.ts",
+    '''export async function startOpencodeFreeRelay(): Promise<RelayStartResult> {
+''',
+    '''export async function startOpencodeFreeRelay(): Promise<RelayStartResult> {
+  if (process.env.FRIDAY_ANDROID_EMBEDDED === "1") return { status: "disabled" };
+''',
+)
+
+print("OmniRoute Android mobile profile patches applied.")
