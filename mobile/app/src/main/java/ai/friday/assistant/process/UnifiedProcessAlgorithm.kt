@@ -315,10 +315,9 @@ class UnifiedProcessAlgorithm(
                 val fallbackEvents = runCatching {
                     selected.fallbackEventsOnFailure(event, context)
                 }.getOrDefault(emptyList())
-                val boundedMessage = problem.message
-                    ?.replace(Regex("(?i)(token|password|secret|authorization)\\s*[:=]\\s*\\S+"), "$1=[REDACTED]")
-                    ?.take(240)
-                    ?: ""
+                // Exception messages may contain user input or credentials. Preserve
+                // the fact that a message existed without copying its contents.
+                val boundedMessage = if (problem.message.isNullOrBlank()) "" else "[REDACTED]"
                 val boundedStack = problem.stackTrace.take(8).joinToString("\n") {
                     "${it.className}.${it.methodName}(${it.fileName ?: "Unknown"}:${it.lineNumber})"
                 }.take(1600)
