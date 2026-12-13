@@ -208,7 +208,7 @@ for source_root in (ROOT / "src", ROOT / "open-sse"):
             continue
         source = source_file.read_text(encoding="utf-8")
         patched = re.sub(
-            r"from\\s+(['"])(?:node:)?child_process\\1",
+            r"from\s+(['"])(?:node:)?child_process\1",
             'from "@/lib/mobile/childProcessUnavailable"',
             source,
         )
@@ -220,8 +220,8 @@ for source_root in (ROOT / "src", ROOT / "open-sse"):
 for relative in ("src/lib/skills/sandbox.ts", "src/lib/skills/agentSandboxProvider.ts"):
     target = ROOT / relative
     source = target.read_text(encoding="utf-8")
-    source = source.replace('import { createRequire } from "module";\\n', "")
-    source = source.replace('const require = createRequire(import.meta.url);\\nconst childProcess = require("child_process") as typeof import("child_process");',
+    source = source.replace('import { createRequire } from "module";\n', "")
+    source = source.replace('const require = createRequire(import.meta.url);\nconst childProcess = require("child_process") as typeof import("child_process");',
                             'import * as childProcess from "@/lib/mobile/childProcessUnavailable";')
     if 'require("child_process")' in source:
         raise SystemExit(f"Unpatched child_process dynamic require remains in {relative}")
