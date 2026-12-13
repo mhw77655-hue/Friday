@@ -121,3 +121,4 @@ class OmniRouteCloudProviderTest {
         assertFalse(OmniRouteCredentialStore.validBaseUrl("http://10.0.2.2:20128"))
         assertEquals("http://127.0.0.1:20128", OmniRouteCredentialStore.DEFAULT_BASE_URL)
     }
+}
