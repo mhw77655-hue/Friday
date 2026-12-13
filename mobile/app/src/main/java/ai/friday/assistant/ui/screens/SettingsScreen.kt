@@ -1112,6 +1112,7 @@ fun SettingsScreen(
                     omniRouteStatus = when (result) {
                         is CloudResult.Success -> {
                             omniRouteProviderSetupOpen = false
+                            omniRouteWebViewContainer = null
                             omniRouteDashboardCookies = emptyList()
                             omniRouteManager.clearSession()
                             CookieManager.getInstance().removeAllCookies {
