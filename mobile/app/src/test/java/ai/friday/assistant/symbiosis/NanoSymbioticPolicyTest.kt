@@ -291,9 +291,9 @@ class NanoSymbioticPolicyTest {
     }
 
     @Test
-    fun `Qwen 0.6B load is denied at observed 1.7 GiB headroom to protect Android`() {
+    fun `Qwen 0.6B load is denied at observed 1.86 GiB headroom to protect Android`() {
         val host = HostResourceState(
-            availableMemoryMb = 1_726,
+            availableMemoryMb = 1_860,
             cpuLoadPercent = 20.0,
             thermalLevel = 0,
             batteryPercent = 80,
