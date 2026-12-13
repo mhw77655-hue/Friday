@@ -551,7 +551,9 @@ class TurnPathAssembly private constructor(
                             else ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.FAILED,
                         elapsedMs = transition.durationMs,
                         componentId = transition.organId,
-                        failureCode = transition.evidence["failure_code"]
+                        failureCode = transition.evidence["failure_code"],
+                        failureClass = transition.failureClass,
+                        failureStack = transition.failureStack
                     )
                 }
             )
