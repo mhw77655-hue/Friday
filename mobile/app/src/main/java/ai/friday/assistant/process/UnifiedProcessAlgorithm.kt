@@ -22,6 +22,11 @@ import java.util.concurrent.atomic.AtomicLong
  * dependency. The human process receives only local callbacks supplied by the
  * production composition.
  */
+private val SAFE_FAILURE_CLASS = Regex("^[A-Za-z0-9_.$]{1,160}$")
+private val SAFE_FAILURE_METHOD = Regex("^[A-Za-z0-9_$<>]{1,120}$")
+private const val MAX_FAILURE_FRAMES = 8
+private const val MAX_FAILURE_STACK_CHARS = 1_600
+
 class UnifiedProcessAlgorithm(
     private val cognitiveProcess: suspend (TurnRequest) -> Unit = {},
     /** Optional cognitive path that can return an already-completed local action result. */
@@ -89,7 +94,10 @@ class UnifiedProcessAlgorithm(
         val durationMs: Long,
         val success: Boolean,
         val evidence: Map<String, String> = emptyMap(),
-        val processId: Long = 0L
+        val processId: Long = 0L,
+        /** Exception identity and sanitized call frames; never includes exception messages. */
+        val failureClass: String? = null,
+        val failureStack: String? = null
     )
 
     data class Result(
@@ -98,7 +106,9 @@ class UnifiedProcessAlgorithm(
         val transitions: List<Transition>,
         val replyText: String?,
         val failure: String? = null,
-        val unhandledEvents: List<String> = emptyList()
+        val unhandledEvents: List<String> = emptyList(),
+        /** True when a failed organ was hidden behind a successful local fallback. */
+        val degraded: Boolean = false
     )
 
     private data class OrganMetrics(
@@ -213,6 +223,24 @@ class UnifiedProcessAlgorithm(
         })
     }
 
+    private fun safeFailureClass(problem: Throwable): String =
+        problem.javaClass.name.takeIf { SAFE_FAILURE_CLASS.matches(it) } ?: "unknown"
+
+    /**
+     * Keep only class/method/line coordinates. Throwable messages, absolute paths,
+     * prompts, URLs and arbitrary local data are deliberately excluded.
+     */
+    private fun safeFailureStack(problem: Throwable): String =
+        problem.stackTrace.asSequence()
+            .take(MAX_FAILURE_FRAMES)
+            .mapNotNull { frame ->
+                val owner = frame.className.takeIf { SAFE_FAILURE_CLASS.matches(it) } ?: return@mapNotNull null
+                val method = frame.methodName.takeIf { SAFE_FAILURE_METHOD.matches(it) } ?: "unknown"
+                owner + "#" + method + ":" + frame.lineNumber.coerceAtLeast(-1)
+            }
+            .joinToString("\n")
+            .take(MAX_FAILURE_STACK_CHARS)
+
     private fun safeFailureCode(problem: Throwable): String =
         when (problem.javaClass.simpleName) {
             "IllegalStateException" -> "ILLEGAL_STATE"
@@ -265,6 +293,7 @@ class UnifiedProcessAlgorithm(
         val transitions = mutableListOf<Transition>()
         val unhandled = mutableListOf<String>()
         var failure: String? = null
+        var degraded = false
 
         while (queue.isNotEmpty() && transitions.size < maxTransitions) {
             val event = queue.removeFirst()
@@ -315,7 +344,10 @@ class UnifiedProcessAlgorithm(
                 val fallbackEvents = runCatching {
                     selected.fallbackEventsOnFailure(event, context)
                 }.getOrDefault(emptyList())
-                val evidence = linkedMapOf("failure_code" to safeFailureCode(problem))
+                val failureCode = safeFailureCode(problem)
+                val failureClass = safeFailureClass(problem)
+                val failureStack = safeFailureStack(problem)
+                val evidence = linkedMapOf("failure_code" to failureCode)
                 if (fallbackEvents.isNotEmpty()) {
                     evidence["fallback"] = fallbackEvents.joinToString(",") { it.type }
                     context.evidence.putAll(evidence)
@@ -326,11 +358,15 @@ class UnifiedProcessAlgorithm(
                     durationMs = durationMs,
                     success = false,
                     evidence = evidence,
-                    processId = context.processId
+                    processId = context.processId,
+                    failureClass = failureClass,
+                    failureStack = failureStack
                 )
                 runCatching { transitionObserver(transitions.last()) }
                 runCatching { workloadOutcomeRecorder(selected.id, false, durationMs) }
                 if (fallbackEvents.isNotEmpty()) {
+                    degraded = true
+                    failure = "${selected.id} failed during ${event.type} ($failureCode); local fallback was used."
                     fallbackEvents.asReversed().forEach(queue::addFirst)
                 } else {
                     failure = "${selected.id} failed during $event: ${problem.message ?: problem.javaClass.simpleName}"
@@ -344,11 +380,12 @@ class UnifiedProcessAlgorithm(
         }
         return Result(
             processId = context.processId,
-            success = failure == null && unhandled.isEmpty(),
+            success = failure == null && !degraded && unhandled.isEmpty(),
             transitions = transitions.toList(),
             replyText = context.replyText,
             failure = failure,
-            unhandledEvents = unhandled.toList()
+            unhandledEvents = unhandled.toList(),
+            degraded = degraded
         ).also { lastResult = it }
     }
 
