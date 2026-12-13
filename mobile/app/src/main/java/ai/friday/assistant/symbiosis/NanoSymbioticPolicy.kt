@@ -49,8 +49,8 @@ internal fun effectiveModelAdmissionReserveMb(
     totalMemoryMb: Long = 0L,
     memoryThresholdMb: Long = 0L
 ): Long {
-    // A 512–768 MB reserve repeatedly proved too small on the 7.2 GiB test
-    // handset: Android killed system apps while MemAvailable still read ~1.8 GiB.
+    // A 512–768 MB reserve proved too small on the 7.23 GiB test handset:
+    // system apps were killed with MemFree ~170 MiB and MemAvailable ~1.7 GiB.
     // Keep at least 1.5 GiB for Android and scale upward on larger devices.
     val proportionalOsReserve = totalMemoryMb.coerceAtLeast(0L) / 5L
     val thresholdReserve = if (memoryThresholdMb > 0L) memoryThresholdMb + 512L else 0L
