@@ -4858,3 +4858,44 @@ This section supersedes earlier manual API-key and external-dashboard setup inst
 5. Refresh Builder status, confirm OmniRoute is the sole Builder provider and the old OVH resource is gone, then resume Builder work.
 
 No public release is authorized by this section; retain a signed candidate until the owner explicitly approves publication.
+
+
+## 48.25.41 — Signed candidate produced; phone and provider acceptance still blocked (2026-12-13)
+
+### Verified source and release evidence
+
+- Latest mainline source is `c90f8bd1b84dc1040592abe19b4cf17578546eda`. It includes the Friday-owned OmniRoute management flow, the cloud-only Builder migration, and the AntiGem pairing/report/handoff implementation.
+- Mainline build run `49048366193` completed successfully. The signed-release workflow run `49049435427` also completed successfully.
+- The signed-release job verified all five permanent signing secrets, checked canonical/bundled plan parity and source freshness, built the production APK, and passed APK signature verification.
+- A production-signed, same-signature in-place update candidate was preserved as Actions artifact `friday-signed-release-1453` (artifact ID `16649225824`). Metadata: application ID `ai.friday.assistant`, version `1.0.1453`, version code `2453`, source commit `c90f8bd1b84dc1040592abe19b4cf17578546eda`, certificate SHA-256 `FD84811F911585D8152DC2BFFF700D8FCE36D5A07DF392BE89F91D5646A6D1B8`, APK SHA-256 `66827731cde23eec72169ebfe2103245fe7fb634dcc019566dbc37ce26abc2fd`.
+- The candidate was preserved but not published as a GitHub Release. It is a production-signed candidate, not a public release and not a claim of phone installation.
+
+### Fresh enrolled-phone evidence
+
+- Live Control reports the phone connected, but the inspection snapshot is stale and fails with `snapshot_validation_failed`; no current app version or installed source revision can be asserted from the snapshot.
+- The packaged capability manifest still reports source revision `e658b885aa3ff66e732a60b1cc7b438aa14df18e`, with `runtime_availability_verified=false`.
+- The live `builder.status` response from that installed app still advertises `ovh-free-olala-builder` as its sole cloud resource. It does report `planning_mode=CLOUD_ONLY`, `local_execution_authorized=false`, and `local_source_synthesis_enabled=false`, but this is the old OVH route, not acceptance of the new OmniRoute route. The worker is scheduled, not running. Do not issue `builder.kick` against this stale build.
+- Live diagnostics and model status commands work, but they do not repair the stale app. The active conversational provider remains the heuristic fallback; no model tier is loaded. Do not weaken thermal or memory admission to force a load.
+- No physical-device install of 1.0.1453, OmniRoute management login, provider authorization, subscription inference, AntiGem pairing, or AntiGem report retrieval has been verified.
+
+### OmniRoute gateway state
+
+- Railway production service `friday-omniroute` is live on image `diegosouzapw/omniroute:3.8.55`, deployment `872e1532-b9fe-4dec-ad36-2923be715095`, with its persistent data volume mounted.
+- Provider sync logs still report `0/0` connected providers. There is no evidence of an eligible subscription account or a successful `auto/subscription` inference.
+- Runtime logs report `REDIS_URL` is unset and the gateway is using in-memory rate limiting. Track this as infrastructure hardening; do not claim distributed rate-limit resilience.
+
+### AntiGem integration scope and acceptance
+
+- Mainline includes the local-only AntiGem bridge client, encrypted framed-header storage, bridge verification, on-demand redacted diagnostic report retrieval, explicit owner-controlled sharing to AntiGem-specific Builder tasks, evidence expiry, and explicit task handoff to the AntiGem app.
+- The bridge target is this phone's loopback `127.0.0.1:1236`; Friday does not send the pairing header to ChatGPT or a remote service.
+- The current Android settings flow requires the owner to copy AntiGem's framed security header from AntiGem Settings → Server & Security → Token Controls and enter it in Friday. This secret must remain inside the two apps and must never be requested in ChatGPT.
+- Sending a task opens AntiGem's own chat through Android's share intent; AntiGem's own plan/approval controls remain authoritative. This integration does not silently start or approve an AntiGem agent.
+- Source-level implementation and regression tests are present, but the enrolled phone has not installed this version, so pairing and a real bridge/report round-trip remain unverified.
+
+### Required closeout — no public release
+
+1. Install the preserved production-signed 1.0.1453 candidate as an in-place update, then verify installed version, source revision, signer, fresh Live Control snapshot and health. Do not uninstall Friday or clear app data.
+2. Inside Friday Settings → Builder, complete OmniRoute management authentication/MFA and provider authorization. Keep all passwords, MFA codes, provider credentials and generated inference keys inside Friday.
+3. Run Friday's built-in subscription-route test and require a real successful `auto/subscription` inference. Confirm Builder lists OmniRoute as its only provider and no OVH/free/local fallback.
+4. Inside Friday Settings → AntiGem, pair using the framed header, test the loopback bridge, fetch the redacted report, and explicitly share it only if Builder needs the evidence. Verify the report is sanitized and task-scoped.
+5. Only after those checks, refresh the Builder ledger and explicitly resume the low-risk acceptance task. Verify a bounded candidate PR, exact-commit CI, sandbox evidence and advisory second-pass result. Keep owner review required; do not auto-merge or publish a public release.
