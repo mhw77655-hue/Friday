@@ -64,6 +64,7 @@ class OmniRouteNodeRuntimeSmokeTest {
         assertEquals("android", result.getString("platform"))
         assertTrue("unexpected embedded Node version: ${result.getString("version")}",
             result.getString("version").startsWith("v24.22.1"))
+        assertTrue("Node Mobile build marker is missing", result.optString("mobile").isNotBlank())
         assertEquals("sqlite-ok", result.getString("sqlite"))
         assertEquals(runtimeRoot.absolutePath, result.getString("cwd"))
         assertEquals(home.absolutePath, result.getString("home"))
