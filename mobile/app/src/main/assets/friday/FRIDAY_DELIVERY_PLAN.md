@@ -4899,3 +4899,28 @@ No public release is authorized by this section; retain a signed candidate until
 3. Run Friday's built-in subscription-route test and require a real successful `auto/subscription` inference. Confirm Builder lists OmniRoute as its only provider and no OVH/free/local fallback.
 4. Inside Friday Settings → AntiGem, pair using the framed header, test the loopback bridge, fetch the redacted report, and explicitly share it only if Builder needs the evidence. Verify the report is sanitized and task-scoped.
 5. Only after those checks, refresh the Builder ledger and explicitly resume the low-risk acceptance task. Verify a bounded candidate PR, exact-commit CI, sandbox evidence and advisory second-pass result. Keep owner review required; do not auto-merge or publish a public release.
+
+## 48.25.41 — OmniRoute fully embedded in Friday: Android runtime investigation (2026-12-13)
+
+**Owner requirement:** OmniRoute's server/runtime must ship inside Friday's Android APK and be started, supervised, configured, and stopped by Friday. No Termux, Docker daemon, Railway service, VPS, hosted OmniRoute endpoint, or separately installed companion runtime is acceptable. External model-provider accounts remain the source of intelligence; the OmniRoute runtime itself is local to Friday.
+
+**Verified compatibility findings:**
+
+- OmniRoute v3.8.55 declares Node support as `>=22.22.2 <23 || >=24.0.0 <27`.
+- The old `nodejs-mobile/nodejs-mobile` release line is Node 18.20.4 and is incompatible with OmniRoute's declared runtime floor. Do not use it.
+- The `fogtape/nodejs-mobile` recipe publishes a Node 24.22.1 Android full SDK as prerelease build `v24.22.1-0`, including `arm64-v8a`, `x86_64`, and `armeabi-v7a`. Its Android full archive is 112,853,733 bytes with SHA-256 `d6fd9f610fe5d81fede8f0d400c5a62723247725a19831835f15abf4f0604250`.
+- The full SDK is required for the first compatibility spike: the lite flavor omits SQLite/Web Storage. The full SDK is still a prerelease mobile distribution and must be pinned and verified before adoption.
+- The mobile runtime cannot use `child_process` or `cluster`, and supports only one Node instance per process. Friday must host Node in a dedicated Android process (one runtime instance) and isolate/disable or replace OmniRoute's optional process-spawning features.
+- OmniRoute's production tree contains process-spawning modules in the DB driver probe/health runner, service supervisor, ACP, plugin loader, CLI tools, auto-update, Redis, MITM/tproxy, headroom, log-export worker, and optional relay paths. A source-level mobile profile and import-graph audit are mandatory; merely hiding UI buttons is insufficient.
+- Android embedding must set environment before Node starts: `HOME` and `DATA_DIR` to Friday's private no-backup storage, `TMPDIR` and V8 compile cache to Friday's cache directory, and `chdir` to the extracted runtime root. The embedded runtime should bind only to `127.0.0.1:20128`.
+- Node 24 full's built-in `node:sqlite` is the candidate database driver, avoiding a Linux `better-sqlite3` binary. The current OmniRoute driver factory probes drivers by spawning child Node processes and must be adapted to in-process feature detection before this is safe.
+
+**Changes initiated in PR #472 (`feat/omniroute-embedded-runtime`):**
+
+- Replace the deleted Railway endpoint default with `http://127.0.0.1:20128`.
+- Reject every non-loopback OmniRoute endpoint, including remote HTTPS, remote HTTP, and emulator host aliases.
+- Ignore legacy stored remote endpoint values and resolve them to Friday's internal endpoint.
+- Remove the editable server URL from Friday Settings.
+- Add regression coverage for remote endpoint rejection.
+
+**Not yet implemented or accepted:** Node SDK packaging, JNI entrypoint, dedicated Android service/process, OmniRoute standalone server/dashboard assets, Android-safe SQLite driver/health checks, process-spawn feature isolation, runtime lifecycle/health tests, normal cognition routing, real inference, Builder execution, AntiGem independent test/report round trip, signed APK, physical-device installation and acceptance. PR #472 is a draft isolation change, not the embedded runtime deliverable. Do not mark this objective complete until all listed runtime and device checks pass.
