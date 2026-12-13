@@ -33,6 +33,7 @@ internal class OmniRouteEmbeddedBrowser(
             isUserGesture: Boolean,
             resultMsg: Message
         ): Boolean {
+            if (disposed) return false
             val transport = resultMsg.obj as? WebView.WebViewTransport ?: return false
             val popup = WebView(view.context)
             configure(popup)
@@ -50,7 +51,7 @@ internal class OmniRouteEmbeddedBrowser(
         }
 
         override fun onCloseWindow(window: WebView) {
-            if (window !== primary) {
+            if (!disposed && window !== primary) {
                 removeView(window)
                 window.stopLoading()
                 window.destroy()
@@ -91,12 +92,13 @@ internal class OmniRouteEmbeddedBrowser(
     }
 
     private fun installCookie(index: Int, cookies: List<String>) {
+        if (disposed) return
         if (index >= cookies.size) {
             primary.loadUrl("$origin/dashboard/providers")
             return
         }
         cookieManager.setCookie(origin, cookies[index]) {
-            installCookie(index + 1, cookies)
+            if (!disposed) installCookie(index + 1, cookies)
         }
     }
 
