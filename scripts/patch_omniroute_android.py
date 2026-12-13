@@ -114,12 +114,4 @@ replace_once(
 ''',
 )
 
-# Android uses its built-in image pipeline. Avoid packaging desktop sharp/ONNX
-# native addons; OmniRoute's image-normalization path is fail-open without sharp.
-replace_once(
-    "next.config.mjs",
-    "const nextConfig = {\n",
-    "const nextConfig = {\n  images: { unoptimized: true },\n",
-)
-
-print("OmniRoute Android mobile profile patches applied.")
+# Upstream already sets images.unoptimized=true; preserve that setting.\n\nprint("OmniRoute Android mobile profile patches applied.")
