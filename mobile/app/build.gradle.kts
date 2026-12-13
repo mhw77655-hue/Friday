@@ -71,7 +71,7 @@ plugins {
     // native libraries. No Node runtime is downloaded by the installed app.
     sourceSets {
         getByName("main").jniLibs.srcDir(
-            layout.buildDirectory.dir("generated/omniroute-node-mobile/jniLibs")
+            project.layout.buildDirectory.dir("generated/omniroute-node-mobile/jniLibs")
         )
     }
 
