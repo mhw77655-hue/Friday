@@ -36,7 +36,24 @@ class OmniRouteCredentialStore(context: Context) : OmniRouteCredentialSource {
         prefs.getString(KEY_BASE_URL, DEFAULT_BASE_URL)?.trim()?.takeIf { it.isNotBlank() }
 
     @Synchronized
-    override fun readApiKey(): String? = runCatching {
+    override fun readApiKey(): String? {
+        val payload = readEncryptedPayload() ?: return null
+        val storedJson = runCatching { JSONObject(payload) }.getOrNull()
+        return storedJson?.optString("api_key")
+            ?.takeIf { it.isNotBlank() && it != "null" }
+            ?: payload.takeIf { it.isNotBlank() }
+    }
+
+    @Synchronized
+    fun readKeyId(): String? {
+        val payload = readEncryptedPayload() ?: return null
+        return runCatching {
+            JSONObject(payload).optString("key_id")
+                .takeIf { it.isNotBlank() && it != "null" }
+        }.getOrNull()
+    }
+
+    private fun readEncryptedPayload(): String? = runCatching {
         val ciphertext = prefs.getString(KEY_CIPHERTEXT, null) ?: return null
         val iv = prefs.getString(KEY_IV, null) ?: return null
         val cipher = Cipher.getInstance(TRANSFORMATION)
@@ -53,16 +70,23 @@ class OmniRouteCredentialStore(context: Context) : OmniRouteCredentialSource {
         !readApiKey().isNullOrBlank() && validBaseUrl(readBaseUrl())
 
     @Synchronized
-    fun save(baseUrl: String, apiKey: String) {
+    fun save(baseUrl: String, apiKey: String, keyId: String? = null) {
         val normalizedUrl = normalizeBaseUrl(baseUrl)
             ?: throw IllegalArgumentException("OmniRoute URL must be HTTPS and contain only an origin.")
         val key = apiKey.trim()
         require(key.length in 20..512 && !key.contains('\n') && !key.contains('\r')) {
             "OmniRoute API key is empty or malformed."
         }
+        require(keyId == null || keyId.matches(Regex("[A-Za-z0-9_-]{1,128}"))) {
+            "OmniRoute key identifier is malformed."
+        }
+        val encryptedPayload = JSONObject()
+            .put("api_key", key)
+            .put("key_id", keyId ?: JSONObject.NULL)
+            .toString()
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
-        val encrypted = cipher.doFinal(key.toByteArray(Charsets.UTF_8))
+        val encrypted = cipher.doFinal(encryptedPayload.toByteArray(Charsets.UTF_8))
         check(prefs.edit()
             .putString(KEY_BASE_URL, normalizedUrl)
             .putString(KEY_CIPHERTEXT, Base64.encodeToString(encrypted, Base64.NO_WRAP))

@@ -178,7 +178,7 @@ fun SettingsScreen(
             }
             val generated = provisioned.getOrThrow()
             val saved = withContext(Dispatchers.IO) {
-                runCatching { omniRouteStore.save(omniRouteUrl, generated.secret) }
+                runCatching { omniRouteStore.save(omniRouteUrl, generated.secret, generated.id) }
             }
             if (saved.isFailure) {
                 withContext(Dispatchers.IO) {
@@ -897,7 +897,7 @@ fun SettingsScreen(
         SettingsGroup("Friday Builder — OmniRoute", if (omniRouteConnected) "Inference key stored securely · subscription provider setup" else "Not configured · sign in inside Friday", omniRouteExpanded, { omniRouteExpanded = !omniRouteExpanded }) {
         SectionLabel("OMNIROUTE — MACHINE-SIDE BUILDER")
         Text(
-            text = "Friday manages its own OmniRoute connection. Enter the gateway management password here; Friday creates a non-management inference key, stores it with Android Keystore encryption, and never saves the management password. Provider sign-in stays inside this Friday screen. Builder requests are pinned to auto/subscription; no local-model, free/keyless, or paid API fallback is enabled.",
+            text = "Friday manages its own OmniRoute connection. Enter the gateway management password here; Friday creates an inference-only key restricted to auto/subscription, stores it with Android Keystore encryption, and never saves the management password. Provider sign-in stays inside this Friday screen. No local-model, free/keyless, or paid API fallback is enabled.",
             style = FridayType.Label,
             modifier = Modifier.padding(bottom = 8.dp)
         )
@@ -906,6 +906,7 @@ fun SettingsScreen(
             onValueChange = { omniRouteUrl = it.trim().take(240) },
             label = { Text("OmniRoute server URL") },
             singleLine = true,
+            enabled = !omniRouteConnected && !omniRouteBusy && !omniRouteTesting,
             modifier = Modifier.fillMaxWidth()
         )
         if (!omniRouteMfaRequired) {
@@ -915,6 +916,7 @@ fun SettingsScreen(
                 label = { Text("OmniRoute management password") },
                 visualTransformation = PasswordVisualTransformation(),
                 singleLine = true,
+                enabled = !omniRouteBusy,
                 modifier = Modifier.fillMaxWidth()
             )
             Button(
@@ -947,6 +949,7 @@ fun SettingsScreen(
                 onValueChange = { omniRouteMfaCode = it.trim().take(64) },
                 label = { Text("Authenticator / recovery code") },
                 singleLine = true,
+                enabled = !omniRouteBusy,
                 modifier = Modifier.fillMaxWidth()
             )
             Button(
@@ -1058,32 +1061,56 @@ fun SettingsScreen(
             TextButton(
                 enabled = !omniRouteBusy && !omniRouteTesting,
                 onClick = {
-                    omniRouteBusy = true
-                    scope.launch {
-                        val cleared = withContext(Dispatchers.IO) {
-                            runCatching { omniRouteStore.clear() }
-                        }
-                        if (cleared.isSuccess) {
-                            omniRouteConnected = false
-                            omniRouteDashboardCookies = emptyList()
-                            omniRouteProviderSetupOpen = false
-                            omniRouteManager.clearSession()
-                            CookieManager.getInstance().removeAllCookies {
-                                CookieManager.getInstance().flush()
-                            }
-                            omniRouteStatus = "Friday's OmniRoute inference key was deleted from Android Keystore-backed storage."
-                            withContext(Dispatchers.IO) {
-                                runCatching {
-                                    ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker.wakeAfterResourceChange(context)
+                    val keyId = omniRouteStore.readKeyId()
+                    if (keyId != null && !omniRouteManager.isAuthenticated()) {
+                        omniRouteStatus = "Sign in to OmniRoute above first. Friday must revoke its remote inference key before disconnecting."
+                    } else {
+                        omniRouteBusy = true
+                        scope.launch {
+                            val remoteRevoked = if (keyId == null) {
+                                null
+                            } else {
+                                withContext(Dispatchers.IO) {
+                                    omniRouteManager.revokeBuilderInferenceKey(keyId)
                                 }
                             }
-                        } else {
-                            omniRouteStatus = cleared.exceptionOrNull()?.message ?: "OmniRoute credentials could not be cleared."
+                            if (remoteRevoked == false) {
+                                omniRouteStatus = "OmniRoute did not confirm remote key revocation. Friday kept the local credential."
+                            } else {
+                                val cleared = withContext(Dispatchers.IO) {
+                                    runCatching { omniRouteStore.clear() }
+                                }
+                                if (cleared.isSuccess) {
+                                    omniRouteConnected = false
+                                    omniRouteDashboardCookies = emptyList()
+                                    omniRouteProviderSetupOpen = false
+                                    omniRouteManager.clearSession()
+                                    CookieManager.getInstance().removeAllCookies {
+                                        CookieManager.getInstance().flush()
+                                    }
+                                    omniRouteStatus = if (keyId == null) {
+                                        "Legacy local credential removed. Its remote key was not managed by Friday and must be revoked in the embedded OmniRoute dashboard."
+                                    } else {
+                                        "Friday revoked the remote inference key and removed its local Android Keystore credential."
+                                    }
+                                    withContext(Dispatchers.IO) {
+                                        runCatching {
+                                            ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker.wakeAfterResourceChange(context)
+                                        }
+                                    }
+                                } else {
+                                    omniRouteStatus = if (keyId == null) {
+                                        "Local credential cleanup failed. The legacy remote key was not revoked."
+                                    } else {
+                                        "The remote key was revoked, but local credential cleanup failed. Builder requests will be rejected by OmniRoute."
+                                    }
+                                }
+                            }
+                            omniRouteBusy = false
                         }
-                        omniRouteBusy = false
                     }
                 }
-            ) { Text("Disconnect OmniRoute") }
+            ) { Text("Revoke and disconnect OmniRoute") }
         }
         Text(text = omniRouteStatus, style = FridayType.Technical, modifier = Modifier.padding(bottom = 16.dp))
         }

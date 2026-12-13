@@ -2,7 +2,7 @@ package ai.friday.assistant.cloud
 
 import okhttp3.Cookie
 import okhttp3.CookieJar
-import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -111,7 +111,8 @@ class OmniRouteManagementClient(
 
             val payload = JSONObject()
                 .put("name", "Friday Android Builder")
-                .put("modelAccessMode", "all")
+                .put("modelAccessMode", "restricted")
+                .put("allowedModels", JSONArray().put(OmniRouteCloudProvider.SUBSCRIPTION_ONLY_MODEL))
                 .put("noLog", true)
                 .put("scopes", JSONArray())
             val created = request("/api/keys", "POST", payload, csrf)
@@ -133,6 +134,9 @@ class OmniRouteManagementClient(
     }
 
     @Synchronized
+    fun isAuthenticated(): Boolean = authenticated
+
+    @Synchronized
     fun revokeBuilderInferenceKey(id: String): Boolean {
         if (!authenticated || !id.matches(Regex("[A-Za-z0-9_-]{1,128}"))) return false
         val csrfResponse = request("/api/auth/csrf", "GET") ?: return false
@@ -147,7 +151,7 @@ class OmniRouteManagementClient(
     @Synchronized
     fun webViewCookies(): List<String> {
         val origin = baseUrl ?: return emptyList()
-        val url = runCatching { HttpUrl.get(origin) }.getOrNull() ?: return emptyList()
+        val url = runCatching { origin.toHttpUrl() }.getOrNull() ?: return emptyList()
         return cookieJar?.loadForRequest(url).orEmpty().map { cookie ->
             buildString {
                 append(cookie.name).append('=').append(cookie.value)
