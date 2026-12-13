@@ -26,38 +26,6 @@ internal class OmniRouteEmbeddedBrowser(
     private val primary = WebView(context)
     private var disposed = false
 
-    init {
-        cookieManager.setAcceptCookie(true)
-        addView(
-            primary,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-        )
-        configure(primary)
-        primary.webChromeClient = popupChromeClient
-        installCookie(0, cookies.toList())
-    }
-
-    @SuppressLint("SetJavaScriptEnabled")
-    private fun configure(webView: WebView) {
-        webView.settings.javaScriptEnabled = true
-        webView.settings.domStorageEnabled = true
-        webView.settings.javaScriptCanOpenWindowsAutomatically = true
-        webView.settings.setSupportMultipleWindows(true)
-        webView.settings.allowFileAccess = false
-        webView.settings.allowContentAccess = false
-        webView.settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-        webView.webViewClient = secureWebViewClient()
-    }
-
-    private fun secureWebViewClient() = object : WebViewClient() {
-        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-            return request.url.scheme != "https"
-        }
-    }
-
     private val popupChromeClient = object : WebChromeClient() {
         override fun onCreateWindow(
             view: WebView,
@@ -87,6 +55,38 @@ internal class OmniRouteEmbeddedBrowser(
                 window.stopLoading()
                 window.destroy()
             }
+        }
+    }
+
+    init {
+        cookieManager.setAcceptCookie(true)
+        addView(
+            primary,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+        configure(primary)
+        primary.webChromeClient = popupChromeClient
+        installCookie(0, cookies.toList())
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun configure(webView: WebView) {
+        webView.settings.javaScriptEnabled = true
+        webView.settings.domStorageEnabled = true
+        webView.settings.javaScriptCanOpenWindowsAutomatically = true
+        webView.settings.setSupportMultipleWindows(true)
+        webView.settings.allowFileAccess = false
+        webView.settings.allowContentAccess = false
+        webView.settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+        webView.webViewClient = secureWebViewClient()
+    }
+
+    private fun secureWebViewClient() = object : WebViewClient() {
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+            return request.url.scheme != "https"
         }
     }
 
