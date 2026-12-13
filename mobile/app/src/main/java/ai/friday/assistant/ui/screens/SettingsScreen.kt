@@ -172,8 +172,11 @@ fun SettingsScreen(
                 runCatching { omniRouteStore.save(omniRouteUrl, generated.secret) }
             }
             if (saved.isFailure) {
+                withContext(Dispatchers.IO) {
+                    omniRouteManager.revokeBuilderInferenceKey(generated.id)
+                    omniRouteManager.clearSession()
+                }
                 omniRouteStatus = saved.exceptionOrNull()?.message ?: "Friday's inference key could not be stored securely."
-                omniRouteManager.clearSession()
                 return
             }
             omniRouteConnected = true
