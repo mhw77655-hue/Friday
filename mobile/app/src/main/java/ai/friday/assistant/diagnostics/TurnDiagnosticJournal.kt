@@ -34,7 +34,9 @@ class TurnDiagnosticJournal(
         val outcome: Outcome,
         val elapsedMs: Long?,
         val componentId: String? = null,
-        val failureCode: String? = null
+        val failureCode: String? = null,
+        val failureClass: String? = null,
+        val failureStack: String? = null
     )
 
     enum class Stage {
@@ -66,7 +68,9 @@ class TurnDiagnosticJournal(
         outcome: Outcome = Outcome.OBSERVED,
         elapsedMs: Long? = null,
         componentId: String? = null,
-        failureCode: String? = null
+        failureCode: String? = null,
+        failureClass: String? = null,
+        failureStack: String? = null
     ) = synchronized(lock) {
         require(exchangeId >= 0L)
         val root = readRoot()
@@ -81,6 +85,8 @@ class TurnDiagnosticJournal(
                 .put("elapsed_ms", elapsedMs?.coerceAtLeast(0L) ?: JSONObject.NULL)
                 .put("component_id", componentId?.takeIf { COMPONENT_ID.matches(it) } ?: JSONObject.NULL)
                 .put("failure_code", failureCode?.takeIf { it in FAILURE_CODES } ?: JSONObject.NULL)
+                .put("failure_class", failureClass?.takeIf { FAILURE_CLASS.matches(it) } ?: JSONObject.NULL)
+                .put("failure_stack", failureStack?.takeIf { it.length <= MAX_FAILURE_STACK_CHARS && FAILURE_STACK.matches(it) } ?: JSONObject.NULL)
         )
         val bounded = JSONArray()
         val first = (events.length() - maxEvents).coerceAtLeast(0)
@@ -105,6 +111,9 @@ class TurnDiagnosticJournal(
                 val elapsed = if (item.isNull("elapsed_ms")) null else item.optLong("elapsed_ms")
                 val componentId = if (item.isNull("component_id")) null else item.optString("component_id").takeIf { COMPONENT_ID.matches(it) }
                 val failureCode = if (item.isNull("failure_code")) null else item.optString("failure_code").takeIf { it in FAILURE_CODES }
+                val failureClass = if (item.isNull("failure_class")) null else item.optString("failure_class").takeIf { FAILURE_CLASS.matches(it) }
+                val failureStack = if (item.isNull("failure_stack")) null else item.optString("failure_stack")
+                    .takeIf { it.length <= MAX_FAILURE_STACK_CHARS && FAILURE_STACK.matches(it) }
                 add(Event(
                     atEpochMs = item.optLong("at_epoch_ms"),
                     exchangeId = item.optLong("exchange_id"),
@@ -113,7 +122,9 @@ class TurnDiagnosticJournal(
                     outcome = outcome,
                     elapsedMs = elapsed,
                     componentId = componentId,
-                    failureCode = failureCode
+                    failureCode = failureCode,
+                    failureClass = failureClass,
+                    failureStack = failureStack
                 ))
             }
         }
@@ -135,7 +146,9 @@ class TurnDiagnosticJournal(
                     .put("outcome", event.outcome.name)
                     .put("elapsed_ms", event.elapsedMs ?: JSONObject.NULL)
                     .put("component_id", event.componentId ?: JSONObject.NULL)
-                    .put("failure_code", event.failureCode ?: JSONObject.NULL))
+                    .put("failure_code", event.failureCode ?: JSONObject.NULL)
+                    .put("failure_class", event.failureClass ?: JSONObject.NULL)
+                    .put("failure_stack", event.failureStack ?: JSONObject.NULL))
             }
         }
         JSONObject()
@@ -153,6 +166,8 @@ class TurnDiagnosticJournal(
                 .put("audio_included", false)
                 .put("personal_memory_included", false)
                 .put("exception_messages_included", false)
+                .put("exception_classes_included", true)
+                .put("exception_stack_frames_included", true)
                 .put("credentials_included", false))
             .toString(2)
     }
@@ -168,6 +183,9 @@ class TurnDiagnosticJournal(
         const val FILE_NAME = "turn-lifecycle.json"
         const val MAX_EVENTS = 2_000
         private val COMPONENT_ID = Regex("^[a-zA-Z0-9_.-]{1,96}$")
+        private val FAILURE_CLASS = Regex("^[A-Za-z0-9_.$]{1,160}$")
+        private val FAILURE_STACK = Regex("^[A-Za-z0-9_.$#<>:-]+(?:\\n[A-Za-z0-9_.$#<>:-]+)*$")
+        private const val MAX_FAILURE_STACK_CHARS = 1_600
         private val FAILURE_CODES = setOf(
             "ILLEGAL_STATE", "ILLEGAL_ARGUMENT", "SECURITY", "IO",
             "DATABASE", "NULL_POINTER", "TIMEOUT", "REMOTE", "OTHER"
@@ -190,9 +208,13 @@ object FridayTurnDiagnostics {
         outcome: TurnDiagnosticJournal.Outcome = TurnDiagnosticJournal.Outcome.OBSERVED,
         elapsedMs: Long? = null,
         componentId: String? = null,
-        failureCode: String? = null
+        failureCode: String? = null,
+        failureClass: String? = null,
+        failureStack: String? = null
     ) {
-        runCatching { journal?.record(exchangeId, stage, route, outcome, elapsedMs, componentId, failureCode) }
+        runCatching {
+            journal?.record(exchangeId, stage, route, outcome, elapsedMs, componentId, failureCode, failureClass, failureStack)
+        }
     }
 
     fun exportJson(appVersion: String, sourceRevision: String, androidApi: Int): String =
