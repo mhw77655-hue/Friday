@@ -506,7 +506,10 @@ class TurnPathAssemblyTest {
             )
         )
 
-        assertTrue("the production cognition organ must complete: ${result.failure}", result.success)
+        assertTrue(
+            "the production cognition organ must complete; failure=${result.failure}; transitions=${result.transitions}",
+            result.success
+        )
         assertTrue(sentPrompt.orEmpty().contains("What can you do, Friday?"))
         assertTrue(result.transitions.any {
             it.organId == "cognition.integrator" && it.success
