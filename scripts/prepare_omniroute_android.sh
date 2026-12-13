@@ -84,6 +84,11 @@ pack_package "sqlite-vec@0.1.9" "sqlite-vec"
 pack_package "onnxruntime-node@1.30.0" "onnxruntime-node"
 pack_package "wreq-js@$WREQ_VERSION" "wreq-js"
 
+# Keep optional compression packages out of the mobile build. The normal
+# compression worker remains fail-open; Friday's inference path does not need
+# a local ONNX/LLMLingua runtime.
+rm -rf "$OMNIROUTE_DIR/node_modules/@atjsh/llmlingua-2" "$OMNIROUTE_DIR/node_modules/js-tiktoken"
+
 # esbuild's optional platform binary is already in the npm tree. Its installer
 # only verifies and links that binary; it does not compile or execute project code.
 if [[ -f node_modules/esbuild/install.js ]]; then
