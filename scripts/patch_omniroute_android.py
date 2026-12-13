@@ -114,7 +114,13 @@ replace_once(
 ''',
 )
 
-# Upstream already sets images.unoptimized=true; preserve that setting.\n\n# Desktop-only process managers, container sandboxes and ACP child processes
+# Upstream already sets images.unoptimized=true; preserve that setting.\n\nreplace_once(
+    "src/lib/services/ServiceSupervisor.ts",
+    "  async start(): Promise<ServiceStatus> {\\n",
+    "  async start(): Promise<ServiceStatus> {\\n    if (process.env.FRIDAY_ANDROID_EMBEDDED === \"1\") throw new Error(\"Sidecar processes are disabled in Friday's embedded Android runtime.\");\\n",
+)
+
+# Desktop-only process managers, container sandboxes and ACP child processes
 # are not part of Friday's embedded inference surface.
 replace_once(
     "src/lib/versionManager/processManager.ts",
