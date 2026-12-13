@@ -183,7 +183,7 @@ class OmniRouteManagementClient(
 
     private fun hasSessionCookie(): Boolean {
         val origin = baseUrl ?: return false
-        val url = runCatching { HttpUrl.get(origin) }.getOrNull() ?: return false
+        val url = runCatching { origin.toHttpUrl() }.getOrNull() ?: return false
         return cookieJar?.loadForRequest(url)?.any { it.name == "auth_token" } == true
     }
 
