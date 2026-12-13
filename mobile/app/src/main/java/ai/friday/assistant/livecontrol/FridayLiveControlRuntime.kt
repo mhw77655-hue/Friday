@@ -121,7 +121,7 @@ object FridayLiveControlRuntime {
     fun setEnabled(context: Context, enabled: Boolean): Boolean {
         val store = FridayLiveControlStore(context)
         val allowed = store.setEnabled(enabled)
-        if (allowed) start(context) else client?.stop()
+        if (allowed) start(context) else stop(context)
         return allowed
     }
 
