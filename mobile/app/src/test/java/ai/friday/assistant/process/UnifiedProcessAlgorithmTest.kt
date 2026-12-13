@@ -101,10 +101,14 @@ class UnifiedProcessAlgorithmTest {
     }
 
     @Test
-    fun `cognitive integrator failure falls back to local expression with safe evidence`() = runBlocking {
+    fun `neural cognition failure is explicit and never degrades into local expression`() = runBlocking {
+        var localExpressionCalls = 0
         val algorithm = UnifiedProcessAlgorithm(
             cognitiveReply = { throw IllegalStateException("private exception text must not be recorded") },
-            localExpression = { "Safe local fallback." }
+            localExpression = {
+                localExpressionCalls++
+                "Unsafe local expression fallback."
+            }
         )
         val result = algorithm.processTurn(
             UnifiedProcessAlgorithm.TurnRequest(
@@ -116,20 +120,46 @@ class UnifiedProcessAlgorithmTest {
             )
         )
 
-        assertTrue(result.success)
-        assertEquals("Safe local fallback.", result.replyText)
-        assertEquals(null, result.failure)
+        assertFalse(result.success)
+        assertEquals(
+            "Friday couldn't complete the neural response for this turn. No neural response was generated.",
+            result.replyText
+        )
+        assertTrue(result.failure.orEmpty().contains("IllegalStateException"))
+        assertEquals(0, localExpressionCalls)
+        assertFalse(result.transitions.any { it.organId == "expression.local" })
         val failed = result.transitions.first { it.organId == "cognition.integrator" }
         assertFalse(failed.success)
         assertEquals("ILLEGAL_STATE", failed.evidence["failure_code"])
         assertEquals(IllegalStateException::class.java.name, failed.evidence["failure_class"])
         assertEquals("[REDACTED]", failed.evidence["failure_message"])
         assertFalse(failed.evidence["failure_stack"].isNullOrBlank())
-        assertEquals(UnifiedProcessAlgorithm.ProcessEvent.LOCAL_EXPRESSION_REQUIRED, failed.evidence["fallback"])
-        assertTrue(result.transitions.any { it.organId == "expression.local" && it.success })
+        assertEquals("neural_failed_no_expression_fallback", failed.evidence["route"])
+        assertEquals(null, failed.evidence["fallback"])
         assertFalse(result.transitions.any { transition ->
             transition.evidence.values.any { it.contains("private exception text") }
         })
+    }
+
+    @Test
+    fun `model-free cognition failure may use the explicit local expression fallback`() = runBlocking {
+        val algorithm = UnifiedProcessAlgorithm(
+            cognitiveReply = { throw IllegalStateException("private exception text") },
+            localExpression = { "Safe local expression." }
+        )
+        val result = algorithm.processTurn(
+            UnifiedProcessAlgorithm.TurnRequest(
+                text = "Continue under resource limits",
+                sessionContext = null,
+                interlocutor = null,
+                allowLocalModelWake = false,
+                sendBlock = {}
+            )
+        )
+
+        assertTrue(result.success)
+        assertEquals("Safe local expression.", result.replyText)
+        assertTrue(result.transitions.any { it.organId == "expression.local" && it.success })
     }
 
     @Test
