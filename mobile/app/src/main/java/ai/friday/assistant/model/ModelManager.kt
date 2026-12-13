@@ -1153,6 +1153,27 @@ class ModelManager(
         runCatching(block)
     }
 
+    /** Preserve actionable failure identity without copying exception messages that may contain user data. */
+    private fun reportGenerationFailure(operation: String, failure: Throwable) {
+        val stack = failure.stackTrace.take(8).joinToString("\n") {
+            "${it.className}.${it.methodName}(${it.fileName ?: "Unknown"}:${it.lineNumber})"
+        }.take(1600)
+        failureSurface?.report(
+            ai.friday.assistant.failure.FailureReport(
+                subsystem = "MODEL",
+                operation = operation,
+                severity = ai.friday.assistant.failure.FailureSeverity.ERROR,
+                category = ai.friday.assistant.failure.FailureCategory.MODEL,
+                message = "Model generation failed (${failure.javaClass.name}).",
+                source = "ModelManager.$operation",
+                cause = failure.javaClass.name,
+                metadata = mapOf("stack" to stack),
+                recoverability = ai.friday.assistant.failure.Recoverability.RETRYABLE,
+                recoveryAction = ai.friday.assistant.failure.RecoveryAction.RETRY
+            )
+        )
+    }
+
     private suspend fun attemptSend(
         message: String,
         attempt: Int,
@@ -1219,6 +1240,7 @@ class ModelManager(
                 delay(RETRY_DELAYS_MS.getOrElse(attempt) { RETRY_DELAYS_MS.last() })
                 attemptSend(message, attempt + 1, pinnedHandle, generationId, listener)
             } else {
+                reportGenerationFailure("attempt_send", failure)
                 _lastReply.value = MODEL_SERVER_UNREACHABLE_REPLY
                 notifyGeneration {
                     listener?.onFailed(generationId, attempt, failure.message ?: MODEL_SERVER_UNREACHABLE_REPLY)
@@ -1230,12 +1252,13 @@ class ModelManager(
                 delay(RETRY_DELAYS_MS.getOrElse(attempt) { RETRY_DELAYS_MS.last() })
                 attemptSend(message, attempt + 1, pinnedHandle, generationId, listener)
             } else {
+                reportGenerationFailure("attempt_send", e)
                 _lastReply.value = MODEL_SERVER_UNREACHABLE_REPLY
                 notifyGeneration {
                     listener?.onFailed(generationId, attempt, e.message ?: MODEL_SERVER_UNREACHABLE_REPLY)
                 }
                 _status.value =
-                    "$providerLabel brain unreachable after ${attempt + 1} attempts (${e.message})"
+                    "$providerLabel brain unreachable after ${attempt + 1} attempts (${e.javaClass.simpleName})"
             }
         }
     }
@@ -1286,23 +1309,7 @@ class ModelManager(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
-            val stack = failure.stackTrace.take(8).joinToString("\n") {
-                "${it.className}.${it.methodName}(${it.fileName ?: "Unknown"}:${it.lineNumber})"
-            }.take(1600)
-            failureSurface?.report(
-                ai.friday.assistant.failure.FailureReport(
-                    subsystem = "MODEL",
-                    operation = "send_with_context_async",
-                    severity = ai.friday.assistant.failure.FailureSeverity.ERROR,
-                    category = ai.friday.assistant.failure.FailureCategory.MODEL,
-                    message = "Model generation failed (${failure.javaClass.name}).",
-                    source = "ModelManager.sendWithContextAsync",
-                    cause = failure.javaClass.name,
-                    metadata = mapOf("stack" to stack),
-                    recoverability = ai.friday.assistant.failure.Recoverability.RETRYABLE,
-                    recoveryAction = ai.friday.assistant.failure.RecoveryAction.RETRY
-                )
-            )
+            reportGenerationFailure("send_with_context_async", failure)
             _lastReply.value = MODEL_SERVER_UNREACHABLE_REPLY
             _status.value = "generation failed (${failure.javaClass.simpleName})"
             MODEL_SERVER_UNREACHABLE_REPLY
