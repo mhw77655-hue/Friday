@@ -1,0 +1,151 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+WORK="${RUNNER_TEMP:-$ROOT/.build}/friday-omniroute-android"
+SDK_ARCHIVE="$WORK/nodejs-mobile-android.zip"
+SDK_DIR="$WORK/node-sdk"
+OMNIROUTE_DIR="$WORK/OmniRoute"
+STAGING="$WORK/standalone"
+OUT="$ROOT/friday-omniroute-android-runtime.zip"
+
+NODE_TAG="v24.22.1-0"
+NODE_URL="https://github.com/fogtape/nodejs-mobile/releases/download/$NODE_TAG/nodejs-mobile-android-24.22.1-0.zip"
+NODE_SHA256="d6fd9f610fe5d81fede8f0d400c5a62723247725a19831835f15abf4f0604250"
+OMNIROUTE_REF="release/v3.8.55"
+WREQ_VERSION="3.2.0"
+
+command -v curl >/dev/null
+command -v unzip >/dev/null
+command -v zip >/dev/null
+command -v git >/dev/null
+command -v python3 >/dev/null
+command -v npm >/dev/null
+command -v sha256sum >/dev/null
+
+rm -rf "$WORK" "$ROOT/mobile/app/src/main/cpp/node-include"
+mkdir -p "$SDK_DIR" "$STAGING" \
+  "$ROOT/mobile/app/src/main/jniLibs/arm64-v8a" \
+  "$ROOT/mobile/app/src/main/jniLibs/x86_64" \
+  "$ROOT/mobile/app/src/main/assets"
+
+echo "[Friday OmniRoute] Downloading pinned Android Node.js $NODE_TAG SDK"
+curl --fail --location --retry 3 --retry-all-errors "$NODE_URL" --output "$SDK_ARCHIVE"
+echo "$NODE_SHA256  $SDK_ARCHIVE" | sha256sum --check
+unzip -q "$SDK_ARCHIVE" -d "$SDK_DIR"
+
+HEADER_FILE="$(find "$SDK_DIR" -type f -path '*/include/node/node.h' -print -quit)"
+if [[ -z "$HEADER_FILE" ]]; then
+  echo "::error::Pinned Node Android SDK does not contain include/node/node.h"
+  exit 1
+fi
+cp -a "$(dirname "$HEADER_FILE")/." "$ROOT/mobile/app/src/main/cpp/node-include/"
+
+for ABI in arm64-v8a x86_64; do
+  NODE_LIB="$(find "$SDK_DIR" -type f -path "*/$ABI/libnode.so" -print -quit)"
+  if [[ -z "$NODE_LIB" ]]; then
+    echo "::error::Pinned Node Android SDK has no libnode.so for $ABI"
+    exit 1
+  fi
+  ABI_DIR="$(dirname "$NODE_LIB")"
+  cp -a "$ABI_DIR"/*.so "$ROOT/mobile/app/src/main/jniLibs/$ABI/"
+  test -s "$ROOT/mobile/app/src/main/jniLibs/$ABI/libnode.so"
+done
+
+echo "[Friday OmniRoute] Checking out pinned OmniRoute $OMNIROUTE_REF"
+git clone --depth 1 --branch "$OMNIROUTE_REF" https://github.com/cheaper-inference/OmniRoute.git "$OMNIROUTE_DIR"
+python3 "$ROOT/scripts/patch_omniroute_android.py" --root "$OMNIROUTE_DIR"
+
+cd "$OMNIROUTE_DIR"
+echo "[Friday OmniRoute] Installing the pinned upstream dependency graph"
+npm ci --ignore-scripts --no-audit --no-fund
+
+# esbuild's optional platform binary is already in the npm tree. Its installer
+# only verifies and links that binary; it does not compile or execute project code.
+if [[ -f node_modules/esbuild/install.js ]]; then
+  node node_modules/esbuild/install.js
+fi
+
+echo "[Friday OmniRoute] Building the standalone Next.js server with Android-safe profile"
+OMNIROUTE_BUILD_PROFILE=minimal \
+OMNIROUTE_MITM_STUB=1 \
+OMNIROUTE_BETTER_SQLITE3_STUB=1 \
+OMNIROUTE_SKIP_NATIVE_DEP_CHECK=1 \
+OMNIROUTE_USE_TURBOPACK=0 \
+NEXT_TELEMETRY_DISABLED=1 \
+npm run build
+
+UPSTREAM_STANDALONE="$OMNIROUTE_DIR/.build/next/standalone"
+if [[ ! -s "$UPSTREAM_STANDALONE/server.js" ]]; then
+  echo "::error::OmniRoute standalone build did not produce server.js"
+  exit 1
+fi
+
+# Dereference build-host symlinks so the APK asset archive contains ordinary,
+# self-contained files that Android can safely extract into Friday's sandbox.
+cp -aL "$UPSTREAM_STANDALONE/." "$STAGING/"
+
+# Keep the Android ARM64 wreq-js N-API binding. Other host-native addons are
+# excluded; core routing uses node:sqlite and Node's built-in fetch on all ABIs.
+mkdir -p "$WORK/wreq-package" "$STAGING/node_modules/@wreq-js"
+WREQ_TARBALL="$(npm pack "@wreq-js/binding-android-arm64@$WREQ_VERSION" --silent --pack-destination "$WORK")"
+tar -xzf "$WORK/$WREQ_TARBALL" -C "$WORK/wreq-package"
+rm -rf "$STAGING/node_modules/@wreq-js/binding-android-arm64"
+mv "$WORK/wreq-package/package" "$STAGING/node_modules/@wreq-js/binding-android-arm64"
+
+rm -rf \
+  "$STAGING/node_modules/@img" \
+  "$STAGING/node_modules/sharp" \
+  "$STAGING/node_modules/onnxruntime-node" \
+  "$STAGING/node_modules/sqlite-vec" \
+  "$STAGING/node_modules/@sqlite.org" \
+  "$STAGING/node_modules/better-sqlite3/build/Release" \
+  "$STAGING/node_modules/better-sqlite3/build/Debug"
+find "$STAGING/node_modules" -type d \
+  \( -name 'binding-linux-*' -o -name 'binding-darwin-*' -o -name 'binding-win32-*' \) \
+  -prune -exec rm -rf {} +
+find "$STAGING/node_modules" -type f -name '*.node' \
+  ! -path "$STAGING/node_modules/@wreq-js/binding-android-arm64/*" -delete
+find "$STAGING/node_modules" -type f -name '*.so' -delete
+find "$STAGING" -type f -name '*.map' -delete
+
+# No desktop ELF/N-API payload may leak into the Android JavaScript bundle.
+UNEXPECTED_NATIVE="$(find "$STAGING" -type f \( -name '*.node' -o -name '*.so' \) \
+  ! -path "$STAGING/node_modules/@wreq-js/binding-android-arm64/*" -print)"
+if [[ -n "$UNEXPECTED_NATIVE" ]]; then
+  echo "::error::Unexpected desktop native binaries remain in OmniRoute bundle:"
+  printf '%s\n' "$UNEXPECTED_NATIVE"
+  exit 1
+fi
+test -s "$STAGING/server.js"
+
+cat > "$STAGING/friday-runtime-manifest.json" <<EOF
+{
+  "owner": "Friday",
+  "omniroute_ref": "$OMNIROUTE_REF",
+  "node_android_sdk": "$NODE_TAG",
+  "node_android_sdk_sha256": "$NODE_SHA256",
+  "wreq_android_arm64": "$WREQ_VERSION",
+  "data_dir": "Friday noBackupFilesDir",
+  "bind": "127.0.0.1:20128",
+  "runtime_mode": "embedded-jni"
+}
+EOF
+
+rm -f "$ROOT/mobile/app/src/main/assets/omniroute-runtime.zip"
+(
+  cd "$STAGING"
+  zip -q -9 -r "$ROOT/mobile/app/src/main/assets/omniroute-runtime.zip" .
+)
+
+cd "$ROOT"
+rm -f "$OUT"
+zip -q -r "$OUT" \
+  mobile/app/src/main/jniLibs/arm64-v8a \
+  mobile/app/src/main/jniLibs/x86_64 \
+  mobile/app/src/main/cpp/node-include \
+  mobile/app/src/main/assets/omniroute-runtime.zip
+
+echo "[Friday OmniRoute] Runtime artifact ready:"
+ls -lh "$OUT" mobile/app/src/main/assets/omniroute-runtime.zip
+sha256sum "$OUT"
