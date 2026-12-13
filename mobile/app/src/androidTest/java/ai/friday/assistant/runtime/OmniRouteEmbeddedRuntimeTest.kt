@@ -23,9 +23,10 @@ class OmniRouteEmbeddedRuntimeTest {
                 "Friday should start its bundled OmniRoute service",
                 OmniRouteRuntimeService.start(context)
             )
+            val runtimeReady = OmniRouteRuntimeService.awaitReady(context, 180_000L)
             assertTrue(
                 "The embedded Node/OmniRoute server should become healthy. Runtime error: ${OmniRouteRuntimeService.lastError(context)}",
-                OmniRouteRuntimeService.awaitReady(context, 180_000L)
+                runtimeReady
             )
 
             val runtimeDirectory = File(context.noBackupFilesDir, "omniroute-runtime")
