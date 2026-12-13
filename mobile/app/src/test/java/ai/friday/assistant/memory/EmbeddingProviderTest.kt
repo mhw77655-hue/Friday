@@ -18,7 +18,7 @@ import java.util.Arrays
  * fast and uses lexical memory retrieval. Learned semantic embeddings remain
  * explicitly unavailable until a real Friday-owned on-device backend is added
  * and verified.
-
+ */
 @RunWith(JUnit4::class)
 class EmbeddingProviderTest {
 
