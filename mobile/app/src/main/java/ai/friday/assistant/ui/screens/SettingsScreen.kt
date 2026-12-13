@@ -157,6 +157,13 @@ fun SettingsScreen(
     var omniRouteStatus by remember { mutableStateOf(if (omniRouteStore.isConfigured()) "Friday's inference key is encrypted locally. Sign in to manage subscription providers." else "Builder is waiting for an OmniRoute connection.") }
     var omniRouteExpanded by remember { mutableStateOf(true) }
 
+    DisposableEffect(omniRouteManager) {
+        onDispose {
+            omniRouteManager.clearSession()
+            CookieManager.getInstance().removeAllCookies(null)
+        }
+    }
+
     suspend fun finishOmniRouteSignIn() {
         if (!omniRouteConnected) {
             val provisioned = withContext(Dispatchers.IO) {
