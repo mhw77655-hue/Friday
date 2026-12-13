@@ -190,7 +190,7 @@ object VoiceModelManifest {
     )
 
     val ALL: List<VoiceModelEntry> = listOf(
-        kokoroEnInt8, kokoroEnFp32, kokoroMultiLangInt8,
+        piperEnglishAmyLow, kokoroEnInt8, kokoroEnFp32, kokoroMultiLangInt8,
         nabraArabicInt8, pocketTtsEnInt8, moonshineArabicV2, moonshineEnglishV2, sileroVadInt8
     )
 
