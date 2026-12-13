@@ -1002,12 +1002,11 @@ fun SettingsScreen(
                     val container = object : FrameLayout(viewContext) {
                         override fun onDetachedFromWindow() {
                             for (index in childCount - 1 downTo 0) {
-                                (getChildAt(index) as? WebView)?.let { child ->
-                                    child.stopLoading()
-                                    child.destroy()
-                                }
+                                val child = getChildAt(index) as? WebView ?: continue
+                                removeViewAt(index)
+                                child.stopLoading()
+                                child.destroy()
                             }
-                            removeAllViews()
                             super.onDetachedFromWindow()
                         }
                     }
