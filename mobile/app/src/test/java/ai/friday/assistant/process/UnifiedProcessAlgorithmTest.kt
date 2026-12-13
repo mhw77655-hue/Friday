@@ -122,6 +122,9 @@ class UnifiedProcessAlgorithmTest {
         val failed = result.transitions.first { it.organId == "cognition.integrator" }
         assertFalse(failed.success)
         assertEquals("ILLEGAL_STATE", failed.evidence["failure_code"])
+        assertEquals(IllegalStateException::class.java.name, failed.evidence["failure_class"])
+        assertEquals("[REDACTED]", failed.evidence["failure_message"])
+        assertTrue(failed.evidence["failure_stack"].orEmpty().contains("cognitiveReply"))
         assertEquals(UnifiedProcessAlgorithm.ProcessEvent.LOCAL_EXPRESSION_REQUIRED, failed.evidence["fallback"])
         assertTrue(result.transitions.any { it.organId == "expression.local" && it.success })
         assertFalse(result.transitions.any { transition ->
