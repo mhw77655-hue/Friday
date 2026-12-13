@@ -64,6 +64,8 @@ internal fun effectiveModelAdmissionReserveMb(
     )
 }
 
+internal const val MODEL_LOAD_RUNTIME_OVERHEAD_MB = 512L
+
 internal fun effectiveModelAdmissionHeadroomMb(
     rawAvailableMemoryMb: Long,
     adaptiveReserveMb: Long,
@@ -79,7 +81,7 @@ internal fun effectiveModelAdmissionHeadroomMb(
             learnedReasoningReserveMb,
             totalMemoryMb,
             memoryThresholdMb
-        )
+        ) - MODEL_LOAD_RUNTIME_OVERHEAD_MB
     ).coerceAtLeast(0L)
 
 enum class SymbioticMode { CRITICAL, ECO, BALANCED, PERFORMANCE }
@@ -292,13 +294,9 @@ class NanoSymbioticPolicy {
             min(baseContext, 768),
             512
         ).distinct().filter { it > 0 }.sortedDescending()
-        val reserveMb = effectiveModelAdmissionReserveMb(
-            adaptiveReserveMb = currentPlan.memoryReserveMb,
-            hostStudyReserveMb = additionalReserveMb,
-            learnedReasoningReserveMb = 0L,
-            totalMemoryMb = host.totalMemoryMb,
-            memoryThresholdMb = host.memoryThresholdMb
-        )
+        // Model weights are already resident; only incremental inference
+        // scratch is charged here, not the full model-load OS reserve.
+        val reserveMb = max(512L, max(currentPlan.memoryReserveMb, additionalReserveMb.coerceAtLeast(0L)))
         fun required(context: Int): Long = ceil(context * 0.06).toLong() + 192L + reserveMb
 
         val selectedContext = if (blockedReason == null) {
@@ -355,11 +353,18 @@ class NanoSymbioticPolicy {
         val baseContext = min(requestedContextTokens.coerceAtLeast(512), currentPlan.contextTokenBudget)
         val contexts = listOf(baseContext, min(baseContext, 2048), min(baseContext, 1024), min(baseContext, 768), 512)
             .distinct().filter { it > 0 }.sortedDescending()
-        // The controller supplies its learned host reserve here. Do not subtract
-        // that reserve from available RAM AND add it again to the model budget.
-        val reserveMb = max(512L, max(currentPlan.memoryReserveMb, additionalReserveMb.coerceAtLeast(0L)))
+        // Model-load admission reserves OS headroom plus the native worker's
+        // measured-safe allocation allowance. This is separate from incremental
+        // inference scratch in admitLoadedModelTurn().
+        val reserveMb = effectiveModelAdmissionReserveMb(
+            adaptiveReserveMb = currentPlan.memoryReserveMb,
+            hostStudyReserveMb = additionalReserveMb,
+            learnedReasoningReserveMb = 0L,
+            totalMemoryMb = host.totalMemoryMb,
+            memoryThresholdMb = host.memoryThresholdMb
+        )
         fun required(context: Int): Long =
-            residentWeightMb + ceil(context * 0.06).toLong() + 192L + reserveMb
+            residentWeightMb + ceil(context * 0.06).toLong() + MODEL_LOAD_RUNTIME_OVERHEAD_MB + reserveMb
 
         val selectedContext = if (blockedReason == null) {
             contexts.firstOrNull { host.availableMemoryMb >= required(it) }
