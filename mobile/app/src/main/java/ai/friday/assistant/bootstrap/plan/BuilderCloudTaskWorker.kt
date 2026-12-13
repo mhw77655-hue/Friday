@@ -3,6 +3,7 @@ package ai.friday.assistant.bootstrap.plan
 import ai.friday.assistant.aiworkforce.table.ChatGPTTaskApprovalStore
 import ai.friday.assistant.aiworkforce.table.ChatGPTTaskResultStore
 import ai.friday.assistant.cloud.CloudResourceRouter
+import ai.friday.assistant.runtime.OmniRouteRuntimeService
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -30,7 +31,11 @@ class BuilderCloudTaskWorker internal constructor(
         router,
         AndroidBuilderCloudTaskJournal(context),
         nowMs,
-        {}
+        {
+            check(OmniRouteRuntimeService.ensureStarted(context.applicationContext)) {
+                "Friday's embedded OmniRoute runtime is unavailable. No local-model or billed API fallback was attempted."
+            }
+        }
     )
     fun authorizeDispatch(projection: BuilderCloudTaskProjection) {
         projection.validate(nowMs())

@@ -77,6 +77,7 @@ import ai.friday.assistant.ui.components.OmniRouteEmbeddedBrowser
 import ai.friday.assistant.cloud.OmniRouteManagementLoginResult
 import ai.friday.assistant.cloud.OmniRouteCredentialStore
 import ai.friday.assistant.update.FridayPackageInstaller
+import ai.friday.assistant.runtime.OmniRouteRuntimeService
 import ai.friday.assistant.update.FridayShizukuPackageInstaller
 import ai.friday.assistant.update.FridayUpdateClient
 import ai.friday.assistant.update.FridayUpdateNotifications
@@ -143,8 +144,6 @@ fun SettingsScreen(
     var chatGptTestBusy by remember { mutableStateOf(false) }
     val omniRouteStore = remember(context) { OmniRouteCredentialStore(context) }
     val omniRouteManager = remember(context) { OmniRouteManagementClient() }
-    var omniRouteUrl by remember { mutableStateOf(omniRouteStore.readBaseUrl() ?: OmniRouteCredentialStore.DEFAULT_BASE_URL) }
-    var omniRouteManagementPassword by remember { mutableStateOf("") }
     var omniRouteMfaCode by remember { mutableStateOf("") }
     var omniRouteMfaRequired by remember { mutableStateOf(false) }
     var omniRouteDashboardCookies by remember { mutableStateOf(emptyList<String>()) }
@@ -153,7 +152,7 @@ fun SettingsScreen(
     var omniRouteConnected by remember { mutableStateOf(omniRouteStore.isConfigured()) }
     var omniRouteBusy by remember { mutableStateOf(false) }
     var omniRouteTesting by remember { mutableStateOf(false) }
-    var omniRouteStatus by remember { mutableStateOf(if (omniRouteStore.isConfigured()) "Friday's inference key is encrypted locally. Sign in to manage subscription providers." else "Builder is waiting for an OmniRoute connection.") }
+    var omniRouteStatus by remember { mutableStateOf(if (omniRouteStore.isConfigured()) "Friday's inference key is encrypted locally. Sign in to manage subscription providers." else "Builder is waiting for Friday’s embedded OmniRoute runtime.") }
     var omniRouteExpanded by remember { mutableStateOf(true) }
 
     DisposableEffect(omniRouteManager) {
@@ -182,7 +181,7 @@ fun SettingsScreen(
             }
             val generated = provisioned.getOrThrow()
             val saved = withContext(Dispatchers.IO) {
-                runCatching { omniRouteStore.save(omniRouteUrl, generated.secret, generated.id) }
+                runCatching { omniRouteStore.save(OmniRouteCredentialStore.DEFAULT_BASE_URL, generated.secret, generated.id) }
             }
             if (saved.isFailure) {
                 withContext(Dispatchers.IO) {
@@ -901,38 +900,41 @@ fun SettingsScreen(
         SettingsGroup("Friday Builder — OmniRoute", if (omniRouteConnected) "Inference key stored securely · subscription provider setup" else "Not configured · sign in inside Friday", omniRouteExpanded, { omniRouteExpanded = !omniRouteExpanded }) {
         SectionLabel("OMNIROUTE — MACHINE-SIDE BUILDER")
         Text(
-            text = "Friday manages its own OmniRoute connection. Enter the gateway management password here; Friday creates an inference-only key restricted to auto/subscription, stores it with Android Keystore encryption, and never saves the management password. Provider sign-in stays inside this Friday screen. No local-model, free/keyless, or paid API fallback is enabled.",
+            text = "OmniRoute must run inside Friday. This connection accepts only Friday's local loopback endpoint; no remote gateway or hosted OmniRoute server is supported. Friday creates and protects its management credential with Android Keystore, then stores an inference-only key restricted to auto/subscription. Provider sign-in stays inside Friday. No local-model, free/keyless, or paid API fallback is enabled.",
             style = FridayType.Label,
             modifier = Modifier.padding(bottom = 8.dp)
         )
-        OutlinedTextField(
-            value = omniRouteUrl,
-            onValueChange = { omniRouteUrl = it.trim().take(240) },
-            label = { Text("OmniRoute server URL") },
-            singleLine = true,
-            enabled = !omniRouteConnected && !omniRouteBusy && !omniRouteTesting,
-            modifier = Modifier.fillMaxWidth()
+        Text(
+            text = "Friday internal OmniRoute endpoint · ${OmniRouteCredentialStore.DEFAULT_BASE_URL}",
+            style = FridayType.Technical,
+            modifier = Modifier.padding(bottom = 8.dp)
         )
         if (!omniRouteMfaRequired) {
-            OutlinedTextField(
-                value = omniRouteManagementPassword,
-                onValueChange = { omniRouteManagementPassword = it.take(1024) },
-                label = { Text("OmniRoute management password") },
-                visualTransformation = PasswordVisualTransformation(),
-                singleLine = true,
-                enabled = !omniRouteBusy,
-                modifier = Modifier.fillMaxWidth()
-            )
             Button(
-                enabled = !omniRouteBusy && !omniRouteTesting && omniRouteManagementPassword.isNotBlank(),
+                enabled = !omniRouteBusy && !omniRouteTesting,
                 onClick = {
                     omniRouteBusy = true
-                    omniRouteStatus = "Signing in to OmniRoute securely…"
-                    val password = omniRouteManagementPassword
-                    omniRouteManagementPassword = ""
+                    omniRouteStatus = "Starting Friday’s embedded OmniRoute runtime…"
                     scope.launch {
+                        val ready = withContext(Dispatchers.IO) {
+                            OmniRouteRuntimeService.start(context) &&
+                                OmniRouteRuntimeService.awaitReady(context, 180_000L)
+                        }
+                        if (!ready) {
+                            val detail = OmniRouteRuntimeService.lastError(context)
+                            omniRouteStatus = if (detail.isNullOrBlank()) {
+                                "Friday could not start its embedded OmniRoute runtime."
+                            } else {
+                                "Friday could not start its embedded OmniRoute runtime: $detail"
+                            }
+                            omniRouteBusy = false
+                            return@launch
+                        }
+                        val password = withContext(Dispatchers.IO) {
+                            OmniRouteRuntimeService.managementPassword(context)
+                        }
                         val login = withContext(Dispatchers.IO) {
-                            omniRouteManager.login(omniRouteUrl, password)
+                            omniRouteManager.login(OmniRouteCredentialStore.DEFAULT_BASE_URL, password)
                         }
                         when (login) {
                             OmniRouteManagementLoginResult.Authenticated -> finishOmniRouteSignIn()
@@ -946,7 +948,7 @@ fun SettingsScreen(
                     }
                 },
                 modifier = Modifier.fillMaxWidth()
-            ) { Text(if (omniRouteBusy) "Signing in…" else if (omniRouteConnected) "Sign in and manage providers" else "Connect OmniRoute inside Friday") }
+            ) { Text(if (omniRouteBusy) "Starting embedded OmniRoute…" else if (omniRouteConnected) "Start Friday’s OmniRoute and manage providers" else "Install and start OmniRoute inside Friday") }
         } else {
             OutlinedTextField(
                 value = omniRouteMfaCode,
@@ -999,7 +1001,7 @@ fun SettingsScreen(
                 factory = { viewContext ->
                     OmniRouteEmbeddedBrowser(
                         context = viewContext,
-                        baseUrl = omniRouteUrl,
+                        baseUrl = OmniRouteCredentialStore.DEFAULT_BASE_URL,
                         cookies = omniRouteDashboardCookies
                     ).also { omniRouteWebViewContainer = it }
                 },
@@ -1014,7 +1016,7 @@ fun SettingsScreen(
             ) { Text("Hide provider setup") }
         }
         Text(
-            text = "The inference credential is separate from the management session. Friday stores only the inference key in Android Keystore. The Builder sends engineering tasks to OmniRoute's auto/subscription route and refuses payment-required responses.",
+            text = "The inference credential is separate from the management session. Friday protects the inference key and runtime secrets with separate Android Keystore-backed encryption; the live management session remains in memory only. The Builder sends engineering tasks to OmniRoute's auto/subscription route and refuses payment-required responses.",
             style = FridayType.Label,
             modifier = Modifier.padding(vertical = 8.dp)
         )
@@ -1076,6 +1078,7 @@ fun SettingsScreen(
                                     omniRouteProviderSetupOpen = false
                                     omniRouteWebViewContainer = null
                                     omniRouteManager.clearSession()
+                                    OmniRouteRuntimeService.stop(context)
                                     CookieManager.getInstance().removeAllCookies {
                                         CookieManager.getInstance().flush()
                                     }

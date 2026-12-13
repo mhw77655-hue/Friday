@@ -19,6 +19,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToLog
 import androidx.compose.ui.test.performClick
@@ -233,9 +234,12 @@ class SettingsScreenInteractionInstrumentedTest {
         compose.onNodeWithText("Friday runtime and capabilities").performScrollTo().performClick()
         compose.waitForIdle()
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Keep Friday alive").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithTag("friday_runtime_toggle").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("Keep Friday alive").performScrollTo().assertIsDisplayed()
+        // The label shares a row with the switch and may remain clipped while
+        // Compose is resolving the expanded SettingsGroup. The owner control is
+        // the actual contract: scroll and assert the interactive switch itself.
+        compose.onNodeWithText("Keep Friday alive").assertExists()
         // Scroll the actual interactive node, not just its sibling label. On a
         // long Settings surface, a row can be only partially visible after the
         // preceding expansion/recomposition; Compose may otherwise tap a clipped

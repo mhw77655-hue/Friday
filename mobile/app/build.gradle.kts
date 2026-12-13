@@ -17,6 +17,7 @@ if (localPropertiesFile.exists()) {
     localProperties.load(FileInputStream(localPropertiesFile))
 }
 
+val fridayArm64Only = providers.gradleProperty("fridayArm64Only").orNull == "true"
 val fridayVersionCode = providers.gradleProperty("fridayVersionCode").orNull?.toIntOrNull() ?: 1
 val fridayVersionName = providers.gradleProperty("fridayVersionName").orNull ?: "1.0.0-seed"
 val fridaySourceRevision = System.getenv("FRIDAY_SOURCE_REVISION")?.takeIf { it.matches(Regex("[0-9a-fA-F]{40}")) }
@@ -42,7 +43,9 @@ plugins {
     defaultConfig {
         applicationId = "ai.friday.assistant"
         ndk {
-            abiFilters += listOf("arm64-v8a", "x86_64")
+            // Production phone updates ship ARM64 only; debug/CI also include
+            // x86_64 so the embedded runtime can be exercised on the emulator.
+            abiFilters += if (fridayArm64Only) listOf("arm64-v8a") else listOf("arm64-v8a", "x86_64")
         }
         minSdk = 26
         targetSdk = 36
@@ -104,6 +107,12 @@ plugins {
     // stripDebugSymbols step fails on any APK containing native libs. Keeping
     // debug symbols in all .so skips the strip step entirely. Debug-only
     // environment — symbol stripping is purely a size optimization.
+    androidResources {
+        // OmniRoute's server bundle is already ZIP-compressed; do not deflate it
+        // a second time while assembling the APK.
+        noCompress += "zip"
+    }
+
     packaging {
         jniLibs {
             pickFirsts += "**/libonnxruntime.so"

@@ -87,7 +87,11 @@ internal class OmniRouteEmbeddedBrowser(
 
     private fun secureWebViewClient() = object : WebViewClient() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-            return request.url.scheme != "https"
+            val url = request.url
+            val localRuntime = url.scheme == "http" &&
+                url.host in setOf("127.0.0.1", "localhost") &&
+                url.port == 20128
+            return url.scheme != "https" && !localRuntime
         }
     }
 
