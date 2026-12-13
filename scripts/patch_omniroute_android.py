@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Apply the small, audited Android runtime profile to the pinned OmniRoute source tree."""
 from pathlib import Path
+import argparse
 
-ROOT = Path(__file__).resolve().parent.parent
+parser = argparse.ArgumentParser()
+parser.add_argument("--root", required=True, help="Checked-out OmniRoute source directory")
+ROOT = Path(parser.parse_args().root).resolve()
 
 
 def replace_once(path: str, old: str, new: str) -> None:
