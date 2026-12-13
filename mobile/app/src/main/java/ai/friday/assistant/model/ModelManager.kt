@@ -1286,16 +1286,19 @@ class ModelManager(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
-            val detail = failure.message?.take(240) ?: failure.javaClass.simpleName
+            val stack = failure.stackTrace.take(8).joinToString("\n") {
+                "${it.className}.${it.methodName}(${it.fileName ?: "Unknown"}:${it.lineNumber})"
+            }.take(1600)
             failureSurface?.report(
                 ai.friday.assistant.failure.FailureReport(
                     subsystem = "MODEL",
                     operation = "send_with_context_async",
                     severity = ai.friday.assistant.failure.FailureSeverity.ERROR,
                     category = ai.friday.assistant.failure.FailureCategory.MODEL,
-                    message = "Model generation failed: ${failure.javaClass.name}: $detail",
+                    message = "Model generation failed (${failure.javaClass.name}).",
                     source = "ModelManager.sendWithContextAsync",
                     cause = failure.javaClass.name,
+                    metadata = mapOf("stack" to stack),
                     recoverability = ai.friday.assistant.failure.Recoverability.RETRYABLE,
                     recoveryAction = ai.friday.assistant.failure.RecoveryAction.RETRY
                 )
