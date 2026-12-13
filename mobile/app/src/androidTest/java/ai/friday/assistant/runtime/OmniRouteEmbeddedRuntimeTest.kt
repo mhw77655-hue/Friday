@@ -55,6 +55,22 @@ class OmniRouteEmbeddedRuntimeTest {
                 assertTrue("Friday's generated local management credential should authenticate",
                     login is OmniRouteManagementLoginResult.Authenticated)
 
+                val anonymousInference = URL(
+                    "http://127.0.0.1:20128/v1/models"
+                ).openConnection() as HttpURLConnection
+                anonymousInference.connectTimeout = 3_000
+                anonymousInference.readTimeout = 3_000
+                anonymousInference.requestMethod = "GET"
+                try {
+                    assertEquals(
+                        "Other apps on the device must not get anonymous inference access",
+                        401,
+                        anonymousInference.responseCode
+                    )
+                } finally {
+                    anonymousInference.disconnect()
+                }
+
                 val provisioned = manager.createBuilderInferenceKey().getOrThrow()
                 assertTrue(provisioned.id.isNotBlank())
                 assertTrue(provisioned.secret.length in 20..512)
