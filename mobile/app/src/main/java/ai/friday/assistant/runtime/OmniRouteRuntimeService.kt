@@ -294,13 +294,10 @@ class OmniRouteRuntimeService : Service() {
                 true
             } catch (failure: Exception) {
                 Log.e(TAG, "Could not start embedded OmniRoute", failure)
-                runCatching {
-                    writeState(
-                        context.applicationContext,
-                        "error",
-                        failure.message ?: failure.javaClass.simpleName
-                    )
-                }
+                writeStartupError(
+                    context.applicationContext,
+                    failure.message ?: failure.javaClass.simpleName
+                )
                 false
             }
         }
@@ -323,6 +320,21 @@ class OmniRouteRuntimeService : Service() {
                 SystemClock.sleep(500)
             }
             return false
+        }
+
+        private fun writeStartupError(context: Context, message: String) {
+            runCatching {
+                val file = File(context.applicationContext.noBackupFilesDir, STATE_FILE)
+                file.parentFile?.mkdirs()
+                file.writeText(
+                    JSONObject()
+                        .put("state", "error")
+                        .put("message", message.take(500))
+                        .put("pid", Process.myPid())
+                        .put("updatedAtEpochMs", System.currentTimeMillis())
+                        .toString()
+                )
+            }
         }
 
         fun lastError(context: Context): String? = runCatching {
