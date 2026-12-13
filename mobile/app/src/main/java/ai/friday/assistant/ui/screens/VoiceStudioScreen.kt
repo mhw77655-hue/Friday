@@ -65,7 +65,7 @@ fun VoiceStudioScreen() {
     var status by remember {
         mutableStateOf(
             if (referenceAvailable) "Reference sample saved locally; Pocket TTS is used only when its model pack is installed"
-            else "Installed offline Android system TTS is used"
+            else "Piper is configured; offline Android TTS is used when its local model pack is absent"
         )
     }
     var speechRate by remember { mutableFloatStateOf(profileStore.get(DefaultFridayVoiceProfile.id)?.speechRate ?: 1f) }
@@ -132,13 +132,13 @@ fun VoiceStudioScreen() {
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Friday's active voice", style = MaterialTheme.typography.titleMedium)
-                Text(if (referenceAvailable) "Configured provider: Pocket TTS · your reference voice" else "Configured provider: Android system TTS")
+                Text(if (referenceAvailable) "Configured provider: Pocket TTS · your reference voice" else "Configured provider: Piper VITS / English US (Amy · Low)")
                 Text("Voice process: ${host?.state?.value?.state ?: "not ready"}")
                 Text(
                     if (referenceAvailable)
                         "Your reference sample stays local. Pocket TTS uses it only when its model files are already installed. If the pack is absent, reference cloning is unavailable; Friday will not silently substitute another voice."
                     else
-                        "Friday uses an installed offline Android system voice when no native model is available. Friday never downloads voice packs automatically."
+                        "Piper is used only when its model files are already installed. Otherwise Friday uses an installed offline Android voice. Friday never downloads voice packs automatically."
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -178,12 +178,12 @@ fun VoiceStudioScreen() {
                 Text("Voice identity settings", style = MaterialTheme.typography.titleMedium)
                 Text("Speech rate: ${"%.2f".format(speechRate)}×")
                 Slider(value = speechRate, onValueChange = { speechRate = it }, valueRange = 0.75f..1.25f)
-                Text(if (referenceAvailable) "Voice: your uploaded reference" else "Voice: installed Android offline voice")
+                Text(if (referenceAvailable) "Voice: your uploaded reference" else "Voice: Amy · English US (Piper Low)")
                 Button(enabled = !busy, onClick = {
                     val current = profileStore.get(DefaultFridayVoiceProfile.id) ?: DefaultFridayVoiceProfile
                     profileStore.save(current.copy(
                         language = "en",
-                        preferredProvider = if (referenceAvailable) "pocket" else "system",
+                        preferredProvider = if (referenceAvailable) "pocket" else "piper",
                         preferredVoice = if (referenceAvailable) "reference" else "speaker_0",
                         speechRate = speechRate,
                         referenceAudioPath = referencePath,
@@ -217,10 +217,10 @@ fun VoiceStudioScreen() {
                     val current = profileStore.get(DefaultFridayVoiceProfile.id) ?: DefaultFridayVoiceProfile
                     profileStore.save(current.copy(
                         referenceAudioPath = null,
-                        preferredProvider = "system",
+                        preferredProvider = "piper",
                         preferredVoice = "speaker_0"
                     ))
-                    status = "Reference cleared. Friday will use an installed offline Android system voice."
+                    status = "Reference cleared. Friday will use the configured local Piper model when installed, otherwise an installed offline Android voice."
                 }) { Text("Use offline voice (no cloning)") }
             }
         }
@@ -229,7 +229,7 @@ fun VoiceStudioScreen() {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Pocket TTS · reference-conditioned synthesis", style = MaterialTheme.typography.titleMedium)
                 Text("Integrated through sherpa-onnx in Friday's isolated voice process. No transcript, cloud account or separate TTS app is required.")
-                Text("The model is optional and loaded only from files already present on this device. Without a reference sample, Friday uses an installed offline Android system voice. With a saved sample, Pocket TTS is selected only when its local pack is installed. No network download is triggered.")
+                Text("The model is optional and loaded only from files already present on this device. Without a reference sample, Friday uses the configured Piper model when installed. With a saved sample, Pocket TTS is selected only when its local pack is installed. No network download is triggered.")
                 Text("Use a clean recording with one speaker and little background noise. This first integration accepts PCM16 WAV only; compressed-audio conversion is not included yet.")
             }
         }
