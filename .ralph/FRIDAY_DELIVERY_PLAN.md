@@ -4880,9 +4880,9 @@ No public release is authorized by this section; retain a signed candidate until
 
 ### OmniRoute gateway state
 
-- Railway production service `friday-omniroute` is live on image `diegosouzapw/omniroute:3.8.55`, deployment `872e1532-b9fe-4dec-ad36-2923be715095`, with its persistent data volume mounted.
-- Provider sync logs still report `0/0` connected providers. There is no evidence of an eligible subscription account or a successful `auto/subscription` inference.
-- Runtime logs report `REDIS_URL` is unset and the gateway is using in-memory rate limiting. Track this as infrastructure hardening; do not claim distributed rate-limit resilience.
+- Historical checkpoint only: the separate Railway service `friday-omniroute` was live on image `diegosouzapw/omniroute:3.8.55` at this earlier report. It has since been deleted as required; it is not part of the current architecture.
+- The deleted remote instance had `0/0` connected providers. Its provider state was not migrated; the embedded Friday runtime starts with a fresh local database and requires owner-authorized provider sign-in inside Friday. No successful `auto/subscription` inference is yet claimed.
+- The deleted Railway deployment's `REDIS_URL`/in-memory-rate-limit warning is historical and no longer a dependency of the embedded runtime. Friday's single-device runtime must not add Redis or another hosted rate-limit service.
 
 ### AntiGem integration scope and acceptance
 
@@ -4894,33 +4894,68 @@ No public release is authorized by this section; retain a signed candidate until
 
 ### Required closeout — no public release
 
-1. Install the preserved production-signed 1.0.1453 candidate as an in-place update, then verify installed version, source revision, signer, fresh Live Control snapshot and health. Do not uninstall Friday or clear app data.
+1. Do not treat the preserved 1.0.1453 candidate as the embedded-runtime update: it predates PR #472. Finish PR #472 CI, produce a new production-signed same-signature candidate, then install that candidate in place and verify installed version, source revision, signer, fresh Live Control snapshot and health. Do not uninstall Friday or clear app data.
 2. Inside Friday Settings → Builder, complete OmniRoute management authentication/MFA and provider authorization. Keep all passwords, MFA codes, provider credentials and generated inference keys inside Friday.
 3. Run Friday's built-in subscription-route test and require a real successful `auto/subscription` inference. Confirm Builder lists OmniRoute as its only provider and no OVH/free/local fallback.
 4. Inside Friday Settings → AntiGem, pair using the framed header, test the loopback bridge, fetch the redacted report, and explicitly share it only if Builder needs the evidence. Verify the report is sanitized and task-scoped.
 5. Only after those checks, refresh the Builder ledger and explicitly resume the low-risk acceptance task. Verify a bounded candidate PR, exact-commit CI, sandbox evidence and advisory second-pass result. Keep owner review required; do not auto-merge or publish a public release.
 
-## 48.25.41 — OmniRoute fully embedded in Friday: Android runtime investigation (2026-12-13)
+## 48.25.42 — OmniRoute embedded runtime implementation in Friday (2026-12-13)
 
-**Owner requirement:** OmniRoute's server/runtime must ship inside Friday's Android APK and be started, supervised, configured, and stopped by Friday. No Termux, Docker daemon, Railway service, VPS, hosted OmniRoute endpoint, or separately installed companion runtime is acceptable. External model-provider accounts remain the source of intelligence; the OmniRoute runtime itself is local to Friday.
+**Owner requirement:** OmniRoute's server/runtime must ship inside Friday's Android APK and be started, supervised, configured, and stopped by Friday. No Termux, Docker daemon on the phone, Railway OmniRoute service, VPS, hosted OmniRoute endpoint, or separately installed companion runtime is acceptable. External model-provider accounts remain the source of intelligence; the OmniRoute runtime itself is local to Friday.
 
-**Verified compatibility findings:**
+### Current deployment truth
+
+- The separate Railway `friday-omniroute` service described in the preceding historical checkpoint has been deleted. Friday must not recreate it or depend on a remote OmniRoute URL.
+- The previous production-signed 1.0.1453 candidate (source `c90f8bd1b84dc1040592abe19b4cf17578546eda`) predates this embedded-runtime implementation. It is not the requested update and must not be presented as containing OmniRoute.
+- Friday Live Control v2 is a separate legacy control-plane service still recorded in the delivery history as Railway-hosted. PR #472 does not remove it. The no-Railway objective remains open until that phone-control channel is migrated into Friday/GitHub and its Railway deployment is safely retired; do not break device control by deleting it before replacement.
+- The enrolled phone has not yet been verified against this PR's code. The Live Control tunnel/inspection path was unavailable during this implementation checkpoint.
+
+### Verified runtime compatibility findings
 
 - OmniRoute v3.8.55 declares Node support as `>=22.22.2 <23 || >=24.0.0 <27`.
-- The old `nodejs-mobile/nodejs-mobile` release line is Node 18.20.4 and is incompatible with OmniRoute's declared runtime floor. Do not use it.
-- The `fogtape/nodejs-mobile` recipe publishes a Node 24.22.1 Android full SDK as prerelease build `v24.22.1-0`, including `arm64-v8a`, `x86_64`, and `armeabi-v7a`. Its Android full archive is 112,853,733 bytes with SHA-256 `d6fd9f610fe5d81fede8f0d400c5a62723247725a19831835f15abf4f0604250`.
-- The full SDK is required for the first compatibility spike: the lite flavor omits SQLite/Web Storage. The full SDK is still a prerelease mobile distribution and must be pinned and verified before adoption.
-- The mobile runtime cannot use `child_process` or `cluster`, and supports only one Node instance per process. Friday must host Node in a dedicated Android process (one runtime instance) and isolate/disable or replace OmniRoute's optional process-spawning features.
-- OmniRoute's production tree contains process-spawning modules in the DB driver probe/health runner, service supervisor, ACP, plugin loader, CLI tools, auto-update, Redis, MITM/tproxy, headroom, log-export worker, and optional relay paths. A source-level mobile profile and import-graph audit are mandatory; merely hiding UI buttons is insufficient.
-- Android embedding must set environment before Node starts: `HOME` and `DATA_DIR` to Friday's private no-backup storage, `TMPDIR` and V8 compile cache to Friday's cache directory, and `chdir` to the extracted runtime root. The embedded runtime should bind only to `127.0.0.1:20128`.
-- Node 24 full's built-in `node:sqlite` is the candidate database driver, avoiding a Linux `better-sqlite3` binary. The current OmniRoute driver factory probes drivers by spawning child Node processes and must be adapted to in-process feature detection before this is safe.
+- The older Node Mobile 18.x release line is incompatible with OmniRoute's declared runtime floor.
+- The pinned `fogtape/nodejs-mobile` Android full SDK is `v24.22.1-0`, with arm64-v8a and x86_64 libraries. Its archive SHA-256 is `d6fd9f610fe5d81fede8f0d400c5a62723247725a19831835f15abf4f0604250`. This is a prerelease mobile distribution; keep it pinned and require Android runtime acceptance.
+- OmniRoute's pinned source is `release/v3.8.55`, commit `a4bb92e665c001956af30134db55e52e430dadb2`.
+- Node Mobile cannot use `child_process` or `cluster` and supports one Node instance per process. Friday therefore hosts exactly one Node runtime in a dedicated Android `:omniroute` process and disables/replaces unsupported optional process-spawning features.
+- The Android full SDK's built-in `node:sqlite` is the selected database driver; no Linux `better-sqlite3` binary or external Redis service is required.
 
-**Changes initiated in PR #472 (`feat/omniroute-embedded-runtime`):**
+### Implemented in draft PR #472 — `feat/omniroute-embedded-runtime`
 
-- Replace the deleted Railway endpoint default with `http://127.0.0.1:20128`.
-- Reject every non-loopback OmniRoute endpoint, including remote HTTPS, remote HTTP, and emulator host aliases.
-- Ignore legacy stored remote endpoint values and resolve them to Friday's internal endpoint.
-- Remove the editable server URL from Friday Settings.
-- Add regression coverage for remote endpoint rejection.
+- Replaces the retired Railway default with Friday's private loopback endpoint and removes the editable remote OmniRoute URL from Settings.
+- On upgrade, detects and clears encrypted credentials that were paired with the retired remote gateway; it does not silently reuse an old remote API key against the new local server.
+- Adds a JNI bridge to the pinned Node 24 Android `libnode.so` runtime for arm64-v8a and x86_64.
+- Adds a Friday-owned Android foreground service in the isolated `:omniroute` process. Friday starts, supervises, health-checks and stops the embedded server.
+- Builds OmniRoute 3.8.55 as a standalone Next.js server/dashboard, packages the bundle as an APK asset, and extracts it into Friday's private no-backup storage.
+- Sets `HOME`, `DATA_DIR`, `TMPDIR`, V8 compile cache and working directory to Friday-owned private paths.
+- Pins the main HTTP listener to `127.0.0.1:20128`; pins the embedded WebSocket proxy to loopback port 20131 and the live dashboard WebSocket to loopback port 20132. API and dashboard ports are explicitly unified on 20128.
+- Requires bearer API keys for inference requests. Dashboard/provider management uses the local authenticated management session. Runtime secrets and the generated management password are protected with Android Keystore.
+- Adds an Android mobile compatibility profile for unsupported child-process features. The patch covers direct imports and dynamic child-process requires, including the container-provider loader; the build fails if an unpatched child-process import remains in OmniRoute application source.
+- The runtime packaging script rejects unexpected native addons and host ELF executables in the Android server bundle; only the pinned Android wreq binding is allowed.
+- Routes Friday Builder cloud tasks through embedded OmniRoute using `auto/subscription`; Builder has no local-model or billed-provider fallback.
+- Adds instrumentation coverage for server startup/health, local management login, anonymous inference rejection, restricted inference-key creation/revocation, and migration away from the retired remote gateway.
+- Adds CI enforcement that production Android source cannot contain the retired Railway OmniRoute hostname or an editable remote-server URL field.
+- Synchronizes the canonical delivery plan and the APK-bundled plan.
 
-**Not yet implemented or accepted:** Node SDK packaging, JNI entrypoint, dedicated Android service/process, OmniRoute standalone server/dashboard assets, Android-safe SQLite driver/health checks, process-spawn feature isolation, runtime lifecycle/health tests, normal cognition routing, real inference, Builder execution, AntiGem independent test/report round trip, signed APK, physical-device installation and acceptance. PR #472 is a draft isolation change, not the embedded runtime deliverable. Do not mark this objective complete until all listed runtime and device checks pass.
+### Current verification status — do not overstate
+
+- PR #472 remains a draft and is not merged.
+- The latest GitHub Actions run observed at this checkpoint is `49065344435` for branch head `0e30c33bad36e78eb576d8ccdcc9ee05cfdc89d9`; the embedded runtime preparation and JVM/source-audit jobs were still running. Earlier runs were cancelled after additional fixes. No green full CI result is claimed.
+- The Android emulator instrumentation suite has not yet completed against the latest head. The signed release workflow has not built an APK containing this embedded runtime.
+- No physical-device install, runtime health acceptance, provider authorization, real `auto/subscription` inference, or Builder task execution is verified.
+- The source-level AntiGem pairing/report/handoff implementation and its JVM regression tests exist on mainline, but no current-device AntiGem pairing, redacted report retrieval, or independent AntiGem regression round trip has been verified for this embedded-runtime candidate.
+- The latest credential migration explicitly clears old remote gateway keys. The owner must sign in to an eligible subscription provider inside Friday after installing the new candidate; the new local runtime does not inherit provider accounts from the deleted service.
+
+### Required completion sequence
+
+1. Finish PR #472's runtime packaging, JVM tests, Android emulator/instrumentation tests, APK size inspection and full CI. Fix actual failures; do not merge on build-only evidence.
+2. Merge only after the complete CI suite is green and the mobile compatibility profile has been reviewed. Let mainline CI trigger the production-signed candidate workflow; preserve the candidate and do not publish a public release yet.
+3. Verify the candidate's package ID, version code, source revision, signing certificate and APK hash against the previous installed Friday signature.
+4. Restore the approved Live Control/update path and install the candidate in place on the enrolled phone. Do not uninstall Friday or clear app data. Verify the running local server, all loopback listeners, authenticated health and Friday Settings flow.
+5. Inside Friday, authorize an eligible subscription provider and run a real `auto/subscription` inference. Confirm Builder lists embedded OmniRoute as its only cloud provider and cannot fall back to local models or billed providers.
+6. Pair AntiGem inside Friday using the existing loopback bridge at `127.0.0.1:1236`; retrieve the redacted diagnostic report and have AntiGem independently run the relevant regression suite. Verify sanitization, task scoping and explicit owner approval.
+7. Verify a bounded Builder task executes through embedded OmniRoute, has exact-commit CI evidence and remains owner-reviewed. Do not auto-merge.
+8. Separately replace Friday Live Control v2's remaining Railway dependency with a Friday/GitHub-owned control channel, prove device control and update acceptance, and only then retire the remaining Railway service.
+9. Publish a public release only after physical-device, provider, Builder and AntiGem acceptance and explicit owner approval.
+
+No public release is authorized by this section. Keep the production-signed candidate private until all acceptance gates pass.
