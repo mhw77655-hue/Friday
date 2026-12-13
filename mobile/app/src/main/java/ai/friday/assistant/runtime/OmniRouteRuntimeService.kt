@@ -279,6 +279,7 @@ class OmniRouteRuntimeService : Service() {
         private const val PORT = 20128
         private const val LOOPBACK = "127.0.0.1"
         private const val STARTUP_TIMEOUT_MS = 180_000L
+        private const val SERVICE_START_GRACE_MS = 10_000L
         private const val RUNTIME_ASSET = "omniroute-runtime.zip"
         private const val RUNTIME_VERSION = "omniroute-3.8.55-a4bb92e-node-24.22.1-0-mobile-2"
         private const val ACTION_STOP = "ai.friday.assistant.runtime.action.STOP_OMNIROUTE"
@@ -307,12 +308,18 @@ class OmniRouteRuntimeService : Service() {
         fun awaitReady(context: Context, timeoutMs: Long = STARTUP_TIMEOUT_MS): Boolean {
             val app = context.applicationContext
             val stateFile = File(app.noBackupFilesDir, "omniroute-runtime-state.json")
-            val deadline = SystemClock.elapsedRealtime() + timeoutMs
+            val startedAt = SystemClock.elapsedRealtime()
+            val deadline = startedAt + timeoutMs
             while (SystemClock.elapsedRealtime() < deadline) {
                 val state = runCatching { JSONObject(stateFile.readText()).optString("state") }
                     .getOrDefault("unknown")
                 if (state == "running") return true
-                if (state == "error" || state == "stopped") return false
+                if (state == "error") return false
+                // startForegroundService is asynchronous. Ignore a stale stopped
+                // marker briefly while Android creates the isolated service process.
+                if (state == "stopped" &&
+                    SystemClock.elapsedRealtime() - startedAt >= SERVICE_START_GRACE_MS
+                ) return false
                 SystemClock.sleep(500)
             }
             return false
