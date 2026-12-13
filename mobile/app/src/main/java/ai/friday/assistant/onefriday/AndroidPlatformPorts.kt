@@ -275,7 +275,10 @@ class AndroidPlatformPorts(
         // Direct provider API keys and independent cloud gateways are not part
         // of this route; OmniRoute enforces provider subscription/quota policy.
         return listOf(ai.friday.assistant.cloud.OmniRouteCloudProvider(
-            ai.friday.assistant.cloud.OmniRouteCredentialStore(context)
+            ai.friday.assistant.cloud.OmniRouteCredentialStore(context),
+            runtimeReady = {
+                ai.friday.assistant.runtime.OmniRouteRuntimeService.isReady(context)
+            }
         ))
     }
 
