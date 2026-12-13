@@ -315,7 +315,19 @@ class UnifiedProcessAlgorithm(
                 val fallbackEvents = runCatching {
                     selected.fallbackEventsOnFailure(event, context)
                 }.getOrDefault(emptyList())
-                val evidence = linkedMapOf("failure_code" to safeFailureCode(problem))
+                val boundedMessage = problem.message
+                    ?.replace(Regex("(?i)(token|password|secret|authorization)\\s*[:=]\\s*\\S+"), "$1=[REDACTED]")
+                    ?.take(240)
+                    ?: ""
+                val boundedStack = problem.stackTrace.take(8).joinToString("\\n") {
+                    "${it.className}.${it.methodName}(${it.fileName ?: "Unknown"}:${it.lineNumber})"
+                }.take(1600)
+                val evidence = linkedMapOf(
+                    "failure_code" to safeFailureCode(problem),
+                    "failure_class" to problem.javaClass.name.take(160),
+                    "failure_message" to boundedMessage,
+                    "failure_stack" to boundedStack
+                )
                 if (fallbackEvents.isNotEmpty()) {
                     evidence["fallback"] = fallbackEvents.joinToString(",") { it.type }
                     context.evidence.putAll(evidence)
