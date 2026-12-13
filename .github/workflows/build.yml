@@ -125,15 +125,24 @@ jobs:
         with:
           node-version: 24.22.1
 
-      - name: Set up Android SDK for pinned NDK runtime libraries
-        uses: android-actions/setup-android@v3
-
       - name: Install pinned Android NDK for Node shared runtime dependencies
         run: |
           set -euo pipefail
-          sdkmanager --install "ndk;27.3.13750724"
-          test -s "$ANDROID_HOME/ndk/27.3.13750724/source.properties"
-          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.3.13750724" >> "$GITHUB_ENV"
+          # GitHub's Ubuntu Android runner image already includes command-line
+          # tools. Use its SDK directly: setup-android's legacy default asks
+          # sdkmanager for the removed "tools" package and fails on current SDK repos.
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/16.0/bin/sdkmanager"
+          if [[ ! -x "$SDKMANAGER" ]]; then
+            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager -perm -u+x -print -quit)"
+          fi
+          test -x "$SDKMANAGER"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" --install "ndk;27.3.13750724"
+          test -s "$SDK_ROOT/ndk/27.3.13750724/source.properties"
+          echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/27.3.13750724" >> "$GITHUB_ENV"
 
       - name: Prepare the embedded Android runtime
         run: bash scripts/prepare_omniroute_android.sh
