@@ -32,6 +32,7 @@ interface OmniRouteCredentialSource {
 class OmniRouteCredentialStore(context: Context) : OmniRouteCredentialSource {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    @Synchronized
     override fun readBaseUrl(): String? {
         val stored = prefs.getString(KEY_BASE_URL, null) ?: return DEFAULT_BASE_URL
         val normalized = normalizeBaseUrl(stored)
