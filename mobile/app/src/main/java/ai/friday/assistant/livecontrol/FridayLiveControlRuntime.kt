@@ -105,7 +105,11 @@ object FridayLiveControlRuntime {
 
     /** Close the socket. The owner's grant is unchanged, so the next host start reconnects. */
     fun stop(context: Context) {
-        client?.stop()
+        // Detach before stopping so a later start cannot reuse a stopped transport.
+        val stopped = synchronized(this) {
+            client.also { client = null }
+        }
+        stopped?.stop()
         val store = FridayLiveControlStore(context)
         store.setStatus(if (store.isEnabled()) FridayLiveControlStatus.NOT_STARTED else FridayLiveControlStatus.DISABLED)
     }
