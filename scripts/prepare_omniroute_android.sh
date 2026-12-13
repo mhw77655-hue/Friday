@@ -143,6 +143,13 @@ fi
 # self-contained files that Android can safely extract into Friday's sandbox.
 cp -aL "$UPSTREAM_STANDALONE/." "$STAGING/"
 
+# The upstream standalone trace currently pulls OmniRoute's entire docs/i18n
+# tree into the runtime. It contains 11k+ documentation files (mostly localized
+# changelogs) and contributes roughly 241 MB even after ZIP compression. These
+# files are not imported by server.js or any runtime route; never ship docs in
+# the Android application.
+rm -rf "$STAGING/docs"
+
 # Keep the Android ARM64 wreq-js N-API binding. Other host-native addons are
 # excluded; core routing uses node:sqlite and Node's built-in fetch on all ABIs.
 mkdir -p "$WORK/wreq-package" "$STAGING/node_modules/@wreq-js"
