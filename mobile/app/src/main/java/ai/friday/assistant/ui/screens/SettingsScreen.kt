@@ -10,6 +10,10 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.os.Build
 import android.provider.Settings
+import android.webkit.CookieManager
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
@@ -22,6 +26,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -47,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Brush
@@ -69,6 +75,8 @@ import ai.friday.assistant.cloud.AnthropicApiKeyStore
 import ai.friday.assistant.cloud.AnthropicMessagesProvider
 import ai.friday.assistant.cloud.CloudResult
 import ai.friday.assistant.cloud.OmniRouteCloudProvider
+import ai.friday.assistant.cloud.OmniRouteManagementClient
+import ai.friday.assistant.cloud.OmniRouteManagementLoginResult
 import ai.friday.assistant.cloud.OmniRouteCredentialStore
 import ai.friday.assistant.update.FridayPackageInstaller
 import ai.friday.assistant.update.FridayShizukuPackageInstaller
@@ -136,13 +144,55 @@ fun SettingsScreen(
     var chatGptBusy by remember { mutableStateOf(false) }
     var chatGptTestBusy by remember { mutableStateOf(false) }
     val omniRouteStore = remember(context) { OmniRouteCredentialStore(context) }
+    val omniRouteManager = remember(context) { OmniRouteManagementClient() }
     var omniRouteUrl by remember { mutableStateOf(omniRouteStore.readBaseUrl() ?: OmniRouteCredentialStore.DEFAULT_BASE_URL) }
-    var omniRouteKey by remember { mutableStateOf("") }
+    var omniRouteManagementPassword by remember { mutableStateOf("") }
+    var omniRouteMfaCode by remember { mutableStateOf("") }
+    var omniRouteMfaRequired by remember { mutableStateOf(false) }
+    var omniRouteDashboardCookies by remember { mutableStateOf(emptyList<String>()) }
+    var omniRouteProviderSetupOpen by remember { mutableStateOf(false) }
     var omniRouteConnected by remember { mutableStateOf(omniRouteStore.isConfigured()) }
     var omniRouteBusy by remember { mutableStateOf(false) }
     var omniRouteTesting by remember { mutableStateOf(false) }
-    var omniRouteStatus by remember { mutableStateOf(if (omniRouteStore.isConfigured()) "OmniRoute credentials are encrypted locally. Test the subscription route." else "Builder is waiting for an OmniRoute API key.") }
+    var omniRouteStatus by remember { mutableStateOf(if (omniRouteStore.isConfigured()) "Friday's inference key is encrypted locally. Sign in to manage subscription providers." else "Builder is waiting for an OmniRoute connection.") }
     var omniRouteExpanded by remember { mutableStateOf(true) }
+
+    suspend fun finishOmniRouteSignIn() {
+        if (!omniRouteConnected) {
+            val provisioned = withContext(Dispatchers.IO) {
+                omniRouteManager.createBuilderInferenceKey()
+            }
+            if (provisioned.isFailure) {
+                omniRouteStatus = provisioned.exceptionOrNull()?.message ?: "Friday's inference key could not be created."
+                omniRouteManager.clearSession()
+                return
+            }
+            val generated = provisioned.getOrThrow()
+            val saved = withContext(Dispatchers.IO) {
+                runCatching { omniRouteStore.save(omniRouteUrl, generated.secret) }
+            }
+            if (saved.isFailure) {
+                omniRouteStatus = saved.exceptionOrNull()?.message ?: "Friday's inference key could not be stored securely."
+                omniRouteManager.clearSession()
+                return
+            }
+            omniRouteConnected = true
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker.wakeAfterResourceChange(context)
+                }
+            }
+        }
+        val cookies = withContext(Dispatchers.IO) { omniRouteManager.webViewCookies() }
+        if (cookies.none { it.startsWith("auth_token=") }) {
+            omniRouteStatus = "OmniRoute signed in, but its dashboard session could not be transferred into Friday's secure setup view."
+            omniRouteManager.clearSession()
+            return
+        }
+        omniRouteDashboardCookies = cookies
+        omniRouteProviderSetupOpen = true
+        omniRouteStatus = "Friday is signed in to OmniRoute. Connect an eligible subscription provider in the embedded setup below, then test the subscription route."
+    }
     val anthropicKeyStore = remember(context) { AnthropicApiKeyStore(context) }
     val anthropicPrefs = remember(context) { context.getSharedPreferences("friday_anthropic_secure", Context.MODE_PRIVATE) }
     var anthropicKey by remember { mutableStateOf("") }
@@ -832,12 +882,10 @@ fun SettingsScreen(
         Text(text = chatGptStatus, style = FridayType.Technical, modifier = Modifier.padding(bottom = 16.dp))
 
         }
-        SettingsGroup("Friday Builder — OmniRoute", if (omniRouteConnected) "Credentials saved · test subscription route" else "Not configured · Builder waits for OmniRoute", omniRouteExpanded, { omniRouteExpanded = !omniRouteExpanded }) {
+        SettingsGroup("Friday Builder — OmniRoute", if (omniRouteConnected) "Inference key stored securely · subscription provider setup" else "Not configured · sign in inside Friday", omniRouteExpanded, { omniRouteExpanded = !omniRouteExpanded }) {
         SectionLabel("OMNIROUTE — MACHINE-SIDE BUILDER")
-        Text("Open the OmniRoute dashboard, connect an eligible subscription provider, create an API key, then paste it here. The Builder uses included plan quota only; no pay-as-you-go or free/keyless route is enabled.", style = FridayType.Label, modifier = Modifier.padding(bottom = 8.dp))
-        Button(onClick = { val uri = android.net.Uri.parse(omniRouteUrl); if (uri.scheme == "https" && !uri.host.isNullOrBlank()) runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }.onFailure { omniRouteStatus = "Could not open the OmniRoute dashboard." } else omniRouteStatus = "Enter a valid HTTPS OmniRoute dashboard URL first." }, modifier = Modifier.fillMaxWidth()) { Text("Open OmniRoute dashboard") }
         Text(
-            text = "Friday uses this gateway for engineering work, not for her everyday identity, memory or offline conversation. The Builder is pinned to auto/subscription: live-verified included plan quota only. If no subscription quota is available, the task waits; there is no billed API fallback.",
+            text = "Friday manages its own OmniRoute connection. Enter the gateway management password here; Friday creates a non-management inference key, stores it with Android Keystore encryption, and never saves the management password. Provider sign-in stays inside this Friday screen. Builder requests are pinned to auto/subscription; no local-model, free/keyless, or paid API fallback is enabled.",
             style = FridayType.Label,
             modifier = Modifier.padding(bottom = 8.dp)
         )
@@ -848,45 +896,125 @@ fun SettingsScreen(
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(
-            value = omniRouteKey,
-            onValueChange = { omniRouteKey = it.take(512) },
-            label = { Text(if (omniRouteConnected) "Replace OmniRoute API key" else "OmniRoute API key") },
-            visualTransformation = PasswordVisualTransformation(),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Button(
-            enabled = !omniRouteBusy && !omniRouteTesting && omniRouteUrl.isNotBlank() && omniRouteKey.isNotBlank(),
-            onClick = {
-                omniRouteBusy = true
-                scope.launch {
-                    val endpoint = omniRouteUrl
-                    val apiKey = omniRouteKey
-                    val saved = withContext(Dispatchers.IO) {
-                        runCatching { omniRouteStore.save(endpoint, apiKey) }
+        if (!omniRouteMfaRequired) {
+            OutlinedTextField(
+                value = omniRouteManagementPassword,
+                onValueChange = { omniRouteManagementPassword = it.take(1024) },
+                label = { Text("OmniRoute management password") },
+                visualTransformation = PasswordVisualTransformation(),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Button(
+                enabled = !omniRouteBusy && !omniRouteTesting && omniRouteManagementPassword.isNotBlank(),
+                onClick = {
+                    omniRouteBusy = true
+                    omniRouteStatus = "Signing in to OmniRoute securely…"
+                    val password = omniRouteManagementPassword
+                    omniRouteManagementPassword = ""
+                    scope.launch {
+                        val login = withContext(Dispatchers.IO) {
+                            omniRouteManager.login(omniRouteUrl, password)
+                        }
+                        when (login) {
+                            OmniRouteManagementLoginResult.Authenticated -> finishOmniRouteSignIn()
+                            OmniRouteManagementLoginResult.MfaRequired -> {
+                                omniRouteMfaRequired = true
+                                omniRouteStatus = "OmniRoute requires two-factor verification. Enter the current code to continue."
+                            }
+                            is OmniRouteManagementLoginResult.Failed -> omniRouteStatus = login.message
+                        }
+                        omniRouteBusy = false
                     }
-                    if (saved.isSuccess) {
-                        omniRouteKey = ""
-                        omniRouteConnected = true
-                        val wake = withContext(Dispatchers.IO) {
-                            runCatching {
-                                ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker.wakeAfterResourceChange(context)
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (omniRouteBusy) "Signing in…" else if (omniRouteConnected) "Sign in and manage providers" else "Connect OmniRoute inside Friday") }
+        } else {
+            OutlinedTextField(
+                value = omniRouteMfaCode,
+                onValueChange = { omniRouteMfaCode = it.trim().take(64) },
+                label = { Text("Authenticator / recovery code") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Button(
+                enabled = !omniRouteBusy && omniRouteMfaCode.isNotBlank(),
+                onClick = {
+                    omniRouteBusy = true
+                    scope.launch {
+                        val verified = withContext(Dispatchers.IO) {
+                            omniRouteManager.completeMfa(omniRouteMfaCode)
+                        }
+                        when (verified) {
+                            OmniRouteManagementLoginResult.Authenticated -> {
+                                omniRouteMfaRequired = false
+                                omniRouteMfaCode = ""
+                                finishOmniRouteSignIn()
+                            }
+                            OmniRouteManagementLoginResult.MfaRequired -> omniRouteStatus = "OmniRoute still requires two-factor verification."
+                            is OmniRouteManagementLoginResult.Failed -> {
+                                omniRouteMfaRequired = false
+                                omniRouteMfaCode = ""
+                                omniRouteStatus = verified.message
                             }
                         }
-                        omniRouteStatus = if (wake.isSuccess) {
-                            "OmniRoute credentials encrypted locally. Friday's Builder queue has been woken."
-                        } else {
-                            "Credentials saved securely, but Builder could not be woken: ${wake.exceptionOrNull()?.javaClass?.simpleName ?: "unknown error"}."
-                        }
-                    } else {
-                        omniRouteStatus = saved.exceptionOrNull()?.message ?: "OmniRoute credentials could not be saved."
+                        omniRouteBusy = false
                     }
-                    omniRouteBusy = false
-                }
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text(if (omniRouteBusy) "Saving securely…" else "Save OmniRoute connection") }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (omniRouteBusy) "Verifying…" else "Verify and continue") }
+        }
+        if (omniRouteDashboardCookies.isNotEmpty() && !omniRouteProviderSetupOpen) {
+            TextButton(
+                enabled = !omniRouteBusy && !omniRouteTesting,
+                onClick = { omniRouteProviderSetupOpen = true }
+            ) { Text("Continue subscription provider setup inside Friday") }
+        }
+        if (omniRouteProviderSetupOpen) {
+            Text(
+                text = "Sign in to an eligible provider using the embedded OmniRoute page. This browser view is contained in Friday; the management session remains in memory only and is cleared after a successful route test.",
+                style = FridayType.Label,
+                modifier = Modifier.padding(vertical = 8.dp)
+            )
+            AndroidView(
+                factory = { viewContext ->
+                    val webView = WebView(viewContext)
+                    webView.settings.javaScriptEnabled = true
+                    webView.settings.domStorageEnabled = true
+                    webView.settings.javaScriptCanOpenWindowsAutomatically = true
+                    webView.webViewClient = object : WebViewClient() {
+                        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                            return request.url.scheme != "https"
+                        }
+                    }
+                    val cookieManager = CookieManager.getInstance()
+                    cookieManager.setAcceptCookie(true)
+                    val origin = omniRouteUrl.trim().trimEnd('/')
+                    fun installCookie(index: Int) {
+                        if (index >= omniRouteDashboardCookies.size) {
+                            cookieManager.flush()
+                            webView.loadUrl("$origin/dashboard/providers")
+                            return
+                        }
+                        cookieManager.setCookie(origin, omniRouteDashboardCookies[index]) {
+                            installCookie(index + 1)
+                        }
+                    }
+                    installCookie(0)
+                    webView
+                },
+                modifier = Modifier.fillMaxWidth().height(520.dp)
+            )
+            TextButton(
+                enabled = !omniRouteTesting,
+                onClick = { omniRouteProviderSetupOpen = false }
+            ) { Text("Hide provider setup") }
+        }
+        Text(
+            text = "The inference credential is separate from the management session. Friday stores only the inference key in Android Keystore. The Builder sends engineering tasks to OmniRoute's auto/subscription route and refuses payment-required responses.",
+            style = FridayType.Label,
+            modifier = Modifier.padding(vertical = 8.dp)
+        )
         Button(
             enabled = omniRouteConnected && !omniRouteBusy && !omniRouteTesting,
             onClick = {
@@ -899,7 +1027,14 @@ fun SettingsScreen(
                         )
                     }
                     omniRouteStatus = when (result) {
-                        is CloudResult.Success -> "OmniRoute responded · ${result.model ?: OmniRouteCloudProvider.SUBSCRIPTION_ONLY_MODEL} · input ${result.usage?.inputTokens ?: 0} tokens · output ${result.usage?.outputTokens ?: 0}. No billed fallback is enabled."
+                        is CloudResult.Success -> {
+                            omniRouteProviderSetupOpen = false
+                            omniRouteDashboardCookies = emptyList()
+                            omniRouteManager.clearSession()
+                            CookieManager.getInstance().removeAllCookies(null)
+                            CookieManager.getInstance().flush()
+                            "OmniRoute subscription route verified · ${result.model ?: OmniRouteCloudProvider.SUBSCRIPTION_ONLY_MODEL} · input ${result.usage?.inputTokens ?: 0} tokens · output ${result.usage?.outputTokens ?: 0}. No billed or local-model fallback is enabled."
+                        }
                         is CloudResult.Failure -> result.reason
                     }
                     omniRouteTesting = false
@@ -918,8 +1053,12 @@ fun SettingsScreen(
                         }
                         if (cleared.isSuccess) {
                             omniRouteConnected = false
-                            omniRouteKey = ""
-                            omniRouteStatus = "OmniRoute key deleted from Android Keystore-backed storage."
+                            omniRouteDashboardCookies = emptyList()
+                            omniRouteProviderSetupOpen = false
+                            omniRouteManager.clearSession()
+                            CookieManager.getInstance().removeAllCookies(null)
+                            CookieManager.getInstance().flush()
+                            omniRouteStatus = "Friday's OmniRoute inference key was deleted from Android Keystore-backed storage."
                             withContext(Dispatchers.IO) {
                                 runCatching {
                                     ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker.wakeAfterResourceChange(context)
