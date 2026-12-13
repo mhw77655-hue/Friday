@@ -327,6 +327,59 @@ class ModelManagerTest {
     }
 
     @Test
+    fun `async empty generation publishes fallback before failure status`() = runBlocking {
+        val backend = StreamingTestBackend(emitText = false)
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val manager = ModelManager(context = null, scope = scope, backend = backend, autoSweep = false)
+        val handle = manager.request(OrganRole.RESIDENT, task = "async-empty-generation")
+        val observedReplyAtFailureStatus = CompletableDeferred<String>()
+        val observer = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            manager.status.collect { status ->
+                if (status.contains("EMPTY_GENERATION")) {
+                    observedReplyAtFailureStatus.complete(manager.lastReply.value)
+                }
+            }
+        }
+
+        val reply = manager.sendWithContextAsync("empty output", emptyList(), handle)
+
+        assertEquals(MODEL_SERVER_UNREACHABLE_REPLY, reply)
+        assertEquals(
+            MODEL_SERVER_UNREACHABLE_REPLY,
+            withTimeout(5_000L) { observedReplyAtFailureStatus.await() }
+        )
+        observer.cancel()
+        scope.cancel()
+    }
+
+    @Test
+    fun `async unavailable model publishes fallback before failure status`() = runBlocking {
+        val backend = StreamingTestBackend()
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val manager = ModelManager(context = null, scope = scope, backend = backend, autoSweep = false)
+        val handle = manager.request(OrganRole.RESIDENT, task = "async-unavailable-model")
+        backend.available = false
+        val observedReplyAtFailureStatus = CompletableDeferred<String>()
+        val observer = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            manager.status.collect { status ->
+                if (status.contains("MODEL_UNAVAILABLE")) {
+                    observedReplyAtFailureStatus.complete(manager.lastReply.value)
+                }
+            }
+        }
+
+        val reply = manager.sendWithContextAsync("unavailable output", emptyList(), handle)
+
+        assertEquals(MODEL_SERVER_UNREACHABLE_REPLY, reply)
+        assertEquals(
+            MODEL_SERVER_UNREACHABLE_REPLY,
+            withTimeout(5_000L) { observedReplyAtFailureStatus.await() }
+        )
+        observer.cancel()
+        scope.cancel()
+    }
+
+    @Test
     fun `context failure publishes fallback before failure status`() = runBlocking {
         val backend = StreamingTestBackend(streamFailure = IllegalStateException("private backend detail"))
         val scope = CoroutineScope(Dispatchers.Unconfined)
@@ -371,6 +424,7 @@ class ModelManagerTest {
         var streamCalls = 0
         var unaryCalls = 0
         var lastPrompt: String? = null
+        var available = true
         private var handle: ModelHandle? = null
 
         override suspend fun loadModel(config: ModelBackendConfig): ModelHandle =
@@ -405,7 +459,7 @@ class ModelManagerTest {
 
         override fun isLoaded(handle: ModelHandle): Boolean = this.handle == handle
 
-        override fun isAvailable(handle: ModelHandle): Boolean = this.handle == handle
+        override fun isAvailable(handle: ModelHandle): Boolean = available && this.handle == handle
     }
 
     @Test
