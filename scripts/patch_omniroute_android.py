@@ -208,7 +208,7 @@ for source_root in (ROOT / "src", ROOT / "open-sse"):
             continue
         source = source_file.read_text(encoding="utf-8")
         patched = re.sub(
-            r"from\s+(['"])(?:node:)?child_process\1",
+            r"""from\s+(["'])(?:node:)?child_process\1""",
             'from "@/lib/mobile/childProcessUnavailable"',
             source,
         )
