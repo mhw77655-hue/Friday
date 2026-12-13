@@ -6,6 +6,8 @@ import ai.friday.assistant.env.ModelProviderType
 import ai.friday.assistant.model.adapters.HeuristicAdapter
 import ai.friday.assistant.model.config.ProviderConfig
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
@@ -15,6 +17,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.collect
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -255,8 +258,71 @@ class ModelManagerTest {
         scope.cancel()
     }
 
+    @Test
+    fun `fire and forget failure publishes fallback before failure status`() = runBlocking {
+        val backend = StreamingTestBackend(streamFailure = IllegalStateException("private backend detail"))
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val manager = ModelManager(
+            context = null,
+            scope = scope,
+            backend = backend,
+            autoSweep = false
+        )
+        val observedReplyAtFailureStatus = CompletableDeferred<String>()
+        val observer = CoroutineScope(Dispatchers.Unconfined).launch(start = CoroutineStart.UNDISPATCHED) {
+            manager.status.collect { status ->
+                if (status.contains("brain unreachable")) {
+                    observedReplyAtFailureStatus.complete(manager.lastReply.value)
+                }
+            }
+        }
+        val admitted = manager.request(OrganRole.RESIDENT, task = "failure-publication-order")
+        manager.noteTurnServe(admitted)
+        manager.send("force a streaming failure")
+
+        assertEquals(
+            "The bounded fallback must be visible before the failure status is published.",
+            MODEL_SERVER_UNREACHABLE_REPLY,
+            withTimeout(5_000L) { observedReplyAtFailureStatus.await() }
+        )
+        observer.cancel()
+        scope.cancel()
+    }
+
+    @Test
+    fun `context failure publishes fallback before failure status`() = runBlocking {
+        val backend = StreamingTestBackend(streamFailure = IllegalStateException("private backend detail"))
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val manager = ModelManager(
+            context = null,
+            scope = scope,
+            backend = backend,
+            autoSweep = false
+        )
+        val observedReplyAtFailureStatus = CompletableDeferred<String>()
+        val observer = CoroutineScope(Dispatchers.Unconfined).launch(start = CoroutineStart.UNDISPATCHED) {
+            manager.status.collect { status ->
+                if (status.contains("generation failed")) {
+                    observedReplyAtFailureStatus.complete(manager.lastReply.value)
+                }
+            }
+        }
+        val handle = manager.request(OrganRole.RESIDENT, task = "context-failure-publication-order")
+        val response = manager.sendWithContextAsync("force a contextual streaming failure", emptyList(), handle)
+
+        assertEquals(MODEL_SERVER_UNREACHABLE_REPLY, response)
+        assertEquals(
+            "The bounded fallback must be visible before the failure status is published.",
+            MODEL_SERVER_UNREACHABLE_REPLY,
+            withTimeout(5_000L) { observedReplyAtFailureStatus.await() }
+        )
+        observer.cancel()
+        scope.cancel()
+    }
+
     private class StreamingTestBackend(
-        private val finishReason: String = ModelGenerationFinishReason.EOS
+        private val finishReason: String = ModelGenerationFinishReason.EOS,
+        private val streamFailure: Exception? = null
     ) : StreamingModelBackend {
         var streamCalls = 0
         var unaryCalls = 0
@@ -275,6 +341,7 @@ class ModelManagerTest {
             kotlinx.coroutines.flow.flow {
                 streamCalls++
                 lastPrompt = prompt
+                streamFailure?.let { throw it }
                 emit(GenerationEvent.TextDelta(0, "streamed:"))
                 emit(GenerationEvent.TextDelta(1, prompt))
                 emit(GenerationEvent.Completed(2, finishReason))
