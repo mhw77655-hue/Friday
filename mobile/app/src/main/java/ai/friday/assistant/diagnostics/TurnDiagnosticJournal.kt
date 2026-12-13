@@ -9,9 +9,11 @@ import java.time.Instant
 /**
  * Persistent, bounded evidence for the production conversation lifecycle.
  *
- * The API intentionally accepts only numeric correlation IDs and closed enums.
- * It has no parameter through which message text, prompts, transcripts, audio,
- * memory contents, exception messages, URLs or credentials could be recorded.
+ * The API accepts numeric correlation IDs, closed enums, and a bounded set of
+ * validated source-code stack locations. It never accepts message text, prompts,
+ * transcripts, audio, memory contents, exception messages, URLs or credentials.
+ * Stack frames are restricted to class/method/file/line identifiers so AntiGem
+ * and owner diagnostics can locate a failure without retaining user content.
  */
 class TurnDiagnosticJournal(
     directory: File,
