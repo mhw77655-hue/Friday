@@ -7,30 +7,18 @@ import org.junit.runners.JUnit4
 import java.util.Arrays
 
 /**
- * Acceptance tests for the EMBEDDING-PROVIDER story (Stage 02, Galaxy Memory).
+ * Contract tests for Galaxy Memory's embedding storage and ranking primitives.
  *
- * Proves:
- *  1. A real, fixed-dimension vector API (not a stub/random/zero placeholder).
- *  2. Binary-quantized embeddings: sign-of-value, packed into a byte array of
- *     length dimension/8, stored as BLOBs — asserted by inspecting the stored
- *     row's byte length.
- *  3. Truly stored BLOBs from a real model: two semantically similar sentences
- *     have a measurably lower Hamming distance (XOR + popcount over the stored
- *     BLOBs) than two unrelated sentences — NOT cosine on floats, NOT mocked.
- *  4. A dedicated, small, offline embedding model distinct from Stage 4's
- *     reasoning backbone.
- *  5. Nearest-neighbour lookup is pure Kotlin Hamming distance with no native
- *     library call in the test path (the production path is AndroidVectorStore
- *     + NeuralEmbeddingProvider in app/src/main).
+ * The JVM suite uses [TestEmbeddingProvider], a deterministic reference double,
+ * to validate vector dimensions, quantization, persistence and nearest-neighbour
+ * ordering. It does NOT prove that Friday ships a learned embedding model.
  *
- * NOTE: the JVM tests run against [TestEmbeddingProvider] (a pure-Kotlin
- * reference double) and [KotlinVectorStore] (a pure-Kotlin reference store)
- * because llama-server and android.database.sqlite are not available on the
- * unit-test JVM of this host. The PRODUCTION wiring that ships in the APK is
- * [NeuralEmbeddingProvider] (real llama.cpp `/embedding` forward pass) and
- * [AndroidVectorStore] (android.database.sqlite BLOB rows + Hamming search) —
- * both in app/src/main.
- */
+ * Production currently uses [UnavailableEmbeddingProvider] because the former
+ * localhost llama-server endpoint is not packaged. The app therefore fails
+ * fast and uses lexical memory retrieval. Learned semantic embeddings remain
+ * explicitly unavailable until a real Friday-owned on-device backend is added
+ * and verified.
+
 @RunWith(JUnit4::class)
 class EmbeddingProviderTest {
 
