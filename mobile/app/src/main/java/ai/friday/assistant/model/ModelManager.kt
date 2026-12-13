@@ -1230,12 +1230,12 @@ class ModelManager(
                 delay(RETRY_DELAYS_MS.getOrElse(attempt) { RETRY_DELAYS_MS.last() })
                 attemptSend(message, attempt + 1, pinnedHandle, generationId, listener)
             } else {
-                _status.value =
-                    "$providerLabel brain unreachable after ${attempt + 1} attempts (${e.message})"
+                _lastReply.value = MODEL_SERVER_UNREACHABLE_REPLY
                 notifyGeneration {
                     listener?.onFailed(generationId, attempt, e.message ?: MODEL_SERVER_UNREACHABLE_REPLY)
                 }
-                _lastReply.value = MODEL_SERVER_UNREACHABLE_REPLY
+                _status.value =
+                    "$providerLabel brain unreachable after ${attempt + 1} attempts (${e.message})"
             }
         }
     }
@@ -1303,8 +1303,8 @@ class ModelManager(
                     recoveryAction = ai.friday.assistant.failure.RecoveryAction.RETRY
                 )
             )
-            _status.value = "generation failed (${failure.javaClass.simpleName})"
             _lastReply.value = MODEL_SERVER_UNREACHABLE_REPLY
+            _status.value = "generation failed (${failure.javaClass.simpleName})"
             MODEL_SERVER_UNREACHABLE_REPLY
         } finally {
             unpin(pinned.tier)
