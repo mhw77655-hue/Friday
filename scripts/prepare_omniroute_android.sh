@@ -23,6 +23,7 @@ command -v git >/dev/null
 command -v python3 >/dev/null
 command -v npm >/dev/null
 command -v sha256sum >/dev/null
+command -v file >/dev/null
 python3 -m py_compile "$ROOT/scripts/patch_omniroute_android.py"
 
 rm -rf "$WORK" "$ROOT/mobile/app/src/main/cpp/node-include"
@@ -136,6 +137,8 @@ rm -rf \
   "$STAGING/node_modules/@huggingface/transformers" \
   "$STAGING/node_modules/keytar" \
   "$STAGING/node_modules/@sqlite.org" \
+  "$STAGING/node_modules/esbuild" \
+  "$STAGING/node_modules/@esbuild" \
   "$STAGING/node_modules/better-sqlite3/build/Release" \
   "$STAGING/node_modules/better-sqlite3/build/Debug"
 find "$STAGING/node_modules" -type d \
@@ -153,6 +156,14 @@ UNEXPECTED_NATIVE="$(find "$STAGING" -type f \( -name '*.node' -o -name '*.so' \
 if [[ -n "$UNEXPECTED_NATIVE" ]]; then
   echo "::error::Unexpected desktop native binaries remain in OmniRoute bundle:"
   printf '%s\n' "$UNEXPECTED_NATIVE"
+  exit 1
+fi
+# Build-only host executables (for example @esbuild/linux-x64/bin/esbuild)
+# must not be shipped inside Friday's Android runtime asset.
+HOST_ELF_FILES="$(find "$STAGING" -type f -exec file {} + | grep 'ELF' | grep -vF "$STAGING/node_modules/@wreq-js/binding-android-arm64/" || true)"
+if [[ -n "$HOST_ELF_FILES" ]]; then
+  echo "::error::Host ELF executable or addon leaked into the Android runtime bundle:"
+  printf '%s\n' "$HOST_ELF_FILES"
   exit 1
 fi
 test -s "$STAGING/server.js"
