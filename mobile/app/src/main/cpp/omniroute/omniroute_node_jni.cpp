@@ -61,7 +61,7 @@ Java_ai_friday_assistant_omniroute_OmniRouteNodeRunner_startNodeNative(
     if (!setEnvironment("HOME", home) ||
         !setEnvironment("TMPDIR", temporary) ||
         !setEnvironment("DATA_DIR", data) ||
-        !setEnvironment("NODE_PATH", working + "/node_modules") ||
+        !setEnvironment("NODE_PATH", working) ||
         !setEnvironment("NODE_COMPILE_CACHE", compileCache) ||
         !setEnvironment("NODE_COMPILE_CACHE_PORTABLE", "1") ||
         !setEnvironment("UV_THREADPOOL_SIZE", "2") ||
