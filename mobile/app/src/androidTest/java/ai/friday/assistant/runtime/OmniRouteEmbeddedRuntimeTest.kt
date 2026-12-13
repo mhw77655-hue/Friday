@@ -56,12 +56,20 @@ class OmniRouteEmbeddedRuntimeTest {
                     login is OmniRouteManagementLoginResult.Authenticated)
 
                 val anonymousInference = URL(
-                    "http://127.0.0.1:20128/v1/models"
+                    "http://127.0.0.1:20128/v1/chat/completions"
                 ).openConnection() as HttpURLConnection
                 anonymousInference.connectTimeout = 3_000
                 anonymousInference.readTimeout = 3_000
-                anonymousInference.requestMethod = "GET"
+                anonymousInference.requestMethod = "POST"
+                anonymousInference.doOutput = true
+                anonymousInference.setRequestProperty("Content-Type", "application/json")
                 try {
+                    anonymousInference.outputStream.use { output ->
+                        output.write(
+                            """{"model":"auto/subscription","messages":[{"role":"user","content":"ping"}]}"""
+                                .toByteArray()
+                        )
+                    }
                     assertEquals(
                         "Other apps on the device must not get anonymous inference access",
                         401,
