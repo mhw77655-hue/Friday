@@ -44,9 +44,9 @@ import java.io.File
 /**
  * Voice Studio: manage Friday's persistent voice preference and a local
  * reference recording. The current production synthesis path remains the
- * isolated native speech habitat. Piper is the configured speed-first English
- * model when its files are already installed; missing packs fall back to an
- * installed offline Android voice. LuxTTS remains experimental:
+ * isolated native speech habitat. Piper is an optional speed-first English
+ * pack that is not bundled or auto-downloaded; Android offline TTS remains
+ * active until Piper files are locally provisioned. LuxTTS remains experimental:
  * its public ONNX implementation still depends on Python audio/tokenization
  * preprocessing that has not been ported to this app.
  */
@@ -65,7 +65,7 @@ fun VoiceStudioScreen() {
     var status by remember {
         mutableStateOf(
             if (referenceAvailable) "Reference sample saved locally; Pocket TTS is used only when its model pack is installed"
-            else "Piper is configured; offline Android TTS is used when its local model pack is absent"
+            else "Optional Piper Amy pack is not bundled; Friday uses installed offline Android TTS until its files are locally provisioned"
         )
     }
     var speechRate by remember { mutableFloatStateOf(profileStore.get(DefaultFridayVoiceProfile.id)?.speechRate ?: 1f) }
@@ -132,7 +132,7 @@ fun VoiceStudioScreen() {
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Friday's active voice", style = MaterialTheme.typography.titleMedium)
-                Text(if (referenceAvailable) "Configured provider: Pocket TTS · your reference voice" else "Configured provider: Piper VITS / English US (Amy · Low)")
+                Text(if (referenceAvailable) "Preferred provider: Pocket TTS · optional local model pack" else "Preferred voice: Piper Amy · optional local pack (not bundled)")
                 Text("Voice process: ${host?.state?.value?.state ?: "not ready"}")
                 Text(
                     if (referenceAvailable)
@@ -178,7 +178,7 @@ fun VoiceStudioScreen() {
                 Text("Voice identity settings", style = MaterialTheme.typography.titleMedium)
                 Text("Speech rate: ${"%.2f".format(speechRate)}×")
                 Slider(value = speechRate, onValueChange = { speechRate = it }, valueRange = 0.75f..1.25f)
-                Text(if (referenceAvailable) "Voice: your uploaded reference" else "Voice: Amy · English US (Piper Low)")
+                Text(if (referenceAvailable) "Preferred voice: your uploaded reference · optional Pocket TTS pack" else "Preferred voice: Piper Amy · optional local pack; Android offline TTS is active until installed")
                 Button(enabled = !busy, onClick = {
                     val current = profileStore.get(DefaultFridayVoiceProfile.id) ?: DefaultFridayVoiceProfile
                     profileStore.save(current.copy(
@@ -220,8 +220,8 @@ fun VoiceStudioScreen() {
                         preferredProvider = "piper",
                         preferredVoice = "speaker_0"
                     ))
-                    status = "Reference cleared. Friday will use the configured local Piper model when installed, otherwise an installed offline Android voice."
-                }) { Text("Use offline voice (no cloning)") }
+                    status = "Reference cleared. Friday uses Piper only if its optional local pack is present; otherwise installed Android offline TTS is active."
+                }) { Text("Use offline voice (Piper pack optional)") }
             }
         }
 
