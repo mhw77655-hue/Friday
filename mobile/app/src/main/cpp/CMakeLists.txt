@@ -17,6 +17,37 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 add_compile_options(-O2 -g0)
 
 find_library(log_lib log REQUIRED)
+find_library(android_lib android REQUIRED)
+find_library(cxx_shared_lib c++_shared REQUIRED)
+
+# The Gradle prepareOmniRouteNodeMobileSdk task extracts the checksum-pinned
+# Node 24 full Android SDK into this generated directory before CMake config.
+set(NODE_MOBILE_SDK_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../../build/generated/omniroute-node-mobile")
+set(NODE_MOBILE_LIBRARY "${NODE_MOBILE_SDK_ROOT}/jniLibs/${ANDROID_ABI}/libnode.so")
+if(NOT EXISTS "${NODE_MOBILE_LIBRARY}")
+    message(FATAL_ERROR "Pinned Node Mobile SDK missing for ${ANDROID_ABI}; run prepareOmniRouteNodeMobileSdk.")
+endif()
+
+add_library(friday_node_mobile SHARED IMPORTED GLOBAL)
+set_target_properties(friday_node_mobile PROPERTIES IMPORTED_LOCATION "${NODE_MOBILE_LIBRARY}")
+
+add_library(friday_omniroute_node_jni SHARED
+    omniroute/omniroute_node_jni.cpp
+)
+target_include_directories(friday_omniroute_node_jni PRIVATE
+    "${NODE_MOBILE_SDK_ROOT}/include/node"
+)
+target_link_libraries(friday_omniroute_node_jni PRIVATE
+    friday_node_mobile
+    ${log_lib}
+    ${android_lib}
+    ${cxx_shared_lib}
+)
+target_compile_options(friday_omniroute_node_jni PRIVATE
+    -fvisibility=hidden
+    -fexceptions
+    -frtti
+)
 find_library(onnxruntime_lib onnxruntime
     PATHS ${CMAKE_SOURCE_DIR}/../../jniLibs/${ANDROID_ABI}
     NO_DEFAULT_PATH
