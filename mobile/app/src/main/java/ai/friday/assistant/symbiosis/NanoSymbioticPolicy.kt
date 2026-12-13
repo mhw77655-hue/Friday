@@ -29,7 +29,11 @@ data class HostResourceState(
     /** Independent kernel MemAvailable reading; null means Shizuku telemetry unavailable. */
     val kernelAvailableMemoryMb: Long? = null,
     /** Which sources contributed to the conservative available-memory decision. */
-    val memoryReadingStatus: String = "android_activity_manager"
+    val memoryReadingStatus: String = "android_activity_manager",
+    /** Total physical RAM, used to scale the OS headroom reserved before a new model load. */
+    val totalMemoryMb: Long = 0L,
+    /** Android's low-memory threshold; admission keeps additional headroom above it. */
+    val memoryThresholdMb: Long = 0L
 )
 
 /**
@@ -41,25 +45,40 @@ data class HostResourceState(
 internal fun effectiveModelAdmissionReserveMb(
     adaptiveReserveMb: Long,
     hostStudyReserveMb: Long,
-    learnedReasoningReserveMb: Long
-): Long = maxOf(
-    512L,
-    adaptiveReserveMb.coerceAtLeast(0L),
-    hostStudyReserveMb.coerceAtLeast(0L),
-    learnedReasoningReserveMb.coerceAtLeast(0L)
-)
+    learnedReasoningReserveMb: Long,
+    totalMemoryMb: Long = 0L,
+    memoryThresholdMb: Long = 0L
+): Long {
+    // A 512–768 MB reserve repeatedly proved too small on the 7.2 GiB test
+    // handset: Android killed system apps while MemAvailable still read ~1.8 GiB.
+    // Keep at least 1.5 GiB for Android and scale upward on larger devices.
+    val proportionalOsReserve = totalMemoryMb.coerceAtLeast(0L) / 5L
+    val thresholdReserve = if (memoryThresholdMb > 0L) memoryThresholdMb + 512L else 0L
+    return maxOf(
+        1_536L,
+        proportionalOsReserve,
+        thresholdReserve,
+        adaptiveReserveMb.coerceAtLeast(0L),
+        hostStudyReserveMb.coerceAtLeast(0L),
+        learnedReasoningReserveMb.coerceAtLeast(0L)
+    )
+}
 
 internal fun effectiveModelAdmissionHeadroomMb(
     rawAvailableMemoryMb: Long,
     adaptiveReserveMb: Long,
     hostStudyReserveMb: Long,
-    learnedReasoningReserveMb: Long
+    learnedReasoningReserveMb: Long,
+    totalMemoryMb: Long = 0L,
+    memoryThresholdMb: Long = 0L
 ): Long = (
     rawAvailableMemoryMb.coerceAtLeast(0L) -
         effectiveModelAdmissionReserveMb(
             adaptiveReserveMb,
             hostStudyReserveMb,
-            learnedReasoningReserveMb
+            learnedReasoningReserveMb,
+            totalMemoryMb,
+            memoryThresholdMb
         )
     ).coerceAtLeast(0L)
 
@@ -273,7 +292,13 @@ class NanoSymbioticPolicy {
             min(baseContext, 768),
             512
         ).distinct().filter { it > 0 }.sortedDescending()
-        val reserveMb = max(512L, max(currentPlan.memoryReserveMb, additionalReserveMb.coerceAtLeast(0L)))
+        val reserveMb = effectiveModelAdmissionReserveMb(
+            adaptiveReserveMb = currentPlan.memoryReserveMb,
+            hostStudyReserveMb = additionalReserveMb,
+            learnedReasoningReserveMb = 0L,
+            totalMemoryMb = host.totalMemoryMb,
+            memoryThresholdMb = host.memoryThresholdMb
+        )
         fun required(context: Int): Long = ceil(context * 0.06).toLong() + 192L + reserveMb
 
         val selectedContext = if (blockedReason == null) {
