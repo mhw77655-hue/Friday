@@ -1002,7 +1002,6 @@ fun SettingsScreen(
                     val origin = omniRouteUrl.trim().trimEnd('/')
                     fun installCookie(index: Int) {
                         if (index >= omniRouteDashboardCookies.size) {
-                            cookieManager.flush()
                             webView.loadUrl("$origin/dashboard/providers")
                             return
                         }
