@@ -133,6 +133,35 @@ class UnifiedProcessAlgorithmTest {
     }
 
     @Test
+    fun `terminal process failure summary redacts exception messages`() = runBlocking {
+        val algorithm = UnifiedProcessAlgorithm()
+        algorithm.register(object : UnifiedProcessAlgorithm.Organ {
+            override val id = "test.terminal_failure"
+            override val priority = 10_000.0
+            override fun accepts(
+                event: UnifiedProcessAlgorithm.ProcessEvent,
+                context: UnifiedProcessAlgorithm.ProcessContext
+            ) = event.type == UnifiedProcessAlgorithm.ProcessEvent.COGNITION_REQUIRED
+            override suspend fun execute(
+                event: UnifiedProcessAlgorithm.ProcessEvent,
+                context: UnifiedProcessAlgorithm.ProcessContext
+            ): UnifiedProcessAlgorithm.OrganResult {
+                throw IllegalStateException("private exception text must not escape")
+            }
+        })
+        val result = algorithm.processTurn(
+            UnifiedProcessAlgorithm.TurnRequest("trigger terminal failure", null, null, true, {})
+        )
+        assertFalse(result.success)
+        assertTrue(result.failure.orEmpty().contains("IllegalStateException"))
+        assertFalse(result.failure.orEmpty().contains("private exception text"))
+        val failed = result.transitions.first { it.organId == "test.terminal_failure" }
+        assertEquals(IllegalStateException::class.java.name, failed.evidence["failure_class"])
+        assertEquals("[REDACTED]", failed.evidence["failure_message"])
+        assertFalse(failed.evidence["failure_stack"].isNullOrBlank())
+    }
+
+    @Test
     fun `organ registry supports replacement without changing the coordinator`() {
         val algorithm = UnifiedProcessAlgorithm(cognitiveProcess = {})
         val organ = object : UnifiedProcessAlgorithm.Organ {
