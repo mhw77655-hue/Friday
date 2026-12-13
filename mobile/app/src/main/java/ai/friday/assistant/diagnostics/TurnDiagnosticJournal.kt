@@ -142,7 +142,7 @@ class TurnDiagnosticJournal(
         }
     }
 
-    /** Export contains only fixed vocabulary and timing/correlation metadata. */
+    /** Export contains fixed vocabulary, timing/correlation, and validated code locations only. */
     fun exportJson(
         appVersion: String,
         sourceRevision: String,
@@ -160,7 +160,7 @@ class TurnDiagnosticJournal(
                     .put("component_id", event.componentId ?: JSONObject.NULL)
                     .put("failure_code", event.failureCode ?: JSONObject.NULL)
                     .put("failure_class", event.failureClass ?: JSONObject.NULL)
-                    .put("failure_stack", JSONArray().apply { event.failureStack.forEach(::put) }))
+                    .put("failure_stack", JSONArray().apply { event.failureStack.forEach { put(it) } }))
             }
         }
         JSONObject()
