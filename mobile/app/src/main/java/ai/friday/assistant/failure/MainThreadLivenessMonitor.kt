@@ -82,6 +82,14 @@ class MainThreadLivenessMonitor(
 
         if (pingPending.get() && now - lastAck >= timeoutMs && incidentKey.get() == null) {
             val message = "Android main looper did not acknowledge a watchdog heartbeat within ${timeoutMs}ms."
+            // Capture the blocked thread's own frames from the independent
+            // watchdog thread. This is code-location evidence only; no view
+            // text, user input, or exception message is collected.
+            val mainThreadStack = mainHandler.looper.thread.stackTrace
+                .take(12)
+                .joinToString(" | ") { frame ->
+                    "${frame.className}.${frame.methodName}(${frame.fileName ?: "?"}:${frame.lineNumber})"
+                }
             val report = FailureReport(
                 subsystem = SUBSYSTEM,
                 operation = OPERATION,
@@ -92,7 +100,9 @@ class MainThreadLivenessMonitor(
                 recoveryAction = RecoveryAction.WAIT_FOR_RECOVERY,
                 metadata = mapOf(
                     "timeoutMs" to timeoutMs.toString(),
-                    "elapsedSinceAckMs" to (now - lastAck).coerceAtLeast(0L).toString()
+                    "elapsedSinceAckMs" to (now - lastAck).coerceAtLeast(0L).toString(),
+                    "main_thread_state" to mainHandler.looper.thread.state.name,
+                    "main_thread_stack_frames" to mainThreadStack
                 ),
                 userMessage = "Friday's interface is temporarily unresponsive. Recovery evidence is being preserved."
             )
