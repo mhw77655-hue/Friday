@@ -77,6 +77,7 @@ class OmniRouteManagementClientTest {
         server.enqueue(
             MockResponse()
                 .addHeader("Set-Cookie", "auth_token=owner-session; Path=/; HttpOnly")
+                .addHeader("Set-Cookie", "omniroute_mfa_pending=; Max-Age=0; Path=/; HttpOnly")
                 .setHeader("Content-Type", "application/json")
                 .setBody("""{"success":true,"method":"totp"}""")
         )
@@ -98,6 +99,7 @@ class OmniRouteManagementClientTest {
             val mfa = client.completeMfa("123456")
             assertTrue(mfa is OmniRouteManagementLoginResult.Authenticated)
             assertEquals("key-456", client.createBuilderInferenceKey().getOrThrow().id)
+            assertFalse(client.webViewCookies().any { it.startsWith("omniroute_mfa_pending=") })
 
             assertEquals("/api/auth/login", server.takeRequest().path)
             val verify = server.takeRequest()
