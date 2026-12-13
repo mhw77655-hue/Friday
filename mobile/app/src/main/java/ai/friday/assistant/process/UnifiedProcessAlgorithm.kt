@@ -8,6 +8,9 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicLong
 
+private const val NEURAL_COGNITION_FAILURE_REPLY =
+    "Friday couldn't complete the neural response for this turn. No neural response was generated."
+
 /**
  * Friday's adaptive process coordinator.
  *
@@ -138,7 +141,8 @@ class UnifiedProcessAlgorithm(
                 return if (isResourceConstrained(context.resources)) -80.0 else 10.0
             }
             override fun fallbackEventsOnFailure(event: ProcessEvent, context: ProcessContext) =
-                listOf(ProcessEvent(ProcessEvent.LOCAL_EXPRESSION_REQUIRED))
+                if (context.request.allowLocalModelWake) emptyList()
+                else listOf(ProcessEvent(ProcessEvent.LOCAL_EXPRESSION_REQUIRED))
             override suspend fun execute(event: ProcessEvent, context: ProcessContext): OrganResult {
                 val reply = cognitiveReply?.invoke(context.request)?.takeIf { it.isNotBlank() }
                 if (cognitiveReply == null) cognitiveProcess(context.request)
@@ -330,6 +334,12 @@ class UnifiedProcessAlgorithm(
                 if (fallbackEvents.isNotEmpty()) {
                     evidence["fallback"] = fallbackEvents.joinToString(",") { it.type }
                     context.evidence.putAll(evidence)
+                } else if (selected.id == "cognition.integrator" && context.request.allowLocalModelWake) {
+                    // A selected neural route must not turn an engine exception
+                    // into an unlabelled local-expression answer. Preserve the
+                    // stack above and return an explicit bounded failure instead.
+                    context.replyText = NEURAL_COGNITION_FAILURE_REPLY
+                    evidence["route"] = "neural_failed_no_expression_fallback"
                 }
                 transitions += Transition(
                     event = event.type,
