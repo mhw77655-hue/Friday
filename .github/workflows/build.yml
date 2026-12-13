@@ -125,6 +125,16 @@ jobs:
         with:
           node-version: 24.22.1
 
+      - name: Set up Android SDK for pinned NDK runtime libraries
+        uses: android-actions/setup-android@v3
+
+      - name: Install pinned Android NDK for Node shared runtime dependencies
+        run: |
+          set -euo pipefail
+          sdkmanager --install "ndk;27.3.13750724"
+          test -s "$ANDROID_HOME/ndk/27.3.13750724/source.properties"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.3.13750724" >> "$GITHUB_ENV"
+
       - name: Prepare the embedded Android runtime
         run: bash scripts/prepare_omniroute_android.sh
 
