@@ -116,12 +116,16 @@ class UnifiedProcessAlgorithmTest {
             )
         )
 
-        assertTrue(result.success)
+        assertFalse("A local fallback must not disguise the failed neural path as success.", result.success)
+        assertTrue(result.degraded)
         assertEquals("Safe local fallback.", result.replyText)
-        assertEquals(null, result.failure)
+        assertTrue(result.failure.orEmpty().contains("local fallback was used"))
         val failed = result.transitions.first { it.organId == "cognition.integrator" }
         assertFalse(failed.success)
         assertEquals("ILLEGAL_STATE", failed.evidence["failure_code"])
+        assertEquals("java.lang.IllegalStateException", failed.failureClass)
+        assertTrue("The diagnostic must retain safe stack coordinates.", failed.failureStack.orEmpty().isNotBlank())
+        assertFalse(failed.failureStack.orEmpty().contains("private exception text must not be recorded"))
         assertEquals(UnifiedProcessAlgorithm.ProcessEvent.LOCAL_EXPRESSION_REQUIRED, failed.evidence["fallback"])
         assertTrue(result.transitions.any { it.organId == "expression.local" && it.success })
         assertFalse(result.transitions.any { transition ->
