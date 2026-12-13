@@ -35,12 +35,17 @@ class OmniRouteNodeSmokeService : Service() {
         }
 
         if (started.compareAndSet(false, true)) {
-            ServiceCompat.startForeground(
-                this,
-                NOTIFICATION_ID,
-                buildNotification(),
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-            )
+            val notification = buildNotification()
+            if (Build.VERSION.SDK_INT >= 34) {
+                ServiceCompat.startForeground(
+                    this,
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
             val root = File(noBackupFilesDir, "omniroute-smoke").apply { mkdirs() }
             val home = File(root, "home").apply { mkdirs() }
             val data = File(root, "data").apply { mkdirs() }
