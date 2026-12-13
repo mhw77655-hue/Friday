@@ -1263,7 +1263,7 @@ class ModelManager(
         servingHandle: ModelHandle? = null
     ): String {
         val contextText = if (memoryItems.isNotEmpty()) {
-            "\n\n[Context from memory]:\n" + memoryItems.map { "- \${it.content}" }.joinToString("\n")
+            "\n\n[Context from memory]:\n" + memoryItems.map { "- ${it.content}" }.joinToString("\n")
         } else {
             ""
         }
