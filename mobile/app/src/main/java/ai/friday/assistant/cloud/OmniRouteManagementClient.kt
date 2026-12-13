@@ -243,7 +243,7 @@ class OmniRouteManagementClient(
             val now = System.currentTimeMillis()
             val incoming = cookies.filter { it.expiresAt > now }
             saved = saved.filter { old ->
-                old.expiresAt > now && incoming.none {
+                old.expiresAt > now && cookies.none {
                     it.name == old.name && it.domain == old.domain && it.path == old.path
                 }
             } + incoming
