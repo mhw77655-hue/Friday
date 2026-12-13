@@ -155,6 +155,7 @@ fun SettingsScreen(
     var omniRouteMfaRequired by remember { mutableStateOf(false) }
     var omniRouteDashboardCookies by remember { mutableStateOf(emptyList<String>()) }
     var omniRouteProviderSetupOpen by remember { mutableStateOf(false) }
+    var omniRouteWebViewContainer by remember { mutableStateOf<FrameLayout?>(null) }
     var omniRouteConnected by remember { mutableStateOf(omniRouteStore.isConfigured()) }
     var omniRouteBusy by remember { mutableStateOf(false) }
     var omniRouteTesting by remember { mutableStateOf(false) }
@@ -166,6 +167,22 @@ fun SettingsScreen(
             omniRouteManager.clearSession()
             CookieManager.getInstance().removeAllCookies {
                 CookieManager.getInstance().flush()
+            }
+        }
+    }
+
+    DisposableEffect(omniRouteProviderSetupOpen) {
+        onDispose {
+            if (omniRouteProviderSetupOpen) {
+                omniRouteWebViewContainer?.let { container ->
+                    for (index in container.childCount - 1 downTo 0) {
+                        val child = container.getChildAt(index) as? WebView ?: continue
+                        container.removeViewAt(index)
+                        child.stopLoading()
+                        child.destroy()
+                    }
+                }
+                omniRouteWebViewContainer = null
             }
         }
     }
@@ -999,17 +1016,8 @@ fun SettingsScreen(
                 factory = { viewContext ->
                     // OmniRoute's OAuthModal opens provider authorization in a popup and closes it on callback.
                     // A paired WebView preserves the opener while keeping both windows inside Friday.
-                    val container = object : FrameLayout(viewContext) {
-                        override fun onDetachedFromWindow() {
-                            for (index in childCount - 1 downTo 0) {
-                                val child = getChildAt(index) as? WebView ?: continue
-                                removeViewAt(index)
-                                child.stopLoading()
-                                child.destroy()
-                            }
-                            super.onDetachedFromWindow()
-                        }
-                    }
+                    val container = FrameLayout(viewContext)
+                    omniRouteWebViewContainer = container
                     val cookieManager = CookieManager.getInstance()
                     cookieManager.setAcceptCookie(true)
                     val origin = omniRouteUrl.trim().trimEnd('/')
