@@ -294,7 +294,9 @@ class NanoSymbioticController(
                 raw.availableMemoryMb,
                 currentPlan.memoryReserveMb,
                 hostStudyReserve,
-                learnedReasoningReserve
+                learnedReasoningReserve,
+                totalMemoryMb = raw.totalMemoryMb,
+                memoryThresholdMb = raw.memoryThresholdMb
             )
             override val rawAvailableMemoryMb: Long = raw.availableMemoryMb
             override val cpuLoadPercent: Double = raw.cpuLoadPercent
@@ -511,7 +513,9 @@ class NanoSymbioticController(
                 recentOomKills > 0L,
             systemMemoryPressureLevel = kernelMemory?.pressureLevel,
             recentOomKills = recentOomKills,
-            recentResourceExitCount = device.recentResourceExitCount
+            recentResourceExitCount = device.recentResourceExitCount,
+            totalMemoryMb = device.totalMemoryMb,
+            memoryThresholdMb = device.memoryThresholdMb
         )
     }
 
