@@ -52,12 +52,6 @@ plugins {
         versionCode = fridayVersionCode
         versionName = fridayVersionName
 
-        // Node Mobile's pinned full SDK is extracted at build time and bundled
-        // as native libraries. No Node runtime is downloaded by the installed app.
-        sourceSets.getByName("main").jniLibs.srcDir(
-            layout.buildDirectory.dir("generated/omniroute-node-mobile/jniLibs")
-        )
-
         // R1 voice substrate: instrumentation tests run on-device and prove
         // process isolation + supervised restart against the real :voice
         // service (VoiceSubstrateTest). androidx.test is not otherwise used.
@@ -71,6 +65,14 @@ plugins {
 
         // Embed the exact CI source revision so installed phone reports map to source.
         buildConfigField("String", "SOURCE_REVISION", "\"$fridaySourceRevision\"")
+    }
+
+    // Node Mobile's pinned full SDK is extracted at build time and bundled as
+    // native libraries. No Node runtime is downloaded by the installed app.
+    sourceSets {
+        getByName("main").jniLibs.srcDir(
+            layout.buildDirectory.dir("generated/omniroute-node-mobile/jniLibs")
+        )
     }
 
     buildFeatures {
