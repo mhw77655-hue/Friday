@@ -33,7 +33,7 @@ class OmniRouteNodeRuntimeSmokeTest {
         val temporary = File(context.cacheDir, "omniroute-smoke/tmp")
         val intent = Intent(context, OmniRouteNodeSmokeService::class.java)
 
-        context.startService(intent)
+        context.startForegroundService(intent)
 
         val client = OkHttpClient.Builder()
             .connectTimeout(500, TimeUnit.MILLISECONDS)
