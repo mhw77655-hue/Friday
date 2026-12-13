@@ -291,15 +291,15 @@ class NanoSymbioticPolicyTest {
     }
 
     @Test
-    fun `Qwen 0.6B load is denied at observed 1.86 GiB headroom to protect Android`() {
+    fun `Qwen 0.6B load is denied at observed 1.7 GiB headroom to protect Android`() {
         val host = HostResourceState(
-            availableMemoryMb = 1_860,
+            availableMemoryMb = 1_726,
             cpuLoadPercent = 20.0,
             thermalLevel = 0,
             batteryPercent = 80,
             isCharging = false,
             availableStorageMb = 8192,
-            totalMemoryMb = 7_575,
+            totalMemoryMb = 7_397,
             memoryThresholdMb = 452
         )
         val workingSet = ModelWorkingSetEstimate(
@@ -313,7 +313,7 @@ class NanoSymbioticPolicyTest {
         val admission = policy.admitModel(host, workingSet, requestedContextTokens = 2048)
 
         assertFalse(admission.allowed)
-        assertEquals(1536L, effectiveModelAdmissionReserveMb(0L, 0L, 0L, 7_575L, 452L))
+        assertEquals(1536L, effectiveModelAdmissionReserveMb(0L, 0L, 0L, 7_397L, 452L))
         assertTrue(admission.requiredMemoryMb > host.availableMemoryMb)
         assertTrue(admission.reason.contains("Android reserve"))
     }
