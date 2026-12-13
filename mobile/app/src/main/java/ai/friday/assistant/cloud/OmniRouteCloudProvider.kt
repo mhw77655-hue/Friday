@@ -167,7 +167,8 @@ class OmniRouteCloudProvider(
         .retryOnConnectionFailure(false)
         .followRedirects(false)
         .followSslRedirects(false)
-        .build()
+        .build(),
+    private val runtimeReady: () -> Boolean = { true }
 ) : NoAdditionalPaymentCloudProvider {
     override val isAvailable: Boolean
         get() = !credentials.readApiKey().isNullOrBlank() &&
@@ -183,6 +184,14 @@ class OmniRouteCloudProvider(
         }
         if (model != SUBSCRIPTION_ONLY_MODEL) {
             return CloudResult.Failure(id, "Builder routing is pinned to the subscription-only model.", false, false)
+        }
+        if (!runCatching(runtimeReady).getOrDefault(false)) {
+            return CloudResult.Failure(
+                id,
+                "Friday's embedded OmniRoute runtime is not healthy. Start it from Friday Settings before requesting external inference.",
+                false,
+                false
+            )
         }
         val apiKey = credentials.readApiKey()?.takeIf { it.isNotBlank() }
             ?: return CloudResult.Failure(id, "OmniRoute API key is not configured.", false, false)
