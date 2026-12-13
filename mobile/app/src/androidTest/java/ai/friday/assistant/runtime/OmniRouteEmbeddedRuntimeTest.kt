@@ -29,7 +29,7 @@ class OmniRouteEmbeddedRuntimeTest {
             assertTrue(File(runtimeDirectory, "server.js").isFile)
             assertTrue(File(context.noBackupFilesDir, "omniroute-data").isDirectory)
 
-            val connection = URL("http://127.0.0.1:20128/").openConnection() as HttpURLConnection
+            val connection = URL("http://127.0.0.1:20128/api/health/ping").openConnection() as HttpURLConnection
             connection.connectTimeout = 5_000
             connection.readTimeout = 5_000
             connection.instanceFollowRedirects = false
