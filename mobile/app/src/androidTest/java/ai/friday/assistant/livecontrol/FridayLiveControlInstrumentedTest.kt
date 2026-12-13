@@ -72,6 +72,9 @@ class FridayLiveControlInstrumentedTest {
         assertTrue(FridayLiveControlRuntime.hasClientInstance())
 
         AndroidFridayLiveControlHost(context).onRevokedByServer()
+        // Let any already-dispatched startup continuation drain. A stale
+        // DISABLED callback must never overwrite the terminal revocation.
+        Thread.sleep(100)
 
         assertFalse("server revocation must detach the cached transport", FridayLiveControlRuntime.hasClientInstance())
         assertFalse(FridayLiveControlRuntime.isRunning(context))
