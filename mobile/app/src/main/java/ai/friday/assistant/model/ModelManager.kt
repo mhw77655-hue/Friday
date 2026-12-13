@@ -1219,11 +1219,11 @@ class ModelManager(
                 delay(RETRY_DELAYS_MS.getOrElse(attempt) { RETRY_DELAYS_MS.last() })
                 attemptSend(message, attempt + 1, pinnedHandle, generationId, listener)
             } else {
-                _status.value = "$providerLabel inference rejected (${failure.code})"
+                _lastReply.value = MODEL_SERVER_UNREACHABLE_REPLY
                 notifyGeneration {
                     listener?.onFailed(generationId, attempt, failure.message ?: MODEL_SERVER_UNREACHABLE_REPLY)
                 }
-                _lastReply.value = MODEL_SERVER_UNREACHABLE_REPLY
+                _status.value = "$providerLabel inference rejected (${failure.code})"
             }
         } catch (e: Exception) {
             if (attempt < maxRetries) {
@@ -1285,7 +1285,23 @@ class ModelManager(
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: Exception) {
+        } catch (failure: Exception) {
+            val detail = failure.message?.take(240) ?: failure.javaClass.simpleName
+            failureSurface?.report(
+                ai.friday.assistant.failure.FailureReport(
+                    subsystem = "MODEL",
+                    operation = "send_with_context_async",
+                    severity = ai.friday.assistant.failure.FailureSeverity.ERROR,
+                    category = ai.friday.assistant.failure.FailureCategory.MODEL_INFERENCE,
+                    message = "Model generation failed: ${failure.javaClass.name}: $detail",
+                    source = "ModelManager.sendWithContextAsync",
+                    cause = failure.javaClass.name,
+                    recoverability = ai.friday.assistant.failure.Recoverability.RETRYABLE,
+                    recoveryAction = ai.friday.assistant.failure.RecoveryAction.RETRY
+                )
+            )
+            _status.value = "generation failed (${failure.javaClass.simpleName})"
+            _lastReply.value = MODEL_SERVER_UNREACHABLE_REPLY
             MODEL_SERVER_UNREACHABLE_REPLY
         } finally {
             unpin(pinned.tier)
@@ -1338,24 +1354,46 @@ class ModelManager(
         val RETRY_DELAYS_MS = longArrayOf(1000L, 2000L)
     }
 
-    /** Start periodic health checks */
+    private val healthCheckLock = Any()
+    @Volatile private var healthCheckJob: Job? = null
+
+    /** Start one cancellable periodic health-check loop. Repeated starts are idempotent. */
     fun startHealthChecks(intervalMs: Long = 30_000) {
-        scope.launch {
-            while (true) {
-                kotlinx.coroutines.delay(intervalMs)
-                try {
-                    health()
-                } catch (e: Exception) {
-                    // Health check failed - provider likely down
-                    _providerHealth.value = ProviderHealth(
-                        isHealthy = false,
-                        latencyMs = -1,
-                        modelLoaded = false,
-                        currentModel = null,
-                        error = e.message
-                    )
+        require(intervalMs > 0) { "Health-check interval must be positive." }
+        synchronized(healthCheckLock) {
+            if (healthCheckJob?.isActive == true) return
+            healthCheckJob = scope.launch {
+                while (true) {
+                    kotlinx.coroutines.delay(intervalMs)
+                    try {
+                        health()
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (failure: Exception) {
+                        failureSurface?.report(
+                            ai.friday.assistant.failure.FailureReport(
+                                subsystem = "MODEL",
+                                operation = "health_check",
+                                severity = ai.friday.assistant.failure.FailureSeverity.WARNING,
+                                category = ai.friday.assistant.failure.FailureCategory.MODEL_INFERENCE,
+                                message = "Model health check failed: ${failure.javaClass.simpleName}",
+                                source = "ModelManager.startHealthChecks",
+                                cause = failure.javaClass.name,
+                                recoverability = ai.friday.assistant.failure.Recoverability.RETRYABLE,
+                                recoveryAction = ai.friday.assistant.failure.RecoveryAction.RETRY
+                            )
+                        )
+                    }
                 }
             }
+        }
+    }
+
+    /** Stop the periodic health-check loop when its owning runtime is stopped. */
+    fun stopHealthChecks() {
+        synchronized(healthCheckLock) {
+            healthCheckJob?.cancel()
+            healthCheckJob = null
         }
     }
 }
