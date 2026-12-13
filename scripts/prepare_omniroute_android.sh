@@ -61,6 +61,29 @@ cd "$OMNIROUTE_DIR"
 echo "[Friday OmniRoute] Installing the pinned upstream dependency graph"
 npm ci --ignore-scripts --no-audit --no-fund
 
+# npm 11 may omit optional packages whose install scripts it refuses to run.
+# Next still needs their package manifests to resolve serverExternalPackages.
+# Pack only the JS package payloads; no desktop native binary is executed here.
+pack_package() {
+  local spec="$1"
+  local package_path="$2"
+  local package_tar
+  local extract_dir
+  package_tar="$(npm pack "$spec" --silent --pack-destination "$WORK")"
+  extract_dir="$WORK/pack-$(echo "$package_path" | tr '/@' '__')"
+  rm -rf "$extract_dir"
+  mkdir -p "$extract_dir" "$OMNIROUTE_DIR/node_modules/$(dirname "$package_path")"
+  tar -xzf "$WORK/$package_tar" -C "$extract_dir"
+  mkdir -p "$OMNIROUTE_DIR/node_modules/$package_path"
+  cp -a "$extract_dir/package/." "$OMNIROUTE_DIR/node_modules/$package_path/"
+}
+
+pack_package "better-sqlite3@13.0.3" "better-sqlite3"
+pack_package "@huggingface/transformers@4.2.0" "@huggingface/transformers"
+pack_package "sqlite-vec@0.1.9" "sqlite-vec"
+pack_package "onnxruntime-node@1.30.0" "onnxruntime-node"
+pack_package "wreq-js@$WREQ_VERSION" "wreq-js"
+
 # esbuild's optional platform binary is already in the npm tree. Its installer
 # only verifies and links that binary; it does not compile or execute project code.
 if [[ -f node_modules/esbuild/install.js ]]; then
@@ -99,6 +122,8 @@ rm -rf \
   "$STAGING/node_modules/sharp" \
   "$STAGING/node_modules/onnxruntime-node" \
   "$STAGING/node_modules/sqlite-vec" \
+  "$STAGING/node_modules/@huggingface/transformers" \
+  "$STAGING/node_modules/keytar" \
   "$STAGING/node_modules/@sqlite.org" \
   "$STAGING/node_modules/better-sqlite3/build/Release" \
   "$STAGING/node_modules/better-sqlite3/build/Debug"
