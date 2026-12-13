@@ -921,7 +921,12 @@ fun SettingsScreen(
                                 OmniRouteRuntimeService.awaitReady(context, 180_000L)
                         }
                         if (!ready) {
-                            omniRouteStatus = "Friday could not start its embedded OmniRoute runtime. The runtime status contains the startup failure."
+                            val detail = OmniRouteRuntimeService.lastError(context)
+                            omniRouteStatus = if (detail.isNullOrBlank()) {
+                                "Friday could not start its embedded OmniRoute runtime."
+                            } else {
+                                "Friday could not start its embedded OmniRoute runtime: $detail"
+                            }
                             omniRouteBusy = false
                             return@launch
                         }
