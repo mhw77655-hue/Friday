@@ -283,3 +283,15 @@ Interpretation recorded for future implementation:
 - The exact integrated plan and acceptance gates are in .ralph/FRIDAY_DELIVERY_PLAN.md Section 30.
 
 Source: owner's explicit correction in the active project conversation, 2026-12-02.
+
+
+## 15. Friday-owned OmniRoute setup — owner correction (2026-12-13)
+
+> Friday app / AntiGem / ChatGPT / GitHub. Nothing else. Everything needed for OmniRoute must be inside Friday.
+
+- Do not direct the owner to an external OmniRoute dashboard, Railway console, separate browser, or manual API-key creation/copy/paste.
+- Management login, MFA, provider authorization, inference-key provisioning, route testing, and disconnect/revocation must be controlled from Friday's own UI.
+- Provider authentication pages may appear inside Friday's embedded browser as required by OAuth/device authorization; do not launch a separate browser.
+- The owner enters gateway management credentials and provider credentials only inside Friday, never in ChatGPT.
+- Builder uses only the restricted `auto/subscription` route. No offline-model dependency and no paid API fallback.
+- Never claim the integration is installed or working until CI, provider route testing, and phone acceptance have evidence.

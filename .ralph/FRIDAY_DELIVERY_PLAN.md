@@ -4818,3 +4818,43 @@ The Builder's engineering execution is now explicitly independent of Friday's re
 5. Pair AntiGem in Friday Settings, fetch its redacted diagnostic report, explicitly share it with Builder, and verify the evidence is attached only to AntiGem tasks.
 6. Verify live Builder status shows only OmniRoute, `planning_mode=CLOUD_ONLY`, `local_execution_authorized=false`, and `local_source_synthesis_enabled=false`; reconcile stale objectives, then issue an explicit owner kick.
 7. Verify a bounded candidate PR, exact-commit CI, sandbox and advisory second-pass results. Keep owner review required; no auto-merge or release.
+
+
+## 48.25.40 — Friday-owned OmniRoute setup: owner correction and current state (2026-12-13)
+
+This section supersedes earlier manual API-key and external-dashboard setup instructions.
+
+### Owner boundary
+
+- OmniRoute management, provider authorization, credential provisioning, route testing, and disconnect/revocation must be initiated from Friday's own Settings → Builder interface.
+- Do not direct the owner to a separate OmniRoute dashboard, Railway console, or external browser. Do not require manually creating, copying, or pasting an inference API key.
+- Provider identity pages may load inside Friday's embedded browser as part of the provider's required OAuth/device authorization. Popup windows must remain inside Friday.
+- The owner enters the gateway management password/MFA and provider sign-in only inside Friday, never in ChatGPT.
+
+### Implementation landed on main
+
+- `OmniRouteManagementClient` implements management password login, MFA completion, CSRF-protected inference-key creation, session-cookie handoff, and remote-key revocation against the deployed OmniRoute 3.8.55 routes.
+- `OmniRouteCredentialStore` encrypts the inference secret and remote key ID together with Android Keystore protection. It continues to read legacy encrypted raw-key payloads.
+- Friday creates a key restricted to `auto/subscription`, with no management scopes and request logging disabled. The key cannot call arbitrary models.
+- Settings now owns the management sign-in and provider setup. `OmniRouteEmbeddedBrowser` keeps the provider dashboard and OAuth popup windows inside Friday and disposes them with the Settings lifecycle.
+- The Codex provider's remote-safe device-link flow is available from its provider detail page; this avoids relying on a loopback callback on the remote gateway.
+- Disconnect revokes Friday's managed remote inference key before clearing the local encrypted credential. Legacy keys without a stored remote ID are handled with an explicit warning rather than a false revocation claim.
+- Builder remains cloud-only and uses the OmniRoute subscription route only. No offline-model dependency or paid API fallback is enabled.
+
+### Evidence and remaining acceptance
+
+- Main implementation commit at this append: `76b8d899a3385151379bf85d142e7db55026b715`. A follow-up refactor moved the embedded browser into its own component.
+- Full CI for the latest implementation is still running. Earlier partial JVM shards passed, including the AntiGem diagnostic-report regression test (4/4), but that is not full verification of the latest commit. No final APK build or end-to-end provider route success is claimed here.
+- Latest device inventory still reports installed app 1.0.1421 at the older source revision, with the previous OVH builder resource and no configured cloud reasoning provider. The live device bridge is unavailable and native APK replacement is not exposed, so no physical installation or UI acceptance has been performed.
+- The last observed provider sync reported 0 connected provider accounts. The owner must authorize an eligible subscription provider inside Friday before the subscription route can succeed.
+- Separate hardening item: the gateway reports in-memory rate limiting because its Redis endpoint is not active. This does not block the subscription route but remains an infrastructure reliability/security follow-up.
+
+### Required completion sequence
+
+1. Complete full CI and produce a same-signature signed Android candidate.
+2. Install the candidate on the enrolled phone; automatic installation is currently unavailable.
+3. Inside Friday, enter the gateway management password/MFA and complete provider authorization.
+4. Run Friday's subscription-route test and require a successful `auto/subscription` response.
+5. Refresh Builder status, confirm OmniRoute is the sole Builder provider and the old OVH resource is gone, then resume Builder work.
+
+No public release is authorized by this section; retain a signed candidate until the owner explicitly approves publication.
