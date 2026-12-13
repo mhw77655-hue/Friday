@@ -1011,7 +1011,7 @@ fun SettingsScreen(
             ) { Text("Hide provider setup") }
         }
         Text(
-            text = "The inference credential is separate from the management session. Friday stores only the inference key in Android Keystore. The Builder sends engineering tasks to OmniRoute's auto/subscription route and refuses payment-required responses.",
+            text = "The inference credential is separate from the management session. Friday protects the inference key and runtime secrets with separate Android Keystore-backed encryption; the live management session remains in memory only. The Builder sends engineering tasks to OmniRoute's auto/subscription route and refuses payment-required responses.",
             style = FridayType.Label,
             modifier = Modifier.padding(vertical = 8.dp)
         )
