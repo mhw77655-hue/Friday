@@ -23,8 +23,9 @@ data class OmniRouteProvisionedKey(val id: String, val secret: String)
 /**
  * Short-lived, in-memory management session used only to provision Friday's
  * inference-only key and let the owner connect a subscription provider in the
- * embedded Friday setup view. Management credentials and session cookies are
- * never persisted. The generated inference key is stored separately by the
+ * embedded Friday setup view. The management password is never persisted;
+ * session cookies stay in memory for the active setup flow and are cleared on
+ * exit. The generated inference key is stored separately by the
  * Android Keystore-backed OmniRouteCredentialStore.
  */
 class OmniRouteManagementClient(
