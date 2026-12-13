@@ -344,7 +344,7 @@ class UnifiedProcessAlgorithm(
                 if (fallbackEvents.isNotEmpty()) {
                     fallbackEvents.asReversed().forEach(queue::addFirst)
                 } else {
-                    failure = "${selected.id} failed during $event: ${problem.message ?: problem.javaClass.simpleName}"
+                    failure = "${selected.id} failed during $event (${problem.javaClass.simpleName})"
                     break
                 }
             }
