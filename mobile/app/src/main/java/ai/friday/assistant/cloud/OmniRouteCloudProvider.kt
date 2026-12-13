@@ -32,8 +32,17 @@ interface OmniRouteCredentialSource {
 class OmniRouteCredentialStore(context: Context) : OmniRouteCredentialSource {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    override fun readBaseUrl(): String? =
-        normalizeBaseUrl(prefs.getString(KEY_BASE_URL, DEFAULT_BASE_URL)) ?: DEFAULT_BASE_URL
+    override fun readBaseUrl(): String? {
+        val stored = prefs.getString(KEY_BASE_URL, null) ?: return DEFAULT_BASE_URL
+        val normalized = normalizeBaseUrl(stored)
+        if (normalized == null) {
+            // A legacy remote gateway credential cannot authenticate against the
+            // new Friday-owned runtime. Remove it instead of silently reusing it.
+            clear()
+            return DEFAULT_BASE_URL
+        }
+        return normalized
+    }
 
     @Synchronized
     override fun readApiKey(): String? {
@@ -66,8 +75,12 @@ class OmniRouteCredentialStore(context: Context) : OmniRouteCredentialSource {
             .takeIf { it.isNotBlank() }
     }.getOrNull()
 
-    fun isConfigured(): Boolean =
-        !readApiKey().isNullOrBlank() && validBaseUrl(readBaseUrl())
+    fun isConfigured(): Boolean {
+        // Read the endpoint first: readBaseUrl() migrates and clears credentials
+        // that were previously paired with the deleted remote gateway.
+        val baseUrl = readBaseUrl()
+        return validBaseUrl(baseUrl) && !readApiKey().isNullOrBlank()
+    }
 
     @Synchronized
     fun save(baseUrl: String, apiKey: String, keyId: String? = null) {
@@ -171,8 +184,8 @@ class OmniRouteCloudProvider(
     private val runtimeReady: () -> Boolean = { true }
 ) : NoAdditionalPaymentCloudProvider {
     override val isAvailable: Boolean
-        get() = !credentials.readApiKey().isNullOrBlank() &&
-            OmniRouteCredentialStore.validBaseUrl(credentials.readBaseUrl())
+        get() = OmniRouteCredentialStore.validBaseUrl(credentials.readBaseUrl()) &&
+            !credentials.readApiKey().isNullOrBlank()
 
     override fun generate(prompt: String): CloudResult {
         if (prompt.isBlank()) return CloudResult.Failure(id, "Builder prompt is empty.", false, false)
@@ -193,10 +206,10 @@ class OmniRouteCloudProvider(
                 false
             )
         }
-        val apiKey = credentials.readApiKey()?.takeIf { it.isNotBlank() }
-            ?: return CloudResult.Failure(id, "OmniRoute API key is not configured.", false, false)
         val baseUrl = OmniRouteCredentialStore.normalizeBaseUrl(credentials.readBaseUrl())
             ?: return CloudResult.Failure(id, "OmniRoute endpoint is not Friday's local loopback service.", false, false)
+        val apiKey = credentials.readApiKey()?.takeIf { it.isNotBlank() }
+            ?: return CloudResult.Failure(id, "OmniRoute API key is not configured.", false, false)
 
         val messages = JSONArray()
             .put(JSONObject().put("role", "system").put(
