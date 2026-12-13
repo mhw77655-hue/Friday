@@ -44,6 +44,15 @@ if [[ -z "$HEADER_FILE" ]]; then
 fi
 cp -a "$(dirname "$HEADER_FILE")/." "$ROOT/mobile/app/src/main/cpp/node-include/"
 
+# Node Mobile's libnode.so is linked against the Android NDK's shared
+# libc++ runtime. Package that runtime beside libnode for every shipped ABI;
+# Android's linker does not provide libc++_shared.so as a system library.
+NDK_ROOT="${ANDROID_NDK_HOME:-${ANDROID_HOME:-}/ndk/27.3.13750724}"
+if [[ ! -s "$NDK_ROOT/source.properties" ]]; then
+  echo "::error::Pinned Android NDK 27.3.13750724 is required to package libc++_shared.so"
+  exit 1
+fi
+NDK_HOST_TAG="linux-x86_64"
 for ABI in arm64-v8a x86_64; do
   NODE_LIB="$(find "$SDK_DIR" -type f -path "*/$ABI/libnode.so" -print -quit)"
   if [[ -z "$NODE_LIB" ]]; then
@@ -52,7 +61,18 @@ for ABI in arm64-v8a x86_64; do
   fi
   ABI_DIR="$(dirname "$NODE_LIB")"
   cp -a "$ABI_DIR"/*.so "$ROOT/mobile/app/src/main/jniLibs/$ABI/"
+  case "$ABI" in
+    arm64-v8a) NDK_TRIPLE="aarch64-linux-android" ;;
+    x86_64) NDK_TRIPLE="x86_64-linux-android" ;;
+  esac
+  CXX_RUNTIME="$NDK_ROOT/toolchains/llvm/prebuilt/$NDK_HOST_TAG/sysroot/usr/lib/$NDK_TRIPLE/libc++_shared.so"
+  if [[ ! -s "$CXX_RUNTIME" ]]; then
+    echo "::error::Android NDK libc++_shared.so is missing for $ABI ($CXX_RUNTIME)"
+    exit 1
+  fi
+  install -m 0644 "$CXX_RUNTIME" "$ROOT/mobile/app/src/main/jniLibs/$ABI/libc++_shared.so"
   test -s "$ROOT/mobile/app/src/main/jniLibs/$ABI/libnode.so"
+  test -s "$ROOT/mobile/app/src/main/jniLibs/$ABI/libc++_shared.so"
 done
 
 echo "[Friday OmniRoute] Checking out pinned OmniRoute $OMNIROUTE_REF"
