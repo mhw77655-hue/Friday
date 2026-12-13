@@ -89,7 +89,7 @@ class TurnDiagnosticJournal(
                 .put("failure_stack", JSONArray().apply {
                     failureStack.take(4)
                         .filter { it.length <= 220 && FAILURE_FRAME.matches(it) }
-                        .forEach(::put)
+                        .forEach { put(it) }
                 })
         )
         val bounded = JSONArray()
