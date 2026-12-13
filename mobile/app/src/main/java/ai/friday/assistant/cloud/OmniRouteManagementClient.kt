@@ -49,7 +49,7 @@ class OmniRouteManagementClient(
     fun login(endpoint: String, managementPassword: String): OmniRouteManagementLoginResult {
         clearSession()
         val normalized = OmniRouteCredentialStore.normalizeBaseUrl(endpoint)
-            ?: return OmniRouteManagementLoginResult.Failed("OmniRoute URL must be HTTPS and contain only a server origin.")
+            ?: return OmniRouteManagementLoginResult.Failed("OmniRoute must use Friday's embedded loopback endpoint.")
         if (managementPassword.isBlank() || managementPassword.length > 1024) {
             return OmniRouteManagementLoginResult.Failed("Enter the OmniRoute management password.")
         }
