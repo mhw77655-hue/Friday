@@ -167,6 +167,18 @@ jobs:
           test -s mobile/app/src/main/jniLibs/x86_64/libnode.so
           test -s mobile/app/src/main/assets/omniroute-runtime.zip
 
+      - name: Enforce Friday-owned OmniRoute boundary
+        run: |
+          set -euo pipefail
+          if grep -R -n -F "friday-omniroute-production.up.railway.app" mobile/app/src/main; then
+            echo "::error::Production Android source still references the retired Railway OmniRoute gateway."
+            exit 1
+          fi
+          if grep -R -n -F "OmniRoute server URL" mobile/app/src/main; then
+            echo "::error::Friday Settings must not request a remote OmniRoute server URL."
+            exit 1
+          fi
+
       # JDK 17: the repo's Gradle/AGP configuration requires it. Read from
       # mobile/app/build.gradle.kts (compileOptions source/targetCompatibility =
       # VERSION_17, kotlin compilerOptions jvmTarget = JVM_17) and the root
