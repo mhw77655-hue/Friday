@@ -76,8 +76,8 @@ class FridayApplication : Application() {
             // has authorized it. This is process-scoped, not activity-scoped.
             startupTask("Live Control resume") { resumeLiveControlIfAuthorized() }
             startupTask("embedded OmniRoute resume") {
-                if (!ai.friday.assistant.cloud.OmniRouteCredentialStore(this@FridayApplication)
-                        .readApiKey().isNullOrBlank()) {
+                if (ai.friday.assistant.cloud.OmniRouteCredentialStore(this@FridayApplication)
+                        .isConfigured()) {
                     ai.friday.assistant.runtime.OmniRouteRuntimeService.start(this@FridayApplication)
                 }
             }
