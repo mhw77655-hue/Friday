@@ -205,6 +205,7 @@ export const execFile: UnsupportedCall = (..._args) => unavailable("child_proces
 export const execSync: UnsupportedCall = (..._args) => unavailable("child_process.execSync");
 export const execFileSync: UnsupportedCall = (..._args) => unavailable("child_process.execFileSync");
 export const spawnSync: UnsupportedCall = (..._args) => unavailable("child_process.spawnSync");
+export default { spawn, fork, exec, execFile, execSync, execFileSync, spawnSync };
 ''',
     encoding="utf-8",
 )
