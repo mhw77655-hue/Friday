@@ -171,18 +171,16 @@ fun SettingsScreen(
         }
     }
 
-    DisposableEffect(omniRouteProviderSetupOpen) {
+    DisposableEffect(omniRouteWebViewContainer) {
+        val container = omniRouteWebViewContainer
         onDispose {
-            if (omniRouteProviderSetupOpen) {
-                omniRouteWebViewContainer?.let { container ->
-                    for (index in container.childCount - 1 downTo 0) {
-                        val child = container.getChildAt(index) as? WebView ?: continue
-                        container.removeViewAt(index)
-                        child.stopLoading()
-                        child.destroy()
-                    }
+            container?.let { browser ->
+                for (index in browser.childCount - 1 downTo 0) {
+                    val child = browser.getChildAt(index) as? WebView ?: continue
+                    browser.removeViewAt(index)
+                    child.stopLoading()
+                    child.destroy()
                 }
-                omniRouteWebViewContainer = null
             }
         }
     }
@@ -1089,7 +1087,10 @@ fun SettingsScreen(
             )
             TextButton(
                 enabled = !omniRouteTesting,
-                onClick = { omniRouteProviderSetupOpen = false }
+                onClick = {
+                    omniRouteProviderSetupOpen = false
+                    omniRouteWebViewContainer = null
+                }
             ) { Text("Hide provider setup") }
         }
         Text(
@@ -1152,6 +1153,7 @@ fun SettingsScreen(
                                     omniRouteConnected = false
                                     omniRouteDashboardCookies = emptyList()
                                     omniRouteProviderSetupOpen = false
+                                    omniRouteWebViewContainer = null
                                     omniRouteManager.clearSession()
                                     CookieManager.getInstance().removeAllCookies {
                                         CookieManager.getInstance().flush()
