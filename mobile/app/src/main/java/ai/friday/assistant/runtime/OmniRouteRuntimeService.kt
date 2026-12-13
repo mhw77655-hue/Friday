@@ -130,7 +130,11 @@ class OmniRouteRuntimeService : Service() {
     }
 
     override fun onDestroy() {
-        writeState("stopped", "Embedded OmniRoute service stopped.")
+        // Preserve the actual startup/exit failure for Settings and instrumentation
+        // diagnostics instead of overwriting it with a generic stopped state.
+        if (readState() != "error") {
+            writeState("stopped", "Embedded OmniRoute service stopped.")
+        }
         nodeExecutor.shutdownNow()
         healthExecutor.shutdownNow()
         super.onDestroy()
