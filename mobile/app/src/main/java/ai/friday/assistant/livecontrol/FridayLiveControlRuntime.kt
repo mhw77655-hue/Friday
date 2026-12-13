@@ -54,8 +54,11 @@ internal class AndroidFridayLiveControlHost(context: Context) : FridayLiveContro
     override fun onStatus(status: FridayLiveControlStatus, detail: Int) = store.setStatus(status, detail)
 
     override fun onRevokedByServer() {
-        store.markRevokedByServer()
+        // Stop and detach the transport before publishing the terminal state.
+        // A just-started runLoop can otherwise observe the revoked grant and
+        // race in a later DISABLED status over the more useful REVOKED status.
         FridayLiveControlRuntime.resetAfterServerRevocation()
+        store.markRevokedByServer()
     }
 }
 
