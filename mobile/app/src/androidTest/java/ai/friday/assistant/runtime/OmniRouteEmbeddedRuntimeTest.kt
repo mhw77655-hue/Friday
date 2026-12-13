@@ -1,5 +1,8 @@
 package ai.friday.assistant.runtime
 
+import ai.friday.assistant.cloud.OmniRouteCredentialStore
+import ai.friday.assistant.cloud.OmniRouteManagementClient
+import ai.friday.assistant.cloud.OmniRouteManagementLoginResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
@@ -39,6 +42,29 @@ class OmniRouteEmbeddedRuntimeTest {
                 connection.disconnect()
             }
             assertTrue(OmniRouteRuntimeService.isReady(context))
+
+            // Exercise the same local management path Friday Settings uses:
+            // Keystore-backed bootstrap password -> local login -> CSRF ->
+            // restricted auto/subscription inference key -> revoke.
+            val manager = OmniRouteManagementClient()
+            try {
+                val login = manager.login(
+                    OmniRouteCredentialStore.DEFAULT_BASE_URL,
+                    OmniRouteRuntimeService.managementPassword(context)
+                )
+                assertTrue("Friday's generated local management credential should authenticate",
+                    login is OmniRouteManagementLoginResult.Authenticated)
+
+                val provisioned = manager.createBuilderInferenceKey().getOrThrow()
+                assertTrue(provisioned.id.isNotBlank())
+                assertTrue(provisioned.secret.length in 20..512)
+                assertTrue(
+                    "Friday should be able to revoke the temporary test inference key",
+                    manager.revokeBuilderInferenceKey(provisioned.id)
+                )
+            } finally {
+                manager.clearSession()
+            }
         } finally {
             OmniRouteRuntimeService.stop(context)
         }
