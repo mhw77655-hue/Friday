@@ -307,6 +307,16 @@ class OmniRouteRuntimeService : Service() {
             return false
         }
 
+        fun lastError(context: Context): String? = runCatching {
+            val stateFile = File(
+                context.applicationContext.noBackupFilesDir,
+                "omniroute-runtime-state.json"
+            )
+            val state = JSONObject(stateFile.readText())
+            if (state.optString("state") != "error") null
+            else state.optString("message").takeIf { it.isNotBlank() }
+        }.getOrNull()
+
         fun isReady(context: Context): Boolean {
             val file = File(context.applicationContext.noBackupFilesDir, "omniroute-runtime-state.json")
             val stateIsRunning = runCatching {
