@@ -9,8 +9,12 @@ import android.content.Intent
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.os.Build
+import android.os.Message
 import android.provider.Settings
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.webkit.CookieManager
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -993,21 +997,78 @@ fun SettingsScreen(
             )
             AndroidView(
                 factory = { viewContext ->
-                    val webView = WebView(viewContext)
-                    webView.settings.javaScriptEnabled = true
-                    webView.settings.domStorageEnabled = true
-                    webView.settings.javaScriptCanOpenWindowsAutomatically = true
-                    webView.webViewClient = object : WebViewClient() {
-                        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                            return request.url.scheme != "https"
+                    // OmniRoute's OAuthModal opens provider authorization in a popup and closes it on callback.
+                    // A paired WebView preserves the opener while keeping both windows inside Friday.
+                    val container = object : FrameLayout(viewContext) {
+                        override fun onDetachedFromWindow() {
+                            for (index in childCount - 1 downTo 0) {
+                                (getChildAt(index) as? WebView)?.let { child ->
+                                    child.stopLoading()
+                                    child.destroy()
+                                }
+                            }
+                            removeAllViews()
+                            super.onDetachedFromWindow()
                         }
                     }
                     val cookieManager = CookieManager.getInstance()
                     cookieManager.setAcceptCookie(true)
                     val origin = omniRouteUrl.trim().trimEnd('/')
+                    val primary = WebView(viewContext)
+                    container.addView(
+                        primary,
+                        FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT
+                        )
+                    )
+                    fun secureWebViewClient() = object : WebViewClient() {
+                        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                            return request.url.scheme != "https"
+                        }
+                    }
+                    fun configure(webView: WebView) {
+                        webView.settings.javaScriptEnabled = true
+                        webView.settings.domStorageEnabled = true
+                        webView.settings.javaScriptCanOpenWindowsAutomatically = true
+                        webView.settings.setSupportMultipleWindows(true)
+                        webView.webViewClient = secureWebViewClient()
+                    }
+                    configure(primary)
+                    primary.webChromeClient = object : WebChromeClient() {
+                        override fun onCreateWindow(
+                            view: WebView,
+                            isDialog: Boolean,
+                            isUserGesture: Boolean,
+                            resultMsg: Message
+                        ): Boolean {
+                            val transport = resultMsg.obj as? WebView.WebViewTransport ?: return false
+                            val popup = WebView(view.context)
+                            configure(popup)
+                            popup.webChromeClient = this
+                            container.addView(
+                                popup,
+                                FrameLayout.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                    ViewGroup.LayoutParams.MATCH_PARENT
+                                )
+                            )
+                            transport.webView = popup
+                            resultMsg.sendToTarget()
+                            return true
+                        }
+
+                        override fun onCloseWindow(window: WebView) {
+                            if (window !== primary) {
+                                container.removeView(window)
+                                window.stopLoading()
+                                window.destroy()
+                            }
+                        }
+                    }
                     fun installCookie(index: Int) {
                         if (index >= omniRouteDashboardCookies.size) {
-                            webView.loadUrl("$origin/dashboard/providers")
+                            primary.loadUrl("$origin/dashboard/providers")
                             return
                         }
                         cookieManager.setCookie(origin, omniRouteDashboardCookies[index]) {
@@ -1015,7 +1076,7 @@ fun SettingsScreen(
                         }
                     }
                     installCookie(0)
-                    webView
+                    container
                 },
                 modifier = Modifier.fillMaxWidth().height(520.dp)
             )
