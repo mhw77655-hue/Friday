@@ -166,7 +166,10 @@ if [[ -n "$UNEXPECTED_NATIVE" ]]; then
 fi
 # Build-only host executables (for example @esbuild/linux-x64/bin/esbuild)
 # must not be shipped inside Friday's Android runtime asset.
-HOST_ELF_FILES="$(find "$STAGING" -type f -exec file {} + | grep 'ELF' | grep -vF "$STAGING/node_modules/@wreq-js/binding-android-arm64/" || true)"
+# Match the file(1) format signature, not the substring "ELF" anywhere
+# in its human-readable description: docs such as SELF_HOST_GUIDE.md contain
+# those letters but are plain UTF-8 text, not native executables.
+HOST_ELF_FILES="$(find "$STAGING" -type f -exec file {} + | grep -E ': ELF (32|64)-bit' | grep -vF "$STAGING/node_modules/@wreq-js/binding-android-arm64/" || true)"
 if [[ -n "$HOST_ELF_FILES" ]]; then
   echo "::error::Host ELF executable or addon leaked into the Android runtime bundle:"
   printf '%s\n' "$HOST_ELF_FILES"
