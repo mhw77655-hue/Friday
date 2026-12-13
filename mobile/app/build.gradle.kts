@@ -256,6 +256,10 @@ dependencies {
  */
 val nodeMobileSdkRoot = layout.buildDirectory.dir("generated/omniroute-node-mobile")
 val prepareOmniRouteNodeMobileSdk = tasks.register("prepareOmniRouteNodeMobileSdk") {
+    // This task downloads and extracts a checksum-pinned native SDK using script-scoped
+    // helpers. It is intentionally configuration-cache incompatible until moved to
+    // a dedicated cacheable task type; do not let the build fail after APK packaging.
+    notCompatibleWithConfigurationCache("Downloads and extracts the pinned Node Mobile SDK using script-scoped helpers.")
     outputs.dir(nodeMobileSdkRoot)
     outputs.upToDateWhen { false }
 
