@@ -13,6 +13,7 @@ NODE_TAG="v24.22.1-0"
 NODE_URL="https://github.com/fogtape/nodejs-mobile/releases/download/$NODE_TAG/nodejs-mobile-android-24.22.1-0.zip"
 NODE_SHA256="d6fd9f610fe5d81fede8f0d400c5a62723247725a19831835f15abf4f0604250"
 OMNIROUTE_REF="release/v3.8.55"
+OMNIROUTE_COMMIT="a4bb92e665c001956af30134db55e52e430dadb2"
 WREQ_VERSION="3.2.0"
 
 command -v curl >/dev/null
@@ -55,6 +56,11 @@ done
 
 echo "[Friday OmniRoute] Checking out pinned OmniRoute $OMNIROUTE_REF"
 git clone --depth 1 --branch "$OMNIROUTE_REF" https://github.com/cheaper-inference/OmniRoute.git "$OMNIROUTE_DIR"
+ACTUAL_OMNIROUTE_COMMIT="$(git -C "$OMNIROUTE_DIR" rev-parse HEAD)"
+test "$ACTUAL_OMNIROUTE_COMMIT" = "$OMNIROUTE_COMMIT" || {
+  echo "::error::OmniRoute source revision changed; refusing an unreviewed runtime build."
+  exit 1
+}
 python3 "$ROOT/scripts/patch_omniroute_android.py" --root "$OMNIROUTE_DIR"
 
 cd "$OMNIROUTE_DIR"
@@ -155,6 +161,7 @@ cat > "$STAGING/friday-runtime-manifest.json" <<EOF
 {
   "owner": "Friday",
   "omniroute_ref": "$OMNIROUTE_REF",
+  "omniroute_commit": "$OMNIROUTE_COMMIT",
   "node_android_sdk": "$NODE_TAG",
   "node_android_sdk_sha256": "$NODE_SHA256",
   "wreq_android_arm64": "$WREQ_VERSION",
