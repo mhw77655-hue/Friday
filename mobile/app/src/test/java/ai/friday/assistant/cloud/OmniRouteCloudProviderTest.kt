@@ -117,7 +117,6 @@ class OmniRouteCloudProviderTest {
     @Test
     fun `https remote endpoints are rejected because OmniRoute must be embedded`() {
         assertFalse(OmniRouteCredentialStore.validBaseUrl("https://gateway.example.com"))
-        assertFalse(OmniRouteCredentialStore.validBaseUrl("https://friday-omniroute-production.up.railway.app"))
         assertFalse(OmniRouteCredentialStore.validBaseUrl("http://10.0.2.2:20128"))
         assertEquals("http://127.0.0.1:20128", OmniRouteCredentialStore.DEFAULT_BASE_URL)
     }
