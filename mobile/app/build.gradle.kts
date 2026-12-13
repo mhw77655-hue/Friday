@@ -3,6 +3,9 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 import org.gradle.api.tasks.testing.Test
 import java.util.Properties
 import java.io.FileInputStream
+import java.net.URL
+import java.security.MessageDigest
+import java.util.zip.ZipFile
 
 // BUG FIX (JV-TOKEN-01): FridayBrainBridge.kt had the live HF Space bearer
 // token hardcoded as a plaintext string literal, committed to git/GitHub.
@@ -48,6 +51,12 @@ plugins {
         targetSdk = 36
         versionCode = fridayVersionCode
         versionName = fridayVersionName
+
+        // Node Mobile's pinned full SDK is extracted at build time and bundled
+        // as native libraries. No Node runtime is downloaded by the installed app.
+        sourceSets.getByName("main").jniLibs.srcDir(
+            layout.buildDirectory.dir("generated/omniroute-node-mobile/jniLibs")
+        )
 
         // R1 voice substrate: instrumentation tests run on-device and prove
         // process isolation + supervised restart against the real :voice
@@ -231,6 +240,117 @@ dependencies {
     androidTestImplementation(platform("androidx.compose:compose-bom:2024.09.00"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
+}
+
+
+/**
+ * Prepare the pinned Android Node 24 full SDK used by Friday's embedded
+ * OmniRoute runtime. The full flavor is intentional: the lite flavor omits
+ * SQLite/Web Storage. Only the phone/emulator ABIs are copied into the APK.
+ *
+ * The SDK archive is a build-time GitHub dependency; the installed Friday APK
+ * contains libnode.so and never downloads or launches an external runtime.
+ */
+val nodeMobileSdkRoot = layout.buildDirectory.dir("generated/omniroute-node-mobile")
+val prepareOmniRouteNodeMobileSdk = tasks.register("prepareOmniRouteNodeMobileSdk") {
+    outputs.dir(nodeMobileSdkRoot)
+    outputs.upToDateWhen { false }
+
+    doLast {
+        val archive = layout.buildDirectory
+            .file("downloads/nodejs-mobile-android-24.22.1-0.zip")
+            .get().asFile
+        val expectedSha256 = "d6fd9f610fe5d81fede8f0d400c5a62723247725a19831835f15abf4f0604250"
+        val sdkUrl = "https://github.com/fogtape/nodejs-mobile/releases/download/v24.22.1-0/nodejs-mobile-android-24.22.1-0.zip"
+
+        fun sha256(file: File): String {
+            val digest = MessageDigest.getInstance("SHA-256")
+            file.inputStream().buffered().use { input ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    digest.update(buffer, 0, count)
+                }
+            }
+            return digest.digest().joinToString("") { byte ->
+                "%02x".format(byte.toInt() and 0xff)
+            }
+        }
+
+        archive.parentFile.mkdirs()
+        if (!archive.isFile || sha256(archive) != expectedSha256) {
+            val partial = File(archive.parentFile, archive.name + ".part")
+            partial.delete()
+            val connection = URL(sdkUrl).openConnection().apply {
+                connectTimeout = 30_000
+                readTimeout = 180_000
+            }
+            connection.getInputStream().use { input ->
+                partial.outputStream().buffered().use { output -> input.copyTo(output) }
+            }
+            check(sha256(partial) == expectedSha256) {
+                "Node Mobile full SDK checksum mismatch; refusing to package an unverified runtime."
+            }
+            check(partial.renameTo(archive)) { "Could not atomically cache the Node Mobile SDK archive." }
+        }
+        check(sha256(archive) == expectedSha256) {
+            "Cached Node Mobile SDK checksum mismatch; refusing to package an unverified runtime."
+        }
+
+        val outputRoot = nodeMobileSdkRoot.get().asFile
+        outputRoot.deleteRecursively()
+        val jniRoot = File(outputRoot, "jniLibs")
+        val requiredAbis = listOf("arm64-v8a", "x86_64")
+        ZipFile(archive).use { zip ->
+            requiredAbis.forEach { abi ->
+                val entry = zip.getEntry("bin/$abi/libnode.so")
+                    ?: error("Pinned Node Mobile SDK is missing bin/$abi/libnode.so")
+                val target = File(jniRoot, "$abi/libnode.so")
+                target.parentFile.mkdirs()
+                zip.getInputStream(entry).use { input ->
+                    target.outputStream().buffered().use { output -> input.copyTo(output) }
+                }
+                check(target.length() > 1_000_000L) {
+                    "Node Mobile libnode for $abi is unexpectedly small."
+                }
+            }
+
+            val headerPrefix = "include/node/"
+            val entries = zip.entries()
+            var copiedHeaders = 0
+            while (entries.hasMoreElements()) {
+                val entry = entries.nextElement()
+                if (!entry.isDirectory && entry.name.startsWith(headerPrefix)) {
+                    val relative = entry.name.removePrefix(headerPrefix)
+                    val target = File(outputRoot, "include/node/$relative")
+                    target.parentFile.mkdirs()
+                    zip.getInputStream(entry).use { input ->
+                        target.outputStream().buffered().use { output -> input.copyTo(output) }
+                    }
+                    copiedHeaders++
+                }
+            }
+            check(copiedHeaders > 100) {
+                "Pinned Node Mobile SDK headers were not found in the expected include/node directory."
+            }
+        }
+        check(File(outputRoot, "include/node/node.h").isFile) {
+            "Node Mobile node.h header is missing after extraction."
+        }
+    }
+}
+
+// CMake configuration and JNI merge must wait until the pinned libnode SDK
+// has been checksum-verified and extracted. JVM-only unit tests do not depend
+// on this task and therefore do not download the Android runtime.
+tasks.configureEach {
+    if (name.startsWith("configureCMake") ||
+        name.startsWith("buildCMake") ||
+        name.endsWith("JniLibFolders")
+    ) {
+        dependsOn(prepareOmniRouteNodeMobileSdk)
+    }
 }
 
 // ---------------------------------------------------------------------------
