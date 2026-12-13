@@ -300,8 +300,26 @@ class OmniRouteRuntimeService : Service() {
 
         fun isReady(context: Context): Boolean {
             val file = File(context.applicationContext.noBackupFilesDir, "omniroute-runtime-state.json")
-            return runCatching { JSONObject(file.readText()).optString("state") == "running" }
-                .getOrDefault(false)
+            val stateIsRunning = runCatching {
+                JSONObject(file.readText()).optString("state") == "running"
+            }.getOrDefault(false)
+            if (!stateIsRunning) return false
+            return runCatching {
+                val connection = URL("http://127.0.0.1:20128/").openConnection() as HttpURLConnection
+                connection.connectTimeout = 1_000
+                connection.readTimeout = 1_000
+                connection.instanceFollowRedirects = false
+                try {
+                    connection.responseCode in 200..399
+                } finally {
+                    connection.disconnect()
+                }
+            }.getOrDefault(false)
+        }
+
+        fun ensureStarted(context: Context, timeoutMs: Long = STARTUP_TIMEOUT_MS): Boolean {
+            if (isReady(context)) return true
+            return start(context) && awaitReady(context, timeoutMs)
         }
 
         fun managementPassword(context: Context): String =
