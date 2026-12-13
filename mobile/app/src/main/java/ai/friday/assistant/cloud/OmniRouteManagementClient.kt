@@ -131,6 +131,17 @@ class OmniRouteManagementClient(
         }
     }
 
+    @Synchronized
+    fun revokeBuilderInferenceKey(id: String): Boolean {
+        if (!authenticated || !id.matches(Regex("[A-Za-z0-9_-]{1,128}"))) return false
+        val csrfResponse = request("/api/auth/csrf", "GET") ?: return false
+        if (csrfResponse.code !in 200..299) return false
+        val csrf = parseJson(csrfResponse.body)?.optString("token").orEmpty()
+        if (csrf.isBlank()) return false
+        val response = request("/api/keys/$id", "DELETE", csrf = csrf) ?: return false
+        return response.code in 200..299 || response.code == 404
+    }
+
     /** Cookie attributes are retained for a same-origin embedded WebView only. */
     @Synchronized
     fun webViewCookies(): List<String> {
