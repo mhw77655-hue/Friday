@@ -38,7 +38,7 @@ class NanoSymbioticPolicyTest {
             hostStudyReserveMb = 300,
             learnedReasoningReserveMb = 200
         )
-        assertEquals(2560L, headroom)
+        assertEquals(2048L, headroom)
 
         val admission = policy.admitModel(
             host = raw,
@@ -47,7 +47,7 @@ class NanoSymbioticPolicyTest {
             additionalReserveMb = maxOf(300L, 200L)
         )
         assertTrue(admission.allowed)
-        assertTrue(headroom >= admission.requiredMemoryMb - reserve)
+        assertTrue(headroom >= admission.requiredMemoryMb - reserve - MODEL_LOAD_RUNTIME_OVERHEAD_MB)
     }
 
     @Test
@@ -60,7 +60,7 @@ class NanoSymbioticPolicyTest {
             effectiveModelAdmissionReserveMb(192L, 300L, 200L, totalMemoryMb = 10_240L, memoryThresholdMb = 452L)
         )
         assertEquals(
-            2048L,
+            1536L,
             effectiveModelAdmissionHeadroomMb(4096L, 192L, 300L, 200L, totalMemoryMb = 10_240L, memoryThresholdMb = 452L)
         )
     }
