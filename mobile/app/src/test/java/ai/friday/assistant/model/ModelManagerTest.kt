@@ -296,6 +296,37 @@ class ModelManagerTest {
     }
 
     @Test
+    fun `empty generation publishes fallback before failure status`() = runBlocking {
+        val backend = StreamingTestBackend(emitText = false)
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val manager = ModelManager(
+            context = null,
+            scope = scope,
+            backend = backend,
+            autoSweep = false
+        )
+        val observedReplyAtFailureStatus = CompletableDeferred<String>()
+        val observer = CoroutineScope(Dispatchers.Unconfined).launch(start = CoroutineStart.UNDISPATCHED) {
+            manager.status.collect { status ->
+                if (status.contains("brain unreachable")) {
+                    observedReplyAtFailureStatus.complete(manager.lastReply.value)
+                }
+            }
+        }
+        val admitted = manager.request(OrganRole.RESIDENT, task = "empty-generation-publication-order")
+        manager.noteTurnServe(admitted)
+        manager.send("produce an empty response")
+
+        assertEquals(
+            "The bounded fallback must be visible before the failure status is published.",
+            MODEL_SERVER_UNREACHABLE_REPLY,
+            withTimeout(5_000L) { observedReplyAtFailureStatus.await() }
+        )
+        observer.cancel()
+        scope.cancel()
+    }
+
+    @Test
     fun `context failure publishes fallback before failure status`() = runBlocking {
         val backend = StreamingTestBackend(streamFailure = IllegalStateException("private backend detail"))
         val scope = CoroutineScope(Dispatchers.Unconfined)
@@ -334,7 +365,8 @@ class ModelManagerTest {
 
     private class StreamingTestBackend(
         private val finishReason: String = ModelGenerationFinishReason.EOS,
-        private val streamFailure: Exception? = null
+        private val streamFailure: Exception? = null,
+        private val emitText: Boolean = true
     ) : StreamingModelBackend {
         var streamCalls = 0
         var unaryCalls = 0
@@ -354,9 +386,13 @@ class ModelManagerTest {
                 streamCalls++
                 lastPrompt = prompt
                 streamFailure?.let { throw it }
-                emit(GenerationEvent.TextDelta(0, "streamed:"))
-                emit(GenerationEvent.TextDelta(1, prompt))
-                emit(GenerationEvent.Completed(2, finishReason))
+                if (emitText) {
+                    emit(GenerationEvent.TextDelta(0, "streamed:"))
+                    emit(GenerationEvent.TextDelta(1, prompt))
+                    emit(GenerationEvent.Completed(2, finishReason))
+                } else {
+                    emit(GenerationEvent.Completed(0, finishReason))
+                }
             }
 
         override fun capabilities(): ModelBackendCapabilities = ModelBackendCapabilities(
