@@ -1,9 +1,9 @@
 package ai.friday.assistant.memory
 
 /**
- * Contract for an on-device text embedding provider used by Galaxy Memory.
+ * Contract for an optional text embedding provider used by Galaxy Memory. A host may explicitly report that no local embedding model is installed.
  *
- * Implementations produce a fixed-dimension float vector for a piece of text.
+ * Available implementations produce a fixed-dimension float vector for a piece of text; unavailable implementations fail fast so callers can use lexical retrieval.
  * The provider is intentionally DECOUPLED from whatever Stage 4 eventually
  * picks as the full reasoning backbone: it is a small, dedicated embedding
  * model whose only job is producing semantic vectors. Swapping in a different
