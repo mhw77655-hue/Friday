@@ -305,7 +305,7 @@ class OmniRouteRuntimeService : Service() {
             }.getOrDefault(false)
             if (!stateIsRunning) return false
             return runCatching {
-                val connection = URL("http://127.0.0.1:20128/").openConnection() as HttpURLConnection
+                val connection = URL("http://127.0.0.1:20128/api/health/ping").openConnection() as HttpURLConnection
                 connection.connectTimeout = 1_000
                 connection.readTimeout = 1_000
                 connection.instanceFollowRedirects = false
