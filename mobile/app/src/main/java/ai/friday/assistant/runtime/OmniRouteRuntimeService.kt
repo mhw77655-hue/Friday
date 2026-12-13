@@ -386,5 +386,5 @@ private object OmniRouteRuntimeSecrets {
 
     private fun randomHex(bytes: Int): String =
         ByteArray(bytes).also(SecureRandom()::nextBytes)
-            .joinToString("") { "%02x".format(it) }
+            .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
 }
