@@ -226,7 +226,11 @@ for source_root in (ROOT / "src", ROOT / "open-sse"):
 
 # These two optional sandbox adapters used createRequire() to load the absent
 # built-in module, bypassing the static-import rewrite above.
-for relative in ("src/lib/skills/sandbox.ts", "src/lib/skills/agentSandboxProvider.ts"):
+for relative in (
+    "src/lib/skills/sandbox.ts",
+    "src/lib/skills/agentSandboxProvider.ts",
+    "src/lib/skills/containerProvider.ts",
+):
     target = ROOT / relative
     source = target.read_text(encoding="utf-8")
     source = source.replace('import { createRequire } from "module";\n', "")
@@ -236,4 +240,17 @@ for relative in ("src/lib/skills/sandbox.ts", "src/lib/skills/agentSandboxProvid
         raise SystemExit(f"Unpatched child_process dynamic require remains in {relative}")
     target.write_text(source, encoding="utf-8")
 
-print("OmniRoute Android mobile profile patches applied.")
+# Fail the build if any application-runtime module still tries to load the
+# unavailable child_process builtin dynamically. This catches new upstream
+# modules that were not included in the mobile compatibility profile.
+for source_root in (ROOT / "src", ROOT / "open-sse"):
+    for source_file in source_root.rglob("*"):
+        if source_file == mobile_shim or source_file.suffix not in {".ts", ".tsx", ".js", ".mjs"}:
+            continue
+        source = source_file.read_text(encoding="utf-8")
+        if re.search(r"""require\(\s*["'](?:node:)?child_process["']\s*\)""", source):
+            raise SystemExit(f"Unpatched dynamic child_process require remains in {source_file.relative_to(ROOT)}")
+        if re.search(r"""from\s*["'](?:node:)?child_process["']""", source):
+            raise SystemExit(f"Unpatched child_process import remains in {source_file.relative_to(ROOT)}")
+
+print("OmniRoute Android mobile profile patches applied and audited.")
