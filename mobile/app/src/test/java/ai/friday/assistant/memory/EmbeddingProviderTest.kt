@@ -160,13 +160,17 @@ class EmbeddingProviderTest {
     }
 
     @Test
-    fun `production provider wires the real learned model not feature hashing`() {
-        // The production-wired class is NeuralEmbeddingProvider (real forward
-        // pass via llama.cpp), which performs binary quantization for storage.
-        // HashingEmbeddingProvider must not exist anywhere in production source.
-        val embedClass = Class.forName("ai.friday.assistant.memory.NeuralEmbeddingProvider")
-        assertTrue(embedClass != null)
-        // The binary-quantization helper it relies on is present.
+    fun `missing local embedding backend fails immediately without probing localhost`() {
+        val provider = UnavailableEmbeddingProvider()
+        assertEquals(256, provider.dimension)
+        assertEquals("friday-embedding-unavailable-v1:d=256", provider.modelId)
+        assertThrows(EmbeddingUnavailableException::class.java) {
+            provider.embed("memory retrieval must remain available")
+        }
+        // Legacy callers are source-compatible but no longer issue HTTP requests.
+        assertThrows(EmbeddingUnavailableException::class.java) {
+            NeuralEmbeddingProvider().embed("no server is installed")
+        }
         val blob = EmbeddingMath.binaryQuantize(FloatArray(256))
         assertEquals(32, blob.size)
         assertThrows(IllegalArgumentException::class.java) {
