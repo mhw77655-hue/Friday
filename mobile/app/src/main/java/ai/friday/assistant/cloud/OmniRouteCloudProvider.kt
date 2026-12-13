@@ -150,7 +150,7 @@ class OmniRouteCredentialStore(context: Context) : OmniRouteCredentialSource {
 }
 
 /**
- * Friday's Builder-only OmniRoute adapter. It deliberately pins OmniRoute's
+ * Friday's external reasoning adapter. It deliberately pins OmniRoute's
  * auto/subscription route: live-verified included plan quota only, with no
  * billed fallback. An empty subscription pool is a resumable resource outage.
  */
