@@ -381,7 +381,7 @@ class AndroidPlatformStores(
         ai.friday.assistant.memory.AndroidMemoryGraphStore(context, clock = clock)
 
     override fun embeddingProvider(): ai.friday.assistant.memory.EmbeddingProvider =
-        ai.friday.assistant.memory.NeuralEmbeddingProvider()
+        ai.friday.assistant.memory.UnavailableEmbeddingProvider()
 
     override fun memoryStore(): ai.friday.assistant.body.MemoryStorePort = memoryStore
 
