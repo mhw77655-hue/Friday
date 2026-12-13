@@ -24,7 +24,9 @@ class BuildWorkflowContractTests(unittest.TestCase):
 
     def test_embedded_node_runtime_packages_android_shared_cxx_for_each_abi(self):
         prepare = (ROOT / "scripts" / "prepare_omniroute_android.sh").read_text(encoding="utf-8")
-        self.assertIn('sdkmanager --install "ndk;27.3.13750724"', self.workflow)
+        self.assertIn('SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager', self.workflow)
+        self.assertIn('"$SDKMANAGER" --install "ndk;27.3.13750724"', self.workflow)
+        self.assertIn('NDK_ROOT="${ANDROID_NDK_HOME:-${ANDROID_HOME:-}/ndk/27.3.13750724}"', prepare)
         self.assertIn('NDK_TRIPLE="aarch64-linux-android"', prepare)
         self.assertIn('NDK_TRIPLE="x86_64-linux-android"', prepare)
         self.assertIn('libc++_shared.so', prepare)
