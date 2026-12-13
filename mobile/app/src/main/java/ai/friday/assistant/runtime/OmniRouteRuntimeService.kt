@@ -217,7 +217,7 @@ class OmniRouteRuntimeService : Service() {
         val deadline = SystemClock.elapsedRealtime() + STARTUP_TIMEOUT_MS
         while (SystemClock.elapsedRealtime() < deadline && !isInterrupted()) {
             try {
-                val connection = URL("http://$LOOPBACK:$PORT/").openConnection() as HttpURLConnection
+                val connection = URL("http://$LOOPBACK:$PORT/api/health/ping").openConnection() as HttpURLConnection
                 connection.connectTimeout = 1_500
                 connection.readTimeout = 1_500
                 connection.instanceFollowRedirects = false
