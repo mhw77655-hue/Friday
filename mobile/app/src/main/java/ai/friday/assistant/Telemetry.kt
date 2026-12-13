@@ -50,7 +50,9 @@ object Telemetry {
                     "tts" -> if (obj.optString("source") == "cloud") ttsCloud++ else ttsLocal++
                     "rate_limit" -> rateLimits++
                 }
-            } catch (e: Exception) { }
+            } catch (e: Exception) {
+                Log.w(TAG, "Skipping malformed telemetry record", e)
+            }
         }
         return "stt: $sttCloud cloud / $sttLocal local. tts: $ttsCloud cloud / $ttsLocal local. rate limits: $rateLimits."
     }
