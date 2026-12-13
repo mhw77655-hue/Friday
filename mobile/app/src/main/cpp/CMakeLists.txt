@@ -34,6 +34,7 @@ add_library(friday_node SHARED IMPORTED)
 set_target_properties(friday_node PROPERTIES IMPORTED_LOCATION "${FRIDAY_NODE_LIBRARY}")
 add_library(friday_omniroute_runtime SHARED omniroute_node_jni.cpp)
 target_include_directories(friday_omniroute_runtime PRIVATE "${FRIDAY_NODE_INCLUDE}")
+target_compile_options(friday_omniroute_runtime PRIVATE -fexceptions -frtti)
 target_link_libraries(friday_omniroute_runtime PRIVATE friday_node ${log_lib} android dl m)
 find_library(onnxruntime_lib onnxruntime
     PATHS ${CMAKE_SOURCE_DIR}/../../jniLibs/${ANDROID_ABI}
