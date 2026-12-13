@@ -80,8 +80,12 @@ class OmniRouteRuntimeService : Service() {
                     put("DATA_DIR", dataDirectory.absolutePath)
                     put("OMNIROUTE_DATA_DIR", dataDirectory.absolutePath)
                     put("PORT", PORT.toString())
+                    put("API_PORT", PORT.toString())
+                    put("DASHBOARD_PORT", PORT.toString())
                     put("HOSTNAME", LOOPBACK)
                     put("APP_BIND_HOST", LOOPBACK)
+                    put("API_HOST", LOOPBACK)
+                    put("EMBED_WS_PROXY_HOST", LOOPBACK)
                     put("LIVE_WS_HOST", LOOPBACK)
                     put("LIVE_WS_PORT", "20132")
                     // Loopback is reachable by other apps on the same device.
