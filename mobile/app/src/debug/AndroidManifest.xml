@@ -1,0 +1,12 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Instrumentation-only Node runtime smoke host. The production
+             OmniRoute service will replace this test service after the
+             standalone server bundle and mobile profile are integrated. -->
+        <service
+            android:name=".omniroute.OmniRouteNodeSmokeService"
+            android:process=":omniroute_smoke"
+            android:exported="false"
+            android:stopWithTask="false" />
+    </application>
+</manifest>
