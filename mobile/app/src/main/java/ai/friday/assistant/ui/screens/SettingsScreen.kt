@@ -900,7 +900,7 @@ fun SettingsScreen(
         SettingsGroup("Friday Builder — OmniRoute", if (omniRouteConnected) "Inference key stored securely · subscription provider setup" else "Not configured · sign in inside Friday", omniRouteExpanded, { omniRouteExpanded = !omniRouteExpanded }) {
         SectionLabel("OMNIROUTE — MACHINE-SIDE BUILDER")
         Text(
-            text = "OmniRoute must run inside Friday. This connection accepts only Friday's local loopback endpoint; no remote gateway or hosted OmniRoute server is supported. Friday creates an inference-only key restricted to auto/subscription, stores it with Android Keystore encryption, and never saves the management password. Provider sign-in stays inside Friday. No local-model, free/keyless, or paid API fallback is enabled.",
+            text = "OmniRoute must run inside Friday. This connection accepts only Friday's local loopback endpoint; no remote gateway or hosted OmniRoute server is supported. Friday creates and protects its management credential with Android Keystore, then stores an inference-only key restricted to auto/subscription. Provider sign-in stays inside Friday. No local-model, free/keyless, or paid API fallback is enabled.",
             style = FridayType.Label,
             modifier = Modifier.padding(bottom = 8.dp)
         )
