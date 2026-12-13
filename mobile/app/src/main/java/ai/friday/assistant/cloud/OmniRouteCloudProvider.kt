@@ -33,7 +33,7 @@ class OmniRouteCredentialStore(context: Context) : OmniRouteCredentialSource {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     override fun readBaseUrl(): String? =
-        prefs.getString(KEY_BASE_URL, DEFAULT_BASE_URL)?.trim()?.takeIf { it.isNotBlank() }
+        normalizeBaseUrl(prefs.getString(KEY_BASE_URL, DEFAULT_BASE_URL)) ?: DEFAULT_BASE_URL
 
     @Synchronized
     override fun readApiKey(): String? {
@@ -72,7 +72,7 @@ class OmniRouteCredentialStore(context: Context) : OmniRouteCredentialSource {
     @Synchronized
     fun save(baseUrl: String, apiKey: String, keyId: String? = null) {
         val normalizedUrl = normalizeBaseUrl(baseUrl)
-            ?: throw IllegalArgumentException("OmniRoute URL must be HTTPS and contain only an origin.")
+            ?: throw IllegalArgumentException("OmniRoute must use Friday's local loopback endpoint.")
         val key = apiKey.trim()
         require(key.length in 20..512 && !key.contains('\n') && !key.contains('\r')) {
             "OmniRoute API key is empty or malformed."
@@ -125,7 +125,7 @@ class OmniRouteCredentialStore(context: Context) : OmniRouteCredentialSource {
     }
 
     companion object {
-        const val DEFAULT_BASE_URL = "https://friday-omniroute-production.up.railway.app"
+        const val DEFAULT_BASE_URL = "http://127.0.0.1:20128"
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"
         private const val KEY_ALIAS = "friday.omniroute.api.key"
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
@@ -140,11 +140,11 @@ class OmniRouteCredentialStore(context: Context) : OmniRouteCredentialSource {
             val raw = value?.trim()?.trimEnd('/')?.takeIf { it.isNotBlank() } ?: return null
             val uri = runCatching { URI(raw) }.getOrNull() ?: return null
             val host = uri.host?.lowercase() ?: return null
-            val localHost = host in setOf("localhost", "127.0.0.1", "10.0.2.2")
+            val localHost = host in setOf("localhost", "127.0.0.1", "::1")
+            if (!localHost || uri.scheme != "http" || uri.port !in 1..65535) return null
             if (uri.rawUserInfo != null || uri.rawQuery != null || uri.rawFragment != null) return null
             if (uri.rawPath !in setOf("", "/")) return null
-            if (uri.scheme != "https" && !(localHost && uri.scheme == "http")) return null
-            return "${uri.scheme}://${uri.rawAuthority}"
+            return "http://${uri.rawAuthority}"
         }
     }
 }
@@ -187,7 +187,7 @@ class OmniRouteCloudProvider(
         val apiKey = credentials.readApiKey()?.takeIf { it.isNotBlank() }
             ?: return CloudResult.Failure(id, "OmniRoute API key is not configured.", false, false)
         val baseUrl = OmniRouteCredentialStore.normalizeBaseUrl(credentials.readBaseUrl())
-            ?: return CloudResult.Failure(id, "OmniRoute endpoint is invalid or not HTTPS.", false, false)
+            ?: return CloudResult.Failure(id, "OmniRoute endpoint is not Friday's local loopback service.", false, false)
 
         val messages = JSONArray()
             .put(JSONObject().put("role", "system").put(
