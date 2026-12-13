@@ -146,9 +146,13 @@ rm -rf \
 find "$STAGING/node_modules" -type d \
   \( -name 'binding-linux-*' -o -name 'binding-darwin-*' -o -name 'binding-win32-*' \) \
   -prune -exec rm -rf {} +
-find "$STAGING/node_modules" -type f -name '*.node' \
+# Native addons can be copied by upstream's standalone assembler outside
+# node_modules (for example src/mitm/tproxy/native/build/Release). Sweep the
+# entire staged tree, not only node_modules, and preserve only the Android
+# ARM64 wreq-js binding Friday explicitly packages.
+find "$STAGING" -type f -name '*.node' \
   ! -path "$STAGING/node_modules/@wreq-js/binding-android-arm64/*" -delete
-find "$STAGING/node_modules" -type f -name '*.so' \
+find "$STAGING" -type f -name '*.so' \
   ! -path "$STAGING/node_modules/@wreq-js/binding-android-arm64/*" -delete
 find "$STAGING" -type f -name '*.map' -delete
 
