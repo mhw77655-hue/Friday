@@ -634,7 +634,9 @@ jobs:
           PY
 
   android-emulator:
-    needs: cancel-stale-runs
+    needs:
+      - cancel-stale-runs
+      - prepare-omniroute-android
     name: Disposable Android phone twin (instrumented)
     if: ${{ (github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true')) }}
     runs-on: ubuntu-latest
