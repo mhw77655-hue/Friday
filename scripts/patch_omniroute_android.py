@@ -204,7 +204,7 @@ export const spawnSync: UnsupportedCall = (..._args) => unavailable("child_proce
 import re
 for source_root in (ROOT / "src", ROOT / "open-sse"):
     for source_file in source_root.rglob("*"):
-        if source_file.suffix not in {".ts", ".tsx", ".js", ".mjs"}:
+        if source_file == mobile_shim or source_file.suffix not in {".ts", ".tsx", ".js", ".mjs"}:
             continue
         source = source_file.read_text(encoding="utf-8")
         patched = re.sub(
