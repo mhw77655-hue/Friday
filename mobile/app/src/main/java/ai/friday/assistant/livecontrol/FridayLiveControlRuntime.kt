@@ -92,6 +92,7 @@ object FridayLiveControlRuntime {
     fun status(context: Context): String = FridayLiveControlStore(context).statusLine()
     fun statusCode(context: Context): String = FridayLiveControlStore(context).status().code
     fun isRunning(context: Context): Boolean = client?.isRunning == true
+    internal fun hasClientInstance(): Boolean = client != null
 
     /** Start the transport if, and only if, the owner's grant is on. Safe to call repeatedly. */
     fun start(context: Context): Boolean {
