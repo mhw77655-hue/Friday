@@ -137,7 +137,8 @@ find "$STAGING/node_modules" -type d \
   -prune -exec rm -rf {} +
 find "$STAGING/node_modules" -type f -name '*.node' \
   ! -path "$STAGING/node_modules/@wreq-js/binding-android-arm64/*" -delete
-find "$STAGING/node_modules" -type f -name '*.so' -delete
+find "$STAGING/node_modules" -type f -name '*.so' \
+  ! -path "$STAGING/node_modules/@wreq-js/binding-android-arm64/*" -delete
 find "$STAGING" -type f -name '*.map' -delete
 
 # No desktop ELF/N-API payload may leak into the Android JavaScript bundle.
