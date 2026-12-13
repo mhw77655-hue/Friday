@@ -18,7 +18,6 @@ add_compile_options(-O2 -g0)
 
 find_library(log_lib log REQUIRED)
 find_library(android_lib android REQUIRED)
-find_library(cxx_shared_lib c++_shared REQUIRED)
 
 # The Gradle prepareOmniRouteNodeMobileSdk task extracts the checksum-pinned
 # Node 24 full Android SDK into this generated directory before CMake config.
@@ -41,7 +40,6 @@ target_link_libraries(friday_omniroute_node_jni PRIVATE
     friday_node_mobile
     ${log_lib}
     ${android_lib}
-    ${cxx_shared_lib}
 )
 target_compile_options(friday_omniroute_node_jni PRIVATE
     -fvisibility=hidden
