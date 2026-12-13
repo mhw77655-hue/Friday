@@ -105,6 +105,17 @@ class OmniRouteCloudProviderTest {
     }
 
     @Test
+    fun `unhealthy embedded runtime is rejected before transmission`() {
+        val provider = OmniRouteCloudProvider(
+            Credentials("http://127.0.0.1:20128", "omni-test-api-key-1234567890"),
+            runtimeReady = { false }
+        )
+        val result = provider.generate("Task")
+        assertTrue(result is CloudResult.Failure)
+        assertTrue((result as CloudResult.Failure).reason.contains("embedded OmniRoute runtime"))
+    }
+
+    @Test
     fun `non tls remote endpoints are rejected before transmission`() {
         val provider = OmniRouteCloudProvider(
             Credentials("http://example.com:20128", "omni-test-api-key-1234567890")
