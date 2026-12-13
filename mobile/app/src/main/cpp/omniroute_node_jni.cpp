@@ -24,7 +24,7 @@ std::string fromJava(JNIEnv* env, jstring value) {
 extern "C" JNIEXPORT jint JNICALL
 Java_ai_friday_assistant_runtime_OmniRouteNodeRuntime_startNode(
     JNIEnv* env,
-    jobject /* receiver */,
+    jclass /* declaring class */,
     jobjectArray arguments,
     jobjectArray environmentKeys,
     jobjectArray environmentValues,
