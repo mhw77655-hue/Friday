@@ -82,6 +82,8 @@ class OmniRouteRuntimeService : Service() {
                     put("PORT", PORT.toString())
                     put("HOSTNAME", LOOPBACK)
                     put("APP_BIND_HOST", LOOPBACK)
+                    put("LIVE_WS_HOST", LOOPBACK)
+                    put("LIVE_WS_PORT", "20132")
                     // Loopback is reachable by other apps on the same device.
                     // Require a provisioned bearer key for every inference API call.
                     put("REQUIRE_API_KEY", "true")
