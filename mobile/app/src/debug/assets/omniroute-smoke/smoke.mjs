@@ -25,6 +25,7 @@ const server = createServer((_request, response) => {
   response.end(JSON.stringify({
     platform: process.platform,
     version: process.version,
+    mobile: process.versions.mobile ?? null,
     cwd: process.cwd(),
     home: homedir(),
     tmp: tmpdir(),
