@@ -143,7 +143,6 @@ fun SettingsScreen(
     var chatGptTestBusy by remember { mutableStateOf(false) }
     val omniRouteStore = remember(context) { OmniRouteCredentialStore(context) }
     val omniRouteManager = remember(context) { OmniRouteManagementClient() }
-    var omniRouteUrl by remember { mutableStateOf(omniRouteStore.readBaseUrl() ?: OmniRouteCredentialStore.DEFAULT_BASE_URL) }
     var omniRouteManagementPassword by remember { mutableStateOf("") }
     var omniRouteMfaCode by remember { mutableStateOf("") }
     var omniRouteMfaRequired by remember { mutableStateOf(false) }
@@ -182,7 +181,7 @@ fun SettingsScreen(
             }
             val generated = provisioned.getOrThrow()
             val saved = withContext(Dispatchers.IO) {
-                runCatching { omniRouteStore.save(omniRouteUrl, generated.secret, generated.id) }
+                runCatching { omniRouteStore.save(OmniRouteCredentialStore.DEFAULT_BASE_URL, generated.secret, generated.id) }
             }
             if (saved.isFailure) {
                 withContext(Dispatchers.IO) {
@@ -901,17 +900,14 @@ fun SettingsScreen(
         SettingsGroup("Friday Builder — OmniRoute", if (omniRouteConnected) "Inference key stored securely · subscription provider setup" else "Not configured · sign in inside Friday", omniRouteExpanded, { omniRouteExpanded = !omniRouteExpanded }) {
         SectionLabel("OMNIROUTE — MACHINE-SIDE BUILDER")
         Text(
-            text = "Friday manages its own OmniRoute connection. Enter the gateway management password here; Friday creates an inference-only key restricted to auto/subscription, stores it with Android Keystore encryption, and never saves the management password. Provider sign-in stays inside this Friday screen. No local-model, free/keyless, or paid API fallback is enabled.",
+            text = "OmniRoute must run inside Friday. This connection accepts only Friday's local loopback endpoint; no remote gateway or hosted OmniRoute server is supported. Friday creates an inference-only key restricted to auto/subscription, stores it with Android Keystore encryption, and never saves the management password. Provider sign-in stays inside Friday. No local-model, free/keyless, or paid API fallback is enabled.",
             style = FridayType.Label,
             modifier = Modifier.padding(bottom = 8.dp)
         )
-        OutlinedTextField(
-            value = omniRouteUrl,
-            onValueChange = { omniRouteUrl = it.trim().take(240) },
-            label = { Text("OmniRoute server URL") },
-            singleLine = true,
-            enabled = !omniRouteConnected && !omniRouteBusy && !omniRouteTesting,
-            modifier = Modifier.fillMaxWidth()
+        Text(
+            text = "Friday internal OmniRoute endpoint · ${OmniRouteCredentialStore.DEFAULT_BASE_URL}",
+            style = FridayType.Technical,
+            modifier = Modifier.padding(bottom = 8.dp)
         )
         if (!omniRouteMfaRequired) {
             OutlinedTextField(
@@ -932,7 +928,7 @@ fun SettingsScreen(
                     omniRouteManagementPassword = ""
                     scope.launch {
                         val login = withContext(Dispatchers.IO) {
-                            omniRouteManager.login(omniRouteUrl, password)
+                            omniRouteManager.login(OmniRouteCredentialStore.DEFAULT_BASE_URL, password)
                         }
                         when (login) {
                             OmniRouteManagementLoginResult.Authenticated -> finishOmniRouteSignIn()
@@ -999,7 +995,7 @@ fun SettingsScreen(
                 factory = { viewContext ->
                     OmniRouteEmbeddedBrowser(
                         context = viewContext,
-                        baseUrl = omniRouteUrl,
+                        baseUrl = OmniRouteCredentialStore.DEFAULT_BASE_URL,
                         cookies = omniRouteDashboardCookies
                     ).also { omniRouteWebViewContainer = it }
                 },
