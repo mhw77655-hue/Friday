@@ -9,7 +9,14 @@ import android.content.Context
  */
 internal object BuilderCloudProviderPolicy {
     fun configuredProviders(context: Context): List<NoAdditionalPaymentCloudProvider> =
-        configuredProviders(OmniRouteCredentialStore(context.applicationContext))
+        listOf(
+            OmniRouteCloudProvider(
+                OmniRouteCredentialStore(context.applicationContext),
+                runtimeReady = {
+                    ai.friday.assistant.runtime.OmniRouteRuntimeService.isReady(context.applicationContext)
+                }
+            )
+        )
 
     /** Injectable seam keeps policy tests independent of Android storage and Keystore. */
     internal fun configuredProviders(
