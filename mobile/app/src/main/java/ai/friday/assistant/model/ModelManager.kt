@@ -1153,6 +1153,15 @@ class ModelManager(
         runCatching(block)
     }
 
+    /** Publish a bounded user reply and its diagnostic before the terminal failure status. */
+    private fun publishGenerationFailure(operation: String, failure: Throwable): String {
+        reportGenerationFailure(operation, failure)
+        _lastReply.value = MODEL_SERVER_UNREACHABLE_REPLY
+        val detail = (failure as? ModelGenerationFailure)?.code ?: failure.javaClass.simpleName
+        _status.value = "generation failed ($detail)"
+        return MODEL_SERVER_UNREACHABLE_REPLY
+    }
+
     /** Preserve actionable failure identity without copying exception messages that may contain user data. */
     private fun reportGenerationFailure(operation: String, failure: Throwable) {
         val stack = failure.stackTrace.take(8).joinToString("\n") {
@@ -1300,23 +1309,36 @@ class ModelManager(
             ?: return sendWithContext(message, memoryItems)
 
         return try {
-            if (!modelBackend.isAvailable(pinned.handle)) {
-                MODEL_SERVER_UNREACHABLE_REPLY
+            val unavailable = if (!modelBackend.isAvailable(pinned.handle)) {
+                ModelGenerationFailure(
+                    code = "MODEL_UNAVAILABLE",
+                    message = "The selected model handle is no longer available for this turn."
+                )
+            } else null
+            if (unavailable != null) {
+                publishGenerationFailure("send_with_context_async", unavailable)
             } else {
                 val content = generateBackendContent(pinned.handle, fullMessage)
-                if (content.isNotBlank()) {
+                if (content.isBlank()) {
+                    publishGenerationFailure(
+                        "send_with_context_async",
+                        ModelGenerationFailure(
+                            code = "EMPTY_GENERATION",
+                            message = "The model stream completed without user-visible text."
+                        )
+                    )
+                } else {
                     _lastNeuralModelId.value =
                         modelBackend.resolvedModelId(pinned.handle) ?: pinned.handle.modelId
+                    _lastReply.value = content
+                    _status.value = "ok (offline)"
+                    content
                 }
-                content.takeIf { it.isNotBlank() } ?: MODEL_SERVER_UNREACHABLE_REPLY
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
-            reportGenerationFailure("send_with_context_async", failure)
-            _lastReply.value = MODEL_SERVER_UNREACHABLE_REPLY
-            _status.value = "generation failed (${failure.javaClass.simpleName})"
-            MODEL_SERVER_UNREACHABLE_REPLY
+            publishGenerationFailure("send_with_context_async", failure)
         } finally {
             unpin(pinned.tier)
         }
