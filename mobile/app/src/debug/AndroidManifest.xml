@@ -7,6 +7,11 @@
             android:name=".omniroute.OmniRouteNodeSmokeService"
             android:process=":omniroute_smoke"
             android:exported="false"
-            android:stopWithTask="false" />
+            android:stopWithTask="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Short-lived instrumentation smoke test for Friday's embedded Node runtime, bound to loopback only." />
+        </service>
     </application>
 </manifest>
