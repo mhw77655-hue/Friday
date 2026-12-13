@@ -116,6 +116,7 @@ plugins {
     packaging {
         jniLibs {
             pickFirsts += "**/libonnxruntime.so"
+            pickFirsts += "**/libc++_shared.so"
             keepDebugSymbols += "**/*.so"
             // The selected AArch64 inference engine is a static ELF worker, not
             // a JNI shared library. Extract it to nativeLibraryDir so the
@@ -282,6 +283,7 @@ val prepareOmniRouteNodeMobileSdk = tasks.register("prepareOmniRouteNodeMobileSd
         if (!archive.isFile || sha256(archive) != expectedSha256) {
             val partial = File(archive.parentFile, archive.name + ".part")
             partial.delete()
+            archive.delete()
             val connection = URL(sdkUrl).openConnection().apply {
                 connectTimeout = 30_000
                 readTimeout = 180_000
