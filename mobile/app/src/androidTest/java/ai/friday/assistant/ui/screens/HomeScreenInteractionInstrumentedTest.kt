@@ -74,9 +74,9 @@ class HomeScreenInteractionInstrumentedTest {
             .performClick()
 
         compose.waitUntil(timeoutMillis = 5_000) { starts.get() == 1 }
-        compose.onNodeWithText("Started 1 maintenance lane(s): test lane.", substring = true)
+        compose.onNodeWithText("Queued 1 maintenance lane(s): test lane.", substring = true)
             .assertIsDisplayed()
-        compose.onNodeWithText("Work is queued, not yet complete.", substring = true)
+        compose.onNodeWithText("Queue acceptance is not completion.", substring = true)
             .assertIsDisplayed()
         assertEquals(1, starts.get())
     }
