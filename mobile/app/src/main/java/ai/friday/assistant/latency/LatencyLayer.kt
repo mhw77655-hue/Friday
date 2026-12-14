@@ -599,6 +599,13 @@ class LatencyPipeline(
                 )
                 val localReply = runCatching { modelFreeReply?.invoke(expiredInput) }.getOrNull()?.takeIf { it.isNotBlank() }
                 if (localReply != null) {
+                    ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
+                        id,
+                        ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.LOCAL_FALLBACK_SELECTED,
+                        ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Route.MODEL_FREE,
+                        ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.SUCCEEDED,
+                        componentId = "LatencyPipeline"
+                    )
                     runCatching {
                         if (processAlgorithm != null) processAlgorithm.recordDeliveredOutcome(expiredInput, localReply)
                         else outcomeObserver(expiredInput, localReply)
@@ -611,8 +618,24 @@ class LatencyPipeline(
                 appendTurn(Turn(fromFriday = true, text = settledText, providerSucceeded = false))
                 logTurn(true, if (localReply != null) settledText else "Model response timed out; no generated answer was received.")
                 if (localReply != null) {
+                    ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
+                        id,
+                        ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.TURN_SETTLED,
+                        ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Route.MODEL_FREE,
+                        ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.SUCCEEDED,
+                        componentId = "LatencyPipeline"
+                    )
                     _phase.value = LatencyLayer.Phase.REPLYING
                     fullSpeak(localReply)
+                } else {
+                    ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
+                        id,
+                        ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.TURN_SETTLED,
+                        ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Route.MODEL,
+                        ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.TIMED_OUT,
+                        failureCode = "TIMEOUT",
+                        componentId = "LatencyPipeline"
+                    )
                 }
                 // A timeout is a completed local fallback, not a permanent
                 // REPLYING state. The model may never produce a late reply.
@@ -761,12 +784,38 @@ class LatencyPipeline(
                 appendTurn(Turn(fromFriday = true, text = SOFT_ERROR_TEXT, providerSucceeded = false))
                 logTurn(true, SOFT_ERROR_TEXT)
             } else {
-                val localReplies = unresolved.mapNotNull { (_, input) ->
+                val localReplies = unresolved.mapNotNull { (pendingId, input) ->
                     runCatching { modelFreeReply?.invoke(input) }.getOrNull()
                         ?.takeIf { it.isNotBlank() }
-                        ?.also { reply -> runCatching { outcomeObserver(input, reply) } }
+                        ?.also { reply ->
+                            ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
+                                pendingId,
+                                ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.LOCAL_FALLBACK_SELECTED,
+                                ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Route.MODEL_FREE,
+                                ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.SUCCEEDED,
+                                componentId = "LatencyPipeline"
+                            )
+                            ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
+                                pendingId,
+                                ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.TURN_SETTLED,
+                                ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Route.MODEL_FREE,
+                                ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.SUCCEEDED,
+                                componentId = "LatencyPipeline"
+                            )
+                            runCatching { outcomeObserver(input, reply) }
+                        }
                 }
                 if (localReplies.isEmpty()) {
+                    unresolved.forEach { (pendingId, _) ->
+                        ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
+                            pendingId,
+                            ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.TURN_SETTLED,
+                            ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Route.MODEL,
+                            ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.FAILED,
+                            failureCode = "OTHER",
+                            componentId = "LatencyPipeline"
+                        )
+                    }
                     // One bridge outage is one failure event, even when a burst
                     // left several requests queued against the same dead bridge.
                     appendTurn(Turn(fromFriday = true, text = SOFT_ERROR_TEXT, providerSucceeded = false))
