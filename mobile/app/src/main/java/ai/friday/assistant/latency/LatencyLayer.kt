@@ -579,7 +579,7 @@ class LatencyPipeline(
                         else ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.FAILED,
                         failureCode = failedTransition?.evidence?.get("failure_code"),
                         failureClass = failedTransition?.failureClass,
-                        failureStack = failedTransition?.failureStack
+                        failureStack = failedTransition?.failureStack.orEmpty()
                     )
                     _phase.value = LatencyLayer.Phase.IDLE
                     reactorUtteranceDone()
