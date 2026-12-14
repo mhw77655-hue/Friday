@@ -555,7 +555,7 @@ class TurnPathAssembly private constructor(
                         componentId = transition.organId,
                         failureCode = transition.evidence["failure_code"],
                         failureClass = transition.evidence["failure_class"],
-                        failureStack = transition.evidence["failure_stack"]
+                        failureStack = transition.failureStack
                             ?.lineSequence()
                             ?.take(4)
                             ?.toList()
