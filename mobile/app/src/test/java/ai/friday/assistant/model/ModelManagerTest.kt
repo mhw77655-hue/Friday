@@ -468,6 +468,7 @@ class ModelManagerTest {
         val scope = CoroutineScope(Dispatchers.Unconfined)
         val manager = ModelManager(context = null, scope = scope, backend = backend, autoSweep = false)
         val handle = manager.request(OrganRole.RESIDENT, task = "async-success-publication-order")
+        manager.noteTurnServe(handle)
         val observedStatusAtReply = CompletableDeferred<String>()
         val observer = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             manager.lastReply.collect { reply ->
