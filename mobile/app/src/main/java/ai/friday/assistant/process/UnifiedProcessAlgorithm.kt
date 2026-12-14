@@ -1,5 +1,8 @@
 package ai.friday.assistant.process
 
+private val SAFE_FAILURE_CLASS = Regex("^[A-Za-z0-9_.$]{1,160}$")
+private val SAFE_FAILURE_METHOD = Regex("^[A-Za-z0-9_$<>]{1,120}$")
+
 import ai.friday.assistant.turn.TurnContext
 import ai.friday.assistant.model.ResourceSnapshot
 import kotlinx.coroutines.CancellationException
@@ -324,9 +327,16 @@ class UnifiedProcessAlgorithm(
                 // Exception messages may contain user input or credentials. Preserve
                 // the fact that a message existed without copying its contents.
                 val boundedMessage = if (problem.message.isNullOrBlank()) "" else "[REDACTED]"
-                val boundedStack = problem.stackTrace.take(8).joinToString("\n") {
-                    "${it.className}.${it.methodName}(${it.fileName ?: "Unknown"}:${it.lineNumber})"
-                }.take(1600)
+                val boundedStack = problem.stackTrace.asSequence()
+                    .take(8)
+                    .mapNotNull { frame ->
+                        val owner = frame.className.takeIf { SAFE_FAILURE_CLASS.matches(it) }
+                            ?: return@mapNotNull null
+                        val method = frame.methodName.takeIf { SAFE_FAILURE_METHOD.matches(it) } ?: "unknown"
+                        "$owner#$method:${frame.lineNumber.coerceAtLeast(-1)}"
+                    }
+                    .joinToString("\n")
+                    .take(1600)
                 val evidence = linkedMapOf(
                     "failure_code" to safeFailureCode(problem),
                     "failure_class" to problem.javaClass.name.take(160),
