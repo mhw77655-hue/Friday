@@ -1191,7 +1191,11 @@ class ModelManager(
         listener: ModelGenerationListener?
     ) {
         notifyGeneration { listener?.onAttemptStarted(generationId, attempt) }
-        val providerLabel = "offline"
+        // A missing pinned model handle means this request is served by the
+        // deterministic local heuristic, not by neural inference. Keep that
+        // distinction visible in the status surface; lastNeuralModelId is
+        // intentionally left unchanged on this path.
+        val providerLabel = if (pinnedHandle == null) "heuristic fallback" else "offline"
         // This manager serves only the offline human runtime. Machine-side
         // cloud retries belong to CloudModelRouter and never pass through here.
         val maxRetries = MAX_RETRIES
