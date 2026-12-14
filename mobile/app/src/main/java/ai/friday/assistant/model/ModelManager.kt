@@ -1225,11 +1225,11 @@ class ModelManager(
                     _lastNeuralModelId.value =
                         modelBackend.resolvedModelId(pinnedHandle.handle) ?: pinnedHandle.handle.modelId
                 }
-                // Publish the reply before any terminal status or completion
-                // callback can cause observers to render the completed turn.
+                // Publish success status before the reply so downstream
+                // observers can classify the reply using the same generation.
+                _status.value = "ok ($providerLabel)"
                 _lastReply.value = content
                 notifyGeneration { listener?.onCompleted(generationId, attempt, content) }
-                _status.value = "ok ($providerLabel)"
             } else {
                 if (attempt < maxRetries) {
                     delay(RETRY_DELAYS_MS.getOrElse(attempt) { RETRY_DELAYS_MS.last() })
@@ -1330,8 +1330,8 @@ class ModelManager(
                 } else {
                     _lastNeuralModelId.value =
                         modelBackend.resolvedModelId(pinned.handle) ?: pinned.handle.modelId
-                    _lastReply.value = content
                     _status.value = "ok (offline)"
+                    _lastReply.value = content
                     content
                 }
             }
