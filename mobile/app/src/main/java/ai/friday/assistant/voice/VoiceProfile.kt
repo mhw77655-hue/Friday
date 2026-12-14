@@ -38,19 +38,19 @@ data class VoiceProfile(
 enum class ResourcePreference { BATTERY, BALANCED, QUALITY }
 
 /**
- * Default provider preference for a requested language. The provider selector
- * still verifies availability and falls back explicitly; this only prevents
- * the English Piper preference from outranking Friday's Arabic-capable pack.
+ * Resolve the requested local voice provider. The built-in default is Android's
+ * installed offline TTS; optional neural packs are selected only when a user
+ * explicitly chooses a provider that is actually provisioned.
  */
 fun defaultVoiceProviderForLanguage(language: String, preferredProvider: String? = null): String {
     val requested = preferredProvider?.trim().orEmpty()
     val isArabic = language.trim().lowercase().startsWith("ar")
-    // The built-in Friday profile's "piper" value is an English default, not
-    // an instruction to send Arabic text to a provider that cannot speak it.
-    if (isArabic && (requested.isBlank() || requested == DefaultFridayVoiceProfile.preferredProvider)) {
-        return "sherpa-arabic"
-    }
-    return requested.ifBlank { "piper" }
+    if (isArabic && requested.isBlank()) return "sherpa-arabic"
+    // "piper" was the old default, but that pack has no in-app installer and
+    // is not shipped. Migrate stale persisted profiles to the guaranteed
+    // on-device Android provider rather than selecting an unavailable model.
+    if (requested == "piper" || requested.isBlank()) return "system"
+    return requested
 }
 
 /** The built-in default voice profile — "Friday" — seeded when no profiles exist yet. */
@@ -58,7 +58,7 @@ val DefaultFridayVoiceProfile = VoiceProfile(
     id = "friday",
     name = "Friday",
     language = "en",
-    preferredProvider = "piper",
+    preferredProvider = "system",
     preferredVoice = null,
     speechRate = 1.0f,
     pitch = 1.0f,
