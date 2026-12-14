@@ -75,11 +75,15 @@ object FridayOneButtonMaintenance {
             val infos = runCatching {
                 manager.getWorkInfosForUniqueWork(uniqueName).get(5, TimeUnit.SECONDS)
             }.getOrNull()
-            val latest = infos?.maxByOrNull { it.runAttemptCount }
+            val states = infos.orEmpty().map { it.state.name }.distinct().sorted()
             LaneStatus(
                 name = label,
-                state = latest?.state?.name ?: if (infos == null) "UNAVAILABLE" else "NOT_QUEUED",
-                attempts = latest?.runAttemptCount ?: 0
+                state = when {
+                    infos == null -> "UNAVAILABLE"
+                    infos.isEmpty() -> "NOT_QUEUED"
+                    else -> states.joinToString("/")
+                },
+                attempts = infos?.maxOfOrNull { it.runAttemptCount } ?: 0
             )
         }
     }
