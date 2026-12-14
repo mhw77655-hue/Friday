@@ -258,7 +258,7 @@ class LatencyPipelineTest {
     fun `bounded model failure reply is not classified as generated model output`() {
         assertFalse(
             isDeliverableModelReply(
-                ai.friday.assistant.model.ModelManager.MODEL_SERVER_UNREACHABLE_REPLY
+                ai.friday.assistant.model.MODEL_SERVER_UNREACHABLE_REPLY
             )
         )
         assertFalse(isDeliverableModelReply("   "))
