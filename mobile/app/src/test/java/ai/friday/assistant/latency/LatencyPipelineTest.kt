@@ -6,6 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.nio.file.Files
 
 /**
  * Latency-layer pipeline — pure JVM, every effect injected so the phase
@@ -254,7 +255,9 @@ class LatencyPipelineTest {
     }
 
     @Test
-    fun `confirmed model failure falls back to Friday's independent local expression`() {
+    fun `confirmed model failure falls back to Friday's independent local expression and records the route`() {
+        val diagnosticDirectory = Files.createTempDirectory("friday-model-fallback-diagnostics").toFile()
+        ai.friday.assistant.diagnostics.FridayTurnDiagnostics.initialize(diagnosticDirectory)
         val spoken = mutableListOf<String>()
         val experience = mutableListOf<String>()
         val outcomes = mutableListOf<Pair<String, String>>()
@@ -277,12 +280,23 @@ class LatencyPipelineTest {
             listOf("Friday received locally: a new experience"),
             p.turns.value.filter { it.fromFriday }.map { it.text }
         )
+        assertFalse("local expression is not a successful neural-provider response",
+            p.turns.value.single { it.fromFriday }.providerSucceeded)
         assertEquals(listOf("Friday received locally: a new experience"), spoken)
         assertEquals(LatencyLayer.Phase.IDLE, p.phase.value)
         assertEquals(
             listOf("a new experience" to "Friday received locally: a new experience"),
             outcomes
         )
+        val diagnostic = ai.friday.assistant.diagnostics.FridayTurnDiagnostics.exportJson(
+            appVersion = "test",
+            sourceRevision = "test-revision",
+            androidApi = 35
+        )
+        assertTrue("the fallback route must be explicit in turn diagnostics",
+            diagnostic.contains("LOCAL_FALLBACK_SELECTED") && diagnostic.contains("MODEL_FREE"))
+        assertTrue("the local fallback must settle the same exchange",
+            diagnostic.contains("TURN_SETTLED"))
     }
 
     @Test
