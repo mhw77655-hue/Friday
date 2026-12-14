@@ -147,8 +147,7 @@ object ScreenBridge {
             _status.value = "binding Shizuku UserService..."
             Shizuku.bindUserService(args, connection)
         } catch (e: Exception) {
-            bindingInProgress = false
-            _status.value = "bind failed: ${e.message}"
+            rejectUserService("bind failed: ${e.message ?: e.javaClass.simpleName}")
         }
     }
 
