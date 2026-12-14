@@ -222,7 +222,7 @@ rm -f "$ROOT/mobile/app/src/main/assets/omniroute-runtime.zip"
 (
   cd "$STAGING"
   echo "[Friday OmniRoute] Compressing the self-contained runtime bundle"
-  zip -q -1 -r "$ROOT/mobile/app/src/main/assets/omniroute-runtime.zip" .
+  zip -q -6 -r "$ROOT/mobile/app/src/main/assets/omniroute-runtime.zip" .
 )
 
 cd "$ROOT"
