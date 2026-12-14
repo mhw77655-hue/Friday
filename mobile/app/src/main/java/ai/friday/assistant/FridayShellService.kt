@@ -784,6 +784,7 @@ class FridayShellService : IFridayShellService.Stub() {
     private fun runFixed(vararg command: String): String {
         var process: Process? = null
         var reader: Thread? = null
+        var restoreInterrupt = false
         try {
             val started = ProcessBuilder(*command).redirectErrorStream(true).start()
             process = started
@@ -832,8 +833,8 @@ class FridayShellService : IFridayShellService.Stub() {
                 else -> String(output.toByteArray(), StandardCharsets.UTF_8)
                     .take(MAX_COMMAND_OUTPUT_CHARS)
             }
-        } catch (interrupted: InterruptedException) {
-            Thread.currentThread().interrupt()
+        } catch (_: InterruptedException) {
+            restoreInterrupt = true
             return "unavailable: interrupted"
         } catch (failure: Exception) {
             return "unavailable: ${failure.javaClass.simpleName}"
@@ -852,6 +853,7 @@ class FridayShellService : IFridayShellService.Stub() {
                     runCatching { outputReader.join(500) }
                 }
             }
+            if (restoreInterrupt) Thread.currentThread().interrupt()
         }
     }
 
