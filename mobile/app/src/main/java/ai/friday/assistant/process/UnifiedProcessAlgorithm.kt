@@ -92,7 +92,10 @@ class UnifiedProcessAlgorithm(
         val durationMs: Long,
         val success: Boolean,
         val evidence: Map<String, String> = emptyMap(),
-        val processId: Long = 0L
+        val processId: Long = 0L,
+        /** Exception identity and sanitized call frames; never includes exception messages. */
+        val failureClass: String? = null,
+        val failureStack: String? = null
     )
 
     data class Result(
