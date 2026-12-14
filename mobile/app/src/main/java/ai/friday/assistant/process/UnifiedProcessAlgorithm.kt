@@ -101,7 +101,9 @@ class UnifiedProcessAlgorithm(
         val transitions: List<Transition>,
         val replyText: String?,
         val failure: String? = null,
-        val unhandledEvents: List<String> = emptyList()
+        val unhandledEvents: List<String> = emptyList(),
+        /** True when a failed organ was hidden behind a local fallback. */
+        val degraded: Boolean = false
     )
 
     private data class OrganMetrics(
@@ -141,8 +143,7 @@ class UnifiedProcessAlgorithm(
                 return if (isResourceConstrained(context.resources)) -80.0 else 10.0
             }
             override fun fallbackEventsOnFailure(event: ProcessEvent, context: ProcessContext) =
-                if (context.request.allowLocalModelWake) emptyList()
-                else listOf(ProcessEvent(ProcessEvent.LOCAL_EXPRESSION_REQUIRED))
+                listOf(ProcessEvent(ProcessEvent.LOCAL_EXPRESSION_REQUIRED))
             override suspend fun execute(event: ProcessEvent, context: ProcessContext): OrganResult {
                 val reply = cognitiveReply?.invoke(context.request)?.takeIf { it.isNotBlank() }
                 if (cognitiveReply == null) cognitiveProcess(context.request)
@@ -269,6 +270,7 @@ class UnifiedProcessAlgorithm(
         val transitions = mutableListOf<Transition>()
         val unhandled = mutableListOf<String>()
         var failure: String? = null
+        var degraded = false
 
         while (queue.isNotEmpty() && transitions.size < maxTransitions) {
             val event = queue.removeFirst()
@@ -334,12 +336,6 @@ class UnifiedProcessAlgorithm(
                 if (fallbackEvents.isNotEmpty()) {
                     evidence["fallback"] = fallbackEvents.joinToString(",") { it.type }
                     context.evidence.putAll(evidence)
-                } else if (selected.id == "cognition.integrator" && context.request.allowLocalModelWake) {
-                    // A selected neural route must not turn an engine exception
-                    // into an unlabelled local-expression answer. Preserve the
-                    // stack above and return an explicit bounded failure instead.
-                    context.replyText = NEURAL_COGNITION_FAILURE_REPLY
-                    evidence["route"] = "neural_failed_no_expression_fallback"
                 }
                 transitions += Transition(
                     event = event.type,
@@ -347,14 +343,18 @@ class UnifiedProcessAlgorithm(
                     durationMs = durationMs,
                     success = false,
                     evidence = evidence,
-                    processId = context.processId
+                    processId = context.processId,
+                    failureClass = problem.javaClass.name.take(160),
+                    failureStack = boundedStack
                 )
                 runCatching { transitionObserver(transitions.last()) }
                 runCatching { workloadOutcomeRecorder(selected.id, false, durationMs) }
                 if (fallbackEvents.isNotEmpty()) {
+                    degraded = true
+                    failure = "${selected.id} failed during ${event.type} (${safeFailureCode(problem)}); local fallback was used."
                     fallbackEvents.asReversed().forEach(queue::addFirst)
                 } else {
-                    failure = "${selected.id} failed during $event (${problem.javaClass.simpleName})"
+                    failure = "${selected.id} failed during ${event.type} (${safeFailureCode(problem)})."
                     break
                 }
             }
@@ -365,11 +365,12 @@ class UnifiedProcessAlgorithm(
         }
         return Result(
             processId = context.processId,
-            success = failure == null && unhandled.isEmpty(),
+            success = failure == null && !degraded && unhandled.isEmpty(),
             transitions = transitions.toList(),
             replyText = context.replyText,
             failure = failure,
-            unhandledEvents = unhandled.toList()
+            unhandledEvents = unhandled.toList(),
+            degraded = degraded
         ).also { lastResult = it }
     }
 
