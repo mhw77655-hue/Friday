@@ -5005,3 +5005,11 @@ This is an append-only engineering checkpoint. It does not supersede the physica
 - No PR merge, APK publication, public release, app-data reset, model deletion or signing-identity change is authorized.
 - Next: inspect exact-head build/lint results; correct any compile or lint failure; then use the owner's installed-phone evidence to verify F-004/F-005 and the resident-model gates. Reconcile the device's actual state before closing F-001/F-002.
 
+#### Follow-up verification — 2026-12-15 01:32 local
+
+- Exact-head CI run `49412741987` on commit `b87d11fa638c770377e8ac2eb105d0fcdbec14c4` completed with failure. All six JVM test shards passed; embedded OmniRoute preparation, whole-repository source inventory and debug APK build passed.
+- The Android instrumented-test stage had one failure: `HomeScreenInteractionInstrumentedTest.buildRepairInvokesInjectedMaintenanceAndReportsQueuedNotCompletedWork`. The assertions still expected the previous summary copy (`Started ...` and `Work is queued, not yet complete.`) after the UI was intentionally changed to the more accurate `Queued ...` and `Queue acceptance is not completion.` wording. The UI behaviour itself was not shown to fail; the test was stale.
+- Updated those two test expectations in commit `dc1909b3110a1520ffa105db9ec011e979371a35`. A new exact-head Actions run `49420298973` was queued for this commit at checkpoint time; its result is pending and must be inspected before acceptance.
+- The earlier run's `VOICE_SUBSTRATE_DEMO_CRASH` log entry is emitted by the explicit voice crash-test path and is not, by itself, evidence of an unplanned application crash.
+- F-004's repair branch now also requests termination only for same-user, exact-process-name, PPID-1 Friday helper candidates (excluding PID 1 and the current process), then rescans to report only observed disappearances. This remains unverified on the owner's physical phone; do not claim that the reported process population or RAM usage is resolved until device evidence confirms it.
+- No merge, signed release or phone-acceptance package is authorized by this checkpoint.
