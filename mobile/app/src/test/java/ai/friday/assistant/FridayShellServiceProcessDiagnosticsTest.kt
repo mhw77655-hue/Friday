@@ -31,10 +31,10 @@ class FridayShellServiceProcessDiagnosticsTest {
     @Test
     fun `reaper requests termination only for orphaned Friday helpers other than itself`() {
         val processes = listOf(
-            FridayUserServiceProcess(user = "shell", pid = 101, parentPid = 1, rssKb = 46_000, name = "ai.friday.assistant:device-capability"),
-            FridayUserServiceProcess(user = "shell", pid = 202, parentPid = 1, rssKb = 67_000, name = "ai.friday.assistant:device-capability"),
-            FridayUserServiceProcess(user = "shell", pid = 303, parentPid = 1, rssKb = 30_000, name = "ai.friday.assistant:device-capability"),
-            FridayUserServiceProcess(user = "shell", pid = 606, parentPid = 2, rssKb = 10_000, name = "ai.friday.assistant:device-capability")
+            FridayUserServiceProcess(user = "shell", pid = 101, parentPid = 1, rssKb = 46_000, processName = "ai.friday.assistant:device-capability"),
+            FridayUserServiceProcess(user = "shell", pid = 202, parentPid = 1, rssKb = 67_000, processName = "ai.friday.assistant:device-capability"),
+            FridayUserServiceProcess(user = "shell", pid = 303, parentPid = 1, rssKb = 30_000, processName = "ai.friday.assistant:device-capability"),
+            FridayUserServiceProcess(user = "shell", pid = 606, parentPid = 2, rssKb = 10_000, processName = "ai.friday.assistant:device-capability")
         )
         val requested = mutableListOf<Int>()
 
