@@ -1,5 +1,7 @@
 package ai.friday.assistant.memory
 
+import java.util.concurrent.atomic.AtomicBoolean
+
 /**
  * Explicit provider used when Friday has no local embedding runtime packaged.
  *
@@ -10,14 +12,22 @@ package ai.friday.assistant.memory
  * and verifies an actual on-device embedding backend.
  */
 class UnavailableEmbeddingProvider(
-    override val dimension: Int = 256
+    override val dimension: Int = 256,
+    private val onUnavailable: (EmbeddingUnavailableException) -> Unit = {}
 ) : EmbeddingProvider {
     override val modelId: String = "friday-embedding-unavailable-v1:d=$dimension"
+    private val unavailableReported = AtomicBoolean(false)
 
     override fun embed(text: String): FloatArray {
-        throw EmbeddingUnavailableException(
+        val failure = EmbeddingUnavailableException(
             "No on-device embedding backend is installed; lexical memory retrieval is active."
         )
+        // Report the capability gap once per provider instance. The retriever
+        // may call embed repeatedly, but diagnostics must not flood the owner.
+        if (unavailableReported.compareAndSet(false, true)) {
+            runCatching { onUnavailable(failure) }
+        }
+        throw failure
     }
 }
 
