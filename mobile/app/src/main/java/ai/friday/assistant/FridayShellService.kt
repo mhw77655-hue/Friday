@@ -327,19 +327,25 @@ class FridayShellService : IFridayShellService.Stub() {
         val sweepAttempted = initial != null &&
             initialCandidates.isNotEmpty() &&
             helperReapAttempted.compareAndSet(false, true)
+        val revalidatedCandidates = if (sweepAttempted) {
+            val pidList = initialCandidates
+                .take(MAX_INIT_PARENTED_HELPER_REAP_CANDIDATES)
+                .joinToString(",") { it.pid.toString() }
+            parseFridayUserServiceProcesses(
+                runFixed("ps", "-p", pidList, "-o", "USER,PID,PPID,RSS,NAME"),
+                expectedUser,
+                expectedName
+            ).orEmpty().associateBy { it.pid }
+        } else {
+            emptyMap()
+        }
         val terminationRequested = if (sweepAttempted) {
             reapInitParentedFridayUserServiceCandidates(
                 processes = initial.orEmpty(),
                 currentPid = pid,
                 revalidate = { candidate ->
-                    val current = parseFridayUserServiceProcesses(
-                        runFixed("ps", "-p", candidate.pid.toString(), "-o", "USER,PID,PPID,RSS,NAME"),
-                        expectedUser,
-                        expectedName
-                    )
-                    current?.any {
-                        it.pid == candidate.pid &&
-                            it.user == expectedUser &&
+                    revalidatedCandidates[candidate.pid]?.let {
+                        it.user == expectedUser &&
                             it.processName == expectedName &&
                             it.parentPid == 1
                     } == true
