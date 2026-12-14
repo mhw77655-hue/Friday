@@ -20,6 +20,19 @@ class IndividualScreenPersonaInstrumentedTest {
     val compose = createComposeRule()
 
     @Test
+    fun responseStyleDescriptionUsesFridayPronouns() {
+        compose.setContent {
+            FridayTheme {
+                IndividualScreen()
+            }
+        }
+
+        compose.onNodeWithText(
+            "Changes how Friday answers, not what she knows or which actions she is allowed to perform."
+        ).assertIsDisplayed()
+    }
+
+    @Test
     fun responseStyleControlPersistsFromIndividualScreen() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val preferences = context.getSharedPreferences("friday_settings", Context.MODE_PRIVATE)
