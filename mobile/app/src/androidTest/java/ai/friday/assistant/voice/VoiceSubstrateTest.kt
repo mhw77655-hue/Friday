@@ -66,14 +66,14 @@ class VoiceSubstrateTest {
             // download (the habitat reports providers + model manifest truthfully).
             val caps = host.capabilitiesJson()
             assertNotNull("capabilities JSON crosses the boundary", caps)
-            assertTrue("capabilities expose the kokoro model", caps!!.contains("kokoro-int8-en-v0_19"))
-            assertTrue("capabilities expose the Piper model", caps.contains("piper-en-us-amy-low"))
-            assertTrue("capabilities expose the sherpa provider", caps.contains("\"sherpa\""))
+            assertTrue("capabilities expose the Kokoro model", caps!!.contains("kokoro-int8-en-v0_19"))
+            assertFalse("retired Piper model is not advertised", caps.contains("piper-en-us-amy-low"))
+            assertTrue("capabilities expose the Sherpa provider", caps.contains("\"id\":\"sherpa\""))
+            assertTrue("capabilities expose the installed Android system TTS provider", caps.contains("\"id\":\"system\""))
 
-            // R2 synthesis: exercise the production Sherpa/Piper JNI callback.
-            // The voice service acquires the pinned Piper model on first use;
-            // if acquisition is unavailable, its explicit system-TTS fallback
-            // still runs inside the same isolated :voice process.
+            // R2 synthesis: exercise the production local Sherpa provider.
+            // If its optional model pack is not provisioned, the explicit
+            // installed Android offline-TTS fallback runs in the same process.
             val audio = runBlocking {
                 host.synthesizeText(
                     text = "hello from the voice habitat",
@@ -84,13 +84,13 @@ class VoiceSubstrateTest {
             assertNotNull("synthesis produced audio from the :voice process", audio)
             assertTrue("audio is a WAV on disk", audio!!.audioFile.exists() && audio.audioFile.length() > 44)
 
-            // The offline system provider must produce a real WAV through the
-            // same isolated production habitat without downloading a neural model.
+            // The built-in English default resolves to the installed system
+            // provider and must produce a real WAV without a model download.
             val systemAudio = runBlocking {
                 host.synthesizeText(
                     text = "Friday voice output verification",
                     language = "en",
-                    params = VoiceSynthesisParams(preferredProvider = "system")
+                    params = VoiceSynthesisParams(preferredProvider = defaultVoiceProviderForLanguage("en"))
                 )
             }
             assertNotNull("offline system TTS produces WAV in the :voice process", systemAudio)
