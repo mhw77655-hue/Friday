@@ -231,7 +231,26 @@ internal fun staleFridayUserServiceCandidates(
     processes: List<FridayUserServiceProcess>,
     currentPid: Int
 ): List<FridayUserServiceProcess> =
-    processes.filter { it.pid != currentPid && it.parentPid == 1 }
+    processes.filter { it.pid > 1 && it.pid != currentPid && it.parentPid == 1 }
+
+/**
+ * Request termination only for orphaned processes with the exact Friday
+ * UserService identity already filtered by UID/user and process name. The
+ * caller must rescan the process table before reporting a termination as
+ * verified; a successful signal request alone is not proof of exit.
+ */
+internal fun reapStaleFridayUserServiceCandidates(
+    processes: List<FridayUserServiceProcess>,
+    currentPid: Int,
+    terminate: (Int) -> Unit
+): List<Int> {
+    val requested = mutableListOf<Int>()
+    staleFridayUserServiceCandidates(processes, currentPid).forEach { candidate ->
+        runCatching { terminate(candidate.pid) }
+            .onSuccess { requested += candidate.pid }
+    }
+    return requested
+}
 
 /**
  * Drain a process pipe without allowing a concurrent process/stream close to
@@ -284,15 +303,35 @@ class FridayShellService : IFridayShellService.Stub() {
         val expectedUser = if (uid == 0) "root" else "shell"
         val expectedName = BuildConfig.APPLICATION_ID + ":device-capability"
         val primaryPs = runFixed("ps", "-A", "-o", "USER,PID,PPID,RSS,NAME")
-        val parsed = parseFridayUserServiceProcesses(primaryPs, expectedUser, expectedName)
+        val initial = parseFridayUserServiceProcesses(primaryPs, expectedUser, expectedName)
             ?: parseFridayUserServiceProcesses(runFixed("ps", "-A"), expectedUser, expectedName)
+        // Shizuku can leave an old UserService process re-parented to init after
+        // a client-side timeout/disconnect. Only exact same-user, exact-name,
+        // PPID-1 Friday helpers are eligible; never signal the current process.
+        val terminationRequested = initial?.let { processes ->
+            reapStaleFridayUserServiceCandidates(processes, pid, Process::killProcess)
+        }.orEmpty()
+        val parsed = if (terminationRequested.isEmpty()) {
+            initial
+        } else {
+            val refreshedPs = runFixed("ps", "-A", "-o", "USER,PID,PPID,RSS,NAME")
+            parseFridayUserServiceProcesses(refreshedPs, expectedUser, expectedName)
+                ?: parseFridayUserServiceProcesses(runFixed("ps", "-A"), expectedUser, expectedName)
+        }
+        val finalPids = parsed?.map { it.pid }?.toSet()
+        val terminationVerified = if (finalPids == null) emptyList()
+            else terminationRequested.filterNot { it in finalPids }
         val stale = parsed?.let { staleFridayUserServiceCandidates(it, pid) }.orEmpty()
-        val scan = if (parsed == null) "unavailable" else "observed"
+        val scan = if (parsed == null) "unavailable" else if (terminationRequested.isEmpty()) "observed" else "observed_after_cleanup"
         val helperCount = parsed?.size ?: -1
         val staleRssMb = stale.sumOf { it.rssKb } / 1024L
         val stalePids = stale.joinToString(",") { it.pid.toString() }
+        val requestedPids = terminationRequested.joinToString(",")
+        val verifiedPids = terminationVerified.joinToString(",")
         return "uid=$uid;pid=$pid;started_at=$daemonStartedAtEpochMs;instance=$daemonInstanceId" +
             ";helper_scan=$scan;helper_process_count=$helperCount" +
+            ";helper_termination_requested_pids=$requestedPids" +
+            ";helper_termination_verified_pids=$verifiedPids" +
             ";helper_stale_candidate_count=${if (parsed == null) -1 else stale.size}" +
             ";helper_stale_candidate_rss_mb=${if (parsed == null) -1 else staleRssMb}" +
             ";helper_stale_candidate_pids=$stalePids"
