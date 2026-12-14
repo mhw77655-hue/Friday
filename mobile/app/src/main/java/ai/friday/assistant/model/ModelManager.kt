@@ -46,7 +46,7 @@ private fun defaultModelResourceGovernor(context: Context?): ResourceGovernor {
 
 /** Explicit model selections fail closed rather than silently loading into a lower tier. */
 class ModelAdmissionRejectedException(val reason: String) :
-    IllegalStateException("model_admission_rejected")
+    IllegalStateException("model_admission_rejected: " + reason.take(512))
 
 /**
  * ModelManager — owns the offline human-runtime model lifecycle.
