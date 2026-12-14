@@ -37,6 +37,17 @@ class MainThreadLivenessMonitorInstrumentedTest {
                         it.operation == MainThreadLivenessMonitor.OPERATION
                 }
             )
+            val stall = surface.recentFailures.value.first {
+                it.subsystem == MainThreadLivenessMonitor.SUBSYSTEM &&
+                    it.operation == MainThreadLivenessMonitor.OPERATION
+            }
+            assertTrue(
+                "the report must preserve the blocked UI stack's exact source location",
+                stall.metadata["main_thread_stack_frames"]
+                    ?.contains("MainThreadLivenessMonitorInstrumentedTest")
+                    == true
+            )
+            assertFalse(stall.metadata["main_thread_stack_frames"].isNullOrBlank())
 
             // Recovery is asynchronous: the main looper acknowledges the
             // queued heartbeat, then the watchdog scheduler closes the

@@ -18,7 +18,7 @@ class VoiceModelManagerTest {
         val context = object : ContextWrapper(null) {
             override fun getFilesDir(): File = root
         }
-        val entry = VoiceModelManifest.piperEnglishAmyLow
+        val entry = VoiceModelManifest.kokoroEnInt8
         val manager = VoiceModelManager(
             context = context,
             governor = null,

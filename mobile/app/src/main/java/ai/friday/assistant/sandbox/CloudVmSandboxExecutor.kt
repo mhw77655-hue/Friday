@@ -3,32 +3,17 @@ package ai.friday.assistant.sandbox
 import ai.friday.assistant.selfrepair.SourcePatch
 
 /**
- * Gate 2 — explicit stub for cloud VM stress testing.
+ * Retired cloud-VM sandbox adapter.
  *
- * NOT wired into the active default path. Exists only as the documented
- * extension point for when a provisioned cloud VM is available.
+ * Friday's installed Builder is not permitted to depend on a separately
+ * provisioned AWS/GCP/VM host. Candidate verification must use Friday-owned,
+ * app-managed or repository CI execution with explicit host provenance.
  *
- * TODO: What this needs to become real:
- *  - A provisioned cloud VM (e.g. AWS EC2, GCP Compute Engine) with:
- *    - A way to ship the candidate + a clone of the affected module to it
- *    - SSH/API access for file transfer and execution
- *    - Execution environment matching the production runtime
- *  - A result channel back from the VM (e.g. S3 + polling, or webhook)
- *  - Timeout + cost controls (cloud VMs bill by the second)
- *  - Artifact collection (logs, metrics, screenshots) from the VM run
- *
- * When cloud infra is available, this implementation should:
- *  1. Package the patched source + adversarial input set into a transferable
- *     artifact (tarball or container image)
- *  2. Ship it to the provisioned VM
- *  3. Execute the stress test there (real process isolation, real I/O)
- *  4. Collect results and return [SandboxExecutor.StressResult]
- *
- * This keeps the interface stable: callers don't change when the backend
- * switches from local to cloud.
- *
- * NOT instantiated in the live [ai.friday.assistant.FridayEngine].
+ * This compatibility adapter is deliberately not wired into FridayEngine and
+ * always fails closed. Do not add cloud-VM provisioning here without a new
+ * owner-approved architecture decision.
  */
+@Deprecated("Cloud VM execution is retired; use Friday-owned Builder verification.")
 class CloudVmSandboxExecutor : SandboxExecutor {
 
     override suspend fun stressTest(

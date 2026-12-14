@@ -116,17 +116,74 @@ class UnifiedProcessAlgorithmTest {
             )
         )
 
-        assertTrue(result.success)
+        assertFalse("A local fallback must not disguise the failed neural path as success.", result.success)
+        assertTrue(result.degraded)
         assertEquals("Safe local fallback.", result.replyText)
-        assertEquals(null, result.failure)
+        assertTrue(result.failure.orEmpty().contains("local fallback was used"))
         val failed = result.transitions.first { it.organId == "cognition.integrator" }
         assertFalse(failed.success)
         assertEquals("ILLEGAL_STATE", failed.evidence["failure_code"])
+        assertEquals("java.lang.IllegalStateException", failed.failureClass)
+        assertEquals("[REDACTED]", failed.evidence["failure_message"])
+        assertTrue("The diagnostic must retain safe stack coordinates.", failed.failureStack.isNotEmpty())
+        assertFalse(failed.failureStack.any { it.contains("private exception text must not be recorded") })
         assertEquals(UnifiedProcessAlgorithm.ProcessEvent.LOCAL_EXPRESSION_REQUIRED, failed.evidence["fallback"])
         assertTrue(result.transitions.any { it.organId == "expression.local" && it.success })
         assertFalse(result.transitions.any { transition ->
-            transition.evidence.values.any { it.contains("private exception text") }
+            transition.evidence.values.any { it.contains("private exception text must not be recorded") }
         })
+    }
+
+    @Test
+    fun `model-free cognition failure may use the explicit local expression fallback`() = runBlocking {
+        val algorithm = UnifiedProcessAlgorithm(
+            cognitiveReply = { throw IllegalStateException("private exception text") },
+            localExpression = { "Safe local expression." }
+        )
+        val result = algorithm.processTurn(
+            UnifiedProcessAlgorithm.TurnRequest(
+                text = "Continue under resource limits",
+                sessionContext = null,
+                interlocutor = null,
+                allowLocalModelWake = false,
+                sendBlock = {}
+            )
+        )
+
+        assertFalse("A local expression after cognition failure is a degraded turn.", result.success)
+        assertTrue(result.degraded)
+        assertEquals("Safe local expression.", result.replyText)
+        assertTrue(result.failure.orEmpty().contains("local fallback was used"))
+        assertTrue(result.transitions.any { it.organId == "expression.local" && it.success })
+    }
+
+    @Test
+    fun `terminal process failure summary redacts exception messages`() = runBlocking {
+        val algorithm = UnifiedProcessAlgorithm()
+        algorithm.register(object : UnifiedProcessAlgorithm.Organ {
+            override val id = "test.terminal_failure"
+            override val priority = 10_000.0
+            override fun accepts(
+                event: UnifiedProcessAlgorithm.ProcessEvent,
+                context: UnifiedProcessAlgorithm.ProcessContext
+            ) = event.type == UnifiedProcessAlgorithm.ProcessEvent.COGNITION_REQUIRED
+            override suspend fun execute(
+                event: UnifiedProcessAlgorithm.ProcessEvent,
+                context: UnifiedProcessAlgorithm.ProcessContext
+            ): UnifiedProcessAlgorithm.OrganResult {
+                throw IllegalStateException("private exception text must not escape")
+            }
+        })
+        val result = algorithm.processTurn(
+            UnifiedProcessAlgorithm.TurnRequest("trigger terminal failure", null, null, true, {})
+        )
+        assertFalse(result.success)
+        assertTrue(result.failure.orEmpty().contains("ILLEGAL_STATE"))
+        assertFalse(result.failure.orEmpty().contains("private exception text"))
+        val failed = result.transitions.first { it.organId == "test.terminal_failure" }
+        assertEquals(IllegalStateException::class.java.name, failed.evidence["failure_class"])
+        assertEquals("[REDACTED]", failed.evidence["failure_message"])
+        assertFalse(failed.evidence["failure_stack"].isNullOrBlank())
     }
 
     @Test

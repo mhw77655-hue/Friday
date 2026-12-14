@@ -97,7 +97,9 @@ object TtsBridge {
             try {
                 if (player.isPlaying) player.stop()
                 player.release()
-            } catch (e: Exception) { }
+            } catch (e: Exception) {
+                android.util.Log.w("TtsBridge", "Failed to stop/release active audio player", e)
+            }
         }
         activeCloudPlayer = null
         activeAckPlayer = null

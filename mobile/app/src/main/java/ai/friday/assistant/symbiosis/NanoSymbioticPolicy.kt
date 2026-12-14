@@ -29,7 +29,11 @@ data class HostResourceState(
     /** Independent kernel MemAvailable reading; null means Shizuku telemetry unavailable. */
     val kernelAvailableMemoryMb: Long? = null,
     /** Which sources contributed to the conservative available-memory decision. */
-    val memoryReadingStatus: String = "android_activity_manager"
+    val memoryReadingStatus: String = "android_activity_manager",
+    /** Total physical RAM, used to scale the OS headroom reserved before a new model load. */
+    val totalMemoryMb: Long = 0L,
+    /** Android's low-memory threshold; admission keeps additional headroom above it. */
+    val memoryThresholdMb: Long = 0L
 )
 
 /**
@@ -41,26 +45,44 @@ data class HostResourceState(
 internal fun effectiveModelAdmissionReserveMb(
     adaptiveReserveMb: Long,
     hostStudyReserveMb: Long,
-    learnedReasoningReserveMb: Long
-): Long = maxOf(
-    512L,
-    adaptiveReserveMb.coerceAtLeast(0L),
-    hostStudyReserveMb.coerceAtLeast(0L),
-    learnedReasoningReserveMb.coerceAtLeast(0L)
-)
+    learnedReasoningReserveMb: Long,
+    totalMemoryMb: Long = 0L,
+    memoryThresholdMb: Long = 0L
+): Long {
+    // A 512–768 MB reserve proved too small on the 7.23 GiB test handset:
+    // system apps were killed with MemFree ~170 MiB and MemAvailable ~1.86 GiB.
+    // Keep at least 1.5 GiB for Android and scale upward on larger devices.
+    val proportionalOsReserve = totalMemoryMb.coerceAtLeast(0L) / 5L
+    val thresholdReserve = if (memoryThresholdMb > 0L) memoryThresholdMb + 512L else 0L
+    return maxOf(
+        1_536L,
+        proportionalOsReserve,
+        thresholdReserve,
+        adaptiveReserveMb.coerceAtLeast(0L),
+        hostStudyReserveMb.coerceAtLeast(0L),
+        learnedReasoningReserveMb.coerceAtLeast(0L)
+    )
+}
 
+internal const val MODEL_LOAD_RUNTIME_OVERHEAD_MB = 512L
+
+/** Headroom available to a new model after OS reserve and native-worker allowance. */
 internal fun effectiveModelAdmissionHeadroomMb(
     rawAvailableMemoryMb: Long,
     adaptiveReserveMb: Long,
     hostStudyReserveMb: Long,
-    learnedReasoningReserveMb: Long
+    learnedReasoningReserveMb: Long,
+    totalMemoryMb: Long = 0L,
+    memoryThresholdMb: Long = 0L
 ): Long = (
     rawAvailableMemoryMb.coerceAtLeast(0L) -
         effectiveModelAdmissionReserveMb(
             adaptiveReserveMb,
             hostStudyReserveMb,
-            learnedReasoningReserveMb
-        )
+            learnedReasoningReserveMb,
+            totalMemoryMb,
+            memoryThresholdMb
+        ) - MODEL_LOAD_RUNTIME_OVERHEAD_MB
     ).coerceAtLeast(0L)
 
 enum class SymbioticMode { CRITICAL, ECO, BALANCED, PERFORMANCE }
@@ -273,6 +295,8 @@ class NanoSymbioticPolicy {
             min(baseContext, 768),
             512
         ).distinct().filter { it > 0 }.sortedDescending()
+        // Model weights are already resident; only incremental inference
+        // scratch is charged here, not the full model-load OS reserve.
         val reserveMb = max(512L, max(currentPlan.memoryReserveMb, additionalReserveMb.coerceAtLeast(0L)))
         fun required(context: Int): Long = ceil(context * 0.06).toLong() + 192L + reserveMb
 
@@ -330,11 +354,18 @@ class NanoSymbioticPolicy {
         val baseContext = min(requestedContextTokens.coerceAtLeast(512), currentPlan.contextTokenBudget)
         val contexts = listOf(baseContext, min(baseContext, 2048), min(baseContext, 1024), min(baseContext, 768), 512)
             .distinct().filter { it > 0 }.sortedDescending()
-        // The controller supplies its learned host reserve here. Do not subtract
-        // that reserve from available RAM AND add it again to the model budget.
-        val reserveMb = max(512L, max(currentPlan.memoryReserveMb, additionalReserveMb.coerceAtLeast(0L)))
+        // Model-load admission reserves OS headroom plus the native worker's
+        // measured-safe allocation allowance. This is separate from incremental
+        // inference scratch in admitLoadedModelTurn().
+        val reserveMb = effectiveModelAdmissionReserveMb(
+            adaptiveReserveMb = currentPlan.memoryReserveMb,
+            hostStudyReserveMb = additionalReserveMb,
+            learnedReasoningReserveMb = 0L,
+            totalMemoryMb = host.totalMemoryMb,
+            memoryThresholdMb = host.memoryThresholdMb
+        )
         fun required(context: Int): Long =
-            residentWeightMb + ceil(context * 0.06).toLong() + 192L + reserveMb
+            residentWeightMb + ceil(context * 0.06).toLong() + MODEL_LOAD_RUNTIME_OVERHEAD_MB + reserveMb
 
         val selectedContext = if (blockedReason == null) {
             contexts.firstOrNull { host.availableMemoryMb >= required(it) }
@@ -349,12 +380,12 @@ class NanoSymbioticPolicy {
             selectedContext != null && selectedContext < requestedContextTokens ->
                 "Admitted with a reduced context of $selectedContext tokens to protect phone headroom."
             allowed -> "Admitted within NAE's current ${currentPlan.mode} resource envelope."
-            else -> "The model working set plus Android reserve exceeds available RAM."
+            else -> "The model working set, native-worker allowance and Android reserve exceed available RAM."
         }
         val detailedReason = if (allowed && estimateDescription == "GGUF resident") {
-            "$reason GGUF resident memory $residentWeightMb MB (direct $directWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); needs $requiredMb MB incl. $reserveMb MB reserve, host has ${host.availableMemoryMb} MB. Matrix paging is not implemented."
+            "$reason GGUF resident memory $residentWeightMb MB (direct $directWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); needs $requiredMb MB incl. $MODEL_LOAD_RUNTIME_OVERHEAD_MB MB worker allowance and $reserveMb MB Android reserve, host has ${host.availableMemoryMb} MB. Matrix paging is not implemented."
         } else if (!allowed && estimateDescription == "GGUF resident") {
-            "$reason GGUF resident $residentWeightMb MB (direct $directWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); needs $requiredMb MB incl. $reserveMb MB reserve, host has ${host.availableMemoryMb} MB. The loader keeps matrices resident."
+            "$reason GGUF resident $residentWeightMb MB (direct $directWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); needs $requiredMb MB incl. $MODEL_LOAD_RUNTIME_OVERHEAD_MB MB worker allowance and $reserveMb MB Android reserve, host has ${host.availableMemoryMb} MB. The loader keeps matrices resident."
         } else reason
         return ModelAdmission(
             allowed = allowed,

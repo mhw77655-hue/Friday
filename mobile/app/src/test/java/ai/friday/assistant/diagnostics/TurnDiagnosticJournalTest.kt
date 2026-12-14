@@ -20,7 +20,12 @@ class TurnDiagnosticJournalTest {
             outcome = TurnDiagnosticJournal.Outcome.FAILED,
             elapsedMs = 17,
             componentId = "cognition.integrator",
-            failureCode = "ILLEGAL_STATE")
+            failureCode = "ILLEGAL_STATE",
+            failureClass = "java.lang.IllegalStateException",
+            failureStack = listOf(
+                "ai.friday.assistant.cognitive.CognitiveEngine.process(CognitiveEngine.kt:382)",
+                "ai.friday.assistant.process.UnifiedProcessAlgorithm.processTurn(UnifiedProcessAlgorithm.kt:290)"
+            ))
 
         val recovered = TurnDiagnosticJournal(directory, maxEvents = 10, clock = { 200L }).snapshot()
         assertEquals(4, recovered.size)
@@ -32,6 +37,11 @@ class TurnDiagnosticJournalTest {
         assertEquals("cognition.integrator", recovered.last().componentId)
         assertEquals(17L, recovered.last().elapsedMs)
         assertEquals("ILLEGAL_STATE", recovered.last().failureCode)
+        assertEquals("java.lang.IllegalStateException", recovered.last().failureClass)
+        assertEquals(
+            "ai.friday.assistant.cognitive.CognitiveEngine.process(CognitiveEngine.kt:382)",
+            recovered.last().failureStack.first()
+        )
     }
 
     @Test
@@ -51,6 +61,36 @@ class TurnDiagnosticJournalTest {
         assertFalse(exported.contains("transcript text"))
         assertFalse(json.getJSONObject("privacy").getBoolean("message_bodies_included"))
         assertFalse(json.getJSONObject("privacy").getBoolean("transcripts_included"))
+    }
+
+    @Test
+    fun `sanitized stack locations export without exception messages`() {
+        val directory = Files.createTempDirectory("friday-turn-stack-export").toFile()
+        val journal = TurnDiagnosticJournal(directory)
+        journal.record(
+            exchangeId = 12,
+            stage = TurnDiagnosticJournal.Stage.UPA_TRANSITION,
+            outcome = TurnDiagnosticJournal.Outcome.FAILED,
+            componentId = "cognition.integrator",
+            failureCode = "ILLEGAL_STATE",
+            failureClass = "java.lang.IllegalStateException",
+            failureStack = listOf(
+                "ai.friday.assistant.cognitive.CognitiveEngine.process(CognitiveEngine.kt:382)",
+                "user.supplied.private.text"
+            )
+        )
+
+        val exported = journal.exportJson("1.0-test", "abc123", 35)
+        val event = JSONObject(exported).getJSONArray("events").getJSONObject(0)
+        assertEquals("java.lang.IllegalStateException", event.getString("failure_class"))
+        assertEquals(
+            "ai.friday.assistant.cognitive.CognitiveEngine.process(CognitiveEngine.kt:382)",
+            event.getJSONArray("failure_stack").getString(0)
+        )
+        assertEquals(1, event.getJSONArray("failure_stack").length())
+        assertTrue(JSONObject(exported).getJSONObject("privacy").getBoolean("exception_stack_locations_included"))
+        assertFalse(exported.contains("user.supplied.private.text"))
+        assertFalse(exported.contains("private exception message"))
     }
 
     @Test

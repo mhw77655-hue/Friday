@@ -15,6 +15,7 @@ import ai.friday.assistant.model.AndroidResourceSnapshot
 import ai.friday.assistant.model.ResourceSnapshot
 import ai.friday.assistant.symbiosis.NanoSymbioticController
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
@@ -48,6 +49,11 @@ class AndroidPlatformPorts(
     private val deviceControlRouterProvider: () -> ai.friday.assistant.android.DeviceControlRouter? = { null },
     private val riskGateProvider: () -> ai.friday.assistant.android.RiskGate? = { null }
 ) : PlatformPorts {
+
+    // Model loading, IPC, and generation streaming must never inherit the
+    // Android UI dispatcher. Reuse the engine Job/exception handler while
+    // moving the model manager's work to the IO pool.
+    private val backgroundModelScope = CoroutineScope(scope.coroutineContext + Dispatchers.IO)
 
     // Numeric IDs are deliberately opaque and unique across process restarts.
     // They correlate privacy-bounded lifecycle records without storing message content.
@@ -157,7 +163,7 @@ class AndroidPlatformPorts(
         }
     }
 
-    override fun modelScope(): CoroutineScope = scope
+    override fun modelScope(): CoroutineScope = backgroundModelScope
 
     override fun modelSelectionStore(): ai.friday.assistant.model.ModelSelectionStore =
         object : ai.friday.assistant.model.ModelSelectionStore {
@@ -381,7 +387,7 @@ class AndroidPlatformStores(
         ai.friday.assistant.memory.AndroidMemoryGraphStore(context, clock = clock)
 
     override fun embeddingProvider(): ai.friday.assistant.memory.EmbeddingProvider =
-        ai.friday.assistant.memory.NeuralEmbeddingProvider()
+        ai.friday.assistant.memory.UnavailableEmbeddingProvider()
 
     override fun memoryStore(): ai.friday.assistant.body.MemoryStorePort = memoryStore
 

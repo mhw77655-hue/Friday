@@ -122,14 +122,14 @@ class VoiceProviderSelectorTest {
     }
 
     @Test
-    fun `English remains on the speed first Piper provider by default`() {
-        assertEquals("piper", defaultVoiceProviderForLanguage("en"))
-        assertEquals("piper", defaultVoiceProviderForLanguage("en-US"))
+    fun `English defaults to Android system TTS when no neural pack is provisioned`() {
+        assertEquals("system", defaultVoiceProviderForLanguage("en"))
+        assertEquals("system", defaultVoiceProviderForLanguage("en-US"))
         assertEquals(
             "sherpa-arabic",
             defaultVoiceProviderForLanguage("ar-EG", DefaultFridayVoiceProfile.preferredProvider)
         )
-        assertEquals("system", defaultVoiceProviderForLanguage("ar-EG", "system"))
+        assertEquals("sherpa-arabic", defaultVoiceProviderForLanguage("ar-EG", "system"))
     }
 
     @Test
@@ -191,7 +191,11 @@ class VoiceProviderSelectorTest {
         val heavy = FakeProvider("sherpa", setOf("en"), VoiceQuality.HIGH, memoryMb = 220)
         val light = FakeProvider("system", setOf("en"), VoiceQuality.MEDIUM, memoryMb = 20)
         val sel = VoiceProviderSelector(registry(heavy to 100, light to 0)).select(
-            DefaultFridayVoiceProfile.copy(language = "en", resourcePreference = ResourcePreference.QUALITY)
+            DefaultFridayVoiceProfile.copy(
+                language = "en",
+                preferredProvider = null,
+                resourcePreference = ResourcePreference.QUALITY
+            )
         )
         assertTrue(sel is VoiceProviderSelector.Selection.Selected)
         assertEquals("sherpa", (sel as VoiceProviderSelector.Selection.Selected).provider.id)

@@ -11,7 +11,7 @@ class NanoSymbioticPolicyTest {
     @Test
     fun `model admission combines overlapping reserves without double counting`() {
         val raw = HostResourceState(
-            availableMemoryMb = 1900,
+            availableMemoryMb = 4096,
             cpuLoadPercent = 20.0,
             thermalLevel = 0,
             batteryPercent = 80,
@@ -30,7 +30,7 @@ class NanoSymbioticPolicyTest {
             hostStudyReserveMb = 300,
             learnedReasoningReserveMb = 200
         )
-        assertEquals(512L, reserve)
+        assertEquals(1536L, reserve)
 
         val headroom = effectiveModelAdmissionHeadroomMb(
             rawAvailableMemoryMb = raw.availableMemoryMb,
@@ -38,7 +38,7 @@ class NanoSymbioticPolicyTest {
             hostStudyReserveMb = 300,
             learnedReasoningReserveMb = 200
         )
-        assertEquals(1388L, headroom)
+        assertEquals(2048L, headroom)
 
         val admission = policy.admitModel(
             host = raw,
@@ -47,14 +47,22 @@ class NanoSymbioticPolicyTest {
             additionalReserveMb = maxOf(300L, 200L)
         )
         assertTrue(admission.allowed)
-        assertTrue(headroom >= admission.requiredMemoryMb - reserve)
+        assertTrue(headroom >= admission.requiredMemoryMb - reserve - MODEL_LOAD_RUNTIME_OVERHEAD_MB)
     }
 
     @Test
     fun `effective headroom uses the largest reserve and never goes negative`() {
-        assertEquals(888L, effectiveModelAdmissionHeadroomMb(1400L, 512L, 300L, 200L))
-        assertEquals(632L, effectiveModelAdmissionHeadroomMb(1400L, 768L, 512L, 400L))
+        assertEquals(0L, effectiveModelAdmissionHeadroomMb(1400L, 512L, 300L, 200L))
+        assertEquals(0L, effectiveModelAdmissionHeadroomMb(1400L, 768L, 512L, 400L))
         assertEquals(0L, effectiveModelAdmissionHeadroomMb(400L, 192L, 0L, 0L))
+        assertEquals(
+            2048L,
+            effectiveModelAdmissionReserveMb(192L, 300L, 200L, totalMemoryMb = 10_240L, memoryThresholdMb = 452L)
+        )
+        assertEquals(
+            1536L,
+            effectiveModelAdmissionHeadroomMb(4096L, 192L, 300L, 200L, totalMemoryMb = 10_240L, memoryThresholdMb = 452L)
+        )
     }
 
     @Test
@@ -203,7 +211,7 @@ class NanoSymbioticPolicyTest {
     @Test
     fun `smaller model retains full context when measured headroom permits`() {
         val host = HostResourceState(
-            availableMemoryMb = 2080,
+            availableMemoryMb = 3000,
             cpuLoadPercent = 20.0,
             thermalLevel = 0,
             batteryPercent = 90,
@@ -218,7 +226,7 @@ class NanoSymbioticPolicyTest {
     @Test
     fun `Qwen three point five 2B is admitted in ECO mode when reduced context fits`() {
         val host = HostResourceState(
-            availableMemoryMb = 2268,
+            availableMemoryMb = 3500,
             cpuLoadPercent = 80.0,
             thermalLevel = 0,
             batteryPercent = 80,
@@ -262,7 +270,7 @@ class NanoSymbioticPolicyTest {
     @Test
     fun `resident GGUF admission succeeds when expanded weights and safety reserve fit`() {
         val host = HostResourceState(
-            availableMemoryMb = 2600,
+            availableMemoryMb = 4096,
             cpuLoadPercent = 100.0,
             thermalLevel = 0,
             batteryPercent = 80,
@@ -280,6 +288,40 @@ class NanoSymbioticPolicyTest {
         assertTrue(admission.allowed)
         assertEquals(1024, admission.contextTokens)
         assertTrue(admission.reason.contains("Matrix paging is not implemented"))
+    }
+
+    @Test
+    fun `Qwen 06B load is denied at both observed memory snapshots to protect Android`() {
+        val workingSet = ModelWorkingSetEstimate(
+            modelFileBytes = 396_704_416L,
+            directWeightBytes = 396_704_416L,
+            convertedWeightBytes = 0L,
+            auxiliaryBytes = 0L,
+            complete = true
+        )
+
+        // DEVICE_EVIDENCE_LOG.md records ~1.86 GiB during model load and
+        // 2,322 MiB at turn time on the same 7.23 GiB handset.
+        for (availableMemoryMb in listOf(1_860L, 2_322L)) {
+            val host = HostResourceState(
+                availableMemoryMb = availableMemoryMb,
+                cpuLoadPercent = 20.0,
+                thermalLevel = 0,
+                batteryPercent = 80,
+                isCharging = false,
+                availableStorageMb = 8192,
+                totalMemoryMb = 7_397,
+                memoryThresholdMb = 452
+            )
+
+            val admission = policy.admitModel(host, workingSet, requestedContextTokens = 2048)
+
+            assertFalse("must refuse at $availableMemoryMb MiB", admission.allowed)
+            assertTrue(admission.requiredMemoryMb > host.availableMemoryMb)
+            assertTrue(admission.reason.contains("Android reserve"))
+        }
+        assertEquals(1536L, effectiveModelAdmissionReserveMb(0L, 0L, 0L, 7_397L, 452L))
+        assertEquals(512L, MODEL_LOAD_RUNTIME_OVERHEAD_MB)
     }
 
     @Test

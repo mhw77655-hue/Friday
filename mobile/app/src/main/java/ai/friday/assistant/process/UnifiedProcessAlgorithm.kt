@@ -8,6 +8,9 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicLong
 
+private val SAFE_FAILURE_CLASS = Regex("^[A-Za-z0-9_.$]{1,160}$")
+private val SAFE_FAILURE_METHOD = Regex("^[A-Za-z0-9_$<>]{1,120}$")
+
 /**
  * Friday's adaptive process coordinator.
  *
@@ -89,7 +92,10 @@ class UnifiedProcessAlgorithm(
         val durationMs: Long,
         val success: Boolean,
         val evidence: Map<String, String> = emptyMap(),
-        val processId: Long = 0L
+        val processId: Long = 0L,
+        /** Exception identity and sanitized call frames; never includes exception messages. */
+        val failureClass: String? = null,
+        val failureStack: List<String> = emptyList()
     )
 
     data class Result(
@@ -98,7 +104,9 @@ class UnifiedProcessAlgorithm(
         val transitions: List<Transition>,
         val replyText: String?,
         val failure: String? = null,
-        val unhandledEvents: List<String> = emptyList()
+        val unhandledEvents: List<String> = emptyList(),
+        /** True when a failed organ was hidden behind a local fallback. */
+        val degraded: Boolean = false
     )
 
     private data class OrganMetrics(
@@ -265,6 +273,7 @@ class UnifiedProcessAlgorithm(
         val transitions = mutableListOf<Transition>()
         val unhandled = mutableListOf<String>()
         var failure: String? = null
+        var degraded = false
 
         while (queue.isNotEmpty() && transitions.size < maxTransitions) {
             val event = queue.removeFirst()
@@ -315,7 +324,24 @@ class UnifiedProcessAlgorithm(
                 val fallbackEvents = runCatching {
                     selected.fallbackEventsOnFailure(event, context)
                 }.getOrDefault(emptyList())
-                val evidence = linkedMapOf("failure_code" to safeFailureCode(problem))
+                // Exception messages may contain user input or credentials. Preserve
+                // the fact that a message existed without copying its contents.
+                val boundedMessage = if (problem.message.isNullOrBlank()) "" else "[REDACTED]"
+                val boundedStack = problem.stackTrace.asSequence()
+                    .take(4)
+                    .mapNotNull { frame ->
+                        val owner = frame.className.takeIf { SAFE_FAILURE_CLASS.matches(it) }
+                            ?: return@mapNotNull null
+                        val method = frame.methodName.takeIf { SAFE_FAILURE_METHOD.matches(it) } ?: "unknown"
+                        "$owner#$method:${frame.lineNumber.coerceAtLeast(-1)}"
+                    }
+                    .toList()
+                val evidence = linkedMapOf(
+                    "failure_code" to safeFailureCode(problem),
+                    "failure_class" to problem.javaClass.name.take(160),
+                    "failure_message" to boundedMessage,
+                    "failure_stack" to boundedStack.joinToString("\n")
+                )
                 if (fallbackEvents.isNotEmpty()) {
                     evidence["fallback"] = fallbackEvents.joinToString(",") { it.type }
                     context.evidence.putAll(evidence)
@@ -326,14 +352,18 @@ class UnifiedProcessAlgorithm(
                     durationMs = durationMs,
                     success = false,
                     evidence = evidence,
-                    processId = context.processId
+                    processId = context.processId,
+                    failureClass = problem.javaClass.name.take(160),
+                    failureStack = boundedStack
                 )
                 runCatching { transitionObserver(transitions.last()) }
                 runCatching { workloadOutcomeRecorder(selected.id, false, durationMs) }
                 if (fallbackEvents.isNotEmpty()) {
+                    degraded = true
+                    failure = "${selected.id} failed during ${event.type} (${safeFailureCode(problem)}); local fallback was used."
                     fallbackEvents.asReversed().forEach(queue::addFirst)
                 } else {
-                    failure = "${selected.id} failed during $event: ${problem.message ?: problem.javaClass.simpleName}"
+                    failure = "${selected.id} failed during ${event.type} (${safeFailureCode(problem)})."
                     break
                 }
             }
@@ -344,11 +374,12 @@ class UnifiedProcessAlgorithm(
         }
         return Result(
             processId = context.processId,
-            success = failure == null && unhandled.isEmpty(),
+            success = failure == null && !degraded && unhandled.isEmpty(),
             transitions = transitions.toList(),
             replyText = context.replyText,
             failure = failure,
-            unhandledEvents = unhandled.toList()
+            unhandledEvents = unhandled.toList(),
+            degraded = degraded
         ).also { lastResult = it }
     }
 

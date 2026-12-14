@@ -53,7 +53,13 @@ internal class AndroidFridayLiveControlHost(context: Context) : FridayLiveContro
 
     override fun onStatus(status: FridayLiveControlStatus, detail: Int) = store.setStatus(status, detail)
 
-    override fun onRevokedByServer() = store.markRevokedByServer()
+    override fun onRevokedByServer() {
+        // Stop and detach the transport before publishing the terminal state.
+        // A just-started runLoop can otherwise observe the revoked grant and
+        // race in a later DISABLED status over the more useful REVOKED status.
+        FridayLiveControlRuntime.resetAfterServerRevocation()
+        store.markRevokedByServer()
+    }
 }
 
 /**
@@ -89,6 +95,7 @@ object FridayLiveControlRuntime {
     fun status(context: Context): String = FridayLiveControlStore(context).statusLine()
     fun statusCode(context: Context): String = FridayLiveControlStore(context).status().code
     fun isRunning(context: Context): Boolean = client?.isRunning == true
+    internal fun hasClientInstance(): Boolean = client != null
 
     /** Start the transport if, and only if, the owner's grant is on. Safe to call repeatedly. */
     fun start(context: Context): Boolean {
@@ -103,9 +110,19 @@ object FridayLiveControlRuntime {
         return true
     }
 
+    /** Detach before stopping so a later start can never reuse a stale transport. */
+    private fun detachClient(): FridayLiveControlClient? = synchronized(this) {
+        client.also { client = null }
+    }
+
+    /** A server revocation is terminal for this transport and must clear its cached owner. */
+    internal fun resetAfterServerRevocation() {
+        detachClient()?.stop()
+    }
+
     /** Close the socket. The owner's grant is unchanged, so the next host start reconnects. */
     fun stop(context: Context) {
-        client?.stop()
+        detachClient()?.stop()
         val store = FridayLiveControlStore(context)
         store.setStatus(if (store.isEnabled()) FridayLiveControlStatus.NOT_STARTED else FridayLiveControlStatus.DISABLED)
     }
@@ -117,7 +134,7 @@ object FridayLiveControlRuntime {
     fun setEnabled(context: Context, enabled: Boolean): Boolean {
         val store = FridayLiveControlStore(context)
         val allowed = store.setEnabled(enabled)
-        if (allowed) start(context) else client?.stop()
+        if (allowed) start(context) else stop(context)
         return allowed
     }
 
@@ -174,7 +191,9 @@ object FridayLiveControlRuntime {
                 http().newCall(Request.Builder().url("$serverUrl/device/revoke").post(body).build()).execute().close()
             }
         }
-        client?.stop()
+        // Explicit revocation also drops the cached client so a later enrollment
+        // cannot accidentally reuse a transport bound to the previous identity.
+        resetAfterServerRevocation()
         keys.revokeLocalKey()
         store.clearEnrollment()
     }

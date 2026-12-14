@@ -35,7 +35,7 @@ private const val TAG = "VoiceService"
  * R1 was a supervised placeholder (tone bytes proving the boundary). R2 hosts
  * the real providers:
  *
- *   - [VoiceProviderRegistry] (Sherpa/Kokoro + Android system TTS),
+ *   - [VoiceProviderRegistry] (optional provisioned Sherpa packs + Android system TTS),
  *   - [VoiceProviderSelector] (profile → provider, deterministic),
  *   - [VoiceModelManager] (lazy download / admission / lifecycle),
  *   - [VoiceFailureController] (classified failures cross IPC to the host).
@@ -83,11 +83,6 @@ class VoiceService : Service() {
         )
         moonshineSpeechInput = MoonshineSpeechInput(modelManager)
         registry = VoiceProviderRegistry().apply {
-            // Speed-first English default: compact Piper VITS Low model.
-            register(
-                SherpaTtsVoiceProvider(modelManager, VoiceModelManifest.piperEnglishAmyLow, id = "piper"),
-                priority = VoiceProviderRegistry.HIGH_PRIORITY
-            )
             // Keep Kokoro available as the higher-quality optional voice.
             register(
                 SherpaTtsVoiceProvider(modelManager, VoiceModelManifest.kokoroEnInt8, id = "sherpa"),

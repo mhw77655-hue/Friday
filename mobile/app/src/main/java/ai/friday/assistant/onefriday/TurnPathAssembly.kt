@@ -546,12 +546,19 @@ class TurnPathAssembly private constructor(
                     ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
                         exchangeId = transition.processId,
                         stage = ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.UPA_TRANSITION,
-                        route = ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Route.UNKNOWN,
+                        route = when (transition.organId) {
+                            "cognition.integrator" -> ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Route.MODEL
+                            "cognition.resource_conservative", "expression.local" ->
+                                ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Route.MODEL_FREE
+                            else -> ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Route.UNKNOWN
+                        },
                         outcome = if (transition.success) ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.SUCCEEDED
                             else ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.FAILED,
                         elapsedMs = transition.durationMs,
                         componentId = transition.organId,
-                        failureCode = transition.evidence["failure_code"]
+                        failureCode = transition.evidence["failure_code"],
+                        failureClass = transition.failureClass,
+                        failureStack = transition.failureStack.take(4)
                     )
                 }
             )

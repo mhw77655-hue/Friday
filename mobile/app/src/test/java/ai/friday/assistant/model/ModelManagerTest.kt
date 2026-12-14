@@ -6,6 +6,9 @@ import ai.friday.assistant.env.ModelProviderType
 import ai.friday.assistant.model.adapters.HeuristicAdapter
 import ai.friday.assistant.model.config.ProviderConfig
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
@@ -15,8 +18,10 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.collect
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -148,6 +153,30 @@ class ModelManagerTest {
     }
 
     @Test
+    fun `periodic health checks are idempotent and can be cancelled by their owner`() {
+        val scope = CoroutineScope(Dispatchers.Default)
+        val m = ModelManager(
+            context = null,
+            scope = scope,
+            autoSweep = false
+        )
+        val jobField = ModelManager::class.java.getDeclaredField("healthCheckJob").apply {
+            isAccessible = true
+        }
+
+        m.startHealthChecks(intervalMs = 60_000L)
+        val firstJob = jobField.get(m) as Job
+        assertTrue("health loop should be active after start", firstJob.isActive)
+
+        m.startHealthChecks(intervalMs = 60_000L)
+        assertSame("repeated starts must not create another health loop", firstJob, jobField.get(m))
+
+        m.stopHealthChecks()
+        assertTrue("owner stop must cancel the periodic health loop", firstJob.isCancelled)
+        scope.cancel()
+    }
+
+    @Test
     fun `model manager carries the requested lifecycle tier into backend load config`() = runBlocking {
         val backend = FakeModelBackend()
         val manager = ModelManager(
@@ -204,6 +233,31 @@ class ModelManagerTest {
     }
 
     @Test
+    fun `streaming conversation injects actual retrieved memory content`() = runBlocking {
+        val backend = StreamingTestBackend()
+        val manager = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = backend,
+            autoSweep = false
+        )
+        val handle = manager.request(OrganRole.RESIDENT, task = "conversation-memory")
+        val memory = ai.friday.assistant.body.MemoryItem(
+            id = "memory-1",
+            type = ai.friday.assistant.body.MemoryType.FACT,
+            content = "Owner prefers concise engineering reports.",
+            timestamp = 1L,
+            tags = emptyList(),
+            relevance = 1.0f
+        )
+
+        manager.sendWithContextAsync("Prepare a report", listOf(memory), handle)
+
+        assertTrue(backend.lastPrompt.orEmpty().contains("Owner prefers concise engineering reports."))
+        assertFalse(backend.lastPrompt.orEmpty().contains("$" + "{it.content}"))
+    }
+
+    @Test
     fun `unknown worker stop reason never counts as successful neural generation`() = runBlocking {
         val backend = StreamingTestBackend(finishReason = "unknown_worker_stop")
         val scope = CoroutineScope(Dispatchers.Default)
@@ -230,11 +284,215 @@ class ModelManagerTest {
         scope.cancel()
     }
 
+    @Test
+    fun `fire and forget failure publishes fallback before failure status`() = runBlocking {
+        val backend = StreamingTestBackend(streamFailure = IllegalStateException("private backend detail"))
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val failureSurface = ai.friday.assistant.failure.FailureSurface()
+        val manager = ModelManager(
+            context = null,
+            scope = scope,
+            backend = backend,
+            failureSurface = failureSurface,
+            autoSweep = false
+        )
+        val observedReplyAtFailureStatus = CompletableDeferred<String>()
+        val observer = CoroutineScope(Dispatchers.Unconfined).launch(start = CoroutineStart.UNDISPATCHED) {
+            manager.status.collect { status ->
+                if (status.contains("brain unreachable")) {
+                    observedReplyAtFailureStatus.complete(manager.lastReply.value)
+                }
+            }
+        }
+        val admitted = manager.request(OrganRole.RESIDENT, task = "failure-publication-order")
+        manager.noteTurnServe(admitted)
+        manager.send("force a streaming failure")
+
+        assertEquals(
+            "The bounded fallback must be visible before the failure status is published.",
+            MODEL_SERVER_UNREACHABLE_REPLY,
+            withTimeout(5_000L) { observedReplyAtFailureStatus.await() }
+        )
+        val report = failureSurface.recentFailures.value.first()
+        assertEquals("attempt_send", report.operation)
+        assertEquals(IllegalStateException::class.java.name, report.cause)
+        assertFalse(report.metadata["stack"].isNullOrBlank())
+        observer.cancel()
+        scope.cancel()
+    }
+
+    @Test
+    fun `empty generation publishes fallback before failure status`() = runBlocking {
+        val backend = StreamingTestBackend(emitText = false)
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val manager = ModelManager(
+            context = null,
+            scope = scope,
+            backend = backend,
+            autoSweep = false
+        )
+        val observedReplyAtFailureStatus = CompletableDeferred<String>()
+        val observer = CoroutineScope(Dispatchers.Unconfined).launch(start = CoroutineStart.UNDISPATCHED) {
+            manager.status.collect { status ->
+                if (status.contains("brain unreachable")) {
+                    observedReplyAtFailureStatus.complete(manager.lastReply.value)
+                }
+            }
+        }
+        val admitted = manager.request(OrganRole.RESIDENT, task = "empty-generation-publication-order")
+        manager.noteTurnServe(admitted)
+        manager.send("produce an empty response")
+
+        assertEquals(
+            "The bounded fallback must be visible before the failure status is published.",
+            MODEL_SERVER_UNREACHABLE_REPLY,
+            withTimeout(5_000L) { observedReplyAtFailureStatus.await() }
+        )
+        observer.cancel()
+        scope.cancel()
+    }
+
+    @Test
+    fun `async empty generation publishes fallback before failure status`() = runBlocking {
+        val backend = StreamingTestBackend(emitText = false)
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val manager = ModelManager(context = null, scope = scope, backend = backend, autoSweep = false)
+        val handle = manager.request(OrganRole.RESIDENT, task = "async-empty-generation")
+        val observedReplyAtFailureStatus = CompletableDeferred<String>()
+        val observer = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            manager.status.collect { status ->
+                if (status.contains("EMPTY_GENERATION")) {
+                    observedReplyAtFailureStatus.complete(manager.lastReply.value)
+                }
+            }
+        }
+
+        val reply = manager.sendWithContextAsync("empty output", emptyList(), handle)
+
+        assertEquals(MODEL_SERVER_UNREACHABLE_REPLY, reply)
+        assertEquals(
+            MODEL_SERVER_UNREACHABLE_REPLY,
+            withTimeout(5_000L) { observedReplyAtFailureStatus.await() }
+        )
+        observer.cancel()
+        scope.cancel()
+    }
+
+    @Test
+    fun `async unavailable model publishes fallback before failure status`() = runBlocking {
+        val backend = StreamingTestBackend()
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val manager = ModelManager(context = null, scope = scope, backend = backend, autoSweep = false)
+        val handle = manager.request(OrganRole.RESIDENT, task = "async-unavailable-model")
+        backend.available = false
+        val observedReplyAtFailureStatus = CompletableDeferred<String>()
+        val observer = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            manager.status.collect { status ->
+                if (status.contains("MODEL_UNAVAILABLE")) {
+                    observedReplyAtFailureStatus.complete(manager.lastReply.value)
+                }
+            }
+        }
+
+        val reply = manager.sendWithContextAsync("unavailable output", emptyList(), handle)
+
+        assertEquals(MODEL_SERVER_UNREACHABLE_REPLY, reply)
+        assertEquals(
+            MODEL_SERVER_UNREACHABLE_REPLY,
+            withTimeout(5_000L) { observedReplyAtFailureStatus.await() }
+        )
+        observer.cancel()
+        scope.cancel()
+    }
+
+    @Test
+    fun `context failure publishes fallback before failure status`() = runBlocking {
+        val backend = StreamingTestBackend(streamFailure = IllegalStateException("private backend detail"))
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val failureSurface = ai.friday.assistant.failure.FailureSurface()
+        val manager = ModelManager(
+            context = null,
+            scope = scope,
+            backend = backend,
+            failureSurface = failureSurface,
+            autoSweep = false
+        )
+        val observedReplyAtFailureStatus = CompletableDeferred<String>()
+        val observer = CoroutineScope(Dispatchers.Unconfined).launch(start = CoroutineStart.UNDISPATCHED) {
+            manager.status.collect { status ->
+                if (status.contains("generation failed")) {
+                    observedReplyAtFailureStatus.complete(manager.lastReply.value)
+                }
+            }
+        }
+        val handle = manager.request(OrganRole.RESIDENT, task = "context-failure-publication-order")
+        val response = manager.sendWithContextAsync("force a contextual streaming failure", emptyList(), handle)
+
+        assertEquals(MODEL_SERVER_UNREACHABLE_REPLY, response)
+        assertEquals(
+            "The bounded fallback must be visible before the failure status is published.",
+            MODEL_SERVER_UNREACHABLE_REPLY,
+            withTimeout(5_000L) { observedReplyAtFailureStatus.await() }
+        )
+        val report = failureSurface.recentFailures.value.first()
+        assertEquals("send_with_context_async", report.operation)
+        assertEquals(IllegalStateException::class.java.name, report.cause)
+        assertFalse(report.metadata["stack"].isNullOrBlank())
+        observer.cancel()
+        scope.cancel()
+    }
+
+    @Test
+    fun `successful fire and forget reply is observed only after success status`() = runBlocking {
+        val backend = StreamingTestBackend()
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val manager = ModelManager(context = null, scope = scope, backend = backend, autoSweep = false)
+        val observedStatusAtReply = CompletableDeferred<String>()
+        val observer = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            manager.lastReply.collect { reply ->
+                if (reply.isNotBlank()) observedStatusAtReply.complete(manager.status.value)
+            }
+        }
+        val handle = manager.request(OrganRole.RESIDENT, task = "success-publication-order")
+        manager.noteTurnServe(handle)
+        manager.send("successful reply")
+
+        assertEquals("ok (offline)", withTimeout(5_000L) { observedStatusAtReply.await() })
+        observer.cancel()
+        scope.cancel()
+    }
+
+    @Test
+    fun `successful async contextual reply is observed only after success status`() = runBlocking {
+        val backend = StreamingTestBackend()
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val manager = ModelManager(context = null, scope = scope, backend = backend, autoSweep = false)
+        val handle = manager.request(OrganRole.RESIDENT, task = "async-success-publication-order")
+        manager.noteTurnServe(handle)
+        val observedStatusAtReply = CompletableDeferred<String>()
+        val observer = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            manager.lastReply.collect { reply ->
+                if (reply.isNotBlank()) observedStatusAtReply.complete(manager.status.value)
+            }
+        }
+
+        val reply = manager.sendWithContextAsync("successful contextual reply", emptyList(), handle)
+
+        assertTrue(reply.isNotBlank())
+        assertEquals("ok (offline)", withTimeout(5_000L) { observedStatusAtReply.await() })
+        observer.cancel()
+        scope.cancel()
+    }
+
     private class StreamingTestBackend(
-        private val finishReason: String = ModelGenerationFinishReason.EOS
+        private val finishReason: String = ModelGenerationFinishReason.EOS,
+        private val streamFailure: Exception? = null,
+        private val emitText: Boolean = true
     ) : StreamingModelBackend {
         var streamCalls = 0
         var unaryCalls = 0
+        var lastPrompt: String? = null
+        var available = true
         private var handle: ModelHandle? = null
 
         override suspend fun loadModel(config: ModelBackendConfig): ModelHandle =
@@ -248,9 +506,15 @@ class ModelManagerTest {
         override fun generateStream(handle: ModelHandle, prompt: String): kotlinx.coroutines.flow.Flow<GenerationEvent> =
             kotlinx.coroutines.flow.flow {
                 streamCalls++
-                emit(GenerationEvent.TextDelta(0, "streamed:"))
-                emit(GenerationEvent.TextDelta(1, prompt))
-                emit(GenerationEvent.Completed(2, finishReason))
+                lastPrompt = prompt
+                streamFailure?.let { throw it }
+                if (emitText) {
+                    emit(GenerationEvent.TextDelta(0, "streamed:"))
+                    emit(GenerationEvent.TextDelta(1, prompt))
+                    emit(GenerationEvent.Completed(2, finishReason))
+                } else {
+                    emit(GenerationEvent.Completed(0, finishReason))
+                }
             }
 
         override fun capabilities(): ModelBackendCapabilities = ModelBackendCapabilities(
@@ -263,7 +527,7 @@ class ModelManagerTest {
 
         override fun isLoaded(handle: ModelHandle): Boolean = this.handle == handle
 
-        override fun isAvailable(handle: ModelHandle): Boolean = this.handle == handle
+        override fun isAvailable(handle: ModelHandle): Boolean = available && this.handle == handle
     }
 
     @Test

@@ -29,6 +29,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -482,6 +483,45 @@ class TurnPathAssemblyTest {
         )
     }
 
+
+    @Test
+    fun `production direct neural turn reaches its pinned model without expression fallback`() = runBlocking {
+        val fixture = Fixture()
+        val assembly = TurnPathAssembly.assemble(
+            fixture.ports(
+                snapshot = { ResourceSnapshot.alwaysHealthy() },
+                clock = { 1_000L }
+            )
+        )
+        var sentPrompt: String? = null
+        val result = assembly.processAlgorithm.processTurn(
+            ai.friday.assistant.process.UnifiedProcessAlgorithm.TurnRequest(
+                text = "What can you do, Friday?",
+                sessionContext = null,
+                interlocutor = null,
+                allowLocalModelWake = true,
+                sendBlock = { prompt ->
+                    sentPrompt = prompt
+                    assembly.modelManager.send(prompt)
+                }
+            )
+        )
+
+        assertTrue(
+            "the production cognition organ must complete; failure=${result.failure}; transitions=${result.transitions}",
+            result.success
+        )
+        assertTrue(sentPrompt.orEmpty().contains("What can you do, Friday?"))
+        assertTrue(result.transitions.any {
+            it.organId == "cognition.integrator" && it.success
+        })
+        assertFalse(result.transitions.any { it.organId == "expression.local" })
+        val deadline = System.currentTimeMillis() + 5_000L
+        while (fixture.backend.generateCount == 0 && System.currentTimeMillis() < deadline) {
+            kotlinx.coroutines.delay(10L)
+        }
+        assertEquals("the admitted fake neural backend must receive exactly one generation", 1, fixture.backend.generateCount)
+    }
 
     @Test
     fun `real user turns create durable individual experiences through the production pipeline`() {
