@@ -44,9 +44,10 @@ import java.io.File
 /**
  * Voice Studio: manage Friday's persistent voice preference and a local
  * reference recording. The current production synthesis path remains the
- * isolated native speech habitat. Piper is an optional speed-first English
- * pack that is not bundled or auto-downloaded; Android offline TTS remains
- * active until Piper files are locally provisioned. LuxTTS remains experimental:
+ * isolated native speech habitat. The default English voice is Android's
+ * installed offline TTS. Neural voice packs remain optional and are selectable
+ * only when provisioned; Friday does not download them during conversations.
+ * LuxTTS remains experimental:
  * its public ONNX implementation still depends on Python audio/tokenization
  * preprocessing that has not been ported to this app.
  */
@@ -65,7 +66,7 @@ fun VoiceStudioScreen() {
     var status by remember {
         mutableStateOf(
             if (referenceAvailable) "Reference sample saved locally; Pocket TTS is used only when its model pack is installed"
-            else "Optional Piper Amy pack is not bundled; Friday uses installed offline Android TTS until its files are locally provisioned"
+            else "Friday uses the installed Android offline voice. Neural voice packs are not bundled or installed by this screen."
         )
     }
     var speechRate by remember { mutableFloatStateOf(profileStore.get(DefaultFridayVoiceProfile.id)?.speechRate ?: 1f) }
@@ -132,13 +133,13 @@ fun VoiceStudioScreen() {
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Friday's active voice", style = MaterialTheme.typography.titleMedium)
-                Text(if (referenceAvailable) "Preferred provider: Pocket TTS · optional local model pack" else "Preferred voice: Piper Amy · optional local pack (not bundled)")
+                Text(if (referenceAvailable) "Preferred provider: Pocket TTS · optional local model pack" else "Active provider: installed Android offline TTS")
                 Text("Voice process: ${host?.state?.value?.state ?: "not ready"}")
                 Text(
                     if (referenceAvailable)
                         "Your reference sample stays local. Pocket TTS uses it only when its model files are already installed. If the pack is absent, reference cloning is unavailable; Friday will not silently substitute another voice."
                     else
-                        "Piper is used only when its model files are already installed. Otherwise Friday uses an installed offline Android voice. Friday never downloads voice packs automatically."
+                        "Friday uses the installed Android offline voice. Optional neural packs are not installed by this screen and are never downloaded during conversations."
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -178,12 +179,12 @@ fun VoiceStudioScreen() {
                 Text("Voice identity settings", style = MaterialTheme.typography.titleMedium)
                 Text("Speech rate: ${"%.2f".format(speechRate)}×")
                 Slider(value = speechRate, onValueChange = { speechRate = it }, valueRange = 0.75f..1.25f)
-                Text(if (referenceAvailable) "Preferred voice: your uploaded reference · optional Pocket TTS pack" else "Preferred voice: Piper Amy · optional local pack; Android offline TTS is active until installed")
+                Text(if (referenceAvailable) "Preferred voice: your uploaded reference · optional Pocket TTS pack" else "Preferred voice: installed Android offline TTS")
                 Button(enabled = !busy, onClick = {
                     val current = profileStore.get(DefaultFridayVoiceProfile.id) ?: DefaultFridayVoiceProfile
                     profileStore.save(current.copy(
                         language = "en",
-                        preferredProvider = if (referenceAvailable) "pocket" else "piper",
+                        preferredProvider = if (referenceAvailable) "pocket" else "system",
                         preferredVoice = if (referenceAvailable) "reference" else "speaker_0",
                         speechRate = speechRate,
                         referenceAudioPath = referencePath,
@@ -217,11 +218,11 @@ fun VoiceStudioScreen() {
                     val current = profileStore.get(DefaultFridayVoiceProfile.id) ?: DefaultFridayVoiceProfile
                     profileStore.save(current.copy(
                         referenceAudioPath = null,
-                        preferredProvider = "piper",
+                        preferredProvider = "system",
                         preferredVoice = "speaker_0"
                     ))
-                    status = "Reference cleared. Friday uses Piper only if its optional local pack is present; otherwise installed Android offline TTS is active."
-                }) { Text("Use offline voice (Piper pack optional)") }
+                    status = "Reference cleared. Friday uses the installed Android offline voice."
+                }) { Text("Use installed offline voice") }
             }
         }
 
@@ -229,7 +230,7 @@ fun VoiceStudioScreen() {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Pocket TTS · reference-conditioned synthesis", style = MaterialTheme.typography.titleMedium)
                 Text("Integrated through sherpa-onnx in Friday's isolated voice process. No transcript, cloud account or separate TTS app is required.")
-                Text("The model is optional and loaded only from files already present on this device. Without a reference sample, Friday uses the configured Piper model when installed. With a saved sample, Pocket TTS is selected only when its local pack is installed. No network download is triggered.")
+                Text("The default voice uses Android's installed offline TTS. Pocket TTS is optional and is used only when its model files are already provisioned locally. No network download is triggered.")
                 Text("Use a clean recording with one speaker and little background noise. This first integration accepts PCM16 WAV only; compressed-audio conversion is not included yet.")
             }
         }
