@@ -326,7 +326,6 @@ class FridayShellService : IFridayShellService.Stub() {
         val terminationRequested = if (initial != null && helperReapAttempted.compareAndSet(false, true)) {
             reapInitParentedFridayUserServiceCandidates(
                 processes = initial,
-                processes = processes,
                 currentPid = pid,
                 revalidate = { candidate ->
                     val current = parseFridayUserServiceProcesses(
