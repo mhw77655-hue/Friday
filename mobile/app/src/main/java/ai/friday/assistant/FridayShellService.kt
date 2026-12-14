@@ -227,7 +227,7 @@ internal fun parseFridayUserServiceProcesses(
     }
 }
 
-internal fun staleFridayUserServiceCandidates(
+internal fun initParentedFridayUserServiceCandidates(
     processes: List<FridayUserServiceProcess>,
     currentPid: Int
 ): List<FridayUserServiceProcess> =
@@ -291,16 +291,16 @@ class FridayShellService : IFridayShellService.Stub() {
         // Shizuku client may still own it. Lifecycle termination must go through
         // Shizuku.unbindUserService(args, connection, remove = true), not PID kills.
         val parsed = initial
-        val stale = parsed?.let { staleFridayUserServiceCandidates(it, pid) }.orEmpty()
+        val initParented = parsed?.let { initParentedFridayUserServiceCandidates(it, pid) }.orEmpty()
         val scan = if (parsed == null) "unavailable" else "observed"
         val helperCount = parsed?.size ?: -1
-        val staleRssMb = stale.sumOf { it.rssKb } / 1024L
-        val stalePids = stale.joinToString(",") { it.pid.toString() }
+        val initParentedRssMb = initParented.sumOf { it.rssKb } / 1024L
+        val initParentedPids = initParented.joinToString(",") { it.pid.toString() }
         return "uid=$uid;pid=$pid;started_at=$daemonStartedAtEpochMs;instance=$daemonInstanceId" +
             ";helper_scan=$scan;helper_process_count=$helperCount" +
-            ";helper_stale_candidate_count=${if (parsed == null) -1 else stale.size}" +
-            ";helper_stale_candidate_rss_mb=${if (parsed == null) -1 else staleRssMb}" +
-            ";helper_stale_candidate_pids=$stalePids"
+            ";helper_init_parented_candidate_count=${if (parsed == null) -1 else initParented.size}" +
+            ";helper_init_parented_candidate_rss_mb=${if (parsed == null) -1 else initParentedRssMb}" +
+            ";helper_init_parented_candidate_pids=$initParentedPids"
     }
 
     /**
