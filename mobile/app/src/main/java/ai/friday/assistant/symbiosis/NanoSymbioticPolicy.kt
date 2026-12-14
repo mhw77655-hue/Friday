@@ -66,6 +66,7 @@ internal fun effectiveModelAdmissionReserveMb(
 
 internal const val MODEL_LOAD_RUNTIME_OVERHEAD_MB = 512L
 
+/** Headroom available to a new model after OS reserve and native-worker allowance. */
 internal fun effectiveModelAdmissionHeadroomMb(
     rawAvailableMemoryMb: Long,
     adaptiveReserveMb: Long,
@@ -379,12 +380,12 @@ class NanoSymbioticPolicy {
             selectedContext != null && selectedContext < requestedContextTokens ->
                 "Admitted with a reduced context of $selectedContext tokens to protect phone headroom."
             allowed -> "Admitted within NAE's current ${currentPlan.mode} resource envelope."
-            else -> "The model working set plus Android reserve exceeds available RAM."
+            else -> "The model working set, native-worker allowance and Android reserve exceed available RAM."
         }
         val detailedReason = if (allowed && estimateDescription == "GGUF resident") {
-            "$reason GGUF resident memory $residentWeightMb MB (direct $directWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); needs $requiredMb MB incl. $reserveMb MB reserve, host has ${host.availableMemoryMb} MB. Matrix paging is not implemented."
+            "$reason GGUF resident memory $residentWeightMb MB (direct $directWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); needs $requiredMb MB incl. $MODEL_LOAD_RUNTIME_OVERHEAD_MB MB worker allowance and $reserveMb MB Android reserve, host has ${host.availableMemoryMb} MB. Matrix paging is not implemented."
         } else if (!allowed && estimateDescription == "GGUF resident") {
-            "$reason GGUF resident $residentWeightMb MB (direct $directWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); needs $requiredMb MB incl. $reserveMb MB reserve, host has ${host.availableMemoryMb} MB. The loader keeps matrices resident."
+            "$reason GGUF resident $residentWeightMb MB (direct $directWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); needs $requiredMb MB incl. $MODEL_LOAD_RUNTIME_OVERHEAD_MB MB worker allowance and $reserveMb MB Android reserve, host has ${host.availableMemoryMb} MB. The loader keeps matrices resident."
         } else reason
         return ModelAdmission(
             allowed = allowed,
