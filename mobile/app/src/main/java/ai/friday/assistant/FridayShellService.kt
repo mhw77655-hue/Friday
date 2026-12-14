@@ -365,7 +365,7 @@ class FridayShellService : IFridayShellService.Stub() {
             else terminationRequested.filterNot { it in finalPids }
         val initParented = parsed?.let { initParentedFridayUserServiceCandidates(it, pid) }.orEmpty()
         if (sweepAttempted && (parsed == null || initParented.isNotEmpty())) helperReapAttempted.set(false)
-        val scan = if (parsed == null) "unavailable" else if (terminationRequested.isEmpty()) "observed" else "observed_after_reap"
+        val scan = if (parsed == null) "unavailable" else if (terminationRequested.isEmpty()) "observed" else "observed_after_cleanup_attempt"
         val helperCount = parsed?.size ?: -1
         val initParentedRssMb = initParented.sumOf { it.rssKb } / 1024L
         val initParentedPids = initParented.joinToString(",") { it.pid.toString() }
