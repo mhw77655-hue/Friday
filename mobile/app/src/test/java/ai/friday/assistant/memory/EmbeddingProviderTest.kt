@@ -148,6 +148,20 @@ class EmbeddingProviderTest {
     }
 
     @Test
+    fun `unavailable embedding capability is reported once across repeated retrieval attempts`() {
+        var reports = 0
+        val provider = UnavailableEmbeddingProvider(onUnavailable = { reports++ })
+
+        repeat(3) {
+            assertThrows(EmbeddingUnavailableException::class.java) {
+                provider.embed("semantic retrieval request")
+            }
+        }
+
+        assertEquals("one diagnostic per provider instance, not one per turn", 1, reports)
+    }
+
+    @Test
     fun `missing local embedding backend fails immediately without probing localhost`() {
         val provider = UnavailableEmbeddingProvider()
         assertEquals(256, provider.dimension)
