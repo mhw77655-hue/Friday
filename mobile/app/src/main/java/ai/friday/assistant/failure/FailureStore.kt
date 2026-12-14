@@ -46,11 +46,14 @@ class FailureStore(
     private val persistedCount = AtomicLong(0)
     private val queueOverflowCount = AtomicLong(0)
     private val persistenceFailureCounter = AtomicLong(0)
+    private val malformedRecordCounter = AtomicLong(0)
     private val retryBacklogOverflowCounter = AtomicLong(0)
 
     val persistedEventCount: Long get() = persistedCount.get()
     val persistenceQueueOverflowCount: Long get() = queueOverflowCount.get()
     val persistenceFailureCount: Long get() = persistenceFailureCounter.get()
+    /** Number of malformed persisted records observed while loading history. */
+    val malformedRecordCount: Long get() = malformedRecordCounter.get()
     val persistenceRetryBacklogOverflowCount: Long get() = retryBacklogOverflowCounter.get()
 
     init {
@@ -190,13 +193,21 @@ class FailureStore(
         if (limit <= 0) return emptyList()
         return try {
             val content = fileStorage.read(StoreKind.FAILURES) ?: return emptyList()
-            content.lineSequence().filter { it.isNotBlank() }
-                .mapNotNull { line ->
-                    try { fromJson(JSONObject(line)) } catch (_: Exception) { null }
+            val parsed = mutableListOf<FailureEvent>()
+            content.lineSequence().forEachIndexed { index, line ->
+                if (line.isNotBlank()) {
+                    try {
+                        parsed += fromJson(JSONObject(line))
+                    } catch (failure: Exception) {
+                        malformedRecordCounter.incrementAndGet()
+                        // Do not include the persisted line: it may contain user data.
+                        runCatching {
+                            onStorageFailure("malformed failure record at line ${index + 1}", failure)
+                        }
+                    }
                 }
-                .toList()
-                .takeLast(limit)
-                .asReversed()
+            }
+            parsed.takeLast(limit).asReversed()
         } catch (failure: Exception) {
             runCatching { onStorageFailure("load failed", failure) }
             emptyList()
