@@ -309,7 +309,7 @@ class FridayShellService : IFridayShellService.Stub() {
         // a client-side timeout/disconnect. Only exact same-user, exact-name,
         // PPID-1 Friday helpers are eligible; never signal the current process.
         val terminationRequested = initial?.let { processes ->
-            reapStaleFridayUserServiceCandidates(processes, pid, Process::killProcess)
+            reapStaleFridayUserServiceCandidates(processes, pid) { stalePid -> Process.killProcess(stalePid) }
         }.orEmpty()
         val parsed = if (terminationRequested.isEmpty()) {
             initial
