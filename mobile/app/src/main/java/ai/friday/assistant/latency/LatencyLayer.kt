@@ -570,10 +570,16 @@ class LatencyPipeline(
                         ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.STARTED
                     )
                     fullSpeak(localReply)
+                    val failedTransition = processResult.transitions.firstOrNull { !it.success }
                     ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
-                        id, ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.TURN_SETTLED,
+                        id,
+                        ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.TURN_SETTLED,
                         ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Route.MODEL_FREE,
-                        ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.SUCCEEDED
+                        if (processResult.success) ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.SUCCEEDED
+                        else ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.FAILED,
+                        failureCode = failedTransition?.evidence?.get("failure_code"),
+                        failureClass = failedTransition?.failureClass,
+                        failureStack = failedTransition?.failureStack
                     )
                     _phase.value = LatencyLayer.Phase.IDLE
                     reactorUtteranceDone()
