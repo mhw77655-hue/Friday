@@ -249,7 +249,7 @@ class Aarch64AsmModelBackend(
         options: ModelGenerationOptions
     ): Flow<GenerationEvent> = flow {
         val session = sessions[handle]
-            ?: throw IllegalStateException("Model handle \${handle.id} is not loaded.")
+            ?: throw IllegalStateException("Model handle ${handle.id} is not loaded.")
         session.ioLock.lock()
         try {
             currentCoroutineContext().ensureActive()
@@ -310,7 +310,7 @@ class Aarch64AsmModelBackend(
                         AsmWorkerProtocol.Type.DONE -> {
                             val done = AsmWorkerProtocol.parseDone(frame.payload)
                             require(done.generatedTokens == tokenFrames.toLong()) {
-                                "Worker DONE token count \${done.generatedTokens} did not match $tokenFrames TOKEN frames."
+                                "Worker DONE token count ${done.generatedTokens} did not match $tokenFrames TOKEN frames."
                             }
                             finished = true
                             if (done.stopReason == 5L) {
@@ -329,17 +329,17 @@ class Aarch64AsmModelBackend(
                                     2L -> ModelGenerationFinishReason.MAX_TOKENS
                                     3L -> ModelGenerationFinishReason.CONTEXT_FULL
                                     4L -> ModelGenerationFinishReason.CANCELLED
-                                    else -> "worker_stop_\${done.stopReason}"
+                                    else -> "worker_stop_${done.stopReason}"
                                 }
                                 emit(GenerationEvent.Completed(sequence, reason))
                             }
                         }
                         AsmWorkerProtocol.Type.ERROR -> {
                             val error = AsmWorkerProtocol.parseError(frame.payload)
-                            throw IllegalStateException("AArch64 worker error (\${error.code}): \${error.message}")
+                            throw IllegalStateException("AArch64 worker error (${error.code}): ${error.message}")
                         }
                         else -> throw IllegalStateException(
-                            "Unexpected AArch64 worker frame type \${frame.type} during generation."
+                            "Unexpected AArch64 worker frame type ${frame.type} during generation."
                         )
                     }
                 }
