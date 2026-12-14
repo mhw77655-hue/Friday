@@ -12,17 +12,19 @@ This ledger separates source repair, CI evidence, physical-device acceptance and
 ## Current result
 
 - PR #476 was merged to `main` as `ebb07b2cca4f6205040c3df74f294737e266d7c9`.
-- Exact-head PR run 49197377213 completed successfully: 2,530 JVM tests, zero failures/errors/skips; disposable Android phone-twin instrumentation 121 tests, 1 skipped, zero failures; debug APK build and candidate packaging passed; embedded OmniRoute Android runtime artifact was built and uploaded.
-- At the time this ledger was updated, post-merge main run 49202450410 had started and was still in progress. F01 is not closed until that exact main run completes successfully.
+- Exact-head PR run 49197377213 passed its JVM and disposable-phone verification. The post-merge mainline run 49202450410 has now also completed with conclusion `success` on the exact code SHA `ebb07b2cca4f6205040c3df74f294737e266d7c9` (updated 2026-12-14 03:29:40 UTC).
+- Mainline run 49202450410 aggregate evidence: 390 JUnit XML reports; 2,530 tests, zero failures, zero errors, zero skipped. All six JVM shards and the aggregate evidence job passed.
+- The disposable Android phone-twin instrumentation job passed. Its log reports 121 expected tests, zero failures, and two skipped test executions; the job also completed the embedded-runtime, worker-build and emulator-evidence steps. Do not interpret the emulator as physical-phone acceptance.
+- The debug APK build passed, including the embedded OmniRoute runtime restore, ARMv8.0 AArch64 worker build, Android Lint and focused regression suites. The verified debug APK artifact is `16713434464`; the embedded OmniRoute runtime artifact is `16713592900`. The phone-acceptance candidate is a debug candidate, not a production-signed release.
+- The mainline signing gate verified all required CI gates and passed. The release-variant build step was skipped in this run; no new signed production release or public release is claimed.
 - The canonical delivery plan and APK-bundled copy have matching blob SHA `1df6cf73aea8273196a4586a3053e381ccd8df8d`.
-- Physical Friday Live Inspection is currently unreachable: the bridge reported that the tunnel-client had not been seen for 300 seconds. This is unavailable device evidence, not a pass or a failure result.
-- No public/signed release is claimed.
+- Physical Friday Live Inspection remains unreachable: the bridge reports that the tunnel-client has not been seen for 300 seconds. This is unavailable device evidence, not a pass or a failure result.
 
 ## Finding register
 
 | ID | Disposition | Evidence / remaining boundary |
 |---|---|---|
-| F01 | **Repair merged; post-merge main verification pending** | The original mainline run 49135650262 failed a JVM test and correctly blocked signing. The repaired exact PR head passed run 49197377213 and is now merged. Run 49202450410 must pass on the resulting main SHA before F01 is closed. |
+| F01 | **Repair merged; post-merge main verification passed** | The original mainline run 49135650262 failed a JVM test and correctly blocked signing. The repaired exact PR head passed run 49197377213 and is merged. Post-merge main run 49202450410 passed on code SHA `ebb07b2cca4f6205040c3df74f294737e266d7c9`: 2,530 JVM tests, zero failures/errors/skips; Android phone-twin job passed with two skipped executions; debug APK, AArch64 worker, lint and required CI gates passed. Physical-phone acceptance remains separate. |
 | F02 | **Corrected** | Streaming prompt memory interpolation is real Kotlin interpolation; regression coverage asserts retrieved memory content reaches the backend prompt. |
 | F03 | **Corrected** | Generation exceptions/cancellation are no longer converted silently into generic success-shaped replies. Terminal failure is surfaced with bounded, privacy-safe evidence and a bounded failure response. |
 | F04 | **Corrected** | Failure reply publication precedes terminal failure status/callback publication. Regression tests observe the reply when failure status becomes visible. Successful status/reply ordering is separately tested for attribution. |
@@ -48,10 +50,10 @@ The exact-head CI produced a static scan over 627 production Kotlin files and sy
 
 ## Remaining acceptance gates
 
-1. Inspect the final result of post-merge main run 49202450410 and repair any newly exposed failure on main.
-2. Restore the enrolled phone's Live Control/Inspection connection; re-probe F16/F17 and capture physical-device evidence.
-3. Implement and verify a Friday-owned, network-independent semantic embedding backend before claiming semantic embedding support.
-4. Manually triage the 328 anti-drift candidates; keep confirmed defects distinct from heuristic observations.
-5. Preserve the exact plan parity and keep the signed candidate private. No public release is authorized by this ledger.
+1. **F01 CI gate closed:** post-merge main run 49202450410 passed. Investigate any new regression only if subsequent evidence identifies one.
+2. Restore the enrolled phone's Live Control/Inspection connection; install the appropriate owner-approved candidate in place and re-probe F16/F17 with physical-device evidence. The phone is currently disconnected.
+3. Implement and verify a Friday-owned, network-independent semantic embedding backend before claiming semantic embedding support. Current production provider explicitly reports unavailable and uses lexical fallback.
+4. Manually triage the 328 anti-drift candidates; keep confirmed defects distinct from heuristic observations. They are scanner signals, not 328 proven defects.
+5. Preserve exact plan parity and keep production signing/release private until all physical-device, model, provider and Builder/AntiGem acceptance gates pass. No public release is authorized by this ledger.
 
 A successful PR run is not physical-device acceptance, semantic embedding delivery, a signed release or proof that all of Friday is complete.
