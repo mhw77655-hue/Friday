@@ -178,7 +178,7 @@ class UnifiedProcessAlgorithmTest {
             UnifiedProcessAlgorithm.TurnRequest("trigger terminal failure", null, null, true, {})
         )
         assertFalse(result.success)
-        assertTrue(result.failure.orEmpty().contains("IllegalStateException"))
+        assertTrue(result.failure.orEmpty().contains("ILLEGAL_STATE"))
         assertFalse(result.failure.orEmpty().contains("private exception text"))
         val failed = result.transitions.first { it.organId == "test.terminal_failure" }
         assertEquals(IllegalStateException::class.java.name, failed.evidence["failure_class"])
