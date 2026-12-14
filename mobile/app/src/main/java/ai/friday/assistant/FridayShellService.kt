@@ -746,10 +746,16 @@ class FridayShellService : IFridayShellService.Stub() {
         val process = ProcessBuilder(*command).redirectErrorStream(true).start()
         val output = ByteArrayOutputStream(MAX_COMMAND_OUTPUT_CHARS)
         val processOutput = process.inputStream
+        var readerFailure: IOException? = null
         val reader = Thread({
-            // The helper catches IOException (including InterruptedIOException)
-            // so closing the pipe during process teardown cannot crash this thread.
-            drainBoundedProcessOutput(processOutput, output, MAX_COMMAND_OUTPUT_CHARS)
+            // Closing a process pipe from another thread may surface as
+            // InterruptedIOException. Capture it on this thread; never let it
+            // escape the reader and crash the privileged UserService process.
+            readerFailure = drainBoundedProcessOutput(
+                processOutput,
+                output,
+                MAX_COMMAND_OUTPUT_CHARS
+            )
         }, "FridayShellOutputReader").apply {
             isDaemon = true
             start()
@@ -758,8 +764,8 @@ class FridayShellService : IFridayShellService.Stub() {
         if (!finished) {
             process.destroyForcibly()
             process.waitFor(500, TimeUnit.MILLISECONDS)
-            // Explicitly close the pipe to unblock a reader if the child process
-            // did not close its descriptor promptly after forced termination.
+            // Close the pipe after terminating the child so a descendant that
+            // inherited stdout cannot pin the reader indefinitely.
             runCatching { processOutput.close() }
             reader.join(500)
             if (reader.isAlive) {
@@ -771,11 +777,16 @@ class FridayShellService : IFridayShellService.Stub() {
         }
         reader.join(500)
         if (reader.isAlive) {
+            // A child may have inherited the pipe even after the direct process
+            // exited. Do not leak a reader thread or return partial output as
+            // though the command completed normally.
             runCatching { processOutput.close() }
             reader.join(500)
         }
         if (reader.isAlive) {
             "unavailable: output-reader-did-not-terminate"
+        } else if (readerFailure != null) {
+            "unavailable: output-reader-" + readerFailure!!.javaClass.simpleName
         } else {
             String(output.toByteArray(), StandardCharsets.UTF_8).take(MAX_COMMAND_OUTPUT_CHARS)
         }
