@@ -742,55 +742,79 @@ class FridayShellService : IFridayShellService.Stub() {
      * can deadlock when commands such as dumpsys produce more than pipe capacity.
      * Retain a strict output bound while continuing to drain excess bytes.
      */
-    private fun runFixed(vararg command: String): String = runCatching {
-        val process = ProcessBuilder(*command).redirectErrorStream(true).start()
-        val output = ByteArrayOutputStream(MAX_COMMAND_OUTPUT_CHARS)
-        val processOutput = process.inputStream
-        var readerFailure: IOException? = null
-        val reader = Thread({
-            // Closing a process pipe from another thread may surface as
-            // InterruptedIOException. Capture it on this thread; never let it
-            // escape the reader and crash the privileged UserService process.
-            readerFailure = drainBoundedProcessOutput(
-                processOutput,
-                output,
-                MAX_COMMAND_OUTPUT_CHARS
-            )
-        }, "FridayShellOutputReader").apply {
-            isDaemon = true
-            start()
-        }
-        val finished = process.waitFor(3, TimeUnit.SECONDS)
-        if (!finished) {
-            process.destroyForcibly()
-            process.waitFor(500, TimeUnit.MILLISECONDS)
-            // Close the pipe after terminating the child so a descendant that
-            // inherited stdout cannot pin the reader indefinitely.
-            runCatching { processOutput.close() }
-            reader.join(500)
-            if (reader.isAlive) {
-                reader.interrupt()
-                runCatching { processOutput.close() }
-                reader.join(500)
+    private fun runFixed(vararg command: String): String {
+        var process: Process? = null
+        var reader: Thread? = null
+        try {
+            val started = ProcessBuilder(*command).redirectErrorStream(true).start()
+            process = started
+            val output = ByteArrayOutputStream(MAX_COMMAND_OUTPUT_CHARS)
+            val processOutput = started.inputStream
+            var readerFailure: IOException? = null
+            val readerThread = Thread({
+                // Closing a process pipe from another thread may surface as
+                // InterruptedIOException. Capture it here; never let it escape
+                // the reader and crash the privileged UserService process.
+                readerFailure = drainBoundedProcessOutput(
+                    processOutput,
+                    output,
+                    MAX_COMMAND_OUTPUT_CHARS
+                )
+            }, "FridayShellOutputReader").apply {
+                isDaemon = true
             }
-            return@runCatching "timeout"
+            reader = readerThread
+            readerThread.start()
+
+            val finished = started.waitFor(3, TimeUnit.SECONDS)
+            if (!finished) {
+                started.destroyForcibly()
+                started.waitFor(500, TimeUnit.MILLISECONDS)
+                return "timeout"
+            }
+
+            readerThread.join(500)
+            if (readerThread.isAlive) {
+                // A child may have inherited stdout even after the direct process
+                // exited. Close the pipe, then interrupt and join before returning.
+                runCatching { processOutput.close() }
+                readerThread.join(500)
+            }
+            if (readerThread.isAlive) {
+                readerThread.interrupt()
+                runCatching { processOutput.close() }
+                readerThread.join(500)
+            }
+
+            return when {
+                readerThread.isAlive -> "unavailable: output-reader-did-not-terminate"
+                readerFailure != null ->
+                    "unavailable: output-reader-" + readerFailure!!.javaClass.simpleName
+                else -> String(output.toByteArray(), StandardCharsets.UTF_8)
+                    .take(MAX_COMMAND_OUTPUT_CHARS)
+            }
+        } catch (interrupted: InterruptedException) {
+            Thread.currentThread().interrupt()
+            return "unavailable: interrupted"
+        } catch (failure: Exception) {
+            return "unavailable: ${failure.javaClass.simpleName}"
+        } finally {
+            // No exceptional or cancelled path may leave a shell child running.
+            process?.let { child ->
+                if (child.isAlive) {
+                    child.destroyForcibly()
+                    runCatching { child.waitFor(500, TimeUnit.MILLISECONDS) }
+                }
+                runCatching { child.inputStream.close() }
+            }
+            reader?.let { outputReader ->
+                if (outputReader.isAlive) {
+                    outputReader.interrupt()
+                    runCatching { outputReader.join(500) }
+                }
+            }
         }
-        reader.join(500)
-        if (reader.isAlive) {
-            // A child may have inherited the pipe even after the direct process
-            // exited. Do not leak a reader thread or return partial output as
-            // though the command completed normally.
-            runCatching { processOutput.close() }
-            reader.join(500)
-        }
-        if (reader.isAlive) {
-            "unavailable: output-reader-did-not-terminate"
-        } else if (readerFailure != null) {
-            "unavailable: output-reader-" + readerFailure!!.javaClass.simpleName
-        } else {
-            String(output.toByteArray(), StandardCharsets.UTF_8).take(MAX_COMMAND_OUTPUT_CHARS)
-        }
-    }.getOrElse { "unavailable: ${it.javaClass.simpleName}" }
+    }
 
     override fun beginApkInstall(expectedSize: Long, expectedSha256: String): String {
         if (Process.myUid() != 0 && Process.myUid() != 2000) {
