@@ -442,6 +442,47 @@ class ModelManagerTest {
         scope.cancel()
     }
 
+    @Test
+    fun `successful fire and forget reply is observed only after success status`() = runBlocking {
+        val backend = StreamingTestBackend()
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val manager = ModelManager(context = null, scope = scope, backend = backend, autoSweep = false)
+        val observedStatusAtReply = CompletableDeferred<String>()
+        val observer = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            manager.lastReply.collect { reply ->
+                if (reply.isNotBlank()) observedStatusAtReply.complete(manager.status.value)
+            }
+        }
+        val handle = manager.request(OrganRole.RESIDENT, task = "success-publication-order")
+        manager.noteTurnServe(handle)
+        manager.send("successful reply")
+
+        assertEquals("ok (offline)", withTimeout(5_000L) { observedStatusAtReply.await() })
+        observer.cancel()
+        scope.cancel()
+    }
+
+    @Test
+    fun `successful async contextual reply is observed only after success status`() = runBlocking {
+        val backend = StreamingTestBackend()
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val manager = ModelManager(context = null, scope = scope, backend = backend, autoSweep = false)
+        val handle = manager.request(OrganRole.RESIDENT, task = "async-success-publication-order")
+        val observedStatusAtReply = CompletableDeferred<String>()
+        val observer = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            manager.lastReply.collect { reply ->
+                if (reply.isNotBlank()) observedStatusAtReply.complete(manager.status.value)
+            }
+        }
+
+        val reply = manager.sendWithContextAsync("successful contextual reply", emptyList(), handle)
+
+        assertTrue(reply.isNotBlank())
+        assertEquals("ok (offline)", withTimeout(5_000L) { observedStatusAtReply.await() })
+        observer.cancel()
+        scope.cancel()
+    }
+
     private class StreamingTestBackend(
         private val finishReason: String = ModelGenerationFinishReason.EOS,
         private val streamFailure: Exception? = null,
