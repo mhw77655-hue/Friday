@@ -4961,3 +4961,47 @@ No public release is authorized by this section; retain a signed candidate until
 7. Publish a public release only after physical-device, provider, Builder and AntiGem acceptance and explicit owner approval.
 
 No public release is authorized by this section. Keep the production-signed candidate private until all acceptance gates pass.
+
+
+### 48.25.43 — 2026-12-15 Friday 1.0.1463 forensic reconciliation and repair branch
+
+This is an append-only engineering checkpoint. It does not supersede the physical-phone acceptance gates or authorize a release.
+
+#### Repository and report evidence
+
+- Current main at investigation start: `aed10b72ffe2b2d340b34aff4b293b0524a8445e`. The forensic repair branch is `fix/forensic-f005-shell-output-reader`; current head at this checkpoint is recorded by the PR, not main.
+- AntiGem's `Friday_1_0_1463_Forensic_Report.zip` was extracted by GitHub Actions run `49407776482`; extraction succeeded and produced artifact `16817435325`. The Markdown and JSON reports were read.
+- Evidence-quality limitation: the two attached UI hierarchy dumps identify `ai.antigem` as their foreground package, not `ai.friday.assistant`. Therefore the report's Friday UI observations are not independently proven by those attachments. The raw device logcat/process snapshots described in the report were not included in the extracted archive.
+- The JSON lists 16 findings: 2 CRITICAL, 4 HIGH, 5 MEDIUM and 5 LOW. The Markdown/JSON cross-reference to F-019 is inconsistent; JSON contains F-001 through F-016 only. Treat the report as an input to reconciliation, not an unquestionable acceptance record.
+
+#### Repairs in review — PR #483
+
+- PR #483 is a draft and remains unmerged. It now covers the source defects and UX/reporting repairs below; exact-head verification is still pending.
+- F-004: ScreenBridge now requests Shizuku UserService removal after bind timeout, failed bind, rejected identity, null binding, binding death or disconnect. This addresses a concrete late/pending-bind lifecycle gap. It is not yet proof that the reported 44 processes are eliminated; physical PID/process-count verification remains required.
+- F-005: the Friday shell output reader captures `IOException`/ `InterruptedIOException`, bounds retained output, closes inherited pipes and uses bounded reader joins. A concurrent-close regression test was added. This is a source repair, not device acceptance.
+- F-003: model-admission exceptions now preserve their actionable reason and measured RAM, low-memory, PSI, OOM, thermal, CPU and battery snapshot. Resource admission remains fail-closed.
+- F-007: maintenance status now distinguishes queued work from completion and exposes durable per-lane WorkManager states on Home.
+- F-008: Home's Experiences and Associations cards now navigate to Individual; an instrumentation regression test was added.
+- F-010: Task Inbox count now distinguishes open items from total cards shown.
+- F-011: corrected the Individual screen's masculine pronoun.
+- F-012: constrained Home header, Objectives refresh control, Memory title and Memory tabs to prevent the reported wrapping/overlap.
+- PR body records the full finding-by-finding reconciliation and the remaining blockers.
+
+#### Findings disposition
+
+- F-001 remains BLOCKED on physical acceptance: a supported resident model must be admitted and produce a real neural response. A model file, selected provider, cached handle or source declaration is not evidence of loaded inference.
+- F-002 remains BLOCKED on worker compatibility: the reported Qwen3.5 chat-template fingerprint is not in the current worker's supported set. Do not whitelist a fingerprint without inspecting and validating the actual template semantics. The current Model Manager already labels incompatible imports as stored-but-not-executable.
+- F-006 is NOT A DEFECT under the controlling voice-first plan: a user-facing chat composer/session list is explicitly outside the current product scope.
+- F-009 is NOT CONFIRMED: the Objectives screen already includes a create-objective control and refresh action; the supplied audit did not establish that the full scrollable screen was inspected.
+- F-013 is NOT CONFIRMED: System already renders diagnostic finding details; the audit did not establish a missing detail implementation.
+- F-014 is NOT ACCEPTED AS WRITTEN: do not add a free-form remote command surface. Preserve the owner-authorized, typed capability boundary and its constrained operations.
+- F-015 is an audit-host tooling limitation, not an application defect. Use the production signing workflow's certificate evidence.
+- F-016 remains an evidence/diagnostics limitation: the audit shell could not attribute loopback listener PIDs. Do not invent process ownership.
+
+#### Verification and release boundary
+
+- PR #483's existing pull-request workflow automatically started run `49410718601`, including JVM test shards. This was an automatic repository workflow event; no test jobs were manually dispatched or rerun in this session. Do not infer success from an in-progress run.
+- No physical handset, Shizuku process-count, resident-model inference, Qwen3.5 template, or model-persistence acceptance is claimed here.
+- No PR merge, APK publication, public release, app-data reset, model deletion or signing-identity change is authorized.
+- Next: inspect exact-head build/lint results; correct any compile or lint failure; then use the owner's installed-phone evidence to verify F-004/F-005 and the resident-model gates. Reconcile the device's actual state before closing F-001/F-002.
+
