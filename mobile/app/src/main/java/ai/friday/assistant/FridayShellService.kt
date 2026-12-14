@@ -323,9 +323,13 @@ class FridayShellService : IFridayShellService.Stub() {
         // restarts can leave old same-name UserService processes re-parented to
         // init. Sweep only exact same-UID/name PPID-1 candidates at bind time,
         // and revalidate each PID immediately before signalling it.
-        val terminationRequested = if (initial != null && helperReapAttempted.compareAndSet(false, true)) {
+        val initialCandidates = initial?.let { initParentedFridayUserServiceCandidates(it, pid) }.orEmpty()
+        val sweepAttempted = initial != null &&
+            initialCandidates.isNotEmpty() &&
+            helperReapAttempted.compareAndSet(false, true)
+        val terminationRequested = if (sweepAttempted) {
             reapInitParentedFridayUserServiceCandidates(
-                processes = initial,
+                processes = initial.orEmpty(),
                 currentPid = pid,
                 revalidate = { candidate ->
                     val current = parseFridayUserServiceProcesses(
@@ -345,17 +349,18 @@ class FridayShellService : IFridayShellService.Stub() {
         } else {
             emptyList()
         }
-        val parsed = if (terminationRequested.isEmpty()) {
-            initial
-        } else {
+        val parsed = if (sweepAttempted) {
             val refreshed = runFixed("ps", "-A", "-o", "USER,PID,PPID,RSS,NAME")
             parseFridayUserServiceProcesses(refreshed, expectedUser, expectedName)
                 ?: parseFridayUserServiceProcesses(runFixed("ps", "-A"), expectedUser, expectedName)
+        } else {
+            initial
         }
         val finalPids = parsed?.map { it.pid }?.toSet()
         val terminationVerified = if (finalPids == null) emptyList()
             else terminationRequested.filterNot { it in finalPids }
         val initParented = parsed?.let { initParentedFridayUserServiceCandidates(it, pid) }.orEmpty()
+        if (sweepAttempted && initParented.isNotEmpty()) helperReapAttempted.set(false)
         val scan = if (parsed == null) "unavailable" else if (terminationRequested.isEmpty()) "observed" else "observed_after_reap"
         val helperCount = parsed?.size ?: -1
         val initParentedRssMb = initParented.sumOf { it.rssKb } / 1024L
