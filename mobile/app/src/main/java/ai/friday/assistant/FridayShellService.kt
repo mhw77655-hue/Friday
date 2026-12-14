@@ -782,7 +782,7 @@ class FridayShellService : IFridayShellService.Stub() {
      * Retain a strict output bound while continuing to drain excess bytes.
      */
     private fun runFixed(vararg command: String): String {
-        var process: Process? = null
+        var process: java.lang.Process? = null
         var reader: Thread? = null
         var restoreInterrupt = false
         try {
