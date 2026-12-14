@@ -23,9 +23,9 @@ class FridayShellServiceProcessDiagnosticsTest {
         )
 
         assertEquals(listOf(101, 202, 303), processes?.map { it.pid })
-        val stale = staleFridayUserServiceCandidates(processes.orEmpty(), currentPid = 303)
-        assertEquals(listOf(101, 202), stale.map { it.pid })
-        assertEquals(113_000L, stale.sumOf { it.rssKb })
+        val candidates = initParentedFridayUserServiceCandidates(processes.orEmpty(), currentPid = 303)
+        assertEquals(listOf(101, 202), candidates.map { it.pid })
+        assertEquals(113_000L, candidates.sumOf { it.rssKb })
     }
 
     @Test
