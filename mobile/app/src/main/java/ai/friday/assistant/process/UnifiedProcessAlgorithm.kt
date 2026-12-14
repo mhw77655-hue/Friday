@@ -95,7 +95,7 @@ class UnifiedProcessAlgorithm(
         val processId: Long = 0L,
         /** Exception identity and sanitized call frames; never includes exception messages. */
         val failureClass: String? = null,
-        val failureStack: String? = null
+        val failureStack: List<String> = emptyList()
     )
 
     data class Result(
@@ -328,20 +328,19 @@ class UnifiedProcessAlgorithm(
                 // the fact that a message existed without copying its contents.
                 val boundedMessage = if (problem.message.isNullOrBlank()) "" else "[REDACTED]"
                 val boundedStack = problem.stackTrace.asSequence()
-                    .take(8)
+                    .take(4)
                     .mapNotNull { frame ->
                         val owner = frame.className.takeIf { SAFE_FAILURE_CLASS.matches(it) }
                             ?: return@mapNotNull null
                         val method = frame.methodName.takeIf { SAFE_FAILURE_METHOD.matches(it) } ?: "unknown"
                         "$owner#$method:${frame.lineNumber.coerceAtLeast(-1)}"
                     }
-                    .joinToString("\n")
-                    .take(1600)
+                    .toList()
                 val evidence = linkedMapOf(
                     "failure_code" to safeFailureCode(problem),
                     "failure_class" to problem.javaClass.name.take(160),
                     "failure_message" to boundedMessage,
-                    "failure_stack" to boundedStack
+                    "failure_stack" to boundedStack.joinToString("\n")
                 )
                 if (fallbackEvents.isNotEmpty()) {
                     evidence["fallback"] = fallbackEvents.joinToString(",") { it.type }
