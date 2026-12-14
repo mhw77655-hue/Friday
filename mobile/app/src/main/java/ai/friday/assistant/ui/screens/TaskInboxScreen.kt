@@ -82,7 +82,7 @@ fun TaskInboxScreen(
         )
 
         Text(
-            text = "${openTaskCount} open task(s)",
+            text = "${openTaskCount} open · ${tasks.size} shown",
             style = FridayType.Body.copy(fontSize = 14.sp),
             modifier = Modifier.padding(bottom = 8.dp)
         )
