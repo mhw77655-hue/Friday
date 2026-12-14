@@ -285,6 +285,13 @@ jobs:
           set -euo pipefail
           APK="mobile/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
+          APK_SIZE_BYTES="$(stat -c%s "$APK")"
+          MAX_APK_SIZE_BYTES=250000000
+          echo "Signed APK size: ${APK_SIZE_BYTES} bytes (budget: ${MAX_APK_SIZE_BYTES} bytes / 250 MB)." | tee -a "$GITHUB_STEP_SUMMARY"
+          if (( APK_SIZE_BYTES > MAX_APK_SIZE_BYTES )); then
+            echo "::error::Refusing to publish Friday update larger than the 250 MB release budget."
+            exit 31
+          fi
           APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
           "$APKSIGNER" verify --verbose --print-certs "$APK" | tee "$RUNNER_TEMP/friday-apk-certificate.txt"
           ACTUAL_CERT_SHA256="$(awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print $2; exit}' "$RUNNER_TEMP/friday-apk-certificate.txt" | tr -d '[:space:]:' | tr '[:lower:]' '[:upper:]')"
