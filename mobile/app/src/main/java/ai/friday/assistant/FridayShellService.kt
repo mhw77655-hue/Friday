@@ -861,12 +861,12 @@ class FridayShellService : IFridayShellService.Stub() {
                 // A child may have inherited stdout even after the direct process
                 // exited. Close the pipe, then interrupt and join before returning.
                 runCatching { processOutput.close() }
-                readerThread.join(500)
+                readerThread.join(readerJoinMs)
             }
             if (readerThread.isAlive) {
                 readerThread.interrupt()
                 runCatching { processOutput.close() }
-                readerThread.join(500)
+                readerThread.join(readerJoinMs)
             }
 
             return when {
