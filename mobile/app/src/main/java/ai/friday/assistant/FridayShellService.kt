@@ -315,7 +315,7 @@ class FridayShellService : IFridayShellService.Stub() {
         }
         val expectedUser = if (uid == 0) "root" else "shell"
         val expectedName = BuildConfig.APPLICATION_ID + ":device-capability"
-        val primaryPs = runFixed("ps", "-u", expectedUser, "-o", "USER,PID,PPID,RSS,NAME")
+        val primaryPs = runFixed("ps", "-u", expectedUser, "-o", "USER,PID,PPID,RSS,NAME", timeoutMs = 1_000, readerJoinMs = 250)
         val initial = parseFridayUserServiceProcesses(primaryPs, expectedUser, expectedName)
         // A newly connected UserService is the single live service for this
         // stable Shizuku package/tag. Shizuku issue #2603 documents that server
@@ -331,7 +331,7 @@ class FridayShellService : IFridayShellService.Stub() {
                 .take(MAX_INIT_PARENTED_HELPER_REAP_CANDIDATES)
                 .joinToString(",") { it.pid.toString() }
             parseFridayUserServiceProcesses(
-                runFixed("ps", "-p", pidList, "-o", "USER,PID,PPID,RSS,NAME"),
+                runFixed("ps", "-p", pidList, "-o", "USER,PID,PPID,RSS,NAME", timeoutMs = 1_000, readerJoinMs = 250),
                 expectedUser,
                 expectedName
             ).orEmpty().associateBy { it.pid }
@@ -824,7 +824,7 @@ class FridayShellService : IFridayShellService.Stub() {
      * can deadlock when commands such as dumpsys produce more than pipe capacity.
      * Retain a strict output bound while continuing to drain excess bytes.
      */
-    private fun runFixed(vararg command: String): String {
+    private fun runFixed(vararg command: String, timeoutMs: Long = 3_000, readerJoinMs: Long = 500): String {
         var process: java.lang.Process? = null
         var reader: Thread? = null
         var restoreInterrupt = false
@@ -849,14 +849,14 @@ class FridayShellService : IFridayShellService.Stub() {
             reader = readerThread
             readerThread.start()
 
-            val finished = started.waitFor(3, TimeUnit.SECONDS)
+            val finished = started.waitFor(timeoutMs, TimeUnit.MILLISECONDS)
             if (!finished) {
                 started.destroyForcibly()
                 started.waitFor(500, TimeUnit.MILLISECONDS)
                 return "timeout"
             }
 
-            readerThread.join(500)
+            readerThread.join(readerJoinMs)
             if (readerThread.isAlive) {
                 // A child may have inherited stdout even after the direct process
                 // exited. Close the pipe, then interrupt and join before returning.
@@ -893,7 +893,7 @@ class FridayShellService : IFridayShellService.Stub() {
             reader?.let { outputReader ->
                 if (outputReader.isAlive) {
                     outputReader.interrupt()
-                    runCatching { outputReader.join(500) }
+                    runCatching { outputReader.join(readerJoinMs) }
                 }
             }
             if (restoreInterrupt) Thread.currentThread().interrupt()
