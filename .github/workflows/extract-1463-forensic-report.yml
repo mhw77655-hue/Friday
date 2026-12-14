@@ -1,0 +1,94 @@
+name: Extract Friday 1.0.1463 forensic report archive
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Friday_1_0_1463_Forensic_Report.zip"
+      - ".github/workflows/extract-1463-forensic-report.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  extract-and-validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Validate and safely extract report ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, pathlib, zipfile
+
+          archive = pathlib.Path("Friday_1_0_1463_Forensic_Report.zip")
+          if not archive.is_file():
+              raise SystemExit("Requested ZIP is missing from this commit.")
+          size = archive.stat().st_size
+          if size > 50 * 1024 * 1024:
+              raise SystemExit(f"Archive exceeds 50 MiB limit: {size} bytes")
+
+          output = pathlib.Path("forensic-report-extracted").resolve()
+          output.mkdir(parents=True, exist_ok=True)
+          manifest = {
+              "archive": archive.name,
+              "archive_bytes": size,
+              "archive_sha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
+              "entries": [],
+          }
+
+          max_entries = 500
+          max_member = 25 * 1024 * 1024
+          max_total = 100 * 1024 * 1024
+          total = 0
+
+          with zipfile.ZipFile(archive) as zf:
+              bad = zf.testzip()
+              if bad:
+                  raise SystemExit(f"ZIP CRC validation failed: {bad}")
+              infos = [i for i in zf.infolist() if not i.is_dir()]
+              if len(infos) > max_entries:
+                  raise SystemExit(f"Too many ZIP entries: {len(infos)}")
+              for info in infos:
+                  name = pathlib.PurePosixPath(info.filename)
+                  if name.is_absolute() or ".." in name.parts or "\\" in info.filename:
+                      raise SystemExit(f"Unsafe ZIP member path: {info.filename}")
+                  if info.file_size > max_member:
+                      raise SystemExit(f"ZIP member exceeds 25 MiB: {info.filename}")
+                  total += info.file_size
+                  if total > max_total:
+                      raise SystemExit("Total uncompressed size exceeds 100 MiB.")
+                  target = (output / pathlib.Path(*name.parts)).resolve()
+                  if not target.is_relative_to(output):
+                      raise SystemExit(f"ZIP path escapes extraction directory: {info.filename}")
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  with zf.open(info) as source, target.open("wb") as destination:
+                      while chunk := source.read(1024 * 1024):
+                          destination.write(chunk)
+                  manifest["entries"].append({
+                      "path": target.relative_to(output).as_posix(),
+                      "bytes": target.stat().st_size,
+                      "sha256": hashlib.sha256(target.read_bytes()).hexdigest(),
+                  })
+
+          manifest["entry_count"] = len(manifest["entries"])
+          manifest["uncompressed_bytes"] = total
+          (output / "EXTRACTION_MANIFEST.json").write_text(
+              json.dumps(manifest, indent=2), encoding="utf-8"
+          )
+          print(json.dumps(manifest, indent=2))
+          PY
+
+      - name: Upload extracted forensic report
+        uses: actions/upload-artifact@v4
+        with:
+          name: friday-1-0-1463-forensic-report-extracted
+          path: forensic-report-extracted/
+          if-no-files-found: error
+          retention-days: 14
