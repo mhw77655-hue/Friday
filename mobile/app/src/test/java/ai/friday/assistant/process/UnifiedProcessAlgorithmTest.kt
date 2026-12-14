@@ -101,14 +101,10 @@ class UnifiedProcessAlgorithmTest {
     }
 
     @Test
-    fun `neural cognition failure is explicit and never degrades into local expression`() = runBlocking {
-        var localExpressionCalls = 0
+    fun `cognitive integrator failure falls back to local expression with safe evidence`() = runBlocking {
         val algorithm = UnifiedProcessAlgorithm(
             cognitiveReply = { throw IllegalStateException("private exception text must not be recorded") },
-            localExpression = {
-                localExpressionCalls++
-                "Unsafe local expression fallback."
-            }
+            localExpression = { "Safe local fallback." }
         )
         val result = algorithm.processTurn(
             UnifiedProcessAlgorithm.TurnRequest(
@@ -120,24 +116,21 @@ class UnifiedProcessAlgorithmTest {
             )
         )
 
-        assertFalse(result.success)
-        assertEquals(
-            "Friday couldn't complete the neural response for this turn. No neural response was generated.",
-            result.replyText
-        )
-        assertTrue(result.failure.orEmpty().contains("IllegalStateException"))
-        assertEquals(0, localExpressionCalls)
-        assertFalse(result.transitions.any { it.organId == "expression.local" })
+        assertFalse("A local fallback must not disguise the failed neural path as success.", result.success)
+        assertTrue(result.degraded)
+        assertEquals("Safe local fallback.", result.replyText)
+        assertTrue(result.failure.orEmpty().contains("local fallback was used"))
         val failed = result.transitions.first { it.organId == "cognition.integrator" }
         assertFalse(failed.success)
         assertEquals("ILLEGAL_STATE", failed.evidence["failure_code"])
-        assertEquals(IllegalStateException::class.java.name, failed.evidence["failure_class"])
+        assertEquals("java.lang.IllegalStateException", failed.failureClass)
         assertEquals("[REDACTED]", failed.evidence["failure_message"])
-        assertFalse(failed.evidence["failure_stack"].isNullOrBlank())
-        assertEquals("neural_failed_no_expression_fallback", failed.evidence["route"])
-        assertEquals(null, failed.evidence["fallback"])
+        assertTrue("The diagnostic must retain safe stack coordinates.", failed.failureStack.orEmpty().isNotBlank())
+        assertFalse(failed.failureStack.orEmpty().contains("private exception text must not be recorded"))
+        assertEquals(UnifiedProcessAlgorithm.ProcessEvent.LOCAL_EXPRESSION_REQUIRED, failed.evidence["fallback"])
+        assertTrue(result.transitions.any { it.organId == "expression.local" && it.success })
         assertFalse(result.transitions.any { transition ->
-            transition.evidence.values.any { it.contains("private exception text") }
+            transition.evidence.values.any { it.contains("private exception text must not be recorded") }
         })
     }
 
