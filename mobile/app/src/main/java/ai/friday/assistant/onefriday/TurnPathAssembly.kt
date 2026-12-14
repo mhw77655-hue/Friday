@@ -546,20 +546,19 @@ class TurnPathAssembly private constructor(
                     ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
                         exchangeId = transition.processId,
                         stage = ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.UPA_TRANSITION,
-                        route = if (transition.evidence["route"] == "neural_failed_no_expression_fallback") {
-                            ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Route.MODEL
-                        } else ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Route.UNKNOWN,
+                        route = when (transition.organId) {
+                            "cognition.integrator" -> ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Route.MODEL
+                            "cognition.resource_conservative", "expression.local" ->
+                                ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Route.MODEL_FREE
+                            else -> ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Route.UNKNOWN
+                        },
                         outcome = if (transition.success) ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.SUCCEEDED
                             else ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.FAILED,
                         elapsedMs = transition.durationMs,
                         componentId = transition.organId,
                         failureCode = transition.evidence["failure_code"],
-                        failureClass = transition.evidence["failure_class"],
-                        failureStack = transition.failureStack
-                            ?.lineSequence()
-                            ?.take(4)
-                            ?.toList()
-                            .orEmpty()
+                        failureClass = transition.failureClass,
+                        failureStack = transition.failureStack.take(4)
                     )
                 }
             )
