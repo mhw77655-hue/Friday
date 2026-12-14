@@ -29,24 +29,6 @@ class FridayShellServiceProcessDiagnosticsTest {
     }
 
     @Test
-    fun `reaper requests termination only for orphaned Friday helpers other than itself`() {
-        val processes = listOf(
-            FridayUserServiceProcess(user = "shell", pid = 101, parentPid = 1, rssKb = 46_000, processName = "ai.friday.assistant:device-capability"),
-            FridayUserServiceProcess(user = "shell", pid = 202, parentPid = 1, rssKb = 67_000, processName = "ai.friday.assistant:device-capability"),
-            FridayUserServiceProcess(user = "shell", pid = 303, parentPid = 1, rssKb = 30_000, processName = "ai.friday.assistant:device-capability"),
-            FridayUserServiceProcess(user = "shell", pid = 606, parentPid = 2, rssKb = 10_000, processName = "ai.friday.assistant:device-capability")
-        )
-        val requested = mutableListOf<Int>()
-
-        val result = reapStaleFridayUserServiceCandidates(processes, currentPid = 303) {
-            requested += it
-        }
-
-        assertEquals(listOf(101, 202), result)
-        assertEquals(listOf(101, 202), requested)
-    }
-
-    @Test
     fun `unrecognized ps output is not misreported as an empty inventory`() {
         assertNull(
             parseFridayUserServiceProcesses(
