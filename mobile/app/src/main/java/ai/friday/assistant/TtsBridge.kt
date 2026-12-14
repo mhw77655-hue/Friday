@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
 
 object TtsBridge {
+    private const val TAG = "TtsBridge"
     private var tts: FridayTts? = null
 
     private val _status = MutableStateFlow("not started")
@@ -75,6 +76,7 @@ object TtsBridge {
             return true
         } catch (e: Exception) {
             _isSpeaking.value = false
+            android.util.Log.w(TAG, "Failed to play cached speech audio", e)
             return false
         }
     }
