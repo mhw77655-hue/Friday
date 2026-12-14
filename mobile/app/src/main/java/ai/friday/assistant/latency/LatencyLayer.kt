@@ -29,7 +29,7 @@ import java.util.concurrent.ConcurrentHashMap
  */
 internal fun isDeliverableModelReply(reply: String): Boolean =
     reply.isNotBlank() &&
-        reply != ai.friday.assistant.model.ModelManager.MODEL_SERVER_UNREACHABLE_REPLY
+        reply != ai.friday.assistant.model.MODEL_SERVER_UNREACHABLE_REPLY
 
 /** Recognize the terminal failure vocabulary emitted by the offline ModelManager. */
 internal fun isConfirmedModelFailureStatus(status: String): Boolean {
