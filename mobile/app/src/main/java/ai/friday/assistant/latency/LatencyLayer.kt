@@ -609,8 +609,12 @@ class LatencyPipeline(
             }
             if (expiredInput != null) {
                 ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
-                    id, ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.TURN_TIMED_OUT,
-                    outcome = ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.TIMED_OUT
+                    id,
+                    ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.TURN_TIMED_OUT,
+                    ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Route.MODEL,
+                    ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.TIMED_OUT,
+                    failureCode = "TIMEOUT",
+                    componentId = "LatencyPipeline"
                 )
                 if (exchangeCounter.get() == id) _phase.value = LatencyLayer.Phase.IDLE
                 LatencyLayer.failureSink?.invoke(
