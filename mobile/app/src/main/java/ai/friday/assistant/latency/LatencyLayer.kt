@@ -651,7 +651,8 @@ class LatencyPipeline(
                         id,
                         ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.TURN_SETTLED,
                         ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Route.MODEL_FREE,
-                        ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.SUCCEEDED,
+                        ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.FAILED,
+                        failureCode = "TIMEOUT",
                         componentId = "LatencyPipeline"
                     )
                     _phase.value = LatencyLayer.Phase.REPLYING
@@ -828,7 +829,8 @@ class LatencyPipeline(
                                 pendingId,
                                 ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.TURN_SETTLED,
                                 ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Route.MODEL_FREE,
-                                ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.SUCCEEDED,
+                                ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.FAILED,
+                                failureCode = "OTHER",
                                 componentId = "LatencyPipeline"
                             )
                             runCatching { outcomeObserver(input, reply) }
