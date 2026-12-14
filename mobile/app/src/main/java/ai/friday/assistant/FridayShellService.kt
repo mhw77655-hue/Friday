@@ -304,6 +304,13 @@ class FridayShellService : IFridayShellService.Stub() {
     override fun identity(): String {
         val uid = Process.myUid()
         val pid = Process.myPid()
+        if (uid != 0 && uid != 2000) {
+            return "uid=$uid;pid=$pid;started_at=$daemonStartedAtEpochMs;instance=$daemonInstanceId" +
+                ";helper_scan=rejected;helper_process_count=-1" +
+                ";helper_termination_requested_pids=;helper_termination_verified_pids=" +
+                ";helper_init_parented_candidate_count=-1" +
+                ";helper_init_parented_candidate_rss_mb=-1;helper_init_parented_candidate_pids="
+        }
         val expectedUser = if (uid == 0) "root" else "shell"
         val expectedName = BuildConfig.APPLICATION_ID + ":device-capability"
         val primaryPs = runFixed("ps", "-A", "-o", "USER,PID,PPID,RSS,NAME")
