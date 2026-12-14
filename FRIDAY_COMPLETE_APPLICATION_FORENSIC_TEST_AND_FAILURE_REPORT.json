@@ -1,0 +1,613 @@
+{
+  "meta": {
+    "report_title": "FRIDAY COMPLETE APPLICATION FORENSIC TEST AND FAILURE REPORT",
+    "audit_basis": "local checkout /data/user/0/ai.antigem/files/home/Friday (local HEAD c821078ba7f1701d61b9832c3f9f1a94665524e; origin/main 5c28214c0...; local 49 commits behind; one uncommitted change in FridaySpeechRecognizer.kt)",
+    "method": "read-only source inspection; no source changes; no local build (no JVM/Android SDK); no device probes",
+    "disclaimer": "Runtime/device-only observations are from previously exported evidence and are re-classified, not inherited blindly."
+  },
+  "coverage_ledger": [
+    {
+      "area": "Application architecture and startup",
+      "status": "DEFECT FOUND",
+      "findings": [
+        "FRD-07",
+        "FRD-19"
+      ]
+    },
+    {
+      "area": "Friday Builder and autonomous execution",
+      "status": "DEFECT FOUND",
+      "findings": [
+        "FRD-14",
+        "Builder dead code (FabricatorEngine never instantiated; no FabricatorBackend in production source)"
+      ]
+    },
+    {
+      "area": "OmniRoute embedded runtime and provider routing",
+      "status": "TESTED (static)",
+      "findings": []
+    },
+    {
+      "area": "Provider authentication, subscriptions and inference",
+      "status": "DEFECT FOUND",
+      "findings": [
+        "FRD-18a"
+      ]
+    },
+    {
+      "area": "AntiGem integration and report handoff",
+      "status": "TESTED (static)",
+      "findings": []
+    },
+    {
+      "area": "Model catalogue, downloads, verification and private model storage",
+      "status": "TESTED (static)",
+      "findings": [
+        "FRD-17"
+      ]
+    },
+    {
+      "area": "Resident neural inference and resource governance",
+      "status": "DEFECT FOUND",
+      "findings": [
+        "FRD-17",
+        "FRD-08"
+      ]
+    },
+    {
+      "area": "Conversation, context management and memory",
+      "status": "DEFECT FOUND",
+      "findings": [
+        "FRD-02",
+        "FRD-03"
+      ]
+    },
+    {
+      "area": "Semantic search and embeddings",
+      "status": "DEFECT FOUND",
+      "findings": [
+        "FRD-09"
+      ]
+    },
+    {
+      "area": "Voice input, speech recognition, voice output and lifecycle",
+      "status": "DEFECT FOUND",
+      "findings": [
+        "FRD-06",
+        "FRD-18b",
+        "FRD-11"
+      ]
+    },
+    {
+      "area": "Live Control and device communication",
+      "status": "DEFECT FOUND",
+      "findings": [
+        "FRD-16"
+      ]
+    },
+    {
+      "area": "Permissions, networking, background services and lifecycle recovery",
+      "status": "TESTED (static)",
+      "findings": [
+        "Runtime service stop path exists (stopIfNoPersistentOwner -> stopService); START_STICKY crash restart retained by design"
+      ]
+    },
+    {
+      "area": "Task execution, tools, skills and integrations",
+      "status": "DEFECT FOUND",
+      "findings": [
+        "Builder dead code"
+      ]
+    },
+    {
+      "area": "Error handling, logging, diagnostics and fallback behaviour",
+      "status": "DEFECT FOUND",
+      "findings": [
+        "FRD-05",
+        "FRD-10",
+        "FRD-12",
+        "FRD-13"
+      ]
+    },
+    {
+      "area": "Persistence, database integrity and recovery",
+      "status": "TESTED (static)",
+      "findings": [
+        "FRD-12"
+      ]
+    },
+    {
+      "area": "Security, privacy and resource limits",
+      "status": "TESTED (static)",
+      "findings": []
+    },
+    {
+      "area": "UI, settings and user-facing status accuracy",
+      "status": "DEFECT FOUND",
+      "findings": [
+        "FRD-18b",
+        "FRD-04"
+      ]
+    },
+    {
+      "area": "Build configuration, dependencies and release integrity",
+      "status": "DEFECT FOUND",
+      "findings": [
+        "FRD-01",
+        "FRD-19"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "FRD-01",
+      "class": "confirmed (CI evidence, corroborated)",
+      "severity": "critical",
+      "subsystem": "build configuration / CI (`.github/workflows/build.yml`, push trigger on `main`)",
+      "location": "`.github/workflows/build.yml:3-5` (push \u2192 main); local HEAD `c821078ba7f1701d61b9832c3f9f1a94665524e`",
+      "component": "CI pipeline",
+      "failure": "The newest main build (run `49135650262`, head `87aa15e53e2b8a95e01172f1b6c3fb6505d4c44b`) failed: JVM unit tests (shard 2) FAILED, \"Aggregate JVM test evidence\" FAILED, \"Enforce full verification before mainline signing\" FAILED. The failing test is `ai.friday.assistant.model.ModelManagerTest > unknown worker stop reason never counts as successful neural generation`, a `org.junit.ComparisonFailure`: expected `My offline model runtime is unavailable or a supported resident model is not installed. I am still here; import a GGUF supported by Friday's bundled offline inference runtime and I can retry.` but was empty. The other lanes (source inventory, OmniRoute runtime prep, shards 0/1/3/4/5, debug-apk, phone twin, report-failure) passed.",
+      "reproduction": "Inspect CI run list for main (no `gh` in this session; evidence from the exported artifact `/data/user/0/ai.antigem/files/usr/tmp/ci-artifacts/TEST-ai.friday.assistant.model.ModelManagerTest.xml`, which contains the ComparisonFailure message quoted above).",
+      "expected": "Every main commit has a green run on its exact head; the red run must be reproduced and fixed at the exact failing revision.",
+      "actual": "Red CI on a non-head commit; the current main head commit (\"Add files via upload\") has no CI run at all, so the authoritative revision is unverified.",
+      "rootCause": "The red test asserts that an unsuccessful stream finish reason must publish only the bounded failure reply (`MODEL_SERVER_UNREACHABLE_REPLY`) and never record a successful neural model identity. In the current source the publish order/paths do not satisfy that invariant (see FRD-04 and FRD-03), and the head commit has no CI run because the push trigger/workflow does not cover it (workflow contract gap).",
+      "affectedComponents": "Aggregate JVM test evidence, release signing gate, all downstream mainline gates.",
+      "evidence": "`/data/user/0/ai.antigem/files/usr/tmp/ci-artifacts/TEST-ai.friday.assistant.model.ModelManagerTest.xml`; `.github/workflows/build.yml:3-5`.",
+      "repair": "Fix the ModelManager failure publication order/paths (FRD-03/FRD-04), re-run the exact failing revision, and ensure the push-triggered build workflow runs for every main commit (verify the head commit has a run).",
+      "regressionTests": "ModelManagerTest `unknown worker stop reason never counts as successful neural generation`; test asserting `lastReply == MODEL_SERVER_UNREACHABLE_REPLY` and `lastNeuralModelId == null` for an unsuccessful finish reason; CI contract test that every main head commit has a run."
+    },
+    {
+      "id": "FRD-02",
+      "class": "confirmed code defect (A)",
+      "severity": "medium",
+      "subsystem": "conversation / context management / memory (model streaming path)",
+      "location": "`mobile/app/src/main/java/ai/friday/assistant/model/ModelManager.kt:1265`",
+      "component": "`ModelManager.sendWithContextAsync`",
+      "failure": "`memoryItems.map { \"- \\${it.content}\" }` \u2014 the backslash before `$` escapes the interpolation in Kotlin, so the emitted prompt text is the literal `- ${it.content}` instead of the memory item's content. Retrieved memory is therefore never injected into the model prompt on the production streaming path.",
+      "reproduction": "Source trace: `CognitiveEngine.process` (DIRECT_REPLY and CAPABILITY_CALL branches) and `TurnPathAssembly` call `modelManager.sendWithContextAsync(fullContextMessage, memoryItems, ...)` with non-empty `memoryItems`; the prompt sent to the backend contains the literal `- ${it.content}` line instead of the memory content. The sibling `sendWithContext` (line 1300) uses the correct `- ${it.content}`.",
+      "expected": "The memory items must be appended as real context lines (`- <content>`).",
+      "actual": "Prompt contains the literal placeholder text; memory retrieval silently lost on the production path.",
+      "rootCause": "Kotlin escaping error: `\\${` inside a string template emits a literal `$`.",
+      "affectedComponents": "conversation model path, memory injection, any caller of `sendWithContextAsync` with memory items (CognitiveEngine.kt:594, 614; TurnPathAssembly.kt:448 passes `emptyList()`).",
+      "evidence": "`mobile/app/src/main/java/ai/friday/assistant/model/ModelManager.kt:1265`; comparison with line 1300 (`\"- ${it.content}\"`).",
+      "repair": "Remove the backslash: `memoryItems.map { \"- ${it.content}\" }`.",
+      "regressionTests": "unit test that `sendWithContextAsync` with non-empty `memoryItems` produces a prompt containing each item's content (e.g. assert the model received `Memory item A` text)."
+    },
+    {
+      "id": "FRD-03",
+      "class": "confirmed code defect (A)",
+      "severity": "high",
+      "subsystem": "resident neural inference / model streaming path",
+      "location": "`mobile/app/src/main/java/ai/friday/assistant/model/ModelManager.kt:1287-1288`",
+      "component": "`ModelManager.sendWithContextAsync`",
+      "failure": "`catch (_: Exception) { MODEL_SERVER_UNREACHABLE_REPLY }` swallows every non-cancellation exception escaping `generateBackendContent`, in particular `ModelGenerationFailure` (e.g. `UNSUCCESSFUL_FINISH_REASON`, `GenerationEvent.Failed`) and `IllegalStateException` from stream sequence checks/tool-call handling. The failure is converted into the generic unavailability reply; no `onFailed` listener call, no failure record, no exception propagation, and `_lastReply`/status are not updated to reflect the typed failure.",
+      "reproduction": "Force the pinned backend to throw `ModelGenerationFailure(code = \"UNSUCCESSFUL_FINISH_REASON\", ...)` from a stream `Completed` event (the same condition the red CI test exercises) and call `sendWithContextAsync` with a pinned handle: the caller receives `MODEL_SERVER_UNREACHABLE_REPLY` as if the model were absent; diagnostics show no failure.",
+      "expected": "Typed generation failures must be rethrown or reported through the failure surface/listener (with the bounded reply only as the user-facing fallback for genuine unavailability).",
+      "actual": "All exceptions collapse into the same generic reply; the failure is invisible to listeners/diagnostics.",
+      "rootCause": "Broad `catch (_: Exception)` with a constant return value in the streaming conversation path.",
+      "affectedComponents": "conversation model path (CognitiveEngine.kt:594, 614; TurnPathAssembly.kt:448), diagnostics/failure surface.",
+      "evidence": "`mobile/app/src/main/java/ai/friday/assistant/model/ModelManager.kt:1274-1291`; sibling `attemptSend` handles `ModelGenerationFailure` explicitly (lines 1216-1226).",
+      "repair": "Catch `ModelGenerationFailure` and `IllegalStateException`/stream-contract violations separately and rethrow/report them; keep `CancellationException` rethrow.",
+      "regressionTests": "unit test with a streaming backend that emits a `Completed` with an unknown finish reason, then assert the caller observes a typed failure (listener `onFailed`) rather than the generic unavailability reply; test for stream sequence gap / unhandled tool call."
+    },
+    {
+      "id": "FRD-04",
+      "class": "confirmed code defect (A)",
+      "severity": "medium",
+      "subsystem": "model status/lastReply publication ordering",
+      "location": "`mobile/app/src/main/java/ai/friday/assistant/model/ModelManager.kt:1205-1209` and `1221-1225`",
+      "component": "`ModelManager.attemptSend`",
+      "failure": "In the \"brain unreachable\" branch the status (`... brain unreachable after N attempts`) is set at line 1205, `onFailed` is notified (1206-1208) and only then `_lastReply` is set (1209). In the `ModelGenerationFailure` branch, `_status.value = \"$providerLabel inference rejected (${failure.code})\"` is set at line 1221 before `_lastReply` is set at line 1225. An observer that reads status first sees a failure status while `lastReply` is still empty; and for a typed generation failure the listener receives `failure.message` while `_lastReply` is set to the generic `MODEL_SERVER_UNREACHABLE_REPLY`, so status/reply are inconsistent.",
+      "reproduction": "The red CI test (`unknown worker stop reason never counts as successful neural generation`) asserts `lastReply == MODEL_SERVER_UNREACHABLE_REPLY` and reads status via `manager.status.first { it.contains(\"UNSUCCESSFUL_FINISH_REASON\") }`; the observed lastReply was empty (ComparisonFailure in the CI artifact).",
+      "expected": "The bounded failure reply must be published to `_lastReply` before the failure status is published, and status/reply must agree (a typed generation failure must not present the generic unavailability reply as its last reply).",
+      "actual": "Status is published before the reply; the two surfaces disagree on failure content.",
+      "rootCause": "Publish order in `attemptSend`'s failure branches (status \u2192 notify \u2192 lastReply) and the generic reply overwriting the typed failure message.",
+      "affectedComponents": "model status surface, UI \"last reply\" display, diagnostics.",
+      "evidence": "`mobile/app/src/main/java/ai/friday/assistant/model/ModelManager.kt:1205-1209`, `1221-1225`; red-test failure message in `/data/user/0/ai.antigem/files/usr/tmp/ci-artifacts/TEST-ai.friday.assistant.model.ModelManagerTest.xml`.",
+      "repair": "Set `_lastReply` (the bounded reply) before setting the failure status/notify; for a typed `ModelGenerationFailure`, keep the failure message consistent with the published reply contract asserted by the test.",
+      "regressionTests": "the red ModelManagerTest plus ordering test asserting `lastReply` is visible when the failure status is observed."
+    },
+    {
+      "id": "FRD-05",
+      "class": "confirmed code defect (A)",
+      "severity": "medium",
+      "subsystem": "process / turn lifecycle (UnifiedProcessAlgorithm)",
+      "location": "`mobile/app/src/main/java/ai/friday/assistant/process/UnifiedProcessAlgorithm.kt:216-227` and `:318`",
+      "component": "`safeFailureCode` / organ failure evidence",
+      "failure": "every organ failure is reduced to a coarse code via `problem.javaClass.simpleName` mapping (ILLEGAL_STATE, ILLEGAL_ARGUMENT, SECURITY, IO, DATABASE, NULL_POINTER, TIMEOUT, REMOTE, else OTHER). The transition evidence carries only `failure_code`; the exception class, message and stack are discarded, so the cause of an organ failure cannot be recovered from diagnostics.",
+      "reproduction": "Any organ `execute` that throws (e.g. `java.net.ConnectException`, `IllegalStateException`, `SQLiteException`) records `{\"failure_code\": \"OTHER\"}` (or a coarse code) with no exception detail.",
+      "expected": "Preserve the exception class, message and a bounded stack in the transition evidence; keep the short code as a separate field.",
+      "actual": "Only the coarse code survives.",
+      "rootCause": "`safeFailureCode(problem)` discards the `Throwable` detail; evidence built from `safeFailureCode` only.",
+      "affectedComponents": "turn diagnostics journal (`FridayTurnDiagnostics`), post-mortem tooling, failure triage.",
+      "evidence": "`mobile/app/src/main/java/ai/friday/assistant/process/UnifiedProcessAlgorithm.kt:216-227`, `:318`; call site `try { selected.execute(...) } catch (problem: Exception)` (lines ~289-306).",
+      "repair": "Capture `problem.javaClass.simpleName`, `problem.message`, and a bounded stack trace into the evidence map (e.g. `failure_code`, `failure_exception_class`, `failure_message`, `failure_stack`); keep `failure_code` for compatibility.",
+      "regressionTests": "unit test that a throwing organ produces evidence containing the exception class/message/stack; integration test over a turn journal."
+    },
+    {
+      "id": "FRD-06",
+      "class": "confirmed code defect (A) \u2014 on `main`; the working tree has an uncommitted fix",
+      "severity": "medium",
+      "subsystem": "voice input / speech recognition",
+      "location": "`mobile/app/src/main/java/ai/friday/assistant/voice/FridaySpeechRecognizer.kt:165` (working tree now reads `useOnDeviceRecognizer`)",
+      "component": "`PlatformSpeechRecognizerPort` intent construction",
+      "failure": "The recognizer intent always sets `EXTRA_PREFER_OFFLINE=true`, so the cloud (Google) recognizer can never be selected even when the owner enables cloud STT. (The working tree contains an uncommitted modification replacing the hardcoded `true` with `useOnDeviceRecognizer`, which is derived from on-device availability; that fix is not part of `main`.)",
+      "reproduction": "`git show HEAD:.../FridaySpeechRecognizer.kt` line 165: `putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE, true)`.",
+      "expected": "`EXTRA_PREFER_OFFLINE` must follow the configured recognizer mode (offline by default, cloud available when enabled).",
+      "actual": "Cloud STT unreachable on the committed main.",
+      "rootCause": "Hardcoded literal.",
+      "affectedComponents": "voice input path, turn routing (STT source cloud vs local), tests.",
+      "evidence": "`git show HEAD:mobile/app/src/main/java/ai/friday/assistant/voice/FridaySpeechRecognizer.kt | sed -n '160,170p'`.",
+      "repair": "Apply the working-tree dynamic selection (or an equivalent explicit preference read) on main.",
+      "regressionTests": "test that the recognizer intent's `EXTRA_PREFER_OFFLINE` equals the configured preference; test that on-device recognizer is used only when available."
+    },
+    {
+      "id": "FRD-07",
+      "class": "confirmed code defect (A)",
+      "severity": "medium",
+      "subsystem": "application architecture / startup",
+      "location": "`mobile/app/src/main/java/ai/friday/assistant/FridayApplication.kt:23-34`",
+      "component": "`startupExecutor`, `maintenanceExecutor`, `shizukuExecutor`",
+      "failure": "The application creates three executors (`Executors.newSingleThreadExecutor` / `newFixedThreadPool(2)`) and never shuts them down; after a process restart they are abandoned, leaking threads and preventing clean shutdown of long-lived maintenance loops.",
+      "reproduction": "`grep -n \"shutdown\" mobile/app/src/main/java/ai/friday/assistant/FridayApplication.kt` returns nothing; the three fields are `private val ... by lazy { Executors.new... }` with no `shutdown()`/`shutdownNow()` call anywhere in the file.",
+      "expected": "Provide an owner-controlled shutdown path and shut down all three pools.",
+      "actual": "No shutdown path exists.",
+      "rootCause": "Executors created without lifecycle wiring.",
+      "affectedComponents": "process lifecycle, thread leaks, maintenance tasks.",
+      "evidence": "`mobile/app/src/main/java/ai/friday/assistant/FridayApplication.kt:23-34`; usages at lines 67, 73, 95, 125, 135.",
+      "repair": "Hold the executors, add a shutdown hook/owner action, and shut them down on owner stop.",
+      "regressionTests": "test that Application shutdown (or a test hook) stops all executor threads; leak test asserting no non-daemon threads after stop."
+    },
+    {
+      "id": "FRD-08",
+      "class": "confirmed code defect (A)",
+      "severity": "medium",
+      "subsystem": "model diagnostics / health",
+      "location": "`mobile/app/src/main/java/ai/friday/assistant/model/ModelManager.kt:1341-1358`",
+      "component": "`ModelManager.startHealthChecks`",
+      "failure": "`while (true) { delay(intervalMs); try { health() } catch (e: Exception) { _providerHealth.value = ProviderHealth(isHealthy=false, latencyMs=-1, modelLoaded=false, currentModel=null, error=e.message) } }`. The loop never terminates and cannot be cancelled (launched on the model scope with no job handle); any `health()` exception is converted into a permanent DOWN state with `latencyMs = -1`, overwriting a healthy provider and masking transient errors.",
+      "reproduction": "Call `startHealthChecks()`; the coroutine runs forever; inject a transient exception in `health()` and observe `_providerHealth` flip to unhealthy.",
+      "expected": "Health checks should be cancellable (scope/job), bounded by model/runtime state, and transient errors must not overwrite a healthy provider with an unmeasured down state.",
+      "actual": "Unbounded loop, uncancellable, masks errors.",
+      "rootCause": "`while (true)` + catch that fabricates a DOWN `ProviderHealth`.",
+      "affectedComponents": "model health surface used by UI/diagnostics.",
+      "evidence": "`mobile/app/src/main/java/ai/friday/assistant/model/ModelManager.kt:1341-1358`; `health()` at line 402.",
+      "repair": "Use a cancellable job (e.g. `scope.launch { while (!job.isCancelled) { delay; ... } }` or a `Flow`/supervisor), and on exception preserve the last known health (or mark unknown) instead of forcing DOWN.",
+      "regressionTests": "test that startHealthChecks can be cancelled; test that a transient health() exception does not overwrite a healthy ProviderHealth."
+    },
+    {
+      "id": "FRD-09",
+      "class": "confirmed code defect (A)",
+      "severity": "high",
+      "subsystem": "semantic search / embeddings / memory retrieval",
+      "location": "`mobile/app/src/main/java/ai/friday/assistant/memory/NeuralEmbeddingProvider.kt:38`",
+      "component": "`NeuralEmbeddingProvider` (default `baseUrl`)",
+      "failure": "The production embedding provider posts to `http://127.0.0.1:8080` (`baseUrl = \"http://127.0.0.1:8080\"`, line 38) and claims to use a llama.cpp `/embedding` endpoint; no llama-server listens in the shipped app, so `embed()` fails (connection refused/timeout) and memory retrieval that requires neural embeddings silently degrades.",
+      "reproduction": "Source trace: the only local model HTTP endpoint in the repo is documented as an opt-in Ollama/live-llama diagnostic (see build.gradle.kts `verifyLiveOllama` notes); no production code starts a llama-server. `NeuralEmbeddingProvider.embed` does an HTTP POST to that base URL.",
+      "expected": "Either wire the real native embedding runtime (ProcessIsolatedModelBackend / InferenceService path) or make the fallback explicit and labeled.",
+      "actual": "embed() fails; silent degradation of semantic search/memory retrieval.",
+      "rootCause": "Production embedding provider assumed a llama-server loopback that is not part of the shipped runtime.",
+      "affectedComponents": "memory retrieval (BlendedMemoryRetriever), semantic search, turn context.",
+      "evidence": "`mobile/app/src/main/java/ai/friday/assistant/memory/NeuralEmbeddingProvider.kt:38`; KDoc at lines 1-30 describes the llama-server `/embedding` endpoint.",
+      "repair": "Integrate a real on-device embedding path or gate the provider behind an explicit availability check and surface the gap in diagnostics (do not silently degrade).",
+      "regressionTests": "unit test asserting embed() fails gracefully (labeled fallback) when no server is present, and an integration test with a real/local llama-server when available."
+    },
+    {
+      "id": "FRD-10",
+      "class": "confirmed code defect (A)",
+      "severity": "low",
+      "subsystem": "error handling / logging / telemetry",
+      "location": "`mobile/app/src/main/java/ai/friday/assistant/Telemetry.kt:53`",
+      "component": "`Telemetry.summarize`",
+      "failure": "`file.forEachLine { ... try { JSONObject(line) ... } catch (e: Exception) { } }` \u2014 a malformed telemetry line is silently swallowed; the summary does not report it.",
+      "reproduction": "Append a garbage line to the telemetry file and call `summarize()`; the line is skipped without any log or count.",
+      "expected": "Log malformed lines (or count/report them) so telemetry corruption is visible.",
+      "actual": "Silently dropped.",
+      "rootCause": "Empty catch in the parse loop.",
+      "affectedComponents": "diagnostics/telemetry surface.",
+      "evidence": "`mobile/app/src/main/java/ai/friday/assistant/Telemetry.kt:47-56`.",
+      "repair": "Log the malformed line (Log.w) or expose a malformed-line count.",
+      "regressionTests": "unit test with a file containing a valid and an invalid line; assert the invalid line is reported."
+    },
+    {
+      "id": "FRD-11",
+      "class": "confirmed code defect (A)",
+      "severity": "low",
+      "subsystem": "voice output / TTS lifecycle",
+      "location": "`mobile/app/src/main/java/ai/friday/assistant/TtsBridge.kt:100`",
+      "component": "`TtsBridge.stopSpeaking`",
+      "failure": "`catch (e: Exception) { }` around `player.stop()` / `player.release()` swallows player lifecycle errors; a failing stop/release is invisible.",
+      "reproduction": "Source trace: `stopSpeaking()` releases `activeCloudPlayer` and `activeAckPlayer` inside try/catch that discards the exception.",
+      "expected": "Record the error on the failure/telemetry surface.",
+      "actual": "Swallowed.",
+      "rootCause": "Empty catch.",
+      "affectedComponents": "TTS lifecycle, diagnostics.",
+      "evidence": "`mobile/app/src/main/java/ai/friday/assistant/TtsBridge.kt:96-103`.",
+      "repair": "Log or report the exception (FailureReport/telemetry).",
+      "regressionTests": "unit test with a fake player whose release throws; assert the error is surfaced."
+    },
+    {
+      "id": "FRD-12",
+      "class": "confirmed code defect (A)",
+      "severity": "low",
+      "subsystem": "persistence / database integrity / failure records",
+      "location": "`mobile/app/src/main/java/ai/friday/assistant/failure/FailureStore.kt:194-196`",
+      "component": "`FailureStore.loadRecent`",
+      "failure": "`.mapNotNull { line -> try { fromJson(JSONObject(line)) } catch (_: Exception) { null } }` \u2014 a malformed persisted failure line is silently discarded (mapped to null), so corruption in the failure store is invisible.",
+      "reproduction": "Persist a garbage line (or corrupt one) in the failures store file and call `loadRecent()`; the line is skipped without any log/report.",
+      "expected": "Log/report the malformed line (or fail loudly), keeping the valid lines.",
+      "actual": "Silently dropped.",
+      "rootCause": "Empty catch inside `mapNotNull`.",
+      "affectedComponents": "failure record recovery.",
+      "evidence": "`mobile/app/src/main/java/ai/friday/assistant/failure/FailureStore.kt:190-200`.",
+      "repair": "Log the malformed line and continue (best-effort), or surface a corruption count.",
+      "regressionTests": "unit test with a store file containing one valid and one invalid JSON line; assert the valid line loads and the invalid one is reported."
+    },
+    {
+      "id": "FRD-13",
+      "class": "confirmed code defect (A)",
+      "severity": "low",
+      "subsystem": "voice lifecycle",
+      "location": "`mobile/app/src/main/java/ai/friday/assistant/voice/VoiceOrganismHost.kt:357-364`",
+      "component": "`VoiceOrganismHost.cleanupBinding`",
+      "failure": "`try { binder?.unlinkToDeath(...) } catch (_: Exception) {}` and `try { if (bound) context.unbindService(connection) } catch (_: Exception) {}` \u2014 exceptions while unlinking/unbinding the voice service connection are discarded; a stuck/unbound state can persist silently.",
+      "reproduction": "Source trace of `cleanupBinding()`.",
+      "expected": "Report the failure (log/FailureReport) so binding cleanup problems are visible.",
+      "actual": "Swallowed.",
+      "rootCause": "Empty catches.",
+      "affectedComponents": "voice service lifecycle.",
+      "evidence": "`mobile/app/src/main/java/ai/friday/assistant/voice/VoiceOrganismHost.kt:355-365`.",
+      "repair": "Log or report the exception.",
+      "regressionTests": "unit test with a binder/unbinder stub that throws; assert surfaced."
+    },
+    {
+      "id": "FRD-14",
+      "class": "confirmed code defect (A)",
+      "severity": "low",
+      "subsystem": "builder / autonomous execution (sandbox)",
+      "location": "`mobile/app/src/main/java/ai/friday/assistant/sandbox/CloudVmSandboxExecutor.kt:11` (TODO) and `:36-52`",
+      "component": "`CloudVmSandboxExecutor.stressTest`",
+      "failure": "The only implementation returns `passed = false` with `actual = \"cloud VM sandbox is not implemented\"`, `log = [\"cloud VM sandbox unavailable; failing closed\"]`; the class header says it is an explicit stub, not wired into the default path.",
+      "reproduction": "Call the sandbox stress-test path for a candidate patch; it always fails with \"not implemented\".",
+      "expected": "Either implement the cloud VM execution path or explicitly retire the interface (and remove the advertisement of the capability).",
+      "actual": "Dead stub that fails closed.",
+      "rootCause": "No cloud VM provisioning/execution implementation exists.",
+      "affectedComponents": "builder/self-repair candidate stress path.",
+      "evidence": "`mobile/app/src/main/java/ai/friday/assistant/sandbox/CloudVmSandboxExecutor.kt:1-52`.",
+      "repair": "Implement or retire with an explicit capability-gap report.",
+      "regressionTests": "contract test asserting the stub is not advertised as available; once implemented, tests for the VM run."
+    },
+    {
+      "id": "FRD-16",
+      "class": "confirmed code defect (A)",
+      "severity": "medium",
+      "subsystem": "Live Control / device communication",
+      "location": "`mobile/app/src/main/java/ai/friday/assistant/livecontrol/FridayLiveControlRuntime.kt:78-83` and `:107-111`",
+      "component": "`FridayLiveControlRuntime.client(context)` / `stop(context)`",
+      "failure": "`private fun client(context: Context): FridayLiveControlClient = client ?: synchronized(this) { client ?: FridayLiveControlClient(...).also { client = it } }`; `stop()` only calls `client?.stop()` and never clears the cached `client`. A later `start()` reuses the same (stopped) client instance, so reconnection does not create a fresh client/socket.",
+      "reproduction": "`stop(context)` then `start(context)`; `client` field still holds the old instance; the new start calls `start()` on the stopped client (socket dead) instead of constructing a new client.",
+      "expected": "`stop()` should null the cached client (or provide a reset) so the next start creates a fresh client.",
+      "actual": "Cached stopped client is reused.",
+      "rootCause": "The singleton cache is never invalidated on stop.",
+      "affectedComponents": "Live Control reconnect, engineering command bridge.",
+      "evidence": "`mobile/app/src/main/java/ai/friday/assistant/livecontrol/FridayLiveControlRuntime.kt:67-83`, `:107-111`.",
+      "repair": "In `stop()`, set the cached `client` to null (inside the synchronized block) after stopping.",
+      "regressionTests": "unit test that stop() then start() creates a new client instance (fresh socket), and that isRunning reflects the new client."
+    },
+    {
+      "id": "FRD-17",
+      "class": "confirmed code defect (A)",
+      "severity": "low",
+      "subsystem": "resident neural inference (native worker)",
+      "location": "`mobile/app/src/main/java/ai/friday/assistant/model/asm/Aarch64AsmModelBackend.kt:252`, `:313`, `:332`, `:339`, `:342`",
+      "component": "AArch64AsmModelBackend messages",
+      "failure": "In Kotlin, `\\${` inside a string literal escapes the dollar, so the message contains the literal text `${handle.id}` / `${done.generatedTokens}` / `${done.stopReason}` / `${error.code}` / `${error.message}` / `${frame.type}` instead of the interpolated values.",
+      "reproduction": "Source grep for `\\\\\\$` in the file shows 5 occurrences; e.g. line 252 throws `IllegalStateException(\"Model handle \\${handle.id} is not loaded.\")` which prints `Model handle ${handle.id} is not loaded.`",
+      "expected": "Interpolated values in diagnostics/error messages.",
+      "actual": "Literal `${...}` text in error messages (misleading diagnostics).",
+      "rootCause": "Same Kotlin escaping mistake as FRD-02, in five additional sites.",
+      "affectedComponents": "native worker diagnostics, failure triage.",
+      "evidence": "`mobile/app/src/main/java/ai/friday/assistant/model/asm/Aarch64AsmModelBackend.kt:252,313,332,339,342`.",
+      "repair": "Remove the backslashes.",
+      "regressionTests": "unit tests asserting the thrown message contains the actual handle id / token count / stop reason / error code / frame type."
+    },
+    {
+      "id": "FRD-18a",
+      "class": "confirmed code defect (A)",
+      "severity": "medium",
+      "subsystem": "provider routing / model status (model-backed vs heuristic)",
+      "location": "`mobile/app/src/main/java/ai/friday/assistant/model/ModelManager.kt:1192-1199` (success branch of `attemptSend`) and `HeuristicAdapter.kt:28-45`",
+      "component": "`ModelManager.attemptSend` (pinnedHandle == null path) / `HeuristicAdapter.generate`",
+      "failure": "When no pinned model handle exists, `attemptSend` calls `generate(...)` which delegates to `_activeProvider` (the `HeuristicAdapter` when no neural model is configured). The heuristic result has `finishReason = FinishReason.STOP` and non-blank content, so the branch at lines 1189-1199 sets `_status = \"ok (offline)\"`, notifies `onCompleted` with the heuristic reply and sets `_lastReply` to the heuristic text, while `_lastNeuralModelId` stays null. A keyword/deterministic \"generation\" is therefore published as a successful model-backed generation.",
+      "reproduction": "With no local model loaded, call `manager.send(...)` (no pinned handle); the heuristic adapter returns a keyword response; status becomes \"ok (offline)\", `onCompleted` fires, `_lastReply` is set, but no neural model identity is recorded.",
+      "expected": "Never report the heuristic provider as a neural generation (plan rule); heuristic replies must be labeled as the local heuristic fallback.",
+      "actual": "The heuristic reply is indistinguishable from a neural generation in status/lastReply/onCompleted.",
+      "rootCause": "The success path in `attemptSend` does not check whether the result came from a real model handle (pinnedHandle == null \u21d2 active provider is the heuristic placeholder).",
+      "affectedComponents": "turn routing (MODEL route must not be chosen when only the heuristic is active), UI \"last neural model\", diagnostics.",
+      "evidence": "`mobile/app/src/main/java/ai/friday/assistant/model/ModelManager.kt:1192-1199`; `mobile/app/src/main/java/ai/friday/assistant/model/adapters/HeuristicAdapter.kt:28-45`; `mobile/app/src/main/java/ai/friday/assistant/model/ModelManager.kt:323-327` (`generate` uses `_activeProvider`).",
+      "repair": "In the success branch, require a pinned/real model handle before recording \"ok\"/`onCompleted` as a neural generation; route heuristic replies through the explicit heuristic/local-expression path.",
+      "regressionTests": "test with no model loaded that `send()` does not emit `onCompleted` as a neural generation and does not set `_lastReply` to the heuristic text; the existing red-test name `NONE maps to the local heuristic fallback` documents the intended contract."
+    },
+    {
+      "id": "FRD-18b",
+      "class": "confirmed code defect (A) / misleading UI claim",
+      "severity": "low",
+      "subsystem": "voice output / voice model catalogue",
+      "location": "`mobile/app/src/main/java/ai/friday/assistant/voice/VoiceModelManifest.kt:40-43`; `mobile/app/src/main/java/ai/friday/assistant/ui/screens/VoiceStudioScreen.kt:129-136`",
+      "component": "`VoiceModelManifest.piperEnglishAmyLow`, `VoiceStudioScreen` voice presentation",
+      "failure": "The manifest registers `piperEnglishAmyLow` with displayName \"Piper English US (Amy \u00b7 Low)\" and a downloadUrl, but the manifest KDoc states the runtime never downloads voice weights and models load only when already present. The Voice Studio screen then says \"Configured provider: Piper VITS / English US (Amy \u00b7 Low)\" as the default presentation and \"Piper is used only when its model files are already installed. Otherwise Friday uses an installed offline Android voice.\" The advertised Piper option is therefore unusable (no pack installed, no auto-provisioning).",
+      "reproduction": "Source trace: `VoiceModelManifest.kt:40-43` + KDoc lines 1-12; `VoiceStudioScreen.kt:129-136`.",
+      "expected": "Either bundle/provision the model or stop advertising it as an available option.",
+      "actual": "Advertisement of an uninstallable voice.",
+      "rootCause": "Voice catalogue lists a model with no provisioning path.",
+      "affectedComponents": "voice selection UI, TTS provider selection.",
+      "evidence": "`mobile/app/src/main/java/ai/friday/assistant/voice/VoiceModelManifest.kt:1-12`, `:40-53`; `mobile/app/src/main/java/ai/friday/assistant/ui/screens/VoiceStudioScreen.kt:129-136`.",
+      "repair": "Remove the Piper entry from the advertised list, or add an explicit install path.",
+      "regressionTests": "UI/catalogue test asserting every advertised voice model has an installed file or an explicit install action."
+    },
+    {
+      "id": "FRD-19",
+      "class": "confirmed (git state)",
+      "severity": "medium",
+      "subsystem": "repository / build integrity",
+      "location": "local HEAD `c821078ba7f1701d61b9832c3f9f1a94665524e`; origin/main `5c28214c0621d26e44c421c8ce6036db7909a39e`",
+      "component": "git",
+      "failure": "The working tree is 49 commits behind `origin/main`; the only uncommitted change is `mobile/app/src/main/java/ai/friday/assistant/voice/FridaySpeechRecognizer.kt` (dynamic recognizer selection + dynamic `EXTRA_PREFER_OFFLINE`), plus untracked `docs/*` audit material.",
+      "reproduction": "`git rev-parse HEAD origin/main; git status --porcelain`",
+      "expected": "All future work targets origin/main; fixes must be applied on the authoritative revision.",
+      "actual": "Local checkout behind origin/main; the FRD-06 fix exists only as an uncommitted working-tree change, so the installed APK (per prior evidence 1.0.1421) does not contain it.",
+      "rootCause": "Local checkout not fast-forwarded; changes made locally instead of on main.",
+      "affectedComponents": "all source fixes; CI evidence.",
+      "evidence": "`git rev-parse HEAD origin/main`, `git status --porcelain`",
+      "repair": "Fast-forward/reset to origin/main and re-apply the intended fixes on main.",
+      "regressionTests": "repository contract test (local checkout == origin/main head)."
+    }
+  ],
+  "integration_failures": [
+    {
+      "id": "I-01",
+      "integration": "Model streaming path <- memory retrieval",
+      "finding": "FRD-02",
+      "evidence": "ModelManager.kt:1265"
+    },
+    {
+      "id": "I-02",
+      "integration": "Neural generation failure <- diagnostics",
+      "finding": "FRD-03",
+      "evidence": "ModelManager.kt:1287-1288"
+    },
+    {
+      "id": "I-03",
+      "integration": "UPA organ failure <- diagnostics",
+      "finding": "FRD-05",
+      "evidence": "UnifiedProcessAlgorithm.kt:216-227, 318"
+    },
+    {
+      "id": "I-04",
+      "integration": "Live Control stop <- reconnect",
+      "finding": "FRD-16",
+      "evidence": "FridayLiveControlRuntime.kt:78-83, 107-111"
+    },
+    {
+      "id": "I-05",
+      "integration": "Heuristic fallback <- model status",
+      "finding": "FRD-18a",
+      "evidence": "ModelManager.kt:1169-1199, HeuristicAdapter.kt:23-45"
+    },
+    {
+      "id": "I-06",
+      "integration": "Voice STT mode",
+      "finding": "FRD-06",
+      "evidence": "FridaySpeechRecognizer.kt:165 (main)"
+    },
+    {
+      "id": "I-07",
+      "integration": "Memory retrieval <- embeddings",
+      "finding": "FRD-09",
+      "evidence": "NeuralEmbeddingProvider.kt:38"
+    },
+    {
+      "id": "I-08",
+      "integration": "Builder capability",
+      "finding": "dead-code Builder (FabricatorEngine never instantiated; no FabricatorBackend in production source)",
+      "evidence": "builder/FabricatorEngine.kt:101"
+    }
+  ],
+  "runtime_only_failures": [
+    {
+      "id": "D-01",
+      "observation": "No llama-server listener on 127.0.0.1:8080 (connection refused)",
+      "disposition": "confirmed source defect (FRD-09); device fact corroborates"
+    },
+    {
+      "id": "D-02",
+      "observation": "During model load, MemFree ~170 MB; LMK killed system apps (downloads, messaging, gms)",
+      "disposition": "unverified (device-only) - tracked as suspicion U-03"
+    },
+    {
+      "id": "D-03",
+      "observation": "Main-thread liveness watchdog reported 3500 ms stalls (~00:12:43, ~05:45:34)",
+      "disposition": "unverified (device-only) - tracked as suspicion U-02"
+    },
+    {
+      "id": "D-04",
+      "observation": "A turn routed MODEL collapsed to the local-expression fallback; 'Last neural model that generated a response' stayed none recorded",
+      "disposition": "unverified (device-only) - tracked as suspicion U-01"
+    },
+    {
+      "id": "D-05",
+      "observation": "Piper English US (Amy) TTS pack missing on the device",
+      "disposition": "confirmed source defect (FRD-18b) + device fact"
+    },
+    {
+      "id": "D-06",
+      "observation": "Synthetic STT loopback accuracy poor; only simple utterances recognized",
+      "disposition": "unverified (device-only)"
+    }
+  ],
+  "unverified_suspicions": [
+    {
+      "id": "U-01",
+      "claim": "CognitiveEngine.process has no top-level exception boundary around the DIRECT_REPLY model-call seam (CognitiveEngine.kt:586-620).",
+      "disposition": "unverified (source location not pinned by the red tests)"
+    },
+    {
+      "id": "U-02",
+      "claim": "The ~3500 ms main-thread stalls are product defects or slow legitimate work (MainThreadLivenessMonitor policy).",
+      "disposition": "unverified"
+    },
+    {
+      "id": "U-03",
+      "claim": "Model-load memory admission preflight is missing.",
+      "disposition": "unverified"
+    },
+    {
+      "id": "U-04",
+      "claim": "An OmniRoute embedded runtime exists somewhere.",
+      "disposition": "unverified (not found in current production source)"
+    },
+    {
+      "id": "U-05",
+      "claim": "The red ModelManagerTest failure is a test race rather than the FRD-04 publish-order defect.",
+      "disposition": "refuted by source (FRD-04)"
+    },
+    {
+      "id": "U-06",
+      "claim": "The uncommitted FridaySpeechRecognizer.kt change is complete/correct.",
+      "disposition": "unverified (source-inspected only; not compiled)"
+    }
+  ],
+  "root_cause_relationships": [
+    "Kotlin escaping error (\\${) affects FRD-02 (ModelManager.kt:1265) and FRD-17 (Aarch64AsmModelBackend.kt:252,313,332,339,342).",
+    "Broad catch with constant return affects FRD-03 (ModelManager.kt:1287-1288) and, with the publish order, FRD-04 (ModelManager.kt:1205-1209, 1221-1225).",
+    "Lossy failure funnel: organ exception -> safeFailureCode (FRD-05) -> coarse failure_code only -> fallback organ runs -> turn settles SUCCEEDED.",
+    "Hardcoded configuration values: FRD-06 (EXTRA_PREFER_OFFLINE=true), FRD-18b (Piper Amy advertised without provisioning), FRD-09 (http://127.0.0.1:8080), FRD-16 (Live Control client singleton never reset).",
+    "Missing lifecycle wiring: FRD-07 (executor pools never shut down), FRD-16 (client cache not reset), FRD-08 (uncancellable health loop). The runtime service stop path exists (stopIfNoPersistentOwner -> stopService).",
+    "Silent degradation: FRD-09 (embedding provider unreachable), FRD-10/FRD-12/FRD-13 (silent catches), FRD-14 (stub fails closed), FRD-18a (heuristic masquerading as neural)."
+  ],
+  "repair_order": [
+    "FRD-01/FRD-04/FRD-03 (red CI invariant + publish order + typed failure propagation)",
+    "FRD-02/FRD-17 (remove the \\${ escaping errors)",
+    "FRD-05 (preserve exception detail in UPA evidence)",
+    "FRD-06/FRD-18b (dynamic STT preference; Piper advertisement)",
+    "FRD-07/FRD-16/FRD-08 (lifecycle wiring)",
+    "FRD-09 (real embedding path or explicit labeled fallback)",
+    "FRD-10/FRD-11/FRD-12/FRD-13 (surface silent catches)",
+    "FRD-14 + dead-code Builder (implement or retire)",
+    "FRD-18a (stop publishing heuristic replies as neural generations)",
+    "Device verification of the neural turn path"
+  ],
+  "working_components": [
+    "Android application startup (FridayApplication), manifest service/receiver declarations, MainActivity",
+    "UnifiedProcessAlgorithm organ registration and event processing (organs execute; fallback organs on failure)",
+    "ModelManager request/wake/admission with tier fallback, handle pinning/booking (noteTurnServe, pinBookedHandle, clearTurnServe), auto-sweep hooks",
+    "HeuristicAdapter deterministic keyword responses (used as the offline fallback by design)",
+    "AntiGemHandoff.open/sendTask (explicit user-mediated handoff only)",
+    "AntiGemBridgeClient loopback-only read-only client (port 1236)",
+    "LiveControl store/host with HTTPS origin validation (validateServerUrl)",
+    "ModelManager.sendWithContext (synchronous path) - memory context correctly interpolated (line 1300)",
+    "FridayTurnDiagnostics.initialize; CrashJournal installation in every process",
+    "ModelManager.attemptSend success path for genuine pinned model generations",
+    "FridayRuntimeService stop path (stopIfNoPersistentOwner -> stopService via FridayRuntimeController.disable)"
+  ]
+}
