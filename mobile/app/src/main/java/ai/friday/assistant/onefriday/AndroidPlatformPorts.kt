@@ -356,6 +356,7 @@ class AndroidPlatformPorts(
         threads = threadTracker,
         provenance = provenanceLedger,
         adapters = adapterManifest,
+        failureSurface = failureSurface,
         clock = clock
     )
 
@@ -380,6 +381,7 @@ class AndroidPlatformStores(
     private val threads: ai.friday.assistant.threads.ThreadTracker? = null,
     private val provenance: ai.friday.assistant.memory.provenance.ProvenanceLedger? = null,
     private val adapters: ai.friday.assistant.memory.provenance.AdapterManifest? = null,
+    private val failureSurface: FailureSurface? = null,
     private val clock: () -> Long = { System.currentTimeMillis() }
 ) : PlatformStores {
 
@@ -387,7 +389,22 @@ class AndroidPlatformStores(
         ai.friday.assistant.memory.AndroidMemoryGraphStore(context, clock = clock)
 
     override fun embeddingProvider(): ai.friday.assistant.memory.EmbeddingProvider =
-        ai.friday.assistant.memory.UnavailableEmbeddingProvider()
+        ai.friday.assistant.memory.UnavailableEmbeddingProvider(onUnavailable = { failure ->
+            failureSurface?.report(
+                ai.friday.assistant.failure.FailureReport(
+                    subsystem = "MEMORY_EMBEDDING",
+                    operation = "semantic_retrieval",
+                    severity = ai.friday.assistant.failure.FailureSeverity.WARNING,
+                    category = ai.friday.assistant.failure.FailureCategory.MODEL,
+                    message = "On-device semantic embeddings are unavailable; lexical memory retrieval is active.",
+                    source = "AndroidPlatformStores.embeddingProvider",
+                    cause = failure.javaClass.name,
+                    dependency = "Friday-owned on-device embedding model",
+                    recoverability = ai.friday.assistant.failure.Recoverability.RETRYABLE,
+                    recoveryAction = ai.friday.assistant.failure.RecoveryAction.RETRY
+                )
+            )
+        })
 
     override fun memoryStore(): ai.friday.assistant.body.MemoryStorePort = memoryStore
 
