@@ -376,4 +376,31 @@ class FailureStoreTest {
             scope.cancel()
         }
     }
+    @Test
+    fun `malformed persisted records are counted and reported without hiding valid history`() = runBlocking {
+        val storage = MemoryStorage()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val reports = java.util.Collections.synchronizedList(mutableListOf<String>())
+        try {
+            val store = FailureStore(storage, scope, onStorageFailure = { message, _ -> reports += message })
+            val surface = FailureSurface()
+            store.attach(surface)
+            val event = surface.report(FailureReport(
+                subsystem = "TEST", operation = "malformed-history",
+                severity = FailureSeverity.RECOVERABLE, category = FailureCategory.UNKNOWN,
+                message = "valid record survives"
+            ))
+            withTimeout(3_000) {
+                while (store.loadRecent().none { it.id == event.id }) delay(10)
+            }
+            synchronized(storage.lines) { storage.lines.add(0, "{not-json") }
+            val loaded = store.loadRecent()
+            assertEquals(1, loaded.size)
+            assertEquals(event.id, loaded.single().id)
+            assertEquals(1L, store.malformedRecordCount)
+            assertTrue(reports.any { it.contains("malformed failure record at line 1") })
+        } finally {
+            scope.cancel()
+        }
+    }
 }
