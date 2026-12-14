@@ -129,7 +129,7 @@ class VoiceProviderSelectorTest {
             "sherpa-arabic",
             defaultVoiceProviderForLanguage("ar-EG", DefaultFridayVoiceProfile.preferredProvider)
         )
-        assertEquals("system", defaultVoiceProviderForLanguage("ar-EG", "system"))
+        assertEquals("sherpa-arabic", defaultVoiceProviderForLanguage("ar-EG", "system"))
     }
 
     @Test
