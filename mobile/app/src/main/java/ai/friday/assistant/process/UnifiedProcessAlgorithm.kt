@@ -1,8 +1,5 @@
 package ai.friday.assistant.process
 
-private val SAFE_FAILURE_CLASS = Regex("^[A-Za-z0-9_.$]{1,160}$")
-private val SAFE_FAILURE_METHOD = Regex("^[A-Za-z0-9_$<>]{1,120}$")
-
 import ai.friday.assistant.turn.TurnContext
 import ai.friday.assistant.model.ResourceSnapshot
 import kotlinx.coroutines.CancellationException
@@ -11,8 +8,8 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicLong
 
-private const val NEURAL_COGNITION_FAILURE_REPLY =
-    "Friday couldn't complete the neural response for this turn. No neural response was generated."
+private val SAFE_FAILURE_CLASS = Regex("^[A-Za-z0-9_.$]{1,160}$")
+private val SAFE_FAILURE_METHOD = Regex("^[A-Za-z0-9_$<>]{1,120}$")
 
 /**
  * Friday's adaptive process coordinator.
