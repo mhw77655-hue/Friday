@@ -16,6 +16,8 @@ import java.security.MessageDigest
 import java.util.UUID
 import java.io.RandomAccessFile
 import java.io.FileInputStream
+import java.io.IOException
+import java.io.InputStream
 import java.util.concurrent.ConcurrentHashMap
 
 internal data class AppOpMode(val operation: String, val mode: String)
@@ -230,6 +232,39 @@ internal fun staleFridayUserServiceCandidates(
     currentPid: Int
 ): List<FridayUserServiceProcess> =
     processes.filter { it.pid != currentPid && it.parentPid == 1 }
+
+/**
+ * Drain a process pipe without allowing a concurrent process/stream close to
+ * escape the reader thread. Android may surface that race as
+ * InterruptedIOException; it is a normal shutdown condition, not a thread-fatal
+ * application error. The output bound applies to retained bytes, while the
+ * stream continues to be drained to avoid blocking the child process.
+ */
+internal fun drainBoundedProcessOutput(
+    input: InputStream,
+    output: ByteArrayOutputStream,
+    maxBytes: Int
+): IOException? {
+    require(maxBytes >= 0)
+    var retained = 0
+    return try {
+        input.use { source ->
+            val buffer = ByteArray(2_048)
+            while (true) {
+                val count = source.read(buffer)
+                if (count < 0) break
+                val keep = minOf(count, maxBytes - retained)
+                if (keep > 0) {
+                    output.write(buffer, 0, keep)
+                    retained += keep
+                }
+            }
+        }
+        null
+    } catch (failure: IOException) {
+        failure
+    }
+}
 
 class FridayShellService : IFridayShellService.Stub() {
     private data class ApkTransfer(val file: File, val output: RandomAccessFile, val expectedSize: Long, val expectedSha256: String, var written: Long = 0L)
@@ -710,20 +745,11 @@ class FridayShellService : IFridayShellService.Stub() {
     private fun runFixed(vararg command: String): String = runCatching {
         val process = ProcessBuilder(*command).redirectErrorStream(true).start()
         val output = ByteArrayOutputStream(MAX_COMMAND_OUTPUT_CHARS)
+        val processOutput = process.inputStream
         val reader = Thread({
-            process.inputStream.use { input ->
-                val buffer = ByteArray(2_048)
-                var retained = 0
-                while (true) {
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    val keep = minOf(count, MAX_COMMAND_OUTPUT_CHARS - retained)
-                    if (keep > 0) {
-                        output.write(buffer, 0, keep)
-                        retained += keep
-                    }
-                }
-            }
+            // The helper catches IOException (including InterruptedIOException)
+            // so closing the pipe during process teardown cannot crash this thread.
+            drainBoundedProcessOutput(processOutput, output, MAX_COMMAND_OUTPUT_CHARS)
         }, "FridayShellOutputReader").apply {
             isDaemon = true
             start()
@@ -732,11 +758,27 @@ class FridayShellService : IFridayShellService.Stub() {
         if (!finished) {
             process.destroyForcibly()
             process.waitFor(500, TimeUnit.MILLISECONDS)
+            // Explicitly close the pipe to unblock a reader if the child process
+            // did not close its descriptor promptly after forced termination.
+            runCatching { processOutput.close() }
             reader.join(500)
+            if (reader.isAlive) {
+                reader.interrupt()
+                runCatching { processOutput.close() }
+                reader.join(500)
+            }
             return@runCatching "timeout"
         }
         reader.join(500)
-        String(output.toByteArray(), StandardCharsets.UTF_8).take(MAX_COMMAND_OUTPUT_CHARS)
+        if (reader.isAlive) {
+            runCatching { processOutput.close() }
+            reader.join(500)
+        }
+        if (reader.isAlive) {
+            "unavailable: output-reader-did-not-terminate"
+        } else {
+            String(output.toByteArray(), StandardCharsets.UTF_8).take(MAX_COMMAND_OUTPUT_CHARS)
+        }
     }.getOrElse { "unavailable: ${it.javaClass.simpleName}" }
 
     override fun beginApkInstall(expectedSize: Long, expectedSha256: String): String {
