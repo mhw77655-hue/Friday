@@ -113,7 +113,7 @@ class GitHubDeviceReportWorker(
         private const val KEY_LAST_SENT_AT = "last_sent_at_epoch_ms"
         private const val KEY_LAST_REASON = "last_reason"
         private const val KEY_REASON = "reason"
-        private const val UNIQUE_NAME = "friday-github-device-report-queue"
+        const val UNIQUE_WORK_NAME = "friday-github-device-report-queue"
 
         fun enqueue(context: Context, reason: String) {
             val request = OneTimeWorkRequestBuilder<GitHubDeviceReportWorker>()
@@ -132,7 +132,7 @@ class GitHubDeviceReportWorker(
                 )
                 .build()
             WorkManager.getInstance(context).enqueueUniqueWork(
-                UNIQUE_NAME,
+                UNIQUE_WORK_NAME,
                 ExistingWorkPolicy.APPEND_OR_REPLACE,
                 request
             )
