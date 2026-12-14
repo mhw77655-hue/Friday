@@ -19,6 +19,7 @@ import java.io.FileInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 internal data class AppOpMode(val operation: String, val mode: String)
 
@@ -292,6 +293,7 @@ internal fun drainBoundedProcessOutput(
 class FridayShellService : IFridayShellService.Stub() {
     private data class ApkTransfer(val file: File, val output: RandomAccessFile, val expectedSize: Long, val expectedSha256: String, var written: Long = 0L)
     private val apkTransfers = ConcurrentHashMap<String, ApkTransfer>()
+    private val helperReapAttempted = AtomicBoolean(false)
     private val daemonStartedAtEpochMs = System.currentTimeMillis()
     private val daemonInstanceId = UUID.randomUUID().toString()
 
@@ -321,8 +323,9 @@ class FridayShellService : IFridayShellService.Stub() {
         // restarts can leave old same-name UserService processes re-parented to
         // init. Sweep only exact same-UID/name PPID-1 candidates at bind time,
         // and revalidate each PID immediately before signalling it.
-        val terminationRequested = initial?.let { processes ->
+        val terminationRequested = if (initial != null && helperReapAttempted.compareAndSet(false, true)) {
             reapInitParentedFridayUserServiceCandidates(
+                processes = initial,
                 processes = processes,
                 currentPid = pid,
                 revalidate = { candidate ->
@@ -340,7 +343,9 @@ class FridayShellService : IFridayShellService.Stub() {
                 },
                 terminate = { stalePid -> Process.killProcess(stalePid) }
             )
-        }.orEmpty()
+        } else {
+            emptyList()
+        }
         val parsed = if (terminationRequested.isEmpty()) {
             initial
         } else {
