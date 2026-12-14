@@ -233,6 +233,29 @@ internal fun initParentedFridayUserServiceCandidates(
 ): List<FridayUserServiceProcess> =
     processes.filter { it.pid > 1 && it.pid != currentPid && it.parentPid == 1 }
 
+internal fun reapInitParentedFridayUserServiceCandidates(
+    processes: List<FridayUserServiceProcess>,
+    currentPid: Int,
+    revalidate: (FridayUserServiceProcess) -> Boolean,
+    terminate: (Int) -> Unit
+): List<Int> {
+    val requested = mutableListOf<Int>()
+    initParentedFridayUserServiceCandidates(processes, currentPid)
+        .take(MAX_INIT_PARENTED_HELPER_REAP_CANDIDATES)
+        .forEach { candidate ->
+            // A stale process can exit and its PID can be reused between the
+            // inventory and signal. Re-read the exact PID's owner/name/PPID
+            // immediately before signalling; fail closed if that check fails.
+            val stillMatches = runCatching { revalidate(candidate) }.getOrDefault(false)
+            if (!stillMatches) return@forEach
+            runCatching { terminate(candidate.pid) }
+                .onSuccess { requested += candidate.pid }
+        }
+    return requested
+}
+
+private const val MAX_INIT_PARENTED_HELPER_REAP_CANDIDATES = 128
+
 /**
  * Drain a process pipe without allowing a concurrent process/stream close to
  * escape the reader thread. Android may surface that race as
@@ -286,18 +309,52 @@ class FridayShellService : IFridayShellService.Stub() {
         val primaryPs = runFixed("ps", "-A", "-o", "USER,PID,PPID,RSS,NAME")
         val initial = parseFridayUserServiceProcesses(primaryPs, expectedUser, expectedName)
             ?: parseFridayUserServiceProcesses(runFixed("ps", "-A"), expectedUser, expectedName)
-        // Inventory only. A PPID-1 process with the same UID/name is a
-        // candidate, not proof that the process is orphaned: another valid
-        // Shizuku client may still own it. Lifecycle termination must go through
-        // Shizuku.unbindUserService(args, connection, remove = true), not PID kills.
-        val parsed = initial
+        // A newly connected UserService is the single live service for this
+        // stable Shizuku package/tag. Shizuku issue #2603 documents that server
+        // restarts can leave old same-name UserService processes re-parented to
+        // init. Sweep only exact same-UID/name PPID-1 candidates at bind time,
+        // and revalidate each PID immediately before signalling it.
+        val terminationRequested = initial?.let { processes ->
+            reapInitParentedFridayUserServiceCandidates(
+                processes = processes,
+                currentPid = pid,
+                revalidate = { candidate ->
+                    val current = parseFridayUserServiceProcesses(
+                        runFixed("ps", "-p", candidate.pid.toString(), "-o", "USER,PID,PPID,RSS,NAME"),
+                        expectedUser,
+                        expectedName
+                    )
+                    current?.any {
+                        it.pid == candidate.pid &&
+                            it.user == expectedUser &&
+                            it.processName == expectedName &&
+                            it.parentPid == 1
+                    } == true
+                },
+                terminate = { stalePid -> Process.killProcess(stalePid) }
+            )
+        }.orEmpty()
+        val parsed = if (terminationRequested.isEmpty()) {
+            initial
+        } else {
+            val refreshed = runFixed("ps", "-A", "-o", "USER,PID,PPID,RSS,NAME")
+            parseFridayUserServiceProcesses(refreshed, expectedUser, expectedName)
+                ?: parseFridayUserServiceProcesses(runFixed("ps", "-A"), expectedUser, expectedName)
+        }
+        val finalPids = parsed?.map { it.pid }?.toSet()
+        val terminationVerified = if (finalPids == null) emptyList()
+            else terminationRequested.filterNot { it in finalPids }
         val initParented = parsed?.let { initParentedFridayUserServiceCandidates(it, pid) }.orEmpty()
-        val scan = if (parsed == null) "unavailable" else "observed"
+        val scan = if (parsed == null) "unavailable" else if (terminationRequested.isEmpty()) "observed" else "observed_after_reap"
         val helperCount = parsed?.size ?: -1
         val initParentedRssMb = initParented.sumOf { it.rssKb } / 1024L
         val initParentedPids = initParented.joinToString(",") { it.pid.toString() }
+        val requestedPids = terminationRequested.joinToString(",")
+        val verifiedPids = terminationVerified.joinToString(",")
         return "uid=$uid;pid=$pid;started_at=$daemonStartedAtEpochMs;instance=$daemonInstanceId" +
             ";helper_scan=$scan;helper_process_count=$helperCount" +
+            ";helper_termination_requested_pids=$requestedPids" +
+            ";helper_termination_verified_pids=$verifiedPids" +
             ";helper_init_parented_candidate_count=${if (parsed == null) -1 else initParented.size}" +
             ";helper_init_parented_candidate_rss_mb=${if (parsed == null) -1 else initParentedRssMb}" +
             ";helper_init_parented_candidate_pids=$initParentedPids"
