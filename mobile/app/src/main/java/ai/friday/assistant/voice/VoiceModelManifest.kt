@@ -36,26 +36,6 @@ object VoiceModelManifest {
     )
 
 
-    /** Piper VITS Amy Low — compact, speed-first English US voice for phone CPU inference. */
-    val piperEnglishAmyLow = VoiceModelEntry(
-        id = "piper-en-us-amy-low",
-        providerId = "piper",
-        displayName = "Piper English US (Amy · Low)",
-        languages = setOf("en"),
-        sizeMb = 64,
-        expectedRamMb = 128,
-        expectedCpuPercent = 18.0,
-        downloadUrl = "$BASE_URL/vits-piper-en_US-amy-low.tar.bz2",
-        archiveFileName = "vits-piper-en_US-amy-low.tar.bz2",
-        modelFile = "en_US-amy-low.onnx",
-        tokensFile = "tokens.txt",
-        voicesFile = "",
-        speakerCount = 1,
-        quality = ai.friday.assistant.voice.provider.VoiceQuality.MEDIUM,
-        startupCostMs = 2_500,
-        latencyMs = 180
-    )
-
     /** kokoro-en-v0_19 (fp32) — slightly higher quality, ~3x the download. */
     val kokoroEnFp32 = kokoroEnInt8.copy(
         id = "kokoro-en-v0_19",
@@ -190,7 +170,7 @@ object VoiceModelManifest {
     )
 
     val ALL: List<VoiceModelEntry> = listOf(
-        piperEnglishAmyLow, kokoroEnInt8, kokoroEnFp32, kokoroMultiLangInt8,
+        kokoroEnInt8, kokoroEnFp32, kokoroMultiLangInt8,
         nabraArabicInt8, pocketTtsEnInt8, moonshineArabicV2, moonshineEnglishV2, sileroVadInt8
     )
 
