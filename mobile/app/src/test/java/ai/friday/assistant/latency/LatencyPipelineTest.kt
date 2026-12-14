@@ -266,6 +266,15 @@ class LatencyPipelineTest {
     }
 
     @Test
+    fun `all offline ModelManager terminal failures settle through the fallback path`() {
+        assertTrue(isConfirmedModelFailureStatus("generation failed (EMPTY_GENERATION)"))
+        assertTrue(isConfirmedModelFailureStatus("offline inference rejected (UNSUCCESSFUL_FINISH_REASON)"))
+        assertTrue(isConfirmedModelFailureStatus("offline brain unreachable after 3 attempts"))
+        assertFalse(isConfirmedModelFailureStatus("sending (offline)"))
+        assertFalse(isConfirmedModelFailureStatus("ok (offline)"))
+    }
+
+    @Test
     fun `confirmed model failure falls back to Friday's independent local expression and records the route`() {
         val diagnosticDirectory = Files.createTempDirectory("friday-model-fallback-diagnostics").toFile()
         ai.friday.assistant.diagnostics.FridayTurnDiagnostics.initialize(diagnosticDirectory)
