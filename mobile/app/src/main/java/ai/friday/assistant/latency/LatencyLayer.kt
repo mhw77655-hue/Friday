@@ -31,6 +31,16 @@ internal fun isDeliverableModelReply(reply: String): Boolean =
     reply.isNotBlank() &&
         reply != ai.friday.assistant.model.ModelManager.MODEL_SERVER_UNREACHABLE_REPLY
 
+/** Recognize the terminal failure vocabulary emitted by the offline ModelManager. */
+internal fun isConfirmedModelFailureStatus(status: String): Boolean {
+    val normalized = status.trim().lowercase()
+    return ai.friday.assistant.companioncore.engine.BridgeStatusClassifier.classify(status) ==
+        ai.friday.assistant.companioncore.engine.BridgePhase.ERROR ||
+        normalized.startsWith("generation failed") ||
+        normalized.contains("inference rejected") ||
+        normalized.contains("brain unreachable")
+}
+
 /**
  * Latency-first response layer.
  *
@@ -759,7 +769,7 @@ class LatencyPipeline(
      * failed server.
      */
     fun onBridgeStatus(status: String) {
-        if (BridgeStatusClassifier.classify(status) != BridgePhase.ERROR) return
+        if (!isConfirmedModelFailureStatus(status)) return
         val inFlight = _phase.value in setOf(
             LatencyLayer.Phase.ACKNOWLEDGING,
             LatencyLayer.Phase.THINKING,
