@@ -484,6 +484,17 @@ class ModelManagerTest {
         scope.cancel()
     }
 
+    @Test
+    fun `heuristic reply is explicitly labelled and never claims a neural model identity`() = runBlocking {
+        val m = manager()
+        m.send("hello Friday")
+        withTimeout(3_000) {
+            while (m.lastReply.value.isBlank()) kotlinx.coroutines.delay(10)
+        }
+        assertTrue(m.status.value.contains("heuristic fallback"))
+        assertEquals(null, m.lastNeuralModelId.value)
+    }
+
     private class StreamingTestBackend(
         private val finishReason: String = ModelGenerationFinishReason.EOS,
         private val streamFailure: Exception? = null,

@@ -47,11 +47,14 @@ class FailureStore(
     private val queueOverflowCount = AtomicLong(0)
     private val persistenceFailureCounter = AtomicLong(0)
     private val retryBacklogOverflowCounter = AtomicLong(0)
+    private val malformedRecordCounter = AtomicLong(0)
 
     val persistedEventCount: Long get() = persistedCount.get()
     val persistenceQueueOverflowCount: Long get() = queueOverflowCount.get()
     val persistenceFailureCount: Long get() = persistenceFailureCounter.get()
     val persistenceRetryBacklogOverflowCount: Long get() = retryBacklogOverflowCounter.get()
+    /** Number of malformed persisted records skipped during history reads. */
+    val malformedRecordCount: Long get() = malformedRecordCounter.get()
 
     init {
         require(maxPersistedIdsInMemory > 0) { "maxPersistedIdsInMemory must be positive" }
@@ -190,13 +193,25 @@ class FailureStore(
         if (limit <= 0) return emptyList()
         return try {
             val content = fileStorage.read(StoreKind.FAILURES) ?: return emptyList()
-            content.lineSequence().filter { it.isNotBlank() }
-                .mapNotNull { line ->
-                    try { fromJson(JSONObject(line)) } catch (_: Exception) { null }
+            val parsed = mutableListOf<FailureEvent>()
+            content.lineSequence().forEachIndexed { index, line ->
+                if (line.isBlank()) return@forEachIndexed
+                try {
+                    parsed += fromJson(JSONObject(line))
+                } catch (failure: Exception) {
+                    malformedRecordCounter.incrementAndGet()
+                    // Do not log the raw record: persisted failure metadata may
+                    // contain sensitive diagnostic values. The line number and
+                    // parse exception are sufficient to locate the corruption.
+                    runCatching {
+                        onStorageFailure(
+                            "discarded malformed failure record at line ${index + 1}",
+                            failure
+                        )
+                    }
                 }
-                .toList()
-                .takeLast(limit)
-                .asReversed()
+            }
+            parsed.takeLast(limit).asReversed()
         } catch (failure: Exception) {
             runCatching { onStorageFailure("load failed", failure) }
             emptyList()

@@ -356,14 +356,36 @@ class VoiceOrganismHost(
     private fun cleanupBinding() {
         try {
             binder?.unlinkToDeath(deathRecipient, 0)
-        } catch (_: Exception) {
+        } catch (failure: Exception) {
+            reportCleanupFailure("unlink_voice_death_recipient", failure)
         }
         try {
             if (bound) context.unbindService(connection)
-        } catch (_: Exception) {
+        } catch (failure: Exception) {
+            reportCleanupFailure("unbind_voice_service", failure)
+        } finally {
+            service = null
+            binder = null
+            bound = false
         }
-        service = null
-        binder = null
-        bound = false
+    }
+
+    private fun reportCleanupFailure(operation: String, failure: Exception) {
+        // Cleanup must continue even if the diagnostic listener itself is faulty.
+        runCatching {
+            report(
+                FailureReport(
+                    subsystem = "VOICE_SUBSTRATE",
+                    operation = operation,
+                    severity = FailureSeverity.WARNING,
+                    category = FailureCategory.AUDIO,
+                    message = "voice service cleanup failed",
+                    source = "VoiceOrganismHost",
+                    cause = failure::class.java.simpleName,
+                    recoverability = Recoverability.RETRYABLE,
+                    recoveryAction = RecoveryAction.NONE
+                )
+            )
+        }
     }
 }
