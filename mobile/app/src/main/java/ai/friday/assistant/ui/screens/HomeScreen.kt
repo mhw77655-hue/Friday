@@ -52,6 +52,23 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
     var maintenanceRunning by remember { mutableStateOf(false) }
     var maintenanceStatus by remember { mutableStateOf("") }
+    var maintenanceOutcomes by remember {
+        mutableStateOf<List<ai.friday.assistant.bootstrap.FridayOneButtonMaintenance.LaneStatus>>(emptyList())
+    }
+    var maintenanceOutcomesLoading by remember { mutableStateOf(false) }
+
+    fun refreshMaintenanceOutcomes() {
+        if (maintenanceOutcomesLoading) return
+        scope.launch {
+            maintenanceOutcomesLoading = true
+            maintenanceOutcomes = withContext(Dispatchers.IO) {
+                runCatching {
+                    ai.friday.assistant.bootstrap.FridayOneButtonMaintenance.statusSnapshot(context)
+                }.getOrDefault(emptyList())
+            }
+            maintenanceOutcomesLoading = false
+        }
+    }
     val individual = FridayEngine.fridayIndividual
     val cognitiveEngine = FridayEngine.cognitiveEngine
     val cognitiveFlow = cognitiveEngine?.cognitiveState ?: flowOf(CognitiveState())
@@ -192,6 +209,11 @@ fun HomeScreen(
                                 onSuccess = { it.summary() },
                                 onFailure = { "Maintenance could not start: " + (it.message ?: it.javaClass.simpleName) }
                             )
+                            if (result.isSuccess) {
+                                maintenanceOutcomes = withContext(Dispatchers.IO) {
+                                    ai.friday.assistant.bootstrap.FridayOneButtonMaintenance.statusSnapshot(context)
+                                }
+                            }
                             maintenanceRunning = false
                         }
                     }
@@ -208,6 +230,21 @@ fun HomeScreen(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
             )
+            TextButton(
+                onClick = ::refreshMaintenanceOutcomes,
+                enabled = !maintenanceOutcomesLoading,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (maintenanceOutcomesLoading) "READING LANE RESULTS…" else "REFRESH LANE RESULTS")
+            }
+            maintenanceOutcomes.forEach { lane ->
+                Text(
+                    lane.name + " · " + lane.state +
+                        if (lane.attempts > 0) " · attempt " + lane.attempts else "",
+                    style = FridayType.Technical.copy(color = FridayColors.TextSecondary),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
+                )
+            }
         }
     }
 }
