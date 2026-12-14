@@ -315,7 +315,7 @@ class FridayShellService : IFridayShellService.Stub() {
         }
         val expectedUser = if (uid == 0) "root" else "shell"
         val expectedName = BuildConfig.APPLICATION_ID + ":device-capability"
-        val primaryPs = runFixed("ps", "-A", "-o", "USER,PID,PPID,RSS,NAME")
+        val primaryPs = runFixed("ps", "-u", expectedUser, "-o", "USER,PID,PPID,RSS,NAME")
         val initial = parseFridayUserServiceProcesses(primaryPs, expectedUser, expectedName)
         // A newly connected UserService is the single live service for this
         // stable Shizuku package/tag. Shizuku issue #2603 documents that server
