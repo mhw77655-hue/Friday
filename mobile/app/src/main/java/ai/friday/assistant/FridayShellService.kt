@@ -317,7 +317,6 @@ class FridayShellService : IFridayShellService.Stub() {
         val expectedName = BuildConfig.APPLICATION_ID + ":device-capability"
         val primaryPs = runFixed("ps", "-A", "-o", "USER,PID,PPID,RSS,NAME")
         val initial = parseFridayUserServiceProcesses(primaryPs, expectedUser, expectedName)
-            ?: parseFridayUserServiceProcesses(runFixed("ps", "-A"), expectedUser, expectedName)
         // A newly connected UserService is the single live service for this
         // stable Shizuku package/tag. Shizuku issue #2603 documents that server
         // restarts can leave old same-name UserService processes re-parented to
@@ -358,7 +357,6 @@ class FridayShellService : IFridayShellService.Stub() {
         val parsed = if (sweepAttempted) {
             val refreshed = runFixed("ps", "-A", "-o", "USER,PID,PPID,RSS,NAME")
             parseFridayUserServiceProcesses(refreshed, expectedUser, expectedName)
-                ?: parseFridayUserServiceProcesses(runFixed("ps", "-A"), expectedUser, expectedName)
         } else {
             initial
         }
@@ -366,7 +364,7 @@ class FridayShellService : IFridayShellService.Stub() {
         val terminationVerified = if (finalPids == null) emptyList()
             else terminationRequested.filterNot { it in finalPids }
         val initParented = parsed?.let { initParentedFridayUserServiceCandidates(it, pid) }.orEmpty()
-        if (sweepAttempted && initParented.isNotEmpty()) helperReapAttempted.set(false)
+        if (sweepAttempted && (parsed == null || initParented.isNotEmpty())) helperReapAttempted.set(false)
         val scan = if (parsed == null) "unavailable" else if (terminationRequested.isEmpty()) "observed" else "observed_after_reap"
         val helperCount = parsed?.size ?: -1
         val initParentedRssMb = initParented.sumOf { it.rssKb } / 1024L
