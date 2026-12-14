@@ -20,14 +20,10 @@ class VoiceModelManifestTest {
         )
         assertFalse(entry.downloadUrl.isBlank())
     }
-@Test fun defaultEnglishVoiceDoesNotSelectAnUnprovisionablePiperPack() {
+
+    @Test fun defaultEnglishVoiceDoesNotSelectAnUnprovisionablePiperPack() {
         assertEquals("system", defaultVoiceProviderForLanguage("en"))
         assertEquals("system", defaultVoiceProviderForLanguage("en", "piper"))
         assertFalse(VoiceModelManifest.ALL.any { it.providerId == "piper" })
     }
 }
- {
-        assertEquals("system", defaultVoiceProviderForLanguage("en"))
-        assertEquals("system", defaultVoiceProviderForLanguage("en", "piper"))
-        assertFalse(VoiceModelManifest.ALL.any { it.providerId == "piper" })
-    }
