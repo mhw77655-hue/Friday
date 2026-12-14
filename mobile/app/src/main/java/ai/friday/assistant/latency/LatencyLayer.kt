@@ -24,6 +24,14 @@ import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.ConcurrentHashMap
 
 /**
+ * The bounded failure reply is a control signal, not generated model content.
+ * Its terminal error status drives the local-expression fallback instead.
+ */
+internal fun isDeliverableModelReply(reply: String): Boolean =
+    reply.isNotBlank() &&
+        reply != ai.friday.assistant.model.ModelManager.MODEL_SERVER_UNREACHABLE_REPLY
+
+/**
  * Latency-first response layer.
  *
  * Splits the conversation loop into two paths:
@@ -290,7 +298,12 @@ object LatencyLayer {
     private fun startCollectors(p: LatencyPipeline, mm: ai.friday.assistant.model.ModelManager) {
         scope.launch {
             mm.lastReply.collect { reply ->
-                if (reply.isNotBlank()) p.onReplyReady(reply)
+                if (isDeliverableModelReply(reply)) {
+                    p.onReplyReady(reply)
+                }
+                // The failure sentinel is intentionally not delivered as model
+                // output. The following terminal error status settles the
+                // pending turn through onBridgeStatus and its explicit fallback.
             }
         }
         scope.launch {
