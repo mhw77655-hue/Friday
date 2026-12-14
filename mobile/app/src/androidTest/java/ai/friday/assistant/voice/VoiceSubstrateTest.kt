@@ -67,7 +67,7 @@ class VoiceSubstrateTest {
             val caps = host.capabilitiesJson()
             assertNotNull("capabilities JSON crosses the boundary", caps)
             assertTrue("capabilities expose the Kokoro model", caps!!.contains("kokoro-int8-en-v0_19"))
-            assertFalse("retired Piper model is not advertised", caps.contains("piper-en-us-amy-low"))
+            assertTrue("retired Piper model is not advertised", !caps.contains("piper-en-us-amy-low"))
             assertTrue("capabilities expose the Sherpa provider", caps.contains("\"id\":\"sherpa\""))
             assertTrue("capabilities expose the installed Android system TTS provider", caps.contains("\"id\":\"system\""))
 
