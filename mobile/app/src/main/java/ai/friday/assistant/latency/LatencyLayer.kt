@@ -833,7 +833,10 @@ class LatencyPipeline(
                                 failureCode = "OTHER",
                                 componentId = "LatencyPipeline"
                             )
-                            runCatching { outcomeObserver(input, reply) }
+                            runCatching {
+                                if (processAlgorithm != null) processAlgorithm.recordDeliveredOutcome(input, reply)
+                                else outcomeObserver(input, reply)
+                            }
                         }
                 }
                 if (localReplies.isEmpty()) {
