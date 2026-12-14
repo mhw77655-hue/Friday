@@ -45,10 +45,14 @@ enum class ResourcePreference { BATTERY, BALANCED, QUALITY }
 fun defaultVoiceProviderForLanguage(language: String, preferredProvider: String? = null): String {
     val requested = preferredProvider?.trim().orEmpty()
     val isArabic = language.trim().lowercase().startsWith("ar")
-    if (isArabic && requested.isBlank()) return "sherpa-arabic"
-    // "piper" was the old default, but that pack has no in-app installer and
-    // is not shipped. Migrate stale persisted profiles to the guaranteed
-    // on-device Android provider rather than selecting an unavailable model.
+    // The default/system and legacy Piper preferences should still allow the
+    // Arabic-capable local provider to be considered first. The selector checks
+    // whether its files are present and falls back to Android TTS if not.
+    if (isArabic && (requested.isBlank() || requested == "system" || requested == "piper")) {
+        return "sherpa-arabic"
+    }
+    // "piper" was the old English default, but that pack has no in-app installer
+    // and is not shipped. Migrate stale English profiles to Android offline TTS.
     if (requested == "piper" || requested.isBlank()) return "system"
     return requested
 }
