@@ -6,6 +6,7 @@ import ai.friday.assistant.env.ModelProviderType
 import ai.friday.assistant.model.adapters.HeuristicAdapter
 import ai.friday.assistant.model.config.ProviderConfig
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.cancel
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.collect
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -148,6 +150,30 @@ class ModelManagerTest {
         assertFalse(m.providerHealths.value.containsKey(ModelProviderType.CLOUD))
         assertFalse(m.providerHealths.value.containsKey(ModelProviderType.REMOTE_FRIDAY))
         assertTrue(m.providerHealths.value.getValue(ModelProviderType.HEURISTIC).isHealthy)
+    }
+
+    @Test
+    fun `periodic health checks are idempotent and can be cancelled by their owner`() {
+        val scope = CoroutineScope(Dispatchers.Default)
+        val m = ModelManager(
+            context = null,
+            scope = scope,
+            autoSweep = false
+        )
+        val jobField = ModelManager::class.java.getDeclaredField("healthCheckJob").apply {
+            isAccessible = true
+        }
+
+        m.startHealthChecks(intervalMs = 60_000L)
+        val firstJob = jobField.get(m) as Job
+        assertTrue("health loop should be active after start", firstJob.isActive)
+
+        m.startHealthChecks(intervalMs = 60_000L)
+        assertSame("repeated starts must not create another health loop", firstJob, jobField.get(m))
+
+        m.stopHealthChecks()
+        assertTrue("owner stop must cancel the periodic health loop", firstJob.isCancelled)
+        scope.cancel()
     }
 
     @Test
