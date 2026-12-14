@@ -74,6 +74,12 @@ object ScreenBridge {
                 )
                 return
             }
+            // A callback can arrive after ensureVerifiedBinding timed out and
+            // requested removal. Never publish a late service into the live slot.
+            if (!bindingInProgress) {
+                rejectUserService("late UserService connection after cancellation")
+                return
+            }
             service = candidate
             verifiedUid = uid
             verifiedIdentity = identity
