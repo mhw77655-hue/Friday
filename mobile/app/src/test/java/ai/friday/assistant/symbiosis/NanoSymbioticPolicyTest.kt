@@ -291,7 +291,7 @@ class NanoSymbioticPolicyTest {
     }
 
     @Test
-    fun `Qwen 0.6B load is denied at both observed memory snapshots to protect Android`() {
+    fun `Qwen 06B load is denied at both observed memory snapshots to protect Android`() {
         val workingSet = ModelWorkingSetEstimate(
             modelFileBytes = 396_704_416L,
             directWeightBytes = 396_704_416L,
