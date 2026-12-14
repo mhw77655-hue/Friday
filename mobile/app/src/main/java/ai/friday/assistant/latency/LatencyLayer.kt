@@ -815,32 +815,9 @@ class LatencyPipeline(
                 logTurn(true, SOFT_ERROR_TEXT)
             } else {
                 val localReplies = unresolved.mapNotNull { (pendingId, input) ->
-                    runCatching { modelFreeReply?.invoke(input) }.getOrNull()
+                    val reply = runCatching { modelFreeReply?.invoke(input) }.getOrNull()
                         ?.takeIf { it.isNotBlank() }
-                        ?.also { reply ->
-                            ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
-                                pendingId,
-                                ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.LOCAL_FALLBACK_SELECTED,
-                                ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Route.MODEL_FREE,
-                                ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.SUCCEEDED,
-                                componentId = "LatencyPipeline"
-                            )
-                            ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
-                                pendingId,
-                                ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.TURN_SETTLED,
-                                ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Route.MODEL_FREE,
-                                ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.FAILED,
-                                failureCode = "OTHER",
-                                componentId = "LatencyPipeline"
-                            )
-                            runCatching {
-                                if (processAlgorithm != null) processAlgorithm.recordDeliveredOutcome(input, reply)
-                                else outcomeObserver(input, reply)
-                            }
-                        }
-                }
-                if (localReplies.isEmpty()) {
-                    unresolved.forEach { (pendingId, _) ->
+                    if (reply == null) {
                         ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
                             pendingId,
                             ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.TURN_SETTLED,
@@ -849,7 +826,31 @@ class LatencyPipeline(
                             failureCode = "OTHER",
                             componentId = "LatencyPipeline"
                         )
+                        null
+                    } else {
+                        ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
+                            pendingId,
+                            ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.LOCAL_FALLBACK_SELECTED,
+                            ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Route.MODEL_FREE,
+                            ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.SUCCEEDED,
+                            componentId = "LatencyPipeline"
+                        )
+                        ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
+                            pendingId,
+                            ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.TURN_SETTLED,
+                            ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Route.MODEL_FREE,
+                            ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.FAILED,
+                            failureCode = "OTHER",
+                            componentId = "LatencyPipeline"
+                        )
+                        runCatching {
+                            if (processAlgorithm != null) processAlgorithm.recordDeliveredOutcome(input, reply)
+                            else outcomeObserver(input, reply)
+                        }
+                        reply
                     }
+                }
+                if (localReplies.isEmpty()) {
                     // One bridge outage is one failure event, even when a burst
                     // left several requests queued against the same dead bridge.
                     appendTurn(Turn(fromFriday = true, text = SOFT_ERROR_TEXT, providerSucceeded = false))
