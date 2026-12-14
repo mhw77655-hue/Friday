@@ -18,7 +18,8 @@ import ai.friday.assistant.selfrepair.SourcePatch
  * Current implementations fail closed:
  *  - [LocalTestSandboxExecutor] rejects because the in-process spec harness
  *    cannot prove that an executable artifact was derived from the source patch.
- *  - [CloudVmSandboxExecutor] rejects until a provisioned isolated VM exists.
+ *  - [CloudVmSandboxExecutor] is a deprecated compatibility adapter and always
+ *    rejects. Friday does not provision or depend on an external VM.
  *
  * A test-only fake may be injected in unit tests to verify gate ordering, but
  * that fake is not evidence that a real source patch is safe.
