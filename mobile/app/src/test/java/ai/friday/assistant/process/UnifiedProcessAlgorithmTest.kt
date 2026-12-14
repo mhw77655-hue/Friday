@@ -125,8 +125,8 @@ class UnifiedProcessAlgorithmTest {
         assertEquals("ILLEGAL_STATE", failed.evidence["failure_code"])
         assertEquals("java.lang.IllegalStateException", failed.failureClass)
         assertEquals("[REDACTED]", failed.evidence["failure_message"])
-        assertTrue("The diagnostic must retain safe stack coordinates.", failed.failureStack.orEmpty().isNotBlank())
-        assertFalse(failed.failureStack.orEmpty().contains("private exception text must not be recorded"))
+        assertTrue("The diagnostic must retain safe stack coordinates.", failed.failureStack.isNotEmpty())
+        assertFalse(failed.failureStack.any { it.contains("private exception text must not be recorded") })
         assertEquals(UnifiedProcessAlgorithm.ProcessEvent.LOCAL_EXPRESSION_REQUIRED, failed.evidence["fallback"])
         assertTrue(result.transitions.any { it.organId == "expression.local" && it.success })
         assertFalse(result.transitions.any { transition ->
