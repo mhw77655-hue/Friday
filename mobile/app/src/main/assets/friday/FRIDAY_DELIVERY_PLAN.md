@@ -4961,3 +4961,35 @@ No public release is authorized by this section; retain a signed candidate until
 7. Publish a public release only after physical-device, provider, Builder and AntiGem acceptance and explicit owner approval.
 
 No public release is authorized by this section. Keep the production-signed candidate private until all acceptance gates pass.
+
+
+## 48.25.43 — Verified signed candidate 1.0.1463; remaining acceptance and owner network boundary (2026-12-14)
+
+### Exact source and verification evidence
+
+- Current mainline source: `092c12e5431c42f74898c957bcc43da9119f5767`.
+- Mainline build run [#49308751893](https://github.com/mhw77655-hue/Friday/actions/runs/49308751893) completed successfully: all 15 jobs passed, including six JVM shards, aggregate JVM evidence, whole-repository source/Kotlin audit, embedded OmniRoute Android runtime preparation, Android Lint, debug APK build, disposable Android 15 emulator instrumentation, and phone-acceptance debug-candidate packaging.
+- The emulator report contains **121 tests, 0 failures, 2 skipped**. The AArch64 worker execution test was skipped because the emulator primary ABI is x86_64; it verified packaged ARM64 ELF presence but did not execute the worker. The superseded-version updater test was skipped because the seed test APK does not satisfy its non-seed-version precondition.
+- Signed-release workflow [#49314615966](https://github.com/mhw77655-hue/Friday/actions/runs/49314615966) completed successfully. The canonical plan matched the APK-bundled copy before build; source freshness passed before and after build; the pinned ARMv8 worker build passed; production APK assembly and signature verification passed.
+- Candidate metadata: package `ai.friday.assistant`, version `1.0.1463`, versionCode `2463`, source commit above, certificate SHA-256 `FD84811F911585D8152DC2BFFF700D8FCE36D5A07DF392BE89F91D5646A6D1B8`, APK SHA-256 `d305c8058bdb6485bc29b6fb3aa1e7d0fa93232070afeb630c2e780f99e34621`.
+- Signed Actions artifact: `friday-signed-release-1463`, artifact ID `16769075503`. The artifact was independently downloaded and its APK SHA-256 recomputed against metadata.
+- The candidate was **not published** as a GitHub Release. The normal publication input was false and the one-time source allowlist did not match; the verified signed candidate was retained. No public release is authorized by this checkpoint.
+
+### Remaining product gaps — do not close on CI evidence
+
+1. **Physical ARM64 acceptance:** the AArch64 worker has not yet been executed by the CI emulator. On the enrolled phone, verify installed version/source/signer, actual worker READY, a real offline model response, unload/reload, process restart and measured memory/latency. No physical-device acceptance is claimed here.
+2. **Resident model provisioning:** Qwen3-0.6B Q4_K_M is pinned at 396,704,416 bytes with SHA-256 `b0638f08417a2d3c8652760462eb5407c6e30173cf9608ad0820757a281eea0e`, but no current evidence proves a successful production-device load and offline generation. The current downloader still uses Hugging Face URLs. Under the owner's latest explicit boundary (Friday, AntiGem, ChatGPT/OpenAI and GitHub only), this source must be moved to a provenance-verified GitHub-hosted asset or bundled APK asset before the in-app provisioning objective can be accepted. Do not substitute an unverified third-party mirror.
+3. **Semantic memory:** `UnavailableEmbeddingProvider` reports the missing capability once and keeps lexical retrieval active. It is not an embedding model. A real tokenizer, model asset, on-device inference path and held-out retrieval acceptance remain open.
+4. **Builder/Fabricator:** `FabricatorEngine`, `FabricatorCapabilityBridge` and `FileFabricationArtifactStore` exist, but no production `FabricationBackend` is registered/constructed in `FridayEngine`; the source still states Android has no source-builder consumer. Do not call the presence of orchestration/storage a working Builder backend.
+5. **Owner network boundary:** embedded OmniRoute runtime packaging is verified, but it does not authorize arbitrary external model-provider accounts or unrelated third-party endpoints. The owner's latest direction limits external collaboration to ChatGPT/OpenAI and GitHub, with AntiGem's local loopback bridge. The current Hugging Face model downloader and remote Live Control relay therefore remain unresolved. Replace the relay with a GitHub-only, authenticated, bounded, read-only queue before claiming the app is self-contained under that boundary.
+6. **AntiGem and device bridge:** source and regression coverage exist, but fresh physical pairing, report retrieval, report-to-task handoff and current phone state still require device acceptance.
+
+### Required next sequence
+
+- Keep this signed candidate available for owner installation; do not publish it publicly.
+- After installation, obtain a fresh privacy-minimised phone snapshot and verify package version, source revision, signer and post-install health.
+- Run AntiGem's piece-by-piece physical acceptance, including ARM64 worker execution, actual resident model generation, update behavior and local bridge/report handoff.
+- Continue source implementation for GitHub-only model provisioning and Live Control, real semantic embeddings, and production Fabricator backend wiring; each requires regression tests and exact-head CI.
+- Keep the objective ledger open until the physical-device and product-capability gates above are independently evidenced.
+
+This section supersedes older release checkpoints that refer to 1.0.1453/1.0.1458 as the next candidate. It does not supersede the owner's latest architecture restriction with the older OmniRoute/provider-account requirements.
