@@ -2,61 +2,56 @@
 
 Date: 2026-12-14  
 Repository: `mhw77655-hue/Friday`  
-Repair branch: `repair/forensic-audit-f01-f14`  
-Audit baseline on main: `0c18a8ad477c2d7a91a6feef100f85d5057032a6`  
-Latest inspected repair-branch head: `ba4113bddc77ea172fb4bedfa7065e4b15f9af31`
+Original audit baseline: `0c18a8ad477c2d7a91a6feef100f85d5057032a6`  
+Integrated repair commit: `ebb07b2cca4f6205040c3df74f294737e266d7c9`  
+Exact-head PR verification: [run 49197377213](https://github.com/mhw77655-hue/Friday/actions/runs/49197377213)  
+Post-merge main verification: [run 49202450410](https://github.com/mhw77655-hue/Friday/actions/runs/49202450410)
 
-This ledger records the disposition of every F01–F19 item from
-`FRIDAY_COMPLETE_FORENSIC_FAILURE_AUDIT.md/.json`. A source correction,
-a passing CI run, and physical-device acceptance are separate claims.
+This ledger separates source repair, CI evidence, physical-device acceptance and still-unimplemented capability. A green build is not proof of handset behavior or product completion.
 
-## Summary
+## Current result
 
-- Corrected in the repair branch: F02–F05, F08–F10, F13, F15, F18.
-- Corrected by removing an unavailable advertised capability: F14.
-- Existing owner-controlled behavior makes the audit finding invalid or intentionally unsupported: F06, F07, F11, F12.
-- Branch-baseline issue resolved by starting the repair branch from the then-current main: F19.
-- Requires merge and exact-main verification: F01.
-- Source mitigations exist, but physical-device acceptance remains outstanding: F16 and F17.
+- PR #476 was merged to `main` as `ebb07b2cca4f6205040c3df74f294737e266d7c9`.
+- Exact-head PR run 49197377213 completed successfully: 2,530 JVM tests, zero failures/errors/skips; disposable Android phone-twin instrumentation 121 tests, 1 skipped, zero failures; debug APK build and candidate packaging passed; embedded OmniRoute Android runtime artifact was built and uploaded.
+- At the time this ledger was updated, post-merge main run 49202450410 had started and was still in progress. F01 is not closed until that exact main run completes successfully.
+- The canonical delivery plan and APK-bundled copy have matching blob SHA `1df6cf73aea8273196a4586a3053e381ccd8df8d`.
+- Physical Friday Live Inspection is currently unreachable: the bridge reported that the tunnel-client had not been seen for 300 seconds. This is unavailable device evidence, not a pass or a failure result.
+- No public/signed release is claimed.
 
 ## Finding register
 
-| ID | Disposition | Evidence / rationale |
+| ID | Disposition | Evidence / remaining boundary |
 |---|---|---|
-| F01 | **Branch fixed; main verification pending** | The repair branch passed workflow run [49182511404](https://github.com/mhw77655-hue/Friday/actions/runs/49182511404) at head `65785d19a2f85931c3a126805b87e3fc1ad53d02`: all six JVM shards, aggregate evidence, disposable Android phone-twin instrumented tests, debug APK and candidate packaging succeeded. The branch is not merged, so the historical main failure is not yet closed on main. A new exact-head workflow is required after the latest voice corrections. |
-| F02 | **Corrected** | Streaming prompt now builds memory context using Kotlin interpolation and sends the resulting content. `ModelManagerTest.streaming conversation injects actual retrieved memory content` asserts the actual memory text is present. |
-| F03 | **Corrected** | `sendWithContextAsync` preserves cancellation and converts genuine generation exceptions into a bounded failure reply plus a failure-surface report. It no longer silently returns a generic success-shaped result. Regression coverage is in `ModelManagerTest`. |
-| F04 | **Corrected** | Failure reply is written before terminal failure status/callback publication. Tests observe the reply at the instant the failure status becomes visible. |
-| F05 | **Corrected with privacy protection** | UPA transition evidence retains exception class, a redacted message-presence marker, and bounded source stack locations; it does not persist raw exception messages that may contain user data. `UnifiedProcessAlgorithmTest` verifies class, redaction, stack and failure route. |
-| F06 | **Audit recommendation rejected; current behavior intentional** | Friday's speech input uses `createOnDeviceSpeechRecognizer`, checks on-device recognition availability, and explicitly reports that network recognition is disabled. The audit's proposed dynamic cloud-STT switch conflicts with the binding product requirement that ordinary human-side Friday remains network-independent. Do not add a cloud STT preference or cloud fallback. |
-| F07 | **Not a production leak; finding's lifecycle assumption is incorrect** | The three executors are lazily created by the main-process `Application` and are process-scoped, not owned by `FridayRuntimeService`. Stopping the foreground service does not terminate the application process; shutting these executors at service stop would break later app/background submissions. Android reclaims process threads when it terminates the process. A production `Application.onTerminate` hook is not a reliable device lifecycle mechanism. Do not tie app-process executors to service stop. |
-| F08 | **Corrected** | Model health checks have a retained cancellable job, idempotent start, explicit stop, cancellation propagation and warning evidence for transient exceptions rather than fabricating a measured unhealthy result. |
-| F09 | **Unsafe endpoint removed; fallback made explicit** | The nonexistent `127.0.0.1:8080/embedding` llama-server call was removed. The provider now fails fast as unavailable and retrieval uses the explicitly identified lexical fallback. This closes the connection defect, but does not claim learned semantic embeddings are shipped. |
-| F10 | **Corrected** | Previously empty catch blocks in telemetry parsing and TTS player cleanup now log the exception with source context. |
-| F11 | **Intentionally unsupported; fail-closed adapter retained** | A separately provisioned cloud VM is not an approved Friday dependency. The compatibility adapter is deprecated, not wired into the live engine, and fails closed so candidate promotion cannot pretend stress verification occurred. Candidate verification must use Friday-owned/app-managed execution or repository CI. Do not implement a new external VM service against the owner's architecture. |
-| F12 | **Already has an owner-controlled stop path** | `FridayRuntimeService.ACTION_STOP` stops owned microphone capture, removes foreground state, calls `stopSelf`, and returns `START_NOT_STICKY`. `FridayRuntimeController.disable/stopIfNoPersistentOwner` stops the service when no owner-enabled keep-alive or Live Control grant remains. `START_STICKY` applies only to the enabled persistent-runtime path. |
-| F13 | **Corrected** | Live Control detaches the cached client before stopping it; server revocation resets the client and then publishes the terminal revoked state. Instrumented regression coverage verifies no stale cached transport remains after revocation. |
-| F14 | **Corrected by removing the unsupported default advertisement** | Piper Amy had no in-app provisioning path and was not bundled, yet it was the default provider and shown as the preferred voice. The repair removes Piper from the shipped provider registry and available voice manifest, migrates the stale `piper` preference to `system`, and updates Voice Studio to state that Android's installed offline TTS is the active default. A regression test asserts the English default is `system` and the shipped manifest contains no Piper provider. This does not claim Piper is installed. |
-| F15 | **Source-level failure containment corrected; device reproduction still useful** | UPA now captures bounded failure evidence and returns an explicit neural-cognition failure for a failed selected neural route; it does not disguise that exception as a successful local-expression reply. `UnifiedProcessAlgorithmTest.neural cognition failure is explicit and never degrades into local expression` exercises the failure path. The original handset exception still needs reproduction against a physical device to identify whether the same exception occurs there. |
-| F16 | **Diagnostic evidence improved; physical-device acceptance pending** | The watchdog now records the main thread's state and bounded stack-frame locations when a heartbeat timeout occurs. The instrumented test asserts the blocked UI stack is present in the report. The reported ~3500 ms event has not been re-probed on the owner's physical handset; do not call the watchdog behavior fully accepted until that test is run. |
-| F17 | **Admission safeguards strengthened; physical-device acceptance pending** | Model admission now includes a conservative Android reserve, runtime overhead, total-memory/low-memory-threshold scaling and OOM/PSI pressure denial. Regression tests cover reserve calculation, headroom and recent OOM kills. This is not proof that the owner's phone can load a particular model without killing other system apps; physical-device telemetry and a controlled load test remain required. |
-| F18 | **Source-level identity safeguard corrected** | `lastNeuralModelId` is updated only after a successful generation from a pinned, available model handle using `modelBackend.resolvedModelId`; heuristic fallback does not set neural identity. Tests assert unsuccessful finishes and typed admission failures never record a neural model identity. |
-| F19 | **Repair baseline synchronized** | The repair PR base is main `0c18a8ad477c2d7a91a6feef100f85d5057032a6`, the current main inspected for this repair. The earlier stale local checkout finding does not describe the repair branch's baseline. |
+| F01 | **Repair merged; post-merge main verification pending** | The original mainline run 49135650262 failed a JVM test and correctly blocked signing. The repaired exact PR head passed run 49197377213 and is now merged. Run 49202450410 must pass on the resulting main SHA before F01 is closed. |
+| F02 | **Corrected** | Streaming prompt memory interpolation is real Kotlin interpolation; regression coverage asserts retrieved memory content reaches the backend prompt. |
+| F03 | **Corrected** | Generation exceptions/cancellation are no longer converted silently into generic success-shaped replies. Terminal failure is surfaced with bounded, privacy-safe evidence and a bounded failure response. |
+| F04 | **Corrected** | Failure reply publication precedes terminal failure status/callback publication. Regression tests observe the reply when failure status becomes visible. Successful status/reply ordering is separately tested for attribution. |
+| F05 | **Corrected with privacy protection** | UPA transitions preserve safe exception identity and bounded source stack coordinates. Raw exception message contents are not persisted; tests verify redaction and route attribution. |
+| F06 | **Original proposed cloud fallback rejected by owner architecture** | Ordinary human-side Friday must remain network-independent. Speech input must not silently switch to network recognition. Keep on-device recognition only and report missing on-device resources honestly. |
+| F07 | **Not a production leak; lifecycle assumption rejected** | The executors are application-process scoped, not owned by the foreground runtime service. Stopping that service must not terminate executors needed by other app/background work. Android reclaims process threads when the process exits. |
+| F08 | **Corrected** | Model health checks have idempotent start, a retained cancellable job, owner-controlled stop and cancellation propagation. |
+| F09 | **Dead endpoint removed; semantic capability still absent** | The nonexistent `127.0.0.1:8080/embedding` call is removed. The provider now returns explicit unavailability and retrieval uses a named lexical fallback. Friday does **not** yet ship learned semantic embeddings; implement a Friday-owned, network-independent embedding backend before claiming that capability. |
+| F10 | **Corrected** | Telemetry parsing and TTS teardown exceptions now produce diagnostic evidence instead of disappearing in empty catches. |
+| F11 | **External VM dependency retired; adapter fail-closed** | Friday must not depend on a separately provisioned cloud VM. The deprecated compatibility adapter is not wired into the live execution path and cannot report successful sandbox verification. |
+| F12 | **Existing owner-controlled stop path verified in source** | `FridayRuntimeService.ACTION_STOP` stops owned microphone capture, removes foreground state, calls `stopSelf` and returns `START_NOT_STICKY`; controller stop logic respects persistent owner grants. |
+| F13 | **Corrected** | Live Control detaches and stops cached transport on stop/revocation before publishing terminal revoked state. Regression coverage checks that no stale cached client remains. |
+| F14 | **Unsupported default advertisement removed** | Unprovisionable Piper is absent from the shipped provider registry/manifest and Voice Studio catalogue. Legacy preference migrates to system TTS; Arabic remains mapped to a provisionable offline provider. Actual availability still depends on installed offline voice data. |
+| F15 | **Corrected as an explicitly degraded outcome** | Synchronous UPA cognition failure may use the explicit local-expression fallback, but returns `success=false`, `degraded=true`, safe failure evidence and a failed settlement. Asynchronous ModelManager failure sentinels are not delivered as generated model output; terminal failure routes the pending turn through the local fallback and records the failed/degraded model-free settlement. JVM regression coverage exercises both paths. Physical reproduction remains unavailable. |
+| F16 | **Diagnostic source mitigation verified; handset acceptance pending** | Watchdog evidence includes main-thread state and bounded stack locations; instrumented coverage exercises a blocked UI path. The reported physical-device stall has not been re-probed on the owner's handset. |
+| F17 | **Admission safeguards and regression coverage added; handset acceptance pending** | Model admission accounts for Android/runtime reserve, memory headroom, low-memory threshold and OOM/PSI pressure. Tests cover reserve/headroom and OOM signals. A controlled load test on the owner's physical phone is still required. |
+| F18 | **Corrected at source level** | Neural identity is recorded only after successful generation from the pinned available backend handle, using the backend-resolved model ID. Heuristic fallback does not claim neural identity. |
+| F19 | **Resolved by merge** | The repair was based on main `0c18a8ad477c2d7a91a6feef100f85d5057032a6`; merge commit `ebb07b2cca4f6205040c3df74f294737e266d7c9` is now main. |
 
-## Owner-architecture corrections to the original audit
+## Additional whole-repository scan — not the original F01–F19 register
 
-Two proposed fixes in the original audit must not be applied:
-
-1. F06's dynamic cloud-STT preference conflicts with the requirement that ordinary human-side Friday remains available without network access. Keep platform on-device recognition only.
-2. F11's suggestion to implement the Cloud VM executor conflicts with the requirement that Friday's Builder/runtime not depend on an external VM service. Keep the adapter retired and fail-closed.
-
-F07 also must not be "fixed" by shutting down application-wide executors when the foreground service stops. These are different lifecycle owners.
+The exact-head CI produced a static scan over 627 production Kotlin files and syntax-checked 41 Python files plus 8 shell scripts. The Kotlin anti-drift scanner reported 328 candidate deviations and 602 observations, with zero model calls and no patch. Its candidate categories include named wires, flat thresholds, fixed classifications and meaning arbiters. These are **heuristic candidates**, not 328 confirmed runtime defects. They require manual interpretation against `.ralph/VISION.md` Sections 4, 12 and 13. Do not mass-delete legitimate platform, safety, protocol or lifecycle state types merely to drive the scanner count to zero. The separate whole-app call trace reported zero failure locations because no failure log was supplied; it is a navigation aid, not proof that no failures exist.
 
 ## Remaining acceptance gates
 
-1. Wait for and inspect a successful build workflow attached to the exact latest repair-branch head `ba4113bddc77ea172fb4bedfa7065e4b15f9af31` (or a newer head if more repairs are committed).
-2. Merge only after the exact-head checks and PR review are green; then verify a fresh CI run on the resulting main commit to close F01.
-3. Re-probe F16 and F17 on the owner's physical handset with captured diagnostics and controlled model-load evidence.
-4. Confirm the shipped APK uses Android offline TTS as the default and has no Piper entry in the provider registry or Voice Studio UI.
+1. Inspect the final result of post-merge main run 49202450410 and repair any newly exposed failure on main.
+2. Restore the enrolled phone's Live Control/Inspection connection; re-probe F16/F17 and capture physical-device evidence.
+3. Implement and verify a Friday-owned, network-independent semantic embedding backend before claiming semantic embedding support.
+4. Manually triage the 328 anti-drift candidates; keep confirmed defects distinct from heuristic observations.
+5. Preserve the exact plan parity and keep the signed candidate private. No public release is authorized by this ledger.
 
-A successful branch build is not a release, physical-device acceptance, or proof that all of Friday is complete.
+A successful PR run is not physical-device acceptance, semantic embedding delivery, a signed release or proof that all of Friday is complete.
