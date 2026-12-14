@@ -376,4 +376,41 @@ class FailureStoreTest {
             scope.cancel()
         }
     }
+
+    @Test
+    fun `malformed persisted records are counted and reported without hiding valid records`() = runBlocking {
+        val storage = MemoryStorage()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val reported = mutableListOf<String>()
+        try {
+            val store = FailureStore(
+                storage,
+                scope,
+                onStorageFailure = { message, _ -> synchronized(reported) { reported += message } }
+            )
+            val surface = FailureSurface()
+            store.attach(surface)
+            val valid = surface.report(FailureReport(
+                subsystem = "PERSISTENCE",
+                operation = "round_trip",
+                severity = FailureSeverity.RECOVERABLE,
+                category = FailureCategory.UNKNOWN,
+                message = "valid incident"
+            ))
+            withTimeout(3_000) {
+                while (store.persistedEventCount < 1) delay(10)
+            }
+            synchronized(storage.lines) { storage.lines.add(0, "{not-json") }
+
+            val loaded = store.loadRecent(10)
+            assertEquals(listOf(valid.id), loaded.map { it.id })
+            assertEquals(1L, store.malformedRecordCount)
+            assertTrue(synchronized(reported) {
+                reported.any { it.contains("malformed failure record at line 1") }
+            })
+        } finally {
+            scope.cancel()
+        }
+    }
+
 }
