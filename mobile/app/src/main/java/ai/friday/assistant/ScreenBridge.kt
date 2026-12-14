@@ -81,25 +81,13 @@ object ScreenBridge {
             _status.value = "bound · verified Shizuku uid=$uid"
         }
         override fun onServiceDisconnected(name: ComponentName?) {
-            bindingInProgress = false
-            service = null
-            verifiedUid = null
-            verifiedIdentity = null
-            _status.value = "disconnected"
+            rejectUserService("disconnected")
         }
         override fun onBindingDied(name: ComponentName?) {
-            bindingInProgress = false
-            service = null
-            verifiedUid = null
-            verifiedIdentity = null
-            _status.value = "binding died"
+            rejectUserService("binding died")
         }
         override fun onNullBinding(name: ComponentName?) {
-            bindingInProgress = false
-            service = null
-            verifiedUid = null
-            verifiedIdentity = null
-            _status.value = "empty binding"
+            rejectUserService("empty binding")
         }
     }
 
