@@ -570,10 +570,12 @@ class ModelManager(
         } else {
             snapshot.cpuLoadStatus
         }
-        return (primaryReason + " Measured admission snapshot: available RAM ${snapshot.availableMemoryMb} MB; " +
-            "low-memory=${snapshot.isLowMemory}; PSI level=${pressureLevel ?: "unknown"}; " +
-            "recent OOM kills=${snapshot.recentOomKills}; thermal level=${snapshot.thermalLevel}; " +
-            "CPU load=$cpu; battery=${snapshot.batteryPercent}%${if (snapshot.isCharging) " (charging)" else ""}.")
+        return (primaryReason + " Measured admission snapshot: raw host-available RAM ${snapshot.rawAvailableMemoryMb} MB / " +
+            "total ${snapshot.totalMemoryMb} MB; admission headroom ${snapshot.availableMemoryMb} MB; " +
+            "Android low-memory threshold ${snapshot.memoryThresholdMb} MB; low-memory=${snapshot.isLowMemory}; " +
+            "PSI level=${pressureLevel ?: "unknown"}; recent OOM kills=${snapshot.recentOomKills}; " +
+            "thermal level=${snapshot.thermalLevel}; CPU load=$cpu; " +
+            "battery=${snapshot.batteryPercent}%${if (snapshot.isCharging) " (charging)" else ""}.")
             .take(512)
     }
 
