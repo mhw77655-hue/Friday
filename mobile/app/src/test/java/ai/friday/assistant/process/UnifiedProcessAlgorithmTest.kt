@@ -150,8 +150,10 @@ class UnifiedProcessAlgorithmTest {
             )
         )
 
-        assertTrue(result.success)
+        assertFalse("A local expression after cognition failure is a degraded turn.", result.success)
+        assertTrue(result.degraded)
         assertEquals("Safe local expression.", result.replyText)
+        assertTrue(result.failure.orEmpty().contains("local fallback was used"))
         assertTrue(result.transitions.any { it.organId == "expression.local" && it.success })
     }
 
