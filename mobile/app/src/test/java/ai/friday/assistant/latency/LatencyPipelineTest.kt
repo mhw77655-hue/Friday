@@ -255,6 +255,17 @@ class LatencyPipelineTest {
     }
 
     @Test
+    fun `bounded model failure reply is not classified as generated model output`() {
+        assertFalse(
+            isDeliverableModelReply(
+                ai.friday.assistant.model.ModelManager.MODEL_SERVER_UNREACHABLE_REPLY
+            )
+        )
+        assertFalse(isDeliverableModelReply("   "))
+        assertTrue(isDeliverableModelReply("A real generated response"))
+    }
+
+    @Test
     fun `confirmed model failure falls back to Friday's independent local expression and records the route`() {
         val diagnosticDirectory = Files.createTempDirectory("friday-model-fallback-diagnostics").toFile()
         ai.friday.assistant.diagnostics.FridayTurnDiagnostics.initialize(diagnosticDirectory)
