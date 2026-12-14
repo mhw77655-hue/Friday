@@ -317,6 +317,8 @@ class LatencyPipelineTest {
             diagnostic.contains("LOCAL_FALLBACK_SELECTED") && diagnostic.contains("MODEL_FREE"))
         assertTrue("the local fallback must settle the same exchange",
             diagnostic.contains("TURN_SETTLED"))
+        assertTrue("a local response after neural failure must remain a degraded turn",
+            diagnostic.contains("FAILED"))
     }
 
     @Test
