@@ -2,8 +2,11 @@ package ai.friday.assistant.memory
 
 import android.content.Context
 import android.database.Cursor
+import android.content.ContentValues
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
 /**
  * Production Android-native [MemoryGraphStore] backed by
@@ -40,6 +43,14 @@ class AndroidMemoryGraphStore(
             if (oldVersion < 2) {
                 val present = existingColumnNames(db)
                 for (column in V2_ADDED_COLUMNS) {
+                    if (column.substringBefore(' ') !in present) {
+                        db.execSQL("ALTER TABLE nodes ADD COLUMN $column")
+                    }
+                }
+            }
+            if (oldVersion < 3) {
+                val present = existingColumnNames(db)
+                for (column in V3_ADDED_COLUMNS) {
                     if (column.substringBefore(' ') !in present) {
                         db.execSQL("ALTER TABLE nodes ADD COLUMN $column")
                     }
@@ -136,6 +147,7 @@ class AndroidMemoryGraphStore(
             db.execSQL(
                 "UPDATE nodes SET subject = '[redacted]', predicate = '[redacted]', " +
                     "object = '[redacted]', source = '[redacted]', " +
+                    "embedding = NULL, embeddingModelId = NULL, " +
                     "validUntil = COALESCE(validUntil, ?) WHERE $where",
                 arrayOf<Any>(clock(), needle, needle, needle, needle)
             )
@@ -171,6 +183,20 @@ class AndroidMemoryGraphStore(
         return true
     }
 
+    override fun updateEmbedding(id: String, modelId: String, embedding: FloatArray): Boolean {
+        require(modelId.isNotBlank() && modelId.length <= 200)
+        require(embedding.size in 8..16_384 && embedding.size % 8 == 0)
+        require(embedding.all(Float::isFinite))
+        val bytes = ByteBuffer.allocate(embedding.size * Float.SIZE_BYTES)
+            .order(ByteOrder.LITTLE_ENDIAN)
+        embedding.forEach(bytes::putFloat)
+        val values = ContentValues().apply {
+            put("embedding", bytes.array())
+            put("embeddingModelId", modelId)
+        }
+        return db.update("nodes", values, "id = ?", arrayOf(id)) > 0
+    }
+
     private fun queryNodes(sql: String, args: Array<out Any>): List<MemoryNode> {
         val out = mutableListOf<MemoryNode>()
         val cursor = db.rawQuery(sql, args.map { it.toString() }.toTypedArray())
@@ -187,6 +213,8 @@ class AndroidMemoryGraphStore(
                         validUntil = cursor.longOrNull("validUntil"),
                         supersededBy = cursor.stringOrNull("supersededBy"),
                         accessibility = cursor.floatOrNull("accessibility"),
+                        embedding = cursor.blobOrNull("embedding")?.let(::decodeEmbedding),
+                        embeddingModelId = cursor.stringOrNull("embeddingModelId"),
                         relevance = cursor.floatOrNull("relevance"),
                         importance = cursor.floatOrNull("importance"),
                         uncertainty = cursor.floatOrNull("uncertainty"),
@@ -215,6 +243,21 @@ class AndroidMemoryGraphStore(
     private fun Cursor.floatOrNull(column: String): Float? {
         val idx = getColumnIndexOrThrow(column)
         return if (isNull(idx)) null else getFloat(idx)
+    }
+
+    private fun Cursor.blobOrNull(column: String): ByteArray? {
+        val idx = getColumnIndexOrThrow(column)
+        return if (isNull(idx)) null else getBlob(idx)
+    }
+
+    private fun decodeEmbedding(bytes: ByteArray): FloatArray? {
+        if (bytes.isEmpty() || bytes.size % Float.SIZE_BYTES != 0) return null
+        val dimension = bytes.size / Float.SIZE_BYTES
+        if (dimension !in 8..16_384 || dimension % 8 != 0) return null
+        val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        return FloatArray(dimension) {
+            buffer.float.takeIf(Float::isFinite) ?: return null
+        }
     }
 
     override fun close() {
@@ -248,7 +291,7 @@ class AndroidMemoryGraphStore(
          * the six split signals. Bumping the version is what makes the
          * onUpgrade ALTERs run on a device that already has a v1 database.
          */
-        const val SCHEMA_VERSION = 2
+        const val SCHEMA_VERSION = 3
 
         const val CREATE_NODES =
             "CREATE TABLE nodes (" +
@@ -268,7 +311,9 @@ class AndroidMemoryGraphStore(
                 "uncertainty REAL, " +
                 "novelty REAL, " +
                 "consent REAL, " +
-                "cost REAL)"
+                "cost REAL, " +
+                "embedding BLOB, " +
+                "embeddingModelId TEXT)"
 
         /** Added in v2; nullable so every existing row keeps its values. */
         val V2_ADDED_COLUMNS = listOf(
@@ -282,9 +327,15 @@ class AndroidMemoryGraphStore(
             "cost REAL"
         )
 
+        /** Added in v3; vector identity prevents cross-model embedding reuse. */
+        val V3_ADDED_COLUMNS = listOf(
+            "embedding BLOB",
+            "embeddingModelId TEXT"
+        )
+
         /** Every column a read maps back into a [MemoryNode], in one place. */
         const val NODE_COLUMNS =
             "id, subject, predicate, object, source, validFrom, validUntil, " +
-                "supersededBy, accessibility, relevance, importance, uncertainty, novelty, consent, cost"
+                "supersededBy, accessibility, relevance, importance, uncertainty, novelty, consent, cost, embedding, embeddingModelId"
     }
 }
