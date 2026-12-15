@@ -193,75 +193,65 @@ test("validates correlated completed results and rejects mismatched identities",
 });
 
 
-test("allows scoped Shizuku accessibility activation and virtual second-screen operations", () => {
-  const start = buildEngineeringCommand(
-    "ui.second_screen.start", {}, "virtual-screen-start-0001", revision, 1_800_000_000_000
-  );
-  const shot = buildEngineeringCommand(
-    "ui.second_screen.screenshot", {}, "virtual-screen-shot-0001", revision, 1_800_000_000_000
-  );
-  const tap = buildEngineeringCommand(
-    "ui.second_screen.tap", { display_id: 3, x: 120, y: 240 },
-    "virtual-screen-tap-0001", revision, 1_800_000_000_000
-  );
-  const type = buildEngineeringCommand(
-    "ui.second_screen.type", { display_id: 3, text: "Friday test" },
-    "virtual-screen-type-0001", revision, 1_800_000_000_000
-  );
-  const swipe = buildEngineeringCommand(
-    "ui.second_screen.swipe",
-    { display_id: 3, x1: 100, y1: 200, x2: 100, y2: 800, duration_ms: 400 },
-    "virtual-screen-swipe-01", revision, 1_800_000_000_000
-  );
-  const key = buildEngineeringCommand(
-    "ui.second_screen.key", { display_id: 3, key_code: 4 },
-    "virtual-screen-key-001", revision, 1_800_000_000_000
-  );
-  const stop = buildEngineeringCommand(
-    "ui.second_screen.stop", {}, "virtual-screen-stop-0001", revision, 1_800_000_000_000
-  );
-  const enable = buildEngineeringCommand(
-    "ui.enable_accessibility", { allow_existing_services: false },
-    "accessibility-enable-0001", revision, 1_800_000_000_000
-  );
+test("routes Shizuku accessibility and isolated second-screen controls through the published ui.act operation", () => {
+  const expected_package = "ai.friday.assistant";
+  const commands = [
+    buildEngineeringCommand("ui.act", {
+      action: "enable_accessibility", expected_package, allow_existing_services: false
+    }, "accessibility-enable-0001", revision, 1_800_000_000_000),
+    buildEngineeringCommand("ui.act", {
+      action: "second_screen_start", expected_package
+    }, "virtual-screen-start-0001", revision, 1_800_000_000_000),
+    buildEngineeringCommand("ui.act", {
+      action: "second_screen_status", expected_package
+    }, "virtual-screen-status-0001", revision, 1_800_000_000_000),
+    buildEngineeringCommand("ui.act", {
+      action: "second_screen_screenshot", expected_package
+    }, "virtual-screen-shot-0001", revision, 1_800_000_000_000),
+    buildEngineeringCommand("ui.act", {
+      action: "second_screen_tap", expected_package, display_id: 3, x: 120, y: 240
+    }, "virtual-screen-tap-0001", revision, 1_800_000_000_000),
+    buildEngineeringCommand("ui.act", {
+      action: "second_screen_type", expected_package, display_id: 3, text: "Friday test"
+    }, "virtual-screen-type-0001", revision, 1_800_000_000_000),
+    buildEngineeringCommand("ui.act", {
+      action: "second_screen_swipe", expected_package, display_id: 3,
+      x1: 100, y1: 200, x2: 100, y2: 800, duration_ms: 400
+    }, "virtual-screen-swipe-01", revision, 1_800_000_000_000),
+    buildEngineeringCommand("ui.act", {
+      action: "second_screen_key", expected_package, display_id: 3, key_code: 4
+    }, "virtual-screen-key-001", revision, 1_800_000_000_000),
+    buildEngineeringCommand("ui.act", {
+      action: "second_screen_stop", expected_package
+    }, "virtual-screen-stop-0001", revision, 1_800_000_000_000)
+  ];
 
-  for (const command of [start, shot, tap, type, swipe, key, stop, enable]) {
+  for (const command of commands) {
+    assert.equal(command.operation, "ui.act");
     assert.equal(command.manifest_hash, LEGACY_ENGINEERING_MANIFEST_HASH);
     assert.ok(!ENGINEERING_READ_ONLY_OPERATIONS.has(command.operation));
   }
-  assert.deepEqual(ENGINEERING_ARGUMENT_CONTRACTS["ui.second_screen.tap"].required, ["display_id", "x", "y"]);
-  assert.deepEqual(ENGINEERING_ARGUMENT_CONTRACTS["ui.second_screen.type"].required, ["display_id", "text"]);
-  assert.throws(() => buildEngineeringCommand(
-    "ui.second_screen.tap", { display_id: 0, x: 0, y: 0 },
-    "virtual-screen-tap-invalid", revision
-  ), /arguments_invalid/);
-  assert.throws(() => buildEngineeringCommand(
-    "ui.second_screen.tap", { display_id: 3, x: -1, y: 0 },
-    "virtual-screen-tap-invalid2", revision
-  ), /arguments_invalid/);
-  assert.throws(() => buildEngineeringCommand(
-    "ui.second_screen.type", { display_id: 3, text: "unsafe\ntext" },
-    "virtual-screen-type-invalid", revision
-  ), /arguments_invalid/);
-  assert.throws(() => buildEngineeringCommand(
-    "ui.second_screen.start", { display_id: 0 },
-    "virtual-screen-start-invalid", revision
-  ), /arguments_invalid/);
-  assert.throws(() => buildEngineeringCommand(
-    "ui.enable_accessibility", {},
-    "accessibility-enable-invalid", revision
-  ), /arguments_invalid/);
-  assert.throws(() => buildEngineeringCommand(
-    "ui.enable_accessibility", { allow_existing_services: "yes" },
-    "accessibility-enable-invalid2", revision
-  ), /arguments_invalid/);
-  assert.throws(() => buildEngineeringCommand(
-    "ui.second_screen.swipe",
-    { display_id: 3, x1: 100, y1: 200, x2: 100, y2: 800, duration_ms: 20 },
-    "virtual-screen-swipe-invalid", revision
-  ), /arguments_invalid/);
-  assert.throws(() => buildEngineeringCommand(
-    "ui.second_screen.key", { display_id: 3, key_code: 3 },
-    "virtual-screen-key-invalid", revision
-  ), /arguments_invalid/);
+
+  assert.throws(() => buildEngineeringCommand("ui.act", {
+    action: "enable_accessibility", expected_package, allow_existing_services: "yes"
+  }, "accessibility-enable-invalid", revision), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand("ui.act", {
+    action: "second_screen_tap", expected_package, display_id: 3, x: -1, y: 0
+  }, "virtual-screen-tap-invalid", revision), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand("ui.act", {
+    action: "second_screen_tap", expected_package, display_id: 3, x: 0, y: 1200
+  }, "virtual-screen-tap-invalid2", revision), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand("ui.act", {
+    action: "second_screen_type", expected_package, display_id: 3, text: "unsafe\ntext"
+  }, "virtual-screen-type-invalid", revision), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand("ui.act", {
+    action: "second_screen_swipe", expected_package, display_id: 3,
+    x1: 100, y1: 200, x2: 100, y2: 800, duration_ms: 20
+  }, "virtual-screen-swipe-invalid", revision), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand("ui.act", {
+    action: "second_screen_key", expected_package, display_id: 3, key_code: 3
+  }, "virtual-screen-key-invalid", revision), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand("ui.act", {
+    action: "second_screen_start", expected_package: "com.example.other"
+  }, "virtual-screen-scope-invalid", revision), /arguments_invalid/);
 });
