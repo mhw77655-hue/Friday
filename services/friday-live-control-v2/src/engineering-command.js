@@ -131,7 +131,7 @@ export function buildEngineeringCommand(operation, argumentsValue, idempotencyKe
     }
     if (action === "second_screen_type" &&
         (typeof args.text !== "string" || args.text.length < 1 || args.text.length > 200 ||
-         /[^\\x20-\\x7e]/.test(args.text))) {
+         /[^\x20-\x7e]/.test(args.text))) {
       throw new Error("engineering_command_arguments_invalid");
     }
     if (action === "second_screen_key" &&
