@@ -368,6 +368,31 @@ class LatencyPipelineTest {
         assertEquals(LatencyLayer.Phase.IDLE, p.phase.value)
     }
 
+    @Test
+    fun `voice turn identity remains attached to its own reply under burst traffic`() {
+        val r = Recorder()
+        val p = r.pipeline()
+
+        p.onUserInput("first spoken request", voiceTurnId = "voice-turn-1")
+        p.onUserInput("second spoken request", voiceTurnId = "voice-turn-2")
+        p.onReplyReady("first reply")
+        p.onReplyReady("second reply")
+
+        assertEquals(
+            listOf(
+                "voice-turn-1",
+                "voice-turn-2",
+                "voice-turn-1",
+                "voice-turn-2"
+            ),
+            p.turns.value.mapNotNull { it.voiceTurnId }
+        )
+        assertEquals(
+            listOf("first reply", "second reply"),
+            p.turns.value.filter { it.fromFriday }.map { it.text }
+        )
+    }
+
     // ------------------------------------------------------------- ack only
 
     @Test
