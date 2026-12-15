@@ -288,7 +288,10 @@ class ProcessIsolatedModelBackend(context: Context) : StreamingModelBackend, Mod
                 ModelBackendRuntimeState.valueOf(response.getString(InferenceService.KEY_RUNTIME_STATE) ?: "UNKNOWN")
             }.getOrDefault(ModelBackendRuntimeState.UNKNOWN),
             capturedAtEpochMs = response.getLong(InferenceService.KEY_RUNTIME_CAPTURED_AT, 0L),
-            unavailableReason = response.getString(InferenceService.KEY_ERROR)?.take(512)
+            unavailableReason = response.getString(InferenceService.KEY_ERROR)?.take(512),
+            activePointEmbeddingCount = response.getInt(
+                InferenceService.KEY_RUNTIME_ACTIVE_POINT_EMBEDDINGS, 0
+            )
         )
     }
 
