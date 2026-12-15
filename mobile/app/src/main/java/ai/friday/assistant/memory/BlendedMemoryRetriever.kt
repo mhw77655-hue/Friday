@@ -293,7 +293,7 @@ class BlendedMemoryRetriever(
             }
         }
 
-        val contextQuantized = contextEmbedding?.let(EmbeddingMath::binaryQuantize)
+        val contextQuantized = contextEmbedding?.let { EmbeddingMath.binaryQuantize(it) }
         val seedIds = seeds.mapTo(mutableSetOf()) { it.id }
         activation.keys.mapNotNull { id -> allNodes.find { it.id == id } }
             .map { node ->
