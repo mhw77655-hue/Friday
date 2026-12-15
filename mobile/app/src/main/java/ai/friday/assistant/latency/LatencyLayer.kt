@@ -619,7 +619,7 @@ class LatencyPipeline(
         scheduleDelayed(RESPONSE_TIMEOUT_MS) {
             val expired = synchronized(pendingLock) {
                 if (pending.remove(id)) {
-                    Triple(pendingInputs.remove(id), pendingVoiceTurnIds.remove(id), true)
+                    pendingInputs.remove(id) to pendingVoiceTurnIds.remove(id)
                 } else null
             }
             if (expired != null) {
