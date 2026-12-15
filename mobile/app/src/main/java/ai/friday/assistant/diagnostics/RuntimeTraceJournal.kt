@@ -305,7 +305,7 @@ class RuntimeTraceJournal(
                                     it.optString("operation").matches(TOKEN) &&
                                     it.optString("component").matches(TOKEN) &&
                                     it.optString("outcome") in OUTCOMES
-                            }?.let(::JSONObject)
+                            }?.let { JSONObject(it.toString()) }
                         }
                     }
                 }.getOrDefault(emptyList())
@@ -381,8 +381,9 @@ object FridayRuntimeTrace {
         val started = android.os.SystemClock.elapsedRealtime()
         val thread = Thread.currentThread()
         val spanName = "$component.$operation".take(127)
+        val cookie = nextCookie.getAndIncrement()
         val memoryAtStart = if (captureMemory) memorySample() else null
-        if (Build.VERSION.SDK_INT >= 29) Trace.beginAsyncSection(spanName, nextCookie.getAndIncrement())
+        if (Build.VERSION.SDK_INT >= 29) Trace.beginAsyncSection(spanName, cookie)
         active.recordStart(traceId, parent, operation, component, callerLocation(), thread.name, thread.id, started, memoryAtStart)
         val previous = activeTraceId.get()
         activeTraceId.set(traceId)
@@ -398,7 +399,7 @@ object FridayRuntimeTrace {
             throw failure
         } finally {
             activeTraceId.set(previous)
-            if (Build.VERSION.SDK_INT >= 29) Trace.endAsyncSection(spanName, currentCookieForTrace(traceId))
+            if (Build.VERSION.SDK_INT >= 29) Trace.endAsyncSection(spanName, cookie)
         }
     }
 
@@ -466,8 +467,6 @@ object FridayRuntimeTrace {
             if (captureMemory) memorySample() else null
         )
     }
-
-    private fun currentCookieForTrace(traceId: String): Int = traceId.hashCode()
 
     private fun memorySample(): RuntimeTraceJournal.MemorySample {
         val runtime = Runtime.getRuntime()
