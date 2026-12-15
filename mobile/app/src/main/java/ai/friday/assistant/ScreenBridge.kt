@@ -143,7 +143,6 @@ object ScreenBridge {
      */
     @Synchronized
     private fun rejectUserService(reason: String) {
-        ai.friday.assistant.livecontrol.FridayVirtualScreenRuntime.onHelperDied()
         val args = userServiceArgs
         service = null
         deathLinkedBinder = null
@@ -151,6 +150,7 @@ object ScreenBridge {
         verifiedUid = null
         verifiedIdentity = null
         bindingInProgress = false
+        ai.friday.assistant.livecontrol.FridayVirtualScreenRuntime.onHelperDied()
         val removed = args != null && runCatching {
             Shizuku.unbindUserService(args, connection, true)
         }.isSuccess
@@ -211,7 +211,6 @@ object ScreenBridge {
      */
     @Synchronized
     fun unbind(context: Context) {
-        ai.friday.assistant.livecontrol.FridayVirtualScreenRuntime.onHelperDied()
         val args = userServiceArgs ?: createUserServiceArgs(context).also { userServiceArgs = it }
         val result = runCatching { Shizuku.unbindUserService(args, connection, true) }
         service = null
@@ -220,6 +219,7 @@ object ScreenBridge {
         bindingInProgress = false
         verifiedUid = null
         verifiedIdentity = null
+        ai.friday.assistant.livecontrol.FridayVirtualScreenRuntime.onHelperDied()
         _status.value = if (result.isSuccess) {
             "unbound"
         } else {
@@ -307,13 +307,13 @@ object ScreenBridge {
     }
 
     fun onShizukuUnavailable() {
-        ai.friday.assistant.livecontrol.FridayVirtualScreenRuntime.onHelperDied()
         bindingInProgress = false
         service = null
         deathLinkedBinder = null
         connectingBinder = null
         verifiedUid = null
         verifiedIdentity = null
+        ai.friday.assistant.livecontrol.FridayVirtualScreenRuntime.onHelperDied()
         _status.value = "Shizuku unavailable"
         _lastScreenText.value = "not bound"
     }
@@ -398,13 +398,13 @@ object ScreenBridge {
             // the pending UserService so a later retry cannot accumulate another
             // orphan beside a late connection from this attempt.
             val args = userServiceArgs
-            ai.friday.assistant.livecontrol.FridayVirtualScreenRuntime.onHelperDied()
             service = null
             deathLinkedBinder = null
             connectingBinder = null
             verifiedUid = null
             verifiedIdentity = null
             bindingInProgress = false
+            ai.friday.assistant.livecontrol.FridayVirtualScreenRuntime.onHelperDied()
             val removed = args != null && runCatching {
                 Shizuku.unbindUserService(args, connection, true)
             }.isSuccess
