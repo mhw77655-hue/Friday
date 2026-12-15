@@ -49,15 +49,23 @@ import java.nio.file.StandardCopyOption
  */
 internal fun summarizeImportedModelInventoryCounts(
     registeredCount: Int,
-    presentSizeMatchedCount: Int
+    presentSizeMatchedCount: Int,
+    installedCatalogCount: Int = 0
 ): JSONObject {
     val registered = registeredCount.coerceAtLeast(0)
     val present = presentSizeMatchedCount.coerceIn(0, registered)
+    val catalog = installedCatalogCount.coerceAtLeast(0)
+    val importedSemantics = "private_vault_regular_files_with_matching_size_only_not_checksum_verified"
     return JSONObject()
         .put("registered_count", registered)
         .put("registered_count_semantics", "registry_entries_including_missing_or_size_mismatched_files")
         .put("present_size_matched_count", present)
-        .put("present_size_matched_count_semantics", "private_vault_regular_files_with_matching_size_only_not_checksum_verified")
+        .put("present_size_matched_count_semantics", importedSemantics)
+        .put("imported_gguf_file_count", present)
+        .put("imported_gguf_file_count_semantics", importedSemantics)
+        .put("installed_catalog_gguf_count", catalog)
+        .put("installed_gguf_count", catalog + present)
+        .put("installed_gguf_count_semantics", "catalogue_plus_imported_private_vault_files_verified_by_path_and_size")
 }
 
 /**
@@ -826,10 +834,14 @@ internal object FridayEngineeringCommandBridge {
             val sizeMatches = filePresent && file?.length() == record.bytes
             Triple(record, file, filePresent to sizeMatches)
         }
+        val installedCatalogCount = OfflineModelCatalog.all.count { asset ->
+            OfflineModelLibrary.shared(context.applicationContext).isInstalled(asset)
+        }
         val manager = FridayEngine.modelManager
         val counts = summarizeImportedModelInventoryCounts(
             registeredCount = records.size,
-            presentSizeMatchedCount = inventory.count { it.third.first && it.third.second }
+            presentSizeMatchedCount = inventory.count { it.third.first && it.third.second },
+            installedCatalogCount = installedCatalogCount
         )
         return JSONObject()
             .put("count", counts.getInt("registered_count")) // Backward-compatible registry-entry count.
@@ -837,6 +849,11 @@ internal object FridayEngineeringCommandBridge {
             .put("registered_count", counts.getInt("registered_count"))
             .put("present_size_matched_count", counts.getInt("present_size_matched_count"))
             .put("present_size_matched_count_semantics", counts.getString("present_size_matched_count_semantics"))
+            .put("imported_gguf_file_count", counts.getInt("imported_gguf_file_count"))
+            .put("imported_gguf_file_count_semantics", counts.getString("imported_gguf_file_count_semantics"))
+            .put("installed_catalog_gguf_count", counts.getInt("installed_catalog_gguf_count"))
+            .put("installed_gguf_count", counts.getInt("installed_gguf_count"))
+            .put("installed_gguf_count_semantics", counts.getString("installed_gguf_count_semantics"))
             .put("truncated", records.size > MAX_IMPORTED_MODEL_RESULTS)
             .put("reasoning_tier_loaded", manager?.isTierLoaded(ModelTier.ON_DEMAND_REASONING) == true)
             .put("reasoning_tier_available", manager?.isTierAvailable(ModelTier.ON_DEMAND_REASONING) == true)
