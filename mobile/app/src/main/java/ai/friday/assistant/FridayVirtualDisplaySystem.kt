@@ -171,6 +171,10 @@ internal class FridayVirtualDisplaySystem {
     fun launchFriday(displayId: Int): String {
         require(displayId > 0) { "virtual_screen_display_invalid" }
         val existing = tasks().firstOrNull { it.packageName == FRIDAY_PACKAGE }
+        if (existing != null && existing.displayId == displayId && existing.visible) {
+            return "status=verified; display_id=" + displayId +
+                "; task_id=" + existing.taskId + "; launch_result=already_visible"
+        }
         var launchResult: Int? = null
         val moved = existing != null && existing.displayId >= 0 && moveTask(existing.taskId, displayId)
         if (!moved) {
