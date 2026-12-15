@@ -16,6 +16,7 @@ interface IFridayShellService : IInterface {
     fun memoryPressureSnapshot(): String
     fun captureScreenSummary(): String
     fun enableFridayAccessibilityService(allowExistingServices: Boolean): String
+    fun initFridayVirtualScreen(ownerToken: IBinder): String
     fun createFridayVirtualDisplay(width: Int, height: Int, densityDpi: Int, surface: Surface): String
     fun releaseFridayVirtualDisplay(displayId: Int): String
     fun launchFridayOnVirtualDisplay(displayId: Int): String
@@ -80,6 +81,14 @@ interface IFridayShellService : IInterface {
                     data.enforceInterface(DESCRIPTOR)
                     val allowExistingServices = data.readInt() != 0
                     val result = enableFridayAccessibilityService(allowExistingServices)
+                    reply?.writeNoException()
+                    reply?.writeString(result)
+                    return true
+                }
+                TRANSACTION_INIT_FRIDAY_VIRTUAL_SCREEN -> {
+                    data.enforceInterface(DESCRIPTOR)
+                    val ownerToken = data.readStrongBinder()
+                    val result = initFridayVirtualScreen(ownerToken)
                     reply?.writeNoException()
                     reply?.writeString(result)
                     return true
@@ -252,6 +261,7 @@ interface IFridayShellService : IInterface {
             const val TRANSACTION_MEMORY_PRESSURE_SNAPSHOT = IBinder.FIRST_CALL_TRANSACTION + 15
             const val TRANSACTION_CAPTURE_SCREEN = IBinder.FIRST_CALL_TRANSACTION + 2
             const val TRANSACTION_ENABLE_FRIDAY_ACCESSIBILITY = IBinder.FIRST_CALL_TRANSACTION + 16
+            const val TRANSACTION_INIT_FRIDAY_VIRTUAL_SCREEN = IBinder.FIRST_CALL_TRANSACTION + 24
             const val TRANSACTION_CREATE_FRIDAY_VIRTUAL_DISPLAY = IBinder.FIRST_CALL_TRANSACTION + 17
             const val TRANSACTION_RELEASE_FRIDAY_VIRTUAL_DISPLAY = IBinder.FIRST_CALL_TRANSACTION + 18
             const val TRANSACTION_LAUNCH_FRIDAY_VIRTUAL_DISPLAY = IBinder.FIRST_CALL_TRANSACTION + 19
@@ -356,6 +366,11 @@ interface IFridayShellService : IInterface {
                 reply.recycle()
             }
         }
+
+        override fun initFridayVirtualScreen(ownerToken: IBinder): String =
+            transactString(Stub.TRANSACTION_INIT_FRIDAY_VIRTUAL_SCREEN) {
+                it.writeStrongBinder(ownerToken)
+            }
 
         override fun createFridayVirtualDisplay(width: Int, height: Int, densityDpi: Int, surface: Surface): String {
             val data = Parcel.obtain()
