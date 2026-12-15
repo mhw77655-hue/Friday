@@ -7,7 +7,7 @@ export const SNAPSHOT_SCHEMA_V4 = "friday-live-inspection-v4";
 export const SNAPSHOT_SCHEMA_V5 = "friday-live-inspection-v5";
 export const MAX_SNAPSHOT_AGE_MS = 90_000;
 export const ALLOWED_STATUSES = new Set([
-  "ready", "starting", "idle", "permission_required", "unavailable", "unknown"
+  "ready", "starting", "idle", "permission_required", "unavailable", "unknown", "degraded"
 ]);
 
 const SNAPSHOT_KEYS_V1 = [
