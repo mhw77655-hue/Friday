@@ -301,8 +301,12 @@ class FridayAccessibilityService : AccessibilityService() {
                 return AccessibilityNodeInfo.obtain(node)
             }
 
+            var visited = 0
             fun visit(node: AccessibilityNodeInfo, depth: Int) {
-                if (depth > 12 || !node.isVisibleToUser || !node.isEnabled) return
+                if (visited >= MAX_ENGINEERING_UI_NODES || depth > MAX_ENGINEERING_UI_DEPTH ||
+                    !node.isVisibleToUser || !node.isEnabled
+                ) return
+                visited++
                 val label = if (node.isEditable || node.isPassword) "" else node.text?.toString().orEmpty()
                 val description = node.contentDescription?.toString().orEmpty()
                 val resourceId = node.viewIdResourceName.orEmpty()
