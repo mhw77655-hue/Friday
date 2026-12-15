@@ -270,7 +270,7 @@ interface IFridayShellService : IInterface {
             const val TRANSACTION_WRITE_APK_CHUNK = IBinder.FIRST_CALL_TRANSACTION + 7
             const val TRANSACTION_COMMIT_APK_INSTALL = IBinder.FIRST_CALL_TRANSACTION + 8
             const val TRANSACTION_CANCEL_APK_INSTALL = IBinder.FIRST_CALL_TRANSACTION + 9
-            const val SHIZUKU_DESTROY_TRANSACTION = 16777114
+            const val SHIZUKU_DESTROY_TRANSACTION = 16777115
 
             @JvmStatic
             fun asInterface(binder: IBinder?): IFridayShellService? {
