@@ -116,11 +116,18 @@ class FridayLiveControlStore internal constructor(
     }
 
     fun setStatus(status: FridayLiveControlStatus, detail: Int = 0) {
+        // Server revocation is terminal for the current enrollment. A stale
+        // runLoop callback can arrive after the transport has been detached;
+        // it must not replace the owner's actionable REVOKED state with an
+        // earlier CONNECTING/MISSING_DEVICE_KEY/DISABLED observation.
+        if (status != FridayLiveControlStatus.REVOKED &&
+            prefs.getString(KEY_STATUS, null) == FridayLiveControlStatus.REVOKED.code
+        ) return
         prefs.edit()
             .putString(KEY_STATUS, status.code)
             .putInt(KEY_STATUS_DETAIL, detail.coerceIn(0, 999))
             .putLong(KEY_STATUS_AT, clock())
-            .apply()
+            .commit()
     }
 
     fun status(): FridayLiveControlStatus =
