@@ -922,22 +922,30 @@ class FridayShellService private constructor(
             if (virtualScreenOwnerUid != -1 && virtualScreenOwnerUid != callerUid) {
                 return "status=rejected; reason=virtual_screen_already_owned"
             }
-            if (virtualScreenOwnerUid != -1 && virtualScreenOwnerToken !== ownerToken) {
-                // Never replace a live owner token: its delayed death callback
-                // could otherwise terminate the newly attached helper. The
-                // caller must tear down and rebind a stale UserService.
-                return "status=rejected; reason=helper_owner_token_mismatch"
+            val previousOwnerToken = virtualScreenOwnerToken
+            if (virtualScreenOwnerUid != -1 && previousOwnerToken !== ownerToken &&
+                previousOwnerToken?.isBinderAlive == true) {
+                return "status=rejected; reason=helper_owner_already_attached"
             }
-            try {
-                ownerToken.linkToDeath({
-                    runCatching { releaseAllVirtualDisplays() }
-                    Process.killProcess(Process.myPid())
-                }, 0)
-            } catch (failure: Throwable) {
-                return "status=failed; reason=owner_token_link_failed"
-            }
+            val previousOwnerUid = virtualScreenOwnerUid
             virtualScreenOwnerUid = callerUid
             virtualScreenOwnerToken = ownerToken
+            try {
+                ownerToken.linkToDeath({
+                    synchronized(virtualScreenLock) {
+                        // A dead token from a previous app process must not
+                        // tear down a replacement owner that has already bound.
+                        if (virtualScreenOwnerToken === ownerToken) {
+                            runCatching { releaseAllVirtualDisplays() }
+                            Process.killProcess(Process.myPid())
+                        }
+                    }
+                }, 0)
+            } catch (failure: Throwable) {
+                virtualScreenOwnerUid = previousOwnerUid
+                virtualScreenOwnerToken = previousOwnerToken
+                return "status=failed; reason=owner_token_link_failed"
+            }
         }
         return "status=verified; owner_uid=" + callerUid
     }
