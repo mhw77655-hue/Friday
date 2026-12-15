@@ -127,6 +127,7 @@ internal object FridayVirtualScreenRuntime {
 
         val active = Session(id, reader, thread, frame, frameCount, acceptingFrames)
         session = active
+        val baseline = active.frameCount.get()
         val launch = ScreenBridge.launchFridayOnVirtualDisplay(id)
         if (launch == null || !launch.startsWith("status=verified")) {
             val release = runCatching { ScreenBridge.releaseFridayVirtualDisplay(id) }.getOrNull()
@@ -142,7 +143,7 @@ internal object FridayVirtualScreenRuntime {
             )
         }
 
-        val ready = awaitFrameAfter(active, active.frameCount.get())
+        val ready = awaitFrameAfter(active, baseline)
         JSONObject()
             .put("status", if (ready) "frame_ready" else "created_waiting_for_first_frame")
             .put("display_id", id)
