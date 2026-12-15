@@ -39,6 +39,18 @@ class ImportedModelVaultPathPolicyTest {
     }
 
     @Test
+    fun rejectsSymbolicLinkUsedAsTheVaultRoot() {
+        val root = Files.createTempDirectory("friday-vault-root-symlink").toFile()
+        val realVault = File(root, "real-vault").apply { mkdirs() }
+        val model = File(realVault, "model.gguf").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        val linkedVault = File(root, "linked-vault")
+        Files.createSymbolicLink(linkedVault.toPath(), realVault.toPath())
+
+        assertNull(ImportedModelVaultPathPolicy.resolve(linkedVault, File(linkedVault, model.name), model.name))
+        root.deleteRecursively()
+    }
+
+    @Test
     fun rejectsSymbolicLinkEvenWhenItTargetsAFileInsideTheVault() {
         val root = Files.createTempDirectory("friday-vault-symlink").toFile()
         val vault = File(root, "models/imported").apply { mkdirs() }
