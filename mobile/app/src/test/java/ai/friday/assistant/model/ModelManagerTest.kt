@@ -277,9 +277,10 @@ class ModelManagerTest {
     @Test
     fun `native point embeddings wait for the production contextual generation slot`() = runBlocking {
         val backend = SerialPointStreamingBackend()
+        val scope = CoroutineScope(Dispatchers.Default)
         val manager = ModelManager(
             context = null,
-            scope = CoroutineScope(Dispatchers.Default),
+            scope = scope,
             backend = backend,
             autoSweep = false
         )
