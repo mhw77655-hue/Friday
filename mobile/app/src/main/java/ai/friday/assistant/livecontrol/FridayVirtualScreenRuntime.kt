@@ -172,7 +172,8 @@ internal object FridayVirtualScreenRuntime {
         synchronized(frame) { frame.getAndSet(null)?.close() }
     }
 
-    suspend fun screenshot(): JSONObject {
+    suspend fun screenshot(maxBytes: Int = MAX_SCREENSHOT_BYTES): JSONObject {
+        require(maxBytes in 8 * 1024..MAX_SCREENSHOT_BYTES) { "virtual_screen_screenshot_limit_invalid" }
         val (displayId, bitmap) = lifecycleMutex.withLock {
             val active = session ?: throw IllegalStateException("virtual_screen_not_running")
             var image = active.latestFrame.get()
@@ -190,7 +191,7 @@ internal object FridayVirtualScreenRuntime {
         }
         val capturedWidth = bitmap.width
         val capturedHeight = bitmap.height
-        val encoded = try { encodeBoundedJpeg(bitmap) } finally { bitmap.recycle() }
+        val encoded = try { encodeBoundedJpeg(bitmap, maxBytes) } finally { bitmap.recycle() }
         return JSONObject()
             .put("status", "captured")
             .put("display_id", displayId)
@@ -306,12 +307,12 @@ internal object FridayVirtualScreenRuntime {
 
     private data class EncodedScreenshot(val bytes: ByteArray, val width: Int, val height: Int)
 
-    private fun encodeBoundedJpeg(source: Bitmap): EncodedScreenshot {
+    private fun encodeBoundedJpeg(source: Bitmap, maxBytes: Int): EncodedScreenshot {
         for (quality in intArrayOf(55, 45, 35, 25)) {
             val output = ByteArrayOutputStream()
             source.compress(Bitmap.CompressFormat.JPEG, quality, output)
             val bytes = output.toByteArray()
-            if (bytes.size <= MAX_SCREENSHOT_BYTES) {
+            if (bytes.size <= maxBytes) {
                 return EncodedScreenshot(bytes, source.width, source.height)
             }
         }
