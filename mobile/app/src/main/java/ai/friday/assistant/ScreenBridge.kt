@@ -405,7 +405,7 @@ object ScreenBridge {
                     status.startsWith("bind failed") ||
                     status.startsWith("Shizuku helper") ||
                     status.startsWith("disconnected") ||
-                    status == "binding died" || status == "empty binding"
+                    status.startsWith("binding died") || status.startsWith("empty binding")
             }
         }
         if (result != null) {
