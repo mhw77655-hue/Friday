@@ -127,11 +127,13 @@ done
 # independent groups, repeatability, malformed-frame rejection and cancellation.
 POINT_FIXTURES="$WORK/build-friday-point-fixtures"
 "$PYTHON" "$WORK/aarch64/tests/gen_synth_model.py" --out "$POINT_FIXTURES" --arch qwen35
-"$PYTHON" "$WORK/aarch64/tests/worker_test.py" \
-  --bin "$FAST_DEST" \
-  --models "$POINT_FIXTURES" \
-  --run "qemu-aarch64 -cpu max" \
-  --arch qwen35 --group point --threads 2 --timeout 300
+for worker in "$PORTABLE_DEST" "$FAST_DEST"; do
+  "$PYTHON" "$WORK/aarch64/tests/worker_test.py" \
+    --bin "$worker" \
+    --models "$POINT_FIXTURES" \
+    --run "qemu-aarch64 -cpu max" \
+    --arch qwen35 --group point --threads 2 --timeout 300
+done
 
 echo "Built and exercised portable + optimized workers from jpr5/llm.asm@$PIN"
 sha256sum "$PORTABLE_DEST" "$FAST_DEST"
