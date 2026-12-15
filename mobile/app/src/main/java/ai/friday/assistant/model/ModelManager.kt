@@ -335,6 +335,18 @@ class ModelManager(
         tier: ModelTier,
         prompt: String,
         options: ModelGenerationOptions = ModelGenerationOptions.DEFAULT
+    ): GenerateResult = ai.friday.assistant.diagnostics.FridayRuntimeTrace.traceSuspend(
+        "model.generate_on_tier",
+        "model_manager",
+        captureMemory = true
+    ) {
+        generateOnTierInternal(tier, prompt, options)
+    }
+
+    private suspend fun generateOnTierInternal(
+        tier: ModelTier,
+        prompt: String,
+        options: ModelGenerationOptions = ModelGenerationOptions.DEFAULT
     ): GenerateResult {
         require(prompt.isNotBlank()) { "Local model prompt must not be blank." }
         // Resolve and pin under the SAME lock used by the pressure sweeper.
@@ -580,6 +592,21 @@ class ModelManager(
     }
 
     suspend fun wake(
+        role: OrganRole,
+        task: String,
+        modelId: String? = null,
+        providerType: ModelProviderType? = null,
+        modelPath: String? = null,
+        allowTierFallback: Boolean = true
+    ): WakeResult = ai.friday.assistant.diagnostics.FridayRuntimeTrace.traceSuspend(
+        "model.wake",
+        "model_manager",
+        captureMemory = true
+    ) {
+        wakeInternal(role, task, modelId, providerType, modelPath, allowTierFallback)
+    }
+
+    private suspend fun wakeInternal(
         role: OrganRole,
         task: String,
         modelId: String? = null,
