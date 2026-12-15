@@ -136,6 +136,9 @@ class ProcessIsolatedModelBackend(context: Context) : StreamingModelBackend, Mod
     }
 
     private suspend fun request(operation: Int, data: Bundle, cancelOnCancellation: Boolean = false): Bundle {
+        ai.friday.assistant.diagnostics.FridayRuntimeTrace.currentTraceId()?.let {
+            data.putString(InferenceService.KEY_TRACE_PARENT_ID, it)
+        }
         val messenger = connect()
         val requestId = requestIds.getAndIncrement()
         return suspendCancellableCoroutine { continuation ->
@@ -313,6 +316,9 @@ class ProcessIsolatedModelBackend(context: Context) : StreamingModelBackend, Mod
                     putLong(InferenceService.KEY_HANDLE_ID, handle.id)
                     putString(InferenceService.KEY_PROMPT, prompt)
                     putInt(InferenceService.KEY_MAX_TOKENS, options.maxTokens ?: -1)
+                    ai.friday.assistant.diagnostics.FridayRuntimeTrace.currentTraceId()?.let {
+                        putString(InferenceService.KEY_TRACE_PARENT_ID, it)
+                    }
                 }
             })
             for (event in events) {
