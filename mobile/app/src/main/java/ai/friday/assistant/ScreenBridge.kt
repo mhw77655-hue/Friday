@@ -574,6 +574,26 @@ object ScreenBridge {
         }
     }
 
+    suspend fun swipeFridayVirtualDisplay(
+        displayId: Int, x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Int
+    ): String? = withContext(Dispatchers.IO) {
+        val svc = service ?: return@withContext null
+        withTimeoutOrNull(8_000) {
+            runCatching { svc.swipeFridayVirtualDisplay(displayId, x1, y1, x2, y2, durationMs) }
+                .onFailure { _status.value = "Virtual display swipe failed: ${it.message}" }
+                .getOrNull()
+        }
+    }
+
+    suspend fun keyFridayVirtualDisplay(displayId: Int, keyCode: Int): String? = withContext(Dispatchers.IO) {
+        val svc = service ?: return@withContext null
+        withTimeoutOrNull(8_000) {
+            runCatching { svc.keyFridayVirtualDisplay(displayId, keyCode) }
+                .onFailure { _status.value = "Virtual display key failed: ${it.message}" }
+                .getOrNull()
+        }
+    }
+
     suspend fun typeFridayVirtualDisplay(displayId: Int, text: String): String? = withContext(Dispatchers.IO) {
         val svc = service ?: return@withContext null
         withTimeoutOrNull(8_000) {
