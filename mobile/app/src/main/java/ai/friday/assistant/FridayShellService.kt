@@ -202,6 +202,12 @@ internal fun mergeEnabledAccessibilityServices(current: String?, component: Stri
     return services.joinToString(":")
 }
 
+internal fun shouldRequireExistingAccessibilityConsent(
+    masterSwitch: String,
+    otherServiceCount: Int,
+    allowExistingServices: Boolean
+): Boolean = masterSwitch == "0" && otherServiceCount > 0 && !allowExistingServices
+
 internal fun countOtherEnabledAccessibilityServices(current: String?, component: String): Int =
     current.orEmpty().split(':')
         .map(String::trim)
@@ -1017,7 +1023,7 @@ class FridayShellService private constructor(
             return "status=unsupported; reason=accessibility_services_read_failed"
         }
         val otherServiceCount = countOtherEnabledAccessibilityServices(current, component)
-        if (currentMaster == "0" && otherServiceCount > 0 && !allowExistingServices) {
+        if (shouldRequireExistingAccessibilityConsent(currentMaster, otherServiceCount, allowExistingServices)) {
             return "status=confirmation_required; reason=would_reactivate_other_accessibility_services; existing_service_count=$otherServiceCount"
         }
         val merged = runCatching { mergeEnabledAccessibilityServices(current, component) }
