@@ -192,6 +192,7 @@ data class FridayInspectionSnapshot(
             .put("inference_backend_id", inferenceBackendId?.takeIf { it.matches(Regex("[a-z][a-z0-9._-]{0,63}")) } ?: JSONObject.NULL)
             .put("inference_active_model_count", inferenceActiveModelCount.coerceAtLeast(0))
             .put("inference_active_generation_count", inferenceActiveGenerationCount.coerceAtLeast(0))
+            .put("inference_active_point_embedding_count", inferenceActivePointEmbeddingCount.coerceAtLeast(0))
             .put("inference_capabilities", JSONArray().apply {
                 inferenceCapabilities.filter { it in INFERENCE_CAPABILITIES }.sorted().forEach { put(it) }
             })
