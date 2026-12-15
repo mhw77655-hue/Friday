@@ -779,7 +779,8 @@ class BodyCoordinator(
 
     private fun handlePhoneOutcome(
         outcome: ai.friday.assistant.voice.PhoneCommandOrchestrator.Outcome?,
-        spoken: String
+        spoken: String,
+        voiceTurnId: String?
     ) {
         val feedback = when (outcome) {
             is ai.friday.assistant.voice.PhoneCommandOrchestrator.Outcome.ActionResult ->
@@ -793,13 +794,13 @@ class BodyCoordinator(
             is ai.friday.assistant.voice.PhoneCommandOrchestrator.Outcome.Unavailable ->
                 outcome.explanation
             null -> {
-                generateResponse(spoken)
+                generateResponse(spoken, voiceTurnId)
                 return
             }
         }
         // Record the action and its honest outcome in the same conversation
         // stream as ordinary replies; never speak an invisible side-channel ack.
-        LatencyLayer.ackOnly(spoken, feedback, voiceTurnId = currentVoiceTurnId())
+        LatencyLayer.ackOnly(spoken, feedback, voiceTurnId = voiceTurnId)
         emitEvent(BodyEvent.Reset)
     }
 
@@ -817,8 +818,7 @@ class BodyCoordinator(
      * The BodyCoordinator owns capture, interruption and presence only; it
      * does not create a second reasoning, Human Core or reply-styling route.
      */
-    private fun generateResponse(text: String) {
-        val voiceTurnId = currentVoiceTurnId()
+    private fun generateResponse(text: String, voiceTurnId: String? = currentVoiceTurnId()) {
         LatencyLayer.onUserInput(text, voiceTurnId = voiceTurnId)
     }
 
