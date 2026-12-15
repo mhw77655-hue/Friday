@@ -8,7 +8,6 @@ import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.view.Surface
 import android.view.Display
-import android.os.Looper
 import android.os.Build
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
@@ -928,7 +927,6 @@ class FridayShellService private constructor(private val shizukuContext: Context
     }
 
     private fun systemContext(): Context {
-        if (Looper.getMainLooper() == null) runCatching { Looper.prepareMainLooper() }
         val activityThread = Class.forName("android.app.ActivityThread")
         val current = runCatching { activityThread.getMethod("currentActivityThread").invoke(null) }.getOrNull()
             ?: activityThread.getMethod("systemMain").invoke(null)
