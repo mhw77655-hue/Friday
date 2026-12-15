@@ -25,11 +25,19 @@ class FridayEngineeringCommandBridgeModelStatusTest {
     fun importedInventorySeparatesRegistryEntriesFromPresentSizeMatchedFiles() {
         val result = summarizeImportedModelInventoryCounts(
             registeredCount = 3,
-            presentSizeMatchedCount = 1
+            presentSizeMatchedCount = 1,
+            installedCatalogCount = 2
         )
 
         assertEquals(3, result.getInt("registered_count"))
         assertEquals(1, result.getInt("present_size_matched_count"))
+        assertEquals(1, result.getInt("imported_gguf_file_count"))
+        assertEquals(2, result.getInt("installed_catalog_gguf_count"))
+        assertEquals(3, result.getInt("installed_gguf_count"))
+        assertEquals(
+            "catalogue_plus_imported_private_vault_files_verified_by_path_and_size",
+            result.getString("installed_gguf_count_semantics")
+        )
         assertEquals(
             "registry_entries_including_missing_or_size_mismatched_files",
             result.getString("registered_count_semantics")
@@ -46,9 +54,11 @@ class FridayEngineeringCommandBridgeModelStatusTest {
         assertEquals(0, negative.getInt("registered_count"))
         assertEquals(0, negative.getInt("present_size_matched_count"))
 
-        val overreported = summarizeImportedModelInventoryCounts(2, 7)
+        val overreported = summarizeImportedModelInventoryCounts(2, 7, -4)
         assertEquals(2, overreported.getInt("registered_count"))
         assertEquals(2, overreported.getInt("present_size_matched_count"))
+        assertEquals(0, overreported.getInt("installed_catalog_gguf_count"))
+        assertEquals(2, overreported.getInt("installed_gguf_count"))
     }
 
     @Test
