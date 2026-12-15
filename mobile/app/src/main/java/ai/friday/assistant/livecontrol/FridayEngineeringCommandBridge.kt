@@ -407,12 +407,42 @@ internal object FridayEngineeringCommandBridge {
             }
             "ui.enable_accessibility" -> {
                 requireOnlyKeys(args, emptySet())
+                val binding = ScreenBridge.ensureVerifiedBinding(context)
+                require(binding.startsWith("bound · verified Shizuku uid=")) { "shizuku_service_unavailable" }
                 val result = ScreenBridge.enableFridayAccessibilityService()
                     ?: throw IllegalStateException("shizuku_service_unavailable")
                 JSONObject()
                     .put("status", result.substringBefore(';').removePrefix("status="))
                     .put("details", result)
                     .put("accessibility_running", ai.friday.assistant.voice.FridayAccessibilityService.isEnabled())
+            }
+            "ui.second_screen.start" -> {
+                requireOnlyKeys(args, emptySet())
+                val binding = ScreenBridge.ensureVerifiedBinding(context)
+                require(binding.startsWith("bound · verified Shizuku uid=")) { "shizuku_service_unavailable" }
+                FridayVirtualScreenRuntime.start()
+            }
+            "ui.second_screen.status" -> {
+                requireOnlyKeys(args, emptySet())
+                FridayVirtualScreenRuntime.status()
+            }
+            "ui.second_screen.screenshot" -> {
+                requireOnlyKeys(args, emptySet())
+                FridayVirtualScreenRuntime.screenshot().put("ephemeral_image", true)
+            }
+            "ui.second_screen.tap" -> {
+                requireOnlyKeys(args, setOf("display_id", "x", "y"))
+                require(args.has("display_id") && args.has("x") && args.has("y")) { "virtual_screen_tap_arguments_required" }
+                FridayVirtualScreenRuntime.tap(args.getInt("display_id"), args.getInt("x"), args.getInt("y"))
+            }
+            "ui.second_screen.type" -> {
+                requireOnlyKeys(args, setOf("display_id", "text"))
+                require(args.has("display_id") && args.has("text")) { "virtual_screen_type_arguments_required" }
+                FridayVirtualScreenRuntime.type(args.getInt("display_id"), args.getString("text"))
+            }
+            "ui.second_screen.stop" -> {
+                requireOnlyKeys(args, emptySet())
+                FridayVirtualScreenRuntime.stop()
             }
             "ui.snapshot" -> FridayEngineeringUiOperator.snapshot(context)
             "ui.act" -> FridayEngineeringUiOperator.act(context, args)
