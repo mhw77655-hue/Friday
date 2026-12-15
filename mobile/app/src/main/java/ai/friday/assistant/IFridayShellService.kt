@@ -14,6 +14,7 @@ interface IFridayShellService : IInterface {
     fun diagnosticsSnapshot(): String
     fun memoryPressureSnapshot(): String
     fun captureScreenSummary(): String
+    fun enableFridayAccessibilityService(): String
     fun setDozeWhitelist(enabled: Boolean): String
     fun isDozeWhitelisted(): String
     fun launchApp(packageName: String): String
@@ -63,6 +64,13 @@ interface IFridayShellService : IInterface {
                 TRANSACTION_CAPTURE_SCREEN -> {
                     data.enforceInterface(DESCRIPTOR)
                     val result = captureScreenSummary()
+                    reply?.writeNoException()
+                    reply?.writeString(result)
+                    return true
+                }
+                TRANSACTION_ENABLE_FRIDAY_ACCESSIBILITY -> {
+                    data.enforceInterface(DESCRIPTOR)
+                    val result = enableFridayAccessibilityService()
                     reply?.writeNoException()
                     reply?.writeString(result)
                     return true
@@ -172,6 +180,7 @@ interface IFridayShellService : IInterface {
             const val TRANSACTION_DIAGNOSTICS = IBinder.FIRST_CALL_TRANSACTION + 1
             const val TRANSACTION_MEMORY_PRESSURE_SNAPSHOT = IBinder.FIRST_CALL_TRANSACTION + 15
             const val TRANSACTION_CAPTURE_SCREEN = IBinder.FIRST_CALL_TRANSACTION + 2
+            const val TRANSACTION_ENABLE_FRIDAY_ACCESSIBILITY = IBinder.FIRST_CALL_TRANSACTION + 16
             const val TRANSACTION_DOZE_WHITELIST = IBinder.FIRST_CALL_TRANSACTION + 3
             const val TRANSACTION_LAUNCH_APP = IBinder.FIRST_CALL_TRANSACTION + 4
             const val TRANSACTION_IS_PACKAGE_FOREGROUND = IBinder.FIRST_CALL_TRANSACTION + 10
@@ -249,6 +258,20 @@ interface IFridayShellService : IInterface {
                 remote.transact(Stub.TRANSACTION_CAPTURE_SCREEN, data, reply, 0)
                 reply.readException()
                 reply.readString() ?: ""
+            } finally {
+                data.recycle()
+                reply.recycle()
+            }
+        }
+
+        override fun enableFridayAccessibilityService(): String {
+            val data = Parcel.obtain()
+            val reply = Parcel.obtain()
+            return try {
+                data.writeInterfaceToken(Stub.DESCRIPTOR)
+                remote.transact(Stub.TRANSACTION_ENABLE_FRIDAY_ACCESSIBILITY, data, reply, 0)
+                reply.readException()
+                reply.readString() ?: "status=unverified"
             } finally {
                 data.recycle()
                 reply.recycle()
