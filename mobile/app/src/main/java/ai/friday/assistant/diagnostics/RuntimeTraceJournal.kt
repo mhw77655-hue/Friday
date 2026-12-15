@@ -436,6 +436,41 @@ object FridayRuntimeTrace {
         }
     }
 
+    fun <T> traceFlow(
+        operation: String,
+        component: String,
+        captureMemory: Boolean = false,
+        upstream: kotlinx.coroutines.flow.Flow<T>
+    ): kotlinx.coroutines.flow.Flow<T> = kotlinx.coroutines.flow.flow {
+        val active = journal
+        if (active == null) {
+            upstream.collect { emit(it) }
+            return@flow
+        }
+        val parent = activeTraceId.get()
+        val traceId = UUID.randomUUID().toString()
+        val started = android.os.SystemClock.elapsedRealtime()
+        val thread = Thread.currentThread()
+        val spanName = "$component.$operation".take(127)
+        val cookie = nextCookie.getAndIncrement()
+        if (Build.VERSION.SDK_INT >= 29) Trace.beginAsyncSection(spanName, cookie)
+        active.recordStart(
+            traceId, parent, operation, component, callerLocation(), thread.name, thread.id,
+            started, if (captureMemory) memorySample() else null
+        )
+        try {
+            upstream.collect { emit(it) }
+            finish(active, traceId, parent, operation, component, "SUCCEEDED", started, null, captureMemory)
+        } catch (cancelled: CancellationException) {
+            finish(active, traceId, parent, operation, component, "CANCELLED", started, cancelled, captureMemory)
+            throw cancelled
+        } catch (failure: Throwable) {
+            finish(active, traceId, parent, operation, component, "FAILED", started, failure, captureMemory)
+            throw failure
+        } finally {
+            if (Build.VERSION.SDK_INT >= 29) Trace.endAsyncSection(spanName, cookie)
+        }
+    }
     fun export(filesDirectory: File, process: String = "all", limit: Int = 100): JSONObject {
         journal?.flush()
         return RuntimeTraceJournal.exportFromFiles(
