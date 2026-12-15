@@ -177,13 +177,34 @@ internal fun packageMetadataFailureJson(status: String, uid: Int, sdk: Int, reas
         .put("metadata", org.json.JSONArray())
         .toString()
 
+internal const val VIRTUAL_DISPLAY_FLAG_SUPPORTS_TOUCH = 1 shl 6
+internal const val VIRTUAL_DISPLAY_FLAG_ROTATES_WITH_CONTENT = 1 shl 7
 internal const val VIRTUAL_DISPLAY_FLAG_DESTROY_CONTENT_ON_REMOVAL = 1 shl 8
+internal const val VIRTUAL_DISPLAY_FLAG_TRUSTED = 1 shl 10
+internal const val VIRTUAL_DISPLAY_FLAG_OWN_DISPLAY_GROUP = 1 shl 11
+internal const val VIRTUAL_DISPLAY_FLAG_ALWAYS_UNLOCKED = 1 shl 12
+internal const val VIRTUAL_DISPLAY_FLAG_TOUCH_FEEDBACK_DISABLED = 1 shl 13
+internal const val VIRTUAL_DISPLAY_FLAG_OWN_FOCUS = 1 shl 14
+internal const val VIRTUAL_DISPLAY_FLAG_STEAL_TOP_FOCUS_DISABLED = 1 shl 16
 
-internal fun fridayVirtualDisplayFlags(): Int =
-    DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC or
+internal fun fridayVirtualDisplayFlags(
+    sdk: Int = Build.VERSION.SDK_INT,
+    trusted: Boolean = true
+): Int {
+    var flags = DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC or
         DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION or
         DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY or
+        VIRTUAL_DISPLAY_FLAG_SUPPORTS_TOUCH or
+        VIRTUAL_DISPLAY_FLAG_ROTATES_WITH_CONTENT or
         VIRTUAL_DISPLAY_FLAG_DESTROY_CONTENT_ON_REMOVAL
+    if (trusted) flags = flags or VIRTUAL_DISPLAY_FLAG_TRUSTED
+    if (sdk >= 31) flags = flags or VIRTUAL_DISPLAY_FLAG_OWN_DISPLAY_GROUP
+    if (sdk >= 33) flags = flags or VIRTUAL_DISPLAY_FLAG_ALWAYS_UNLOCKED or
+        VIRTUAL_DISPLAY_FLAG_TOUCH_FEEDBACK_DISABLED
+    if (sdk >= 34) flags = flags or VIRTUAL_DISPLAY_FLAG_OWN_FOCUS
+    if (sdk >= 35 && trusted) flags = flags or VIRTUAL_DISPLAY_FLAG_STEAL_TOP_FOCUS_DISABLED
+    return flags
+}
 
 internal fun parseOrphanedFridayHelperPids(psOutput: String, currentPid: Int): List<Int> =
     psOutput.lineSequence().mapNotNull { line ->
