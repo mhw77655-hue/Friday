@@ -116,11 +116,12 @@ class ModelManagerTest {
             autoSweep = false
         )
 
+        val provider = ai.friday.assistant.memory.ActiveModelPointEmbeddingProvider { manager }
         val failure = runCatching {
-            manager.embedWithActiveModel(listOf("query"))
+            provider.embedBatchAsync(listOf("query"))
         }.exceptionOrNull()
 
-        assertTrue(failure is ModelGenerationFailure)
+        assertTrue(failure is ai.friday.assistant.memory.EmbeddingUnavailableException)
         assertEquals(0, backend.loadCount)
         assertEquals(0, backend.embedCalls)
     }
