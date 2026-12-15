@@ -170,6 +170,20 @@ internal fun packageMetadataFailureJson(status: String, uid: Int, sdk: Int, reas
         .put("metadata", org.json.JSONArray())
         .toString()
 
+internal fun mergeEnabledAccessibilityServices(current: String?, component: String): String {
+    require(component.matches(Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+/[A-Za-z][A-Za-z0-9_.$]*")))
+    val services = current.orEmpty().split(':')
+        .map(String::trim)
+        .filter { it.isNotEmpty() && it != "null" }
+        .distinctBy { it.lowercase() }
+        .toMutableList()
+    if (services.none { it.equals(component, ignoreCase = true) }) services += component
+    return services.joinToString(":")
+}
+
+internal fun accessibilityServiceListContains(current: String?, component: String): Boolean =
+    current.orEmpty().split(':').any { it.trim().equals(component, ignoreCase = true) }
+
 internal fun summarizeWindowHierarchy(xml: String): String {
     val nodeCount = Regex("<node\\b").findAll(xml).count()
     return if (nodeCount == 0) {
@@ -778,6 +792,37 @@ class FridayShellService : IFridayShellService.Stub() {
         val present = outputContainsExactToken(listing, packageName)
         val verified = present == enabled
         return "status=${if (verified) "verified" else "not-verified"}; enabled=$present; command=$commandResult"
+    }
+
+    /**
+     * Enables only Friday's own AccessibilityService through the already owner-authorized
+     * Shizuku shell identity. Existing enabled services are preserved.
+     * No generic component or shell command crosses this Binder boundary.
+     */
+    override fun enableFridayAccessibilityService(): String {
+        val uid = Process.myUid()
+        if (uid != 0 && uid != 2000) return "status=rejected; reason=untrusted_shizuku_uid"
+        val component = BuildConfig.APPLICATION_ID +
+            "/ai.friday.assistant.voice.FridayAccessibilityService"
+        val current = runFixed("settings", "get", "secure", "enabled_accessibility_services")
+        if (current.startsWith("unavailable:") || current == "timeout") {
+            return "status=unsupported; reason=accessibility_services_read_failed"
+        }
+        val merged = runCatching { mergeEnabledAccessibilityServices(current, component) }
+            .getOrElse { return "status=rejected; reason=component_invalid" }
+        val writeServices = runFixed("settings", "put", "secure", "enabled_accessibility_services", merged)
+        if (writeServices.startsWith("unavailable:") || writeServices == "timeout") {
+            return "status=failed; reason=accessibility_services_write_failed"
+        }
+        val writeEnabled = runFixed("settings", "put", "secure", "accessibility_enabled", "1")
+        if (writeEnabled.startsWith("unavailable:") || writeEnabled == "timeout") {
+            return "status=failed; reason=accessibility_master_switch_write_failed"
+        }
+        val verifiedServices = runFixed("settings", "get", "secure", "enabled_accessibility_services")
+        val verifiedMaster = runFixed("settings", "get", "secure", "accessibility_enabled").trim()
+        val serviceEnabled = accessibilityServiceListContains(verifiedServices, component)
+        val masterEnabled = verifiedMaster == "1"
+        return "status=${if (serviceEnabled && masterEnabled) "verified" else "not-verified"}; friday_service_enabled=$serviceEnabled; accessibility_master_enabled=$masterEnabled; existing_services_preserved=true"
     }
 
     /** Read-only state probe used to preserve the owner's existing Doze choice during acceptance. */
