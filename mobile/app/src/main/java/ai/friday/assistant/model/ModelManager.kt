@@ -346,7 +346,7 @@ class ModelManager(
     private suspend fun generateOnTierInternal(
         tier: ModelTier,
         prompt: String,
-        options: ModelGenerationOptions = ModelGenerationOptions.DEFAULT
+        options: ModelGenerationOptions
     ): GenerateResult {
         require(prompt.isNotBlank()) { "Local model prompt must not be blank." }
         // Resolve and pin under the SAME lock used by the pressure sweeper.
@@ -355,14 +355,16 @@ class ModelManager(
         val pinned = pinCachedTier(tier)
             ?: return GenerateResult("", finishReason = FinishReason.ERROR)
         return try {
-            if (!modelBackend.isAvailable(pinned.handle)) {
-                GenerateResult("", finishReason = FinishReason.ERROR, model = pinned.handle.modelId)
-            } else {
-                val content = generateBackendContent(pinned.handle, prompt, options = options)
-                if (content.isNotBlank()) {
-                    GenerateResult(content = content, finishReason = FinishReason.STOP, model = pinned.handle.modelId)
-                } else {
+            sendMutex.withLock {
+                if (!modelBackend.isAvailable(pinned.handle)) {
                     GenerateResult("", finishReason = FinishReason.ERROR, model = pinned.handle.modelId)
+                } else {
+                    val content = generateBackendContent(pinned.handle, prompt, options = options)
+                    if (content.isNotBlank()) {
+                        GenerateResult(content = content, finishReason = FinishReason.STOP, model = pinned.handle.modelId)
+                    } else {
+                        GenerateResult("", finishReason = FinishReason.ERROR, model = pinned.handle.modelId)
+                    }
                 }
             }
         } finally {
