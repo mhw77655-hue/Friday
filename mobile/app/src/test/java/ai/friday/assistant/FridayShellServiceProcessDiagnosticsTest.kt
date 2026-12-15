@@ -38,4 +38,49 @@ class FridayShellServiceProcessDiagnosticsTest {
             )
         )
     }
+    @Test
+    fun `reaper targets only detached Friday helper processes for the verified UID`() {
+        val processes = listOf(
+            FridayUserServiceProcess("shell", 101, 1, 46_000, "ai.friday.assistant:device-capability"),
+            FridayUserServiceProcess("shell", 202, 1, 67_000, "ai.friday.assistant:device-capability"),
+            FridayUserServiceProcess("shell", 303, 2, 30_000, "ai.friday.assistant:device-capability"),
+            FridayUserServiceProcess("shell", 404, 1, 50_000, "com.example.application"),
+            FridayUserServiceProcess("u0_a11", 505, 1, 50_000, "ai.friday.assistant:device-capability"),
+            FridayUserServiceProcess("shell", 606, 1, 10_000, "ai.friday.assistant:device-capability"),
+            FridayUserServiceProcess("shell", 1, 1, 10_000, "ai.friday.assistant:device-capability")
+        )
+        val terminated = mutableListOf<Int>()
+
+        val reaped = reapStaleFridayUserServiceCandidates(
+            processes = processes,
+            currentPid = 606,
+            expectedUser = "shell",
+            expectedProcessName = "ai.friday.assistant:device-capability",
+            terminate = terminated::add
+        )
+
+        assertEquals(listOf(101, 202), reaped)
+        assertEquals(listOf(101, 202), terminated)
+    }
+
+    @Test
+    fun `reaper never targets the current service or non-init children`() {
+        val processes = listOf(
+            FridayUserServiceProcess("shell", 101, 2, 46_000, "ai.friday.assistant:device-capability"),
+            FridayUserServiceProcess("shell", 202, 1, 67_000, "ai.friday.assistant:device-capability")
+        )
+        val terminated = mutableListOf<Int>()
+
+        val reaped = reapStaleFridayUserServiceCandidates(
+            processes = processes,
+            currentPid = 202,
+            expectedUser = "shell",
+            expectedProcessName = "ai.friday.assistant:device-capability",
+            terminate = terminated::add
+        )
+
+        assertEquals(emptyList<Int>(), reaped)
+        assertEquals(emptyList<Int>(), terminated)
+    }
+
 }
