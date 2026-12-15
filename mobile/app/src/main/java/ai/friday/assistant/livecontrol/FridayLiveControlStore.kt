@@ -90,7 +90,7 @@ class FridayLiveControlStore internal constructor(
     fun deviceIdForEnrollment(): String = deviceId() ?: UUID.randomUUID().toString()
 
     /** The server revoked this device. Keep the identity key and ID so a fresh pairing can reuse them. */
-    fun markRevokedByServer() {
+    fun markRevokedByServer() = synchronized(STATUS_LOCK) {
         prefs.edit()
             .putBoolean(KEY_ENROLLED, false)
             .putBoolean(KEY_ENABLED, false)
@@ -115,14 +115,14 @@ class FridayLiveControlStore internal constructor(
             .commit()
     }
 
-    fun setStatus(status: FridayLiveControlStatus, detail: Int = 0) {
+    fun setStatus(status: FridayLiveControlStatus, detail: Int = 0) = synchronized(STATUS_LOCK) {
         // Server revocation is terminal for the current enrollment. A stale
         // runLoop callback can arrive after the transport has been detached;
         // it must not replace the owner's actionable REVOKED state with an
         // earlier CONNECTING/MISSING_DEVICE_KEY/DISABLED observation.
         if (status != FridayLiveControlStatus.REVOKED &&
             prefs.getString(KEY_STATUS, null) == FridayLiveControlStatus.REVOKED.code
-        ) return
+        ) return@synchronized
         prefs.edit()
             .putString(KEY_STATUS, status.code)
             .putInt(KEY_STATUS_DETAIL, detail.coerceIn(0, 999))
@@ -172,6 +172,7 @@ class FridayLiveControlStore internal constructor(
     }
 
     companion object {
+        private val STATUS_LOCK = Any()
         const val PREFERENCES = "friday_live_control"
         const val LEGACY_RELAY_PREFERENCES = "friday_live_inspection"
         const val LEGACY_TUNNEL_PREFERENCES = "friday_openai_tunnel_secure"
