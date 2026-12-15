@@ -275,6 +275,39 @@ class ModelManagerTest {
     }
 
     @Test
+    fun `native point embeddings wait for planner generation on the shared worker slot`() = runBlocking {
+        val backend = SerialPointStreamingBackend()
+        val scope = CoroutineScope(Dispatchers.Default)
+        val manager = ModelManager(
+            context = null,
+            scope = scope,
+            backend = backend,
+            autoSweep = false
+        )
+        manager.request(OrganRole.RESIDENT, task = "serialize-point-with-planner")
+        val generation = async {
+            manager.generateOnTier(ModelTier.RESIDENT, "planner task")
+        }
+        backend.generationStarted.await()
+
+        val embedding = async {
+            manager.embedWithActiveModel(listOf("memory candidate"))
+        }
+        val startedBeforeRelease = withTimeoutOrNull(100L) {
+            backend.pointStarted.await()
+            true
+        } ?: false
+        assertFalse("POINT must wait while planner generation owns the single worker slot", startedBeforeRelease)
+
+        backend.releaseGeneration.complete(Unit)
+        assertEquals("neural", generation.await().content)
+        assertEquals(1, embedding.await().vectors.size)
+        assertTrue(backend.pointStarted.isCompleted)
+        assertFalse("Planner generation and POINT must never overlap", backend.overlapped)
+        scope.cancel()
+    }
+
+    @Test
     fun `native point embeddings wait for the production contextual generation slot`() = runBlocking {
         val backend = SerialPointStreamingBackend()
         val scope = CoroutineScope(Dispatchers.Default)
