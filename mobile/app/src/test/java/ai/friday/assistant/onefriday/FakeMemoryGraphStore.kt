@@ -46,6 +46,17 @@ internal class FakeMemoryGraphStore(private val nowMs: () -> Long = { System.cur
         rows.filter { it.subject == subject && it.predicate == predicate }.sortedBy { it.validFrom }
 
     @Synchronized
+    override fun updateEmbedding(id: String, modelId: String, embedding: FloatArray): Boolean {
+        val index = rows.indexOfFirst { it.id == id }
+        if (index < 0) return false
+        rows[index] = rows[index].copy(
+            embedding = embedding.copyOf(),
+            embeddingModelId = modelId
+        )
+        return true
+    }
+
+    @Synchronized
     override fun nodeCount(): Long = rows.size.toLong()
 
     @Synchronized
@@ -68,6 +79,8 @@ internal class FakeMemoryGraphStore(private val nowMs: () -> Long = { System.cur
                     predicate = "[redacted]",
                     `object` = "[redacted]",
                     source = "[redacted]",
+                    embedding = null,
+                    embeddingModelId = null,
                     validUntil = node.validUntil ?: now
                 )
                 redacted++

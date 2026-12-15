@@ -39,7 +39,8 @@ enum class ModelBackendCapability {
     MODEL_INTROSPECTION,
     MEMORY_BUDGET_CONTROL,
     RUNTIME_DIAGNOSTICS,
-    PER_REQUEST_GENERATION_OPTIONS
+    PER_REQUEST_GENERATION_OPTIONS,
+    POINT_EMBEDDINGS
 }
 
 /** Optional capability discovery; existing ModelBackend implementations remain source-compatible. */
@@ -96,12 +97,14 @@ data class ModelBackendRuntimeSnapshot(
     val state: ModelBackendRuntimeState,
     val capturedAtEpochMs: Long,
     /** Local-only explanation for a degraded or unreachable inference process. */
-    val unavailableReason: String? = null
+    val unavailableReason: String? = null,
+    /** Native POINT requests currently executing in the isolated inference process. */
+    val activePointEmbeddingCount: Int = 0
 ) {
     init {
         require(backendId.matches(Regex("[a-z][a-z0-9._-]{0,63}")))
         require(processEpoch == "unknown" || processEpoch.matches(Regex("[A-Za-z0-9-]{16,64}")) )
-        require(activeModelCount >= 0 && activeGenerationCount >= 0)
+        require(activeModelCount >= 0 && activeGenerationCount >= 0 && activePointEmbeddingCount >= 0)
         require(capturedAtEpochMs >= 0L)
         require(unavailableReason == null || unavailableReason.length <= 512)
     }

@@ -166,7 +166,7 @@ class ContinuityGate(
      * ContextWindowAssembler can be handed a per-turn signal from outside the
      * snapshot (their generation-assembly signatures accept only the snapshot).
      */
-    fun snapshotForTurn(
+    suspend fun snapshotForTurn(
         turnIndex: Long,
         userText: String,
         interlocutor: String = WorldModelService.USER_NODE_NAME,

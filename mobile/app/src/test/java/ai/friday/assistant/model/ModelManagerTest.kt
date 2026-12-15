@@ -9,6 +9,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
@@ -77,6 +79,53 @@ class ModelManagerTest {
 
         val ordinaryManager = manager()
         assertEquals(null, ordinaryManager.runtimeDiagnosticsSnapshot())
+    }
+
+    @Test
+    fun `point embeddings reuse a pinned warm resident model without loading another model`() = runBlocking {
+        val backend = PointEmbeddingTestBackend()
+        val manager = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = backend,
+            autoSweep = false
+        )
+        manager.request(OrganRole.RESIDENT, task = "point-embedding-resident")
+        val loadCountBeforeEmbedding = backend.loadCount
+        val provider = ai.friday.assistant.memory.ActiveModelPointEmbeddingProvider { manager }
+
+        val vectors = provider.embedBatchAsync(listOf("query", "memory one", "memory two"))
+
+        assertEquals(loadCountBeforeEmbedding, backend.loadCount)
+        assertEquals(1, backend.embedCalls)
+        assertEquals(3, vectors.size)
+        assertTrue(vectors.all { it.size == 8 })
+        assertEquals(8, provider.dimension)
+        assertEquals(
+            "friday.point.v1:${ModelManager.TIER_MODEL_ID_RESIDENT}:d=8",
+            provider.modelId
+        )
+        assertTrue(manager.isTierLoaded(ModelTier.RESIDENT))
+    }
+
+    @Test
+    fun `point embeddings fail closed when no model is warm and never load one`() = runBlocking {
+        val backend = PointEmbeddingTestBackend()
+        val manager = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = backend,
+            autoSweep = false
+        )
+
+        val provider = ai.friday.assistant.memory.ActiveModelPointEmbeddingProvider { manager }
+        val failure = runCatching {
+            provider.embedBatchAsync(listOf("query"))
+        }.exceptionOrNull()
+
+        assertTrue(failure is ai.friday.assistant.memory.EmbeddingUnavailableException)
+        assertEquals(0, backend.loadCount)
+        assertEquals(0, backend.embedCalls)
     }
 
     @Test
@@ -223,6 +272,72 @@ class ModelManagerTest {
 
         assertEquals(2048, resident)
         assertEquals(4096, reasoning)
+    }
+
+    @Test
+    fun `native point embeddings wait for planner generation on the shared worker slot`() = runBlocking {
+        val backend = SerialPointStreamingBackend()
+        val scope = CoroutineScope(Dispatchers.Default)
+        val manager = ModelManager(
+            context = null,
+            scope = scope,
+            backend = backend,
+            autoSweep = false
+        )
+        manager.request(OrganRole.RESIDENT, task = "serialize-point-with-planner")
+        val generation = async {
+            manager.generateOnTier(ModelTier.RESIDENT, "planner task")
+        }
+        backend.generationStarted.await()
+
+        val embedding = async {
+            manager.embedWithActiveModel(listOf("memory candidate"))
+        }
+        val startedBeforeRelease = withTimeoutOrNull(100L) {
+            backend.pointStarted.await()
+            true
+        } ?: false
+        assertFalse("POINT must wait while planner generation owns the single worker slot", startedBeforeRelease)
+
+        backend.releaseGeneration.complete(Unit)
+        assertEquals("neural", generation.await().content)
+        assertEquals(1, embedding.await().vectors.size)
+        assertTrue(backend.pointStarted.isCompleted)
+        assertFalse("Planner generation and POINT must never overlap", backend.overlapped)
+        scope.cancel()
+    }
+
+    @Test
+    fun `native point embeddings wait for the production contextual generation slot`() = runBlocking {
+        val backend = SerialPointStreamingBackend()
+        val scope = CoroutineScope(Dispatchers.Default)
+        val manager = ModelManager(
+            context = null,
+            scope = scope,
+            backend = backend,
+            autoSweep = false
+        )
+        val handle = manager.request(OrganRole.RESIDENT, task = "serialize-point-with-conversation")
+        val generation = async {
+            manager.sendWithContextAsync("hold the worker slot", emptyList(), handle)
+        }
+        backend.generationStarted.await()
+
+        val embedding = async {
+            manager.embedWithActiveModel(listOf("memory candidate"))
+        }
+        val startedBeforeRelease = withTimeoutOrNull(100L) {
+            backend.pointStarted.await()
+            true
+        } ?: false
+        assertFalse("POINT must wait while contextual generation owns the single worker slot", startedBeforeRelease)
+
+        backend.releaseGeneration.complete(Unit)
+        assertEquals("neural", generation.await())
+        assertEquals(1, embedding.await().vectors.size)
+        assertTrue(backend.pointStarted.isCompleted)
+        assertFalse("Generation and POINT must never overlap", backend.overlapped)
+        scope.cancel()
     }
 
     @Test
@@ -496,6 +611,32 @@ class ModelManagerTest {
     }
 
     @Test
+    fun `owner interruption cancels the production contextual streaming generation`() = runBlocking {
+        val backend = CancellableStreamingBackend()
+        val scope = CoroutineScope(Dispatchers.Default)
+        val manager = ModelManager(
+            context = null,
+            scope = scope,
+            backend = backend,
+            autoSweep = false
+        )
+        val handle = manager.request(OrganRole.RESIDENT, task = "interrupt-contextual-test")
+        val generation = async {
+            manager.sendWithContextAsync("long contextual request", emptyList(), handle)
+        }
+
+        withTimeout(3_000) { backend.started.await() }
+        manager.cancelCurrentGeneration()
+        withTimeout(3_000) { backend.cancelled.await() }
+        val outcome = runCatching { generation.await() }
+
+        assertTrue(outcome.exceptionOrNull() is kotlinx.coroutines.CancellationException)
+        assertEquals("", manager.lastReply.value)
+        assertEquals("cancelled", manager.status.value)
+        scope.cancel()
+    }
+
+    @Test
     fun `heuristic reply is explicitly labelled and never claims a neural model identity`() = runBlocking {
         val m = manager()
         m.send("hello Friday")
@@ -504,6 +645,81 @@ class ModelManagerTest {
         }
         assertTrue(m.status.value.contains("heuristic fallback"))
         assertEquals(null, m.lastNeuralModelId.value)
+    }
+
+    private class SerialPointStreamingBackend :
+        StreamingModelBackend,
+        PointEmbeddingModelBackend,
+        ModelBackendCapabilityProvider,
+        ModelBackend by FakeModelBackend() {
+        val generationStarted = CompletableDeferred<Unit>()
+        val releaseGeneration = CompletableDeferred<Unit>()
+        val pointStarted = CompletableDeferred<Unit>()
+        private val activeOperations = java.util.concurrent.atomic.AtomicInteger(0)
+        @Volatile var overlapped: Boolean = false
+            private set
+
+        override fun capabilities(): ModelBackendCapabilities = ModelBackendCapabilities(
+            supported = setOf(
+                ModelBackendCapability.STREAMING,
+                ModelBackendCapability.POINT_EMBEDDINGS
+            )
+        )
+
+        override fun generateStream(
+            handle: ModelHandle,
+            prompt: String
+        ): Flow<GenerationEvent> = flow {
+            if (activeOperations.incrementAndGet() > 1) overlapped = true
+            generationStarted.complete(Unit)
+            try {
+                releaseGeneration.await()
+                emit(GenerationEvent.TextDelta(0, "neural"))
+                emit(GenerationEvent.Completed(1, ModelGenerationFinishReason.EOS))
+            } finally {
+                activeOperations.decrementAndGet()
+            }
+        }
+
+        override suspend fun embedPoints(handle: ModelHandle, texts: List<String>): List<FloatArray> {
+            if (activeOperations.incrementAndGet() > 1) overlapped = true
+            pointStarted.complete(Unit)
+            return try {
+                texts.map { FloatArray(8) { 1f } }
+            } finally {
+                activeOperations.decrementAndGet()
+            }
+        }
+    }
+
+    private class PointEmbeddingTestBackend : ModelBackend, PointEmbeddingModelBackend, ModelBackendCapabilityProvider {
+        private val delegate = FakeModelBackend()
+        var embedCalls: Int = 0
+            private set
+        val loadCount: Int get() = delegate.loadCount
+
+        override suspend fun loadModel(config: ModelBackendConfig): ModelHandle =
+            delegate.loadModel(config)
+
+        override suspend fun generate(handle: ModelHandle, prompt: String): String =
+            delegate.generate(handle, prompt)
+
+        override suspend fun unloadModel(handle: ModelHandle) = delegate.unloadModel(handle)
+
+        override fun isLoaded(handle: ModelHandle): Boolean = delegate.isLoaded(handle)
+        override fun isAvailable(handle: ModelHandle): Boolean = delegate.isAvailable(handle)
+
+        override fun capabilities(): ModelBackendCapabilities = ModelBackendCapabilities(
+            supported = setOf(ModelBackendCapability.POINT_EMBEDDINGS)
+        )
+
+        override suspend fun embedPoints(handle: ModelHandle, texts: List<String>): List<FloatArray> {
+            check(isAvailable(handle))
+            embedCalls++
+            return texts.mapIndexed { index, _ ->
+                FloatArray(8) { dimension -> if ((index + dimension) % 2 == 0) 1f else -1f }
+            }
+        }
     }
 
     private class StreamingTestBackend(

@@ -1,5 +1,9 @@
 package ai.friday.assistant.memory
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
 /**
  * A ranked memory result produced by the staged [BlendedMemoryRetriever].
  *
@@ -82,6 +86,8 @@ class BlendedMemoryRetriever(
 ) {
 
     companion object {
+        private const val MAX_ASYNC_EMBEDDING_CANDIDATES = 32
+
         /**
          * The production edge-weight function reused across the memory layer so
          * traversal weight semantics stay consistent (the store itself has no
@@ -106,6 +112,7 @@ class BlendedMemoryRetriever(
     @Volatile
     private var embeddingUnavailableUntilMs: Long = 0L
     private val embeddingLock = Any()
+    private val asyncEmbeddingLock = Mutex()
 
     private fun safeEmbed(text: String): FloatArray? = synchronized(embeddingLock) {
         val now = monotonicNowMs()
@@ -138,6 +145,69 @@ class BlendedMemoryRetriever(
         }
     }
 
+    private fun persistEmbeddingSafely(nodeId: String, modelId: String, vector: FloatArray) {
+        try {
+            if (!graphStore.updateEmbedding(nodeId, modelId, vector)) {
+                ai.friday.assistant.diagnostics.FridayRuntimeTrace.instant(
+                    "memory.embedding.persist_not_applied",
+                    "memory_graph_store",
+                    IllegalStateException("embedding_persistence_not_applied")
+                )
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            // Persistence is an optimization, not a prerequisite for this
+            // turn's retrieval. The vector remains in nodeEmbeddings for the
+            // current query; a later turn can safely recompute it.
+            ai.friday.assistant.diagnostics.FridayRuntimeTrace.instant(
+                "memory.embedding.persist_failed",
+                "memory_graph_store",
+                failure
+            )
+        }
+    }
+
+    private suspend fun safeEmbedBatch(texts: List<String>): List<FloatArray>? =
+        asyncEmbeddingLock.withLock {
+            if (texts.isEmpty()) return@withLock emptyList()
+            if (texts.size > 128) return@withLock null
+            if (monotonicNowMs() < embeddingUnavailableUntilMs) return@withLock null
+            try {
+                val vectors = embeddingProvider.embedBatchAsync(texts)
+                val dimension = embeddingProvider.dimension
+                if (vectors.size != texts.size ||
+                    dimension <= 0 ||
+                    vectors.any { vector ->
+                        vector.size != dimension || vector.any { !it.isFinite() }
+                    }
+                ) {
+                    embeddingUnavailableUntilMs = monotonicNowMs() +
+                        minOf(embeddingFailureCooldownMs, embeddingProvider.retryAfterFailureMs)
+                    ai.friday.assistant.diagnostics.FridayRuntimeTrace.instant(
+                        "memory.embedding.batch_invalid",
+                        "galaxy_memory",
+                        IllegalStateException("embedding_batch_invalid")
+                    )
+                    null
+                } else {
+                    embeddingUnavailableUntilMs = 0L
+                    vectors
+                }
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (failure: Exception) {
+                embeddingUnavailableUntilMs = monotonicNowMs() +
+                    minOf(embeddingFailureCooldownMs, embeddingProvider.retryAfterFailureMs)
+                ai.friday.assistant.diagnostics.FridayRuntimeTrace.instant(
+                    "memory.embedding.unavailable",
+                    "galaxy_memory",
+                    failure
+                )
+                null
+            }
+        }
+
     private fun lexicalSimilarity(query: String, candidate: String): Float {
         val queryTokens = query.lowercase().split(Regex("[^\\p{L}\\p{N}]+"))
             .filter { it.length > 1 }.toSet()
@@ -167,6 +237,173 @@ class BlendedMemoryRetriever(
         retrieveInternal(query, context, now)
     }
 
+    /**
+     * Coroutine-aware production path. All text vectors for a turn are requested
+     * as one bounded batch through the already-loaded native model; if the model
+     * is not warm or POINT is denied by Nano, the complete lexical path remains
+     * available without loading another model.
+     */
+    suspend fun retrieveAsync(
+        query: String,
+        context: String = "",
+        now: Long = nowMs()
+    ): List<RankedMemory> = ai.friday.assistant.diagnostics.FridayRuntimeTrace.traceSuspend(
+        "memory.retrieve",
+        "galaxy_memory"
+    ) {
+        val allNodes = ai.friday.assistant.diagnostics.FridayRuntimeTrace.trace(
+            "memory.load_nodes",
+            "memory_graph_store"
+        ) { graphStore.query(asOfTime = now) }
+        if (allNodes.isEmpty()) return@traceSuspend emptyList()
+
+        val contextCount = if (context.isNotBlank()) 1 else 0
+        // Keep the per-turn native work bounded on a phone. The lexical shortlist
+        // is only used to decide which missing vectors to create; subsequent
+        // turns reuse model-identified vectors persisted in SQLite.
+        val maxNodeEmbeddings = minOf(
+            (128 - 1 - contextCount).coerceAtLeast(0),
+            MAX_ASYNC_EMBEDDING_CANDIDATES
+        )
+        val candidateNodes = if (allNodes.size <= maxNodeEmbeddings) {
+            allNodes
+        } else {
+            allNodes.sortedByDescending { lexicalSimilarity(query, it.`object`) }
+                .take(maxNodeEmbeddings)
+        }
+
+        // Resolve the currently active model identity with the query/context
+        // batch first. Stored vectors from a previous model are never compared
+        // with a query vector from a newly selected model.
+        val queryContextTexts = buildList {
+            add(query)
+            if (context.isNotBlank()) add(context)
+        }
+        val queryContextVectors = safeEmbedBatch(queryContextTexts)
+        var queryEmbedding = queryContextVectors?.getOrNull(0)
+        var contextEmbedding = if (contextCount == 1) queryContextVectors?.getOrNull(1) else null
+        val modelIdForTurn = embeddingProvider.modelId
+        val dimensionForTurn = embeddingProvider.dimension
+        val nodeEmbeddings = mutableMapOf<String, FloatArray?>()
+
+        if (queryEmbedding != null && modelIdForTurn.isNotBlank() && dimensionForTurn > 0) {
+            // Reuse every compatible persisted vector, not just the current
+            // lexical shortlist. Only newly created/missing vectors are subject
+            // to the per-turn candidate cap below.
+            allNodes.forEach { node ->
+                val stored = node.embedding
+                if (node.embeddingModelId == modelIdForTurn &&
+                    stored != null && stored.size == dimensionForTurn
+                ) {
+                    nodeEmbeddings[node.id] = stored
+                }
+            }
+            val missingNodes = candidateNodes.filterNot { it.id in nodeEmbeddings }
+            val newVectors = safeEmbedBatch(missingNodes.map { it.`object` })
+            // The resident/reasoning tier can change between the two bounded
+            // batches. Never mix vectors if the backend identity changed.
+            if (embeddingProvider.modelId == modelIdForTurn &&
+                embeddingProvider.dimension == dimensionForTurn
+            ) {
+                missingNodes.forEachIndexed { index, node ->
+                    val vector = newVectors?.getOrNull(index)
+                    nodeEmbeddings[node.id] = vector
+                }
+                ai.friday.assistant.diagnostics.FridayRuntimeTrace.trace(
+                    "memory.persist_embeddings",
+                    "memory_graph_store"
+                ) {
+                    missingNodes.forEachIndexed { index, node ->
+                        val vector = newVectors?.getOrNull(index)
+                        if (vector != null) {
+                            persistEmbeddingSafely(node.id, modelIdForTurn, vector)
+                        }
+                    }
+                }
+            } else {
+                // The model changed during retrieval; the query vector and every
+                // candidate vector from this turn belong to different spaces.
+                queryEmbedding = null
+                contextEmbedding = null
+                nodeEmbeddings.clear()
+            }
+        }
+
+        val seeds = if (queryEmbedding != null) {
+            val queryQuant = EmbeddingMath.binaryQuantize(queryEmbedding)
+            val semantic = allNodes.mapNotNull { node ->
+                nodeEmbeddings[node.id]?.let { vector ->
+                    node to EmbeddingMath.hammingDistance(
+                        queryQuant, EmbeddingMath.binaryQuantize(vector)
+                    )
+                }
+            }.sortedBy { it.second }.take(seedCount).map { it.first }
+            val selected = semantic.mapTo(mutableSetOf()) { it.id }
+            val lexicalFill = allNodes.asSequence()
+                .filterNot { it.id in selected }
+                .sortedByDescending { lexicalSimilarity(query, it.`object`) }
+                .take((seedCount - semantic.size).coerceAtLeast(0))
+                .toList()
+            (semantic + lexicalFill).take(seedCount)
+        } else {
+            allNodes.sortedByDescending { lexicalSimilarity(query, it.`object`) }
+                .take(seedCount)
+        }
+
+        val activation = mutableMapOf<String, Float>()
+        seeds.forEach { activation[it.id] = 1f }
+        repeat(maxHops) {
+            val snapshot = activation.toMap()
+            for (u in allNodes) {
+                val baseAct = snapshot[u.id] ?: 0f
+                if (baseAct <= 0f) continue
+                for (v in allNodes) {
+                    if (v.id == u.id) continue
+                    val weight = edgeWeight(u, v)
+                    if (weight <= 0f) continue
+                    activation[v.id] = (activation[v.id] ?: 0f) +
+                        baseAct * weight * activationDecay
+                }
+            }
+        }
+
+        val contextQuantized = contextEmbedding?.let { EmbeddingMath.binaryQuantize(it) }
+        val seedIds = seeds.mapTo(mutableSetOf()) { it.id }
+        activation.keys.mapNotNull { id -> allNodes.find { it.id == id } }
+            .map { node ->
+                val storedVector = node.embedding?.takeIf {
+                    node.embeddingModelId == embeddingProvider.modelId &&
+                        it.size == embeddingProvider.dimension
+                }
+                val nodeVector = nodeEmbeddings[node.id] ?: storedVector
+                val semanticRelevance = if (
+                    contextQuantized != null && nodeVector != null &&
+                    nodeVector.size == contextEmbedding?.size
+                ) {
+                    EmbeddingMath.hammingSimilarity(
+                        EmbeddingMath.binaryQuantize(nodeVector), contextQuantized
+                    )
+                } else null
+                RankedMemory(
+                    node = node,
+                    score = scorer.score(
+                        node,
+                        context,
+                        now = now,
+                        useSemanticRelevance = false,
+                        semanticRelevanceOverride = semanticRelevance
+                    ),
+                    source = if (node.id in seedIds) {
+                        RankedMemory.MatchSource.HAMMING_SEED
+                    } else {
+                        RankedMemory.MatchSource.GRAPH_TRAVERSAL
+                    }
+                )
+            }
+            .sortedByDescending { it.score }
+            .take(maxResults)
+    }
+
     private fun retrieveInternal(
         query: String,
         context: String = "",
@@ -185,7 +422,10 @@ class BlendedMemoryRetriever(
         val seeds = if (queryEmbedding != null) {
             val queryQuant = EmbeddingMath.binaryQuantize(queryEmbedding)
             val semantic = allNodes.mapNotNull { node ->
-                val vector = node.embedding ?: safeEmbed(node.`object`)
+                val vector = node.embedding?.takeIf {
+                    node.embeddingModelId == embeddingProvider.modelId &&
+                        it.size == embeddingProvider.dimension
+                } ?: safeEmbed(node.`object`)
                 nodeEmbeddings[node.id] = vector
                 vector?.let {
                     node to EmbeddingMath.hammingDistance(
@@ -239,7 +479,10 @@ class BlendedMemoryRetriever(
         return activation.keys
             .mapNotNull { id -> allNodes.find { it.id == id } }
             .map { node ->
-                val nodeVector = nodeEmbeddings[node.id] ?: node.embedding
+                val nodeVector = nodeEmbeddings[node.id] ?: node.embedding?.takeIf {
+                    node.embeddingModelId == embeddingProvider.modelId &&
+                        it.size == embeddingProvider.dimension
+                }
                 val semanticRelevance = if (contextQuantized != null && nodeVector != null &&
                     nodeVector.size == contextEmbedding?.size
                 ) {

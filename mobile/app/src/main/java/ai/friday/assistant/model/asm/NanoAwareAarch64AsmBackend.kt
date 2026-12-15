@@ -6,6 +6,7 @@ import ai.friday.assistant.model.ModelBackendCapability
 import ai.friday.assistant.model.ModelBackendCapabilities
 import ai.friday.assistant.model.GenerationEvent
 import ai.friday.assistant.model.StreamingModelBackend
+import ai.friday.assistant.model.PointEmbeddingModelBackend
 import ai.friday.assistant.model.ModelGenerationOptions
 import ai.friday.assistant.model.ModelGenerationFailure
 import ai.friday.assistant.model.ModelGenerationFinishReason
@@ -57,7 +58,7 @@ class NanoAwareAarch64AsmBackend(
     context: Context,
     workerExecutable: File,
     private val workerSupportsQ4K: Boolean = true
-) : StreamingModelBackend {
+) : StreamingModelBackend, PointEmbeddingModelBackend {
     private data class ActiveModel(
         val innerHandle: ModelHandle,
         val file: File,
@@ -314,6 +315,60 @@ class NanoAwareAarch64AsmBackend(
             text
         } catch (error: Exception) {
             controller.recordOutcome(modelInferenceOutcomeKey(model.selectedModelId), false, elapsedMs(startedAt))
+            throw error
+        }
+    }
+
+    override suspend fun embedPoints(handle: ModelHandle, texts: List<String>): List<FloatArray> {
+        unavailable[handle]?.let { reason ->
+            throw ModelGenerationFailure("MODEL_UNAVAILABLE", reason)
+        }
+        val model = active[handle]
+            ?: throw IllegalStateException("The requested offline AArch64 model handle is not loaded.")
+        val controller = nano
+            ?: throw ModelGenerationFailure(
+                "RESOURCE_GOVERNOR_UNAVAILABLE",
+                "Nano's phone resource governor is unavailable."
+            )
+        val gate = model.workingSet?.let {
+            controller.admitLoadedModelTurn(it, model.requestedContext)
+        } ?: controller.admitModel(model.file.length(), model.requestedContext)
+        if (!gate.allowed) {
+            if (model.workingSet == null || gate.shouldUnloadResidentModel) {
+                worker.unloadModel(model.innerHandle)
+                active.remove(handle)
+                unavailable[handle] = modelAdmissionPauseDetail(gate.reason)
+            }
+            throw ModelGenerationFailure(
+                "RESOURCE_ADMISSION_DENIED",
+                modelAdmissionPauseMessage(gate.reason)
+            )
+        }
+        if (gate.contextTokens < model.requestedContext) {
+            throw ModelGenerationFailure(
+                "RESOURCE_BUDGET_CHANGED",
+                "The loaded model context exceeds current Nano admission; point embeddings are deferred until the model is safely reloaded."
+            )
+        }
+
+        val startedAt = System.nanoTime()
+        return try {
+            val vectors = worker.embedPoints(model.innerHandle, texts)
+            controller.recordOutcome(
+                "model_embedding:${model.selectedModelId}",
+                vectors.size == texts.size,
+                elapsedMs(startedAt)
+            )
+            vectors
+        } catch (cancelled: CancellationException) {
+            controller.recordOutcome(
+                "model_embedding:${model.selectedModelId}", false, elapsedMs(startedAt)
+            )
+            throw cancelled
+        } catch (error: Exception) {
+            controller.recordOutcome(
+                "model_embedding:${model.selectedModelId}", false, elapsedMs(startedAt)
+            )
             throw error
         }
     }
