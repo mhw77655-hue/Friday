@@ -159,6 +159,11 @@ internal object FridayEngineeringCommandBridge {
             result.optString("command_id") != commandId ||
             !result.optString("identity_sha256").matches(Regex("^[0-9a-f]{64}$")) ||
             result.optString("status") !in setOf("completed", "failed", "rejected")) return null
+        // Screenshots are owner-requested, one-shot observations. Return the
+        // image once, then erase its persisted transport envelope immediately.
+        if (result.optJSONObject("result")?.optBoolean("ephemeral_image") == true) {
+            runCatching { file.delete() }
+        }
         return result
     }
 
