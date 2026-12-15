@@ -53,6 +53,24 @@ import java.nio.file.StandardCopyOption
  * It never exposes credentials, unrelated Android apps, or generic reflection.
  * The Live Control client enters through submitRemoteCommand and reuses this exact executor.
  */
+/**
+ * Keeps registry entries distinct from private-vault files that are present
+ * and size-matched. Size matching is deliberately not called checksum
+ * verification; activation performs the full digest/GGUF verification.
+ */
+internal fun summarizeImportedModelInventoryCounts(
+    registeredCount: Int,
+    presentSizeMatchedCount: Int
+): JSONObject {
+    val registered = registeredCount.coerceAtLeast(0)
+    val present = presentSizeMatchedCount.coerceIn(0, registered)
+    return JSONObject()
+        .put("registered_count", registered)
+        .put("registered_count_semantics", "registry_entries_including_missing_or_size_mismatched_files")
+        .put("present_size_matched_count", present)
+        .put("present_size_matched_count_semantics", "private_vault_regular_files_with_matching_size_only_not_checksum_verified")
+}
+
 internal object FridayEngineeringCommandBridge {
     private val commandIdPattern = Regex("^cmd-[0-9a-f]{32}$")
     private val revisionPattern = Regex("^[0-9a-f]{40}$")
@@ -800,19 +818,31 @@ internal object FridayEngineeringCommandBridge {
         requireOnlyKeys(args, emptySet())
         val records = UniversalGgufImporter(context).installed()
         val root = File(context.filesDir, "models/imported").canonicalFile
+        val inventory = records.map { record ->
+            val file = runCatching { File(root, record.fileName).canonicalFile }.getOrNull()
+            val filePresent = file != null &&
+                file.parentFile?.canonicalFile == root &&
+                file.isFile && file.canRead()
+            val sizeMatches = filePresent && file?.length() == record.bytes
+            Triple(record, file, filePresent to sizeMatches)
+        }
         val manager = FridayEngine.modelManager
+        val counts = summarizeImportedModelInventoryCounts(
+            registeredCount = records.size,
+            presentSizeMatchedCount = inventory.count { it.third.first && it.third.second }
+        )
         return JSONObject()
-            .put("count", records.size)
+            .put("count", counts.getInt("registered_count")) // Backward-compatible registry-entry count.
+            .put("count_semantics", counts.getString("registered_count_semantics"))
+            .put("registered_count", counts.getInt("registered_count"))
+            .put("present_size_matched_count", counts.getInt("present_size_matched_count"))
+            .put("present_size_matched_count_semantics", counts.getString("present_size_matched_count_semantics"))
             .put("truncated", records.size > MAX_IMPORTED_MODEL_RESULTS)
             .put("reasoning_tier_loaded", manager?.isTierLoaded(ModelTier.ON_DEMAND_REASONING) == true)
             .put("reasoning_tier_available", manager?.isTierAvailable(ModelTier.ON_DEMAND_REASONING) == true)
             .put("models", JSONArray().apply {
-                records.take(MAX_IMPORTED_MODEL_RESULTS).forEach { record ->
-                    val file = runCatching { File(root, record.fileName).canonicalFile }.getOrNull()
-                    val filePresent = file != null &&
-                        file.parentFile?.canonicalFile == root &&
-                        file.isFile && file.canRead()
-                    val sizeMatches = filePresent && file?.length() == record.bytes
+                inventory.take(MAX_IMPORTED_MODEL_RESULTS).forEach { (record, file, state) ->
+                    val (filePresent, sizeMatches) = state
                     val memoryProfile = if (sizeMatches) {
                         runCatching { GgufInspector.inspect(requireNotNull(file)).runtimeMemoryProfile }.getOrNull()
                     } else null
@@ -837,6 +867,11 @@ internal object FridayEngineeringCommandBridge {
                         .put("sha256_prefix", record.sha256.take(12))
                         .put("file_present", filePresent)
                         .put("size_matches", sizeMatches)
+                        .put("artifact_state", when {
+                            !filePresent -> "REGISTERED_FILE_MISSING"
+                            !sizeMatches -> "PRESENT_SIZE_MISMATCH"
+                            else -> "PRESENT_SIZE_MATCHED_NOT_CHECKSUM_VERIFIED"
+                        })
                         .put("quantization_types", JSONArray(record.quantizationTypes))
                         .put("memory_preflight", memoryProfile?.let { profile ->
                             modelMemoryPreflightJson(profile, memoryAdmission)
@@ -852,7 +887,6 @@ internal object FridayEngineeringCommandBridge {
                 }
             })
     }
-
     internal fun modelMemoryPreflightJson(
         profile: GgufRuntimeMemoryProfile,
         admission: ModelAdmission?,
