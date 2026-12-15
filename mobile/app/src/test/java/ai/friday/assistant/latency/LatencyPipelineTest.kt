@@ -396,6 +396,18 @@ class LatencyPipelineTest {
     // ------------------------------------------------------------- ack only
 
     @Test
+    fun `voice identity survives timeout settlement of its pending exchange`() {
+        val r = Recorder()
+        val p = r.pipeline()
+
+        p.onUserInput("voice request that times out", voiceTurnId = "voice-timeout-1")
+        r.scheduled.first { it.first == LatencyPipeline.RESPONSE_TIMEOUT_MS }.second()
+
+        assertEquals("voice-timeout-1", p.turns.value.last().voiceTurnId)
+        assertFalse(p.turns.value.last().cognitionCompleted)
+    }
+
+    @Test
     fun `voice identity is retained for local action acknowledgements`() {
         val r = Recorder()
         val p = r.pipeline()
