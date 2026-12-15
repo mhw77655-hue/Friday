@@ -4,6 +4,7 @@ import android.os.Binder
 import android.os.IBinder
 import android.os.IInterface
 import android.os.Parcel
+import android.view.Surface
 
 /**
  * Narrow Binder contract for Friday's Shizuku UserService.
@@ -15,6 +16,10 @@ interface IFridayShellService : IInterface {
     fun memoryPressureSnapshot(): String
     fun captureScreenSummary(): String
     fun enableFridayAccessibilityService(): String
+    fun createFridayVirtualDisplay(width: Int, height: Int, densityDpi: Int, surface: Surface): String
+    fun releaseFridayVirtualDisplay(displayId: Int): String
+    fun launchFridayOnVirtualDisplay(displayId: Int): String
+    fun tapFridayVirtualDisplay(displayId: Int, x: Int, y: Int): String
     fun setDozeWhitelist(enabled: Boolean): String
     fun isDozeWhitelisted(): String
     fun launchApp(packageName: String): String
@@ -71,6 +76,41 @@ interface IFridayShellService : IInterface {
                 TRANSACTION_ENABLE_FRIDAY_ACCESSIBILITY -> {
                     data.enforceInterface(DESCRIPTOR)
                     val result = enableFridayAccessibilityService()
+                    reply?.writeNoException()
+                    reply?.writeString(result)
+                    return true
+                }
+                TRANSACTION_CREATE_FRIDAY_VIRTUAL_DISPLAY -> {
+                    data.enforceInterface(DESCRIPTOR)
+                    val width = data.readInt()
+                    val height = data.readInt()
+                    val density = data.readInt()
+                    val surface = Surface.CREATOR.createFromParcel(data)
+                    val result = createFridayVirtualDisplay(width, height, density, surface)
+                    reply?.writeNoException()
+                    reply?.writeString(result)
+                    return true
+                }
+                TRANSACTION_RELEASE_FRIDAY_VIRTUAL_DISPLAY -> {
+                    data.enforceInterface(DESCRIPTOR)
+                    val result = releaseFridayVirtualDisplay(data.readInt())
+                    reply?.writeNoException()
+                    reply?.writeString(result)
+                    return true
+                }
+                TRANSACTION_LAUNCH_FRIDAY_VIRTUAL_DISPLAY -> {
+                    data.enforceInterface(DESCRIPTOR)
+                    val result = launchFridayOnVirtualDisplay(data.readInt())
+                    reply?.writeNoException()
+                    reply?.writeString(result)
+                    return true
+                }
+                TRANSACTION_TAP_FRIDAY_VIRTUAL_DISPLAY -> {
+                    data.enforceInterface(DESCRIPTOR)
+                    val displayId = data.readInt()
+                    val x = data.readInt()
+                    val y = data.readInt()
+                    val result = tapFridayVirtualDisplay(displayId, x, y)
                     reply?.writeNoException()
                     reply?.writeString(result)
                     return true
@@ -181,6 +221,10 @@ interface IFridayShellService : IInterface {
             const val TRANSACTION_MEMORY_PRESSURE_SNAPSHOT = IBinder.FIRST_CALL_TRANSACTION + 15
             const val TRANSACTION_CAPTURE_SCREEN = IBinder.FIRST_CALL_TRANSACTION + 2
             const val TRANSACTION_ENABLE_FRIDAY_ACCESSIBILITY = IBinder.FIRST_CALL_TRANSACTION + 16
+            const val TRANSACTION_CREATE_FRIDAY_VIRTUAL_DISPLAY = IBinder.FIRST_CALL_TRANSACTION + 17
+            const val TRANSACTION_RELEASE_FRIDAY_VIRTUAL_DISPLAY = IBinder.FIRST_CALL_TRANSACTION + 18
+            const val TRANSACTION_LAUNCH_FRIDAY_VIRTUAL_DISPLAY = IBinder.FIRST_CALL_TRANSACTION + 19
+            const val TRANSACTION_TAP_FRIDAY_VIRTUAL_DISPLAY = IBinder.FIRST_CALL_TRANSACTION + 20
             const val TRANSACTION_DOZE_WHITELIST = IBinder.FIRST_CALL_TRANSACTION + 3
             const val TRANSACTION_LAUNCH_APP = IBinder.FIRST_CALL_TRANSACTION + 4
             const val TRANSACTION_IS_PACKAGE_FOREGROUND = IBinder.FIRST_CALL_TRANSACTION + 10
@@ -270,6 +314,50 @@ interface IFridayShellService : IInterface {
             return try {
                 data.writeInterfaceToken(Stub.DESCRIPTOR)
                 remote.transact(Stub.TRANSACTION_ENABLE_FRIDAY_ACCESSIBILITY, data, reply, 0)
+                reply.readException()
+                reply.readString() ?: "status=unverified"
+            } finally {
+                data.recycle()
+                reply.recycle()
+            }
+        }
+
+        override fun createFridayVirtualDisplay(width: Int, height: Int, densityDpi: Int, surface: Surface): String {
+            val data = Parcel.obtain()
+            val reply = Parcel.obtain()
+            return try {
+                data.writeInterfaceToken(Stub.DESCRIPTOR)
+                data.writeInt(width)
+                data.writeInt(height)
+                data.writeInt(densityDpi)
+                surface.writeToParcel(data, 0)
+                remote.transact(Stub.TRANSACTION_CREATE_FRIDAY_VIRTUAL_DISPLAY, data, reply, 0)
+                reply.readException()
+                reply.readString() ?: "status=unverified"
+            } finally {
+                data.recycle()
+                reply.recycle()
+            }
+        }
+
+        override fun releaseFridayVirtualDisplay(displayId: Int): String =
+            transactString(Stub.TRANSACTION_RELEASE_FRIDAY_VIRTUAL_DISPLAY) { it.writeInt(displayId) }
+
+        override fun launchFridayOnVirtualDisplay(displayId: Int): String =
+            transactString(Stub.TRANSACTION_LAUNCH_FRIDAY_VIRTUAL_DISPLAY) { it.writeInt(displayId) }
+
+        override fun tapFridayVirtualDisplay(displayId: Int, x: Int, y: Int): String =
+            transactString(Stub.TRANSACTION_TAP_FRIDAY_VIRTUAL_DISPLAY) {
+                it.writeInt(displayId); it.writeInt(x); it.writeInt(y)
+            }
+
+        private fun transactString(code: Int, write: (Parcel) -> Unit): String {
+            val data = Parcel.obtain()
+            val reply = Parcel.obtain()
+            return try {
+                data.writeInterfaceToken(Stub.DESCRIPTOR)
+                write(data)
+                remote.transact(code, data, reply, 0)
                 reply.readException()
                 reply.readString() ?: "status=unverified"
             } finally {
