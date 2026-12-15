@@ -260,6 +260,16 @@ test("accepts the privacy-minimised v5 Android projection with strict engineerin
   misleadingInferenceReadiness.inference_readiness = "ready";
   assert.throws(() => validateInspectionSnapshot(misleadingInferenceReadiness, now), /inference readiness is inconsistent/);
 
+  const embeddingInProgress = validV5();
+  embeddingInProgress.inference_active_generation_count = 0;
+  embeddingInProgress.inference_active_model_count = 0;
+  embeddingInProgress.inference_active_point_embedding_count = 1;
+  embeddingInProgress.inference_readiness = "embedding";
+  assert.equal(
+    validateInspectionSnapshot(embeddingInProgress, now).inference_readiness,
+    "embedding"
+  );
+
   const invalidPointEmbeddingCount = validV5();
   invalidPointEmbeddingCount.inference_active_point_embedding_count = -1;
   assert.throws(() => validateInspectionSnapshot(invalidPointEmbeddingCount, now), /inference point embedding count is invalid/);
