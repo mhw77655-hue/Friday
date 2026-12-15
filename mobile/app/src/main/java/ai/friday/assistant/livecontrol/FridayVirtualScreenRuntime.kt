@@ -66,6 +66,10 @@ internal object FridayVirtualScreenRuntime {
                 val previous = lastConvertAt.get()
                 if (now - previous < 400L || !lastConvertAt.compareAndSet(previous, now)) return@setOnImageAvailableListener
                 val converted = image.toBitmapOrNull() ?: return@setOnImageAvailableListener
+                if (!converted.hasVisibleContent()) {
+                    converted.recycle()
+                    return@setOnImageAvailableListener
+                }
                 synchronized(frame) { frame.getAndSet(converted)?.recycle() }
             } finally {
                 image.close()
@@ -226,6 +230,27 @@ internal object FridayVirtualScreenRuntime {
         if (result !== padded) padded.recycle()
         result
     }.getOrNull()
+
+    /**
+     * Ignore the blank initial frames a newly-created VirtualDisplay emits before
+     * Android has placed Friday's activity on it. A ready frame must contain
+     * multiple distinct visible pixels, not just a non-null ImageReader buffer.
+     */
+    private fun Bitmap.hasVisibleContent(): Boolean {
+        val colors = HashSet<Int>()
+        var visibleSamples = 0
+        for (row in 0..6) {
+            val y = (height - 1) * row / 6
+            for (column in 0..6) {
+                val x = (width - 1) * column / 6
+                val pixel = getPixel(x, y)
+                val rgb = pixel and 0x00ffffff
+                colors.add(rgb)
+                if ((pixel ushr 24) > 0 && rgb > 0x00080808) visibleSamples++
+            }
+        }
+        return visibleSamples >= 3 && colors.size >= 3
+    }
 
     private data class EncodedScreenshot(val bytes: ByteArray, val width: Int, val height: Int)
 
