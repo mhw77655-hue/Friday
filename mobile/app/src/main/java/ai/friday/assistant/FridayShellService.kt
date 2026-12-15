@@ -231,6 +231,33 @@ internal fun staleFridayUserServiceCandidates(
 ): List<FridayUserServiceProcess> =
     processes.filter { it.pid != currentPid && it.parentPid == 1 }
 
+/**
+ * Reap only detached processes that match Friday's exact Shizuku UID and
+ * process name. The current service and non-init children are never targets.
+ * The caller must re-scan the process table to verify the postcondition.
+ */
+internal fun reapStaleFridayUserServiceCandidates(
+    processes: List<FridayUserServiceProcess>,
+    currentPid: Int,
+    expectedUser: String,
+    expectedProcessName: String,
+    terminate: (Int) -> Unit
+): List<Int> =
+    staleFridayUserServiceCandidates(processes, currentPid)
+        .asSequence()
+        .filter { candidate ->
+            candidate.pid > 1 &&
+                candidate.user == expectedUser &&
+                candidate.processName == expectedProcessName
+        }
+        .mapNotNull { candidate ->
+            runCatching {
+                terminate(candidate.pid)
+                candidate.pid
+            }.getOrNull()
+        }
+        .toList()
+
 class FridayShellService : IFridayShellService.Stub() {
     private data class ApkTransfer(val file: File, val output: RandomAccessFile, val expectedSize: Long, val expectedSha256: String, var written: Long = 0L)
     private val apkTransfers = ConcurrentHashMap<String, ApkTransfer>()
@@ -251,15 +278,35 @@ class FridayShellService : IFridayShellService.Stub() {
         val primaryPs = runFixed("ps", "-A", "-o", "USER,PID,PPID,RSS,NAME")
         val parsed = parseFridayUserServiceProcesses(primaryPs, expectedUser, expectedName)
             ?: parseFridayUserServiceProcesses(runFixed("ps", "-A"), expectedUser, expectedName)
-        val stale = parsed?.let { staleFridayUserServiceCandidates(it, pid) }.orEmpty()
-        val scan = if (parsed == null) "unavailable" else "observed"
-        val helperCount = parsed?.size ?: -1
+        val reapedPids = parsed?.let { processes ->
+            reapStaleFridayUserServiceCandidates(
+                processes = processes,
+                currentPid = pid,
+                expectedUser = expectedUser,
+                expectedProcessName = expectedName,
+                terminate = Process::killProcess
+            )
+        }.orEmpty()
+        // killProcess requests termination; independently re-read the process
+        // table instead of claiming recovery from the signal alone.
+        val afterCleanup = if (reapedPids.isNotEmpty()) {
+            parseFridayUserServiceProcesses(
+                runFixed("ps", "-A", "-o", "USER,PID,PPID,RSS,NAME"),
+                expectedUser,
+                expectedName
+            )
+        } else parsed
+        val stale = afterCleanup?.let { staleFridayUserServiceCandidates(it, pid) }.orEmpty()
+        val scan = if (afterCleanup == null) "unavailable" else "observed"
+        val helperCount = afterCleanup?.size ?: -1
         val staleRssMb = stale.sumOf { it.rssKb } / 1024L
         val stalePids = stale.joinToString(",") { it.pid.toString() }
+        val attemptedPids = reapedPids.joinToString(",")
         return "uid=$uid;pid=$pid;started_at=$daemonStartedAtEpochMs;instance=$daemonInstanceId" +
             ";helper_scan=$scan;helper_process_count=$helperCount" +
-            ";helper_stale_candidate_count=${if (parsed == null) -1 else stale.size}" +
-            ";helper_stale_candidate_rss_mb=${if (parsed == null) -1 else staleRssMb}" +
+            ";helper_reap_attempted_count=${reapedPids.size};helper_reap_attempted_pids=$attemptedPids" +
+            ";helper_stale_candidate_count=${if (afterCleanup == null) -1 else stale.size}" +
+            ";helper_stale_candidate_rss_mb=${if (afterCleanup == null) -1 else staleRssMb}" +
             ";helper_stale_candidate_pids=$stalePids"
     }
 
