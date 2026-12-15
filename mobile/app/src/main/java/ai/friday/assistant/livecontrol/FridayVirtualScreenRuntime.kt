@@ -11,6 +11,8 @@ import android.os.SystemClock
 import android.util.Base64
 import ai.friday.assistant.ScreenBridge
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.atomic.AtomicLong
@@ -38,11 +40,11 @@ internal object FridayVirtualScreenRuntime {
     )
 
     @Volatile private var session: Session? = null
+    private val lifecycleMutex = Mutex()
 
-    @Synchronized
-    suspend fun start(): JSONObject {
+    suspend fun start(): JSONObject = lifecycleMutex.withLock {
         session?.let { active ->
-            return JSONObject()
+            return@withLock JSONObject()
                 .put("status", "already_running")
                 .put("display_id", active.displayId)
                 .put("width", WIDTH)
@@ -64,9 +66,7 @@ internal object FridayVirtualScreenRuntime {
                 val previous = lastConvertAt.get()
                 if (now - previous < 400L || !lastConvertAt.compareAndSet(previous, now)) return@setOnImageAvailableListener
                 val converted = image.toBitmapOrNull() ?: return@setOnImageAvailableListener
-                synchronized(frame) {
-                    frame.getAndSet(converted)?.recycle()
-                }
+                synchronized(frame) { frame.getAndSet(converted)?.recycle() }
             } finally {
                 image.close()
             }
@@ -89,13 +89,17 @@ internal object FridayVirtualScreenRuntime {
         session = active
         val launch = ScreenBridge.launchFridayOnVirtualDisplay(id)
         if (launch == null || !launch.startsWith("status=requested")) {
-            stop()
+            session = null
+            runCatching { ScreenBridge.releaseFridayVirtualDisplay(id) }
+            reader.setOnImageAvailableListener(null, null)
+            reader.close()
+            thread.quitSafely()
             throw IllegalStateException(launch ?: "friday_virtual_display_launch_unavailable")
         }
 
         val deadline = SystemClock.elapsedRealtime() + 5_000L
         while (frame.get() == null && SystemClock.elapsedRealtime() < deadline) delay(100L)
-        return JSONObject()
+        JSONObject()
             .put("status", if (frame.get() != null) "ready" else "created_waiting_for_first_frame")
             .put("display_id", id)
             .put("width", WIDTH)
@@ -108,25 +112,27 @@ internal object FridayVirtualScreenRuntime {
     }
 
     suspend fun screenshot(): JSONObject {
-        val active = session ?: throw IllegalStateException("virtual_screen_not_running")
-        var bitmap = active.latestFrame.get()
-        val deadline = SystemClock.elapsedRealtime() + 3_000L
-        while (bitmap == null && SystemClock.elapsedRealtime() < deadline) {
-            delay(100L)
-            bitmap = active.latestFrame.get()
+        val (displayId, copy) = lifecycleMutex.withLock {
+            val active = session ?: throw IllegalStateException("virtual_screen_not_running")
+            var bitmap = active.latestFrame.get()
+            val deadline = SystemClock.elapsedRealtime() + 3_000L
+            while (bitmap == null && SystemClock.elapsedRealtime() < deadline) {
+                delay(100L)
+                bitmap = active.latestFrame.get()
+            }
+            if (bitmap == null) throw IllegalStateException("virtual_screen_frame_not_ready")
+            val stableCopy = synchronized(active.latestFrame) {
+                (active.latestFrame.get() ?: throw IllegalStateException("virtual_screen_frame_not_ready"))
+                    .copy(Bitmap.Config.ARGB_8888, false)
+            } ?: throw IllegalStateException("virtual_screen_frame_copy_failed")
+            active.displayId to stableCopy
         }
-        if (bitmap == null) throw IllegalStateException("virtual_screen_frame_not_ready")
-        val copy = synchronized(active.latestFrame) {
-            (active.latestFrame.get() ?: throw IllegalStateException("virtual_screen_frame_not_ready"))
-                .copy(Bitmap.Config.ARGB_8888, false)
-        } ?: throw IllegalStateException("virtual_screen_frame_copy_failed")
         val capturedWidth = copy.width
         val capturedHeight = copy.height
-        val bytes = encodeBoundedJpeg(copy)
-        copy.recycle()
+        val bytes = try { encodeBoundedJpeg(copy) } finally { copy.recycle() }
         return JSONObject()
             .put("status", "captured")
-            .put("display_id", active.displayId)
+            .put("display_id", displayId)
             .put("mime_type", "image/jpeg")
             .put("width", capturedWidth)
             .put("height", capturedHeight)
@@ -134,17 +140,17 @@ internal object FridayVirtualScreenRuntime {
             .put("main_display_untouched", true)
     }
 
-    suspend fun tap(displayId: Int, x: Int, y: Int): JSONObject {
+    suspend fun tap(displayId: Int, x: Int, y: Int): JSONObject = lifecycleMutex.withLock {
         val active = session ?: throw IllegalStateException("virtual_screen_not_running")
         require(displayId == active.displayId && displayId > 0) { "virtual_screen_display_mismatch" }
         require(x in 0 until WIDTH && y in 0 until HEIGHT) { "virtual_screen_coordinates_out_of_range" }
         val result = ScreenBridge.tapFridayVirtualDisplay(displayId, x, y)
             ?: throw IllegalStateException("shizuku_input_unavailable")
         require(result.startsWith("status=dispatched")) { result }
-        return JSONObject().put("status", "dispatched").put("display_id", displayId).put("x", x).put("y", y)
+        JSONObject().put("status", "dispatched").put("display_id", displayId).put("x", x).put("y", y)
     }
 
-    suspend fun type(displayId: Int, text: String): JSONObject {
+    suspend fun type(displayId: Int, text: String): JSONObject = lifecycleMutex.withLock {
         val active = session ?: throw IllegalStateException("virtual_screen_not_running")
         require(displayId == active.displayId && displayId > 0) { "virtual_screen_display_mismatch" }
         require(text.length in 1..200 && text.all { it.code in 0x20..0x7e }) {
@@ -153,22 +159,18 @@ internal object FridayVirtualScreenRuntime {
         val result = ScreenBridge.typeFridayVirtualDisplay(displayId, text)
             ?: throw IllegalStateException("shizuku_text_input_unavailable")
         require(result.startsWith("status=dispatched")) { result }
-        return JSONObject()
-            .put("status", "dispatched")
-            .put("display_id", displayId)
-            .put("character_count", text.length)
+        JSONObject().put("status", "dispatched").put("display_id", displayId).put("character_count", text.length)
     }
 
-    @Synchronized
-    suspend fun stop(): JSONObject {
-        val active = session ?: return JSONObject().put("status", "already_stopped")
+    suspend fun stop(): JSONObject = lifecycleMutex.withLock {
+        val active = session ?: return@withLock JSONObject().put("status", "already_stopped")
         session = null
         val release = ScreenBridge.releaseFridayVirtualDisplay(active.displayId)
         active.reader.setOnImageAvailableListener(null, null)
         active.reader.close()
         active.thread.quitSafely()
-        active.latestFrame.getAndSet(null)?.recycle()
-        return JSONObject()
+        synchronized(active.latestFrame) { active.latestFrame.getAndSet(null)?.recycle() }
+        JSONObject()
             .put("status", if (release?.startsWith("status=verified") == true) "stopped" else "release_requested")
             .put("display_id", active.displayId)
             .put("release", release ?: "shizuku_service_unavailable")
