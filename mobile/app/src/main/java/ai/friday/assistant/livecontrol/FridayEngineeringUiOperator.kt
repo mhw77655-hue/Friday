@@ -21,13 +21,32 @@ import org.json.JSONObject
  * action as successful without a caller-supplied precondition and postcondition.
  */
 internal object FridayEngineeringUiOperator {
-    suspend fun snapshot(context: Context): JSONObject {
+    suspend fun snapshot(context: Context): JSONObject = snapshot(context, includeScreenshot = true)
+
+    private suspend fun snapshot(context: Context, includeScreenshot: Boolean): JSONObject {
         require(FridayAccessibilityService.isEnabled()) { "accessibility_service_unavailable" }
+        val screen = FridayVirtualScreenRuntime.status()
+        require(screen.optBoolean("running")) { "virtual_screen_not_running" }
+        val displayId = screen.optInt("display_id", -1)
+        require(displayId > 0) { "virtual_screen_display_invalid" }
         val result = withContext(Dispatchers.Main.immediate) {
-            FridayAccessibilityService.engineeringUiSnapshot()
+            FridayAccessibilityService.engineeringUiSnapshotForDisplay(displayId)
         }
-        require(result.optBoolean("available")) { "accessibility_window_unavailable" }
+        require(result.optBoolean("available")) {
+            result.optString("reason").ifBlank { "accessibility_window_unavailable_on_virtual_display" }
+        }
         require(result.optString("package") == context.packageName) { "ui_scope_mismatch" }
+        result.put("display_id", displayId)
+            .put("source", "friday_virtual_display")
+            .put("mirrors_main_display", false)
+        if (includeScreenshot) {
+            val image = FridayVirtualScreenRuntime.screenshot(maxBytes = 20 * 1024)
+            result.put("screenshot_mime_type", image.optString("mime_type"))
+                .put("screenshot_base64", image.optString("image_base64"))
+                .put("screenshot_width", image.optInt("image_width"))
+                .put("screenshot_height", image.optInt("image_height"))
+                .put("screenshot_ephemeral", true)
+        }
         return result
     }
 
@@ -41,7 +60,9 @@ internal object FridayEngineeringUiOperator {
         val packageName = args.optString("expected_package")
         require(packageName == context.packageName) { "ui_scope_mismatch" }
         require(action in ACTIONS) { "ui_action_not_allowlisted" }
-        val before = snapshot(context)
+        val before = snapshot(context, includeScreenshot = false)
+        val displayId = before.optInt("display_id", -1)
+        require(displayId > 0) { "virtual_screen_display_invalid" }
         val expectedTreeHash = args.optString("expected_tree_sha256")
         require(expectedTreeHash.matches(HASH) && expectedTreeHash == before.optString("tree_sha256")) {
             "ui_precondition_stale"
@@ -94,12 +115,15 @@ internal object FridayEngineeringUiOperator {
         }
 
         val actionResult = withContext(Dispatchers.Main.immediate) {
-            val current = FridayAccessibilityService.engineeringUiSnapshot()
-            require(current.optBoolean("available") && current.optString("package") == packageName) {
-                "ui_scope_changed_before_action"
+            val current = snapshot(context, includeScreenshot = false)
+            require(current.optBoolean("available") &&
+                current.optString("package") == packageName &&
+                current.optInt("display_id", -1) == displayId
+            ) { "ui_scope_changed_before_action" }
+            require(current.optString("tree_sha256") == expectedTreeHash) {
+                "ui_precondition_changed_before_action"
             }
-            require(current.optString("tree_sha256") == expectedTreeHash) { "ui_precondition_changed_before_action" }
-            FridayAccessibilityService.execute(command)
+            FridayAccessibilityService.executeOnDisplay(displayId, command)
         }
         require(actionResult == PhoneControlResult.Success) {
             when (actionResult) {
@@ -112,18 +136,18 @@ internal object FridayEngineeringUiOperator {
         }
 
         val deadline = System.currentTimeMillis() + timeoutMs
-        var after = snapshot(context)
+        var after = snapshot(context, includeScreenshot = false)
         var inputMatches = if (action == "type_text") withContext(Dispatchers.Main.immediate) {
-            FridayAccessibilityService.focusedEditableTextMatches(packageName, text)
+            FridayAccessibilityService.focusedEditableTextMatchesForDisplay(displayId, packageName, text)
         } else false
         fun postconditionSatisfied(): Boolean =
             postconditionMatches(action, after, before, expectedLabel, expectedResourceId, inputMatches)
         while (!postconditionSatisfied() && System.currentTimeMillis() < deadline) {
             delay(POLL_INTERVAL_MS)
-            after = snapshot(context)
+            after = snapshot(context, includeScreenshot = false)
             if (action == "type_text") {
                 inputMatches = withContext(Dispatchers.Main.immediate) {
-                    FridayAccessibilityService.focusedEditableTextMatches(packageName, text)
+                    FridayAccessibilityService.focusedEditableTextMatchesForDisplay(displayId, packageName, text)
                 }
             }
         }
@@ -132,6 +156,8 @@ internal object FridayEngineeringUiOperator {
             .put("verified", verified)
             .put("action", action)
             .put("package", packageName)
+            .put("display_id", displayId)
+            .put("source", "friday_virtual_display")
             .put("action_result", "SUCCESS")
             .put("postcondition", when (action) {
                 "tap_text" -> if (expectedLabel.isNotBlank()) "label_visible" else "resource_id_present"
@@ -146,11 +172,6 @@ internal object FridayEngineeringUiOperator {
             .put("focused_editable_text_length", after.optInt("focused_editable_text_length", -1))
     }
 
-    /**
-     * Owner-authorized Shizuku controls are deliberately carried through the
-     * already-published ui.act operation so older ChatGPT connector schemas
-     * can use the new typed controls without exposing a generic shell channel.
-     */
     private suspend fun extendedAct(context: Context, args: JSONObject, action: String): JSONObject {
         val packageName = args.optString("expected_package")
         require(packageName == context.packageName) { "ui_scope_mismatch" }
