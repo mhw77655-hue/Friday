@@ -246,7 +246,11 @@ internal object FridayVirtualScreenRuntime {
                 val pixel = getPixel(x, y)
                 val rgb = pixel and 0x00ffffff
                 colors.add(rgb)
-                if ((pixel ushr 24) > 0 && rgb > 0x00080808) visibleSamples++
+                val red = (rgb shr 16) and 0xff
+                val green = (rgb shr 8) and 0xff
+                val blue = rgb and 0xff
+                val luminance = (red * 299 + green * 587 + blue * 114) / 1000
+                if ((pixel ushr 24) > 0 && luminance > 8) visibleSamples++
             }
         }
         return visibleSamples >= 3 && colors.size >= 3
