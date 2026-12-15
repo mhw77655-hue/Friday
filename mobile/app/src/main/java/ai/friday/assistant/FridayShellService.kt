@@ -897,14 +897,21 @@ class FridayShellService private constructor(
      * Create a shell-owned, public, own-content-only virtual display. It never mirrors
      * display 0. The caller supplies its ImageReader surface so frames return to Friday.
      */
+    private fun expectedFridayUid(): Int = runCatching {
+        shizukuContext?.packageManager?.getApplicationInfo(BuildConfig.APPLICATION_ID, 0)?.uid ?: -1
+    }.getOrDefault(-1)
+
+    private fun isFridayAppCaller(): Boolean {
+        val expectedUid = expectedFridayUid()
+        return expectedUid > 0 && Binder.getCallingUid() == expectedUid
+    }
+
     override fun initFridayVirtualScreen(ownerToken: IBinder): String {
         if (Process.myUid() != 0 && Process.myUid() != 2000) {
             return "status=rejected; reason=untrusted_helper_uid"
         }
         val callerUid = Binder.getCallingUid()
-        val expectedUid = runCatching {
-            shizukuContext?.packageManager?.getApplicationInfo(BuildConfig.APPLICATION_ID, 0)?.uid ?: -1
-        }.getOrDefault(-1)
+        val expectedUid = expectedFridayUid()
         if (expectedUid <= 0 || callerUid != expectedUid) {
             return "status=rejected; reason=caller_not_friday"
         }
@@ -1114,6 +1121,7 @@ class FridayShellService private constructor(
     override fun enableFridayAccessibilityService(allowExistingServices: Boolean): String {
         val uid = Process.myUid()
         if (uid != 0 && uid != 2000) return "status=rejected; reason=untrusted_shizuku_uid"
+        if (!isFridayAppCaller()) return "status=rejected; reason=caller_not_friday"
         val component = BuildConfig.APPLICATION_ID +
             "/ai.friday.assistant.voice.FridayAccessibilityService"
         val currentMaster = runFixed("settings", "get", "secure", "accessibility_enabled").trim()
@@ -1367,8 +1375,7 @@ class FridayShellService private constructor(
     }
 
     override fun destroy() {
-        virtualDisplays.values.forEach { runCatching { it.release() } }
-        virtualDisplays.clear()
+        runCatching { releaseAllVirtualDisplays() }
         apkTransfers.keys.toList().forEach(::cancelApkInstall)
         Process.killProcess(Process.myPid())
     }
