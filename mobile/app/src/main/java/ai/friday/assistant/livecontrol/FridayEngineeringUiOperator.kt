@@ -24,6 +24,7 @@ internal object FridayEngineeringUiOperator {
     suspend fun snapshot(context: Context): JSONObject = snapshot(context, includeScreenshot = true)
 
     private suspend fun snapshot(context: Context, includeScreenshot: Boolean): JSONObject {
+        require(ScreenBridge.isVerifiedBound) { "shizuku_helper_unavailable" }
         require(FridayAccessibilityService.isEnabled()) { "accessibility_service_unavailable" }
         val screen = FridayVirtualScreenRuntime.status()
         require(screen.optBoolean("running")) { "virtual_screen_not_running" }
