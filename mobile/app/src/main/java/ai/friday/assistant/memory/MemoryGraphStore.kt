@@ -82,6 +82,9 @@ interface MemoryGraphStore {
      */
     fun setAccessibility(id: String, accessibility: Float): Boolean = false
 
+    /** Persist a model-identified neural vector without changing any memory signal. */
+    fun updateEmbedding(id: String, modelId: String, embedding: FloatArray): Boolean = false
+
     /** Close/release resources. */
     fun close()
 }
@@ -135,6 +138,8 @@ data class MemoryNode(
     val accessibility: Float? = null,
     /** Pre-computed embedding of the object text for semantic relevance scoring. */
     val embedding: FloatArray? = null,
+    /** Exact model identity that produced [embedding]; mismatched vectors are never reused. */
+    val embeddingModelId: String? = null,
     /** Signal: semantic match to the current conversation context [0,1]. */
     val relevance: Float? = null,
     /** Signal: inherent worth of this fact to the user, independent of surprise [0,1]. */
