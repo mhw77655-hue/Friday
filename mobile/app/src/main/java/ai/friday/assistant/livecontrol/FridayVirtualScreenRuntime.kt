@@ -329,7 +329,7 @@ internal object FridayVirtualScreenRuntime {
     private fun Image.toBitmapOrNull(): Bitmap? = runCatching {
         val plane = planes.firstOrNull() ?: return null
         val pixelStride = plane.pixelStride
-        require(pixelStride >= 4) { "unexpected_image_pixel_stride" }
+        require(pixelStride == 4) { "unexpected_image_pixel_stride" }
         val rowPadding = plane.rowStride - pixelStride * width
         val paddedWidth = width + rowPadding / pixelStride
         val padded = Bitmap.createBitmap(paddedWidth, height, Bitmap.Config.ARGB_8888)
@@ -359,7 +359,7 @@ internal object FridayVirtualScreenRuntime {
                     val output = ByteArrayOutputStream()
                     scaled.compress(Bitmap.CompressFormat.JPEG, quality, output)
                     val bytes = output.toByteArray()
-                    if (bytes.size <= MAX_SCREENSHOT_BYTES) {
+                    if (bytes.size <= maxBytes) {
                         return EncodedScreenshot(bytes, scaled.width, scaled.height)
                     }
                 }
