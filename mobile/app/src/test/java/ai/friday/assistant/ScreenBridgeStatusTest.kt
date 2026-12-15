@@ -33,6 +33,14 @@ class ScreenBridgeStatusTest {
     }
 
     @Test
+    fun `stale existing UserService records are replaced but absent or unknown records are not`() {
+        assertFalse(shouldReplaceExistingShizukuUserService(null))
+        assertFalse(shouldReplaceExistingShizukuUserService(-1))
+        assertTrue(shouldReplaceExistingShizukuUserService(0))
+        assertTrue(shouldReplaceExistingShizukuUserService(13))
+    }
+
+    @Test
     fun `unverified and disconnected bindings are not reported healthy`() {
         assertFalse(ScreenBridge.isVerifiedShizukuStatus("bound · identity unverified"))
         assertFalse(ScreenBridge.isVerifiedShizukuStatus("binding..."))
