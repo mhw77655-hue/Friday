@@ -232,7 +232,7 @@ internal class HttpsPinnedModelDownloader : PinnedModelDownloader {
         throw IOException("The pinned GitHub model asset could not be opened.")
     }
 
-    private fun verifyGitHubRelease(
+    private suspend fun verifyGitHubRelease(
         asset: OfflineModelAsset,
         expectedBytes: Long,
         network: ModelDownloadNetwork
@@ -241,7 +241,9 @@ internal class HttpsPinnedModelDownloader : PinnedModelDownloader {
         val tag = requireNotNull(asset.githubReleaseTag)
         val apiBase = "https://api.github.com/repos/$repository"
         val tagRef = fetchGitHubJson(URL("$apiBase/git/ref/tags/$tag"), network)
+        currentCoroutineContext().ensureActive()
         val release = fetchGitHubJson(URL("$apiBase/releases/tags/$tag"), network)
+        currentCoroutineContext().ensureActive()
         validateGitHubReleaseMetadata(asset, expectedBytes, tagRef, release)
     }
 
