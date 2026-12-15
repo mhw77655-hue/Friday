@@ -76,6 +76,11 @@ class Aarch64AsmModelBackend(
     private val sessions = ConcurrentHashMap<ModelHandle, Session>()
 
     override suspend fun loadModel(config: ModelBackendConfig): ModelHandle =
+        ai.friday.assistant.diagnostics.FridayRuntimeTrace.traceSuspend(
+            "inference.load_model", "aarch64_asm_backend", captureMemory = true
+        ) { loadModelInternal(config) }
+
+    private suspend fun loadModelInternal(config: ModelBackendConfig): ModelHandle =
         withContext(Dispatchers.IO) {
             val modelPath = config.modelPath?.let(::File)
                 ?: throw IllegalArgumentException("A local modelPath is required for the AArch64 worker.")
@@ -242,8 +247,20 @@ class Aarch64AsmModelBackend(
     override fun generateStream(handle: ModelHandle, prompt: String): Flow<GenerationEvent> =
         generateStream(handle, prompt, ModelGenerationOptions.DEFAULT)
 
-    @OptIn(InternalCoroutinesApi::class)
     override fun generateStream(
+        handle: ModelHandle,
+        prompt: String,
+        options: ModelGenerationOptions
+    ): Flow<GenerationEvent> =
+        ai.friday.assistant.diagnostics.FridayRuntimeTrace.traceFlow(
+            "inference.generate_stream",
+            "aarch64_asm_backend",
+            captureMemory = true,
+            upstream = generateStreamInternal(handle, prompt, options)
+        )
+
+    @OptIn(InternalCoroutinesApi::class)
+    private fun generateStreamInternal(
         handle: ModelHandle,
         prompt: String,
         options: ModelGenerationOptions
@@ -390,6 +407,12 @@ class Aarch64AsmModelBackend(
     }
 
     override suspend fun unloadModel(handle: ModelHandle) {
+        ai.friday.assistant.diagnostics.FridayRuntimeTrace.traceSuspend(
+            "inference.unload_model", "aarch64_asm_backend", captureMemory = true
+        ) { unloadModelInternal(handle) }
+    }
+
+    private suspend fun unloadModelInternal(handle: ModelHandle) {
         val session = sessions.remove(handle) ?: return
         withContext(Dispatchers.IO) {
             runCatching { session.output.close() } // EOF asks the worker to close cleanly.

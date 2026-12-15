@@ -15,6 +15,15 @@ class FridayEngineeringCommandAuthorizationTest {
     }
 
     @Test
+    fun runtimeTraceExportRemainsReadOnly() {
+        assertFalse(
+            FridayEngineeringCommandBridge.requiresStandingEngineeringAuthorization(
+                "diagnostics.trace"
+            )
+        )
+    }
+
+    @Test
     fun localGgufLoadAndRefreshSelfTestRequireEngineeringGrant() {
         assertTrue(
             FridayEngineeringCommandBridge.requiresStandingEngineeringAuthorization(

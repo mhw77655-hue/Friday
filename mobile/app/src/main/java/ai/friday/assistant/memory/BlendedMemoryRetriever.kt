@@ -115,15 +115,25 @@ class BlendedMemoryRetriever(
             val vector = embeddingProvider.embed(text)
             if (vector.size != embeddingProvider.dimension) {
                 embeddingUnavailableUntilMs = monotonicNowMs() + embeddingFailureCooldownMs
+                ai.friday.assistant.diagnostics.FridayRuntimeTrace.instant(
+                    "memory.embedding.dimension_mismatch",
+                    "galaxy_memory",
+                    IllegalStateException("embedding_dimension_mismatch")
+                )
                 null
             } else {
                 embeddingUnavailableUntilMs = 0L
                 vector
             }
-        } catch (_: Exception) {
+        } catch (failure: Exception) {
             // The service is optional. Do not make every subsequent user turn
             // pay its connection timeout while the loopback worker is absent.
             embeddingUnavailableUntilMs = monotonicNowMs() + embeddingFailureCooldownMs
+            ai.friday.assistant.diagnostics.FridayRuntimeTrace.instant(
+                "memory.embedding.unavailable",
+                "galaxy_memory",
+                failure
+            )
             null
         }
     }
@@ -147,6 +157,17 @@ class BlendedMemoryRetriever(
      * @return ranked list of [RankedMemory], best match first
      */
     fun retrieve(
+        query: String,
+        context: String = "",
+        now: Long = nowMs()
+    ): List<RankedMemory> = ai.friday.assistant.diagnostics.FridayRuntimeTrace.trace(
+        "memory.retrieve",
+        "galaxy_memory"
+    ) {
+        retrieveInternal(query, context, now)
+    }
+
+    private fun retrieveInternal(
         query: String,
         context: String = "",
         now: Long = nowMs()
