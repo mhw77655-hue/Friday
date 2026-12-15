@@ -370,7 +370,11 @@ class CognitiveEngine(
     ): CognitiveTurnResult = ai.friday.assistant.diagnostics.FridayRuntimeTrace.traceSuspend(
         "cognition.process_turn",
         "cognitive_engine",
-        captureMemory = false
+        // Capture the main-process heap/native-heap/PSS at turn entry and exit.
+        // The isolated inference worker records its own model-load/generation
+        // samples; these paired measurements expose pressure in the app process
+        // while cognition, retrieval and reply orchestration are active.
+        captureMemory = true
     ) {
         processInternal(
             userText, sessionContext, memoryItems, modelCall, sendBlock, interlocutor, allowModelWake
