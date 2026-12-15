@@ -122,6 +122,14 @@ jobs:
           )
           "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install "${packages[@]}"
 
+      - name: Set up pinned Node.js runtime builder
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.22.1"
+
+      - name: Prepare embedded OmniRoute Android runtime
+        run: bash scripts/prepare_omniroute_android.sh
+
       - name: Run build/lint-only candidate verification profile
         id: verify
         shell: bash
