@@ -76,6 +76,11 @@ class Aarch64AsmModelBackend(
     private val sessions = ConcurrentHashMap<ModelHandle, Session>()
 
     override suspend fun loadModel(config: ModelBackendConfig): ModelHandle =
+        ai.friday.assistant.diagnostics.FridayRuntimeTrace.traceSuspend(
+            "inference.load_model", "aarch64_asm_backend", captureMemory = true
+        ) { loadModelInternal(config) }
+
+    private suspend fun loadModelInternal(config: ModelBackendConfig): ModelHandle =
         withContext(Dispatchers.IO) {
             val modelPath = config.modelPath?.let(::File)
                 ?: throw IllegalArgumentException("A local modelPath is required for the AArch64 worker.")
@@ -248,6 +253,18 @@ class Aarch64AsmModelBackend(
         prompt: String,
         options: ModelGenerationOptions
     ): Flow<GenerationEvent> = flow {
+        ai.friday.assistant.diagnostics.FridayRuntimeTrace.traceSuspend(
+            "inference.generate_stream", "aarch64_asm_backend", captureMemory = true
+        ) {
+            generateStreamInternal(handle, prompt, options).collect { emit(it) }
+        }
+    }
+
+    private fun generateStreamInternal(
+        handle: ModelHandle,
+        prompt: String,
+        options: ModelGenerationOptions
+    ): Flow<GenerationEvent> = flow {
         val session = sessions[handle]
             ?: throw IllegalStateException("Model handle ${handle.id} is not loaded.")
         session.ioLock.lock()
@@ -390,6 +407,12 @@ class Aarch64AsmModelBackend(
     }
 
     override suspend fun unloadModel(handle: ModelHandle) {
+        ai.friday.assistant.diagnostics.FridayRuntimeTrace.traceSuspend(
+            "inference.unload_model", "aarch64_asm_backend", captureMemory = true
+        ) { unloadModelInternal(handle) }
+    }
+
+    private suspend fun unloadModelInternal(handle: ModelHandle) {
         val session = sessions.remove(handle) ?: return
         withContext(Dispatchers.IO) {
             runCatching { session.output.close() } // EOF asks the worker to close cleanly.
