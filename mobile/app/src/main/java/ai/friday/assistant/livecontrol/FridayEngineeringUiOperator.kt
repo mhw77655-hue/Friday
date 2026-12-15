@@ -245,6 +245,13 @@ internal object FridayEngineeringUiOperator {
             }
             "second_screen_stop" -> {
                 requireOnlyKeys(args, setOf("action", "expected_package"))
+                val binding = ScreenBridge.ensureVerifiedBinding(context)
+                if (!binding.startsWith("bound · verified Shizuku uid=")) {
+                    return ai.friday.assistant.livecontrol.FridayVirtualScreenRuntime.status()
+                        .put("status", "release_failed")
+                        .put("reason", binding)
+                        .put("retryable", true)
+                }
                 ai.friday.assistant.livecontrol.FridayVirtualScreenRuntime.stop()
             }
             else -> error("ui_action_not_allowlisted")
