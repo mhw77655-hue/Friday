@@ -878,34 +878,27 @@ class FridayShellService private constructor(
             } else ShellDisplayContext(base)
             val ctor = DisplayManager::class.java.getDeclaredConstructor(Context::class.java).apply { isAccessible = true }
             val manager = ctor.newInstance(shell)
-            val baseFlags = fridayVirtualDisplayFlags()
-            val candidates = listOf(
-                baseFlags,
-                DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC or
-                    DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION or
-                    DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY
-            )
-            var created: VirtualDisplay? = null
-            var lastFailure: Throwable? = null
-            for (flags in candidates) {
-                try {
-                    created = manager.createVirtualDisplay("Friday Agent Workspace", width, height, densityDpi, surface, flags)
-                    if (created != null) break
-                } catch (failure: Throwable) {
-                    lastFailure = failure
+            // Never retry with weaker flags: a public display without
+            // DESTROY_CONTENT_ON_REMOVAL can migrate its task back to display 0.
+            val flags = fridayVirtualDisplayFlags()
+            val display = manager.createVirtualDisplay(
+                "Friday Agent Workspace", width, height, densityDpi, surface, flags
+            ) ?: throw IllegalStateException("Android refused the virtual display")
+            try {
+                val id = display.display.displayId
+                require(id > 0) { "Android returned the default display id" }
+                require(display.display.flags and Display.FLAG_PRIVATE == 0) {
+                    "Android did not honor the public virtual-display flag"
                 }
+                require(display.display.flags and Display.FLAG_PRESENTATION != 0) {
+                    "Android did not honor the presentation-display flag"
+                }
+                virtualDisplays.put(id, display)?.release()
+                "status=verified; display_id=$id; width=$width; height=$height; density_dpi=$densityDpi; shell_uid=${Process.myUid()}; mirrors_default_display=false; destroys_content_on_removal=true"
+            } catch (failure: Throwable) {
+                runCatching { display.release() }
+                throw failure
             }
-            val display = created ?: throw IllegalStateException("Android refused the virtual display", lastFailure)
-            val id = display.display.displayId
-            require(id > 0) { "Android returned the default display id" }
-            require(display.display.flags and Display.FLAG_PRIVATE == 0) {
-                "Android did not honor the public virtual-display flag"
-            }
-            require(display.display.flags and Display.FLAG_PRESENTATION != 0) {
-                "Android did not honor the presentation-display flag"
-            }
-            virtualDisplays.put(id, display)?.release()
-            "status=verified; display_id=$id; width=$width; height=$height; density_dpi=$densityDpi; shell_uid=${Process.myUid()}; mirrors_default_display=false"
         }.getOrElse {
             "status=failed; reason=virtual_display_creation_failed; detail=${it.javaClass.simpleName}"
         }
@@ -937,7 +930,7 @@ class FridayShellService private constructor(
     override fun tapFridayVirtualDisplay(displayId: Int, x: Int, y: Int): String {
         if (Process.myUid() != 0 && Process.myUid() != 2000) return "status=rejected; reason=untrusted_shizuku_uid"
         if (displayId <= 0 || !virtualDisplays.containsKey(displayId)) return "status=rejected; reason=unknown_display"
-        if (x !in 0..1080 || y !in 0..2412) return "status=rejected; reason=coordinates_out_of_range"
+        if (x !in 0 until 540 || y !in 0 until 1200) return "status=rejected; reason=coordinates_out_of_range"
         val result = runFixed("input", "-d", displayId.toString(), "tap", x.toString(), y.toString())
         return if (result.startsWith("unavailable:") || result == "timeout" || result.contains("Error:", true)) {
             "status=failed; reason=input_injection_failed"
