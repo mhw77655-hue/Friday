@@ -311,6 +311,7 @@ object ScreenBridge {
         bindingInProgress = false
         service = null
         deathLinkedBinder = null
+        connectingBinder = null
         verifiedUid = null
         verifiedIdentity = null
         _status.value = "Shizuku unavailable"
@@ -400,6 +401,7 @@ object ScreenBridge {
             ai.friday.assistant.livecontrol.FridayVirtualScreenRuntime.onHelperDied()
             service = null
             deathLinkedBinder = null
+            connectingBinder = null
             verifiedUid = null
             verifiedIdentity = null
             bindingInProgress = false
