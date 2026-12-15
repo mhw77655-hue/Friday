@@ -259,8 +259,14 @@ class OfflineModelLibrary(context: Context) {
                         ?: throw IllegalArgumentException("This model has no pinned download size.")
                     val expectedSha256 = asset.sha256?.takeIf { it.matches(Regex("[0-9a-fA-F]{64}")) }
                         ?: throw IllegalArgumentException("Friday refuses to download a model without a pinned SHA-256 digest.")
-                    require(asset.revision.matches(Regex("[0-9a-fA-F]{40}"))) {
-                        "Friday refuses to download a model from a mutable source revision."
+                    require(asset.revision.matches(Regex("[0-9a-f]{40}"))) {
+                        "Friday refuses to download a model without an immutable GitHub tag commit."
+                    }
+                    require(
+                        asset.githubReleaseTag?.matches(Regex("[A-Za-z0-9_.-]{1,80}")) == true &&
+                            asset.githubReleaseAssetId?.let { it > 0L } == true
+                    ) {
+                        "Friday refuses to download a model without a pinned GitHub release tag and asset ID."
                     }
                     if (isVerifiedInstalledLocked(asset)) {
                         val installed = installedFile(asset)
