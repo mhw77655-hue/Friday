@@ -131,7 +131,7 @@ internal class FridayVirtualDisplaySystem {
             )
         } ?: throw IllegalStateException("android_refused_virtual_display")
 
-        try {
+        return try {
             val id = display.display.displayId
             require(id > 0) { "android_returned_default_display" }
             require(display.display.flags and Display.FLAG_PRIVATE == 0) {
@@ -305,11 +305,7 @@ internal class FridayVirtualDisplaySystem {
             ?: return false
         var accepted = true
         events.forEach { event ->
-            try {
-                accepted = injectKey(displayId, event) && accepted
-            } finally {
-                runCatching { event.recycle() }
-            }
+            accepted = injectKey(displayId, event) && accepted
         }
         return accepted
     }
@@ -354,11 +350,8 @@ internal class FridayVirtualDisplaySystem {
         }
     }
 
-    private fun injectKey(displayId: Int, event: KeyEvent): Boolean = try {
+    private fun injectKey(displayId: Int, event: KeyEvent): Boolean =
         inject(event, displayId)
-    } finally {
-        event.recycle()
-    }
 
     private fun inject(event: InputEvent, displayId: Int): Boolean {
         setEventDisplayMethod.invoke(event, displayId)
