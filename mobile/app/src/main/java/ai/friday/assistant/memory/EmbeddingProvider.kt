@@ -17,11 +17,21 @@ interface EmbeddingProvider {
     /** Stable identity of the underlying embedding model (for swap detection). */
     val modelId: String
 
+    /** Retry delay after immediate backend unavailability; native availability can change as models warm. */
+    val retryAfterFailureMs: Long get() = 60_000L
+
     /**
      * Embed [text] into a fixed-dimension vector. The result is a REAL vector
      * (never a stub/random/zero placeholder) with [dimension] entries.
      */
     fun embed(text: String): FloatArray
+
+    /** Coroutine-aware path for native/on-device embedding backends. */
+    suspend fun embedAsync(text: String): FloatArray = embed(text)
+
+    /** Bounded batch path; native workers can amortize one IPC/worker round-trip. */
+    suspend fun embedBatchAsync(texts: List<String>): List<FloatArray> =
+        texts.map { embedAsync(it) }
 }
 
 /**

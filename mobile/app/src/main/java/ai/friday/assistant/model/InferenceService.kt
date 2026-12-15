@@ -19,6 +19,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -34,6 +36,7 @@ class InferenceService : Service() {
     private lateinit var symbiosis: NanoSymbioticController
     private val handles = ConcurrentHashMap<Long, ModelHandle>()
     private val activeGenerations = ConcurrentHashMap<Int, Job>()
+    private val activePointEmbeddings = ConcurrentHashMap<Int, Job>()
     private val processEpoch = java.util.UUID.randomUUID().toString()
 
     private val messenger by lazy {
@@ -41,6 +44,7 @@ class InferenceService : Service() {
             val request = snapshotMessage(message)
             if (request.operation == MSG_CANCEL_REQUEST) {
                 activeGenerations.remove(request.requestId)?.cancel()
+                activePointEmbeddings.remove(request.requestId)?.cancel()
                 return@Handler true
             }
 
@@ -48,22 +52,29 @@ class InferenceService : Service() {
                 if (request.operation == MSG_GENERATE_STREAM) {
                     var sequence = 0L
                     try {
-                        val handleId = request.data.getLong(KEY_HANDLE_ID, -1L)
-                        val handle = handles[handleId]
-                            ?: error("Inference handle is no longer available.")
-                        val prompt = request.data.getString(KEY_PROMPT).orEmpty()
-                        require(prompt.length <= MAX_PROMPT_CHARS) {
-                            "Prompt exceeds the isolated inference IPC limit."
-                        }
-                        val streaming = requireBackend() as? StreamingModelBackend
-                            ?: error("The active offline backend does not expose native streaming.")
-                        val options = ModelGenerationOptions(
-                            maxTokens = request.data.getInt(KEY_MAX_TOKENS, -1).takeIf { it > 0 }
-                        )
-                        streaming.generateStream(handle, prompt, options).collect { event ->
-                            sequence = maxOf(sequence, event.sequence + 1)
-                            if (!sendGenerationEvent(request.replyTo, request.requestId, event)) {
-                                throw CancellationException("The inference stream receiver disconnected.")
+                        ai.friday.assistant.diagnostics.FridayRuntimeTrace.traceSuspend(
+                            "inference.generate_stream",
+                            "inference_service",
+                            captureMemory = true,
+                            parentTraceId = request.data.getString(KEY_TRACE_PARENT_ID)
+                        ) {
+                            val handleId = request.data.getLong(KEY_HANDLE_ID, -1L)
+                            val handle = handles[handleId]
+                                ?: error("Inference handle is no longer available.")
+                            val prompt = request.data.getString(KEY_PROMPT).orEmpty()
+                            require(prompt.length <= MAX_PROMPT_CHARS) {
+                                "Prompt exceeds the isolated inference IPC limit."
+                            }
+                            val streaming = requireBackend() as? StreamingModelBackend
+                                ?: error("The active offline backend does not expose native streaming.")
+                            val options = ModelGenerationOptions(
+                                maxTokens = request.data.getInt(KEY_MAX_TOKENS, -1).takeIf { it > 0 }
+                            )
+                            streaming.generateStream(handle, prompt, options).collect { event ->
+                                sequence = maxOf(sequence, event.sequence + 1)
+                                if (!sendGenerationEvent(request.replyTo, request.requestId, event)) {
+                                    throw CancellationException("The inference stream receiver disconnected.")
+                                }
                             }
                         }
                     } catch (cancelled: CancellationException) {
@@ -98,7 +109,11 @@ class InferenceService : Service() {
                                 params = params
                             )
                             val activeBackend = requireBackend()
-                            val handle = activeBackend.loadModel(config)
+                            val handle = ai.friday.assistant.diagnostics.FridayRuntimeTrace.traceSuspend(
+                                "inference.load_model",
+                                "inference_service",
+                                parentTraceId = request.data.getString(KEY_TRACE_PARENT_ID)
+                            ) { activeBackend.loadModel(config) }
                             response.putLong(KEY_HANDLE_ID, handle.id)
                             val backendAvailable = activeBackend.isAvailable(handle)
                             val resolvedModelId = if (backendAvailable) {
@@ -135,12 +150,56 @@ class InferenceService : Service() {
                             val options = ModelGenerationOptions(
                                 maxTokens = request.data.getInt(KEY_MAX_TOKENS, -1).takeIf { it > 0 }
                             )
-                            response.putString(KEY_TEXT, requireBackend().generate(handle, prompt, options))
+                            response.putString(
+                                KEY_TEXT,
+                                ai.friday.assistant.diagnostics.FridayRuntimeTrace.traceSuspend(
+                                    "inference.generate",
+                                    "inference_service",
+                                    captureMemory = true,
+                                    parentTraceId = request.data.getString(KEY_TRACE_PARENT_ID)
+                                ) { requireBackend().generate(handle, prompt, options) }
+                            )
+                        }
+                        MSG_EMBED_POINT -> {
+                            val handleId = request.data.getLong(KEY_HANDLE_ID, -1L)
+                            val handle = handles[handleId]
+                                ?: error("Inference handle is no longer available.")
+                            val texts = request.data.getStringArray(KEY_EMBED_TEXTS)?.toList().orEmpty()
+                            require(texts.isNotEmpty() && texts.size <= ai.friday.assistant.model.asm.AsmWorkerProtocol.MAX_POINT_TEXTS) {
+                                "Point embedding batch is outside the supported bound."
+                            }
+                            val pointBackend = requireBackend() as? PointEmbeddingModelBackend
+                                ?: error("The active offline backend does not expose native POINT embeddings.")
+                            val vectors = ai.friday.assistant.diagnostics.FridayRuntimeTrace.traceSuspend(
+                                "inference.point_embeddings",
+                                "inference_service",
+                                captureMemory = true,
+                                parentTraceId = request.data.getString(KEY_TRACE_PARENT_ID)
+                            ) { pointBackend.embedPoints(handle, texts) }
+                            require(vectors.size == texts.size && vectors.isNotEmpty()) {
+                                "Native POINT returned an incomplete embedding batch."
+                            }
+                            val dimension = vectors.first().size
+                            require(vectors.all { it.size == dimension }) {
+                                "Native POINT returned inconsistent embedding dimensions."
+                            }
+                            val encoded = ByteBuffer.allocate(8 + vectors.size * dimension * Float.SIZE_BYTES)
+                                .order(ByteOrder.LITTLE_ENDIAN)
+                                .putInt(vectors.size)
+                                .putInt(dimension)
+                            vectors.forEach { vector -> vector.forEach(encoded::putFloat) }
+                            response.putByteArray(KEY_EMBEDDING_BYTES, encoded.array())
                         }
                         MSG_UNLOAD -> {
                             val handleId = request.data.getLong(KEY_HANDLE_ID, -1L)
                             val handle = handles.remove(handleId)
-                            if (handle != null) requireBackend().unloadModel(handle)
+                            if (handle != null) {
+                                ai.friday.assistant.diagnostics.FridayRuntimeTrace.traceSuspend(
+                                    "inference.unload_model",
+                                    "inference_service",
+                                    parentTraceId = request.data.getString(KEY_TRACE_PARENT_ID)
+                                ) { requireBackend().unloadModel(handle) }
+                            }
                         }
                         MSG_INSPECT_RUNTIME -> {
                             val activeBackend = backend
@@ -150,6 +209,7 @@ class InferenceService : Service() {
                             response.putString(KEY_RUNTIME_PROCESS_EPOCH, processEpoch)
                             response.putInt(KEY_RUNTIME_ACTIVE_MODELS, handles.size)
                             response.putInt(KEY_RUNTIME_ACTIVE_GENERATIONS, activeGenerations.size)
+                            response.putInt(KEY_RUNTIME_ACTIVE_POINT_EMBEDDINGS, activePointEmbeddings.size)
                             response.putInt(KEY_RUNTIME_CAPABILITY_VERSION, capabilities.contractVersion)
                             response.putStringArray(
                                 KEY_RUNTIME_CAPABILITIES,
@@ -166,6 +226,8 @@ class InferenceService : Service() {
                         else -> error("Unknown inference service operation " + request.operation + " (request " + request.requestId + ").")
                     }
                     response.putBoolean(KEY_OK, true)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (error: Exception) {
                     response.putBoolean(KEY_OK, false)
                     response.putString(KEY_ERROR, error.message ?: error.javaClass.simpleName)
@@ -184,6 +246,10 @@ class InferenceService : Service() {
             if (request.operation == MSG_GENERATE_STREAM) {
                 activeGenerations[request.requestId] = task
                 task.invokeOnCompletion { activeGenerations.remove(request.requestId, task) }
+            }
+            if (request.operation == MSG_EMBED_POINT) {
+                activePointEmbeddings[request.requestId] = task
+                task.invokeOnCompletion { activePointEmbeddings.remove(request.requestId, task) }
             }
             task.start()
             true
@@ -275,6 +341,8 @@ class InferenceService : Service() {
     override fun onDestroy() {
         activeGenerations.values.forEach { it.cancel() }
         activeGenerations.clear()
+        activePointEmbeddings.values.forEach { it.cancel() }
+        activePointEmbeddings.clear()
         backend?.closeAll()
         scope.cancel()
         super.onDestroy()
@@ -304,10 +372,12 @@ class InferenceService : Service() {
         const val MSG_GENERATE_STREAM = 4
         const val MSG_CANCEL_REQUEST = 5
         const val MSG_INSPECT_RUNTIME = 6
+        const val MSG_EMBED_POINT = 7
         const val KEY_RUNTIME_BACKEND_ID = "runtime_backend_id"
         const val KEY_RUNTIME_PROCESS_EPOCH = "runtime_process_epoch"
         const val KEY_RUNTIME_ACTIVE_MODELS = "runtime_active_models"
         const val KEY_RUNTIME_ACTIVE_GENERATIONS = "runtime_active_generations"
+        const val KEY_RUNTIME_ACTIVE_POINT_EMBEDDINGS = "runtime_active_point_embeddings"
         const val KEY_RUNTIME_CAPABILITY_VERSION = "runtime_capability_version"
         const val KEY_RUNTIME_CAPABILITIES = "runtime_capabilities"
         const val KEY_RUNTIME_STATE = "runtime_state"
@@ -325,6 +395,9 @@ class InferenceService : Service() {
         const val KEY_PROMPT = "prompt"
         const val KEY_TEXT = "text"
         const val KEY_MAX_TOKENS = "max_tokens"
+        const val KEY_EMBED_TEXTS = "embed_texts"
+        const val KEY_EMBEDDING_BYTES = "embedding_bytes"
+        const val KEY_TRACE_PARENT_ID = "trace_parent_id"
         const val KEY_EVENT_KIND = "event_kind"
         const val KEY_EVENT_SEQUENCE = "event_sequence"
         const val KEY_EVENT_TEXT = "event_text"

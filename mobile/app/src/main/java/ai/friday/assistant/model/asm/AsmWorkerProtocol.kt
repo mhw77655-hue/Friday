@@ -42,6 +42,8 @@ object AsmWorkerProtocol {
         const val TOKENS = 1
         const val TEXT = 2
         const val CHAT = 3
+        const val GROUP = 4
+        const val MARK = 6
     }
 
     data class Frame(val type: Int, val payload: ByteArray)
@@ -72,6 +74,72 @@ object AsmWorkerProtocol {
     )
 
     data class WorkerError(val code: Long, val message: String)
+
+    data class HiddenVector(
+        val groupIndex: Long,
+        val markIndex: Long,
+        val dimension: Int,
+        val position: Long,
+        val values: FloatArray
+    )
+
+    /**
+     * Ask the worker for the final-normalised hidden state at the end of each
+     * independent text group. POINT is raw-text only: it does not invoke the
+     * chat template or generate tokens. The native worker emits one HIDDEN
+     * frame per group followed by DONE(stopReason=POINTED).
+     */
+    fun encodePoint(texts: List<String>): ByteArray {
+        require(texts.isNotEmpty() && texts.size <= MAX_POINT_TEXTS) {
+            "POINT accepts 1..$MAX_POINT_TEXTS text groups."
+        }
+        val encoded = texts.map { text ->
+            require(text.isNotBlank()) { "POINT text must not be blank." }
+            require('\u0000' !in text) { "POINT text must not contain NUL." }
+            text.toByteArray(Charsets.UTF_8).also {
+                require(it.size <= MAX_POINT_TEXT_BYTES) { "POINT text exceeds $MAX_POINT_TEXT_BYTES UTF-8 bytes." }
+            }
+        }
+        val segmentBytes = encoded.sumOf { it.size + 24 }
+        val payloadSize = 16 + segmentBytes
+        require(payloadSize <= MAX_PAYLOAD_BYTES) { "POINT batch exceeds the worker frame limit." }
+        val payload = ByteBuffer.allocate(payloadSize).order(ByteOrder.LITTLE_ENDIAN)
+        payload.putInt(0) // flags: no thinking mode
+        payload.putInt(texts.size * 3) // GROUP + TEXT + MARK for each group
+        payload.putLong(0L) // reserved
+        encoded.forEach { text ->
+            payload.putInt(SegmentKind.GROUP)
+            payload.putInt(0)
+            payload.putInt(SegmentKind.TEXT)
+            payload.putInt(text.size)
+            payload.put(text)
+            payload.putInt(SegmentKind.MARK)
+            payload.putInt(0)
+        }
+        return encodeFrame(Type.POINT, payload.array())
+    }
+
+    fun parseHidden(payload: ByteArray): HiddenVector {
+        require(payload.size >= 20) { "HIDDEN payload is shorter than its fixed header and one value." }
+        val b = ByteBuffer.wrap(payload).order(ByteOrder.LITTLE_ENDIAN)
+        val groupIndex = u32(b.int)
+        val markIndex = u32(b.int)
+        val dimensionLong = u32(b.int)
+        val position = u32(b.int)
+        require(dimensionLong in 1L..MAX_HIDDEN_DIMENSION.toLong()) {
+            "HIDDEN dimension is outside the supported bound."
+        }
+        val dimension = dimensionLong.toInt()
+        require(payload.size == 16 + dimension * Float.SIZE_BYTES) {
+            "HIDDEN payload length does not match its dimension."
+        }
+        val values = FloatArray(dimension) {
+            b.float.also { value ->
+                require(value.isFinite()) { "HIDDEN vector contains a non-finite value." }
+            }
+        }
+        return HiddenVector(groupIndex, markIndex, dimension, position, values)
+    }
 
     /** Encode the worker's documented empty CANCEL frame. */
     fun encodeCancel(): ByteArray = encodeFrame(Type.CANCEL)
@@ -205,6 +273,10 @@ object AsmWorkerProtocol {
         require(count == (payload.size - 8).toLong()) { "ERROR message length does not match payload." }
         return WorkerError(code, String(payload, 8, payload.size - 8, Charsets.US_ASCII))
     }
+
+    const val MAX_POINT_TEXTS = 16
+    const val MAX_POINT_TEXT_BYTES = 2_048
+    const val MAX_HIDDEN_DIMENSION = 16_384
 
     private fun u32(value: Int): Long = value.toLong() and 0xffff_ffffL
 

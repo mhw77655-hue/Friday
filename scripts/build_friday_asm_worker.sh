@@ -120,5 +120,20 @@ done
   --tokens 17 --tokens 42,7 --tokens 900,33,5 \
   -- --kernel il16sdot --q4-kernel q4il
 
+# Friday's native semantic-memory path depends on the same worker's POINT/HIDDEN
+# protocol. Exercise the actual pinned AArch64 binary (not a Kotlin mock) under
+# QEMU using Qwen3.5-shaped .asmbin fixtures. The upstream worker test verifies
+# HIDDEN frame order, final-normalised vectors against reference LM-head logits,
+# independent groups, repeatability, malformed-frame rejection and cancellation.
+POINT_FIXTURES="$WORK/build-friday-point-fixtures"
+"$PYTHON" "$WORK/aarch64/tests/gen_synth_model.py" --out "$POINT_FIXTURES" --arch qwen35 --shapes q1,q2,q3
+for worker in "$PORTABLE_DEST" "$FAST_DEST"; do
+  "$PYTHON" "$WORK/aarch64/tests/worker_test.py" \
+    --bin "$worker" \
+    --models "$POINT_FIXTURES" \
+    --run "qemu-aarch64 -cpu max" \
+    --arch qwen35 --group point --threads 2 --timeout 300
+done
+
 echo "Built and exercised portable + optimized workers from jpr5/llm.asm@$PIN"
 sha256sum "$PORTABLE_DEST" "$FAST_DEST"
