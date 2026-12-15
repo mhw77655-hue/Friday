@@ -43,17 +43,6 @@ import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.StandardCopyOption
 
 /**
- * Schema v2: owner-authorized typed command surface for Friday memory, tasks,
- * provider state, registered local GGUF inventory and activation, runtime,
- * diagnostics, architecture, and Builder readiness. Local model activation
- * resolves a registry ID inside Friday's private vault; it never accepts a
- * caller-supplied path. The local inference self-test uses a fixed prompt.
- * Builder kick only schedules Friday's existing constrained worker; this is
- * not a shell or arbitrary execution interface.
- * It never exposes credentials, unrelated Android apps, or generic reflection.
- * The Live Control client enters through submitRemoteCommand and reuses this exact executor.
- */
-/**
  * Keeps registry entries distinct from private-vault files that are present
  * and size-matched. Size matching is deliberately not called checksum
  * verification; activation performs the full digest/GGUF verification.
@@ -71,6 +60,17 @@ internal fun summarizeImportedModelInventoryCounts(
         .put("present_size_matched_count_semantics", "private_vault_regular_files_with_matching_size_only_not_checksum_verified")
 }
 
+/**
+ * Schema v2: owner-authorized typed command surface for Friday memory, tasks,
+ * provider state, registered local GGUF inventory and activation, runtime,
+ * diagnostics, architecture, and Builder readiness. Local model activation
+ * resolves a registry ID inside Friday's private vault; it never accepts a
+ * caller-supplied path. The local inference self-test uses a fixed prompt.
+ * Builder kick only schedules Friday's existing constrained worker; this is
+ * not a shell or arbitrary execution interface.
+ * It never exposes credentials, unrelated Android apps, or generic reflection.
+ * The Live Control client enters through submitRemoteCommand and reuses this exact executor.
+ */
 internal object FridayEngineeringCommandBridge {
     private val commandIdPattern = Regex("^cmd-[0-9a-f]{32}$")
     private val revisionPattern = Regex("^[0-9a-f]{40}$")
