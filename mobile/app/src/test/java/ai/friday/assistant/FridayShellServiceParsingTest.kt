@@ -35,6 +35,11 @@ class FridayShellServiceParsingTest {
     }
 
     @Test
+    fun `Shizuku UserService destroy transaction matches the platform contract`() {
+        assertEquals(16777115, IFridayShellService.Stub.SHIZUKU_DESTROY_TRANSACTION)
+    }
+
+    @Test
     fun `accessibility service merge preserves existing services and is idempotent`() {
         val friday = "ai.friday.assistant/ai.friday.assistant.voice.FridayAccessibilityService"
         val existing = "com.example.one/.OneService:com.example.two/com.example.two.TwoService"
