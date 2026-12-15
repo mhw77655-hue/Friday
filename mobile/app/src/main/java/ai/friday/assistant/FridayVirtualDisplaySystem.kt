@@ -171,10 +171,6 @@ internal class FridayVirtualDisplaySystem {
     fun launchFriday(displayId: Int): String {
         require(displayId > 0) { "virtual_screen_display_invalid" }
         val existing = tasks().firstOrNull { it.packageName == FRIDAY_PACKAGE }
-        if (existing != null && existing.displayId == displayId) {
-            return "status=verified; display_id=" + displayId + "; task_id=" + existing.taskId
-        }
-
         var launchResult: Int? = null
         val moved = existing != null && existing.displayId >= 0 && moveTask(existing.taskId, displayId)
         if (!moved) {
@@ -188,10 +184,11 @@ internal class FridayVirtualDisplaySystem {
         val deadline = SystemClock.elapsedRealtime() + 4_000L
         while (SystemClock.elapsedRealtime() < deadline) {
             val task = tasks().firstOrNull { it.packageName == FRIDAY_PACKAGE }
-            if (task?.displayId == displayId) {
+            if (task?.displayId == displayId && task.visible) {
                 return "status=verified; display_id=" + displayId +
                     "; task_id=" + task.taskId +
-                    "; launch_result=" + (launchResult?.toString() ?: "moved_existing_task")
+                    "; launch_result=" + (launchResult?.toString() ?: "moved_existing_task") +
+                    "; friday_visible_on_target_display=true"
             }
             if (task != null && task.displayId >= 0 && task.displayId != displayId) {
                 moveTask(task.taskId, displayId)
@@ -302,8 +299,11 @@ internal class FridayVirtualDisplaySystem {
             ?: return false
         var accepted = true
         events.forEach { event ->
-            accepted = injectKey(displayId, event) && accepted
-            event.recycle()
+            try {
+                accepted = injectKey(displayId, event) && accepted
+            } finally {
+                runCatching { event.recycle() }
+            }
         }
         return accepted
     }
