@@ -107,17 +107,20 @@ object ScreenBridge {
             val ownerResult = runCatching {
                 candidate.initFridayVirtualScreen(appLifetimeToken)
             }.getOrNull()
-            if (ownerResult?.startsWith("status=verified") != true || !bindingInProgress) {
-                rejectUserService("Shizuku helper lifetime ownership failed")
-                return
+            synchronized(this@ScreenBridge) {
+                if (ownerResult?.startsWith("status=verified") != true ||
+                    !bindingInProgress || !remoteBinder.isBinderAlive) {
+                    rejectUserService("Shizuku helper lifetime ownership failed")
+                    return
+                }
+                deathLinkedBinder = remoteBinder
+                service = candidate
+                connectingBinder = null
+                verifiedUid = uid
+                verifiedIdentity = identity
+                bindingInProgress = false
+                _status.value = "bound · verified Shizuku uid=$uid"
             }
-            deathLinkedBinder = remoteBinder
-            service = candidate
-            connectingBinder = null
-            verifiedUid = uid
-            verifiedIdentity = identity
-            bindingInProgress = false
-            _status.value = "bound · verified Shizuku uid=$uid"
             ai.friday.assistant.diagnostics.FridayRuntimeTrace.instant(
                 "shizuku.user_service.verified", "shizuku_bridge", captureMemory = true
             )
