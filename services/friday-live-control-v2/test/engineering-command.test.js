@@ -221,7 +221,8 @@ test("allows scoped Shizuku accessibility activation and virtual second-screen o
     "ui.second_screen.stop", {}, "virtual-screen-stop-0001", revision, 1_800_000_000_000
   );
   const enable = buildEngineeringCommand(
-    "ui.enable_accessibility", {}, "accessibility-enable-0001", revision, 1_800_000_000_000
+    "ui.enable_accessibility", { allow_existing_services: false },
+    "accessibility-enable-0001", revision, 1_800_000_000_000
   );
 
   for (const command of [start, shot, tap, type, swipe, key, stop, enable]) {
@@ -245,6 +246,14 @@ test("allows scoped Shizuku accessibility activation and virtual second-screen o
   assert.throws(() => buildEngineeringCommand(
     "ui.second_screen.start", { display_id: 0 },
     "virtual-screen-start-invalid", revision
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "ui.enable_accessibility", {},
+    "accessibility-enable-invalid", revision
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "ui.enable_accessibility", { allow_existing_services: "yes" },
+    "accessibility-enable-invalid2", revision
   ), /arguments_invalid/);
   assert.throws(() => buildEngineeringCommand(
     "ui.second_screen.swipe",
