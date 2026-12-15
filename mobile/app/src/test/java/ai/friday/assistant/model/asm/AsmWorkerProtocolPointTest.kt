@@ -27,7 +27,8 @@ class AsmWorkerProtocolPointTest {
         assertEquals(0, payload.int)
         assertEquals(AsmWorkerProtocol.SegmentKind.TEXT, payload.int)
         val firstLength = payload.int
-        val first = ByteArray(firstLength).also(payload::get)
+        val first = ByteArray(firstLength)
+        payload.get(first)
         assertArrayEquals("hello".toByteArray(Charsets.UTF_8), first)
         assertEquals(AsmWorkerProtocol.SegmentKind.MARK, payload.int)
         assertEquals(0, payload.int)
@@ -36,7 +37,8 @@ class AsmWorkerProtocolPointTest {
         assertEquals(0, payload.int)
         assertEquals(AsmWorkerProtocol.SegmentKind.TEXT, payload.int)
         val secondLength = payload.int
-        val second = ByteArray(secondLength).also(payload::get)
+        val second = ByteArray(secondLength)
+        payload.get(second)
         assertArrayEquals("semantic memory".toByteArray(Charsets.UTF_8), second)
         assertEquals(AsmWorkerProtocol.SegmentKind.MARK, payload.int)
         assertEquals(0, payload.int)
