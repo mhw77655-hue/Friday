@@ -270,6 +270,13 @@ test("accepts the privacy-minimised v5 Android projection with strict engineerin
     "embedding"
   );
 
+  const degradedRuntime = validV5();
+  degradedRuntime.model_runtime = "degraded";
+  degradedRuntime.voice_runtime = "degraded";
+  const degradedResult = validateInspectionSnapshot(degradedRuntime, now);
+  assert.equal(degradedResult.model_runtime, "degraded");
+  assert.equal(degradedResult.voice_runtime, "degraded");
+
   const invalidPointEmbeddingCount = validV5();
   invalidPointEmbeddingCount.inference_active_point_embedding_count = -1;
   assert.throws(() => validateInspectionSnapshot(invalidPointEmbeddingCount, now), /inference point embedding count is invalid/);
