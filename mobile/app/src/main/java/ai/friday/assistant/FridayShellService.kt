@@ -177,6 +177,14 @@ internal fun packageMetadataFailureJson(status: String, uid: Int, sdk: Int, reas
         .put("metadata", org.json.JSONArray())
         .toString()
 
+internal fun parseOrphanedFridayHelperPids(psOutput: String, currentPid: Int): List<Int> =
+    psOutput.lineSequence().mapNotNull { line ->
+        val columns = line.trim().split(Regex("\\s+"))
+        if (columns.size < 3 || columns.first() !in setOf("shell", "root") ||
+            columns.last() != "ai.friday.assistant:device-capability") return@mapNotNull null
+        columns.getOrNull(1)?.toIntOrNull()?.takeIf { it > 0 && it != currentPid }
+    }.distinct()
+
 internal fun mergeEnabledAccessibilityServices(current: String?, component: String): String {
     require(component.matches(Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+/[A-Za-z][A-Za-z0-9_.$]*")))
     val services = current.orEmpty().split(':')
@@ -318,6 +326,30 @@ class FridayShellService private constructor(private val shizukuContext: Context
     constructor(context: Context) : this(context.applicationContext)
 
     private val virtualDisplays = ConcurrentHashMap<Int, VirtualDisplay>()
+
+    init {
+        cleanupStaleFridayHelperProcesses()
+    }
+
+    /**
+     * A prior Friday helper revision used the wrong Shizuku destroy transaction and
+     * could survive force-stop/unbind. On a versioned helper restart, reap only
+     * other shell/root processes with Friday's exact UserService process name.
+     */
+    private fun cleanupStaleFridayHelperProcesses() {
+        if (Process.myUid() != 0 && Process.myUid() != 2000) return
+        val processList = runFixed("ps", "-A")
+        if (processList.startsWith("unavailable:") || processList == "timeout") return
+        val stale = parseOrphanedFridayHelperPids(processList, Process.myPid())
+        if (stale.isEmpty()) return
+        stale.forEach { runFixed("kill", "-TERM", it.toString()) }
+        Thread.sleep(150L)
+        val remaining = runFixed("ps", "-A")
+        if (remaining.startsWith("unavailable:") || remaining == "timeout") return
+        parseOrphanedFridayHelperPids(remaining, Process.myPid()).forEach {
+            runFixed("kill", "-KILL", it.toString())
+        }
+    }
     private data class ApkTransfer(val file: File, val output: RandomAccessFile, val expectedSize: Long, val expectedSha256: String, var written: Long = 0L)
     private val apkTransfers = ConcurrentHashMap<String, ApkTransfer>()
     private val helperReapAttempted = AtomicBoolean(false)
