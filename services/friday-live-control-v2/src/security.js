@@ -44,7 +44,7 @@ const SNAPSHOT_KEYS_V4 = [
 const SNAPSHOT_KEYS_V5 = [
   ...SNAPSHOT_KEYS_V3.filter(key => key !== "privacy"),
   "engineering_command_queue", "network_semantics", "voice_runtime_semantics",
-  "model_runtime_semantics", "inference_readiness", "installed_gguf_count_semantics",
+  "model_runtime_semantics", "inference_readiness", "inference_active_point_embedding_count", "installed_gguf_count_semantics",
   "installed_catalog_gguf_count", "imported_gguf_file_count", "privacy"
 ].sort();
 
@@ -211,6 +211,10 @@ export function validateInspectionSnapshot(input, now = Date.now()) {
       input.inference_runtime_state === "UNKNOWN" ? "unknown" : "unavailable";
     if (input.inference_readiness !== expectedInferenceReadiness) {
       throw new TypeError("Inspection v5 inference readiness is inconsistent.");
+    }
+    if (!Number.isSafeInteger(input.inference_active_point_embedding_count) ||
+        input.inference_active_point_embedding_count < 0) {
+      throw new TypeError("Inspection v5 inference point embedding count is invalid.");
     }
 
     const queue = input.engineering_command_queue;
@@ -459,6 +463,7 @@ export function validateInspectionSnapshot(input, now = Date.now()) {
     voice_runtime_semantics: input.voice_runtime_semantics,
     model_runtime_semantics: input.model_runtime_semantics,
     inference_readiness: input.inference_readiness,
+    inference_active_point_embedding_count: input.inference_active_point_embedding_count,
     installed_gguf_count_semantics: input.installed_gguf_count_semantics,
     installed_catalog_gguf_count: input.installed_catalog_gguf_count,
     imported_gguf_file_count: input.imported_gguf_file_count,
