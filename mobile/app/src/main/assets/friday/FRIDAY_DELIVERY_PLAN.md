@@ -1,6 +1,7 @@
 # FRIDAY — The Unified Vision and Delivery Plan
 
-**Plan revision:** 2026-12-11  
+**Plan revision:** 2026-12-15  
+**Last reconciled:** 2026-12-15 — 1.0.1475 physical acceptance and current-main integration  
 **Status:** sole active delivery plan  
 **Product:** Friday — one continuing digital individual  
 **Android identity:** `ai.friday.assistant`  
@@ -5144,3 +5145,76 @@ Manual source spot-checks:
 - The remaining majority are KTX/style/dependency-age or optimization notices. Keep as triage; no safe broad mechanical patch is justified by lint alone.
 
 No code changes were made from this lint pass because the highest-risk warnings require lifecycle/authorization/durability reasoning and test coverage. The full XML report remains in CI artifact `friday-android-lint-report` ID `16835400825`.
+
+
+### 48.25.49 — 2026-12-15: owner-supplied 1.0.1475 physical acceptance and source-level repair continuation
+
+This entry supersedes older 1.0.1463-only device assumptions and the previous stale Live Control snapshot as the latest physical evidence. Full report: [FRIDAY_1_0_1475_PHYSICAL_ACCEPTANCE_2026-12-15.md](FRIDAY_1_0_1475_PHYSICAL_ACCEPTANCE_2026-12-15.md).
+
+#### Physical acceptance evidence
+
+- Installed package `ai.friday.assistant`, versionName `1.0.1475`, versionCode `2475`: PASS.
+- APK SHA-256: `cac3c8d3543f3440c31d1077ea4ea6b955a19203d0744941d145816af5b54cde`. Full signing certificate chain and source revision were not exposed; do not infer either.
+- Device: realme RMX3472, Android 14/API 34, arm64-v8a, 7.22 GiB RAM. At the resident load rejection, MemAvailable was about 1,995 MiB.
+- Model Manager reported Qwen3 0.6B Resident Q4_K_M installed and SHA-256 verified, but production model loading was denied with the explicit working-set/native-worker/Android-reserve message. HEURISTIC remained active; no neural token generation was achieved.
+- Friday remained navigable and no Friday crash/ANR/OOM was observed during the limited UI, rejected-load and restart checks. Repeated inference and loaded-model persistence were not testable because no model loaded.
+- After restart, Friday correctly reported no resident/reasoning/voice/vision model loaded and HEURISTIC fallback active.
+- Voice did not receive spoken input: LISTENING/STOP LISTENING UI transitions were observed, but no transcript, cognition, reply or TTS turn was produced. Mark end-to-end voice NOT PROVEN, not a confirmed STT code failure.
+- Shizuku shell-owned `ai.friday.assistant:device-capability` PID 21959, PPID 1, RSS ~84,628 kB survived app force-stop. This is a real cleanup anomaly; the audit did not capture the service identity token after relaunch, so whether it was reused or an untracked orphan remains unresolved.
+
+#### Source-level diagnosis and repair
+
+- Current Nano policy explicitly denies the 396,704,416-byte Qwen3 0.6B working set at both 1,860 MiB and 2,322 MiB available on a 7,397 MiB device. Admission includes resident tensors, KV/context, a 512 MiB native-worker allowance and at least a 1,536 MiB Android reserve. The physical denial at ~1,995 MiB matches the current fail-closed policy; it is not evidence of an importer/checksum defect.
+- Do not remove the reserve, bypass Nano or force model load. The owner has reported severe lag/freezing. Dense model weights are still loaded into resident allocations by the pinned AArch64 worker; its mmap path does not yet provide dense-weight paging.
+- New issue [#501 — memory-safe dense resident inference on constrained 7–8 GiB Android devices](https://github.com/mhw77655-hue/Friday/issues/501) tracks the missing dense-model memory capability, worker implementation and physical benchmark gates. Sparse expert paging #324 is not a substitute for dense Qwen weight paging.
+- Shizuku's documented UserService orphan symptom matches upstream [RikkaApps/Shizuku#2603](https://github.com/RikkaApps/Shizuku/issues/2603). Friday already uses non-daemon mode, explicit idle unbind, a destroy transaction, and a revalidated same-UID/name/PPID-1 sweep on a fresh UserService. New [PR #502](https://github.com/mhw77655-hue/Friday/pull/502) additionally peeks the existing service record, removes any stale tagged record, verifies removal, then binds a fresh helper; it fails closed when cleanup cannot be verified. PR #502 is open, not yet merged, and still requires exact-head CI plus physical before/after PID/RSS verification.
+
+#### Mainline integration since the previous checkpoint
+
+Exact-head CI succeeded for each branch before merge:
+- PR #498 forensic stack-frame parsing/deduplication — merged as `af9bb8f8a16eb043a9ee068ca8a02db91cca2743`.
+- PR #499 paired main-process memory samples around production cognitive turns — merged as `cc76f084fed4dcdc4bb28e9bc337f00e5ceeefb5`.
+- PR #500 packaging hygiene with no APK size cap — merged as `2f8d8879516f632735361e7529e861f68a29d3c4`.
+- PR #497 experimental native POINT embeddings from an already-warm model, with single-slot serialization and forget/redaction handling — merged as `6bf0a961e51109a26dc2bf060a590af0ed66f820`. It remains experimental until real on-device inference and semantic ranking are verified.
+
+#### Current next actions — implementation, then evidence
+
+1. Complete PR #502 exact-head CI; merge only if the suite passes. Install a build containing it and repeat helper identity/PID/PPID/RSS checks across normal idle unbind, force-stop and relaunch. Do not kill processes by name alone.
+2. Implement and benchmark a memory-safe dense-model execution path or a compatible lower-footprint model/runtime under #501. Preserve the current resource governor until measured evidence supports a new budget. Require actual offline neural tokens, stable repeated generation, unload/reload and restart persistence without OOM/UI stalls.
+3. Run voice acceptance with an actual spoken utterance and capture the same turn through STT, cognition, reply delivery and TTS. The previous audit did not supply speech.
+4. Reconcile Qwen3.5 template compatibility against the exact installed model; do not whitelist an unsupported template fingerprint without semantic tests.
+5. Only then update physical acceptance and release decisions. The signed 1.0.1475 candidate was not published; a CI build or signed artifact is not application acceptance.
+
+**Overall verdict remains NOT ACCEPTED.** Version identity passed; genuine resident neural inference, neural resource stability/persistence, end-to-end voice and verified Shizuku helper cleanup remain open. No completion or release claim is authorized by this evidence.
+
+
+### 48.25.50 — 2026-12-15: direct Live Control v2 and fresh handset inspection verified
+
+The dedicated Android Live Control v2 path is now proven end-to-end for authenticated typed operations and privacy-minimised inspection. This supersedes the assumption that only the older Android-hosted MCP bridge could provide access.
+
+#### Live verification
+
+- Phone enrolled, not revoked, and connected over the dedicated device-authenticated outbound WebSocket.
+- Owner-enabled engineering-control grant is active: `models.refresh_health` completed successfully. The command surface remains typed/allowlisted; it is not arbitrary shell access.
+- Live operations successfully queried `runtime.status`, `diagnostics.status`, `diagnostics.process_exits`, `diagnostics.failures`, `models.status`, `objectives.status`, `builder.status`, `tasks.list`, and `system.graph`.
+- `builder.kick` was invoked once and safely refused before dispatch: `kick_requested=false`, `kick_blocked=no_cloud_builder_resource_available`.
+- After server fixes below, the phone returned an accepted v5 snapshot at 2026-12-15T20:47:22.059Z UTC. Live status confirmed `snapshot_fresh=true`, `snapshot_age_ms=8002`, `last_snapshot_error_code=null`, app `1.0.1475` / versionCode 2475, source revision `ba29f593489f6c4af8a094ec0a280c9b556a3a02`.
+- Snapshot shows `voice_runtime=ready`, host `BOUND`, voice state `READY`, ping 21 ms; this is service readiness only, not proof of an actual spoken STT→cognition→reply→TTS turn.
+- Snapshot shows `model_runtime=degraded`, bootstrap `WAITING_FOR_HOST_CAPACITY`, inference service `SERVICE_READY`, readiness `service_ready_no_model`, active model count 0. No neural generation is claimed.
+
+#### Snapshot protocol repairs deployed
+
+- PR #503 merged as `a26c9dae4d669f28a311828cd6183aa12001a76a`; Railway deployment `6b43b7de-51ea-42bf-9c7a-e8b7eb099927` succeeded. It added the missing `degraded` runtime status, POINT embedding telemetry/readiness and precise safe validation categories.
+- The first live retry exposed a backward-compatibility regression: installed v1.0.1475 emits the original exact v5 key set without the newer POINT count. The server returned `snapshot_fields_mismatch`. This was not hidden.
+- PR #504 fixed it by accepting either exact legacy-v5 or exact extended-v5 key sets, normalizing the absent POINT count to zero, validating it when present, and retaining strict rejection of arbitrary extra fields. Merged as `3da1379c84943070a84d0b682aba4d1de9803e20`; Railway deployment `35d62925-add5-4af1-8e3c-ad64ed9bdd3c` succeeded.
+- A fresh handset snapshot then passed validation. The deployed service now accepts the actual installed 1.0.1475 projection and current-main extended projection.
+
+#### Remaining live-control boundaries
+
+- UI snapshots/actions still fail with `accessibility_service_unavailable`. The owner must explicitly enable Friday's AccessibilityService in Android Settings. The ChatGPT UI operator itself is scoped to Friday's package, requires fresh tree-hash preconditions and verified postconditions; it cannot enable its own accessibility service.
+- The older Android-hosted MCP tunnel remains offline (`Tunnel-client has not been seen for 300 seconds`). It is not needed for v2 typed operations or fresh inspection.
+- Builder currently has zero eligible no-additional-payment cloud resources. GitHub repository credential is configured; local Builder execution is deliberately disabled. ChatGPT plan/background consent is false but explicitly optional, not the blocker.
+- The embedded OmniRoute subscription-only provider is the Builder resource path. Its pool is empty because no usable locally encrypted inference key is available. Friday Settings contains the owner-facing flow to start embedded OmniRoute, provision a restricted inference-only key, sign in to an eligible subscription provider, and test the subscription route. No paid fallback is permitted.
+- The live Builder ledger contains six queued parent objective tasks; objectives B–E are blocked after six free-resource/decomposition attempts with `resume_requires_owner_action=true`. The Builder cannot resume them until an eligible resource is configured and an owner kick is authorized.
+
+**Result:** direct typed Live Control and fresh privacy-minimised inspection are now working. Full UI operation still requires the owner's Android accessibility toggle; Builder execution still requires the owner to complete the in-app no-additional-payment OmniRoute provider setup. These are separate from the neural-model resource governor and physical voice acceptance gates.
