@@ -1077,7 +1077,8 @@ internal object FridayEngineeringCommandBridge {
                 require(runCatching { UUID.fromString(modelId) }.isSuccess) {
                     "imported_model_id_invalid"
                 }
-                val record = UniversalGgufImporter(context).installed().firstOrNull { it.id == modelId }
+                val importer = UniversalGgufImporter(context)
+                val record = importer.installed().firstOrNull { it.id == modelId }
                     ?: throw IllegalArgumentException("imported_model_not_registered")
                 require(record.fileName == "$modelId.gguf") { "imported_model_record_invalid" }
                 val root = File(context.filesDir, "models/imported").canonicalFile
@@ -1085,9 +1086,14 @@ internal object FridayEngineeringCommandBridge {
                 require(file.parentFile?.canonicalFile == root && file.isFile && file.canRead() &&
                     file.length() == record.bytes
                 ) { "imported_model_file_unavailable" }
-                displayName = record.displayName.take(160)
-                architecture = record.architecture.take(80)
-                bytes = record.bytes
+                // Registry metadata and file size are not proof that the bytes
+                // still match the imported artifact. Re-hash and re-inspect the
+                // exact private-vault file immediately before activation.
+                val verifiedRecord = importer.verifyRegistered(modelId, file)
+                    ?: throw IllegalStateException("imported_model_integrity_verification_failed")
+                displayName = verifiedRecord.displayName.take(160)
+                architecture = verifiedRecord.architecture.take(80)
+                bytes = verifiedRecord.bytes
                 manager.loadImportedModel(
                     modelId,
                     file.absolutePath,
