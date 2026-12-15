@@ -18,6 +18,9 @@ if (localPropertiesFile.exists()) {
 }
 
 val fridayArm64Only = providers.gradleProperty("fridayArm64Only").orNull == "true"
+// Keep native symbols only when explicitly requested for local AArch64-host debugging.
+// Production/CI builds must strip them; the prior global keep rule inflated the APK.
+val fridayKeepNativeDebugSymbols = providers.gradleProperty("fridayKeepNativeDebugSymbols").orNull == "true"
 val fridayVersionCode = providers.gradleProperty("fridayVersionCode").orNull?.toIntOrNull() ?: 1
 val fridayVersionName = providers.gradleProperty("fridayVersionName").orNull ?: "1.0.0-seed"
 val fridaySourceRevision = System.getenv("FRIDAY_SOURCE_REVISION")?.takeIf { it.matches(Regex("[0-9a-fA-F]{40}")) }
@@ -102,11 +105,10 @@ plugins {
     // copy is the canonical one for the shipped ABI; pickFirst resolves it.
     // Without this the APK cannot assemble, blocking on-device verification.
     //
-    // PRE-EXISTING BUILD FIX (2/2): this host is an aarch64 container, but the
-    // NDK ships an x86_64 llvm-strip that cannot execute here, so AGP's
-    // stripDebugSymbols step fails on any APK containing native libs. Keeping
-    // debug symbols in all .so skips the strip step entirely. Debug-only
-    // environment — symbol stripping is purely a size optimization.
+    // Native symbols are stripped by default to keep production APKs small.
+    // On an AArch64 host whose NDK only provides an x86_64 strip executable,
+    // local developers may opt in with -PfridayKeepNativeDebugSymbols=true.
+    // Never enable that opt-in for release builds.
     androidResources {
         // OmniRoute's server bundle is already ZIP-compressed; do not deflate it
         // a second time while assembling the APK.
@@ -116,7 +118,9 @@ plugins {
     packaging {
         jniLibs {
             pickFirsts += "**/libonnxruntime.so"
-            keepDebugSymbols += "**/*.so"
+            if (fridayKeepNativeDebugSymbols) {
+                keepDebugSymbols += "**/*.so"
+            }
             // The selected AArch64 inference engine is a static ELF worker, not
             // a JNI shared library. Extract it to nativeLibraryDir so the
             // isolated :inference process can execute it without a network or
