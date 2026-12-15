@@ -202,6 +202,13 @@ internal fun mergeEnabledAccessibilityServices(current: String?, component: Stri
     return services.joinToString(":")
 }
 
+internal fun countOtherEnabledAccessibilityServices(current: String?, component: String): Int =
+    current.orEmpty().split(':')
+        .map(String::trim)
+        .filter { it.isNotEmpty() && it != "null" && !it.equals(component, ignoreCase = true) }
+        .distinctBy { it.lowercase() }
+        .size
+
 internal fun accessibilityServiceListContains(current: String?, component: String): Boolean =
     current.orEmpty().split(':').any { it.trim().equals(component, ignoreCase = true) }
 
@@ -996,14 +1003,22 @@ class FridayShellService private constructor(
      * Shizuku shell identity. Existing enabled services are preserved.
      * No generic component or shell command crosses this Binder boundary.
      */
-    override fun enableFridayAccessibilityService(): String {
+    override fun enableFridayAccessibilityService(allowExistingServices: Boolean): String {
         val uid = Process.myUid()
         if (uid != 0 && uid != 2000) return "status=rejected; reason=untrusted_shizuku_uid"
         val component = BuildConfig.APPLICATION_ID +
             "/ai.friday.assistant.voice.FridayAccessibilityService"
+        val currentMaster = runFixed("settings", "get", "secure", "accessibility_enabled").trim()
+        if (currentMaster !in setOf("0", "1")) {
+            return "status=unsupported; reason=accessibility_master_switch_read_failed"
+        }
         val current = runFixed("settings", "get", "secure", "enabled_accessibility_services")
         if (current.startsWith("unavailable:") || current == "timeout") {
             return "status=unsupported; reason=accessibility_services_read_failed"
+        }
+        val otherServiceCount = countOtherEnabledAccessibilityServices(current, component)
+        if (currentMaster == "0" && otherServiceCount > 0 && !allowExistingServices) {
+            return "status=confirmation_required; reason=would_reactivate_other_accessibility_services; existing_service_count=$otherServiceCount"
         }
         val merged = runCatching { mergeEnabledAccessibilityServices(current, component) }
             .getOrElse { return "status=rejected; reason=component_invalid" }
@@ -1011,15 +1026,18 @@ class FridayShellService private constructor(
         if (writeServices.startsWith("unavailable:") || writeServices == "timeout") {
             return "status=failed; reason=accessibility_services_write_failed"
         }
-        val writeEnabled = runFixed("settings", "put", "secure", "accessibility_enabled", "1")
-        if (writeEnabled.startsWith("unavailable:") || writeEnabled == "timeout") {
-            return "status=failed; reason=accessibility_master_switch_write_failed"
+        if (currentMaster == "0") {
+            val writeEnabled = runFixed("settings", "put", "secure", "accessibility_enabled", "1")
+            if (writeEnabled.startsWith("unavailable:") || writeEnabled == "timeout") {
+                return "status=failed; reason=accessibility_master_switch_write_failed"
+            }
         }
         val verifiedServices = runFixed("settings", "get", "secure", "enabled_accessibility_services")
         val verifiedMaster = runFixed("settings", "get", "secure", "accessibility_enabled").trim()
         val serviceEnabled = accessibilityServiceListContains(verifiedServices, component)
         val masterEnabled = verifiedMaster == "1"
-        return "status=${if (serviceEnabled && masterEnabled) "verified" else "not-verified"}; friday_service_enabled=$serviceEnabled; accessibility_master_enabled=$masterEnabled; existing_services_preserved=true"
+        val otherServicesReactivated = currentMaster == "0" && otherServiceCount > 0
+        return "status=${if (serviceEnabled && masterEnabled) "verified" else "not-verified"}; friday_service_enabled=$serviceEnabled; accessibility_master_enabled=$masterEnabled; existing_services_preserved=true; other_services_reactivated=$otherServicesReactivated"
     }
 
     /** Read-only state probe used to preserve the owner's existing Doze choice during acceptance. */
