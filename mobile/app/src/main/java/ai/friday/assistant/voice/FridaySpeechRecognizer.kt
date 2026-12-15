@@ -211,7 +211,8 @@ class PlatformSpeechRecognizerPort(
 class FridaySpeechRecognizer(
     private val port: SpeechRecognizerPort,
     private val onStatusChanged: (String) -> Unit = {},
-    private val lifecycleRecorder: VoiceTurnLifecycleRecorder? = null
+    private val lifecycleRecorder: VoiceTurnLifecycleRecorder? = null,
+    private val onTurnIdCreated: (String) -> Unit = {}
 ) {
     @Volatile var status: String = "not started"
         private set
@@ -236,6 +237,7 @@ class FridaySpeechRecognizer(
         val turnId = lifecycleRecorder?.newTurnId()
         activeLifecycleTurnId = turnId
         if (turnId != null) {
+            runCatching { onTurnIdCreated(turnId) }
             lifecycleRecorder.record(turnId, VoiceTurnStage.RECOGNIZER_CREATED, "stt", locale.toLanguageTag())
         }
         clearPartial = { onPartial(null) }
