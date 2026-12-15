@@ -53,7 +53,7 @@ internal object FridayVirtualScreenRuntime {
         }
 
         val reader = runCatching {
-            ImageReader.newInstance(WIDTH, HEIGHT, PixelFormat.RGBA_8888, 3)
+            ImageReader.newInstance(WIDTH, HEIGHT, PixelFormat.RGBA_8888, 2)
         }.getOrElse { throw IllegalStateException("virtual_screen_surface_unavailable") }
         val thread = HandlerThread("FridayVirtualScreenFrames").apply { start() }
         val frame = AtomicReference<Bitmap?>(null)
