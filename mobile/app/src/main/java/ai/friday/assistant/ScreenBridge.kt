@@ -528,10 +528,10 @@ object ScreenBridge {
     }
 
     /** Enable only Friday's own AccessibilityService via the verified Shizuku shell helper. */
-    suspend fun enableFridayAccessibilityService(): String? = withContext(Dispatchers.IO) {
+    suspend fun enableFridayAccessibilityService(allowExistingServices: Boolean): String? = withContext(Dispatchers.IO) {
         val svc = service ?: return@withContext null
         withTimeoutOrNull(10_000) {
-            runCatching { svc.enableFridayAccessibilityService() }
+            runCatching { svc.enableFridayAccessibilityService(allowExistingServices) }
                 .onFailure { _status.value = "Accessibility enable failed: ${it.message}" }
                 .getOrNull()
         } ?: run { _status.value = "Accessibility enable timed out"; null }
