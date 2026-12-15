@@ -416,6 +416,9 @@ internal object FridayEngineeringCommandBridge {
                 require(binding.startsWith("bound · verified Shizuku uid=")) { "shizuku_service_unavailable" }
                 val result = ScreenBridge.enableFridayAccessibilityService()
                     ?: throw IllegalStateException("shizuku_service_unavailable")
+                withTimeoutOrNull(5_000L) {
+                    while (!ai.friday.assistant.voice.FridayAccessibilityService.isEnabled()) delay(100L)
+                }
                 JSONObject()
                     .put("status", result.substringBefore(';').removePrefix("status="))
                     .put("details", result)
