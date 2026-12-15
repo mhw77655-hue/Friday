@@ -90,14 +90,19 @@ class ModelManagerTest {
         )
         manager.request(OrganRole.RESIDENT, task = "point-embedding-resident")
         val loadCountBeforeEmbedding = backend.loadCount
+        val provider = ai.friday.assistant.memory.ActiveModelPointEmbeddingProvider { manager }
 
-        val result = manager.embedWithActiveModel(listOf("query", "memory one", "memory two"))
+        val vectors = provider.embedBatchAsync(listOf("query", "memory one", "memory two"))
 
         assertEquals(loadCountBeforeEmbedding, backend.loadCount)
         assertEquals(1, backend.embedCalls)
-        assertEquals(ModelManager.TIER_MODEL_ID_RESIDENT, result.modelId)
-        assertEquals(3, result.vectors.size)
-        assertTrue(result.vectors.all { it.size == 8 })
+        assertEquals(3, vectors.size)
+        assertTrue(vectors.all { it.size == 8 })
+        assertEquals(8, provider.dimension)
+        assertEquals(
+            "friday.point.v1:${ModelManager.TIER_MODEL_ID_RESIDENT}:d=8",
+            provider.modelId
+        )
         assertTrue(manager.isTierLoaded(ModelTier.RESIDENT))
     }
 
