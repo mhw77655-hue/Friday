@@ -827,10 +827,14 @@ internal object FridayEngineeringCommandBridge {
         val records = UniversalGgufImporter(context).installed()
         val root = File(context.filesDir, "models/imported").canonicalFile
         val inventory = records.map { record ->
-            val file = runCatching { File(root, record.fileName).canonicalFile }.getOrNull()
-            val filePresent = file != null &&
-                file.parentFile?.canonicalFile == root &&
-                file.isFile && file.canRead()
+            val file = runCatching {
+                ImportedModelVaultPathPolicy.resolve(
+                    vaultRoot = root,
+                    candidate = File(root, record.fileName),
+                    expectedFileName = record.fileName
+                )
+            }.getOrNull()
+            val filePresent = file != null && file.isFile && file.canRead()
             val sizeMatches = filePresent && file?.length() == record.bytes
             Triple(record, file, filePresent to sizeMatches)
         }
