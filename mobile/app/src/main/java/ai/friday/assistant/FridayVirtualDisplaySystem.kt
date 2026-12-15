@@ -187,13 +187,15 @@ internal class FridayVirtualDisplaySystem {
 
         val deadline = SystemClock.elapsedRealtime() + 4_000L
         while (SystemClock.elapsedRealtime() < deadline) {
-            val task = tasks().firstOrNull { it.packageName == FRIDAY_PACKAGE }
-            if (task?.displayId == displayId && task.visible) {
+            val fridayTasks = tasks().filter { it.packageName == FRIDAY_PACKAGE }
+            val taskOnTarget = fridayTasks.firstOrNull { it.displayId == displayId && it.visible }
+            if (taskOnTarget != null) {
                 return "status=verified; display_id=" + displayId +
-                    "; task_id=" + task.taskId +
+                    "; task_id=" + taskOnTarget.taskId +
                     "; launch_result=" + (launchResult?.toString() ?: "moved_existing_task") +
                     "; friday_visible_on_target_display=true"
             }
+            val task = fridayTasks.firstOrNull()
             if (task != null && task.displayId >= 0 && task.displayId != displayId) {
                 moveTask(task.taskId, displayId)
             }
