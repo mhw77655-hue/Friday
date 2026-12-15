@@ -10,6 +10,8 @@ import android.os.Looper
 import android.os.Message
 import android.os.Messenger
 import android.os.RemoteException
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -28,7 +30,7 @@ import kotlin.coroutines.resumeWithException
  * JNI handles never enter the UI process. Process death invalidates all handles
  * and the next request can bind a fresh service instance.
  */
-class ProcessIsolatedModelBackend(context: Context) : StreamingModelBackend, ModelBackendRuntimeDiagnostics {
+class ProcessIsolatedModelBackend(context: Context) : StreamingModelBackend, ModelBackendRuntimeDiagnostics, PointEmbeddingModelBackend {
     private val appContext = context.applicationContext
     private val bindMutex = Mutex()
     private val requestIds = AtomicInteger(1)
@@ -206,12 +208,44 @@ class ProcessIsolatedModelBackend(context: Context) : StreamingModelBackend, Mod
         }).getString(InferenceService.KEY_TEXT).orEmpty()
     }
 
+    override suspend fun embedPoints(handle: ModelHandle, texts: List<String>): List<FloatArray> {
+        if (knownHandles[handle] != true) {
+            throw IllegalStateException("Inference handle is not available for point embeddings.")
+        }
+        require(texts.isNotEmpty() && texts.size <= ai.friday.assistant.model.asm.AsmWorkerProtocol.MAX_POINT_TEXTS)
+        val response = request(InferenceService.MSG_EMBED_POINT, Bundle().apply {
+            putLong(InferenceService.KEY_HANDLE_ID, handle.id)
+            putStringArray(InferenceService.KEY_EMBED_TEXTS, texts.toTypedArray())
+        })
+        val bytes = response.getByteArray(InferenceService.KEY_EMBEDDING_BYTES)
+            ?: throw IllegalStateException("Inference service omitted point embedding bytes.")
+        val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        require(buffer.remaining() >= 8) { "Point embedding response is truncated." }
+        val count = buffer.int
+        val dimension = buffer.int
+        require(count == texts.size) { "Point embedding count does not match the request." }
+        require(dimension in 1..ai.friday.assistant.model.asm.AsmWorkerProtocol.MAX_HIDDEN_DIMENSION) {
+            "Point embedding dimension is outside the supported bound."
+        }
+        require(buffer.remaining() == count * dimension * Float.SIZE_BYTES) {
+            "Point embedding payload length does not match its dimensions."
+        }
+        return List(count) {
+            FloatArray(dimension) {
+                buffer.float.also { value ->
+                    require(value.isFinite()) { "Point embedding contains a non-finite value." }
+                }
+            }
+        }
+    }
+
     override fun capabilities(): ModelBackendCapabilities = ModelBackendCapabilities(
         supported = setOf(
             ModelBackendCapability.STREAMING,
             ModelBackendCapability.NATIVE_CANCELLATION,
             ModelBackendCapability.RUNTIME_DIAGNOSTICS,
-            ModelBackendCapability.PER_REQUEST_GENERATION_OPTIONS
+            ModelBackendCapability.PER_REQUEST_GENERATION_OPTIONS,
+            ModelBackendCapability.POINT_EMBEDDINGS
         )
     )
 
