@@ -31,6 +31,7 @@ object ScreenBridge {
     @Volatile private var verifiedUid: Int? = null
     @Volatile private var verifiedIdentity: String? = null
     @Volatile private var bindingInProgress: Boolean = false
+    @Volatile private var deathLinkedBinder: IBinder? = null
     /** Remote UserService exits when this app-process Binder dies, including Android force-stop. */
     private val appLifetimeToken = Binder()
 
@@ -91,13 +92,26 @@ object ScreenBridge {
                 rejectUserService("late UserService connection after cancellation")
                 return
             }
+            val remoteBinder = candidate.asBinder()
+            val deathRecipient = IBinder.DeathRecipient {
+                val stillCurrent = service?.asBinder() === remoteBinder || bindingInProgress
+                if (stillCurrent) {
+                    ai.friday.assistant.livecontrol.FridayVirtualScreenRuntime.onHelperDied()
+                    rejectUserService("Shizuku helper binder died")
+                }
+            }
+            if (runCatching { remoteBinder.linkToDeath(deathRecipient, 0) }.isFailure) {
+                rejectUserService("Shizuku helper binder already dead")
+                return
+            }
             val ownerResult = runCatching {
                 candidate.initFridayVirtualScreen(appLifetimeToken)
             }.getOrNull()
-            if (ownerResult?.startsWith("status=verified") != true) {
+            if (ownerResult?.startsWith("status=verified") != true || !bindingInProgress) {
                 rejectUserService("Shizuku helper lifetime ownership failed")
                 return
             }
+            deathLinkedBinder = remoteBinder
             service = candidate
             verifiedUid = uid
             verifiedIdentity = identity
@@ -109,6 +123,7 @@ object ScreenBridge {
         }
         override fun onServiceDisconnected(name: ComponentName?) {
             ai.friday.assistant.diagnostics.FridayRuntimeTrace.instant("shizuku.user_service.disconnected", "shizuku_bridge")
+            ai.friday.assistant.livecontrol.FridayVirtualScreenRuntime.onHelperDied()
             rejectUserService("disconnected")
         }
         override fun onBindingDied(name: ComponentName?) {
@@ -130,6 +145,7 @@ object ScreenBridge {
     private fun rejectUserService(reason: String) {
         val args = userServiceArgs
         service = null
+        deathLinkedBinder = null
         verifiedUid = null
         verifiedIdentity = null
         bindingInProgress = false
