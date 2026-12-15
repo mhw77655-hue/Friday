@@ -64,7 +64,9 @@ internal object FridayVirtualScreenRuntime {
                 val previous = lastConvertAt.get()
                 if (now - previous < 400L || !lastConvertAt.compareAndSet(previous, now)) return@setOnImageAvailableListener
                 val converted = image.toBitmapOrNull() ?: return@setOnImageAvailableListener
-                frame.getAndSet(converted)?.recycle()
+                synchronized(frame) {
+                    frame.getAndSet(converted)?.recycle()
+                }
             } finally {
                 image.close()
             }
@@ -114,8 +116,10 @@ internal object FridayVirtualScreenRuntime {
             bitmap = active.latestFrame.get()
         }
         val source = bitmap ?: throw IllegalStateException("virtual_screen_frame_not_ready")
-        val copy = source.copy(Bitmap.Config.ARGB_8888, false)
-            ?: throw IllegalStateException("virtual_screen_frame_copy_failed")
+        val copy = synchronized(active.latestFrame) {
+            (active.latestFrame.get() ?: throw IllegalStateException("virtual_screen_frame_not_ready"))
+                .copy(Bitmap.Config.ARGB_8888, false)
+        } ?: throw IllegalStateException("virtual_screen_frame_copy_failed")
         val bytes = encodeBoundedJpeg(copy)
         copy.recycle()
         return JSONObject()
@@ -136,6 +140,21 @@ internal object FridayVirtualScreenRuntime {
             ?: throw IllegalStateException("shizuku_input_unavailable")
         require(result.startsWith("status=dispatched")) { result }
         return JSONObject().put("status", "dispatched").put("display_id", displayId).put("x", x).put("y", y)
+    }
+
+    suspend fun type(displayId: Int, text: String): JSONObject {
+        val active = session ?: throw IllegalStateException("virtual_screen_not_running")
+        require(displayId == active.displayId && displayId > 0) { "virtual_screen_display_mismatch" }
+        require(text.length in 1..200 && text.all { it.code in 0x20..0x7e }) {
+            "virtual_screen_text_out_of_range_or_unsupported"
+        }
+        val result = ScreenBridge.typeFridayVirtualDisplay(displayId, text)
+            ?: throw IllegalStateException("shizuku_text_input_unavailable")
+        require(result.startsWith("status=dispatched")) { result }
+        return JSONObject()
+            .put("status", "dispatched")
+            .put("display_id", displayId)
+            .put("character_count", text.length)
     }
 
     @Synchronized
