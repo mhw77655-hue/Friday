@@ -862,7 +862,9 @@ class FridayShellService private constructor(private val shizukuContext: Context
                 (1 shl 6) or (1 shl 7) or (1 shl 8)
             val candidates = listOf(
                 baseFlags,
-                DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC or DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC or
+                    DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION or
+                    DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY
             )
             var created: VirtualDisplay? = null
             var lastFailure: Throwable? = null
