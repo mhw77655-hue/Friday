@@ -1,0 +1,198 @@
+package ai.friday.assistant.livecontrol
+
+import android.graphics.Bitmap
+import android.graphics.PixelFormat
+import android.hardware.display.DisplayManager
+import android.media.Image
+import android.media.ImageReader
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.SystemClock
+import android.util.Base64
+import ai.friday.assistant.ScreenBridge
+import kotlinx.coroutines.delay
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
+
+/**
+ * Owner-authorized, Shizuku-backed second screen for Friday itself.
+ *
+ * The virtual display is created by the shell-UID UserService, with OWN_CONTENT_ONLY
+ * (never mirror the phone's main display). Its ImageReader surface stays in this app
+ * process and is drained continuously so frame production cannot stall.
+ */
+internal object FridayVirtualScreenRuntime {
+    private const val WIDTH = 540
+    private const val HEIGHT = 1200
+    private const val DENSITY_DPI = 240
+    private const val MAX_SCREENSHOT_BYTES = 40 * 1024
+
+    private data class Session(
+        val displayId: Int,
+        val reader: ImageReader,
+        val thread: HandlerThread,
+        val latestFrame: AtomicReference<Bitmap?>,
+        val lastConvertAt: AtomicLong
+    )
+
+    @Volatile private var session: Session? = null
+
+    @Synchronized
+    suspend fun start(): JSONObject {
+        session?.let { active ->
+            return JSONObject()
+                .put("status", "already_running")
+                .put("display_id", active.displayId)
+                .put("width", WIDTH)
+                .put("height", HEIGHT)
+                .put("main_display_untouched", true)
+        }
+
+        val reader = runCatching {
+            ImageReader.newInstance(WIDTH, HEIGHT, PixelFormat.RGBA_8888, 3)
+        }.getOrElse { throw IllegalStateException("virtual_screen_surface_unavailable") }
+        val thread = HandlerThread("FridayVirtualScreenFrames").apply { start() }
+        val frame = AtomicReference<Bitmap?>(null)
+        val lastConvertAt = AtomicLong(0L)
+
+        reader.setOnImageAvailableListener({ source ->
+            val image = runCatching { source.acquireLatestImage() }.getOrNull() ?: return@setOnImageAvailableListener
+            try {
+                val now = SystemClock.elapsedRealtime()
+                val previous = lastConvertAt.get()
+                if (now - previous < 400L || !lastConvertAt.compareAndSet(previous, now)) return@setOnImageAvailableListener
+                val converted = image.toBitmapOrNull() ?: return@setOnImageAvailableListener
+                frame.getAndSet(converted)?.recycle()
+            } finally {
+                image.close()
+            }
+        }, Handler(thread.looper))
+
+        val created = ScreenBridge.createFridayVirtualDisplay(WIDTH, HEIGHT, DENSITY_DPI, reader.surface)
+        val response = created ?: run {
+            reader.close()
+            thread.quitSafely()
+            throw IllegalStateException("shizuku_service_unavailable")
+        }
+        val id = Regex("display_id=(\\d+)").find(response)?.groupValues?.get(1)?.toIntOrNull()
+        if (!response.startsWith("status=verified") || id == null || id <= 0) {
+            reader.close()
+            thread.quitSafely()
+            throw IllegalStateException(response.take(180))
+        }
+
+        val active = Session(id, reader, thread, frame, lastConvertAt)
+        session = active
+        val launch = ScreenBridge.launchFridayOnVirtualDisplay(id)
+        if (launch == null || !launch.startsWith("status=requested")) {
+            stop()
+            throw IllegalStateException(launch ?: "friday_virtual_display_launch_unavailable")
+        }
+
+        val deadline = SystemClock.elapsedRealtime() + 5_000L
+        while (frame.get() == null && SystemClock.elapsedRealtime() < deadline) delay(100L)
+        return JSONObject()
+            .put("status", if (frame.get() != null) "ready" else "created_waiting_for_first_frame")
+            .put("display_id", id)
+            .put("width", WIDTH)
+            .put("height", HEIGHT)
+            .put("density_dpi", DENSITY_DPI)
+            .put("launch", launch)
+            .put("first_frame_ready", frame.get() != null)
+            .put("main_display_untouched", true)
+            .put("mirrors_main_display", false)
+    }
+
+    suspend fun screenshot(): JSONObject {
+        val active = session ?: throw IllegalStateException("virtual_screen_not_running")
+        var bitmap = active.latestFrame.get()
+        val deadline = SystemClock.elapsedRealtime() + 3_000L
+        while (bitmap == null && SystemClock.elapsedRealtime() < deadline) {
+            delay(100L)
+            bitmap = active.latestFrame.get()
+        }
+        val source = bitmap ?: throw IllegalStateException("virtual_screen_frame_not_ready")
+        val copy = source.copy(Bitmap.Config.ARGB_8888, false)
+            ?: throw IllegalStateException("virtual_screen_frame_copy_failed")
+        val bytes = encodeBoundedJpeg(copy)
+        copy.recycle()
+        return JSONObject()
+            .put("status", "captured")
+            .put("display_id", active.displayId)
+            .put("mime_type", "image/jpeg")
+            .put("width", source.width)
+            .put("height", source.height)
+            .put("image_base64", Base64.encodeToString(bytes, Base64.NO_WRAP))
+            .put("main_display_untouched", true)
+    }
+
+    suspend fun tap(displayId: Int, x: Int, y: Int): JSONObject {
+        val active = session ?: throw IllegalStateException("virtual_screen_not_running")
+        require(displayId == active.displayId && displayId > 0) { "virtual_screen_display_mismatch" }
+        require(x in 0 until WIDTH && y in 0 until HEIGHT) { "virtual_screen_coordinates_out_of_range" }
+        val result = ScreenBridge.tapFridayVirtualDisplay(displayId, x, y)
+            ?: throw IllegalStateException("shizuku_input_unavailable")
+        require(result.startsWith("status=dispatched")) { result }
+        return JSONObject().put("status", "dispatched").put("display_id", displayId).put("x", x).put("y", y)
+    }
+
+    @Synchronized
+    suspend fun stop(): JSONObject {
+        val active = session ?: return JSONObject().put("status", "already_stopped")
+        session = null
+        val release = ScreenBridge.releaseFridayVirtualDisplay(active.displayId)
+        active.reader.setOnImageAvailableListener(null, null)
+        active.reader.close()
+        active.thread.quitSafely()
+        active.latestFrame.getAndSet(null)?.recycle()
+        return JSONObject()
+            .put("status", if (release?.startsWith("status=verified") == true) "stopped" else "release_requested")
+            .put("display_id", active.displayId)
+            .put("release", release ?: "shizuku_service_unavailable")
+    }
+
+    fun status(): JSONObject {
+        val active = session
+        return JSONObject()
+            .put("running", active != null)
+            .put("display_id", active?.displayId ?: JSONObject.NULL)
+            .put("frame_ready", active?.latestFrame?.get() != null)
+    }
+
+    private fun Image.toBitmapOrNull(): Bitmap? = runCatching {
+        val plane = planes.firstOrNull() ?: return null
+        val pixelStride = plane.pixelStride
+        val rowPadding = plane.rowStride - pixelStride * width
+        val paddedWidth = width + rowPadding / pixelStride
+        val padded = Bitmap.createBitmap(paddedWidth, height, Bitmap.Config.ARGB_8888)
+        padded.copyPixelsFromBuffer(plane.buffer)
+        val result = if (paddedWidth == width) padded else Bitmap.createBitmap(padded, 0, 0, width, height)
+        if (result !== padded) padded.recycle()
+        result
+    }.getOrNull()
+
+    private fun encodeBoundedJpeg(source: Bitmap): ByteArray {
+        var current = source
+        var owned: Bitmap? = null
+        try {
+            val qualities = intArrayOf(55, 45, 35, 25)
+            for (quality in qualities) {
+                val output = ByteArrayOutputStream()
+                current.compress(Bitmap.CompressFormat.JPEG, quality, output)
+                val bytes = output.toByteArray()
+                if (bytes.size <= MAX_SCREENSHOT_BYTES) return bytes
+            }
+            val scaled = Bitmap.createScaledBitmap(source, 360, 800, true)
+            owned = scaled
+            val output = ByteArrayOutputStream()
+            scaled.compress(Bitmap.CompressFormat.JPEG, 45, output)
+            val bytes = output.toByteArray()
+            require(bytes.size <= MAX_SCREENSHOT_BYTES) { "virtual_screen_screenshot_too_large" }
+            return bytes
+        } finally {
+            owned?.recycle()
+        }
+    }
+}
