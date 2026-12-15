@@ -135,12 +135,21 @@ class ProcessIsolatedModelBackend(context: Context) : StreamingModelBackend, Mod
         }
     }
 
-    private suspend fun request(operation: Int, data: Bundle): Bundle {
+    private suspend fun request(operation: Int, data: Bundle, cancelOnCancellation: Boolean = false): Bundle {
         val messenger = connect()
         val requestId = requestIds.getAndIncrement()
         return suspendCancellableCoroutine { continuation ->
             pending[requestId] = continuation
-            continuation.invokeOnCancellation { pending.remove(requestId) }
+            continuation.invokeOnCancellation {
+                pending.remove(requestId)
+                if (cancelOnCancellation) {
+                    runCatching {
+                        messenger.send(Message.obtain(null, InferenceService.MSG_CANCEL_REQUEST).apply {
+                            arg1 = requestId
+                        })
+                    }
+                }
+            }
             try {
                 messenger.send(Message.obtain(null, operation).apply {
                     arg1 = requestId
@@ -213,10 +222,14 @@ class ProcessIsolatedModelBackend(context: Context) : StreamingModelBackend, Mod
             throw IllegalStateException("Inference handle is not available for point embeddings.")
         }
         require(texts.isNotEmpty() && texts.size <= ai.friday.assistant.model.asm.AsmWorkerProtocol.MAX_POINT_TEXTS)
-        val response = request(InferenceService.MSG_EMBED_POINT, Bundle().apply {
-            putLong(InferenceService.KEY_HANDLE_ID, handle.id)
-            putStringArray(InferenceService.KEY_EMBED_TEXTS, texts.toTypedArray())
-        })
+        val response = request(
+            InferenceService.MSG_EMBED_POINT,
+            Bundle().apply {
+                putLong(InferenceService.KEY_HANDLE_ID, handle.id)
+                putStringArray(InferenceService.KEY_EMBED_TEXTS, texts.toTypedArray())
+            },
+            cancelOnCancellation = true
+        )
         val bytes = response.getByteArray(InferenceService.KEY_EMBEDDING_BYTES)
             ?: throw IllegalStateException("Inference service omitted point embedding bytes.")
         val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
