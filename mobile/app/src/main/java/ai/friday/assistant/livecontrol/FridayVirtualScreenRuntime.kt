@@ -82,8 +82,9 @@ internal object FridayVirtualScreenRuntime {
                 .put("height", HEIGHT)
                 .put("launch", launch)
                 .put("new_frame_after_launch", ready)
-                .put("main_display_untouched", true)
                 .put("mirrors_main_display", false)
+                .put("other_app_tasks_untouched", true)
+                .put("friday_task_isolated", true)
         }
 
         val reader = runCatching {
@@ -145,8 +146,9 @@ internal object FridayVirtualScreenRuntime {
             .put("density_dpi", DENSITY_DPI)
             .put("launch", launch)
             .put("first_frame_ready", ready)
-            .put("main_display_untouched", true)
             .put("mirrors_main_display", false)
+            .put("other_app_tasks_untouched", true)
+            .put("friday_task_isolated", true)
     }
 
     private suspend fun awaitFrameAfter(active: Session, baseline: Long): Boolean {
@@ -200,7 +202,8 @@ internal object FridayVirtualScreenRuntime {
             .put("coordinate_scale_x", capturedWidth.toDouble() / encoded.width)
             .put("coordinate_scale_y", capturedHeight.toDouble() / encoded.height)
             .put("image_base64", Base64.encodeToString(encoded.bytes, Base64.NO_WRAP))
-            .put("main_display_untouched", true)
+            .put("main_display_mirrored", false)
+            .put("other_app_tasks_untouched", true)
             .put("ephemeral_image", true)
     }
 
