@@ -882,6 +882,19 @@ class FridayShellService private constructor(private val shizukuContext: Context
         } else "status=dispatched; display_id=$displayId"
     }
 
+    override fun typeFridayVirtualDisplay(displayId: Int, text: String): String {
+        if (Process.myUid() != 0 && Process.myUid() != 2000) return "status=rejected; reason=untrusted_shizuku_uid"
+        if (displayId <= 0 || !virtualDisplays.containsKey(displayId)) return "status=rejected; reason=unknown_display"
+        if (text.length !in 1..200 || text.any { it.code !in 0x20..0x7e }) {
+            return "status=rejected; reason=text_out_of_range_or_unsupported"
+        }
+        val encoded = text.replace("%", "%25").replace(" ", "%s")
+        val result = runFixed("input", "-d", displayId.toString(), "text", encoded)
+        return if (result.startsWith("unavailable:") || result == "timeout" || result.contains("Error:", true)) {
+            "status=failed; reason=text_injection_failed"
+        } else "status=dispatched; display_id=$displayId; character_count=${text.length}"
+    }
+
     private fun systemContext(): Context {
         if (Looper.getMainLooper() == null) runCatching { Looper.prepareMainLooper() }
         val activityThread = Class.forName("android.app.ActivityThread")
