@@ -5068,3 +5068,35 @@ This is an append-only engineering checkpoint. It does not supersede the physica
 - Mainline signing gate was skipped because this is a pull-request branch. PR #483 remains draft and unmerged; no signed APK or public release was produced.
 - Still OPEN: physical ARM64 worker execution, Shizuku orphan/process-count and RAM recovery on the owner's phone, actual resident neural-model load and inference, the exact imported Qwen3.5 chat-template compatibility question, and model persistence across real app/process/device lifecycle. Emulator success does not close those physical acceptance gates.
 - The earlier `INSTALL_FAILED_VERSION_DOWNGRADE` was a test-harness rebuild defect: the coverage Gradle invocation dropped the version properties and rebuilt versionCode 1. The repair and regression test are in commits `0f6b6348f1b77389fd5ef86919e14250ccda2dab` and `1eee77875968cf67cae9724fd22cd247b78d81a6`; run `49432680128` verifies the corrected path.
+
+
+### 48.25.46 — 2026-12-15: extracted physical forensic report and latest exact-head verification
+
+#### Report extraction and evidence quality
+
+- GitHub Actions extraction run [49407776482](https://github.com/mhw77655-hue/Friday/actions/runs/49407776482) completed successfully on main commit `aed10b72ffe2b2d340b34aff4b293b0524a8445e`. ZIP CRC/path/size validation and artifact upload all passed. Extracted artifact: `friday-1-0-1463-forensic-report-extracted`, ID `16817435325`; archive SHA-256: `6b6419730ef7e7ca2c4d42010466dabaaf9df2304756f9885d6a0b969d1c9792`.
+- Both report files were extracted and read. The JSON contains F-001 through F-016 (16 findings: 2 CRITICAL, 4 HIGH, 5 MEDIUM, 5 LOW). The Markdown references F-019 in its loopback discussion while its coverage matrix/JSON use F-016; this is a report cross-reference defect, not a new app finding.
+- Evidence limitation confirmed directly: both attached UI XML files identify foreground package `ai.antigem`, not `ai.friday.assistant`. The attached screenshots show AntiGem UI rather than Friday's app UI. The archive does not include the raw logcat or process-list snapshots cited by the report. Treat the narrative observations as leads pending reproduction; do not represent the attachments as direct Friday-screen evidence.
+
+#### Source reconciliation against the exact installed build
+
+- The installed 1.0.1463 source revision is `092c12e5431c42f74898c957bcc43da9119f5767`. Its Objectives screen already contains the objective text field and CREATE OBJECTIVE action; System already renders diagnostic finding severity, observed result, assessment and recommended action. Therefore F-009 and F-013 are not confirmed source omissions; retain them as device-retest questions only if the installed UI demonstrably differs.
+- F-006 (typed chat) is outside the controlling voice-first product scope. F-014's requested free-form remote command surface conflicts with the read-only, typed-capability security boundary and is not accepted as written.
+- F-015 is resolved as an audit-host limitation: signed-release run `49314615966` records certificate SHA-256 `FD84811F911585D8152DC2BFFF700D8FCE36D5A07DF392BE89F91D5646A6D1B8`; no app defect is implied. F-016 listener ownership remains indeterminate; do not invent PID attribution.
+- F-001 remains a CRITICAL physical acceptance blocker: a real resident neural model must load and complete inference. F-002 remains blocked on actual Qwen3.5 template compatibility; never whitelist the unsupported fingerprint without semantic validation. F-003's actionable admission explanation is repaired in PR #483, but successful on-device model admission is not yet proven.
+- PR #483 contains source repairs for the shell reader and Shizuku UserService lifecycle (F-004/F-005), maintenance outcome reporting (F-007), Home card clickability (F-008), Task Inbox count clarity (F-010), pronoun consistency (F-011), and reported layout issues (F-012). Source changes and regression tests do not establish physical process/RAM recovery; that remains open.
+
+#### Latest exact-head verification — PR #483
+
+- Exact PR head `5ea7d5fa2ea86f2822b0e6d590749635564b5075`, run [49436633556](https://github.com/mhw77655-hue/Friday/actions/runs/49436633556): workflow completed successfully. Aggregate JVM evidence: 2,541 tests, 0 failures, 0 errors, 0 skipped. Whole-repository source inventory, embedded OmniRoute preparation, debug APK/lint and focused regression suites completed successfully.
+- Disposable API 35 x86_64 emulator: 123 instrumented tests, 0 failures, 1 skip. The only skip is actual AArch64 worker execution, which requires ARM64; packaging/ELF checks do not replace that execution. The 2463 / 1.0.1463 test identity was preserved through the coverage rebuild; no version downgrade occurred.
+- Evidence artifacts include `friday-virtual-phone-evidence` ID `16831978976`, `friday-verified-debug-apk` ID `16831664229`, and `friday-omniroute-android-runtime` ID `16831537676`. The APK is a CI debug candidate, not a signed release.
+- PR #483 remains draft and unmerged. No physical-phone acceptance, ARM64 worker execution, process-count/RAM recovery, real resident-model inference, Qwen3.5 compatibility, or model persistence is claimed. No signed APK was produced by this PR run and no public release is authorized.
+
+#### Next acceptance gates
+
+1. On the owner's physical phone, recheck installed package/version/source/signer without clearing data or uninstalling.
+2. Reproduce F-004/F-005 with before/after helper counts, PPID/UID/name evidence, RAM/PSI/OOM measurements and logcat; verify no fatal reader exception and no orphan accumulation after repeated maintenance cycles.
+3. Execute the packaged AArch64 worker in Friday's real app sandbox; load the pinned resident model and record model/backend identity, resource admission, first token, generation, memory/latency and unload/reload across process restart.
+4. Re-test only those UI findings whose report evidence was not tied to Friday's package. Keep F-009/F-013 unconfirmed unless actual device reproduction contradicts the exact installed source.
+5. Keep PR #483 draft until the physical acceptance gates are evidenced or explicitly carried as owner-approved blockers. Do not merge or release on emulator success alone.
