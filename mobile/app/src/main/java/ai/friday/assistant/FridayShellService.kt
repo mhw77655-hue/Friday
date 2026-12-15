@@ -887,6 +887,34 @@ class FridayShellService private constructor(private val shizukuContext: Context
         } else "status=dispatched; display_id=$displayId"
     }
 
+    override fun swipeFridayVirtualDisplay(
+        displayId: Int, x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Int
+    ): String {
+        if (Process.myUid() != 0 && Process.myUid() != 2000) return "status=rejected; reason=untrusted_shizuku_uid"
+        if (displayId <= 0 || !virtualDisplays.containsKey(displayId)) return "status=rejected; reason=unknown_display"
+        if (listOf(x1, x2).any { it !in 0..540 } || listOf(y1, y2).any { it !in 0..1200 } ||
+            durationMs !in 100..2_000) return "status=rejected; reason=swipe_arguments_out_of_range"
+        val result = runFixed(
+            "input", "-d", displayId.toString(), "swipe",
+            x1.toString(), y1.toString(), x2.toString(), y2.toString(), durationMs.toString()
+        )
+        return if (result.startsWith("unavailable:") || result == "timeout" || result.contains("Error:", true)) {
+            "status=failed; reason=swipe_injection_failed"
+        } else "status=dispatched; display_id=$displayId"
+    }
+
+    override fun keyFridayVirtualDisplay(displayId: Int, keyCode: Int): String {
+        if (Process.myUid() != 0 && Process.myUid() != 2000) return "status=rejected; reason=untrusted_shizuku_uid"
+        if (displayId <= 0 || !virtualDisplays.containsKey(displayId)) return "status=rejected; reason=unknown_display"
+        if (keyCode !in setOf(4, 19, 20, 21, 22, 61, 62, 66, 67, 82)) {
+            return "status=rejected; reason=key_code_not_allowlisted"
+        }
+        val result = runFixed("input", "-d", displayId.toString(), "keyevent", keyCode.toString())
+        return if (result.startsWith("unavailable:") || result == "timeout" || result.contains("Error:", true)) {
+            "status=failed; reason=key_injection_failed"
+        } else "status=dispatched; display_id=$displayId; key_code=$keyCode"
+    }
+
     override fun typeFridayVirtualDisplay(displayId: Int, text: String): String {
         if (Process.myUid() != 0 && Process.myUid() != 2000) return "status=rejected; reason=untrusted_shizuku_uid"
         if (displayId <= 0 || !virtualDisplays.containsKey(displayId)) return "status=rejected; reason=unknown_display"
