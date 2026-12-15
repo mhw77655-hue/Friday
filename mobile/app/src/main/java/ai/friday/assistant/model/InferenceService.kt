@@ -52,22 +52,29 @@ class InferenceService : Service() {
                 if (request.operation == MSG_GENERATE_STREAM) {
                     var sequence = 0L
                     try {
-                        val handleId = request.data.getLong(KEY_HANDLE_ID, -1L)
-                        val handle = handles[handleId]
-                            ?: error("Inference handle is no longer available.")
-                        val prompt = request.data.getString(KEY_PROMPT).orEmpty()
-                        require(prompt.length <= MAX_PROMPT_CHARS) {
-                            "Prompt exceeds the isolated inference IPC limit."
-                        }
-                        val streaming = requireBackend() as? StreamingModelBackend
-                            ?: error("The active offline backend does not expose native streaming.")
-                        val options = ModelGenerationOptions(
-                            maxTokens = request.data.getInt(KEY_MAX_TOKENS, -1).takeIf { it > 0 }
-                        )
-                        streaming.generateStream(handle, prompt, options).collect { event ->
-                            sequence = maxOf(sequence, event.sequence + 1)
-                            if (!sendGenerationEvent(request.replyTo, request.requestId, event)) {
-                                throw CancellationException("The inference stream receiver disconnected.")
+                        ai.friday.assistant.diagnostics.FridayRuntimeTrace.traceSuspend(
+                            "inference.generate_stream",
+                            "inference_service",
+                            captureMemory = true,
+                            parentTraceId = request.data.getString(KEY_TRACE_PARENT_ID)
+                        ) {
+                            val handleId = request.data.getLong(KEY_HANDLE_ID, -1L)
+                            val handle = handles[handleId]
+                                ?: error("Inference handle is no longer available.")
+                            val prompt = request.data.getString(KEY_PROMPT).orEmpty()
+                            require(prompt.length <= MAX_PROMPT_CHARS) {
+                                "Prompt exceeds the isolated inference IPC limit."
+                            }
+                            val streaming = requireBackend() as? StreamingModelBackend
+                                ?: error("The active offline backend does not expose native streaming.")
+                            val options = ModelGenerationOptions(
+                                maxTokens = request.data.getInt(KEY_MAX_TOKENS, -1).takeIf { it > 0 }
+                            )
+                            streaming.generateStream(handle, prompt, options).collect { event ->
+                                sequence = maxOf(sequence, event.sequence + 1)
+                                if (!sendGenerationEvent(request.replyTo, request.requestId, event)) {
+                                    throw CancellationException("The inference stream receiver disconnected.")
+                                }
                             }
                         }
                     } catch (cancelled: CancellationException) {
@@ -102,7 +109,11 @@ class InferenceService : Service() {
                                 params = params
                             )
                             val activeBackend = requireBackend()
-                            val handle = activeBackend.loadModel(config)
+                            val handle = ai.friday.assistant.diagnostics.FridayRuntimeTrace.traceSuspend(
+                                "inference.load_model",
+                                "inference_service",
+                                parentTraceId = request.data.getString(KEY_TRACE_PARENT_ID)
+                            ) { activeBackend.loadModel(config) }
                             response.putLong(KEY_HANDLE_ID, handle.id)
                             val backendAvailable = activeBackend.isAvailable(handle)
                             val resolvedModelId = if (backendAvailable) {
@@ -139,7 +150,15 @@ class InferenceService : Service() {
                             val options = ModelGenerationOptions(
                                 maxTokens = request.data.getInt(KEY_MAX_TOKENS, -1).takeIf { it > 0 }
                             )
-                            response.putString(KEY_TEXT, requireBackend().generate(handle, prompt, options))
+                            response.putString(
+                                KEY_TEXT,
+                                ai.friday.assistant.diagnostics.FridayRuntimeTrace.traceSuspend(
+                                    "inference.generate",
+                                    "inference_service",
+                                    captureMemory = true,
+                                    parentTraceId = request.data.getString(KEY_TRACE_PARENT_ID)
+                                ) { requireBackend().generate(handle, prompt, options) }
+                            )
                         }
                         MSG_EMBED_POINT -> {
                             val handleId = request.data.getLong(KEY_HANDLE_ID, -1L)
@@ -151,7 +170,12 @@ class InferenceService : Service() {
                             }
                             val pointBackend = requireBackend() as? PointEmbeddingModelBackend
                                 ?: error("The active offline backend does not expose native POINT embeddings.")
-                            val vectors = pointBackend.embedPoints(handle, texts)
+                            val vectors = ai.friday.assistant.diagnostics.FridayRuntimeTrace.traceSuspend(
+                                "inference.point_embeddings",
+                                "inference_service",
+                                captureMemory = true,
+                                parentTraceId = request.data.getString(KEY_TRACE_PARENT_ID)
+                            ) { pointBackend.embedPoints(handle, texts) }
                             require(vectors.size == texts.size && vectors.isNotEmpty()) {
                                 "Native POINT returned an incomplete embedding batch."
                             }
@@ -169,7 +193,13 @@ class InferenceService : Service() {
                         MSG_UNLOAD -> {
                             val handleId = request.data.getLong(KEY_HANDLE_ID, -1L)
                             val handle = handles.remove(handleId)
-                            if (handle != null) requireBackend().unloadModel(handle)
+                            if (handle != null) {
+                                ai.friday.assistant.diagnostics.FridayRuntimeTrace.traceSuspend(
+                                    "inference.unload_model",
+                                    "inference_service",
+                                    parentTraceId = request.data.getString(KEY_TRACE_PARENT_ID)
+                                ) { requireBackend().unloadModel(handle) }
+                            }
                         }
                         MSG_INSPECT_RUNTIME -> {
                             val activeBackend = backend
