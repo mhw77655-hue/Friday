@@ -249,7 +249,7 @@ def main():
         f"- Unique failure locations: {len(failures)}",
         f"- Expected test-crash locations: {len(expected_test_events)}",
         f"- Python syntax errors: {len(syntax)}","","## Failure traces",""]
-    if not failures: lines.append("No failure log supplied. Full index is in trace-index.json.")
+    if not failures and not expected_test_events: lines.append("No failure log supplied. Full index is in trace-index.json.")
     for f in failures:
         lines += [f"### {f.get('path',f.get('input'))}:{f.get('line','?')}",f"- Resolution: {f['resolution']}",
                   f"- Occurrences: {f.get('occurrence_count',1)}",
