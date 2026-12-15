@@ -5222,34 +5222,41 @@ The dedicated Android Live Control v2 path is now proven end-to-end for authenti
 
 ### 48.25.51 — 2026-12-15: Shizuku-owned Accessibility activation and isolated second-screen control
 
-**Status: implementation under PR #506; source/CI verification and physical acceptance are pending. Do not claim live UI control until the signed build is installed and the handset tests pass.**
+**Status: source implementation under PR #506; exact-head CI, signed-candidate installation and physical acceptance are pending. Do not claim live UI control until the signed build is installed and the handset tests pass.**
 
 #### Confirmed root causes and source changes
 
-- The installed 1.0.1475 handset already had an authenticated Shizuku shell connection, but Friday's typed UserService exposed no owner-scoped operation to enable Friday's own AccessibilityService. This unnecessarily forced a manual Settings toggle.
-- Friday's hand-written Binder stub used raw Shizuku destruction transaction `16777114`; Shizuku's UserService contract uses `16777115`. The mismatch explains why the shell-owned helper could survive service teardown. Fix the transaction and test it.
-- The new UserService version is 14 (previously 13), so Shizuku replaces the old helper and loads the expanded Binder protocol. On startup, the new helper terminates only other shell/root processes whose exact process name is Friday's `ai.friday.assistant:device-capability`; it excludes its own PID and unrelated processes.
-- New typed operation `ui.enable_accessibility` writes only Friday's fixed component into `Settings.Secure.enabled_accessibility_services` and preserves every existing entry. It reads the global master switch first: if the master switch is off while other services are listed, it returns `confirmation_required` unless the owner explicitly passes `allow_existing_services=true`; this prevents silently reactivating other apps' accessibility services. It sets the master switch only when safe or explicitly authorized, reads both values back, and waits briefly for Friday's AccessibilityService to connect. It requires the standing engineering-control grant and verified Shizuku UID; no arbitrary shell command or component name is accepted.
-- Accessibility metadata now declares screenshot and interactive-window capability.
-- A new second-screen runtime creates a shell-owned Android `VirtualDisplay` using `PUBLIC | OWN_CONTENT_ONLY`; it does not auto-mirror the physical display. Friday's process supplies an `ImageReader` surface and drains frames. Only Friday's own MainActivity is launched on a separate task on the target display.
-- Visual capture is sourced from the second display's own ImageReader, not from default-display screenshots. Screenshot payloads are bounded JPEGs and are deleted from the completed command envelope immediately after delivery.
-- Typed second-screen operations are allowlisted and display-scoped: start, status, screenshot, tap, swipe, printable text, limited navigation keys, and stop. Display 0, arbitrary package launch, arbitrary shell, unbounded gestures, and arbitrary key codes are not permitted.
+- The installed 1.0.1475 handset had an authenticated Shizuku shell connection, but Friday's typed UserService exposed no owner-scoped operation to enable Friday's own AccessibilityService. This unnecessarily forced a manual Settings toggle.
+- The handwritten Binder stub used Shizuku's destroy transaction 16777114; the UserService contract requires 16777115. PR #506 corrects the transaction and its Binder contract test. It bumps the UserService version to **15** so Shizuku replaces the old helper and loads the expanded protocol.
+- The virtual-screen helper now binds its lifetime to a Binder token owned by Friday's app process. If that process dies, the helper releases its VirtualDisplay and Surface and terminates. Explicit helper teardown also releases all display resources. Startup cleanup remains limited to revalidated stale processes with Friday's exact helper process name and shell/root identity.
+- The ui.act sub-action "enable_accessibility" writes only Friday's fixed AccessibilityService component into Settings.Secure.enabled_accessibility_services, preserves every existing entry, and reads both settings back. If the master switch is off while other services are listed, it returns confirmation_required unless the owner explicitly passes allow_existing_services=true; this avoids silently reactivating other apps' services. It requires the standing engineering-control grant, a verified Shizuku UID and Friday's caller UID, then waits for Friday's AccessibilityService to connect. It exposes no arbitrary shell command, component name or settings key.
+- Accessibility metadata declares interactive-window retrieval and screenshot capability. The live UI operator now selects Friday's AccessibilityWindowInfo by the virtual display ID; it does not fall back to rootInActiveWindow on the physical display.
+- The second screen is a shell-owned, trusted public Android VirtualDisplay using PUBLIC | OWN_CONTENT_ONLY, touch support, rotation, destroy-on-removal, an independent display group and independent focus. The IME is hidden on that display. It deliberately does not set ALWAYS_UNLOCKED (the device lock state remains respected) or DEVICE_DISPLAY_GROUP; it never enables auto-mirroring.
+- Friday's MainActivity is launched on the target display using display-targeted ActivityOptions and task-management APIs. If Friday already has a task, only that Friday task may be moved; otherwise a separate Friday task is launched. The helper verifies that a Friday task is visible on the requested positive display ID. Other app tasks are not moved. The physical display is not mirrored or captured; if Friday was foreground there, moving its task can reveal the app that was underneath it.
+- Tap, swipe and allowlisted key events use InputManager events explicitly tagged with the virtual display ID, not unscoped main-display input. Low-level text injection is bounded printable ASCII; semantic ui.act text entry uses AccessibilityService ACTION_SET_TEXT on the selected virtual-display window.
+- ImageReader frames remain as Images between screenshots; a Bitmap is allocated only when a screenshot is requested. ui.snapshot now combines a bounded JPEG from that ImageReader with Friday's accessibility tree from the same display ID. It refuses when the virtual display is not running; it never silently falls back to a physical-display screenshot.
+
+#### AntiGem implementation review and licensing
+
+- Reviewed the public antigem/antigem standalone branch, including VScreen.kt, VScreenHidden.kt, VScreenService.kt, ShizukuShell.kt and the VScreen architecture/API notes. The review informed the display ownership, per-display input, task-launch, frame-retention and helper-death design.
+- AntiGem is GPL-3.0, while Friday has no declared repository licence. No AntiGem source code was copied into Friday; this is an independent implementation of the required Android/Shizuku behaviour, avoiding an unapproved licence change.
 
 #### Required verification before acceptance
 
 1. Dedicated Live Control v2 tests pass for every new operation, argument contract, scope and privacy rule.
-2. Full Android build and JVM tests pass on the exact PR head; signed release candidate is built from that exact verified main commit.
+2. Full Android build and JVM/Android Binder tests pass on the exact PR head; the signed release candidate is built from that exact verified main commit.
 3. Install the signed candidate on the enrolled ARM64 Android 14 handset; verify version, versionCode, signing certificate and source revision.
-4. Execute `ui.enable_accessibility` through the existing authenticated Live Control channel. Verify settings read-back and that Friday's AccessibilityService actually connects; a setting value alone is not sufficient.
-5. Execute `ui.second_screen.start`; require a positive display ID, a fresh ImageReader frame and a screenshot visibly showing Friday on that display.
-6. Tap, swipe, type and send a limited navigation key on the second display. Verify each action affects Friday on the virtual display while the physical/default display remains unchanged.
-7. Capture a second-display screenshot after actions, stop the virtual display, verify the display is released, then stop/rebind the Shizuku helper and verify no orphan `device-capability` process remains.
-8. Repeat start/stop and normal app restart; verify no helper accumulation, stale display, RAM leak or UI hang.
+4. Execute ui.act with action enable_accessibility through the authenticated Live Control channel. Verify settings read-back and that Friday's AccessibilityService actually connects; a setting value alone is insufficient.
+5. Execute ui.act with action second_screen_start; require a positive display ID, verified Friday task visibility, a fresh post-launch ImageReader frame and a screenshot visibly showing Friday on that display.
+6. Execute ui.snapshot; verify both its screenshot and accessibility tree identify the same virtual display. Confirm there is no physical-display screenshot fallback.
+7. Exercise second_screen_tap, second_screen_swipe, second_screen_type, second_screen_key, plus semantic ui.act tap/type/scroll. Verify every operation targets Friday on the virtual display. Confirm no other app task is moved and the physical display is never mirrored or captured; record the expected relocation of Friday's task if it was on the main display.
+8. Stop the virtual display; verify the display is released. Stop/rebind the Shizuku helper and verify no orphan device-capability process remains.
+9. Repeat start/stop and a normal app restart; verify no helper accumulation, stale display, RAM leak or UI hang.
 
 #### Security and truth contract
 
-- This is an explicit owner-authorized engineering operation, not a silent Accessibility permission bypass. The existing Shizuku authorization and standing engineering-control grant are required.
-- The virtual display is own-content-only; it must never mirror the user's physical screen.
+- This is an explicit owner-authorized engineering operation, not a silent Accessibility permission bypass. Existing Shizuku authorization and the standing engineering-control grant are required.
+- The virtual display is own-content-only; it must never mirror the user's physical screen. Only Friday's package/task is a launch or task-move target.
+- The device's lock state is preserved; the virtual display is not forced always-unlocked.
 - The helper may terminate only a stale process with the exact Friday helper name and shell/root identity.
-- No screenshot, UI action, service enablement, or display creation is considered successful until the live device returns matching evidence.
-- AntiGem's public Android automation source informed the Shizuku settings pattern. Its public app tree does not expose its beta virtual-screen implementation; Friday's virtual display is an independently implemented Android VirtualDisplay/ImageReader path, not a claim of copied private AntiGem code.
+- No screenshot, UI action, service enablement, display creation or helper cleanup is considered successful until the live device returns matching evidence.
