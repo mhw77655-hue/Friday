@@ -156,14 +156,13 @@ class FridayAccessibilityService : AccessibilityService() {
             window.javaClass.getMethod("getDisplayId").invoke(window) as Int
         }.getOrDefault(-1)
 
-    private fun describeEngineeringWindowForDisplay(displayId: Int): JSONObject {
-        if (android.os.Build.VERSION.SDK_INT < 33) {
-            return JSONObject().put("available", false).put("package", JSONObject.NULL)
-                .put("controls", JSONArray()).put("focused_editable_count", 0)
-                .put("focused_password_count", 0).put("focused_editable_text_length", -1)
-                .put("tree_sha256", "0".repeat(64))
-                .put("reason", "accessibility_display_id_requires_android_13")
-        }
+    private fun windowDisplayId(window: AccessibilityWindowInfo): Int =
+        runCatching {
+            window.javaClass.getMethod("getDisplayId").invoke(window) as Int
+        }.getOrDefault(-1)
+
+    private fun findFridayRootForDisplay(displayId: Int): AccessibilityNodeInfo? {
+        if (android.os.Build.VERSION.SDK_INT < 33 || displayId <= 0) return null
         val allWindows = windows
         var selectedRoot: AccessibilityNodeInfo? = null
         var selectedIsActive = false
@@ -183,10 +182,21 @@ class FridayAccessibilityService : AccessibilityService() {
                     candidate.recycle()
                 }
             }
-            return describeEngineeringWindow(selectedRoot)
+            return selectedRoot
         } finally {
             allWindows.forEach { runCatching { it.recycle() } }
         }
+    }
+
+    private fun describeEngineeringWindowForDisplay(displayId: Int): JSONObject {
+        if (android.os.Build.VERSION.SDK_INT < 33) {
+            return JSONObject().put("available", false).put("package", JSONObject.NULL)
+                .put("controls", JSONArray()).put("focused_editable_count", 0)
+                .put("focused_password_count", 0).put("focused_editable_text_length", -1)
+                .put("tree_sha256", "0".repeat(64))
+                .put("reason", "accessibility_display_id_requires_android_13")
+        }
+        return describeEngineeringWindow(findFridayRootForDisplay(displayId))
     }
 
     private fun sha256(value: String): String =
@@ -226,39 +236,157 @@ class FridayAccessibilityService : AccessibilityService() {
         expectedPackage: String,
         expectedText: String
     ): Boolean {
-        if (android.os.Build.VERSION.SDK_INT < 33) return false
-        val allWindows = windows
+        val root = findFridayRootForDisplay(displayId) ?: return false
         try {
-            for (window in allWindows) {
-                if (windowDisplayId(window) != displayId) continue
-                val root = window.root ?: continue
-                try {
-                    if (root.packageName?.toString() != expectedPackage) continue
-                    var visited = 0
-                    fun visit(node: AccessibilityNodeInfo, depth: Int): Boolean {
-                        if (visited >= MAX_ENGINEERING_UI_NODES ||
-                            depth > MAX_ENGINEERING_UI_DEPTH || !node.isVisibleToUser
-                        ) return false
-                        visited++
-                        if (node.isEditable && node.isFocused && !node.isPassword &&
-                            node.text?.toString() == expectedText
-                        ) return true
-                        for (index in 0 until node.childCount) {
-                            if (visited >= MAX_ENGINEERING_UI_NODES) break
-                            val child = node.getChild(index) ?: continue
-                            val matched = try { visit(child, depth + 1) } finally { child.recycle() }
-                            if (matched) return true
-                        }
-                        return false
+            if (root.packageName?.toString() != expectedPackage) return false
+            var visited = 0
+            fun visit(node: AccessibilityNodeInfo, depth: Int): Boolean {
+                if (visited >= MAX_ENGINEERING_UI_NODES ||
+                    depth > MAX_ENGINEERING_UI_DEPTH || !node.isVisibleToUser
+                ) return false
+                visited++
+                if (node.isEditable && node.isFocused && !node.isPassword &&
+                    node.text?.toString() == expectedText
+                ) return true
+                for (index in 0 until node.childCount) {
+                    if (visited >= MAX_ENGINEERING_UI_NODES) break
+                    val child = node.getChild(index) ?: continue
+                    val matched = try { visit(child, depth + 1) } finally { child.recycle() }
+                    if (matched) return true
+                }
+                return false
+            }
+            return visit(root, 0)
+        } finally {
+            root.recycle()
+        }
+    }
+
+    private fun performOnDisplay(displayId: Int, command: PhoneControlCommand): PhoneControlResult {
+        val root = findFridayRootForDisplay(displayId)
+            ?: return PhoneControlResult.Unavailable("No Friday accessibility window is available on that display.")
+        try {
+            if (root.packageName?.toString() != ai.friday.assistant.BuildConfig.APPLICATION_ID) {
+                return PhoneControlResult.Unavailable("The requested display is not showing Friday.")
+            }
+            return when (command) {
+                is PhoneControlCommand.TapText -> tapTextInRoot(root, command.text)
+                is PhoneControlCommand.TypeText -> typeTextInRoot(root, command.text)
+                PhoneControlCommand.ScrollForward -> scrollInRoot(root, AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+                PhoneControlCommand.ScrollBackward -> scrollInRoot(root, AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
+                else -> PhoneControlResult.Unavailable("This action is not supported on Friday's virtual display.")
+            }
+        } finally {
+            root.recycle()
+        }
+    }
+
+    private fun tapTextInRoot(root: AccessibilityNodeInfo, text: String): PhoneControlResult {
+        val targets = linkedMapOf<String, AccessibilityNodeInfo>()
+        val candidates = linkedMapOf<String, PhoneTargetCandidate>()
+        try {
+            fun clickableTarget(node: AccessibilityNodeInfo): AccessibilityNodeInfo {
+                if (node.isClickable) return AccessibilityNodeInfo.obtain(node)
+                var ancestor = node.parent
+                while (ancestor != null) {
+                    if (ancestor.isClickable) {
+                        val found = AccessibilityNodeInfo.obtain(ancestor)
+                        ancestor.recycle()
+                        return found
                     }
-                    if (visit(root, 0)) return true
-                } finally {
-                    root.recycle()
+                    val parent = ancestor.parent
+                    ancestor.recycle()
+                    ancestor = parent
+                }
+                return AccessibilityNodeInfo.obtain(node)
+            }
+
+            fun visit(node: AccessibilityNodeInfo, depth: Int) {
+                if (depth > 12 || !node.isVisibleToUser || !node.isEnabled) return
+                val label = if (node.isEditable || node.isPassword) "" else node.text?.toString().orEmpty()
+                val description = node.contentDescription?.toString().orEmpty()
+                val resourceId = node.viewIdResourceName.orEmpty()
+                val matches = label.equals(text, ignoreCase = true) ||
+                    description.equals(text, ignoreCase = true) ||
+                    resourceId.equals(text, ignoreCase = true) ||
+                    resourceId.endsWith("/" + text, ignoreCase = true)
+                if (matches) {
+                    val clickable = clickableTarget(node)
+                    val bounds = Rect()
+                    clickable.getBoundsInScreen(bounds)
+                    val key = listOf(
+                        clickable.packageName?.toString().orEmpty(),
+                        clickable.viewIdResourceName.orEmpty(),
+                        bounds.flattenToString(),
+                        clickable.className?.toString().orEmpty()
+                    ).joinToString("#")
+                    if (!targets.containsKey(key)) {
+                        targets[key] = clickable
+                        candidates[key] = PhoneTargetCandidate(key, label, description, resourceId)
+                    } else {
+                        clickable.recycle()
+                    }
+                }
+                for (index in 0 until node.childCount) {
+                    val child = node.getChild(index) ?: continue
+                    try { visit(child, depth + 1) } finally { child.recycle() }
                 }
             }
-            return false
+
+            visit(root, 0)
+            return when (val resolution = PhoneTargetResolver.resolve(text, candidates.values.toList())) {
+                PhoneTargetResolver.Result.Missing -> PhoneControlResult.NotFound(text)
+                is PhoneTargetResolver.Result.Ambiguous -> PhoneControlResult.Ambiguous(text, resolution.count)
+                is PhoneTargetResolver.Result.Unique -> {
+                    val target = targets[resolution.targetKey]
+                    if (target == null) PhoneControlResult.NotFound(text)
+                    else if (target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) PhoneControlResult.Success
+                    else PhoneControlResult.Unavailable("The virtual-display control could not be activated.")
+                }
+            }
         } finally {
-            allWindows.forEach { runCatching { it.recycle() } }
+            targets.values.forEach { runCatching { it.recycle() } }
+        }
+    }
+
+    private fun scrollInRoot(root: AccessibilityNodeInfo, action: Int): PhoneControlResult {
+        fun findScrollable(node: AccessibilityNodeInfo, depth: Int): AccessibilityNodeInfo? {
+            if (depth > MAX_ENGINEERING_UI_DEPTH || !node.isVisibleToUser) return null
+            if (node.isScrollable && node.isEnabled) return AccessibilityNodeInfo.obtain(node)
+            for (index in 0 until node.childCount) {
+                val child = node.getChild(index) ?: continue
+                val found = try { findScrollable(child, depth + 1) } finally { child.recycle() }
+                if (found != null) return found
+            }
+            return null
+        }
+        val target = findScrollable(root, 0)
+            ?: return PhoneControlResult.Unavailable("No scrollable Friday control was found on the virtual display.")
+        return try {
+            if (target.performAction(action)) PhoneControlResult.Success
+            else PhoneControlResult.Unavailable("The virtual-display scroll action was rejected.")
+        } finally {
+            target.recycle()
+        }
+    }
+
+    private fun typeTextInRoot(root: AccessibilityNodeInfo, text: String): PhoneControlResult {
+        val focus = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+            ?: return PhoneControlResult.Unavailable("No text field is focused on the virtual display.")
+        try {
+            if (!focus.isEditable || focus.isPassword) {
+                return PhoneControlResult.Unavailable("The focused virtual-display field is not an allowed text field.")
+            }
+            val args = Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+            }
+            return if (focus.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) {
+                PhoneControlResult.Success
+            } else {
+                PhoneControlResult.Unavailable("The focused virtual-display field rejected text input.")
+            }
+        } finally {
+            focus.recycle()
         }
     }
 
@@ -599,6 +727,13 @@ class FridayAccessibilityService : AccessibilityService() {
             displayId: Int, expectedPackage: String, expectedText: String
         ): Boolean =
             active.get()?.focusedEditableTextMatchesForDisplay(displayId, expectedPackage, expectedText) == true
+
+        fun executeOnDisplay(displayId: Int, command: PhoneControlCommand): PhoneControlResult {
+            val service = active.get()
+                ?: return PhoneControlResult.Unavailable("Friday Accessibility service is not connected.")
+            return runCatching { service.performOnDisplay(displayId, command) }
+                .getOrElse { PhoneControlResult.Unavailable("Virtual-display action raised " + it.javaClass.simpleName + ".") }
+        }
 
         fun isEnabled(): Boolean = active.get() != null
 
