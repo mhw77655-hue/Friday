@@ -365,6 +365,24 @@ class CognitiveEngine(
         memoryItems: List<MemoryItem> = emptyList(),
         modelCall: (suspend (String) -> String)? = null,
         sendBlock: ((String) -> Unit)? = null,
+        interlocutor: String? = null,
+        allowModelWake: Boolean = true
+    ): CognitiveTurnResult = ai.friday.assistant.diagnostics.FridayRuntimeTrace.traceSuspend(
+        "cognition.process_turn",
+        "cognitive_engine",
+        captureMemory = true
+    ) {
+        processInternal(
+            userText, sessionContext, memoryItems, modelCall, sendBlock, interlocutor, allowModelWake
+        )
+    }
+
+    private suspend fun processInternal(
+        userText: String,
+        sessionContext: TurnContext? = null,
+        memoryItems: List<MemoryItem> = emptyList(),
+        modelCall: (suspend (String) -> String)? = null,
+        sendBlock: ((String) -> Unit)? = null,
         /**
          * PERSON-RELATIONSHIP-MODEL-AND-CONFIDENTIALITY-FIREWALL: who is on the
          * other side of this turn. Carried into the ContinuityGate snapshot so
