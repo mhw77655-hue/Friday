@@ -102,6 +102,9 @@ class RuntimeTraceJournal(
                 sourceLocation, failureStack, threadName, threadId, memory
             )
         )
+        // Preserve the evidence for terminal failures/cancellations before the
+        // process can be killed; normal span events remain asynchronously flushed.
+        if (outcome == "FAILED" || outcome == "CANCELLED") flush()
     }
 
     private fun event(
