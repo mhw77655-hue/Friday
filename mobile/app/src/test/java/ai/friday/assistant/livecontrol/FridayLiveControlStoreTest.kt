@@ -81,6 +81,23 @@ class FridayLiveControlStoreTest {
     }
 
     @Test
+    fun staleTransportStatusCannotOverwriteServerRevocation() {
+        val store = FridayLiveControlStore(FakeSharedPreferences(), legacyRelay(), legacyTunnel(true, true))
+        store.markRevokedByServer()
+
+        store.setStatus(FridayLiveControlStatus.MISSING_DEVICE_KEY)
+        store.setStatus(FridayLiveControlStatus.CONNECTING)
+        store.setStatus(FridayLiveControlStatus.DISABLED)
+
+        assertEquals(FridayLiveControlStatus.REVOKED, store.status())
+
+        // A deliberate fresh enrollment is the only operation that clears
+        // the terminal state for a new pairing lifecycle.
+        store.saveEnrollment("https://example.invalid", deviceId)
+        assertEquals(FridayLiveControlStatus.DISABLED, store.status())
+    }
+
+    @Test
     fun statusLineIsRedactedCodeAndDetailOnly() {
         val store = FridayLiveControlStore(FakeSharedPreferences(), null, null)
         store.setStatus(FridayLiveControlStatus.HANDSHAKE_REJECTED, 403)
