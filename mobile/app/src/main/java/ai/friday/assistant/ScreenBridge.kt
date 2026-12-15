@@ -179,6 +179,16 @@ object ScreenBridge {
         // outside Shizuku's record, the fresh service's identity() scan reaps only
         // exact same-UID/name, PPID-1 candidates after PID revalidation.
         val existingVersion = peekExistingUserServiceVersion(context)
+        if (existingVersion == null) {
+            bindingInProgress = false
+            _status.value = "could not verify existing Shizuku UserService state; refusing an unsafe rebind"
+            ai.friday.assistant.diagnostics.FridayRuntimeTrace.instant(
+                "shizuku.stale_user_service.probe_failed",
+                "shizuku_bridge",
+                IllegalStateException("existing_user_service_state_unknown")
+            )
+            return
+        }
         if (shouldReplaceExistingShizukuUserService(existingVersion)) {
             val removal = runCatching {
                 Shizuku.unbindUserService(args, connection, true)
@@ -190,6 +200,17 @@ object ScreenBridge {
                     "shizuku.stale_user_service.cleanup_failed",
                     "shizuku_bridge",
                     removal.exceptionOrNull() ?: IllegalStateException("stale_user_service_cleanup_failed")
+                )
+                return
+            }
+            val remainingVersion = peekExistingUserServiceVersion(context)
+            if (remainingVersion != -1) {
+                bindingInProgress = false
+                _status.value = "existing Shizuku UserService removal could not be verified; refusing to attach to a possibly stale helper"
+                ai.friday.assistant.diagnostics.FridayRuntimeTrace.instant(
+                    "shizuku.stale_user_service.cleanup_unverified",
+                    "shizuku_bridge",
+                    IllegalStateException("existing_user_service_removal_unverified")
                 )
                 return
             }
