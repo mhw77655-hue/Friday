@@ -38,7 +38,7 @@ object FridayInspectionSnapshotProvider {
         val installedCatalogGgufCount = ai.friday.assistant.model.storage.OfflineModelCatalog.all
             .count { asset -> modelLibrary.isInstalled(asset) }
         val importedRecords = ai.friday.assistant.model.storage.UniversalGgufImporter(context.applicationContext).installed()
-        val importedRoot = java.io.File(context.applicationContext.filesDir, "models/imported").canonicalFile
+        val importedRoot = java.io.File(context.applicationContext.filesDir, "models/imported")
         val importedGgufFileCount = importedRecords.count { record ->
             runCatching {
                 val file = ai.friday.assistant.model.storage.ImportedModelVaultPathPolicy.resolve(
