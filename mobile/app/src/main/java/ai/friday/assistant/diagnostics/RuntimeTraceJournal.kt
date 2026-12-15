@@ -274,8 +274,8 @@ class RuntimeTraceJournal(
     companion object {
         const val SCHEMA = "friday-runtime-trace-v1"
         const val MAX_EVENTS = 512
-        const val MAX_EXPORT_EVENTS = 200
-        const val MAX_STACK_FRAMES = 8
+        const val MAX_EXPORT_EVENTS = 32
+        const val MAX_STACK_FRAMES = 4
         val PROCESS_LABELS = setOf("main", "voice", "inference", "other")
         private val OUTCOMES = setOf("STARTED", "SUCCEEDED", "FAILED", "CANCELLED", "ABANDONED")
         private val TOKEN = Regex("^[a-z][a-z0-9._-]{1,79}$")
@@ -288,7 +288,7 @@ class RuntimeTraceJournal(
 
         private fun validErrorClass(value: String): Boolean = ERROR_CLASS.matches(value)
 
-        fun exportFromFiles(directory: File, process: String = "all", limit: Int = 100): JSONObject {
+        fun exportFromFiles(directory: File, process: String = "all", limit: Int = MAX_EXPORT_EVENTS): JSONObject {
             require(process == "all" || process in PROCESS_LABELS)
             require(limit in 1..MAX_EXPORT_EVENTS)
             val labels = if (process == "all") listOf("main", "voice", "inference", "other") else listOf(process)
