@@ -395,7 +395,7 @@ class Aarch64AsmModelBackend(
     @OptIn(InternalCoroutinesApi::class)
     override suspend fun embedPoints(handle: ModelHandle, texts: List<String>): List<FloatArray> =
         withContext(Dispatchers.IO) {
-            require(texts.isNotEmpty() && texts.size <= AsmWorkerProtocol.MAX_POINT_TEXTS)
+            val request = AsmWorkerProtocol.encodePoint(texts)
             val session = sessions[handle]
                 ?: throw IllegalStateException("Model handle ${handle.id} is not loaded.")
             session.ioLock.lock()
@@ -417,7 +417,6 @@ class Aarch64AsmModelBackend(
                 }
                 var finished = false
                 try {
-                    val request = AsmWorkerProtocol.encodePoint(texts)
                     synchronized(session.output) {
                         session.output.write(request)
                         session.output.flush()
@@ -430,7 +429,7 @@ class Aarch64AsmModelBackend(
                         when (frame.type) {
                             AsmWorkerProtocol.Type.HIDDEN -> {
                                 val hidden = AsmWorkerProtocol.parseHidden(frame.payload)
-                                require(hidden.groupIndex in texts.indices.map(Int::toLong)) {
+                                require(hidden.groupIndex in 0L until texts.size.toLong()) {
                                     "POINT returned an out-of-range group index."
                                 }
                                 require(hidden.markIndex == 0L) {
