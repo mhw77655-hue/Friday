@@ -1411,6 +1411,7 @@ class ModelManager(
             ?: return sendWithContext(message, memoryItems)
 
         return try {
+            sendMutex.withLock {
             val unavailable = if (!modelBackend.isAvailable(pinned.handle)) {
                 ModelGenerationFailure(
                     code = "MODEL_UNAVAILABLE",
@@ -1436,6 +1437,7 @@ class ModelManager(
                     _lastReply.value = content
                     content
                 }
+            }
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
