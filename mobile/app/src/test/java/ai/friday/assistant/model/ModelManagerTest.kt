@@ -553,7 +553,7 @@ class ModelManagerTest {
         assertEquals(null, m.lastNeuralModelId.value)
     }
 
-    private class PointEmbeddingTestBackend : ModelBackend, PointEmbeddingModelBackend {
+    private class PointEmbeddingTestBackend : ModelBackend, PointEmbeddingModelBackend, ModelBackendCapabilityProvider {
         private val delegate = FakeModelBackend()
         var embedCalls: Int = 0
             private set
