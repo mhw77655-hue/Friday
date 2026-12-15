@@ -86,6 +86,8 @@ class BlendedMemoryRetriever(
 ) {
 
     companion object {
+        private const val MAX_ASYNC_EMBEDDING_CANDIDATES = 32
+
         /**
          * The production edge-weight function reused across the memory layer so
          * traversal weight semantics stay consistent (the store itself has no
@@ -233,33 +235,73 @@ class BlendedMemoryRetriever(
         if (allNodes.isEmpty()) return@traceSuspend emptyList()
 
         val contextCount = if (context.isNotBlank()) 1 else 0
-        val maxNodeEmbeddings = (128 - 1 - contextCount).coerceAtLeast(0)
+        // Keep the per-turn native work bounded on a phone. The lexical shortlist
+        // is only used to decide which missing vectors to create; subsequent
+        // turns reuse model-identified vectors persisted in SQLite.
+        val maxNodeEmbeddings = minOf(
+            (128 - 1 - contextCount).coerceAtLeast(0),
+            MAX_ASYNC_EMBEDDING_CANDIDATES
+        )
         val candidateNodes = if (allNodes.size <= maxNodeEmbeddings) {
             allNodes
         } else {
             allNodes.sortedByDescending { lexicalSimilarity(query, it.`object`) }
                 .take(maxNodeEmbeddings)
         }
-        val texts = buildList {
+
+        // Resolve the currently active model identity with the query/context
+        // batch first. Stored vectors from a previous model are never compared
+        // with a query vector from a newly selected model.
+        val queryContextTexts = buildList {
             add(query)
             if (context.isNotBlank()) add(context)
-            candidateNodes.forEach { add(it.`object`) }
         }
-        val vectors = safeEmbedBatch(texts)
-        val queryEmbedding = vectors?.getOrNull(0)
-        val contextEmbedding = if (contextCount == 1) vectors?.getOrNull(1) else null
-        val nodeStart = 1 + contextCount
+        val queryContextVectors = safeEmbedBatch(queryContextTexts)
+        var queryEmbedding = queryContextVectors?.getOrNull(0)
+        var contextEmbedding = if (contextCount == 1) queryContextVectors?.getOrNull(1) else null
+        val modelIdForTurn = embeddingProvider.modelId
+        val dimensionForTurn = embeddingProvider.dimension
         val nodeEmbeddings = mutableMapOf<String, FloatArray?>()
-        ai.friday.assistant.diagnostics.FridayRuntimeTrace.trace(
-            "memory.persist_embeddings",
-            "memory_graph_store"
-        ) {
-            candidateNodes.forEachIndexed { index, node ->
-                val vector = vectors?.getOrNull(nodeStart + index)
-                nodeEmbeddings[node.id] = vector
-                if (vector != null) {
-                    graphStore.updateEmbedding(node.id, embeddingProvider.modelId, vector)
+
+        if (queryEmbedding != null && modelIdForTurn.isNotBlank() && dimensionForTurn > 0) {
+            val missingNodes = candidateNodes.filter { node ->
+                val stored = node.embedding
+                if (node.embeddingModelId == modelIdForTurn &&
+                    stored != null && stored.size == dimensionForTurn
+                ) {
+                    nodeEmbeddings[node.id] = stored
+                    false
+                } else {
+                    true
                 }
+            }
+            val newVectors = safeEmbedBatch(missingNodes.map { it.`object` })
+            // The resident/reasoning tier can change between the two bounded
+            // batches. Never mix vectors if the backend identity changed.
+            if (embeddingProvider.modelId == modelIdForTurn &&
+                embeddingProvider.dimension == dimensionForTurn
+            ) {
+                missingNodes.forEachIndexed { index, node ->
+                    val vector = newVectors?.getOrNull(index)
+                    nodeEmbeddings[node.id] = vector
+                }
+                ai.friday.assistant.diagnostics.FridayRuntimeTrace.trace(
+                    "memory.persist_embeddings",
+                    "memory_graph_store"
+                ) {
+                    missingNodes.forEachIndexed { index, node ->
+                        val vector = newVectors?.getOrNull(index)
+                        if (vector != null) {
+                            graphStore.updateEmbedding(node.id, modelIdForTurn, vector)
+                        }
+                    }
+                }
+            } else {
+                // The model changed during retrieval; the query vector and every
+                // candidate vector from this turn belong to different spaces.
+                queryEmbedding = null
+                contextEmbedding = null
+                nodeEmbeddings.clear()
             }
         }
 
