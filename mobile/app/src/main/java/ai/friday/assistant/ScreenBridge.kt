@@ -549,7 +549,7 @@ object ScreenBridge {
     suspend fun createFridayVirtualDisplay(width: Int, height: Int, densityDpi: Int, surface: Surface): String? =
         withContext(Dispatchers.IO) {
             val svc = service ?: return@withContext null
-            withTimeoutOrNull(15_000) {
+            withTimeoutOrNull(20_000) {
                 runCatching { svc.createFridayVirtualDisplay(width, height, densityDpi, surface) }
                     .onFailure { _status.value = "Virtual display creation failed: ${it.message}" }
                     .getOrNull()
@@ -558,7 +558,7 @@ object ScreenBridge {
 
     suspend fun releaseFridayVirtualDisplay(displayId: Int): String? = withContext(Dispatchers.IO) {
         val svc = service ?: return@withContext null
-        withTimeoutOrNull(8_000) {
+        withTimeoutOrNull(20_000) {
             runCatching { svc.releaseFridayVirtualDisplay(displayId) }
                 .onFailure { _status.value = "Virtual display release failed: ${it.message}" }
                 .getOrNull()
@@ -567,7 +567,7 @@ object ScreenBridge {
 
     suspend fun launchFridayOnVirtualDisplay(displayId: Int): String? = withContext(Dispatchers.IO) {
         val svc = service ?: return@withContext null
-        withTimeoutOrNull(12_000) {
+        withTimeoutOrNull(20_000) {
             runCatching { svc.launchFridayOnVirtualDisplay(displayId) }
                 .onFailure { _status.value = "Friday virtual display launch failed: ${it.message}" }
                 .getOrNull()
