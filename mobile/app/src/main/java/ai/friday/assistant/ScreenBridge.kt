@@ -605,7 +605,7 @@ object ScreenBridge {
 
     suspend fun typeFridayVirtualDisplay(displayId: Int, text: String): String? = withContext(Dispatchers.IO) {
         val svc = service ?: return@withContext null
-        withTimeoutOrNull(8_000) {
+        withTimeoutOrNull(20_000) {
             runCatching { svc.typeFridayVirtualDisplay(displayId, text) }
                 .onFailure { _status.value = "Virtual display text input failed: ${it.message}" }
                 .getOrNull()
