@@ -195,7 +195,7 @@ class BodyCoordinator(
                 if (assistantTurns.size > observedAssistantTurns) {
                     assistantTurns.drop(observedAssistantTurns).forEach { turn ->
                         if (turn.text.isNotBlank()) {
-                            recordVoiceTurnReplyDelivered()
+                            recordVoiceTurnReplyDelivered(turn.voiceTurnId)
                             _conversationContext.value = _conversationContext.value.copy(
                                 recentFridayTexts = (_conversationContext.value.recentFridayTexts + turn.text).takeLast(10)
                             )
@@ -248,14 +248,18 @@ class BodyCoordinator(
         }
     }
 
-    private fun recordVoiceTurnReplyDelivered() = synchronized(voiceTurnStateLock) {
-        val turnId = activeVoiceTurnId ?: return@synchronized
+    private fun recordVoiceTurnReplyDelivered(voiceTurnId: String?) = synchronized(voiceTurnStateLock) {
+        val turnId = voiceTurnId?.takeIf { it == activeVoiceTurnId } ?: return@synchronized
         if (voiceTurnReplyDelivered) return@synchronized
         if (voiceTurnRequiresCognition) {
             voiceTurnLifecycleRecorder.record(turnId, VoiceTurnStage.COGNITION_COMPLETED, "cognition")
         }
         voiceTurnLifecycleRecorder.record(turnId, VoiceTurnStage.REPLY_DELIVERED, "turn-path")
         voiceTurnReplyDelivered = true
+    }
+
+    private fun currentVoiceTurnId(): String? = synchronized(voiceTurnStateLock) {
+        activeVoiceTurnId
     }
 
     private fun clearVoiceTurnTracking(turnId: String?) = synchronized(voiceTurnStateLock) {
@@ -628,7 +632,7 @@ class BodyCoordinator(
     }
 
     private fun handlePhoneFeedback(commandText: String, feedback: String) {
-        LatencyLayer.ackOnly(commandText, feedback)
+        LatencyLayer.ackOnly(commandText, feedback, voiceTurnId = currentVoiceTurnId())
         emitEvent(BodyEvent.Reset)
     }
 
@@ -780,7 +784,7 @@ class BodyCoordinator(
         }
         // Record the action and its honest outcome in the same conversation
         // stream as ordinary replies; never speak an invisible side-channel ack.
-        LatencyLayer.ackOnly(spoken, feedback)
+        LatencyLayer.ackOnly(spoken, feedback, voiceTurnId = currentVoiceTurnId())
         emitEvent(BodyEvent.Reset)
     }
 
@@ -799,10 +803,10 @@ class BodyCoordinator(
      * does not create a second reasoning, Human Core or reply-styling route.
      */
     private fun generateResponse(text: String) {
-        synchronized(voiceTurnStateLock) {
-            if (activeVoiceTurnId != null) voiceTurnRequiresCognition = true
+        val voiceTurnId = synchronized(voiceTurnStateLock) {
+            activeVoiceTurnId.also { if (it != null) voiceTurnRequiresCognition = true }
         }
-        LatencyLayer.onUserInput(text)
+        LatencyLayer.onUserInput(text, voiceTurnId = voiceTurnId)
     }
 
     /** Handle interruption (barge-in). */
