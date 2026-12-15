@@ -14,6 +14,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -248,7 +250,17 @@ class SettingsScreenInteractionInstrumentedTest {
             .performScrollTo()
             .assertIsDisplayed()
             .assertIsOff()
-            .performClick()
+            // Exercise the real switch hit target, not only its semantics
+            // action. This is more representative of the owner's physical tap
+            // and avoids a clipped-node semantics click being silently ignored.
+            .performTouchInput { click() }
+        compose.waitUntil(10_000) {
+            runCatching {
+                compose.onNodeWithTag("friday_runtime_toggle").assertIsOn()
+                true
+            }.getOrDefault(false)
+        }
+        compose.onNodeWithTag("friday_runtime_toggle").assertIsOn()
         compose.waitUntil(10_000) { prefs.getBoolean("keep_alive_enabled", false) }
         assertTrue(
             "Enabling Keep Friday alive must persist the owner setting even if Android blocks service startup.",
@@ -264,7 +276,7 @@ class SettingsScreenInteractionInstrumentedTest {
         compose.onNodeWithTag("friday_runtime_toggle")
             .performScrollTo()
             .assertIsOn()
-            .performClick()
+            .performTouchInput { click() }
         // The second transition crosses the foreground-service stop path. On
         // a slow emulator, the preference commit and Compose semantics update
         // are not guaranteed to be observable in the same frame as performClick.
