@@ -177,11 +177,13 @@ internal fun packageMetadataFailureJson(status: String, uid: Int, sdk: Int, reas
         .put("metadata", org.json.JSONArray())
         .toString()
 
+internal const val VIRTUAL_DISPLAY_FLAG_DESTROY_CONTENT_ON_REMOVAL = 1 shl 8
+
 internal fun fridayVirtualDisplayFlags(): Int =
     DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC or
         DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION or
         DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY or
-        (1 shl 6) or (1 shl 7) or (1 shl 8)
+        VIRTUAL_DISPLAY_FLAG_DESTROY_CONTENT_ON_REMOVAL
 
 internal fun parseOrphanedFridayHelperPids(psOutput: String, currentPid: Int): List<Int> =
     psOutput.lineSequence().mapNotNull { line ->
