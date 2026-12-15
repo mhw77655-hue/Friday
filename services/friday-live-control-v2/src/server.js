@@ -211,7 +211,7 @@ function snapshotValidationErrorCode(error) {
   if (message.includes("snapshot is stale")) return "snapshot_stale";
   if (message.includes("timestamp")) return "snapshot_timestamp_invalid";
   if (message.includes("engineering queue")) return "snapshot_queue_contract_invalid";
-  if (message.includes("inference runtime")) return "snapshot_inference_contract_invalid";
+  if (message.includes("inference")) return "snapshot_inference_contract_invalid";
   if (message.includes("lifecycle state")) return "snapshot_lifecycle_contract_invalid";
   return "snapshot_validation_failed";
 }
