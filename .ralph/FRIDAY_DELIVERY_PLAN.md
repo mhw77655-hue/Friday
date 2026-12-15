@@ -5186,3 +5186,35 @@ Exact-head CI succeeded for each branch before merge:
 5. Only then update physical acceptance and release decisions. The signed 1.0.1475 candidate was not published; a CI build or signed artifact is not application acceptance.
 
 **Overall verdict remains NOT ACCEPTED.** Version identity passed; genuine resident neural inference, neural resource stability/persistence, end-to-end voice and verified Shizuku helper cleanup remain open. No completion or release claim is authorized by this evidence.
+
+
+### 48.25.50 — 2026-12-15: direct Live Control v2 and fresh handset inspection verified
+
+The dedicated Android Live Control v2 path is now proven end-to-end for authenticated typed operations and privacy-minimised inspection. This supersedes the assumption that only the older Android-hosted MCP bridge could provide access.
+
+#### Live verification
+
+- Phone enrolled, not revoked, and connected over the dedicated device-authenticated outbound WebSocket.
+- Owner-enabled engineering-control grant is active: `models.refresh_health` completed successfully. The command surface remains typed/allowlisted; it is not arbitrary shell access.
+- Live operations successfully queried `runtime.status`, `diagnostics.status`, `diagnostics.process_exits`, `diagnostics.failures`, `models.status`, `objectives.status`, `builder.status`, `tasks.list`, and `system.graph`.
+- `builder.kick` was invoked once and safely refused before dispatch: `kick_requested=false`, `kick_blocked=no_cloud_builder_resource_available`.
+- After server fixes below, the phone returned an accepted v5 snapshot at 2026-12-15T20:47:22.059Z UTC. Live status confirmed `snapshot_fresh=true`, `snapshot_age_ms=8002`, `last_snapshot_error_code=null`, app `1.0.1475` / versionCode 2475, source revision `ba29f593489f6c4af8a094ec0a280c9b556a3a02`.
+- Snapshot shows `voice_runtime=ready`, host `BOUND`, voice state `READY`, ping 21 ms; this is service readiness only, not proof of an actual spoken STT→cognition→reply→TTS turn.
+- Snapshot shows `model_runtime=degraded`, bootstrap `WAITING_FOR_HOST_CAPACITY`, inference service `SERVICE_READY`, readiness `service_ready_no_model`, active model count 0. No neural generation is claimed.
+
+#### Snapshot protocol repairs deployed
+
+- PR #503 merged as `a26c9dae4d669f28a311828cd6183aa12001a76a`; Railway deployment `6b43b7de-51ea-42bf-9c7a-e8b7eb099927` succeeded. It added the missing `degraded` runtime status, POINT embedding telemetry/readiness and precise safe validation categories.
+- The first live retry exposed a backward-compatibility regression: installed v1.0.1475 emits the original exact v5 key set without the newer POINT count. The server returned `snapshot_fields_mismatch`. This was not hidden.
+- PR #504 fixed it by accepting either exact legacy-v5 or exact extended-v5 key sets, normalizing the absent POINT count to zero, validating it when present, and retaining strict rejection of arbitrary extra fields. Merged as `3da1379c84943070a84d0b682aba4d1de9803e20`; Railway deployment `35d62925-add5-4af1-8e3c-ad64ed9bdd3c` succeeded.
+- A fresh handset snapshot then passed validation. The deployed service now accepts the actual installed 1.0.1475 projection and current-main extended projection.
+
+#### Remaining live-control boundaries
+
+- UI snapshots/actions still fail with `accessibility_service_unavailable`. The owner must explicitly enable Friday's AccessibilityService in Android Settings. The ChatGPT UI operator itself is scoped to Friday's package, requires fresh tree-hash preconditions and verified postconditions; it cannot enable its own accessibility service.
+- The older Android-hosted MCP tunnel remains offline (`Tunnel-client has not been seen for 300 seconds`). It is not needed for v2 typed operations or fresh inspection.
+- Builder currently has zero eligible no-additional-payment cloud resources. GitHub repository credential is configured; local Builder execution is deliberately disabled. ChatGPT plan/background consent is false but explicitly optional, not the blocker.
+- The embedded OmniRoute subscription-only provider is the Builder resource path. Its pool is empty because no usable locally encrypted inference key is available. Friday Settings contains the owner-facing flow to start embedded OmniRoute, provision a restricted inference-only key, sign in to an eligible subscription provider, and test the subscription route. No paid fallback is permitted.
+- The live Builder ledger contains six queued parent objective tasks; objectives B–E are blocked after six free-resource/decomposition attempts with `resume_requires_owner_action=true`. The Builder cannot resume them until an eligible resource is configured and an owner kick is authorized.
+
+**Result:** direct typed Live Control and fresh privacy-minimised inspection are now working. Full UI operation still requires the owner's Android accessibility toggle; Builder execution still requires the owner to complete the in-app no-additional-payment OmniRoute provider setup. These are separate from the neural-model resource governor and physical voice acceptance gates.
