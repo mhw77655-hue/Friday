@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.content.Context
 import android.content.ServiceConnection
 import android.os.IBinder
+import android.view.Surface
 import android.util.Log
 import android.util.Xml
 import kotlinx.coroutines.Dispatchers
@@ -534,6 +535,43 @@ object ScreenBridge {
                 .onFailure { _status.value = "Accessibility enable failed: ${it.message}" }
                 .getOrNull()
         } ?: run { _status.value = "Accessibility enable timed out"; null }
+    }
+
+    suspend fun createFridayVirtualDisplay(width: Int, height: Int, densityDpi: Int, surface: Surface): String? =
+        withContext(Dispatchers.IO) {
+            val svc = service ?: return@withContext null
+            withTimeoutOrNull(15_000) {
+                runCatching { svc.createFridayVirtualDisplay(width, height, densityDpi, surface) }
+                    .onFailure { _status.value = "Virtual display creation failed: ${it.message}" }
+                    .getOrNull()
+            }
+        }
+
+    suspend fun releaseFridayVirtualDisplay(displayId: Int): String? = withContext(Dispatchers.IO) {
+        val svc = service ?: return@withContext null
+        withTimeoutOrNull(8_000) {
+            runCatching { svc.releaseFridayVirtualDisplay(displayId) }
+                .onFailure { _status.value = "Virtual display release failed: ${it.message}" }
+                .getOrNull()
+        }
+    }
+
+    suspend fun launchFridayOnVirtualDisplay(displayId: Int): String? = withContext(Dispatchers.IO) {
+        val svc = service ?: return@withContext null
+        withTimeoutOrNull(12_000) {
+            runCatching { svc.launchFridayOnVirtualDisplay(displayId) }
+                .onFailure { _status.value = "Friday virtual display launch failed: ${it.message}" }
+                .getOrNull()
+        }
+    }
+
+    suspend fun tapFridayVirtualDisplay(displayId: Int, x: Int, y: Int): String? = withContext(Dispatchers.IO) {
+        val svc = service ?: return@withContext null
+        withTimeoutOrNull(8_000) {
+            runCatching { svc.tapFridayVirtualDisplay(displayId, x, y) }
+                .onFailure { _status.value = "Virtual display input failed: ${it.message}" }
+                .getOrNull()
+        }
     }
 
     /** Read the current Friday-only Doze exemption without changing device state. */
