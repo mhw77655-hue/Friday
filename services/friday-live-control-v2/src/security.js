@@ -7,7 +7,7 @@ export const SNAPSHOT_SCHEMA_V4 = "friday-live-inspection-v4";
 export const SNAPSHOT_SCHEMA_V5 = "friday-live-inspection-v5";
 export const MAX_SNAPSHOT_AGE_MS = 90_000;
 export const ALLOWED_STATUSES = new Set([
-  "ready", "starting", "idle", "permission_required", "unavailable", "unknown"
+  "ready", "starting", "idle", "permission_required", "unavailable", "unknown", "degraded"
 ]);
 
 const SNAPSHOT_KEYS_V1 = [
@@ -44,7 +44,7 @@ const SNAPSHOT_KEYS_V4 = [
 const SNAPSHOT_KEYS_V5 = [
   ...SNAPSHOT_KEYS_V3.filter(key => key !== "privacy"),
   "engineering_command_queue", "network_semantics", "voice_runtime_semantics",
-  "model_runtime_semantics", "inference_readiness", "installed_gguf_count_semantics",
+  "model_runtime_semantics", "inference_readiness", "inference_active_point_embedding_count", "installed_gguf_count_semantics",
   "installed_catalog_gguf_count", "imported_gguf_file_count", "privacy"
 ].sort();
 
@@ -206,11 +206,16 @@ export function validateInspectionSnapshot(input, now = Date.now()) {
     }
     const expectedInferenceReadiness =
       input.inference_active_generation_count > 0 ? "generating" :
+      input.inference_active_point_embedding_count > 0 ? "embedding" :
       input.inference_active_model_count > 0 ? "model_loaded" :
       input.inference_runtime_state === "SERVICE_READY" ? "service_ready_no_model" :
       input.inference_runtime_state === "UNKNOWN" ? "unknown" : "unavailable";
     if (input.inference_readiness !== expectedInferenceReadiness) {
       throw new TypeError("Inspection v5 inference readiness is inconsistent.");
+    }
+    if (!Number.isSafeInteger(input.inference_active_point_embedding_count) ||
+        input.inference_active_point_embedding_count < 0) {
+      throw new TypeError("Inspection v5 inference point embedding count is invalid.");
     }
 
     const queue = input.engineering_command_queue;
@@ -459,6 +464,7 @@ export function validateInspectionSnapshot(input, now = Date.now()) {
     voice_runtime_semantics: input.voice_runtime_semantics,
     model_runtime_semantics: input.model_runtime_semantics,
     inference_readiness: input.inference_readiness,
+    inference_active_point_embedding_count: input.inference_active_point_embedding_count,
     installed_gguf_count_semantics: input.installed_gguf_count_semantics,
     installed_catalog_gguf_count: input.installed_catalog_gguf_count,
     imported_gguf_file_count: input.imported_gguf_file_count,

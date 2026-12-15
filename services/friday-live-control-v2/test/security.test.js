@@ -189,6 +189,7 @@ const validV5 = () => {
   input.voice_runtime_semantics = "voice_host_and_state_only_not_end_to_end_audio_quality";
   input.model_runtime_semantics = "model_tier_availability_for_activation_not_proof_of_loaded_model";
   input.inference_readiness = "model_loaded";
+  input.inference_active_point_embedding_count = 0;
   input.installed_gguf_count_semantics = "catalogue_plus_imported_private_vault_files_verified_by_path_and_size";
   input.installed_catalog_gguf_count = 0;
   input.imported_gguf_file_count = 1;
@@ -241,6 +242,7 @@ test("accepts the privacy-minimised v5 Android projection with strict engineerin
   assert.equal(result.voice_runtime_semantics, "voice_host_and_state_only_not_end_to_end_audio_quality");
   assert.equal(result.model_runtime_semantics, "model_tier_availability_for_activation_not_proof_of_loaded_model");
   assert.equal(result.inference_readiness, "model_loaded");
+  assert.equal(result.inference_active_point_embedding_count, 0);
   assert.equal(result.installed_catalog_gguf_count, 0);
   assert.equal(result.imported_gguf_file_count, 1);
   assert.equal(result.installed_gguf_count, 1);
@@ -257,6 +259,27 @@ test("accepts the privacy-minimised v5 Android projection with strict engineerin
   const misleadingInferenceReadiness = validV5();
   misleadingInferenceReadiness.inference_readiness = "ready";
   assert.throws(() => validateInspectionSnapshot(misleadingInferenceReadiness, now), /inference readiness is inconsistent/);
+
+  const embeddingInProgress = validV5();
+  embeddingInProgress.inference_active_generation_count = 0;
+  embeddingInProgress.inference_active_model_count = 0;
+  embeddingInProgress.inference_active_point_embedding_count = 1;
+  embeddingInProgress.inference_readiness = "embedding";
+  assert.equal(
+    validateInspectionSnapshot(embeddingInProgress, now).inference_readiness,
+    "embedding"
+  );
+
+  const degradedRuntime = validV5();
+  degradedRuntime.model_runtime = "degraded";
+  degradedRuntime.voice_runtime = "degraded";
+  const degradedResult = validateInspectionSnapshot(degradedRuntime, now);
+  assert.equal(degradedResult.model_runtime, "degraded");
+  assert.equal(degradedResult.voice_runtime, "degraded");
+
+  const invalidPointEmbeddingCount = validV5();
+  invalidPointEmbeddingCount.inference_active_point_embedding_count = -1;
+  assert.throws(() => validateInspectionSnapshot(invalidPointEmbeddingCount, now), /inference point embedding count is invalid/);
   assert.equal(Object.hasOwn(result, "managed_operation"), false);
   assert.equal(Object.keys(result.privacy).length, 7);
 
