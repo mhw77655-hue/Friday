@@ -15,6 +15,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
@@ -36,7 +37,8 @@ internal object FridayVirtualScreenRuntime {
         val reader: ImageReader,
         val thread: HandlerThread,
         val latestFrame: AtomicReference<Bitmap?>,
-        val lastConvertAt: AtomicLong
+        val lastConvertAt: AtomicLong,
+        val acceptingFrames: AtomicBoolean
     )
 
     @Volatile private var session: Session? = null
@@ -58,6 +60,7 @@ internal object FridayVirtualScreenRuntime {
         val thread = HandlerThread("FridayVirtualScreenFrames").apply { start() }
         val frame = AtomicReference<Bitmap?>(null)
         val lastConvertAt = AtomicLong(0L)
+        val acceptingFrames = AtomicBoolean(true)
 
         reader.setOnImageAvailableListener({ source ->
             val image = runCatching { source.acquireLatestImage() }.getOrNull() ?: return@setOnImageAvailableListener
@@ -70,7 +73,10 @@ internal object FridayVirtualScreenRuntime {
                     converted.recycle()
                     return@setOnImageAvailableListener
                 }
-                synchronized(frame) { frame.getAndSet(converted)?.recycle() }
+                synchronized(frame) {
+                    if (acceptingFrames.get()) frame.getAndSet(converted)?.recycle()
+                    else converted.recycle()
+                }
             } finally {
                 image.close()
             }
@@ -78,27 +84,41 @@ internal object FridayVirtualScreenRuntime {
 
         val created = ScreenBridge.createFridayVirtualDisplay(WIDTH, HEIGHT, DENSITY_DPI, reader.surface)
         val response = created ?: run {
+            acceptingFrames.set(false)
+            reader.setOnImageAvailableListener(null, null)
             reader.close()
             thread.quitSafely()
+            synchronized(frame) { frame.getAndSet(null)?.recycle() }
             throw IllegalStateException("shizuku_service_unavailable")
         }
         val id = Regex("display_id=(\\d+)").find(response)?.groupValues?.get(1)?.toIntOrNull()
         if (!response.startsWith("status=verified") || id == null || id <= 0) {
-            reader.close()
-            thread.quitSafely()
-            throw IllegalStateException(response.take(180))
-        }
-
-        val active = Session(id, reader, thread, frame, lastConvertAt)
-        session = active
-        val launch = ScreenBridge.launchFridayOnVirtualDisplay(id)
-        if (launch == null || !launch.startsWith("status=requested")) {
-            session = null
-            runCatching { ScreenBridge.releaseFridayVirtualDisplay(id) }
+            acceptingFrames.set(false)
+            id?.takeIf { it > 0 }?.let { runCatching { ScreenBridge.releaseFridayVirtualDisplay(it) } }
             reader.setOnImageAvailableListener(null, null)
             reader.close()
             thread.quitSafely()
-            throw IllegalStateException(launch ?: "friday_virtual_display_launch_unavailable")
+            synchronized(frame) { frame.getAndSet(null)?.recycle() }
+            throw IllegalStateException(response.take(180))
+        }
+
+        val active = Session(id, reader, thread, frame, lastConvertAt, acceptingFrames)
+        session = active
+        val launch = ScreenBridge.launchFridayOnVirtualDisplay(id)
+        if (launch == null || !launch.startsWith("status=requested")) {
+            val release = runCatching { ScreenBridge.releaseFridayVirtualDisplay(id) }.getOrNull()
+            if (release?.startsWith("status=verified") == true ||
+                release?.contains("reason=unknown_display") == true) {
+                session = null
+                acceptingFrames.set(false)
+                reader.setOnImageAvailableListener(null, null)
+                reader.close()
+                thread.quitSafely()
+                synchronized(frame) { frame.getAndSet(null)?.recycle() }
+            }
+            throw IllegalStateException(
+                "friday_virtual_display_launch_failed; display_id=" + id + "; release=" + (release ?: "unavailable")
+            )
         }
 
         val deadline = SystemClock.elapsedRealtime() + 5_000L
@@ -199,16 +219,26 @@ internal object FridayVirtualScreenRuntime {
 
     suspend fun stop(): JSONObject = lifecycleMutex.withLock {
         val active = session ?: return@withLock JSONObject().put("status", "already_stopped")
-        session = null
         val release = ScreenBridge.releaseFridayVirtualDisplay(active.displayId)
+        val released = release?.startsWith("status=verified") == true
+        val alreadyGone = release?.contains("reason=unknown_display") == true
+        if (!released && !alreadyGone) {
+            return@withLock JSONObject()
+                .put("status", "release_failed")
+                .put("display_id", active.displayId)
+                .put("release", release ?: "shizuku_service_unavailable")
+                .put("retryable", true)
+        }
+        session = null
+        active.acceptingFrames.set(false)
         active.reader.setOnImageAvailableListener(null, null)
         active.reader.close()
         active.thread.quitSafely()
         synchronized(active.latestFrame) { active.latestFrame.getAndSet(null)?.recycle() }
         JSONObject()
-            .put("status", if (release?.startsWith("status=verified") == true) "stopped" else "release_requested")
+            .put("status", if (released) "stopped" else "already_released")
             .put("display_id", active.displayId)
-            .put("release", release ?: "shizuku_service_unavailable")
+            .put("release", release)
     }
 
     fun status(): JSONObject {
