@@ -292,6 +292,9 @@ internal object FridayVirtualScreenRuntime {
     fun onHelperDied() {
         cleanupScope.launch {
             lifecycleMutex.withLock {
+                // A replacement helper may already be connected by the time
+                // this old Binder's death callback reaches the cleanup lane.
+                if (ScreenBridge.isVerifiedBound) return@withLock
                 val active = session ?: return@withLock
                 session = null
                 closeReader(active.reader, active.thread, active.latestFrame, active.acceptingFrames)
