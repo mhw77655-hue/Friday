@@ -41,6 +41,12 @@ class FridayApplication : Application() {
         // Preserve a sanitized crash signature for the next user-exported report.
         // Install in every process so isolated voice/inference crashes are visible too.
         ai.friday.assistant.diagnostics.CrashJournal.install(this)
+        // Initialise bounded source-correlated tracing in every Android process.
+        ai.friday.assistant.diagnostics.FridayRuntimeTrace.initialize(
+            filesDir,
+            currentProcessName() ?: packageName,
+            packageName
+        )
         // All processes share this private file; only the main process writes
         // Shizuku samples, while :inference reads fresh samples for model admission.
         ai.friday.assistant.model.ShizukuMemoryTelemetry.initialize(filesDir)
