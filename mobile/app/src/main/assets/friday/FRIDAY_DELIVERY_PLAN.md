@@ -5130,3 +5130,17 @@ This is an append-only engineering checkpoint. It does not supersede the physica
 #### Release decision
 
 PR #483 remains draft and unmerged. Do not merge or publish the debug candidate. Next action is to stabilize the enrolled phone tunnel, obtain a fresh validated snapshot, and execute the physical acceptance gates. In parallel, manually triage the static-audit signals and inspect the 141 lint warnings without weakening safety/resource controls.
+
+
+### 48.25.48 — 2026-12-15: Android Lint warning triage (run 49441080382)
+
+The downloaded `friday-android-lint-report` XML was parsed directly. Exact totals: **141 warnings, 5 hints, 0 errors**. Warning categories: UseKtx 86, ApplySharedPref 15, GradleDependency 14, StaticFieldLeak 13, ObsoleteSdkInt 4, ModifierParameter 3, and one each ImplicitSamInstance, InlinedApi, PrivateApi, DiscouragedApi, UsableSpace and ViewConstructor. Hints: AutoboxingStateCreation 5.
+
+Manual source spot-checks:
+- StaticFieldLeak reports on FridayEngine-owned process singletons are not automatically proven leaks: `FridayEngine.init` explicitly stores `context.applicationContext`, and the engine is intentionally process-scoped. LatencyLayer similarly stores `context.applicationContext`. Still verify each constructor receives that normalized app context; do not suppress the category globally.
+- PrivateApi in `FridayShellService.systemServiceBinder` uses reflection for Android ServiceManager and UserHandle. Call sites are guarded to Shizuku root/shell UIDs and only query an allowlist / package metadata, but hidden-API availability remains platform-dependent. Keep the fail-closed handling; test on the supported Android versions and document fallback behavior.
+- DiscouragedApi flags `scheduleAtFixedRate` in `MainThreadLivenessMonitor`. The monitor starts/stops with foreground lifecycle and cancels its task on stop; inspect whether delayed/cached process catch-up can cause burst ticks, and consider fixed-delay scheduling only with a timing regression test.
+- ApplySharedPref flags synchronous commits in credential, consent, live-control and updater stores. Do not mechanically replace them with `apply()`: several stores use synchronous persistence as a durability boundary. Review call-thread context and whether callers depend on the returned commit boolean; only migrate after proving the persistence contract.
+- The remaining majority are KTX/style/dependency-age or optimization notices. Keep as triage; no safe broad mechanical patch is justified by lint alone.
+
+No code changes were made from this lint pass because the highest-risk warnings require lifecycle/authorization/durability reasoning and test coverage. The full XML report remains in CI artifact `friday-android-lint-report` ID `16835400825`.
