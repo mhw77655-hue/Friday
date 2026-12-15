@@ -126,7 +126,7 @@ done
 # HIDDEN frame order, final-normalised vectors against reference LM-head logits,
 # independent groups, repeatability, malformed-frame rejection and cancellation.
 POINT_FIXTURES="$WORK/build-friday-point-fixtures"
-"$PYTHON" "$WORK/aarch64/tests/gen_synth_model.py" --out "$POINT_FIXTURES" --arch qwen35
+"$PYTHON" "$WORK/aarch64/tests/gen_synth_model.py" --out "$POINT_FIXTURES" --arch qwen35 --shapes q1,q2,q3
 for worker in "$PORTABLE_DEST" "$FAST_DEST"; do
   "$PYTHON" "$WORK/aarch64/tests/worker_test.py" \
     --bin "$worker" \
