@@ -107,7 +107,7 @@ export function buildEngineeringCommand(operation, argumentsValue, idempotencyKe
       (argumentKeys.length !== 2 || argumentKeys[0] !== "display_id" ||
        argumentKeys[1] !== "text" || !Number.isSafeInteger(args.display_id) ||
        args.display_id < 1 || typeof args.text !== "string" ||
-       args.text.length < 1 || args.text.length > 200 || /[^\\x20-\\x7e]/.test(args.text))) {
+       args.text.length < 1 || args.text.length > 200 || /[^\x20-\x7e]/.test(args.text))) {
     throw new Error("engineering_command_arguments_invalid");
   }
   if (operation === "models.status" && argumentKeys.length !== 0) {
