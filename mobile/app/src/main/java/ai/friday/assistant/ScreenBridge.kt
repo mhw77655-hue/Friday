@@ -526,6 +526,16 @@ object ScreenBridge {
             } ?: run { _status.value = "Doze whitelist update timed out"; null }
     }
 
+    /** Enable only Friday's own AccessibilityService via the verified Shizuku shell helper. */
+    suspend fun enableFridayAccessibilityService(): String? = withContext(Dispatchers.IO) {
+        val svc = service ?: return@withContext null
+        withTimeoutOrNull(10_000) {
+            runCatching { svc.enableFridayAccessibilityService() }
+                .onFailure { _status.value = "Accessibility enable failed: ${it.message}" }
+                .getOrNull()
+        } ?: run { _status.value = "Accessibility enable timed out"; null }
+    }
+
     /** Read the current Friday-only Doze exemption without changing device state. */
     suspend fun isDozeWhitelisted(): String? = withContext(Dispatchers.IO) {
         val svc = service ?: return@withContext null
