@@ -152,7 +152,7 @@ internal class FridayVirtualDisplaySystem {
                 "android_created_private_virtual_display"
             }
             val trusted = runCatching {
-                createdDisplay.display.javaClass.getMethod("isTrusted").invoke(display.display) as Boolean
+                createdDisplay.display.javaClass.getMethod("isTrusted").invoke(createdDisplay.display) as Boolean
             }.getOrElse { createdDisplay.display.flags and DISPLAY_TRUSTED_FLAG != 0 }
             CreatedDisplay(
                 display = createdDisplay,
