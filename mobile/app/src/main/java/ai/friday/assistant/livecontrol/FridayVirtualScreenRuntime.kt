@@ -182,6 +182,7 @@ internal object FridayVirtualScreenRuntime {
 
     suspend fun screenshot(maxBytes: Int = MAX_SCREENSHOT_BYTES): JSONObject {
         require(maxBytes in 8 * 1024..MAX_SCREENSHOT_BYTES) { "virtual_screen_screenshot_limit_invalid" }
+        require(ScreenBridge.isVerifiedBound) { "shizuku_helper_unavailable" }
         val (displayId, bitmap) = lifecycleMutex.withLock {
             val active = session ?: throw IllegalStateException("virtual_screen_not_running")
             var image = active.latestFrame.get()
@@ -308,6 +309,15 @@ internal object FridayVirtualScreenRuntime {
 
     fun status(): JSONObject {
         val active = session
+        if (active != null && !ScreenBridge.isVerifiedBound) {
+            onHelperDied()
+            return JSONObject()
+                .put("running", false)
+                .put("display_id", JSONObject.NULL)
+                .put("frame_ready", false)
+                .put("frame_count", 0L)
+                .put("last_failure", "shizuku_helper_unavailable")
+        }
         return JSONObject()
             .put("running", active != null)
             .put("display_id", active?.displayId ?: JSONObject.NULL)
