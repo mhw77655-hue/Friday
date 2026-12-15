@@ -41,8 +41,26 @@ class FridayShellServiceParsingTest {
         assertTrue((flags and android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION) != 0)
         assertTrue((flags and android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY) != 0)
         assertEquals(0, flags and android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR)
+        assertTrue((flags and VIRTUAL_DISPLAY_FLAG_SUPPORTS_TOUCH) != 0)
+        assertTrue((flags and VIRTUAL_DISPLAY_FLAG_ROTATES_WITH_CONTENT) != 0)
         assertTrue((flags and VIRTUAL_DISPLAY_FLAG_DESTROY_CONTENT_ON_REMOVAL) != 0)
-        assertEquals(0, flags and ((1 shl 6) or (1 shl 7)))
+        assertTrue((flags and VIRTUAL_DISPLAY_FLAG_TRUSTED) != 0)
+        assertTrue((flags and VIRTUAL_DISPLAY_FLAG_OWN_DISPLAY_GROUP) != 0)
+        assertTrue((flags and VIRTUAL_DISPLAY_FLAG_ALWAYS_UNLOCKED) != 0)
+        assertTrue((flags and VIRTUAL_DISPLAY_FLAG_TOUCH_FEEDBACK_DISABLED) != 0)
+        assertTrue((flags and VIRTUAL_DISPLAY_FLAG_OWN_FOCUS) != 0)
+        assertEquals(0, flags and (1 shl 15)) // Do not join the device display group.
+
+        val api30 = fridayVirtualDisplayFlags(sdk = 30, trusted = true)
+        assertEquals(0, api30 and VIRTUAL_DISPLAY_FLAG_OWN_DISPLAY_GROUP)
+        assertEquals(0, api30 and VIRTUAL_DISPLAY_FLAG_ALWAYS_UNLOCKED)
+        assertEquals(0, api30 and VIRTUAL_DISPLAY_FLAG_OWN_FOCUS)
+        assertTrue((api30 and VIRTUAL_DISPLAY_FLAG_TRUSTED) != 0)
+
+        val untrusted = fridayVirtualDisplayFlags(sdk = 34, trusted = false)
+        assertEquals(0, untrusted and VIRTUAL_DISPLAY_FLAG_TRUSTED)
+        assertTrue((fridayVirtualDisplayFlags(sdk = 35) and
+            VIRTUAL_DISPLAY_FLAG_STEAL_TOP_FOCUS_DISABLED) != 0)
     }
 
     @Test
