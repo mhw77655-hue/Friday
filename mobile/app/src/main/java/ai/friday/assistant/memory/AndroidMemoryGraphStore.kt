@@ -186,7 +186,7 @@ class AndroidMemoryGraphStore(
     override fun updateEmbedding(id: String, modelId: String, embedding: FloatArray): Boolean {
         require(modelId.isNotBlank() && modelId.length <= 200)
         require(embedding.size in 8..16_384 && embedding.size % 8 == 0)
-        require(embedding.all(Float::isFinite))
+        require(embedding.all { it.isFinite() })
         val bytes = ByteBuffer.allocate(embedding.size * Float.SIZE_BYTES)
             .order(ByteOrder.LITTLE_ENDIAN)
         embedding.forEach { bytes.putFloat(it) }
