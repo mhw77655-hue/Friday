@@ -15,7 +15,7 @@ interface IFridayShellService : IInterface {
     fun diagnosticsSnapshot(): String
     fun memoryPressureSnapshot(): String
     fun captureScreenSummary(): String
-    fun enableFridayAccessibilityService(): String
+    fun enableFridayAccessibilityService(allowExistingServices: Boolean): String
     fun createFridayVirtualDisplay(width: Int, height: Int, densityDpi: Int, surface: Surface): String
     fun releaseFridayVirtualDisplay(displayId: Int): String
     fun launchFridayOnVirtualDisplay(displayId: Int): String
@@ -78,7 +78,8 @@ interface IFridayShellService : IInterface {
                 }
                 TRANSACTION_ENABLE_FRIDAY_ACCESSIBILITY -> {
                     data.enforceInterface(DESCRIPTOR)
-                    val result = enableFridayAccessibilityService()
+                    val allowExistingServices = data.readInt() != 0
+                    val result = enableFridayAccessibilityService(allowExistingServices)
                     reply?.writeNoException()
                     reply?.writeString(result)
                     return true
@@ -341,11 +342,12 @@ interface IFridayShellService : IInterface {
             }
         }
 
-        override fun enableFridayAccessibilityService(): String {
+        override fun enableFridayAccessibilityService(allowExistingServices: Boolean): String {
             val data = Parcel.obtain()
             val reply = Parcel.obtain()
             return try {
                 data.writeInterfaceToken(Stub.DESCRIPTOR)
+                data.writeInt(if (allowExistingServices) 1 else 0)
                 remote.transact(Stub.TRANSACTION_ENABLE_FRIDAY_ACCESSIBILITY, data, reply, 0)
                 reply.readException()
                 reply.readString() ?: "status=unverified"
