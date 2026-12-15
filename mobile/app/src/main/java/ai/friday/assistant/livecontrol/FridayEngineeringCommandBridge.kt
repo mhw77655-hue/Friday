@@ -11,6 +11,7 @@ import ai.friday.assistant.aiworkforce.table.ChatGPTPlanAuth
 import ai.friday.assistant.aiworkforce.table.ChatGPTPlanBackgroundConsentStore
 import ai.friday.assistant.github.reporting.GitHubCredentialStore
 import ai.friday.assistant.FridayEngine
+import ai.friday.assistant.ScreenBridge
 import ai.friday.assistant.memory.MemoryNode
 import ai.friday.assistant.env.ModelProviderType
 import ai.friday.assistant.model.ModelTier
@@ -403,6 +404,15 @@ internal object FridayEngineeringCommandBridge {
                     ProcessExitDiagnostics.readSummary(context),
                     ProcessExitDiagnostics.lowMemoryKillReportSupport()
                 )
+            }
+            "ui.enable_accessibility" -> {
+                requireOnlyKeys(args, emptySet())
+                val result = ScreenBridge.enableFridayAccessibilityService()
+                    ?: throw IllegalStateException("shizuku_service_unavailable")
+                JSONObject()
+                    .put("status", result.substringBefore(';').removePrefix("status="))
+                    .put("details", result)
+                    .put("accessibility_running", ai.friday.assistant.voice.FridayAccessibilityService.isEnabled())
             }
             "ui.snapshot" -> FridayEngineeringUiOperator.snapshot(context)
             "ui.act" -> FridayEngineeringUiOperator.act(context, args)
