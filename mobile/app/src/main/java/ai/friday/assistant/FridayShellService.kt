@@ -16,7 +16,11 @@ import java.security.MessageDigest
 import java.util.UUID
 import java.io.RandomAccessFile
 import java.io.FileInputStream
+import java.io.IOException
+import java.io.InputStream
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 internal data class AppOpMode(val operation: String, val mode: String)
 
@@ -230,6 +234,38 @@ internal fun staleFridayUserServiceCandidates(
     currentPid: Int
 ): List<FridayUserServiceProcess> =
     processes.filter { it.pid != currentPid && it.parentPid == 1 }
+
+/**
+ * Drains a process pipe while retaining only a bounded prefix. Closing a
+ * process stream from the supervising thread can interrupt a blocked read;
+ * that IOException is expected only after cancellation has been requested.
+ */
+internal fun drainProcessOutput(
+    input: InputStream,
+    output: ByteArrayOutputStream,
+    maxBytes: Int,
+    cancellationRequested: () -> Boolean
+): IOException? {
+    require(maxBytes >= 0)
+    return try {
+        input.use { source ->
+            val buffer = ByteArray(2_048)
+            var retained = 0
+            while (true) {
+                val count = source.read(buffer)
+                if (count < 0) break
+                val keep = minOf(count, maxBytes - retained)
+                if (keep > 0) {
+                    output.write(buffer, 0, keep)
+                    retained += keep
+                }
+            }
+        }
+        null
+    } catch (failure: IOException) {
+        if (cancellationRequested()) null else failure
+    }
+}
 
 class FridayShellService : IFridayShellService.Stub() {
     private data class ApkTransfer(val file: File, val output: RandomAccessFile, val expectedSize: Long, val expectedSha256: String, var written: Long = 0L)
@@ -710,33 +746,62 @@ class FridayShellService : IFridayShellService.Stub() {
     private fun runFixed(vararg command: String): String = runCatching {
         val process = ProcessBuilder(*command).redirectErrorStream(true).start()
         val output = ByteArrayOutputStream(MAX_COMMAND_OUTPUT_CHARS)
+        val cancellationRequested = AtomicBoolean(false)
+        val readerFailure = AtomicReference<IOException?>(null)
+        val input = process.inputStream
         val reader = Thread({
-            process.inputStream.use { input ->
-                val buffer = ByteArray(2_048)
-                var retained = 0
-                while (true) {
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    val keep = minOf(count, MAX_COMMAND_OUTPUT_CHARS - retained)
-                    if (keep > 0) {
-                        output.write(buffer, 0, keep)
-                        retained += keep
-                    }
-                }
-            }
+            drainProcessOutput(input, output, MAX_COMMAND_OUTPUT_CHARS) {
+                cancellationRequested.get()
+            }?.let(readerFailure::set)
         }, "FridayShellOutputReader").apply {
             isDaemon = true
             start()
         }
-        val finished = process.waitFor(3, TimeUnit.SECONDS)
-        if (!finished) {
-            process.destroyForcibly()
-            process.waitFor(500, TimeUnit.MILLISECONDS)
+
+        try {
+            val finished = process.waitFor(3, TimeUnit.SECONDS)
+            if (!finished) {
+                cancellationRequested.set(true)
+                process.destroy()
+                if (!process.waitFor(250, TimeUnit.MILLISECONDS)) {
+                    process.destroyForcibly()
+                    process.waitFor(500, TimeUnit.MILLISECONDS)
+                }
+            }
+
             reader.join(500)
-            return@runCatching "timeout"
+            if (reader.isAlive) {
+                // Closing the pipe unblocks FileInputStream.read. The reader
+                // treats the resulting InterruptedIOException as cancellation,
+                // rather than allowing it to escape as a fatal thread error.
+                cancellationRequested.set(true)
+                runCatching { input.close() }
+                reader.interrupt()
+                reader.join(500)
+            }
+
+            when {
+                !finished -> "timeout"
+                reader.isAlive -> "unavailable: output-reader-did-not-stop"
+                readerFailure.get() != null -> "unavailable: output-read-failed"
+                else -> String(output.toByteArray(), StandardCharsets.UTF_8)
+                    .take(MAX_COMMAND_OUTPUT_CHARS)
+            }
+        } finally {
+            cancellationRequested.set(true)
+            if (process.isAlive) {
+                process.destroy()
+                if (!process.waitFor(250, TimeUnit.MILLISECONDS)) {
+                    process.destroyForcibly()
+                    process.waitFor(500, TimeUnit.MILLISECONDS)
+                }
+            }
+            if (reader.isAlive) {
+                runCatching { input.close() }
+                reader.interrupt()
+                reader.join(500)
+            }
         }
-        reader.join(500)
-        String(output.toByteArray(), StandardCharsets.UTF_8).take(MAX_COMMAND_OUTPUT_CHARS)
     }.getOrElse { "unavailable: ${it.javaClass.simpleName}" }
 
     override fun beginApkInstall(expectedSize: Long, expectedSha256: String): String {
