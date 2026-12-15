@@ -344,6 +344,12 @@ class NanoAwareAarch64AsmBackend(
                 modelAdmissionPauseMessage(gate.reason)
             )
         }
+        if (gate.runtimeBudgetChanged) {
+            throw ModelGenerationFailure(
+                "RESOURCE_BUDGET_CHANGED",
+                "The loaded model must be re-admitted and resized before native point embeddings."
+            )
+        }
 
         val startedAt = System.nanoTime()
         return try {
