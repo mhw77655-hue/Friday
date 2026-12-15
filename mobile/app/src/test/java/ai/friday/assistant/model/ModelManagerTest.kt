@@ -95,7 +95,7 @@ class ModelManagerTest {
 
         assertEquals(loadCountBeforeEmbedding, backend.loadCount)
         assertEquals(1, backend.embedCalls)
-        assertEquals("friday-resident:latest", result.modelId)
+        assertEquals(ModelManager.TIER_MODEL_ID_RESIDENT, result.modelId)
         assertEquals(3, result.vectors.size)
         assertTrue(result.vectors.all { it.size == 8 })
         assertTrue(manager.isTierLoaded(ModelTier.RESIDENT))
