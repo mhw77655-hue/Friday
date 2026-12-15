@@ -9,6 +9,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
@@ -270,6 +272,38 @@ class ModelManagerTest {
 
         assertEquals(2048, resident)
         assertEquals(4096, reasoning)
+    }
+
+    @Test
+    fun `native point embeddings wait for the production contextual generation slot`() = runBlocking {
+        val backend = SerialPointStreamingBackend()
+        val manager = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = backend,
+            autoSweep = false
+        )
+        val handle = manager.request(OrganRole.RESIDENT, task = "serialize-point-with-conversation")
+        val generation = async {
+            manager.sendWithContextAsync("hold the worker slot", emptyList(), handle)
+        }
+        backend.generationStarted.await()
+
+        val embedding = async {
+            manager.embedWithActiveModel(listOf("memory candidate"))
+        }
+        val startedBeforeRelease = withTimeoutOrNull(100L) {
+            backend.pointStarted.await()
+            true
+        } ?: false
+        assertFalse("POINT must wait while contextual generation owns the single worker slot", startedBeforeRelease)
+
+        backend.releaseGeneration.complete(Unit)
+        assertEquals("neural", generation.await())
+        assertEquals(1, embedding.await().vectors.size)
+        assertTrue(backend.pointStarted.isCompleted)
+        assertFalse("Generation and POINT must never overlap", backend.overlapped)
+        scope.cancel()
     }
 
     @Test
@@ -551,6 +585,51 @@ class ModelManagerTest {
         }
         assertTrue(m.status.value.contains("heuristic fallback"))
         assertEquals(null, m.lastNeuralModelId.value)
+    }
+
+    private class SerialPointStreamingBackend :
+        StreamingModelBackend,
+        PointEmbeddingModelBackend,
+        ModelBackendCapabilityProvider,
+        ModelBackend by FakeModelBackend() {
+        val generationStarted = CompletableDeferred<Unit>()
+        val releaseGeneration = CompletableDeferred<Unit>()
+        val pointStarted = CompletableDeferred<Unit>()
+        private val activeOperations = java.util.concurrent.atomic.AtomicInteger(0)
+        @Volatile var overlapped: Boolean = false
+            private set
+
+        override fun capabilities(): ModelBackendCapabilities = ModelBackendCapabilities(
+            supported = setOf(
+                ModelBackendCapability.STREAMING,
+                ModelBackendCapability.POINT_EMBEDDINGS
+            )
+        )
+
+        override fun generateStream(
+            handle: ModelHandle,
+            prompt: String
+        ): Flow<GenerationEvent> = flow {
+            if (activeOperations.incrementAndGet() > 1) overlapped = true
+            generationStarted.complete(Unit)
+            try {
+                releaseGeneration.await()
+                emit(GenerationEvent.TextDelta(0, "neural"))
+                emit(GenerationEvent.Completed(1, ModelGenerationFinishReason.EOS))
+            } finally {
+                activeOperations.decrementAndGet()
+            }
+        }
+
+        override suspend fun embedPoints(handle: ModelHandle, texts: List<String>): List<FloatArray> {
+            if (activeOperations.incrementAndGet() > 1) overlapped = true
+            pointStarted.complete(Unit)
+            return try {
+                texts.map { FloatArray(8) { 1f } }
+            } finally {
+                activeOperations.decrementAndGet()
+            }
+        }
     }
 
     private class PointEmbeddingTestBackend : ModelBackend, PointEmbeddingModelBackend, ModelBackendCapabilityProvider {
