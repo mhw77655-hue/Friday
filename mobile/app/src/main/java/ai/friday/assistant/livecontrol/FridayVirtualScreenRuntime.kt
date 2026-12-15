@@ -150,6 +150,33 @@ internal object FridayVirtualScreenRuntime {
         JSONObject().put("status", "dispatched").put("display_id", displayId).put("x", x).put("y", y)
     }
 
+    suspend fun swipe(
+        displayId: Int, x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Int
+    ): JSONObject = lifecycleMutex.withLock {
+        val active = session ?: throw IllegalStateException("virtual_screen_not_running")
+        require(displayId == active.displayId && displayId > 0) { "virtual_screen_display_mismatch" }
+        require(x1 in 0 until WIDTH && x2 in 0 until WIDTH &&
+            y1 in 0 until HEIGHT && y2 in 0 until HEIGHT && durationMs in 100..2_000) {
+            "virtual_screen_swipe_out_of_range"
+        }
+        val result = ScreenBridge.swipeFridayVirtualDisplay(displayId, x1, y1, x2, y2, durationMs)
+            ?: throw IllegalStateException("shizuku_swipe_unavailable")
+        require(result.startsWith("status=dispatched")) { result }
+        JSONObject().put("status", "dispatched").put("display_id", displayId).put("duration_ms", durationMs)
+    }
+
+    suspend fun key(displayId: Int, keyCode: Int): JSONObject = lifecycleMutex.withLock {
+        val active = session ?: throw IllegalStateException("virtual_screen_not_running")
+        require(displayId == active.displayId && displayId > 0) { "virtual_screen_display_mismatch" }
+        require(keyCode in setOf(4, 19, 20, 21, 22, 61, 62, 66, 67, 82)) {
+            "virtual_screen_key_not_allowlisted"
+        }
+        val result = ScreenBridge.keyFridayVirtualDisplay(displayId, keyCode)
+            ?: throw IllegalStateException("shizuku_key_input_unavailable")
+        require(result.startsWith("status=dispatched")) { result }
+        JSONObject().put("status", "dispatched").put("display_id", displayId).put("key_code", keyCode)
+    }
+
     suspend fun type(displayId: Int, text: String): JSONObject = lifecycleMutex.withLock {
         val active = session ?: throw IllegalStateException("virtual_screen_not_running")
         require(displayId == active.displayId && displayId > 0) { "virtual_screen_display_mismatch" }
