@@ -37,9 +37,9 @@ class FridayShellServiceParsingTest {
     @Test
     fun `virtual display flags are public presentation and never mirror the default display`() {
         val flags = fridayVirtualDisplayFlags()
-        assertTrue(flags and android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC != 0)
-        assertTrue(flags and android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION != 0)
-        assertTrue(flags and android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY != 0)
+        assertTrue((flags and android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC) != 0)
+        assertTrue((flags and android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION) != 0)
+        assertTrue((flags and android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY) != 0)
         assertEquals(0, flags and android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR)
     }
 
