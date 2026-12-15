@@ -306,6 +306,7 @@ internal object FridayEngineeringCommandBridge {
         "runtime.status",
         "diagnostics.status",
         "diagnostics.failures",
+        "diagnostics.trace",
         "diagnostics.process_exits",
         "events.observe",
         "objectives.status",
@@ -366,6 +367,7 @@ internal object FridayEngineeringCommandBridge {
             "runtime.status" -> runtimeStatus(args)
             "diagnostics.status" -> diagnosticsStatus(args, context)
             "diagnostics.failures" -> diagnosticsFailures(args)
+            "diagnostics.trace" -> diagnosticsTrace(args, context)
             "events.observe" -> observeEngineeringEvents(context, args)
             "diagnostics.process_exits" -> {
                 requireOnlyKeys(args, emptySet())
@@ -1455,6 +1457,20 @@ internal object FridayEngineeringCommandBridge {
         .put("turn_trace_count_available", false)
         .put("crash_record_count", crashRecordCount.coerceAtLeast(0))
 
+    private fun diagnosticsTrace(args: JSONObject, context: Context): JSONObject {
+        requireOnlyKeys(args, setOf("limit", "process"))
+        val limit = if (args.has("limit")) args.getInt("limit") else 100
+        val process = args.optString("process", "all")
+        require(limit in 1..ai.friday.assistant.diagnostics.RuntimeTraceJournal.MAX_EXPORT_EVENTS) {
+            "diagnostics_trace_limit_invalid"
+        }
+        require(process in setOf("all", "main", "voice", "inference", "other")) {
+            "diagnostics_trace_process_invalid"
+        }
+        return ai.friday.assistant.diagnostics.FridayRuntimeTrace.export(
+            context.applicationContext.filesDir, process, limit
+        )
+    }
     private fun diagnosticsFailures(args: JSONObject): JSONObject {
         requireOnlyKeys(args, setOf("limit"))
         val limit = if (args.has("limit")) args.getInt("limit") else 20
