@@ -30,7 +30,7 @@ export const ENGINEERING_ARGUMENT_CONTRACTS = Object.freeze({
     required: Object.freeze([]),
     optional: Object.freeze(["self_test"])
   }),
-  "ui.enable_accessibility": Object.freeze({ required: Object.freeze([]), optional: Object.freeze([]) }),
+  "ui.enable_accessibility": Object.freeze({ required: Object.freeze(["allow_existing_services"]), optional: Object.freeze([]) }),
   "ui.second_screen.start": Object.freeze({ required: Object.freeze([]), optional: Object.freeze([]) }),
   "ui.second_screen.status": Object.freeze({ required: Object.freeze([]), optional: Object.freeze([]) }),
   "ui.second_screen.screenshot": Object.freeze({ required: Object.freeze([]), optional: Object.freeze([]) }),
@@ -93,8 +93,13 @@ export function buildEngineeringCommand(operation, argumentsValue, idempotencyKe
   const args = argumentsValue && typeof argumentsValue === "object" && !Array.isArray(argumentsValue)
     ? argumentsValue : {};
   const argumentKeys = Object.keys(args).sort();
-  if (["ui.enable_accessibility", "ui.second_screen.start", "ui.second_screen.status",
+  if (["ui.second_screen.start", "ui.second_screen.status",
        "ui.second_screen.screenshot", "ui.second_screen.stop"].includes(operation) && argumentKeys.length !== 0) {
+    throw new Error("engineering_command_arguments_invalid");
+  }
+  if (operation === "ui.enable_accessibility" &&
+      (argumentKeys.length !== 1 || argumentKeys[0] !== "allow_existing_services" ||
+       typeof args.allow_existing_services !== "boolean")) {
     throw new Error("engineering_command_arguments_invalid");
   }
   if (operation === "ui.second_screen.tap" &&
