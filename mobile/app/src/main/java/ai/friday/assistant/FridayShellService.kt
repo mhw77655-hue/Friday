@@ -922,6 +922,12 @@ class FridayShellService private constructor(
             if (virtualScreenOwnerUid != -1 && virtualScreenOwnerUid != callerUid) {
                 return "status=rejected; reason=virtual_screen_already_owned"
             }
+            if (virtualScreenOwnerUid != -1 && virtualScreenOwnerToken !== ownerToken) {
+                // Never replace a live owner token: its delayed death callback
+                // could otherwise terminate the newly attached helper. The
+                // caller must tear down and rebind a stale UserService.
+                return "status=rejected; reason=helper_owner_token_mismatch"
+            }
             try {
                 ownerToken.linkToDeath({
                     runCatching { releaseAllVirtualDisplays() }
