@@ -9,17 +9,19 @@ class OfflineModelCatalogTest {
     @Test fun residentIsThePinnedQwen3ModelSupportedByTheSelectedEngine() {
         val model = OfflineModelCatalog.resident
         assertEquals("qwen3-0.6b", model.id)
-        assertEquals("Qwen/Qwen3-0.6B-GGUF", model.repository)
-        assertEquals("8e42d41f70cb6c571f58c3f31bd9287b372d97cc", model.revision)
+        assertEquals("wuliao00/PriceLens", model.repository)
+        assertEquals("4404b5006ee8120e5fefb53d8a6895d04d014692", model.revision)
         assertEquals("Qwen3-0.6B-Q4_K_M.gguf", model.filename)
         assertEquals(360L * 1024L * 1024L, model.expectedMinimumBytes)
-        assertEquals(396_704_416L, model.expectedBytes)
-        assertEquals("b0638f08417a2d3c8652760462eb5407c6e30173cf9608ad0820757a281eea0e", model.sha256)
-        assertTrue(matchesPinnedModelSize(396_704_416L, model))
-        assertFalse(matchesPinnedModelSize(396_704_415L, model))
-        assertFalse(matchesPinnedModelSize(396_704_417L, model))
+        assertEquals(396_705_472L, model.expectedBytes)
+        assertEquals("ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a", model.sha256)
+        assertTrue(matchesPinnedModelSize(396_705_472L, model))
+        assertFalse(matchesPinnedModelSize(396_705_471L, model))
+        assertFalse(matchesPinnedModelSize(396_705_473L, model))
         assertEquals("Apache-2.0", model.license)
         assertTrue(model.resident)
+        assertEquals("model-qwen3-0.6b-q4km-v1", model.githubReleaseTag)
+        assertEquals(609661144L, model.githubReleaseAssetId)
     }
 
     @Test fun reasoningModelIsSeparateAndApacheLicensed() {
