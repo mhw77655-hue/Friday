@@ -22,6 +22,37 @@ class FridayEngineeringCommandBridgeModelStatusTest {
     }
 
     @Test
+    fun importedInventorySeparatesRegistryEntriesFromPresentSizeMatchedFiles() {
+        val result = summarizeImportedModelInventoryCounts(
+            registeredCount = 3,
+            presentSizeMatchedCount = 1
+        )
+
+        assertEquals(3, result.getInt("registered_count"))
+        assertEquals(3, result.getInt("registered_count"))
+        assertEquals(1, result.getInt("present_size_matched_count"))
+        assertEquals(
+            "registry_entries_including_missing_or_size_mismatched_files",
+            result.getString("registered_count_semantics")
+        )
+        assertEquals(
+            "private_vault_regular_files_with_matching_size_only_not_checksum_verified",
+            result.getString("present_size_matched_count_semantics")
+        )
+    }
+
+    @Test
+    fun importedInventoryCountsAreBoundedAndCannotExceedRegistryEntries() {
+        val negative = summarizeImportedModelInventoryCounts(-2, -5)
+        assertEquals(0, negative.getInt("registered_count"))
+        assertEquals(0, negative.getInt("present_size_matched_count"))
+
+        val overreported = summarizeImportedModelInventoryCounts(2, 7)
+        assertEquals(2, overreported.getInt("registered_count"))
+        assertEquals(2, overreported.getInt("present_size_matched_count"))
+    }
+
+    @Test
     fun availableResidentModelIsReportedAsLoaded() {
         val result = FridayEngineeringCommandBridge.summarizeInAppModelTiers(
             residentLoaded = true,
