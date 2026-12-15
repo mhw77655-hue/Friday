@@ -80,6 +80,28 @@ class ModelManagerTest {
     }
 
     @Test
+    fun `point embeddings reuse a pinned warm resident model without loading another model`() = runBlocking {
+        val backend = PointEmbeddingTestBackend()
+        val manager = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = backend,
+            autoSweep = false
+        )
+        manager.request(OrganRole.RESIDENT, task = "point-embedding-resident")
+        val loadCountBeforeEmbedding = backend.loadCount
+
+        val result = manager.embedWithActiveModel(listOf("query", "memory one", "memory two"))
+
+        assertEquals(loadCountBeforeEmbedding, backend.loadCount)
+        assertEquals(1, backend.embedCalls)
+        assertEquals("friday-resident:latest", result.modelId)
+        assertEquals(3, result.vectors.size)
+        assertTrue(result.vectors.all { it.size == 8 })
+        assertTrue(manager.isTierLoaded(ModelTier.RESIDENT))
+    }
+
+    @Test
     fun `only the local heuristic is exposed to the human runtime`() {
         val m = manager()
         assertEquals(
@@ -504,6 +526,36 @@ class ModelManagerTest {
         }
         assertTrue(m.status.value.contains("heuristic fallback"))
         assertEquals(null, m.lastNeuralModelId.value)
+    }
+
+    private class PointEmbeddingTestBackend : ModelBackend, PointEmbeddingModelBackend {
+        private val delegate = FakeModelBackend()
+        var embedCalls: Int = 0
+            private set
+        val loadCount: Int get() = delegate.loadCount
+
+        override suspend fun loadModel(config: ModelBackendConfig): ModelHandle =
+            delegate.loadModel(config)
+
+        override suspend fun generate(handle: ModelHandle, prompt: String): String =
+            delegate.generate(handle, prompt)
+
+        override suspend fun unloadModel(handle: ModelHandle) = delegate.unloadModel(handle)
+
+        override fun isLoaded(handle: ModelHandle): Boolean = delegate.isLoaded(handle)
+        override fun isAvailable(handle: ModelHandle): Boolean = delegate.isAvailable(handle)
+
+        override fun capabilities(): ModelBackendCapabilities = ModelBackendCapabilities(
+            supported = setOf(ModelBackendCapability.POINT_EMBEDDINGS)
+        )
+
+        override suspend fun embedPoints(handle: ModelHandle, texts: List<String>): List<FloatArray> {
+            check(isAvailable(handle))
+            embedCalls++
+            return texts.mapIndexed { index, _ ->
+                FloatArray(8) { dimension -> if ((index + dimension) % 2 == 0) 1f else -1f }
+            }
+        }
     }
 
     private class StreamingTestBackend(
