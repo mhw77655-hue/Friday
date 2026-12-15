@@ -857,6 +857,7 @@ class FridayShellService private constructor(private val shizukuContext: Context
             val ctor = DisplayManager::class.java.getDeclaredConstructor(Context::class.java).apply { isAccessible = true }
             val manager = ctor.newInstance(shell)
             val baseFlags = DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC or
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION or
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY or
                 (1 shl 6) or (1 shl 7) or (1 shl 8)
             val candidates = listOf(
