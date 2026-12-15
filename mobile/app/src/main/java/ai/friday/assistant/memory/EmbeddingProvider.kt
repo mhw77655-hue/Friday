@@ -17,6 +17,9 @@ interface EmbeddingProvider {
     /** Stable identity of the underlying embedding model (for swap detection). */
     val modelId: String
 
+    /** Retry delay after immediate backend unavailability; native availability can change as models warm. */
+    val retryAfterFailureMs: Long get() = 60_000L
+
     /**
      * Embed [text] into a fixed-dimension vector. The result is a REAL vector
      * (never a stub/random/zero placeholder) with [dimension] entries.
