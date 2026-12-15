@@ -206,6 +206,7 @@ export function validateInspectionSnapshot(input, now = Date.now()) {
     }
     const expectedInferenceReadiness =
       input.inference_active_generation_count > 0 ? "generating" :
+      input.inference_active_point_embedding_count > 0 ? "embedding" :
       input.inference_active_model_count > 0 ? "model_loaded" :
       input.inference_runtime_state === "SERVICE_READY" ? "service_ready_no_model" :
       input.inference_runtime_state === "UNKNOWN" ? "unknown" : "unavailable";
