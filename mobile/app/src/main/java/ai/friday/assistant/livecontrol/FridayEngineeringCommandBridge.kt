@@ -1470,6 +1470,9 @@ internal object FridayEngineeringCommandBridge {
         return ai.friday.assistant.diagnostics.FridayRuntimeTrace.export(
             context.applicationContext.filesDir, process, limit
         )
+            .put("app_version_name", BuildConfig.VERSION_NAME)
+            .put("app_version_code", BuildConfig.VERSION_CODE)
+            .put("source_revision", BuildConfig.SOURCE_REVISION)
     }
     private fun diagnosticsFailures(args: JSONObject): JSONObject {
         requireOnlyKeys(args, setOf("limit"))
