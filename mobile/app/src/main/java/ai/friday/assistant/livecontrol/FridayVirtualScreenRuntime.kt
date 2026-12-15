@@ -172,9 +172,11 @@ internal object FridayVirtualScreenRuntime {
     ) {
         acceptingFrames.set(false)
         reader.setOnImageAvailableListener(null, null)
+        // Release the outstanding Image before closing its parent reader so
+        // the producer can reclaim the acquired buffer deterministically.
+        synchronized(frame) { frame.getAndSet(null)?.close() }
         runCatching { reader.close() }
         thread.quitSafely()
-        synchronized(frame) { frame.getAndSet(null)?.close() }
     }
 
     suspend fun screenshot(maxBytes: Int = MAX_SCREENSHOT_BYTES): JSONObject {
