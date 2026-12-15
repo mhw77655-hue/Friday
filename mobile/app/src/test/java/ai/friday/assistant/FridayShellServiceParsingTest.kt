@@ -41,6 +41,8 @@ class FridayShellServiceParsingTest {
         assertTrue((flags and android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION) != 0)
         assertTrue((flags and android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY) != 0)
         assertEquals(0, flags and android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR)
+        assertTrue((flags and VIRTUAL_DISPLAY_FLAG_DESTROY_CONTENT_ON_REMOVAL) != 0)
+        assertEquals(0, flags and ((1 shl 6) or (1 shl 7)))
     }
 
     @Test
