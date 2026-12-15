@@ -177,6 +177,12 @@ internal fun packageMetadataFailureJson(status: String, uid: Int, sdk: Int, reas
         .put("metadata", org.json.JSONArray())
         .toString()
 
+internal fun fridayVirtualDisplayFlags(): Int =
+    DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC or
+        DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION or
+        DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY or
+        (1 shl 6) or (1 shl 7) or (1 shl 8)
+
 internal fun parseOrphanedFridayHelperPids(psOutput: String, currentPid: Int): List<Int> =
     psOutput.lineSequence().mapNotNull { line ->
         val columns = line.trim().split(Regex("\\s+"))
@@ -859,10 +865,7 @@ class FridayShellService private constructor(
             } else ShellDisplayContext(base)
             val ctor = DisplayManager::class.java.getDeclaredConstructor(Context::class.java).apply { isAccessible = true }
             val manager = ctor.newInstance(shell)
-            val baseFlags = DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC or
-                DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION or
-                DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY or
-                (1 shl 6) or (1 shl 7) or (1 shl 8)
+            val baseFlags = fridayVirtualDisplayFlags()
             val candidates = listOf(
                 baseFlags,
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC or
