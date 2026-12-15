@@ -208,6 +208,15 @@ test("allows scoped Shizuku accessibility activation and virtual second-screen o
     "ui.second_screen.type", { display_id: 3, text: "Friday test" },
     "virtual-screen-type-0001", revision, 1_800_000_000_000
   );
+  const swipe = buildEngineeringCommand(
+    "ui.second_screen.swipe",
+    { display_id: 3, x1: 100, y1: 200, x2: 100, y2: 800, duration_ms: 400 },
+    "virtual-screen-swipe-01", revision, 1_800_000_000_000
+  );
+  const key = buildEngineeringCommand(
+    "ui.second_screen.key", { display_id: 3, key_code: 4 },
+    "virtual-screen-key-001", revision, 1_800_000_000_000
+  );
   const stop = buildEngineeringCommand(
     "ui.second_screen.stop", {}, "virtual-screen-stop-0001", revision, 1_800_000_000_000
   );
@@ -215,7 +224,7 @@ test("allows scoped Shizuku accessibility activation and virtual second-screen o
     "ui.enable_accessibility", {}, "accessibility-enable-0001", revision, 1_800_000_000_000
   );
 
-  for (const command of [start, shot, tap, type, stop, enable]) {
+  for (const command of [start, shot, tap, type, swipe, key, stop, enable]) {
     assert.equal(command.manifest_hash, LEGACY_ENGINEERING_MANIFEST_HASH);
     assert.ok(!ENGINEERING_READ_ONLY_OPERATIONS.has(command.operation));
   }
@@ -236,5 +245,14 @@ test("allows scoped Shizuku accessibility activation and virtual second-screen o
   assert.throws(() => buildEngineeringCommand(
     "ui.second_screen.start", { display_id: 0 },
     "virtual-screen-start-invalid", revision
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "ui.second_screen.swipe",
+    { display_id: 3, x1: 100, y1: 200, x2: 100, y2: 800, duration_ms: 20 },
+    "virtual-screen-swipe-invalid", revision
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "ui.second_screen.key", { display_id: 3, key_code: 3 },
+    "virtual-screen-key-invalid", revision
   ), /arguments_invalid/);
 });
