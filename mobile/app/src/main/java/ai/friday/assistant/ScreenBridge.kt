@@ -376,15 +376,32 @@ object ScreenBridge {
      */
     suspend fun ensureVerifiedBinding(context: Context, timeoutMillis: Long = 12_000): String {
         withContext(Dispatchers.IO) {
-            if (service == null) bind(context)
+            synchronized(this@ScreenBridge) {
+                if (isVerifiedBound || bindingInProgress) return@synchronized
+                val staleArgs = userServiceArgs
+                val hadStaleService = service != null || deathLinkedBinder != null
+                service = null
+                deathLinkedBinder = null
+                connectingBinder = null
+                verifiedUid = null
+                verifiedIdentity = null
+                bindingInProgress = false
+                _status.value = "not bound"
+                if (hadStaleService && staleArgs != null) {
+                    runCatching { Shizuku.unbindUserService(staleArgs, connection, true) }
+                }
+                bind(context)
+            }
         }
         val result = withTimeoutOrNull(timeoutMillis) {
             _status.first { status ->
-                status.startsWith("bound · verified Shizuku uid=") ||
+                (status.startsWith("bound · verified Shizuku uid=") && isVerifiedBound) ||
                     status.startsWith("Shizuku not running") ||
                     status.startsWith("Shizuku permission not granted") ||
                     status.startsWith("rejected Shizuku identity") ||
                     status.startsWith("bind failed") ||
+                    status.startsWith("Shizuku helper") ||
+                    status.startsWith("disconnected") ||
                     status == "binding died" || status == "empty binding"
             }
         }
