@@ -217,7 +217,8 @@ internal object FridayEngineeringUiOperator {
             }
             "second_screen_screenshot" -> {
                 requireOnlyKeys(args, setOf("action", "expected_package"))
-                ai.friday.assistant.livecontrol.FridayVirtualScreenRuntime.screenshot()
+                snapshot(context, includeScreenshot = true)
+                    .put("status", "captured")
                     .put("ephemeral_image", true)
             }
             "second_screen_tap" -> {
