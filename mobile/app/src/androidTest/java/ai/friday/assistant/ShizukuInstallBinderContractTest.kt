@@ -24,6 +24,7 @@ class ShizukuInstallBinderContractTest {
             override fun diagnosticsSnapshot() = "{}"
             override fun memoryPressureSnapshot() = """{"schema":1,"status":"observed","uid":2000,"sdk":35,"meminfo":"MemTotal: 8000000 kB","memoryPressure":"some avg10=0.10","vmstat":"oom_kill 0","capturedAt":1}"""
             override fun captureScreenSummary() = ""
+            override fun initFridayVirtualScreen(ownerToken: android.os.IBinder) = "status=verified; owner_uid=10276"
             override fun enableFridayAccessibilityService(allowExistingServices: Boolean) =
                 "status=verified; allow_existing_services=$allowExistingServices"
             override fun createFridayVirtualDisplay(width: Int, height: Int, densityDpi: Int, surface: android.view.Surface) =
@@ -76,6 +77,10 @@ class ShizukuInstallBinderContractTest {
         val client = IFridayShellService.Proxy(service.asBinder())
         assertEquals(true, client.isPackageForeground("com.example.app"))
         assertEquals("com.example.app", observedForegroundPackage)
+        assertEquals(
+            "status=verified; owner_uid=10276",
+            client.initFridayVirtualScreen(android.os.Binder())
+        )
         assertEquals(
             "status=verified; allow_existing_services=true",
             client.enableFridayAccessibilityService(true)
