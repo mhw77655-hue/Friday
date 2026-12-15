@@ -84,6 +84,7 @@ class RuntimeTraceJournalTest {
                 memory = null
             )
         }
+        journal.flush()
 
         val recovered = RuntimeTraceJournal(file, "inference", maxEvents = 2).exportJson()
         assertEquals(2, recovered.getInt("event_count"))
