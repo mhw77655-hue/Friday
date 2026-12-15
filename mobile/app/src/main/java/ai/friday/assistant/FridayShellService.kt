@@ -851,7 +851,9 @@ class FridayShellService private constructor(private val shizukuContext: Context
         if (!surface.isValid) return "status=rejected; reason=surface_invalid"
         return runCatching {
             val base = shizukuContext ?: systemContext()
-            val shell = ShellDisplayContext(base)
+            val shell = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                ShellDisplayContextApi31(base)
+            } else ShellDisplayContext(base)
             val ctor = DisplayManager::class.java.getDeclaredConstructor(Context::class.java).apply { isAccessible = true }
             val manager = ctor.newInstance(shell)
             val baseFlags = DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC or
@@ -965,14 +967,16 @@ class FridayShellService private constructor(private val shizukuContext: Context
         return activityThread.getMethod("getSystemContext").invoke(current) as Context
     }
 
-    private class ShellDisplayContext(base: Context) : ContextWrapper(base) {
+    private open class ShellDisplayContext(base: Context) : ContextWrapper(base) {
         override fun getPackageName(): String = "com.android.shell"
         override fun getOpPackageName(): String = "com.android.shell"
         override fun getApplicationContext(): Context = this
+    }
+
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.S)
+    private class ShellDisplayContextApi31(base: Context) : ShellDisplayContext(base) {
         override fun getAttributionSource(): AttributionSource =
-            if (Build.VERSION.SDK_INT >= 31) {
-                AttributionSource.Builder(Process.myUid()).setPackageName("com.android.shell").build()
-            } else super.getAttributionSource()
+            AttributionSource.Builder(Process.myUid()).setPackageName("com.android.shell").build()
     }
 
     /**
