@@ -35,6 +35,19 @@ class FridayShellServiceParsingTest {
     }
 
     @Test
+    fun `stale helper cleanup targets only other Friday shell service processes`() {
+        val output = """
+            USER PID PPID VSZ RSS WCHAN ADDR S NAME
+            shell 21959 1 1000 80000 0 0 S ai.friday.assistant:device-capability
+            shell 22000 1 1000 80000 0 0 S ai.friday.assistant
+            shell 22001 1 1000 80000 0 0 S com.example.other
+            u0_a100 22002 1 1000 80000 0 0 S ai.friday.assistant:device-capability
+        """.trimIndent()
+        assertEquals(listOf(21959), parseOrphanedFridayHelperPids(output, currentPid = 21958))
+        assertEquals(emptyList<Int>(), parseOrphanedFridayHelperPids(output, currentPid = 21959))
+    }
+
+    @Test
     fun `Shizuku UserService destroy transaction matches the platform contract`() {
         assertEquals(16777115, IFridayShellService.Stub.SHIZUKU_DESTROY_TRANSACTION)
     }
