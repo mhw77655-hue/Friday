@@ -1,6 +1,7 @@
 # FRIDAY — The Unified Vision and Delivery Plan
 
-**Plan revision:** 2026-12-11  
+**Plan revision:** 2026-12-15  
+**Last reconciled:** 2026-12-15 — 1.0.1475 physical acceptance and current-main integration  
 **Status:** sole active delivery plan  
 **Product:** Friday — one continuing digital individual  
 **Android identity:** `ai.friday.assistant`  
