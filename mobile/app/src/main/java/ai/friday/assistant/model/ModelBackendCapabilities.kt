@@ -39,7 +39,8 @@ enum class ModelBackendCapability {
     MODEL_INTROSPECTION,
     MEMORY_BUDGET_CONTROL,
     RUNTIME_DIAGNOSTICS,
-    PER_REQUEST_GENERATION_OPTIONS
+    PER_REQUEST_GENERATION_OPTIONS,
+    POINT_EMBEDDINGS
 }
 
 /** Optional capability discovery; existing ModelBackend implementations remain source-compatible. */
