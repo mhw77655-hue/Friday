@@ -62,11 +62,13 @@ class ContinuityGateTest {
         assertTrue(kinds.contains(ContinuityGate.SignalKind.SOCIAL_RELATIONSHIP))
         assertTrue(kinds.contains(ContinuityGate.SignalKind.MENTAL_STATE))
 
-        val snap = runBlocking { gate.snapshotForTurn(
-            turnIndex = 1,
-            userText = "ايه رايك كده",
-            mentionedEntities = listOf("Alice")
-        )
+        val snap = runBlocking {
+            gate.snapshotForTurn(
+                turnIndex = 1,
+                userText = "ايه رايك كده",
+                mentionedEntities = listOf("Alice")
+            )
+        }
         assertEquals("ar-EG", snap.dialectSignal!!.detectedLanguageMix)
         assertTrue("mental-state hypothesis is expected per turn", snap.mentalState != null)
         assertTrue(
