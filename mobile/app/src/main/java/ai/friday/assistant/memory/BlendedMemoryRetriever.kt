@@ -226,7 +226,10 @@ class BlendedMemoryRetriever(
         "memory.retrieve",
         "galaxy_memory"
     ) {
-        val allNodes = graphStore.query(asOfTime = now)
+        val allNodes = ai.friday.assistant.diagnostics.FridayRuntimeTrace.trace(
+            "memory.load_nodes",
+            "memory_graph_store"
+        ) { graphStore.query(asOfTime = now) }
         if (allNodes.isEmpty()) return@traceSuspend emptyList()
 
         val contextCount = if (context.isNotBlank()) 1 else 0
@@ -247,11 +250,16 @@ class BlendedMemoryRetriever(
         val contextEmbedding = if (contextCount == 1) vectors?.getOrNull(1) else null
         val nodeStart = 1 + contextCount
         val nodeEmbeddings = mutableMapOf<String, FloatArray?>()
-        candidateNodes.forEachIndexed { index, node ->
-            val vector = vectors?.getOrNull(nodeStart + index)
-            nodeEmbeddings[node.id] = vector
-            if (vector != null) {
-                graphStore.updateEmbedding(node.id, embeddingProvider.modelId, vector)
+        ai.friday.assistant.diagnostics.FridayRuntimeTrace.trace(
+            "memory.persist_embeddings",
+            "memory_graph_store"
+        ) {
+            candidateNodes.forEachIndexed { index, node ->
+                val vector = vectors?.getOrNull(nodeStart + index)
+                nodeEmbeddings[node.id] = vector
+                if (vector != null) {
+                    graphStore.updateEmbedding(node.id, embeddingProvider.modelId, vector)
+                }
             }
         }
 
