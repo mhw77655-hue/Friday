@@ -102,6 +102,25 @@ class ModelManagerTest {
     }
 
     @Test
+    fun `point embeddings fail closed when no model is warm and never load one`() = runBlocking {
+        val backend = PointEmbeddingTestBackend()
+        val manager = ModelManager(
+            context = null,
+            scope = CoroutineScope(Dispatchers.Default),
+            backend = backend,
+            autoSweep = false
+        )
+
+        val failure = runCatching {
+            manager.embedWithActiveModel(listOf("query"))
+        }.exceptionOrNull()
+
+        assertTrue(failure is ModelGenerationFailure)
+        assertEquals(0, backend.loadCount)
+        assertEquals(0, backend.embedCalls)
+    }
+
+    @Test
     fun `only the local heuristic is exposed to the human runtime`() {
         val m = manager()
         assertEquals(
