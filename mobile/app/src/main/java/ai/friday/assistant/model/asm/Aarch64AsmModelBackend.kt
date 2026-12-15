@@ -197,7 +197,8 @@ class Aarch64AsmModelBackend(
         supported = setOf(
             ModelBackendCapability.STREAMING,
             ModelBackendCapability.NATIVE_CANCELLATION,
-            ModelBackendCapability.PER_REQUEST_GENERATION_OPTIONS
+            ModelBackendCapability.PER_REQUEST_GENERATION_OPTIONS,
+            ModelBackendCapability.POINT_EMBEDDINGS
         )
     )
 
