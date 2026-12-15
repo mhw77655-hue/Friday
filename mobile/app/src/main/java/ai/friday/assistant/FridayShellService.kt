@@ -183,7 +183,7 @@ internal fun parseOrphanedFridayHelperPids(psOutput: String, currentPid: Int): L
         if (columns.size < 3 || columns.first() !in setOf("shell", "root") ||
             columns.last() != "ai.friday.assistant:device-capability") return@mapNotNull null
         columns.getOrNull(1)?.toIntOrNull()?.takeIf { it > 0 && it != currentPid }
-    }.distinct()
+    }.distinct().toList()
 
 internal fun mergeEnabledAccessibilityServices(current: String?, component: String): String {
     require(component.matches(Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+/[A-Za-z][A-Za-z0-9_.$]*")))
@@ -323,7 +323,7 @@ class FridayShellService private constructor(private val shizukuContext: Context
     constructor() : this(null)
     /** Shizuku supplies the helper's context through this constructor. */
     @androidx.annotation.Keep
-    constructor(context: Context) : this(context.applicationContext)
+    constructor(context: Context) : this(context.applicationContext as Context?)
 
     private val virtualDisplays = ConcurrentHashMap<Int, VirtualDisplay>()
 
