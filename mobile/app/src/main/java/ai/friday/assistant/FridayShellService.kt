@@ -897,144 +897,220 @@ class FridayShellService private constructor(
      * Create a shell-owned, public, own-content-only virtual display. It never mirrors
      * display 0. The caller supplies its ImageReader surface so frames return to Friday.
      */
-    override fun createFridayVirtualDisplay(width: Int, height: Int, densityDpi: Int, surface: Surface): String {
-        if (Process.myUid() != 0 && Process.myUid() != 2000) return "status=rejected; reason=untrusted_shizuku_uid"
-        if (width !in 320..1080 || height !in 480..2412 || densityDpi !in 120..480) {
-            return "status=rejected; reason=display_geometry_out_of_range"
+    override fun initFridayVirtualScreen(ownerToken: IBinder): String {
+        if (Process.myUid() != 0 && Process.myUid() != 2000) {
+            return "status=rejected; reason=untrusted_helper_uid"
         }
-        if (!surface.isValid) return "status=rejected; reason=surface_invalid"
-        return runCatching {
-            val base = shizukuContext ?: systemContext()
-            val shell = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                ShellDisplayContextApi31(base)
-            } else ShellDisplayContext(base)
-            val ctor = DisplayManager::class.java.getDeclaredConstructor(Context::class.java).apply { isAccessible = true }
-            val manager = ctor.newInstance(shell)
-            // Never retry with weaker flags: a public display without
-            // DESTROY_CONTENT_ON_REMOVAL can migrate its task back to display 0.
-            val flags = fridayVirtualDisplayFlags()
-            val display = manager.createVirtualDisplay(
-                "Friday Agent Workspace", width, height, densityDpi, surface, flags
-            ) ?: throw IllegalStateException("Android refused the virtual display")
-            try {
-                val id = display.display.displayId
-                require(id > 0) { "Android returned the default display id" }
-                require(display.display.flags and Display.FLAG_PRIVATE == 0) {
-                    "Android did not honor the public virtual-display flag"
-                }
-                require(display.display.flags and Display.FLAG_PRESENTATION != 0) {
-                    "Android did not honor the presentation-display flag"
-                }
-                virtualDisplays.put(id, display)?.release()
-                "status=verified; display_id=$id; width=$width; height=$height; density_dpi=$densityDpi; shell_uid=${Process.myUid()}; mirrors_default_display=false; destroys_content_on_removal=true"
-            } catch (failure: Throwable) {
-                runCatching { display.release() }
-                throw failure
+        val callerUid = Binder.getCallingUid()
+        val expectedUid = runCatching {
+            shizukuContext?.packageManager?.getApplicationInfo(BuildConfig.APPLICATION_ID, 0)?.uid ?: -1
+        }.getOrDefault(-1)
+        if (expectedUid <= 0 || callerUid != expectedUid) {
+            return "status=rejected; reason=caller_not_friday"
+        }
+        synchronized(virtualScreenLock) {
+            if (virtualScreenOwnerUid == callerUid && virtualScreenOwnerToken === ownerToken) {
+                return "status=verified; owner_uid=" + callerUid
             }
-        }.getOrElse {
-            "status=failed; reason=virtual_display_creation_failed; detail=${it.javaClass.simpleName}"
+            if (virtualScreenOwnerUid != -1 && virtualScreenOwnerUid != callerUid) {
+                return "status=rejected; reason=virtual_screen_already_owned"
+            }
+            try {
+                ownerToken.linkToDeath({
+                    runCatching { releaseAllVirtualDisplays() }
+                    Process.killProcess(Process.myPid())
+                }, 0)
+            } catch (failure: Throwable) {
+                return "status=failed; reason=owner_token_link_failed"
+            }
+            virtualScreenOwnerUid = callerUid
+            virtualScreenOwnerToken = ownerToken
+        }
+        return "status=verified; owner_uid=" + callerUid
+    }
+
+    private fun virtualScreenOwnerError(): String? {
+        if (Process.myUid() != 0 && Process.myUid() != 2000) {
+            return "status=rejected; reason=untrusted_helper_uid"
+        }
+        val ownerUid = virtualScreenOwnerUid
+        if (ownerUid <= 0) return "status=rejected; reason=owner_not_initialized"
+        if (Binder.getCallingUid() != ownerUid) return "status=rejected; reason=caller_not_owner"
+        return null
+    }
+
+    private fun <T> onHelperMain(block: () -> T): T {
+        if (Looper.myLooper() == Looper.getMainLooper()) return block()
+        val completed = CountDownLatch(1)
+        var outcome: Result<T>? = null
+        helperMainHandler.post {
+            outcome = runCatching(block)
+            completed.countDown()
+        }
+        if (!completed.await(15, TimeUnit.SECONDS)) {
+            throw IllegalStateException("helper_main_thread_timeout")
+        }
+        return outcome?.getOrThrow() ?: throw IllegalStateException("helper_main_thread_no_result")
+    }
+
+    private fun releaseAllVirtualDisplays() {
+        onHelperMain {
+            virtualDisplays.entries.toList().forEach { entry ->
+                virtualDisplays.remove(entry.key)
+                runCatching { entry.value.release() }
+                runCatching { virtualDisplaySurfaces.remove(entry.key)?.release() }
+                virtualDisplayFlags.remove(entry.key)
+            }
+        }
+        virtualScreenOwnerUid = -1
+        virtualScreenOwnerToken = null
+    }
+
+    private fun failureToken(failure: Throwable): String =
+        (failure.message ?: failure.javaClass.simpleName)
+            .replace(Regex("[^A-Za-z0-9_.-]"), "_")
+            .take(100)
+
+    override fun createFridayVirtualDisplay(width: Int, height: Int, densityDpi: Int, surface: Surface): String {
+        virtualScreenOwnerError()?.let { return it }
+        if (width !in 320..1080 || height !in 640..2400 || densityDpi !in 120..640 || !surface.isValid) {
+            return "status=rejected; reason=display_arguments_out_of_range"
+        }
+        if (virtualDisplays.isNotEmpty()) {
+            val existing = virtualDisplays.entries.first()
+            if (virtualDisplaySurfaces[existing.key] !== surface) runCatching { surface.release() }
+            return "status=already_running; display_id=" + existing.key
+        }
+        return runCatching {
+            val created = onHelperMain {
+                virtualDisplaySystem.createDisplay(width, height, densityDpi, surface)
+            }
+            virtualDisplays[created.id] = created.display
+            virtualDisplaySurfaces[created.id] = surface
+            virtualDisplayFlags[created.id] = created.flags
+            "status=verified; display_id=" + created.id +
+                "; width=" + width +
+                "; height=" + height +
+                "; density_dpi=" + densityDpi +
+                "; flags=" + created.flags +
+                "; trusted=" + created.trusted +
+                "; ime_hidden=" + created.imeHidden +
+                "; own_content_only=true; mirrors_default_display=false"
+        }.getOrElse { failure ->
+            runCatching { surface.release() }
+            "status=failed; reason=" + failureToken(failure)
         }
     }
 
     override fun releaseFridayVirtualDisplay(displayId: Int): String {
-        if (Process.myUid() != 0 && Process.myUid() != 2000) return "status=rejected; reason=untrusted_shizuku_uid"
-        if (displayId <= 0) return "status=rejected; reason=invalid_display_id"
-        val display = virtualDisplays.remove(displayId) ?: return "status=already_released"
-        return runCatching { display.release(); "status=verified; released=true; display_id=$displayId" }
-            .getOrElse { "status=failed; reason=display_release_failed" }
+        virtualScreenOwnerError()?.let { return it }
+        if (displayId <= 0) return "status=rejected; reason=unknown_display"
+        val display = virtualDisplays[displayId] ?: return "status=rejected; reason=unknown_display"
+        return runCatching {
+            onHelperMain {
+                virtualDisplays.remove(displayId)
+                display.release()
+                virtualDisplaySurfaces.remove(displayId)?.release()
+                virtualDisplayFlags.remove(displayId)
+            }
+            "status=verified; display_id=" + displayId + "; released=true"
+        }.getOrElse { failure ->
+            "status=failed; reason=" + failureToken(failure)
+        }
     }
 
     override fun launchFridayOnVirtualDisplay(displayId: Int): String {
-        if (Process.myUid() != 0 && Process.myUid() != 2000) return "status=rejected; reason=untrusted_shizuku_uid"
-        if (displayId <= 0 || !virtualDisplays.containsKey(displayId)) return "status=rejected; reason=unknown_display"
-        val result = runFixed(
-            "am", "start", "--display", displayId.toString(),
-            "--activity-new-task", "--activity-multiple-task",
-            "-n", "ai.friday.assistant/.MainActivity"
-        )
-        return if (result.contains("Error:", ignoreCase = true) || result.startsWith("unavailable:") || result == "timeout") {
-            "status=failed; reason=friday_launch_failed"
-        } else {
-            "status=requested; display_id=$displayId; package=ai.friday.assistant"
+        virtualScreenOwnerError()?.let { return it }
+        if (displayId <= 0 || !virtualDisplays.containsKey(displayId)) {
+            return "status=rejected; reason=unknown_display"
+        }
+        return runCatching {
+            onHelperMain { virtualDisplaySystem.launchFriday(displayId) }
+        }.getOrElse { failure ->
+            "status=failed; reason=" + failureToken(failure)
         }
     }
 
     override fun tapFridayVirtualDisplay(displayId: Int, x: Int, y: Int): String {
-        if (Process.myUid() != 0 && Process.myUid() != 2000) return "status=rejected; reason=untrusted_shizuku_uid"
-        if (displayId <= 0 || !virtualDisplays.containsKey(displayId)) return "status=rejected; reason=unknown_display"
-        if (x !in 0 until 540 || y !in 0 until 1200) return "status=rejected; reason=coordinates_out_of_range"
-        val result = runFixed("input", "-d", displayId.toString(), "tap", x.toString(), y.toString())
-        return if (result.startsWith("unavailable:") || result == "timeout" || result.contains("Error:", true)) {
-            "status=failed; reason=input_injection_failed"
-        } else "status=dispatched; display_id=$displayId"
+        virtualScreenOwnerError()?.let { return it }
+        if (displayId <= 0 || !virtualDisplays.containsKey(displayId)) {
+            return "status=rejected; reason=unknown_display"
+        }
+        if (x !in 0 until 540 || y !in 0 until 1200) {
+            return "status=rejected; reason=coordinates_out_of_range"
+        }
+        return runCatching {
+            if (virtualDisplaySystem.tap(displayId, x, y)) {
+                "status=dispatched; display_id=" + displayId + "; x=" + x + "; y=" + y
+            } else {
+                "status=failed; reason=input_injection_rejected"
+            }
+        }.getOrElse { failure ->
+            "status=failed; reason=" + failureToken(failure)
+        }
     }
 
     override fun swipeFridayVirtualDisplay(
         displayId: Int, x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Int
     ): String {
-        if (Process.myUid() != 0 && Process.myUid() != 2000) return "status=rejected; reason=untrusted_shizuku_uid"
-        if (displayId <= 0 || !virtualDisplays.containsKey(displayId)) return "status=rejected; reason=unknown_display"
+        virtualScreenOwnerError()?.let { return it }
+        if (displayId <= 0 || !virtualDisplays.containsKey(displayId)) {
+            return "status=rejected; reason=unknown_display"
+        }
         if (listOf(x1, x2).any { it !in 0 until 540 } ||
             listOf(y1, y2).any { it !in 0 until 1200 } ||
-            durationMs !in 100..2_000) return "status=rejected; reason=swipe_arguments_out_of_range"
-        val result = runFixed(
-            "input", "-d", displayId.toString(), "swipe",
-            x1.toString(), y1.toString(), x2.toString(), y2.toString(), durationMs.toString()
-        )
-        return if (result.startsWith("unavailable:") || result == "timeout" || result.contains("Error:", true)) {
-            "status=failed; reason=swipe_injection_failed"
-        } else "status=dispatched; display_id=$displayId"
+            durationMs !in 100..2_000) {
+            return "status=rejected; reason=swipe_arguments_out_of_range"
+        }
+        return runCatching {
+            if (virtualDisplaySystem.swipe(displayId, x1, y1, x2, y2, durationMs)) {
+                "status=dispatched; display_id=" + displayId + "; duration_ms=" + durationMs
+            } else {
+                "status=failed; reason=input_injection_rejected"
+            }
+        }.getOrElse { failure ->
+            "status=failed; reason=" + failureToken(failure)
+        }
     }
 
     override fun keyFridayVirtualDisplay(displayId: Int, keyCode: Int): String {
-        if (Process.myUid() != 0 && Process.myUid() != 2000) return "status=rejected; reason=untrusted_shizuku_uid"
-        if (displayId <= 0 || !virtualDisplays.containsKey(displayId)) return "status=rejected; reason=unknown_display"
+        virtualScreenOwnerError()?.let { return it }
+        if (displayId <= 0 || !virtualDisplays.containsKey(displayId)) {
+            return "status=rejected; reason=unknown_display"
+        }
         if (keyCode !in setOf(4, 19, 20, 21, 22, 61, 62, 66, 67, 82)) {
             return "status=rejected; reason=key_code_not_allowlisted"
         }
-        val result = runFixed("input", "-d", displayId.toString(), "keyevent", keyCode.toString())
-        return if (result.startsWith("unavailable:") || result == "timeout" || result.contains("Error:", true)) {
-            "status=failed; reason=key_injection_failed"
-        } else "status=dispatched; display_id=$displayId; key_code=$keyCode"
+        return runCatching {
+            if (virtualDisplaySystem.key(displayId, keyCode)) {
+                "status=dispatched; display_id=" + displayId + "; key_code=" + keyCode
+            } else {
+                "status=failed; reason=input_injection_rejected"
+            }
+        }.getOrElse { failure ->
+            "status=failed; reason=" + failureToken(failure)
+        }
     }
 
     override fun typeFridayVirtualDisplay(displayId: Int, text: String): String {
-        if (Process.myUid() != 0 && Process.myUid() != 2000) return "status=rejected; reason=untrusted_shizuku_uid"
-        if (displayId <= 0 || !virtualDisplays.containsKey(displayId)) return "status=rejected; reason=unknown_display"
+        virtualScreenOwnerError()?.let { return it }
+        if (displayId <= 0 || !virtualDisplays.containsKey(displayId)) {
+            return "status=rejected; reason=unknown_display"
+        }
         if (text.length !in 1..200 || text.any { it.code !in 0x20..0x7e }) {
             return "status=rejected; reason=text_out_of_range_or_unsupported"
         }
-        val encoded = text.replace("%", "%25").replace(" ", "%s")
-        val result = runFixed("input", "-d", displayId.toString(), "text", encoded)
-        return if (result.startsWith("unavailable:") || result == "timeout" || result.contains("Error:", true)) {
-            "status=failed; reason=text_injection_failed"
-        } else "status=dispatched; display_id=$displayId; character_count=${text.length}"
+        return runCatching {
+            if (virtualDisplaySystem.typeText(displayId, text)) {
+                "status=dispatched; display_id=" + displayId + "; character_count=" + text.length
+            } else {
+                "status=failed; reason=key_injection_rejected"
+            }
+        }.getOrElse { failure ->
+            "status=failed; reason=" + failureToken(failure)
+        }
     }
 
-    private fun systemContext(): Context {
-        val activityThread = Class.forName("android.app.ActivityThread")
-        val current = runCatching { activityThread.getMethod("currentActivityThread").invoke(null) }.getOrNull()
-            ?: activityThread.getMethod("systemMain").invoke(null)
-        return activityThread.getMethod("getSystemContext").invoke(current) as Context
-    }
-
-    private open class ShellDisplayContext(base: Context) : ContextWrapper(base) {
-        override fun getPackageName(): String = "com.android.shell"
-        override fun getOpPackageName(): String = "com.android.shell"
-        override fun getApplicationContext(): Context = this
-    }
-
-    @androidx.annotation.RequiresApi(Build.VERSION_CODES.S)
-    private class ShellDisplayContextApi31(base: Context) : ShellDisplayContext(base) {
-        override fun getAttributionSource(): AttributionSource =
-            AttributionSource.Builder(Process.myUid()).setPackageName("com.android.shell").build()
-    }
-
-    /**
-     * Enables only Friday's own AccessibilityService through the already owner-authorized
-     * Shizuku shell identity. Existing enabled services are preserved.
-     * No generic component or shell command crosses this Binder boundary.
-     */
     override fun enableFridayAccessibilityService(allowExistingServices: Boolean): String {
         val uid = Process.myUid()
         if (uid != 0 && uid != 2000) return "status=rejected; reason=untrusted_shizuku_uid"
