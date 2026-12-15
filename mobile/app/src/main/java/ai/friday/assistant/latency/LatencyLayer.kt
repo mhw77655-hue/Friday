@@ -576,7 +576,7 @@ class LatencyPipeline(
                         id, ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.LOCAL_FALLBACK_SELECTED,
                         ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Route.MODEL_FREE
                     )
-                    appendTurn(Turn(fromFriday = true, text = localReply, providerSucceeded = false, voiceTurnId = voiceTurnId, cognitionCompleted = true))
+                    appendTurn(Turn(fromFriday = true, text = localReply, providerSucceeded = false, voiceTurnId = voiceTurnId, cognitionCompleted = processResult.success))
                     logTurn(true, localReply)
                     reactorFirstSegment()
                     _phase.value = LatencyLayer.Phase.REPLYING
