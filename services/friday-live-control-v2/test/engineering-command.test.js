@@ -191,3 +191,50 @@ test("validates correlated completed results and rejects mismatched identities",
     ...result, identity_sha256: "0".repeat(64)
   }, { commandId: command.command_id, identitySha256: command.identity_sha256 }), /invalid engineering command evidence/);
 });
+
+
+test("allows scoped Shizuku accessibility activation and virtual second-screen operations", () => {
+  const start = buildEngineeringCommand(
+    "ui.second_screen.start", {}, "virtual-screen-start-0001", revision, 1_800_000_000_000
+  );
+  const shot = buildEngineeringCommand(
+    "ui.second_screen.screenshot", {}, "virtual-screen-shot-0001", revision, 1_800_000_000_000
+  );
+  const tap = buildEngineeringCommand(
+    "ui.second_screen.tap", { display_id: 3, x: 120, y: 240 },
+    "virtual-screen-tap-0001", revision, 1_800_000_000_000
+  );
+  const type = buildEngineeringCommand(
+    "ui.second_screen.type", { display_id: 3, text: "Friday test" },
+    "virtual-screen-type-0001", revision, 1_800_000_000_000
+  );
+  const stop = buildEngineeringCommand(
+    "ui.second_screen.stop", {}, "virtual-screen-stop-0001", revision, 1_800_000_000_000
+  );
+  const enable = buildEngineeringCommand(
+    "ui.enable_accessibility", {}, "accessibility-enable-0001", revision, 1_800_000_000_000
+  );
+
+  for (const command of [start, shot, tap, type, stop, enable]) {
+    assert.equal(command.manifest_hash, LEGACY_ENGINEERING_MANIFEST_HASH);
+    assert.ok(!ENGINEERING_READ_ONLY_OPERATIONS.has(command.operation));
+  }
+  assert.deepEqual(ENGINEERING_ARGUMENT_CONTRACTS["ui.second_screen.tap"].required, ["display_id", "x", "y"]);
+  assert.deepEqual(ENGINEERING_ARGUMENT_CONTRACTS["ui.second_screen.type"].required, ["display_id", "text"]);
+  assert.throws(() => buildEngineeringCommand(
+    "ui.second_screen.tap", { display_id: 0, x: 0, y: 0 },
+    "virtual-screen-tap-invalid", revision
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "ui.second_screen.tap", { display_id: 3, x: -1, y: 0 },
+    "virtual-screen-tap-invalid2", revision
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "ui.second_screen.type", { display_id: 3, text: "unsafe\ntext" },
+    "virtual-screen-type-invalid", revision
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "ui.second_screen.start", { display_id: 0 },
+    "virtual-screen-start-invalid", revision
+  ), /arguments_invalid/);
+});
