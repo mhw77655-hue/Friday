@@ -145,6 +145,29 @@ class BlendedMemoryRetriever(
         }
     }
 
+    private fun persistEmbeddingSafely(nodeId: String, modelId: String, vector: FloatArray) {
+        try {
+            if (!graphStore.updateEmbedding(nodeId, modelId, vector)) {
+                ai.friday.assistant.diagnostics.FridayRuntimeTrace.instant(
+                    "memory.embedding.persist_not_applied",
+                    "memory_graph_store",
+                    IllegalStateException("embedding_persistence_not_applied")
+                )
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            // Persistence is an optimization, not a prerequisite for this
+            // turn's retrieval. The vector remains in nodeEmbeddings for the
+            // current query; a later turn can safely recompute it.
+            ai.friday.assistant.diagnostics.FridayRuntimeTrace.instant(
+                "memory.embedding.persist_failed",
+                "memory_graph_store",
+                failure
+            )
+        }
+    }
+
     private suspend fun safeEmbedBatch(texts: List<String>): List<FloatArray>? =
         asyncEmbeddingLock.withLock {
             if (texts.isEmpty()) return@withLock emptyList()
@@ -293,7 +316,7 @@ class BlendedMemoryRetriever(
                     missingNodes.forEachIndexed { index, node ->
                         val vector = newVectors?.getOrNull(index)
                         if (vector != null) {
-                            graphStore.updateEmbedding(node.id, modelIdForTurn, vector)
+                            persistEmbeddingSafely(node.id, modelIdForTurn, vector)
                         }
                     }
                 }
