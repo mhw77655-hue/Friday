@@ -73,6 +73,15 @@ class FridayShellServiceParsingTest {
     }
 
     @Test
+    fun `other accessibility service count excludes Friday and deduplicates entries`() {
+        val friday = "ai.friday.assistant/ai.friday.assistant.voice.FridayAccessibilityService"
+        val existing = "com.example.one/.OneService:com.example.one/.OneService:$friday"
+        assertEquals(1, countOtherEnabledAccessibilityServices(existing, friday))
+        assertEquals(0, countOtherEnabledAccessibilityServices(friday, friday))
+        assertEquals(0, countOtherEnabledAccessibilityServices(null, friday))
+    }
+
+    @Test
     fun `accessibility service merge handles null and empty settings safely`() {
         val friday = "ai.friday.assistant/ai.friday.assistant.voice.FridayAccessibilityService"
         assertEquals(friday, mergeEnabledAccessibilityServices(null, friday))
