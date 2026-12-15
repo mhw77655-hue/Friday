@@ -42,6 +42,11 @@ class CodeTraceTests(unittest.TestCase):
         frames = list(MODULE.stack_locations("at ai.friday.Engine.run(Engine.kt:42)\n"))
         self.assertEqual(frames, [("Engine.kt", 42, "at ai.friday.Engine.run(Engine.kt:42)")])
 
+    def test_logcat_prefixed_stack_frame_is_supported(self):
+        line = "12-15 16:04:38.123  1234  1234 E AndroidRuntime: at ai.friday.Engine.run(Engine.kt:42)\\n"
+        frames = list(MODULE.stack_locations(line))
+        self.assertEqual(frames, [("Engine.kt", 42, line.strip())])
+
     def test_arbitrary_log_text_is_not_misclassified_as_a_stack_frame(self):
         frames = list(MODULE.stack_locations(
             "Skipped Aarch64AsmWorkerLaunchInstrumentedTest.kt:63\n"
