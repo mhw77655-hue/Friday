@@ -944,7 +944,8 @@ class FridayShellService private constructor(
     ): String {
         if (Process.myUid() != 0 && Process.myUid() != 2000) return "status=rejected; reason=untrusted_shizuku_uid"
         if (displayId <= 0 || !virtualDisplays.containsKey(displayId)) return "status=rejected; reason=unknown_display"
-        if (listOf(x1, x2).any { it !in 0..540 } || listOf(y1, y2).any { it !in 0..1200 } ||
+        if (listOf(x1, x2).any { it !in 0 until 540 } ||
+            listOf(y1, y2).any { it !in 0 until 1200 } ||
             durationMs !in 100..2_000) return "status=rejected; reason=swipe_arguments_out_of_range"
         val result = runFixed(
             "input", "-d", displayId.toString(), "swipe",
