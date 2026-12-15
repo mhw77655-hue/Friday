@@ -396,6 +396,19 @@ class LatencyPipelineTest {
     // ------------------------------------------------------------- ack only
 
     @Test
+    fun `voice identity is retained for local action acknowledgements`() {
+        val r = Recorder()
+        val p = r.pipeline()
+
+        p.ackOnly("open settings", "Opening settings.", voiceTurnId = "voice-action-1")
+
+        assertEquals(
+            listOf("voice-action-1", "voice-action-1"),
+            p.turns.value.mapNotNull { it.voiceTurnId }
+        )
+    }
+
+    @Test
     fun `ack-only records both turns, speaks, and never calls the brain`() {
         val r = Recorder()
         val p = r.pipeline()
