@@ -88,7 +88,8 @@ interface IFridayShellService : IInterface {
                 TRANSACTION_INIT_FRIDAY_VIRTUAL_SCREEN -> {
                     data.enforceInterface(DESCRIPTOR)
                     val ownerToken = data.readStrongBinder()
-                    val result = initFridayVirtualScreen(ownerToken)
+                    val result = ownerToken?.let(::initFridayVirtualScreen)
+                        ?: "status=rejected; reason=owner_token_missing"
                     reply?.writeNoException()
                     reply?.writeString(result)
                     return true
