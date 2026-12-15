@@ -13,7 +13,7 @@ import java.util.UUID
 @RunWith(AndroidJUnit4::class)
 class AndroidMemoryGraphStoreForgetInstrumentedTest {
     @Test
-    fun `model identified embeddings round trip and are erased by forget`() {
+    fun modelIdentifiedEmbeddingsRoundTripAndAreErasedByForget() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val databaseName = "embedding-roundtrip-${UUID.randomUUID()}.db"
         val store = AndroidMemoryGraphStore(context, databaseName)
