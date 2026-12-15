@@ -6,7 +6,7 @@ export const ENGINEERING_OPERATIONS = new Set([
   "memory.query", "memory.history", "memory.add_fact", "tasks.list", "models.status",
   "models.set_active_provider", "models.load_model", "models.unload_model", "models.refresh_health",
   "runtime.status", "diagnostics.status", "diagnostics.process_exits", "diagnostics.failures",
-  "events.observe", "ui.snapshot", "ui.act", "ui.enable_accessibility", "ui.second_screen.start", "ui.second_screen.status", "ui.second_screen.screenshot", "ui.second_screen.tap", "ui.second_screen.type", "ui.second_screen.stop", "system.graph", "runtime.refresh_inventory",
+  "events.observe", "ui.snapshot", "ui.act", "ui.enable_accessibility", "ui.second_screen.start", "ui.second_screen.status", "ui.second_screen.screenshot", "ui.second_screen.tap", "ui.second_screen.type", "ui.second_screen.swipe", "ui.second_screen.key", "ui.second_screen.stop", "system.graph", "runtime.refresh_inventory",
   "objectives.status", "builder.status", "builder.kick", "device.packages.scan", "device.packages.page"
 ]);
 
@@ -36,6 +36,8 @@ export const ENGINEERING_ARGUMENT_CONTRACTS = Object.freeze({
   "ui.second_screen.screenshot": Object.freeze({ required: Object.freeze([]), optional: Object.freeze([]) }),
   "ui.second_screen.tap": Object.freeze({ required: Object.freeze(["display_id", "x", "y"]), optional: Object.freeze([]) }),
   "ui.second_screen.type": Object.freeze({ required: Object.freeze(["display_id", "text"]), optional: Object.freeze([]) }),
+  "ui.second_screen.swipe": Object.freeze({ required: Object.freeze(["display_id", "x1", "y1", "x2", "y2", "duration_ms"]), optional: Object.freeze([]) }),
+  "ui.second_screen.key": Object.freeze({ required: Object.freeze(["display_id", "key_code"]), optional: Object.freeze([]) }),
   "ui.second_screen.stop": Object.freeze({ required: Object.freeze([]), optional: Object.freeze([]) }),
   "device.packages.scan": Object.freeze({ required: Object.freeze([]), optional: Object.freeze([]) }),
   "device.packages.page": Object.freeze({ required: Object.freeze(["offset", "limit"]), optional: Object.freeze([]) })
@@ -101,6 +103,22 @@ export function buildEngineeringCommand(operation, argumentsValue, idempotencyKe
        !Number.isSafeInteger(args.display_id) || args.display_id < 1 ||
        !Number.isSafeInteger(args.x) || args.x < 0 || args.x > 1080 ||
        !Number.isSafeInteger(args.y) || args.y < 0 || args.y > 2412)) {
+    throw new Error("engineering_command_arguments_invalid");
+  }
+  if (operation === "ui.second_screen.swipe" &&
+      (argumentKeys.length !== 6 || argumentKeys.join(",") !== "display_id,duration_ms,x1,x2,y1,y2" ||
+       !Number.isSafeInteger(args.display_id) || args.display_id < 1 ||
+       !Number.isSafeInteger(args.x1) || args.x1 < 0 || args.x1 >= 540 ||
+       !Number.isSafeInteger(args.x2) || args.x2 < 0 || args.x2 >= 540 ||
+       !Number.isSafeInteger(args.y1) || args.y1 < 0 || args.y1 >= 1200 ||
+       !Number.isSafeInteger(args.y2) || args.y2 < 0 || args.y2 >= 1200 ||
+       !Number.isSafeInteger(args.duration_ms) || args.duration_ms < 100 || args.duration_ms > 2000)) {
+    throw new Error("engineering_command_arguments_invalid");
+  }
+  if (operation === "ui.second_screen.key" &&
+      (argumentKeys.length !== 2 || argumentKeys[0] !== "display_id" || argumentKeys[1] !== "key_code" ||
+       !Number.isSafeInteger(args.display_id) || args.display_id < 1 ||
+       ![4, 19, 20, 21, 22, 61, 62, 66, 67, 82].includes(args.key_code))) {
     throw new Error("engineering_command_arguments_invalid");
   }
   if (operation === "ui.second_screen.type" &&
