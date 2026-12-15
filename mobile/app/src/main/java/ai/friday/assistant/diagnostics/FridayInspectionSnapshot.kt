@@ -57,7 +57,6 @@ data class FridayInspectionSnapshot(
     val inferenceActiveGenerationCount: Int = 0,
     val inferenceCapabilities: Set<String> = emptySet(),
     val inferenceActivePointEmbeddingCount: Int = 0,
-    val inferenceActivePointEmbeddingCount: Int = 0,
     val voiceHostState: String = "UNKNOWN",
     val voiceState: String = "UNKNOWN",
     val voiceRestartCount: Int = 0,
@@ -230,7 +229,8 @@ data class FridayInspectionSnapshot(
         private val INFERENCE_RUNTIME_STATES = setOf("UNKNOWN", "SERVICE_READY", "SERVICE_DEGRADED")
         private val INFERENCE_CAPABILITIES = setOf(
             "STREAMING", "NATIVE_CANCELLATION", "SESSION_REUSE", "STRUCTURED_REASONING_EVENTS",
-            "TOOL_CALL_EVENTS", "MODEL_INTROSPECTION", "MEMORY_BUDGET_CONTROL", "RUNTIME_DIAGNOSTICS"
+            "TOOL_CALL_EVENTS", "MODEL_INTROSPECTION", "MEMORY_BUDGET_CONTROL", "RUNTIME_DIAGNOSTICS",
+            "PER_REQUEST_GENERATION_OPTIONS", "POINT_EMBEDDINGS"
         )
         private val VOICE_HOST_STATES = setOf("UNKNOWN", "OFFLINE", "BINDING", "BOUND", "REBINDING", "DISABLED")
         private val VOICE_STATES = setOf("UNKNOWN", "CREATED", "STARTING", "READY", "BUSY", "DEGRADED", "FAILED", "RESTARTING", "STOPPED")
