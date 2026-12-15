@@ -601,13 +601,14 @@ class BodyCoordinator(
 
     private suspend fun routeInputText(text: String) {
         if (text.isBlank()) return
+        val voiceTurnId = currentVoiceTurnId()
         beginTurn(text)
 
         val hasPhoneIntent =
             ai.friday.assistant.voice.PhoneCommandInterpreter.parse(text) != null ||
                 phoneCommandOrchestrator.hasPendingConfirmation()
         if (hasPhoneIntent) {
-            handlePhoneOutcome(phoneCommandOrchestrator.handle(text), text)
+            handlePhoneOutcome(phoneCommandOrchestrator.handle(text), text, voiceTurnId)
             return
         }
 
@@ -631,22 +632,22 @@ class BodyCoordinator(
             } else accessibilityScreen
             when (val plan = phoneActionPlanner.plan(text, screen)) {
                 is ai.friday.assistant.voice.PhoneActionPlanner.Result.Action ->
-                    handlePhoneOutcome(phoneCommandOrchestrator.handlePlanned(text, plan.command), text)
+                    handlePhoneOutcome(phoneCommandOrchestrator.handlePlanned(text, plan.command), text, voiceTurnId)
                 is ai.friday.assistant.voice.PhoneActionPlanner.Result.Clarification ->
-                    handlePhoneFeedback(text, plan.question)
+                    handlePhoneFeedback(text, plan.question, voiceTurnId)
                 ai.friday.assistant.voice.PhoneActionPlanner.Result.NotPhoneAction ->
-                    generateResponse(text)
+                    generateResponse(text, voiceTurnId)
                 is ai.friday.assistant.voice.PhoneActionPlanner.Result.Unavailable ->
-                    handlePhoneFeedback(text, plan.reason)
+                    handlePhoneFeedback(text, plan.reason, voiceTurnId)
             }
             return
         }
 
-        generateResponse(text)
+        generateResponse(text, voiceTurnId)
     }
 
-    private fun handlePhoneFeedback(commandText: String, feedback: String) {
-        LatencyLayer.ackOnly(commandText, feedback, voiceTurnId = currentVoiceTurnId())
+    private fun handlePhoneFeedback(commandText: String, feedback: String, voiceTurnId: String?) {
+        LatencyLayer.ackOnly(commandText, feedback, voiceTurnId = voiceTurnId)
         emitEvent(BodyEvent.Reset)
     }
 
