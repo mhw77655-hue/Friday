@@ -5100,3 +5100,33 @@ This is an append-only engineering checkpoint. It does not supersede the physica
 3. Execute the packaged AArch64 worker in Friday's real app sandbox; load the pinned resident model and record model/backend identity, resource admission, first token, generation, memory/latency and unload/reload across process restart.
 4. Re-test only those UI findings whose report evidence was not tied to Friday's package. Keep F-009/F-013 unconfirmed unless actual device reproduction contradicts the exact installed source.
 5. Keep PR #483 draft until the physical acceptance gates are evidenced or explicitly carried as owner-approved blockers. Do not merge or release on emulator success alone.
+
+
+### 48.25.47 — 2026-12-15: exact-head CI completed; audit and device evidence qualified
+
+#### Exact-head CI run 49441080382
+
+- PR #483 exact head: `a4d18e4d65c1b2fc12e707870b5118cb7c45cc40`. Run [49441080382](https://github.com/mhw77655-hue/Friday/actions/runs/49441080382) completed successfully; all jobs required for the PR build passed.
+- JVM aggregate: **2,541 tests, 0 failures, 0 errors, 0 skipped**.
+- Android API 35 x86_64 disposable emulator: **123 instrumented tests, 0 failures, 1 skipped**. Exact skip: `Aarch64AsmWorkerLaunchInstrumentedTest.packagedWorkerSelectionExecutesInsideFridayAppSandbox`; the emulator cannot execute AArch64. The log briefly reports 124 tests finished while Gradle summary reports 123 tests started; use the JUnit report as authoritative and investigate the one-test discrepancy before expanding this as a count claim.
+- Python harness and contract tests, source inventory, embedded OmniRoute preparation, debug APK build, Android Lint and focused model identity / Builder / AntiGem bridge / Memory / cognition regression suites passed. The AArch64 worker was built and QEMU checks ran; this is not handset execution.
+- Android Lint: 0 errors, 141 warnings, 5 hints. These warnings are not all confirmed defects; preserve them for triage rather than suppressing them wholesale.
+- Mutation-sensitivity campaign and disposable-key release smoke build were skipped by their explicit `workflow_dispatch`-only conditions. The mainline signing gate was skipped for this PR. No signed release was produced.
+- Debug candidate artifact `unverified-debug-apk-candidate` ID `16835236196`; APK SHA-256 `76e961c2ac12f72062d3b08c810f06459d54a4053b20afb446e277f765de76ac`. It is a debug acceptance candidate only, not an installable signed update for the existing app identity.
+- Emulator evidence artifact ID `16833723948`; whole-repository source audit artifact ID `16834845795`; whole-app trace artifact ID `16834840859`.
+
+#### Source-audit artifact triage
+
+- The audit artifact inventories 1,198 tracked code/config files (209,821 lines), scans 627 production Kotlin files, syntax-compiles 42 Python files and syntax-checks 8 shell scripts.
+- It emits 328 heuristic deviations and 603 observations with zero model calls. Deviation categories: 236 named dependency wires, 51 fixed thresholds, 32 fixed classifications, 9 meaning-arbiter signals. These are static pattern matches, not 328 confirmed defects. Many thresholds are resource/safety bounds; do not remove them mechanically.
+- Its own self-audit emits 7 additional threshold signals in `.ralph/audit.py`; it explicitly leaves them open and makes no patch. This is a tooling-quality finding, not a production-app failure.
+- Continue manual triage against VISION.md Sections 4, 12 and 13; record only semantically validated findings with exact call-path evidence. No source patch was justified solely by the scanner counts.
+
+#### Live device recheck
+
+- Live Control status briefly reported `connected=true`, `enrolled=true`, `revoked=false`, but the snapshot was stale and had no app version/source revision. A fresh privacy-minimised inspection request failed with `snapshot_validation_failed`. A subsequent bridge-health check failed because the tunnel client had not been seen for more than 300 seconds. The device connection is therefore intermittent and no fresh phone snapshot was obtained.
+- Do not claim physical acceptance. The physical ARM64 worker execution, Shizuku process/RAM recovery, resident model load/inference, Qwen3.5 template acceptance and persistence across restart remain open.
+
+#### Release decision
+
+PR #483 remains draft and unmerged. Do not merge or publish the debug candidate. Next action is to stabilize the enrolled phone tunnel, obtain a fresh validated snapshot, and execute the physical acceptance gates. In parallel, manually triage the static-audit signals and inspect the 141 lint warnings without weakening safety/resource controls.
