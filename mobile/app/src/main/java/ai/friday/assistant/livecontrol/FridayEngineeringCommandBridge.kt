@@ -18,6 +18,7 @@ import ai.friday.assistant.model.ModelAdmissionRejectedException
 import ai.friday.assistant.model.OrganRole
 import ai.friday.assistant.model.FinishReason
 import ai.friday.assistant.model.storage.UniversalGgufImporter
+import ai.friday.assistant.model.storage.ImportedModelVaultPathPolicy
 import ai.friday.assistant.model.storage.OfflineModelCatalog
 import ai.friday.assistant.model.storage.OfflineModelLibrary
 import ai.friday.assistant.model.storage.GgufInspector
