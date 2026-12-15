@@ -26,6 +26,11 @@ interface PointEmbeddingModelBackend {
     suspend fun embedPoints(handle: ModelHandle, texts: List<String>): List<FloatArray>
 }
 
+data class ModelEmbeddingBatch(
+    val modelId: String,
+    val vectors: List<FloatArray>
+)
+
 interface ModelBackend {
 
     /** Load a whole model context and return its handle. */
