@@ -60,6 +60,7 @@ object ScreenBridge {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
             val candidate = IFridayShellService.Stub.asInterface(binder)
             if (candidate == null) {
+                ai.friday.assistant.diagnostics.FridayRuntimeTrace.instant("shizuku.binder.null", "shizuku_bridge")
                 rejectUserService("null service binder")
                 return
             }
@@ -69,6 +70,9 @@ object ScreenBridge {
             val identity = runCatching { candidate.identity() }.getOrNull().orEmpty()
             val uid = Regex("(?:^|;)uid=(\\d+)(?:;|$)").find(identity)?.groupValues?.get(1)?.toIntOrNull()
             if (uid != 0 && uid != 2000) {
+                ai.friday.assistant.diagnostics.FridayRuntimeTrace.instant(
+                    "shizuku.identity.rejected", "shizuku_bridge", IllegalStateException("unverified_identity")
+                )
                 rejectUserService(
                     "rejected Shizuku identity: ${if (uid == null) "unverified" else "uid=$uid"}"
                 )
@@ -77,6 +81,9 @@ object ScreenBridge {
             // A callback can arrive after ensureVerifiedBinding timed out and
             // requested removal. Never publish a late service into the live slot.
             if (!bindingInProgress) {
+                ai.friday.assistant.diagnostics.FridayRuntimeTrace.instant(
+                    "shizuku.connection.late", "shizuku_bridge", IllegalStateException("late_connection")
+                )
                 rejectUserService("late UserService connection after cancellation")
                 return
             }
@@ -85,14 +92,20 @@ object ScreenBridge {
             verifiedIdentity = identity
             bindingInProgress = false
             _status.value = "bound · verified Shizuku uid=$uid"
+            ai.friday.assistant.diagnostics.FridayRuntimeTrace.instant(
+                "shizuku.user_service.verified", "shizuku_bridge", captureMemory = true
+            )
         }
         override fun onServiceDisconnected(name: ComponentName?) {
+            ai.friday.assistant.diagnostics.FridayRuntimeTrace.instant("shizuku.user_service.disconnected", "shizuku_bridge")
             rejectUserService("disconnected")
         }
         override fun onBindingDied(name: ComponentName?) {
+            ai.friday.assistant.diagnostics.FridayRuntimeTrace.instant("shizuku.user_service.binding_died", "shizuku_bridge")
             rejectUserService("binding died")
         }
         override fun onNullBinding(name: ComponentName?) {
+            ai.friday.assistant.diagnostics.FridayRuntimeTrace.instant("shizuku.user_service.null_binding", "shizuku_bridge")
             rejectUserService("empty binding")
         }
     }
@@ -113,10 +126,16 @@ object ScreenBridge {
             Shizuku.unbindUserService(args, connection, true)
         }.isSuccess
         _status.value = if (removed) "${reason}; UserService teardown requested" else reason
+        ai.friday.assistant.diagnostics.FridayRuntimeTrace.instant(
+            if (removed) "shizuku.teardown.requested" else "shizuku.teardown.failed",
+            "shizuku_bridge",
+            if (removed) null else IllegalStateException("teardown_unavailable")
+        )
     }
 
     @Synchronized
     fun bind(context: Context) {
+        ai.friday.assistant.diagnostics.FridayRuntimeTrace.instant("shizuku.bind.requested", "shizuku_bridge")
         val binderAvailable = runCatching { Shizuku.pingBinder() }.getOrElse { failure ->
             bindingInProgress = false
             _status.value = "Shizuku availability check failed: ${failure.javaClass.simpleName}"
@@ -174,6 +193,11 @@ object ScreenBridge {
         } else {
             "unbind failed: ${result.exceptionOrNull()?.javaClass?.simpleName ?: "unknown"}"
         }
+        ai.friday.assistant.diagnostics.FridayRuntimeTrace.instant(
+            if (result.isSuccess) "shizuku.unbind.completed" else "shizuku.unbind.failed",
+            "shizuku_bridge",
+            result.exceptionOrNull()
+        )
     }
 
     /** Refresh the verified identity, including the current helper-process inventory. */
@@ -323,7 +347,17 @@ object ScreenBridge {
                     status == "binding died" || status == "empty binding"
             }
         }
-        if (result != null) return result
+        if (result != null) {
+            ai.friday.assistant.diagnostics.FridayRuntimeTrace.instant(
+                if (result.startsWith("bound · verified")) "shizuku.binding.verified" else "shizuku.binding.rejected",
+                "shizuku_bridge",
+                if (result.startsWith("bound · verified")) null else IllegalStateException("binding_not_verified")
+            )
+            return result
+        }
+        ai.friday.assistant.diagnostics.FridayRuntimeTrace.instant(
+            "shizuku.binding.timeout", "shizuku_bridge", IllegalStateException("binding_timeout")
+        )
         synchronized(this) {
             // A timeout is not proof that the remote start was cancelled. Remove
             // the pending UserService so a later retry cannot accumulate another
