@@ -411,24 +411,33 @@ internal object FridayEngineeringCommandBridge {
                 )
             }
             "ui.enable_accessibility" -> {
-                requireOnlyKeys(args, emptySet())
+                requireOnlyKeys(args, setOf("allow_existing_services"))
+                require(args.has("allow_existing_services")) { "accessibility_consent_argument_required" }
                 val binding = ScreenBridge.ensureVerifiedBinding(context)
                 require(binding.startsWith("bound · verified Shizuku uid=")) { "shizuku_service_unavailable" }
-                val result = ScreenBridge.enableFridayAccessibilityService()
+                val allowExistingServices = args.getBoolean("allow_existing_services")
+                val result = ScreenBridge.enableFridayAccessibilityService(allowExistingServices)
                     ?: throw IllegalStateException("shizuku_service_unavailable")
-                withTimeoutOrNull(5_000L) {
-                    while (!ai.friday.assistant.voice.FridayAccessibilityService.isEnabled()) delay(100L)
-                }
-                val accessibilityRunning = ai.friday.assistant.voice.FridayAccessibilityService.isEnabled()
                 val settingsStatus = result.substringBefore(';').removePrefix("status=")
-                JSONObject()
-                    .put("status", if (settingsStatus == "verified" && accessibilityRunning) {
-                        "verified"
-                    } else if (settingsStatus == "verified") {
-                        "settings_verified_service_not_connected"
-                    } else settingsStatus)
-                    .put("details", result)
-                    .put("accessibility_running", accessibilityRunning)
+                if (settingsStatus == "confirmation_required") {
+                    JSONObject()
+                        .put("status", settingsStatus)
+                        .put("details", result)
+                        .put("accessibility_running", false)
+                } else {
+                    withTimeoutOrNull(5_000L) {
+                        while (!ai.friday.assistant.voice.FridayAccessibilityService.isEnabled()) delay(100L)
+                    }
+                    val accessibilityRunning = ai.friday.assistant.voice.FridayAccessibilityService.isEnabled()
+                    JSONObject()
+                        .put("status", if (settingsStatus == "verified" && accessibilityRunning) {
+                            "verified"
+                        } else if (settingsStatus == "verified") {
+                            "settings_verified_service_not_connected"
+                        } else settingsStatus)
+                        .put("details", result)
+                        .put("accessibility_running", accessibilityRunning)
+                }
             }
             "ui.second_screen.start" -> {
                 requireOnlyKeys(args, emptySet())
