@@ -65,6 +65,7 @@ object ScreenBridge {
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+            if (!bindingInProgress && service?.asBinder()?.isBinderAlive == true) return
             val candidate = IFridayShellService.Stub.asInterface(binder)
             if (candidate == null) {
                 ai.friday.assistant.diagnostics.FridayRuntimeTrace.instant("shizuku.binder.null", "shizuku_bridge")
