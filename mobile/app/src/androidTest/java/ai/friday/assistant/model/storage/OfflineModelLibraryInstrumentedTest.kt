@@ -431,6 +431,8 @@ class OfflineModelLibraryInstrumentedTest {
             repository = "test/model",
             revision = "a".repeat(40),
             filename = filename,
+            githubReleaseTag = "test-release",
+            githubReleaseAssetId = 1L,
             license = "test",
             description = "Pinned download instrumentation fixture",
             expectedMinimumBytes = bytes.size.toLong(),
