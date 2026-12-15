@@ -419,10 +419,16 @@ internal object FridayEngineeringCommandBridge {
                 withTimeoutOrNull(5_000L) {
                     while (!ai.friday.assistant.voice.FridayAccessibilityService.isEnabled()) delay(100L)
                 }
+                val accessibilityRunning = ai.friday.assistant.voice.FridayAccessibilityService.isEnabled()
+                val settingsStatus = result.substringBefore(';').removePrefix("status=")
                 JSONObject()
-                    .put("status", result.substringBefore(';').removePrefix("status="))
+                    .put("status", if (settingsStatus == "verified" && accessibilityRunning) {
+                        "verified"
+                    } else if (settingsStatus == "verified") {
+                        "settings_verified_service_not_connected"
+                    } else settingsStatus)
                     .put("details", result)
-                    .put("accessibility_running", ai.friday.assistant.voice.FridayAccessibilityService.isEnabled())
+                    .put("accessibility_running", accessibilityRunning)
             }
             "ui.second_screen.start" -> {
                 requireOnlyKeys(args, emptySet())
