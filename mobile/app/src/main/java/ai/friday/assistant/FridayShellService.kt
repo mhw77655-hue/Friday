@@ -338,7 +338,7 @@ class FridayShellService private constructor(private val shizukuContext: Context
      */
     private fun cleanupStaleFridayHelperProcesses() {
         if (Process.myUid() != 0 && Process.myUid() != 2000) return
-        val processList = runFixed("ps", "-A")
+        val processList = runFixed("ps", "-A", "-o", "USER,PID,NAME")
         if (processList.startsWith("unavailable:") || processList == "timeout") return
         val stale = parseOrphanedFridayHelperPids(processList, Process.myPid())
         if (stale.isEmpty()) return
