@@ -209,7 +209,12 @@ internal object FridayEngineeringUiOperator {
                 requireOnlyKeys(args, setOf("action", "expected_package"))
                 val binding = ScreenBridge.ensureVerifiedBinding(context)
                 require(binding.startsWith("bound · verified Shizuku uid=")) { "shizuku_service_unavailable" }
-                ai.friday.assistant.livecontrol.FridayVirtualScreenRuntime.start()
+                val started = ai.friday.assistant.livecontrol.FridayVirtualScreenRuntime.start()
+                val firstFrameReady = started.optBoolean("first_frame_ready") ||
+                    started.optBoolean("new_frame_after_launch")
+                started.put("verified", firstFrameReady)
+                if (!firstFrameReady) started.put("reason", "virtual_screen_first_frame_not_observed")
+                started
             }
             "second_screen_status" -> {
                 requireOnlyKeys(args, setOf("action", "expected_package"))
