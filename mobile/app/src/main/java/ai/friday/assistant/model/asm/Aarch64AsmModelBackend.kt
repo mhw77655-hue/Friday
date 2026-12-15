@@ -393,8 +393,17 @@ class Aarch64AsmModelBackend(
         }
     }.flowOn(Dispatchers.IO)
 
-    @OptIn(InternalCoroutinesApi::class)
     override suspend fun embedPoints(handle: ModelHandle, texts: List<String>): List<FloatArray> =
+        ai.friday.assistant.diagnostics.FridayRuntimeTrace.traceSuspend(
+            "worker.point_embeddings",
+            "aarch64_asm_backend",
+            captureMemory = true
+        ) {
+            embedPointsInternal(handle, texts)
+        }
+
+    @OptIn(InternalCoroutinesApi::class)
+    private suspend fun embedPointsInternal(handle: ModelHandle, texts: List<String>): List<FloatArray> =
         withContext(Dispatchers.IO) {
             val request = AsmWorkerProtocol.encodePoint(texts)
             val session = sessions[handle]
