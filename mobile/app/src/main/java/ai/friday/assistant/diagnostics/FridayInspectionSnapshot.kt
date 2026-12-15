@@ -57,6 +57,7 @@ data class FridayInspectionSnapshot(
     val inferenceActiveGenerationCount: Int = 0,
     val inferenceCapabilities: Set<String> = emptySet(),
     val inferenceActivePointEmbeddingCount: Int = 0,
+    val inferenceActivePointEmbeddingCount: Int = 0,
     val voiceHostState: String = "UNKNOWN",
     val voiceState: String = "UNKNOWN",
     val voiceRestartCount: Int = 0,
