@@ -136,7 +136,7 @@ internal object FridayVirtualScreenRuntime {
             )
         }
 
-        val ready = awaitFrameAfter(active, 0L)
+        val ready = awaitFrameAfter(active, active.frameCount.get())
         JSONObject()
             .put("status", if (ready) "frame_ready" else "created_waiting_for_first_frame")
             .put("display_id", id)
