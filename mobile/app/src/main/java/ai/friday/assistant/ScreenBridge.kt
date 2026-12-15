@@ -91,7 +91,9 @@ object ScreenBridge {
                 ai.friday.assistant.diagnostics.FridayRuntimeTrace.instant(
                     "shizuku.connection.late", "shizuku_bridge", IllegalStateException("late_connection")
                 )
-                rejectUserService("late UserService connection after cancellation")
+                if (service?.asBinder()?.isBinderAlive != true) {
+                    rejectUserService("late UserService connection after cancellation")
+                }
                 return
             }
             val remoteBinder = candidate.asBinder()
