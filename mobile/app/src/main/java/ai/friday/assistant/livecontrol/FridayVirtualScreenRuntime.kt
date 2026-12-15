@@ -9,7 +9,11 @@ import android.os.HandlerThread
 import android.os.SystemClock
 import android.util.Base64
 import ai.friday.assistant.ScreenBridge
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
@@ -42,6 +46,8 @@ internal object FridayVirtualScreenRuntime {
 
     @Volatile private var session: Session? = null
     private val lifecycleMutex = Mutex()
+    private val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @Volatile private var lastFailure: String? = null
 
     private suspend fun ensureHelperOwner() {
         val result = ScreenBridge.ensureFridayHelperLifetime()
@@ -50,6 +56,7 @@ internal object FridayVirtualScreenRuntime {
     }
 
     suspend fun start(): JSONObject = lifecycleMutex.withLock {
+        lastFailure = null
         ensureHelperOwner()
         session?.let { active ->
             val previousId = active.displayId
@@ -274,10 +281,23 @@ internal object FridayVirtualScreenRuntime {
         }
         session = null
         closeReader(active.reader, active.thread, active.latestFrame, active.acceptingFrames)
+        lastFailure = null
         JSONObject()
             .put("status", if (released) "stopped" else "already_released")
             .put("display_id", active.displayId)
             .put("release", release)
+    }
+
+    /** Called when Shizuku reports that its helper Binder died; no remote release is possible then. */
+    fun onHelperDied() {
+        cleanupScope.launch {
+            lifecycleMutex.withLock {
+                val active = session ?: return@withLock
+                session = null
+                closeReader(active.reader, active.thread, active.latestFrame, active.acceptingFrames)
+                lastFailure = "shizuku_helper_died"
+            }
+        }
     }
 
     fun status(): JSONObject {
@@ -287,6 +307,7 @@ internal object FridayVirtualScreenRuntime {
             .put("display_id", active?.displayId ?: JSONObject.NULL)
             .put("frame_ready", active?.latestFrame?.get() != null)
             .put("frame_count", active?.frameCount?.get() ?: 0L)
+            .put("last_failure", lastFailure ?: JSONObject.NULL)
     }
 
     private fun Image.toBitmapOrNull(): Bitmap? = runCatching {
