@@ -13,6 +13,36 @@ import java.util.UUID
 @RunWith(AndroidJUnit4::class)
 class AndroidMemoryGraphStoreForgetInstrumentedTest {
     @Test
+    fun `model identified embeddings round trip and are erased by forget`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val databaseName = "embedding-roundtrip-${UUID.randomUUID()}.db"
+        val store = AndroidMemoryGraphStore(context, databaseName)
+        try {
+            store.addFact(
+                subject = "user",
+                predicate = "prefers",
+                `object` = "sensitive phrase",
+                source = "user-memory"
+            )
+            val node = store.allNodes().single()
+            val vector = floatArrayOf(0.1f, -0.2f, 0.3f, -0.4f, 0.5f, -0.6f, 0.7f, -0.8f)
+            assertTrue(store.updateEmbedding(node.id, "friday.point.v1:test-model:d=8", vector))
+
+            val stored = store.allNodes().single()
+            assertEquals("friday.point.v1:test-model:d=8", stored.embeddingModelId)
+            assertTrue(vector.contentEquals(stored.embedding))
+
+            assertEquals(1, store.removeContaining("sensitive phrase"))
+            val forgotten = store.allNodes().single()
+            assertEquals(null, forgotten.embedding)
+            assertEquals(null, forgotten.embeddingModelId)
+        } finally {
+            store.close()
+            context.deleteDatabase(databaseName)
+        }
+    }
+
+    @Test
     fun forgettingRedactsCurrentAndSupersededRowsWithoutDeletingHistory() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val databaseName = "forget-redaction-${UUID.randomUUID()}.db"
