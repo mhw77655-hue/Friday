@@ -126,13 +126,14 @@ internal class FridayVirtualDisplaySystem {
         ).distinct().filter { it != requestedFlags }
         var lastFailure: Throwable? = null
         var display: VirtualDisplay? = null
+        var createdFlags = 0
         for (candidateFlags in listOf(requestedFlags) + fallbackFlags) {
             try {
                 display = displayManager.createVirtualDisplay(
                     "Friday Agent Workspace", width, height, densityDpi, surface, candidateFlags
                 )
                 if (display != null) {
-                    lastFlags = candidateFlags
+                    createdFlags = candidateFlags
                     break
                 }
                 lastFailure = IllegalStateException("android_refused_virtual_display")
@@ -150,7 +151,7 @@ internal class FridayVirtualDisplaySystem {
         return try {
             val id = createdDisplay.display.displayId
             require(id > 0) { "android_returned_default_display" }
-            require(display.display.flags and Display.FLAG_PRIVATE == 0) {
+            require(createdDisplay.display.flags and Display.FLAG_PRIVATE == 0) {
                 "android_created_private_virtual_display"
             }
             require(display.display.flags and Display.FLAG_PRESENTATION != 0) {
@@ -162,7 +163,7 @@ internal class FridayVirtualDisplaySystem {
             CreatedDisplay(
                 display = createdDisplay,
                 id = id,
-                flags = if (trusted) trustedFlags else fridayVirtualDisplayFlags(Build.VERSION.SDK_INT, trusted = false),
+                flags = createdFlags,
                 trusted = trusted,
                 imeHidden = hideIme(id)
             )
