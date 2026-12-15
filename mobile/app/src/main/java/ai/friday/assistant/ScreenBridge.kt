@@ -40,7 +40,8 @@ object ScreenBridge {
 
     /** True only for a connected UserService whose shell/root UID was verified. */
     val isVerifiedBound: Boolean
-        get() = service != null && (verifiedUid == 0 || verifiedUid == 2000) && isVerifiedShizukuStatus(_status.value)
+        get() = service != null && deathLinkedBinder?.isBinderAlive == true &&
+            (verifiedUid == 0 || verifiedUid == 2000) && isVerifiedShizukuStatus(_status.value)
 
     internal fun isVerifiedShizukuStatus(status: String): Boolean =
         status.startsWith("bound · verified Shizuku uid=")
@@ -95,10 +96,7 @@ object ScreenBridge {
             val remoteBinder = candidate.asBinder()
             val deathRecipient = IBinder.DeathRecipient {
                 val stillCurrent = service?.asBinder() === remoteBinder || bindingInProgress
-                if (stillCurrent) {
-                    ai.friday.assistant.livecontrol.FridayVirtualScreenRuntime.onHelperDied()
-                    rejectUserService("Shizuku helper binder died")
-                }
+                if (stillCurrent) rejectUserService("Shizuku helper binder died")
             }
             if (runCatching { remoteBinder.linkToDeath(deathRecipient, 0) }.isFailure) {
                 rejectUserService("Shizuku helper binder already dead")
@@ -123,7 +121,6 @@ object ScreenBridge {
         }
         override fun onServiceDisconnected(name: ComponentName?) {
             ai.friday.assistant.diagnostics.FridayRuntimeTrace.instant("shizuku.user_service.disconnected", "shizuku_bridge")
-            ai.friday.assistant.livecontrol.FridayVirtualScreenRuntime.onHelperDied()
             rejectUserService("disconnected")
         }
         override fun onBindingDied(name: ComponentName?) {
@@ -143,6 +140,7 @@ object ScreenBridge {
      */
     @Synchronized
     private fun rejectUserService(reason: String) {
+        ai.friday.assistant.livecontrol.FridayVirtualScreenRuntime.onHelperDied()
         val args = userServiceArgs
         service = null
         deathLinkedBinder = null
@@ -209,9 +207,11 @@ object ScreenBridge {
      */
     @Synchronized
     fun unbind(context: Context) {
+        ai.friday.assistant.livecontrol.FridayVirtualScreenRuntime.onHelperDied()
         val args = userServiceArgs ?: createUserServiceArgs(context).also { userServiceArgs = it }
         val result = runCatching { Shizuku.unbindUserService(args, connection, true) }
         service = null
+        deathLinkedBinder = null
         bindingInProgress = false
         verifiedUid = null
         verifiedIdentity = null
@@ -302,8 +302,10 @@ object ScreenBridge {
     }
 
     fun onShizukuUnavailable() {
+        ai.friday.assistant.livecontrol.FridayVirtualScreenRuntime.onHelperDied()
         bindingInProgress = false
         service = null
+        deathLinkedBinder = null
         verifiedUid = null
         verifiedIdentity = null
         _status.value = "Shizuku unavailable"
@@ -390,7 +392,9 @@ object ScreenBridge {
             // the pending UserService so a later retry cannot accumulate another
             // orphan beside a late connection from this attempt.
             val args = userServiceArgs
+            ai.friday.assistant.livecontrol.FridayVirtualScreenRuntime.onHelperDied()
             service = null
+            deathLinkedBinder = null
             verifiedUid = null
             verifiedIdentity = null
             bindingInProgress = false
