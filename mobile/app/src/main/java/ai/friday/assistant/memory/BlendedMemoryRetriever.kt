@@ -348,7 +348,10 @@ class BlendedMemoryRetriever(
         val seeds = if (queryEmbedding != null) {
             val queryQuant = EmbeddingMath.binaryQuantize(queryEmbedding)
             val semantic = allNodes.mapNotNull { node ->
-                val vector = node.embedding ?: safeEmbed(node.`object`)
+                val vector = node.embedding?.takeIf {
+                    node.embeddingModelId == embeddingProvider.modelId &&
+                        it.size == embeddingProvider.dimension
+                } ?: safeEmbed(node.`object`)
                 nodeEmbeddings[node.id] = vector
                 vector?.let {
                     node to EmbeddingMath.hammingDistance(
@@ -402,7 +405,10 @@ class BlendedMemoryRetriever(
         return activation.keys
             .mapNotNull { id -> allNodes.find { it.id == id } }
             .map { node ->
-                val nodeVector = nodeEmbeddings[node.id] ?: node.embedding
+                val nodeVector = nodeEmbeddings[node.id] ?: node.embedding?.takeIf {
+                    node.embeddingModelId == embeddingProvider.modelId &&
+                        it.size == embeddingProvider.dimension
+                }
                 val semanticRelevance = if (contextQuantized != null && nodeVector != null &&
                     nodeVector.size == contextEmbedding?.size
                 ) {
