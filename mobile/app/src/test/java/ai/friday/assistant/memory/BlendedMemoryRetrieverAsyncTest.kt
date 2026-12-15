@@ -11,9 +11,10 @@ import org.junit.Test
 class BlendedMemoryRetrieverAsyncTest {
     private class BatchProvider : EmbeddingProvider {
         override val dimension: Int = 8
-        override val modelId: String = "friday.point.v1:test-model:d=8"
+        override var modelId: String = "friday.point.v1:test-model:d=8"
         var calls = 0
         var lastBatch: List<String> = emptyList()
+        val batches = mutableListOf<List<String>>()
 
         override fun embed(text: String): FloatArray =
             throw IllegalStateException("sync embedding must not be used by retrieveAsync")
@@ -21,6 +22,7 @@ class BlendedMemoryRetrieverAsyncTest {
         override suspend fun embedBatchAsync(texts: List<String>): List<FloatArray> {
             calls++
             lastBatch = texts
+            batches += texts
             return texts.mapIndexed { index, text ->
                 FloatArray(dimension) { bit ->
                     if ((text.length + index + bit) % 2 == 0) 1f else -1f
@@ -51,14 +53,35 @@ class BlendedMemoryRetrieverAsyncTest {
         )
 
         assertTrue(results.isNotEmpty())
-        assertEquals("one native batch is used for the complete retrieval", 1, provider.calls)
+        assertEquals("query/context and missing memory vectors use bounded batches", 2, provider.calls)
         assertEquals(
-            listOf("brief answers", "current project", "concise answers", "Kotlin and Android"),
-            provider.lastBatch
+            listOf(
+                listOf("brief answers", "current project"),
+                listOf("concise answers", "Kotlin and Android")
+            ),
+            provider.batches
         )
         val stored = store.allNodes()
         assertTrue(stored.all { it.embeddingModelId == provider.modelId })
         assertTrue(stored.all { it.embedding?.size == provider.dimension })
+
+        retriever.retrieveAsync(
+            query = "brief answers",
+            context = "current project",
+            now = 1_000L
+        )
+        assertEquals("the next turn reuses persisted memory vectors", 3, provider.calls)
+        assertEquals(listOf("brief answers", "current project"), provider.lastBatch)
+
+        provider.modelId = "friday.point.v1:replacement-model:d=8"
+        retriever.retrieveAsync(
+            query = "brief answers",
+            context = "current project",
+            now = 1_000L
+        )
+        assertEquals("a model identity change refreshes every candidate vector", 5, provider.calls)
+        assertEquals(listOf("concise answers", "Kotlin and Android"), provider.lastBatch)
+        assertTrue(store.allNodes().all { it.embeddingModelId == provider.modelId })
     }
 
     @Test
