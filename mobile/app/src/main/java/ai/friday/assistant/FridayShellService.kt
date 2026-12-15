@@ -314,6 +314,7 @@ internal fun drainBoundedProcessOutput(
 class FridayShellService private constructor(private val shizukuContext: Context?) : IFridayShellService.Stub() {
     constructor() : this(null)
     /** Shizuku supplies the helper's context through this constructor. */
+    @androidx.annotation.Keep
     constructor(context: Context) : this(context.applicationContext)
 
     private val virtualDisplays = ConcurrentHashMap<Int, VirtualDisplay>()
