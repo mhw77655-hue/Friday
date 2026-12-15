@@ -32,6 +32,7 @@ object ScreenBridge {
     @Volatile private var verifiedIdentity: String? = null
     @Volatile private var bindingInProgress: Boolean = false
     @Volatile private var deathLinkedBinder: IBinder? = null
+    @Volatile private var connectingBinder: IBinder? = null
     /** Remote UserService exits when this app-process Binder dies, including Android force-stop. */
     private val appLifetimeToken = Binder()
 
@@ -94,8 +95,9 @@ object ScreenBridge {
                 return
             }
             val remoteBinder = candidate.asBinder()
+            connectingBinder = remoteBinder
             val deathRecipient = IBinder.DeathRecipient {
-                val stillCurrent = service?.asBinder() === remoteBinder || bindingInProgress
+                val stillCurrent = service?.asBinder() === remoteBinder || connectingBinder === remoteBinder
                 if (stillCurrent) rejectUserService("Shizuku helper binder died")
             }
             if (runCatching { remoteBinder.linkToDeath(deathRecipient, 0) }.isFailure) {
@@ -110,6 +112,7 @@ object ScreenBridge {
                 return
             }
             deathLinkedBinder = remoteBinder
+            connectingBinder = null
             service = candidate
             verifiedUid = uid
             verifiedIdentity = identity
@@ -144,6 +147,7 @@ object ScreenBridge {
         val args = userServiceArgs
         service = null
         deathLinkedBinder = null
+        connectingBinder = null
         verifiedUid = null
         verifiedIdentity = null
         bindingInProgress = false
@@ -212,6 +216,7 @@ object ScreenBridge {
         val result = runCatching { Shizuku.unbindUserService(args, connection, true) }
         service = null
         deathLinkedBinder = null
+        connectingBinder = null
         bindingInProgress = false
         verifiedUid = null
         verifiedIdentity = null
