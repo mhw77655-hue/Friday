@@ -548,7 +548,9 @@ class BodyCoordinator(
                     }
                     inputTextToRoute = event.text.trim()
                 } else if (event.text.isBlank()) {
-                    clearVoiceTurnTracking(activeVoiceTurnId)
+                    synchronized(voiceTurnStateLock) {
+                        clearVoiceTurnTracking(activeVoiceTurnId)
+                    }
                 }
             }
             is BodyEvent.UserInput -> {
@@ -559,7 +561,9 @@ class BodyCoordinator(
                         currentState == BodyState.WAKE
                     ) {
                         speechRecognizer?.cancel()
-                        clearVoiceTurnTracking(activeVoiceTurnId)
+                        synchronized(voiceTurnStateLock) {
+                            clearVoiceTurnTracking(activeVoiceTurnId)
+                        }
                     } else {
                         synchronized(voiceTurnStateLock) {
                             activeVoiceTurnId?.let { turnId ->
