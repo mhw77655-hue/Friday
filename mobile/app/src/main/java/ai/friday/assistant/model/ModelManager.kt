@@ -1412,34 +1412,42 @@ class ModelManager(
 
         return try {
             sendMutex.withLock {
-            val unavailable = if (!modelBackend.isAvailable(pinned.handle)) {
-                ModelGenerationFailure(
-                    code = "MODEL_UNAVAILABLE",
-                    message = "The selected model handle is no longer available for this turn."
-                )
-            } else null
-            if (unavailable != null) {
-                publishGenerationFailure("send_with_context_async", unavailable)
-            } else {
-                val content = generateBackendContent(pinned.handle, fullMessage)
-                if (content.isBlank()) {
-                    publishGenerationFailure(
-                        "send_with_context_async",
-                        ModelGenerationFailure(
-                            code = "EMPTY_GENERATION",
-                            message = "The model stream completed without user-visible text."
-                        )
+                val generationJob = currentCoroutineContext().job
+                activeGenerationJob.set(generationJob)
+                try {
+                val unavailable = if (!modelBackend.isAvailable(pinned.handle)) {
+                    ModelGenerationFailure(
+                        code = "MODEL_UNAVAILABLE",
+                        message = "The selected model handle is no longer available for this turn."
                     )
+                } else null
+                if (unavailable != null) {
+                    publishGenerationFailure("send_with_context_async", unavailable)
                 } else {
-                    _lastNeuralModelId.value =
-                        modelBackend.resolvedModelId(pinned.handle) ?: pinned.handle.modelId
-                    _status.value = "ok (offline)"
-                    _lastReply.value = content
-                    content
+                    val content = generateBackendContent(pinned.handle, fullMessage)
+                    if (content.isBlank()) {
+                        publishGenerationFailure(
+                            "send_with_context_async",
+                            ModelGenerationFailure(
+                                code = "EMPTY_GENERATION",
+                                message = "The model stream completed without user-visible text."
+                            )
+                        )
+                    } else {
+                        _lastNeuralModelId.value =
+                            modelBackend.resolvedModelId(pinned.handle) ?: pinned.handle.modelId
+                        _status.value = "ok (offline)"
+                        _lastReply.value = content
+                        content
+                    }
+                }
+    
+                } finally {
+                    activeGenerationJob.compareAndSet(generationJob, null)
                 }
             }
-            }
         } catch (cancelled: CancellationException) {
+            _status.value = "cancelled"
             throw cancelled
         } catch (failure: Exception) {
             publishGenerationFailure("send_with_context_async", failure)
