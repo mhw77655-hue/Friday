@@ -6,7 +6,7 @@ export const ENGINEERING_OPERATIONS = new Set([
   "memory.query", "memory.history", "memory.add_fact", "tasks.list", "models.status",
   "models.set_active_provider", "models.load_model", "models.unload_model", "models.refresh_health",
   "runtime.status", "diagnostics.status", "diagnostics.process_exits", "diagnostics.failures",
-  "events.observe", "ui.snapshot", "ui.act", "ui.enable_accessibility", "system.graph", "runtime.refresh_inventory",
+  "events.observe", "ui.snapshot", "ui.act", "ui.enable_accessibility", "ui.second_screen.start", "ui.second_screen.status", "ui.second_screen.screenshot", "ui.second_screen.tap", "ui.second_screen.type", "ui.second_screen.stop", "system.graph", "runtime.refresh_inventory",
   "objectives.status", "builder.status", "builder.kick", "device.packages.scan", "device.packages.page"
 ]);
 
@@ -30,6 +30,13 @@ export const ENGINEERING_ARGUMENT_CONTRACTS = Object.freeze({
     required: Object.freeze([]),
     optional: Object.freeze(["self_test"])
   }),
+  "ui.enable_accessibility": Object.freeze({ required: Object.freeze([]), optional: Object.freeze([]) }),
+  "ui.second_screen.start": Object.freeze({ required: Object.freeze([]), optional: Object.freeze([]) }),
+  "ui.second_screen.status": Object.freeze({ required: Object.freeze([]), optional: Object.freeze([]) }),
+  "ui.second_screen.screenshot": Object.freeze({ required: Object.freeze([]), optional: Object.freeze([]) }),
+  "ui.second_screen.tap": Object.freeze({ required: Object.freeze(["display_id", "x", "y"]), optional: Object.freeze([]) }),
+  "ui.second_screen.type": Object.freeze({ required: Object.freeze(["display_id", "text"]), optional: Object.freeze([]) }),
+  "ui.second_screen.stop": Object.freeze({ required: Object.freeze([]), optional: Object.freeze([]) }),
   "device.packages.scan": Object.freeze({ required: Object.freeze([]), optional: Object.freeze([]) }),
   "device.packages.page": Object.freeze({ required: Object.freeze(["offset", "limit"]), optional: Object.freeze([]) })
 });
@@ -84,6 +91,25 @@ export function buildEngineeringCommand(operation, argumentsValue, idempotencyKe
   const args = argumentsValue && typeof argumentsValue === "object" && !Array.isArray(argumentsValue)
     ? argumentsValue : {};
   const argumentKeys = Object.keys(args).sort();
+  if (["ui.enable_accessibility", "ui.second_screen.start", "ui.second_screen.status",
+       "ui.second_screen.screenshot", "ui.second_screen.stop"].includes(operation) && argumentKeys.length !== 0) {
+    throw new Error("engineering_command_arguments_invalid");
+  }
+  if (operation === "ui.second_screen.tap" &&
+      (argumentKeys.length !== 3 || argumentKeys[0] !== "display_id" ||
+       argumentKeys[1] !== "x" || argumentKeys[2] !== "y" ||
+       !Number.isSafeInteger(args.display_id) || args.display_id < 1 ||
+       !Number.isSafeInteger(args.x) || args.x < 0 || args.x > 1080 ||
+       !Number.isSafeInteger(args.y) || args.y < 0 || args.y > 2412)) {
+    throw new Error("engineering_command_arguments_invalid");
+  }
+  if (operation === "ui.second_screen.type" &&
+      (argumentKeys.length !== 2 || argumentKeys[0] !== "display_id" ||
+       argumentKeys[1] !== "text" || !Number.isSafeInteger(args.display_id) ||
+       args.display_id < 1 || typeof args.text !== "string" ||
+       args.text.length < 1 || args.text.length > 200 || /[^\\x20-\\x7e]/.test(args.text))) {
+    throw new Error("engineering_command_arguments_invalid");
+  }
   if (operation === "models.status" && argumentKeys.length !== 0) {
     throw new Error("engineering_command_arguments_invalid");
   }
