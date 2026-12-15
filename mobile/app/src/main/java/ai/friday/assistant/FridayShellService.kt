@@ -882,6 +882,9 @@ class FridayShellService private constructor(private val shizukuContext: Context
             require(display.display.flags and Display.FLAG_PRIVATE == 0) {
                 "Android did not honor the public virtual-display flag"
             }
+            require(display.display.flags and Display.FLAG_PRESENTATION != 0) {
+                "Android did not honor the presentation-display flag"
+            }
             virtualDisplays.put(id, display)?.release()
             "status=verified; display_id=$id; width=$width; height=$height; density_dpi=$densityDpi; shell_uid=${Process.myUid()}; mirrors_default_display=false"
         }.getOrElse {
