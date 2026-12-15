@@ -447,7 +447,8 @@ internal object FridayEngineeringCommandBridge {
             }
             "ui.second_screen.swipe" -> {
                 requireOnlyKeys(args, setOf("display_id", "x1", "y1", "x2", "y2", "duration_ms"))
-                require(setOf("display_id", "x1", "y1", "x2", "y2", "duration_ms").all(args::has)) {
+                require(args.has("display_id") && args.has("x1") && args.has("y1") &&
+                    args.has("x2") && args.has("y2") && args.has("duration_ms")) {
                     "virtual_screen_swipe_arguments_required"
                 }
                 FridayVirtualScreenRuntime.swipe(
