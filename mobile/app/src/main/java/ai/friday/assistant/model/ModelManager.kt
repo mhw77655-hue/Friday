@@ -375,7 +375,16 @@ class ModelManager(
      * loads a second model: if no compatible local model is warm, callers get
      * a typed unavailable result and can retain lexical retrieval.
      */
-    suspend fun embedWithActiveModel(texts: List<String>): ModelEmbeddingBatch {
+    suspend fun embedWithActiveModel(texts: List<String>): ModelEmbeddingBatch =
+        ai.friday.assistant.diagnostics.FridayRuntimeTrace.traceSuspend(
+            "memory.embed_points",
+            "model_manager",
+            captureMemory = true
+        ) {
+            embedWithActiveModelInternal(texts)
+        }
+
+    private suspend fun embedWithActiveModelInternal(texts: List<String>): ModelEmbeddingBatch {
         require(texts.isNotEmpty() && texts.size <= 128) {
             "A single memory embedding batch is limited to 128 texts."
         }
