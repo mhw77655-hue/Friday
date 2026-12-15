@@ -370,7 +370,7 @@ class CognitiveEngine(
     ): CognitiveTurnResult = ai.friday.assistant.diagnostics.FridayRuntimeTrace.traceSuspend(
         "cognition.process_turn",
         "cognitive_engine",
-        captureMemory = true
+        captureMemory = false
     ) {
         processInternal(
             userText, sessionContext, memoryItems, modelCall, sendBlock, interlocutor, allowModelWake
