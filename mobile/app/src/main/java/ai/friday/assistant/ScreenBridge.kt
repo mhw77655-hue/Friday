@@ -123,14 +123,17 @@ object ScreenBridge {
             )
         }
         override fun onServiceDisconnected(name: ComponentName?) {
+            if (service?.asBinder()?.isBinderAlive == true) return
             ai.friday.assistant.diagnostics.FridayRuntimeTrace.instant("shizuku.user_service.disconnected", "shizuku_bridge")
             rejectUserService("disconnected")
         }
         override fun onBindingDied(name: ComponentName?) {
+            if (service?.asBinder()?.isBinderAlive == true) return
             ai.friday.assistant.diagnostics.FridayRuntimeTrace.instant("shizuku.user_service.binding_died", "shizuku_bridge")
             rejectUserService("binding died")
         }
         override fun onNullBinding(name: ComponentName?) {
+            if (service?.asBinder()?.isBinderAlive == true) return
             ai.friday.assistant.diagnostics.FridayRuntimeTrace.instant("shizuku.user_service.null_binding", "shizuku_bridge")
             rejectUserService("empty binding")
         }
