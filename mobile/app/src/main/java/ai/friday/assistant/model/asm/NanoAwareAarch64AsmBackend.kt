@@ -344,10 +344,10 @@ class NanoAwareAarch64AsmBackend(
                 modelAdmissionPauseMessage(gate.reason)
             )
         }
-        if (gate.runtimeBudgetChanged) {
+        if (gate.contextTokens < model.requestedContext) {
             throw ModelGenerationFailure(
                 "RESOURCE_BUDGET_CHANGED",
-                "The loaded model must be re-admitted and resized before native point embeddings."
+                "The loaded model context exceeds current Nano admission; point embeddings are deferred until the model is safely reloaded."
             )
         }
 
