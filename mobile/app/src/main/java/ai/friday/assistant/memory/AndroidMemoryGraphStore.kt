@@ -189,7 +189,7 @@ class AndroidMemoryGraphStore(
         require(embedding.all(Float::isFinite))
         val bytes = ByteBuffer.allocate(embedding.size * Float.SIZE_BYTES)
             .order(ByteOrder.LITTLE_ENDIAN)
-        embedding.forEach(bytes::putFloat)
+        embedding.forEach { bytes.putFloat(it) }
         val values = ContentValues().apply {
             put("embedding", bytes.array())
             put("embeddingModelId", modelId)
@@ -255,9 +255,13 @@ class AndroidMemoryGraphStore(
         val dimension = bytes.size / Float.SIZE_BYTES
         if (dimension !in 8..16_384 || dimension % 8 != 0) return null
         val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-        return FloatArray(dimension) {
-            buffer.float.takeIf(Float::isFinite) ?: return null
+        val values = FloatArray(dimension)
+        for (index in values.indices) {
+            val value = buffer.float
+            if (!value.isFinite()) return null
+            values[index] = value
         }
+        return values
     }
 
     override fun close() {
