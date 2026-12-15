@@ -195,6 +195,8 @@ class InferenceService : Service() {
                         else -> error("Unknown inference service operation " + request.operation + " (request " + request.requestId + ").")
                     }
                     response.putBoolean(KEY_OK, true)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (error: Exception) {
                     response.putBoolean(KEY_OK, false)
                     response.putString(KEY_ERROR, error.message ?: error.javaClass.simpleName)
