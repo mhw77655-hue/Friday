@@ -108,6 +108,31 @@ class BlendedMemoryRetrieverAsyncTest {
     }
 
     @Test
+    fun `async retrieval remains usable when optional vector persistence fails`() = runBlocking {
+        val backing = FakeMemoryGraphStore { 1_000L }
+        backing.addFact("user", "prefers", "concise answers", "test")
+        val store = object : MemoryGraphStore by backing {
+            override fun updateEmbedding(id: String, modelId: String, embedding: FloatArray): Boolean {
+                throw IllegalStateException("simulated SQLite write failure")
+            }
+        }
+        val provider = BatchProvider()
+        val retriever = BlendedMemoryRetriever(
+            graphStore = store,
+            embeddingProvider = provider,
+            scorer = MemoryImportanceScorer(provider, salienceFloor = 0.1f),
+            seedCount = 1,
+            maxHops = 0
+        )
+
+        val results = retriever.retrieveAsync("concise answers", now = 1_000L)
+
+        assertEquals("the current turn uses its in-memory vector despite the failed write", "concise answers", results.single().node.`object`)
+        assertEquals(2, provider.calls)
+        assertEquals(null, backing.allNodes().single().embeddingModelId)
+    }
+
+    @Test
     fun `async retrieval keeps lexical fallback when no native model is warm`() = runBlocking {
         val store = FakeMemoryGraphStore { 1_000L }
         store.addFact("user", "prefers", "concise direct answers", "test")
