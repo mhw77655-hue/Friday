@@ -6,7 +6,7 @@ export const ENGINEERING_OPERATIONS = new Set([
   "memory.query", "memory.history", "memory.add_fact", "tasks.list", "models.status",
   "models.set_active_provider", "models.load_model", "models.unload_model", "models.refresh_health",
   "runtime.status", "diagnostics.status", "diagnostics.process_exits", "diagnostics.failures",
-  "events.observe", "ui.snapshot", "ui.act", "system.graph", "runtime.refresh_inventory",
+  "events.observe", "ui.snapshot", "ui.act", "ui.enable_accessibility", "system.graph", "runtime.refresh_inventory",
   "objectives.status", "builder.status", "builder.kick", "device.packages.scan", "device.packages.page"
 ]);
 
