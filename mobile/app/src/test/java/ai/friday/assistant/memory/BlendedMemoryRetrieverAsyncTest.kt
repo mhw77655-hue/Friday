@@ -85,6 +85,29 @@ class BlendedMemoryRetrieverAsyncTest {
     }
 
     @Test
+    fun `async retrieval caps new native memory vectors per turn`() = runBlocking {
+        val store = FakeMemoryGraphStore { 1_000L }
+        repeat(40) { index ->
+            store.addFact("subject-$index", "uses", "memory item $index", "test")
+        }
+        val provider = BatchProvider()
+        val retriever = BlendedMemoryRetriever(
+            graphStore = store,
+            embeddingProvider = provider,
+            scorer = MemoryImportanceScorer(provider, salienceFloor = 0.1f),
+            seedCount = 4,
+            maxHops = 1
+        )
+
+        retriever.retrieveAsync("memory item 17", now = 1_000L)
+
+        assertEquals(2, provider.calls)
+        assertEquals("query is embedded separately", listOf("memory item 17"), provider.batches[0])
+        assertEquals("at most 32 candidate memories are embedded in one turn", 32, provider.batches[1].size)
+        assertEquals(32, store.allNodes().count { it.embeddingModelId == provider.modelId })
+    }
+
+    @Test
     fun `async retrieval keeps lexical fallback when no native model is warm`() = runBlocking {
         val store = FakeMemoryGraphStore { 1_000L }
         store.addFact("user", "prefers", "concise direct answers", "test")
