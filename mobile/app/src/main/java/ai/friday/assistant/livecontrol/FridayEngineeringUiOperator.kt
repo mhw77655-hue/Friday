@@ -1,6 +1,7 @@
 package ai.friday.assistant.livecontrol
 
 import android.content.Context
+import ai.friday.assistant.ScreenBridge
 import ai.friday.assistant.voice.FridayAccessibilityService
 import ai.friday.assistant.voice.FridayEngineeringUiPolicy
 import ai.friday.assistant.voice.PhoneCommandInterpreter
@@ -30,13 +31,14 @@ internal object FridayEngineeringUiOperator {
     }
 
     suspend fun act(context: Context, args: JSONObject): JSONObject {
+        val action = args.optString("action")
+        if (action in EXTENDED_ACTIONS) return extendedAct(context, args, action)
         requireOnlyKeys(args, setOf(
             "action", "target", "text", "expected_package", "expected_tree_sha256",
             "expected_label", "expected_resource_id", "expected_input_length", "timeout_ms"
         ))
         val packageName = args.optString("expected_package")
         require(packageName == context.packageName) { "ui_scope_mismatch" }
-        val action = args.optString("action")
         require(action in ACTIONS) { "ui_action_not_allowlisted" }
         val before = snapshot(context)
         val expectedTreeHash = args.optString("expected_tree_sha256")
@@ -143,6 +145,111 @@ internal object FridayEngineeringUiOperator {
             .put("focused_editable_text_length", after.optInt("focused_editable_text_length", -1))
     }
 
+    /**
+     * Owner-authorized Shizuku controls are deliberately carried through the
+     * already-published ui.act operation so older ChatGPT connector schemas
+     * can use the new typed controls without exposing a generic shell channel.
+     */
+    private suspend fun extendedAct(context: Context, args: JSONObject, action: String): JSONObject {
+        val packageName = args.optString("expected_package")
+        require(packageName == context.packageName) { "ui_scope_mismatch" }
+        return when (action) {
+            "enable_accessibility" -> {
+                requireOnlyKeys(args, setOf("action", "expected_package", "allow_existing_services"))
+                require(args.has("allow_existing_services") &&
+                    args.get("allow_existing_services") is Boolean) {
+                    "accessibility_consent_argument_required"
+                }
+                val binding = ScreenBridge.ensureVerifiedBinding(context)
+                require(binding.startsWith("bound · verified Shizuku uid=")) { "shizuku_service_unavailable" }
+                val result = ScreenBridge.enableFridayAccessibilityService(args.getBoolean("allow_existing_services"))
+                    ?: throw IllegalStateException("shizuku_service_unavailable")
+                val settingsStatus = result.substringBefore(';').removePrefix("status=")
+                if (settingsStatus == "confirmation_required") {
+                    JSONObject()
+                        .put("status", settingsStatus)
+                        .put("details", result)
+                        .put("accessibility_running", false)
+                } else {
+                    withTimeoutOrNull(5_000L) {
+                        while (!FridayAccessibilityService.isEnabled()) delay(100L)
+                    }
+                    val running = FridayAccessibilityService.isEnabled()
+                    JSONObject()
+                        .put("status", if (settingsStatus == "verified" && running) "verified"
+                            else if (settingsStatus == "verified") "settings_verified_service_not_connected"
+                            else settingsStatus)
+                        .put("details", result)
+                        .put("accessibility_running", running)
+                }
+            }
+            "second_screen_start" -> {
+                requireOnlyKeys(args, setOf("action", "expected_package"))
+                val binding = ScreenBridge.ensureVerifiedBinding(context)
+                require(binding.startsWith("bound · verified Shizuku uid=")) { "shizuku_service_unavailable" }
+                ai.friday.assistant.livecontrol.FridayVirtualScreenRuntime.start()
+            }
+            "second_screen_status" -> {
+                requireOnlyKeys(args, setOf("action", "expected_package"))
+                ai.friday.assistant.livecontrol.FridayVirtualScreenRuntime.status()
+            }
+            "second_screen_screenshot" -> {
+                requireOnlyKeys(args, setOf("action", "expected_package"))
+                ai.friday.assistant.livecontrol.FridayVirtualScreenRuntime.screenshot()
+                    .put("ephemeral_image", true)
+            }
+            "second_screen_tap" -> {
+                requireOnlyKeys(args, setOf("action", "expected_package", "display_id", "x", "y"))
+                require(args.has("display_id") && args.has("x") && args.has("y")) {
+                    "virtual_screen_tap_arguments_required"
+                }
+                val binding = ScreenBridge.ensureVerifiedBinding(context)
+                require(binding.startsWith("bound · verified Shizuku uid=")) { "shizuku_service_unavailable" }
+                ai.friday.assistant.livecontrol.FridayVirtualScreenRuntime.tap(
+                    args.getInt("display_id"), args.getInt("x"), args.getInt("y")
+                )
+            }
+            "second_screen_swipe" -> {
+                requireOnlyKeys(args, setOf(
+                    "action", "expected_package", "display_id", "x1", "y1", "x2", "y2", "duration_ms"
+                ))
+                require(args.has("display_id") && args.has("x1") && args.has("y1") &&
+                    args.has("x2") && args.has("y2") && args.has("duration_ms")) {
+                    "virtual_screen_swipe_arguments_required"
+                }
+                val binding = ScreenBridge.ensureVerifiedBinding(context)
+                require(binding.startsWith("bound · verified Shizuku uid=")) { "shizuku_service_unavailable" }
+                ai.friday.assistant.livecontrol.FridayVirtualScreenRuntime.swipe(
+                    args.getInt("display_id"), args.getInt("x1"), args.getInt("y1"),
+                    args.getInt("x2"), args.getInt("y2"), args.getInt("duration_ms")
+                )
+            }
+            "second_screen_type" -> {
+                requireOnlyKeys(args, setOf("action", "expected_package", "display_id", "text"))
+                require(args.has("display_id") && args.has("text")) { "virtual_screen_type_arguments_required" }
+                val binding = ScreenBridge.ensureVerifiedBinding(context)
+                require(binding.startsWith("bound · verified Shizuku uid=")) { "shizuku_service_unavailable" }
+                ai.friday.assistant.livecontrol.FridayVirtualScreenRuntime.type(
+                    args.getInt("display_id"), args.getString("text")
+                )
+            }
+            "second_screen_key" -> {
+                requireOnlyKeys(args, setOf("action", "expected_package", "display_id", "key_code"))
+                require(args.has("display_id") && args.has("key_code")) { "virtual_screen_key_arguments_required" }
+                val binding = ScreenBridge.ensureVerifiedBinding(context)
+                require(binding.startsWith("bound · verified Shizuku uid=")) { "shizuku_service_unavailable" }
+                ai.friday.assistant.livecontrol.FridayVirtualScreenRuntime.key(
+                    args.getInt("display_id"), args.getInt("key_code")
+                )
+            }
+            "second_screen_stop" -> {
+                requireOnlyKeys(args, setOf("action", "expected_package"))
+                ai.friday.assistant.livecontrol.FridayVirtualScreenRuntime.stop()
+            }
+            else -> error("ui_action_not_allowlisted")
+        }
+    }
+
     internal fun postconditionMatches(
         action: String,
         after: JSONObject,
@@ -221,4 +328,9 @@ internal object FridayEngineeringUiOperator {
     private const val POLL_INTERVAL_MS = 150L
     private val HASH = Regex("^[0-9a-f]{64}$")
     private val ACTIONS = setOf("tap_text", "type_text", "scroll_forward", "scroll_backward")
+    private val EXTENDED_ACTIONS = setOf(
+        "enable_accessibility", "second_screen_start", "second_screen_status",
+        "second_screen_screenshot", "second_screen_tap", "second_screen_swipe",
+        "second_screen_type", "second_screen_key", "second_screen_stop"
+    )
 }
