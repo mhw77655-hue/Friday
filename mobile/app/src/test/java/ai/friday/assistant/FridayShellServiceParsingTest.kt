@@ -35,6 +35,31 @@ class FridayShellServiceParsingTest {
     }
 
     @Test
+    fun `accessibility service merge preserves existing services and is idempotent`() {
+        val friday = "ai.friday.assistant/ai.friday.assistant.voice.FridayAccessibilityService"
+        val existing = "com.example.one/.OneService:com.example.two/com.example.two.TwoService"
+        val merged = mergeEnabledAccessibilityServices(existing, friday)
+        assertTrue(accessibilityServiceListContains(merged, friday))
+        assertTrue(merged.contains("com.example.one/.OneService"))
+        assertTrue(merged.contains("com.example.two/com.example.two.TwoService"))
+        assertEquals(merged, mergeEnabledAccessibilityServices(merged, friday))
+    }
+
+    @Test
+    fun `accessibility service merge handles null and empty settings safely`() {
+        val friday = "ai.friday.assistant/ai.friday.assistant.voice.FridayAccessibilityService"
+        assertEquals(friday, mergeEnabledAccessibilityServices(null, friday))
+        assertEquals(friday, mergeEnabledAccessibilityServices("null", friday))
+        assertEquals(friday, mergeEnabledAccessibilityServices("", friday))
+    }
+
+    @Test
+    fun `accessibility component validation rejects arbitrary settings payloads`() {
+        val invalid = "ai.friday.assistant/Friday;settings put secure accessibility_enabled 0"
+        assertFalse(runCatching { mergeEnabledAccessibilityServices("", invalid) }.isSuccess)
+    }
+
+    @Test
     fun `window summary omits private text and returns structural evidence only`() {
         val privateXml = """<hierarchy><node text="bank balance 12345" package="com.bank.app"/><node text="private message"/></hierarchy>"""
 
