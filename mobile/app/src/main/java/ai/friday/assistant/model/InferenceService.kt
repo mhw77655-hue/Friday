@@ -365,6 +365,7 @@ class InferenceService : Service() {
         const val KEY_MAX_TOKENS = "max_tokens"
         const val KEY_EMBED_TEXTS = "embed_texts"
         const val KEY_EMBEDDING_BYTES = "embedding_bytes"
+        const val KEY_TRACE_PARENT_ID = "trace_parent_id"
         const val KEY_EVENT_KIND = "event_kind"
         const val KEY_EVENT_SEQUENCE = "event_sequence"
         const val KEY_EVENT_TEXT = "event_text"
