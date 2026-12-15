@@ -118,11 +118,8 @@ internal class FridayVirtualDisplaySystem {
         val fallbackFlags = listOf(
             fridayVirtualDisplayFlags(Build.VERSION.SDK_INT, trusted = false),
             DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC or
-                DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION or
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY or
-                VIRTUAL_DISPLAY_FLAG_SUPPORTS_TOUCH,
-            DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC or
-                DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY
+                VIRTUAL_DISPLAY_FLAG_SUPPORTS_TOUCH
         ).distinct().filter { it != requestedFlags }
         var lastFailure: Throwable? = null
         var display: VirtualDisplay? = null
@@ -154,12 +151,9 @@ internal class FridayVirtualDisplaySystem {
             require(createdDisplay.display.flags and Display.FLAG_PRIVATE == 0) {
                 "android_created_private_virtual_display"
             }
-            require(display.display.flags and Display.FLAG_PRESENTATION != 0) {
-                "android_omitted_presentation_display_flag"
-            }
             val trusted = runCatching {
-                display.display.javaClass.getMethod("isTrusted").invoke(display.display) as Boolean
-            }.getOrElse { display.display.flags and DISPLAY_TRUSTED_FLAG != 0 }
+                createdDisplay.display.javaClass.getMethod("isTrusted").invoke(display.display) as Boolean
+            }.getOrElse { createdDisplay.display.flags and DISPLAY_TRUSTED_FLAG != 0 }
             CreatedDisplay(
                 display = createdDisplay,
                 id = id,
