@@ -63,6 +63,20 @@ interface ModelBackend {
 }
 
 /**
+ * Optional capability for native model backends that can return final-normalised
+ * hidden states without generating tokens. Callers must not assume every backend
+ * supports this capability.
+ */
+interface PointEmbeddingModelBackend {
+    suspend fun embedPoints(handle: ModelHandle, texts: List<String>): List<FloatArray>
+}
+
+data class ModelEmbeddingBatch(
+    val modelId: String,
+    val vectors: List<FloatArray>
+)
+
+/**
  * The ordinary answer a turn gets when the local model runtime is unavailable.
  *
  * This is deliberately a sentence, not an exception or silence: a dependency
