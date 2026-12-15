@@ -114,25 +114,41 @@ internal class FridayVirtualDisplaySystem {
         require(Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) { "virtual_screen_requires_android_11" }
         require(surface.isValid) { "virtual_screen_surface_invalid" }
 
-        val trustedFlags = fridayVirtualDisplayFlags(Build.VERSION.SDK_INT, trusted = true)
-        val display = try {
-            displayManager.createVirtualDisplay(
-                "Friday Agent Workspace", width, height, densityDpi, surface, trustedFlags
-            )
-        } catch (failure: SecurityException) {
-            if (Build.VERSION.SDK_INT >= 33) throw failure
-            displayManager.createVirtualDisplay(
-                "Friday Agent Workspace",
-                width,
-                height,
-                densityDpi,
-                surface,
-                fridayVirtualDisplayFlags(Build.VERSION.SDK_INT, trusted = false)
-            )
-        } ?: throw IllegalStateException("android_refused_virtual_display")
+        val requestedFlags = fridayVirtualDisplayFlags(Build.VERSION.SDK_INT, trusted = true)
+        val fallbackFlags = listOf(
+            fridayVirtualDisplayFlags(Build.VERSION.SDK_INT, trusted = false),
+            DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC or
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION or
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY or
+                VIRTUAL_DISPLAY_FLAG_SUPPORTS_TOUCH,
+            DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC or
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY
+        ).distinct().filter { it != requestedFlags }
+        var lastFailure: Throwable? = null
+        var display: VirtualDisplay? = null
+        for (candidateFlags in listOf(requestedFlags) + fallbackFlags) {
+            try {
+                display = displayManager.createVirtualDisplay(
+                    "Friday Agent Workspace", width, height, densityDpi, surface, candidateFlags
+                )
+                if (display != null) {
+                    lastFlags = candidateFlags
+                    break
+                }
+                lastFailure = IllegalStateException("android_refused_virtual_display")
+            } catch (failure: SecurityException) {
+                lastFailure = failure
+            } catch (failure: IllegalArgumentException) {
+                lastFailure = failure
+            }
+        }
+        val createdDisplay = display ?: throw IllegalStateException(
+            "android_refused_all_public_virtual_display_flags",
+            lastFailure
+        )
 
         return try {
-            val id = display.display.displayId
+            val id = createdDisplay.display.displayId
             require(id > 0) { "android_returned_default_display" }
             require(display.display.flags and Display.FLAG_PRIVATE == 0) {
                 "android_created_private_virtual_display"
@@ -144,14 +160,14 @@ internal class FridayVirtualDisplaySystem {
                 display.display.javaClass.getMethod("isTrusted").invoke(display.display) as Boolean
             }.getOrElse { display.display.flags and DISPLAY_TRUSTED_FLAG != 0 }
             CreatedDisplay(
-                display = display,
+                display = createdDisplay,
                 id = id,
                 flags = if (trusted) trustedFlags else fridayVirtualDisplayFlags(Build.VERSION.SDK_INT, trusted = false),
                 trusted = trusted,
                 imeHidden = hideIme(id)
             )
         } catch (failure: Throwable) {
-            runCatching { display.release() }
+            runCatching { createdDisplay.release() }
             throw failure
         }
     }
