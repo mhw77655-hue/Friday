@@ -20,6 +20,7 @@ interface IFridayShellService : IInterface {
     fun releaseFridayVirtualDisplay(displayId: Int): String
     fun launchFridayOnVirtualDisplay(displayId: Int): String
     fun tapFridayVirtualDisplay(displayId: Int, x: Int, y: Int): String
+    fun typeFridayVirtualDisplay(displayId: Int, text: String): String
     fun setDozeWhitelist(enabled: Boolean): String
     fun isDozeWhitelisted(): String
     fun launchApp(packageName: String): String
@@ -111,6 +112,15 @@ interface IFridayShellService : IInterface {
                     val x = data.readInt()
                     val y = data.readInt()
                     val result = tapFridayVirtualDisplay(displayId, x, y)
+                    reply?.writeNoException()
+                    reply?.writeString(result)
+                    return true
+                }
+                TRANSACTION_TYPE_FRIDAY_VIRTUAL_DISPLAY -> {
+                    data.enforceInterface(DESCRIPTOR)
+                    val displayId = data.readInt()
+                    val text = data.readString().orEmpty()
+                    val result = typeFridayVirtualDisplay(displayId, text)
                     reply?.writeNoException()
                     reply?.writeString(result)
                     return true
@@ -225,6 +235,7 @@ interface IFridayShellService : IInterface {
             const val TRANSACTION_RELEASE_FRIDAY_VIRTUAL_DISPLAY = IBinder.FIRST_CALL_TRANSACTION + 18
             const val TRANSACTION_LAUNCH_FRIDAY_VIRTUAL_DISPLAY = IBinder.FIRST_CALL_TRANSACTION + 19
             const val TRANSACTION_TAP_FRIDAY_VIRTUAL_DISPLAY = IBinder.FIRST_CALL_TRANSACTION + 20
+            const val TRANSACTION_TYPE_FRIDAY_VIRTUAL_DISPLAY = IBinder.FIRST_CALL_TRANSACTION + 21
             const val TRANSACTION_DOZE_WHITELIST = IBinder.FIRST_CALL_TRANSACTION + 3
             const val TRANSACTION_LAUNCH_APP = IBinder.FIRST_CALL_TRANSACTION + 4
             const val TRANSACTION_IS_PACKAGE_FOREGROUND = IBinder.FIRST_CALL_TRANSACTION + 10
@@ -365,6 +376,11 @@ interface IFridayShellService : IInterface {
                 reply.recycle()
             }
         }
+
+        override fun typeFridayVirtualDisplay(displayId: Int, text: String): String =
+            transactString(Stub.TRANSACTION_TYPE_FRIDAY_VIRTUAL_DISPLAY) {
+                it.writeInt(displayId); it.writeString(text)
+            }
 
         override fun setDozeWhitelist(enabled: Boolean): String {
             val data = Parcel.obtain()
