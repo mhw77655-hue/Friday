@@ -264,17 +264,18 @@ class BlendedMemoryRetriever(
         val nodeEmbeddings = mutableMapOf<String, FloatArray?>()
 
         if (queryEmbedding != null && modelIdForTurn.isNotBlank() && dimensionForTurn > 0) {
-            val missingNodes = candidateNodes.filter { node ->
+            // Reuse every compatible persisted vector, not just the current
+            // lexical shortlist. Only newly created/missing vectors are subject
+            // to the per-turn candidate cap below.
+            allNodes.forEach { node ->
                 val stored = node.embedding
                 if (node.embeddingModelId == modelIdForTurn &&
                     stored != null && stored.size == dimensionForTurn
                 ) {
                     nodeEmbeddings[node.id] = stored
-                    false
-                } else {
-                    true
                 }
             }
+            val missingNodes = candidateNodes.filterNot { it.id in nodeEmbeddings }
             val newVectors = safeEmbedBatch(missingNodes.map { it.`object` })
             // The resident/reasoning tier can change between the two bounded
             // batches. Never mix vectors if the backend identity changed.
@@ -307,7 +308,7 @@ class BlendedMemoryRetriever(
 
         val seeds = if (queryEmbedding != null) {
             val queryQuant = EmbeddingMath.binaryQuantize(queryEmbedding)
-            val semantic = candidateNodes.mapNotNull { node ->
+            val semantic = allNodes.mapNotNull { node ->
                 nodeEmbeddings[node.id]?.let { vector ->
                     node to EmbeddingMath.hammingDistance(
                         queryQuant, EmbeddingMath.binaryQuantize(vector)
