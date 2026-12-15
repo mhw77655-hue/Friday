@@ -111,7 +111,6 @@ class BodyCoordinator(
     private val voiceTurnLifecycleRecorder = VoiceTurnLifecycleDiagnostics.recorder
     private val voiceTurnStateLock = Any()
     private var activeVoiceTurnId: String? = null
-    private var voiceTurnRequiresCognition = false
     private var voiceTurnReplyDelivered = false
     private var voiceTurnTtsActive = false
     private var ttsRetryCount = 0
@@ -195,7 +194,7 @@ class BodyCoordinator(
                 if (assistantTurns.size > observedAssistantTurns) {
                     assistantTurns.drop(observedAssistantTurns).forEach { turn ->
                         if (turn.text.isNotBlank()) {
-                            recordVoiceTurnReplyDelivered(turn.voiceTurnId)
+                            recordVoiceTurnReplyDelivered(turn.voiceTurnId, turn.cognitionCompleted)
                             _conversationContext.value = _conversationContext.value.copy(
                                 recentFridayTexts = (_conversationContext.value.recentFridayTexts + turn.text).takeLast(10)
                             )
@@ -235,8 +234,11 @@ class BodyCoordinator(
                                     VoiceTurnStage.TTS_COMPLETED,
                                     "voice-output"
                                 )
-                                // The identity check and clear are one atomic state transition.
-                                clearVoiceTurnTracking(completedTurnId)
+                                voiceTurnTtsActive = false
+                                // Reply delivery may be observed on a separate collector after
+                                // a very short TTS completes. Retain the turn until both sides
+                                // have been recorded.
+                                if (voiceTurnReplyDelivered) clearVoiceTurnTracking(completedTurnId)
                             }
                         }
                     }
@@ -248,14 +250,24 @@ class BodyCoordinator(
         }
     }
 
-    private fun recordVoiceTurnReplyDelivered(voiceTurnId: String?) = synchronized(voiceTurnStateLock) {
-        val turnId = voiceTurnId?.takeIf { it == activeVoiceTurnId } ?: return@synchronized
-        if (voiceTurnReplyDelivered) return@synchronized
-        if (voiceTurnRequiresCognition) {
+    private fun recordVoiceTurnReplyDelivered(
+        voiceTurnId: String?,
+        cognitionCompleted: Boolean
+    ) = synchronized(voiceTurnStateLock) {
+        val turnId = voiceTurnId ?: return@synchronized
+        val alreadyDelivered = voiceTurnLifecycleRecorder.snapshot(turnId)
+            .any { it.stage == VoiceTurnStage.REPLY_DELIVERED }
+        if (alreadyDelivered) return@synchronized
+        if (cognitionCompleted) {
             voiceTurnLifecycleRecorder.record(turnId, VoiceTurnStage.COGNITION_COMPLETED, "cognition")
         }
         voiceTurnLifecycleRecorder.record(turnId, VoiceTurnStage.REPLY_DELIVERED, "turn-path")
-        voiceTurnReplyDelivered = true
+        if (activeVoiceTurnId == turnId) {
+            voiceTurnReplyDelivered = true
+            if (!voiceTurnTtsActive && _state.value == BodyState.IDLE) {
+                clearVoiceTurnTracking(turnId)
+            }
+        }
     }
 
     private fun currentVoiceTurnId(): String? = synchronized(voiceTurnStateLock) {
@@ -265,7 +277,6 @@ class BodyCoordinator(
     private fun clearVoiceTurnTracking(turnId: String?) = synchronized(voiceTurnStateLock) {
         if (turnId == null || activeVoiceTurnId != turnId) return@synchronized
         activeVoiceTurnId = null
-        voiceTurnRequiresCognition = false
         voiceTurnReplyDelivered = false
         voiceTurnTtsActive = false
     }
@@ -301,7 +312,6 @@ class BodyCoordinator(
                         clearVoiceTurnTracking(previousTurnId)
                     }
                     activeVoiceTurnId = turnId
-                    voiceTurnRequiresCognition = false
                     voiceTurnReplyDelivered = false
                     voiceTurnTtsActive = false
                 }
@@ -807,9 +817,7 @@ class BodyCoordinator(
      * does not create a second reasoning, Human Core or reply-styling route.
      */
     private fun generateResponse(text: String) {
-        val voiceTurnId = synchronized(voiceTurnStateLock) {
-            activeVoiceTurnId.also { if (it != null) voiceTurnRequiresCognition = true }
-        }
+        val voiceTurnId = currentVoiceTurnId()
         LatencyLayer.onUserInput(text, voiceTurnId = voiceTurnId)
     }
 
