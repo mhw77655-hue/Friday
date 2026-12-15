@@ -109,6 +109,39 @@ class RuntimeTraceJournalTest {
     }
 
     @Test
+    fun `sanitizes persisted records before exposing them to the bridge`() {
+        val directory = Files.createTempDirectory("friday-runtime-trace-tamper").toFile()
+        val file = java.io.File(directory, "runtime-trace-main.json")
+        val malicious = JSONObject()
+            .put("sequence", 1)
+            .put("trace_id", UUID.randomUUID().toString())
+            .put("operation", "model.load")
+            .put("component", "model_manager")
+            .put("outcome", "FAILED")
+            .put("process", "main")
+            .put("thread_name", "FridayEngine")
+            .put("thread_id", 1)
+            .put("at_elapsed_realtime_ms", 1)
+            .put("source_location", "owner.private.prompt")
+            .put("error_class", "IllegalStateException")
+            .put("failure_stack", org.json.JSONArray().put("owner.private.prompt"))
+        file.writeText(
+            JSONObject()
+                .put("schema", RuntimeTraceJournal.SCHEMA)
+                .put("process", "main")
+                .put("events", org.json.JSONArray().put(malicious))
+                .toString(),
+            Charsets.UTF_8
+        )
+
+        val exported = RuntimeTraceJournal.exportFromFiles(directory, "main", 10)
+        val event = exported.getJSONArray("events").getJSONObject(0)
+        assertTrue(event.isNull("source_location"))
+        assertEquals(0, event.getJSONArray("failure_stack").length())
+        assertFalse(exported.toString().contains("owner.private.prompt"))
+    }
+
+    @Test
     fun `rejects arbitrary operation text before it enters the journal`() {
         val directory = Files.createTempDirectory("friday-runtime-trace-vocabulary").toFile()
         val journal = RuntimeTraceJournal(java.io.File(directory, "runtime.json"), "main")
