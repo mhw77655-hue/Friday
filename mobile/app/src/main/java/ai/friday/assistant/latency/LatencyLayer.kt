@@ -211,11 +211,16 @@ object LatencyLayer {
     val phase: StateFlow<Phase> get() = pipeline().phase
 
     /** Text input — the single entry point for the conversation loop. */
-    fun onUserInput(text: String, ackOverride: String? = null, interlocutor: String? = null) {
+    fun onUserInput(
+        text: String,
+        ackOverride: String? = null,
+        interlocutor: String? = null,
+        voiceTurnId: String? = null
+    ) {
         if (text.isBlank()) return
         streamedReplyText.set(null)
         ensureStarted()
-        pipeline().onUserInput(text, ackOverride, interlocutor)
+        pipeline().onUserInput(text, ackOverride, interlocutor, voiceTurnId)
     }
 
     /**
@@ -223,10 +228,10 @@ object LatencyLayer {
      * reasoning (e.g. the voice "screen" command): records the user + ack
      * turns, flips the reactor, speaks the ack — no brain call, no slow path.
      */
-    fun ackOnly(commandText: String, ackPhrase: String) {
+    fun ackOnly(commandText: String, ackPhrase: String, voiceTurnId: String? = null) {
         if (commandText.isBlank()) return
         ensureStarted()
-        pipeline().ackOnly(commandText, ackPhrase)
+        pipeline().ackOnly(commandText, ackPhrase, voiceTurnId)
     }
 
     /** Speak a short line through the fast (on-device, pre-warmed) channel. */
@@ -382,6 +387,7 @@ class LatencyPipeline(
 
     private val pending = ArrayDeque<Long>()
     private val pendingInputs = LinkedHashMap<Long, String>()
+    private val pendingVoiceTurnIds = LinkedHashMap<Long, String>()
     private val pendingLock = Any()
     private val turnsLock = Any()
     private val exchangeCounter = AtomicLong(0)
@@ -394,7 +400,12 @@ class LatencyPipeline(
      * One user submission. Fast path runs synchronously here; the slow path is
      * dispatched and the UI is never blocked on it.
      */
-    fun onUserInput(text: String, ackOverride: String? = null, interlocutor: String? = null) {
+    fun onUserInput(
+        text: String,
+        ackOverride: String? = null,
+        interlocutor: String? = null,
+        voiceTurnId: String? = null
+    ) {
         if (text.isBlank()) return
         val id = exchangeCounter.incrementAndGet()
         ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
@@ -406,7 +417,7 @@ class LatencyPipeline(
         reactorSubmitted()
         reactorFastPathAck()      // orb → THINKING on the next Companion tick
         warmPrime()
-        appendTurn(Turn(fromFriday = false, text = text))
+        appendTurn(Turn(fromFriday = false, text = text, voiceTurnId = voiceTurnId))
 
         // Spoken ack — at most one per ACK_GAP_MS so burst sends don't stutter.
         // The Long.MIN_VALUE sentinel (never a real timestamp) guarantees the
@@ -447,8 +458,9 @@ class LatencyPipeline(
                 // outcome for the offline human path. The legacy path remains
                 // only for isolated compatibility fixtures that do not install it.
                 val algorithm = processAlgorithm
+                var cognitionCompleted = false
                 val localReply = if (algorithm != null) {
-                    runCatching {
+                    val result = runCatching {
                         kotlinx.coroutines.runBlocking {
                             algorithm.processTurn(
                                 ai.friday.assistant.process.UnifiedProcessAlgorithm.TurnRequest(
@@ -458,11 +470,13 @@ class LatencyPipeline(
                                     allowLocalModelWake = false,
                                     sendBlock = {}
                                 )
-                            ).replyText
+                            )
                         }
-                    }.getOrNull()?.takeIf { it.isNotBlank() }
+                    }.getOrNull()
+                    cognitionCompleted = result != null
+                    result?.replyText?.takeIf { it.isNotBlank() }
                 } else {
-                    cognitiveEngine?.let { engine ->
+                    cognitionCompleted = cognitiveEngine?.let { engine ->
                         runCatching {
                             kotlinx.coroutines.runBlocking {
                                 engine.process(
@@ -473,8 +487,8 @@ class LatencyPipeline(
                                     allowModelWake = false
                                 )
                             }
-                        }
-                    }
+                        }.isSuccess
+                    } ?: false
                     runCatching { modelFreeReply?.invoke(text) }
                         .getOrNull()?.takeIf { it.isNotBlank() }
                 }
@@ -493,7 +507,7 @@ class LatencyPipeline(
                         ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.STARTED
                     )
                 }
-                appendTurn(Turn(fromFriday = true, text = settledText, providerSucceeded = false))
+                appendTurn(Turn(fromFriday = true, text = settledText, providerSucceeded = false, voiceTurnId = voiceTurnId, cognitionCompleted = cognitionCompleted))
                 logTurn(true, settledText)
                 reactorFirstSegment()
                 _phase.value = LatencyLayer.Phase.REPLYING
@@ -527,6 +541,7 @@ class LatencyPipeline(
             synchronized(pendingLock) {
                 pending.addLast(id)
                 pendingInputs[id] = text
+                voiceTurnId?.let { pendingVoiceTurnIds[id] = it }
             }
             ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
                 id, ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.COGNITION_STARTED,
@@ -555,12 +570,13 @@ class LatencyPipeline(
                     synchronized(pendingLock) {
                         pending.remove(id)
                         pendingInputs.remove(id)
+                        pendingVoiceTurnIds.remove(id)
                     }
                     ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
                         id, ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.LOCAL_FALLBACK_SELECTED,
                         ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Route.MODEL_FREE
                     )
-                    appendTurn(Turn(fromFriday = true, text = localReply, providerSucceeded = false))
+                    appendTurn(Turn(fromFriday = true, text = localReply, providerSucceeded = false, voiceTurnId = voiceTurnId, cognitionCompleted = processResult.success))
                     logTurn(true, localReply)
                     reactorFirstSegment()
                     _phase.value = LatencyLayer.Phase.REPLYING
@@ -604,10 +620,14 @@ class LatencyPipeline(
         // A missing model/reply must not leave the UI in THINKING forever.
         // This is a bounded failure settlement, not a fabricated model answer.
         scheduleDelayed(RESPONSE_TIMEOUT_MS) {
-            val expiredInput = synchronized(pendingLock) {
-                if (pending.remove(id)) pendingInputs.remove(id) else null
+            val expired = synchronized(pendingLock) {
+                if (pending.remove(id)) {
+                    pendingInputs.remove(id) to pendingVoiceTurnIds.remove(id)
+                } else null
             }
-            if (expiredInput != null) {
+            if (expired != null) {
+                val expiredInput = expired.first.orEmpty()
+                val expiredVoiceTurnId = expired.second
                 ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
                     id,
                     ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.TURN_TIMED_OUT,
@@ -648,7 +668,7 @@ class LatencyPipeline(
                     "I couldn't get a response from a reasoning model. " +
                         "No answer was generated. Check whether a model is selected, downloaded and loaded, then try again."
                     )
-                appendTurn(Turn(fromFriday = true, text = settledText, providerSucceeded = false))
+                appendTurn(Turn(fromFriday = true, text = settledText, providerSucceeded = false, voiceTurnId = expiredVoiceTurnId))
                 logTurn(true, if (localReply != null) settledText else "Model response timed out; no generated answer was received.")
                 if (localReply != null) {
                     ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
@@ -685,7 +705,7 @@ class LatencyPipeline(
      * No brain call, no slow path — the exchange settles back to IDLE after a
      * beat.
      */
-    fun ackOnly(commandText: String, ackPhrase: String) {
+    fun ackOnly(commandText: String, ackPhrase: String, voiceTurnId: String? = null) {
         if (commandText.isBlank()) return
         val id = exchangeCounter.incrementAndGet()
         ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
@@ -699,8 +719,8 @@ class LatencyPipeline(
         _phase.value = LatencyLayer.Phase.ACKNOWLEDGING
         reactorSubmitted()
         reactorFastPathAck()
-        appendTurn(Turn(fromFriday = false, text = commandText))
-        appendTurn(Turn(fromFriday = true, text = ackPhrase, providerSucceeded = false))
+        appendTurn(Turn(fromFriday = false, text = commandText, voiceTurnId = voiceTurnId))
+        appendTurn(Turn(fromFriday = true, text = ackPhrase, providerSucceeded = false, voiceTurnId = voiceTurnId))
         ackSpeak(ackPhrase)
 
         dispatch {
@@ -725,7 +745,7 @@ class LatencyPipeline(
         dispatch {
             val matched = synchronized(pendingLock) {
                 val id = pending.removeFirstOrNull() ?: return@synchronized null
-                id to pendingInputs.remove(id)
+                Triple(id, pendingInputs.remove(id), pendingVoiceTurnIds.remove(id))
             } ?: return@dispatch
             val matchedTurn = matched.first
             ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
@@ -750,7 +770,7 @@ class LatencyPipeline(
             // Provider/runtime success is not factual verification of the reply.
             val providerSucceeded = bridgeStatus().startsWith("ok (")
 
-            appendTurn(Turn(fromFriday = true, text = outbound, providerSucceeded = providerSucceeded))
+            appendTurn(Turn(fromFriday = true, text = outbound, providerSucceeded = providerSucceeded, voiceTurnId = matched.third, cognitionCompleted = true))
             logTurn(true, outbound)
 
             ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
@@ -808,9 +828,12 @@ class LatencyPipeline(
         dispatch {
             val unresolved = synchronized(pendingLock) {
                 val items = pending.mapNotNull { pendingId ->
-                    pendingInputs.remove(pendingId)?.let { pendingId to it }
+                    val input = pendingInputs.remove(pendingId)
+                    val voiceTurnId = pendingVoiceTurnIds.remove(pendingId)
+                    input?.let { Triple(pendingId, it, voiceTurnId) }
                 }
                 pending.clear()
+                pendingVoiceTurnIds.clear()
                 items
             }
             _phase.value = LatencyLayer.Phase.IDLE
@@ -818,7 +841,7 @@ class LatencyPipeline(
                 appendTurn(Turn(fromFriday = true, text = SOFT_ERROR_TEXT, providerSucceeded = false))
                 logTurn(true, SOFT_ERROR_TEXT)
             } else {
-                val localReplies = unresolved.mapNotNull { (pendingId, input) ->
+                val localReplies = unresolved.mapNotNull { (pendingId, input, voiceTurnId) ->
                     val reply = runCatching { modelFreeReply?.invoke(input) }.getOrNull()
                         ?.takeIf { it.isNotBlank() }
                     if (reply == null) {
@@ -851,7 +874,7 @@ class LatencyPipeline(
                             if (processAlgorithm != null) processAlgorithm.recordDeliveredOutcome(input, reply)
                             else outcomeObserver(input, reply)
                         }
-                        reply
+                        reply to voiceTurnId
                     }
                 }
                 if (localReplies.isEmpty()) {
@@ -860,8 +883,8 @@ class LatencyPipeline(
                     appendTurn(Turn(fromFriday = true, text = SOFT_ERROR_TEXT, providerSucceeded = false))
                     logTurn(true, SOFT_ERROR_TEXT)
                 } else {
-                    localReplies.forEach { localReply ->
-                        appendTurn(Turn(fromFriday = true, text = localReply, providerSucceeded = false))
+                    localReplies.forEach { (localReply, voiceTurnId) ->
+                        appendTurn(Turn(fromFriday = true, text = localReply, providerSucceeded = false, voiceTurnId = voiceTurnId))
                         logTurn(true, localReply)
                         _phase.value = LatencyLayer.Phase.REPLYING
                         fullSpeak(localReply)

@@ -65,7 +65,14 @@ class AndroidCompositionContractTest {
         assertTrue(body.contains("private suspend fun routeInputText(text: String)"))
         assertTrue(body.contains("PhoneCommandInterpreter.parse(text)"))
         assertTrue(body.contains("phoneActionPlanner.shouldHandle(text)"))
-        assertTrue(body.contains("LatencyLayer.ackOnly(spoken, feedback)"))
+        // Spoken phone-action acknowledgements must stay attached to the
+        // recognizer turn that produced them, including local planner results.
+        assertTrue(
+            body.contains("LatencyLayer.ackOnly(spoken, feedback, voiceTurnId = voiceTurnId)")
+        )
+        assertTrue(
+            body.contains("LatencyLayer.ackOnly(commandText, feedback, voiceTurnId = voiceTurnId)")
+        )
         assertFalse(body.contains("private fun routeSpokenText"))
     }
 

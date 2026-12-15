@@ -102,7 +102,7 @@ class LatencyPipelineTest {
         assertEquals(1, r.utteranceDone)
         assertEquals(1, r.deliveryCount)
         assertEquals(
-            listOf(Turn(fromFriday = true, text = "hi there", providerSucceeded = true)),
+            listOf(Turn(fromFriday = true, text = "hi there", providerSucceeded = true, cognitionCompleted = true)),
             p.turns.value.filter { it.fromFriday }
         )
         assertTrue(r.logged.contains(true to "hi there"))
@@ -118,7 +118,7 @@ class LatencyPipelineTest {
 
         assertEquals(listOf("hello from Friday"), r.fullSpoken)
         assertEquals(
-            listOf(Turn(fromFriday = true, text = "hello from Friday", providerSucceeded = true)),
+            listOf(Turn(fromFriday = true, text = "hello from Friday", providerSucceeded = true, cognitionCompleted = true)),
             p.turns.value.filter { it.fromFriday }
         )
         assertEquals(1, r.deliveryCount)
@@ -368,7 +368,57 @@ class LatencyPipelineTest {
         assertEquals(LatencyLayer.Phase.IDLE, p.phase.value)
     }
 
+    @Test
+    fun `voice turn identity remains attached to its own reply under burst traffic`() {
+        val r = Recorder()
+        val p = r.pipeline()
+
+        p.onUserInput("first spoken request", voiceTurnId = "voice-turn-1")
+        p.onUserInput("second spoken request", voiceTurnId = "voice-turn-2")
+        p.onReplyReady("first reply")
+        p.onReplyReady("second reply")
+
+        assertEquals(
+            listOf(
+                "voice-turn-1",
+                "voice-turn-2",
+                "voice-turn-1",
+                "voice-turn-2"
+            ),
+            p.turns.value.mapNotNull { it.voiceTurnId }
+        )
+        assertEquals(
+            listOf("first reply", "second reply"),
+            p.turns.value.filter { it.fromFriday }.map { it.text }
+        )
+    }
+
     // ------------------------------------------------------------- ack only
+
+    @Test
+    fun `voice identity survives timeout settlement of its pending exchange`() {
+        val r = Recorder()
+        val p = r.pipeline()
+
+        p.onUserInput("voice request that times out", voiceTurnId = "voice-timeout-1")
+        r.scheduled.first { it.first == LatencyPipeline.RESPONSE_TIMEOUT_MS }.second()
+
+        assertEquals("voice-timeout-1", p.turns.value.last().voiceTurnId)
+        assertFalse(p.turns.value.last().cognitionCompleted)
+    }
+
+    @Test
+    fun `voice identity is retained for local action acknowledgements`() {
+        val r = Recorder()
+        val p = r.pipeline()
+
+        p.ackOnly("open settings", "Opening settings.", voiceTurnId = "voice-action-1")
+
+        assertEquals(
+            listOf("voice-action-1", "voice-action-1"),
+            p.turns.value.mapNotNull { it.voiceTurnId }
+        )
+    }
 
     @Test
     fun `ack-only records both turns, speaks, and never calls the brain`() {
