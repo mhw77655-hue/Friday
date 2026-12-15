@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.media.Image
 import android.media.ImageReader
-import android.os.Binder
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
@@ -41,12 +40,11 @@ internal object FridayVirtualScreenRuntime {
         val acceptingFrames: AtomicBoolean
     )
 
-    private val appDeathToken = Binder()
     @Volatile private var session: Session? = null
     private val lifecycleMutex = Mutex()
 
     private suspend fun ensureHelperOwner() {
-        val result = ScreenBridge.initFridayVirtualScreen(appDeathToken)
+        val result = ScreenBridge.ensureFridayHelperLifetime()
             ?: throw IllegalStateException("shizuku_service_unavailable")
         require(result.startsWith("status=verified")) { result }
     }
