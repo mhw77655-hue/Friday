@@ -458,8 +458,9 @@ class LatencyPipeline(
                 // outcome for the offline human path. The legacy path remains
                 // only for isolated compatibility fixtures that do not install it.
                 val algorithm = processAlgorithm
+                var cognitionCompleted = false
                 val localReply = if (algorithm != null) {
-                    runCatching {
+                    val result = runCatching {
                         kotlinx.coroutines.runBlocking {
                             algorithm.processTurn(
                                 ai.friday.assistant.process.UnifiedProcessAlgorithm.TurnRequest(
@@ -469,11 +470,13 @@ class LatencyPipeline(
                                     allowLocalModelWake = false,
                                     sendBlock = {}
                                 )
-                            ).replyText
+                            )
                         }
-                    }.getOrNull()?.takeIf { it.isNotBlank() }
+                    }.getOrNull()
+                    cognitionCompleted = result != null
+                    result?.replyText?.takeIf { it.isNotBlank() }
                 } else {
-                    cognitiveEngine?.let { engine ->
+                    cognitionCompleted = cognitiveEngine?.let { engine ->
                         runCatching {
                             kotlinx.coroutines.runBlocking {
                                 engine.process(
@@ -484,8 +487,8 @@ class LatencyPipeline(
                                     allowModelWake = false
                                 )
                             }
-                        }
-                    }
+                        }.isSuccess
+                    } ?: false
                     runCatching { modelFreeReply?.invoke(text) }
                         .getOrNull()?.takeIf { it.isNotBlank() }
                 }
@@ -504,7 +507,7 @@ class LatencyPipeline(
                         ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.STARTED
                     )
                 }
-                appendTurn(Turn(fromFriday = true, text = settledText, providerSucceeded = false, voiceTurnId = voiceTurnId, cognitionCompleted = true))
+                appendTurn(Turn(fromFriday = true, text = settledText, providerSucceeded = false, voiceTurnId = voiceTurnId, cognitionCompleted = cognitionCompleted))
                 logTurn(true, settledText)
                 reactorFirstSegment()
                 _phase.value = LatencyLayer.Phase.REPLYING
