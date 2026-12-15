@@ -2,6 +2,7 @@ package ai.friday.assistant.memory
 
 import ai.friday.assistant.model.ModelGenerationFailure
 import ai.friday.assistant.model.ModelManager
+import kotlinx.coroutines.CancellationException
 
 /**
  * Uses the already-loaded resident/reasoning model's native POINT operation.
@@ -35,6 +36,8 @@ class ActiveModelPointEmbeddingProvider(
             ?: throw EmbeddingUnavailableException("Friday's model manager is not ready.")
         val batch = try {
             manager.embedWithActiveModel(texts)
+        } catch (failure: CancellationException) {
+            throw failure
         } catch (failure: ModelGenerationFailure) {
             throw EmbeddingUnavailableException(failure.code)
         } catch (failure: IllegalStateException) {
