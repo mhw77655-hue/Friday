@@ -51,16 +51,6 @@ internal class FridayVirtualDisplaySystem {
     )
 
     companion object {
-        const val FLAG_SUPPORTS_TOUCH = 1 shl 6
-        const val FLAG_ROTATES_WITH_CONTENT = 1 shl 7
-        const val FLAG_DESTROY_CONTENT_ON_REMOVAL = 1 shl 8
-        const val FLAG_TRUSTED = 1 shl 10
-        const val FLAG_OWN_DISPLAY_GROUP = 1 shl 11
-        const val FLAG_ALWAYS_UNLOCKED = 1 shl 12
-        const val FLAG_TOUCH_FEEDBACK_DISABLED = 1 shl 13
-        const val FLAG_OWN_FOCUS = 1 shl 14
-        const val FLAG_STEAL_TOP_FOCUS_DISABLED = 1 shl 16
-
         private const val SHELL_PACKAGE = "com.android.shell"
         private const val FRIDAY_PACKAGE = "ai.friday.assistant"
         private const val FRIDAY_ACTIVITY = "ai.friday.assistant.MainActivity"
@@ -124,7 +114,7 @@ internal class FridayVirtualDisplaySystem {
         require(Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) { "virtual_screen_requires_android_11" }
         require(surface.isValid) { "virtual_screen_surface_invalid" }
 
-        val trustedFlags = buildDisplayFlags(Build.VERSION.SDK_INT, trusted = true)
+        val trustedFlags = fridayVirtualDisplayFlags(Build.VERSION.SDK_INT, trusted = true)
         val display = try {
             displayManager.createVirtualDisplay(
                 "Friday Agent Workspace", width, height, densityDpi, surface, trustedFlags
@@ -137,7 +127,7 @@ internal class FridayVirtualDisplaySystem {
                 height,
                 densityDpi,
                 surface,
-                buildDisplayFlags(Build.VERSION.SDK_INT, trusted = false)
+                fridayVirtualDisplayFlags(Build.VERSION.SDK_INT, trusted = false)
             )
         } ?: throw IllegalStateException("android_refused_virtual_display")
 
@@ -156,7 +146,7 @@ internal class FridayVirtualDisplaySystem {
             CreatedDisplay(
                 display = display,
                 id = id,
-                flags = if (trusted) trustedFlags else buildDisplayFlags(Build.VERSION.SDK_INT, trusted = false),
+                flags = if (trusted) trustedFlags else fridayVirtualDisplayFlags(Build.VERSION.SDK_INT, trusted = false),
                 trusted = trusted,
                 imeHidden = hideIme(id)
             )
@@ -439,19 +429,4 @@ internal class FridayVirtualDisplaySystem {
         }
     }
 
-    private fun buildDisplayFlags(sdk: Int, trusted: Boolean): Int {
-        var flags = DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC or
-            DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION or
-            DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY or
-            FLAG_SUPPORTS_TOUCH or
-            FLAG_ROTATES_WITH_CONTENT or
-            FLAG_DESTROY_CONTENT_ON_REMOVAL
-
-        if (trusted) flags = flags or FLAG_TRUSTED
-        if (sdk >= 31) flags = flags or FLAG_OWN_DISPLAY_GROUP
-        if (sdk >= 33) flags = flags or FLAG_ALWAYS_UNLOCKED or FLAG_TOUCH_FEEDBACK_DISABLED
-        if (sdk >= 34) flags = flags or FLAG_OWN_FOCUS
-        if (sdk >= 35 && trusted) flags = flags or FLAG_STEAL_TOP_FOCUS_DISABLED
-        return flags
-    }
 }
