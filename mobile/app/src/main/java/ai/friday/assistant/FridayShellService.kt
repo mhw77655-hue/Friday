@@ -866,9 +866,8 @@ class FridayShellService private constructor(private val shizukuContext: Context
         if (displayId <= 0 || !virtualDisplays.containsKey(displayId)) return "status=rejected; reason=unknown_display"
         val result = runFixed(
             "am", "start", "--display", displayId.toString(),
-            "-a", "android.intent.action.MAIN",
-            "-c", "android.intent.category.LAUNCHER",
-            "-p", "ai.friday.assistant"
+            "--activity-new-task", "--activity-multiple-task",
+            "-n", "ai.friday.assistant/.MainActivity"
         )
         return if (result.contains("Error:", ignoreCase = true) || result.startsWith("unavailable:") || result == "timeout") {
             "status=failed; reason=friday_launch_failed"
