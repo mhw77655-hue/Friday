@@ -154,6 +154,7 @@ object FridayInspectionSnapshotProvider {
             inferenceActiveModelCount = inferenceRuntime?.activeModelCount ?: 0,
             inferenceActiveGenerationCount = inferenceRuntime?.activeGenerationCount ?: 0,
             inferenceCapabilities = inferenceRuntime?.capabilities?.supported?.map { it.name }?.toSet().orEmpty(),
+            inferenceActivePointEmbeddingCount = inferenceRuntime?.activePointEmbeddingCount ?: 0,
             availableMemoryBytes = host.availableRamBytes,
             availableStorageBytes = host.appStorageAvailableBytes,
             eventCount = counts.first,
