@@ -1,6 +1,13 @@
 package ai.friday.assistant
 
 import android.os.Process
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.AttributionSource
+import android.hardware.display.DisplayManager
+import android.hardware.display.VirtualDisplay
+import android.view.Surface
+import android.os.Looper
 import android.os.Build
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
@@ -305,6 +312,13 @@ internal fun drainBoundedProcessOutput(
 }
 
 class FridayShellService : IFridayShellService.Stub() {
+    @Volatile private var shizukuContext: Context? = null
+    private val virtualDisplays = ConcurrentHashMap<Int, VirtualDisplay>()
+
+    /** Shizuku supplies a shell-context constructor when available; no-arg remains compatible. */
+    constructor(context: Context) : this() {
+        shizukuContext = context.applicationContext
+    }
     private data class ApkTransfer(val file: File, val output: RandomAccessFile, val expectedSize: Long, val expectedSha256: String, var written: Long = 0L)
     private val apkTransfers = ConcurrentHashMap<String, ApkTransfer>()
     private val helperReapAttempted = AtomicBoolean(false)
@@ -795,6 +809,100 @@ class FridayShellService : IFridayShellService.Stub() {
     }
 
     /**
+     * Create a shell-owned, public, own-content-only virtual display. It never mirrors
+     * display 0. The caller supplies its ImageReader surface so frames return to Friday.
+     */
+    override fun createFridayVirtualDisplay(width: Int, height: Int, densityDpi: Int, surface: Surface): String {
+        if (Process.myUid() != 0 && Process.myUid() != 2000) return "status=rejected; reason=untrusted_shizuku_uid"
+        if (width !in 320..1080 || height !in 480..2412 || densityDpi !in 120..480) {
+            return "status=rejected; reason=display_geometry_out_of_range"
+        }
+        if (!surface.isValid) return "status=rejected; reason=surface_invalid"
+        return runCatching {
+            val base = shizukuContext ?: systemContext()
+            val shell = ShellDisplayContext(base)
+            val ctor = DisplayManager::class.java.getDeclaredConstructor(Context::class.java).apply { isAccessible = true }
+            val manager = ctor.newInstance(shell)
+            val baseFlags = DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC or
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY or
+                (1 shl 6) or (1 shl 7) or (1 shl 8)
+            val candidates = listOf(
+                baseFlags,
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC or DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY
+            )
+            var created: VirtualDisplay? = null
+            var lastFailure: Throwable? = null
+            for (flags in candidates) {
+                try {
+                    created = manager.createVirtualDisplay("Friday Agent Workspace", width, height, densityDpi, surface, flags)
+                    if (created != null) break
+                } catch (failure: Throwable) {
+                    lastFailure = failure
+                }
+            }
+            val display = created ?: throw IllegalStateException("Android refused the virtual display", lastFailure)
+            val id = display.display.displayId
+            require(id > 0) { "Android returned the default display id" }
+            virtualDisplays.put(id, display)?.release()
+            "status=verified; display_id=$id; width=$width; height=$height; density_dpi=$densityDpi; shell_uid=${Process.myUid()}; mirrors_default_display=false"
+        }.getOrElse {
+            "status=failed; reason=virtual_display_creation_failed; detail=${it.javaClass.simpleName}"
+        }
+    }
+
+    override fun releaseFridayVirtualDisplay(displayId: Int): String {
+        if (Process.myUid() != 0 && Process.myUid() != 2000) return "status=rejected; reason=untrusted_shizuku_uid"
+        if (displayId <= 0) return "status=rejected; reason=invalid_display_id"
+        val display = virtualDisplays.remove(displayId) ?: return "status=already_released"
+        return runCatching { display.release(); "status=verified; released=true; display_id=$displayId" }
+            .getOrElse { "status=failed; reason=display_release_failed" }
+    }
+
+    override fun launchFridayOnVirtualDisplay(displayId: Int): String {
+        if (Process.myUid() != 0 && Process.myUid() != 2000) return "status=rejected; reason=untrusted_shizuku_uid"
+        if (displayId <= 0 || !virtualDisplays.containsKey(displayId)) return "status=rejected; reason=unknown_display"
+        val result = runFixed(
+            "am", "start", "--display", displayId.toString(),
+            "-a", "android.intent.action.MAIN",
+            "-c", "android.intent.category.LAUNCHER",
+            "-p", "ai.friday.assistant"
+        )
+        return if (result.contains("Error:", ignoreCase = true) || result.startsWith("unavailable:") || result == "timeout") {
+            "status=failed; reason=friday_launch_failed"
+        } else {
+            "status=requested; display_id=$displayId; package=ai.friday.assistant"
+        }
+    }
+
+    override fun tapFridayVirtualDisplay(displayId: Int, x: Int, y: Int): String {
+        if (Process.myUid() != 0 && Process.myUid() != 2000) return "status=rejected; reason=untrusted_shizuku_uid"
+        if (displayId <= 0 || !virtualDisplays.containsKey(displayId)) return "status=rejected; reason=unknown_display"
+        if (x !in 0..1080 || y !in 0..2412) return "status=rejected; reason=coordinates_out_of_range"
+        val result = runFixed("input", "-d", displayId.toString(), "tap", x.toString(), y.toString())
+        return if (result.startsWith("unavailable:") || result == "timeout" || result.contains("Error:", true)) {
+            "status=failed; reason=input_injection_failed"
+        } else "status=dispatched; display_id=$displayId"
+    }
+
+    private fun systemContext(): Context {
+        if (Looper.getMainLooper() == null) runCatching { Looper.prepareMainLooper() }
+        val activityThread = Class.forName("android.app.ActivityThread")
+        val current = runCatching { activityThread.getMethod("currentActivityThread").invoke(null) }.getOrNull()
+            ?: activityThread.getMethod("systemMain").invoke(null)
+        return activityThread.getMethod("getSystemContext").invoke(current) as Context
+    }
+
+    private class ShellDisplayContext(base: Context) : ContextWrapper(base) {
+        override fun getPackageName(): String = "com.android.shell"
+        override fun getOpPackageName(): String = "com.android.shell"
+        override fun getApplicationContext(): Context = this
+        override fun getAttributionSource(): AttributionSource =
+            if (Build.VERSION.SDK_INT >= 31) {
+                AttributionSource.Builder(Process.myUid()).setPackageName("com.android.shell").build()
+            } else super.getAttributionSource()
+    }
+
+    /**
      * Enables only Friday's own AccessibilityService through the already owner-authorized
      * Shizuku shell identity. Existing enabled services are preserved.
      * No generic component or shell command crosses this Binder boundary.
@@ -1044,6 +1152,8 @@ class FridayShellService : IFridayShellService.Stub() {
     }
 
     override fun destroy() {
+        virtualDisplays.values.forEach { runCatching { it.release() } }
+        virtualDisplays.clear()
         apkTransfers.keys.toList().forEach(::cancelApkInstall)
         Process.killProcess(Process.myPid())
     }
