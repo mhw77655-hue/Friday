@@ -112,8 +112,8 @@ object ScreenBridge {
                 return
             }
             deathLinkedBinder = remoteBinder
-            connectingBinder = null
             service = candidate
+            connectingBinder = null
             verifiedUid = uid
             verifiedIdentity = identity
             bindingInProgress = false
