@@ -129,14 +129,18 @@ internal object FridayVirtualScreenRuntime {
         }
         val capturedWidth = copy.width
         val capturedHeight = copy.height
-        val bytes = try { encodeBoundedJpeg(copy) } finally { copy.recycle() }
+        val encoded = try { encodeBoundedJpeg(copy) } finally { copy.recycle() }
         return JSONObject()
             .put("status", "captured")
             .put("display_id", displayId)
             .put("mime_type", "image/jpeg")
-            .put("width", capturedWidth)
-            .put("height", capturedHeight)
-            .put("image_base64", Base64.encodeToString(bytes, Base64.NO_WRAP))
+            .put("display_width", capturedWidth)
+            .put("display_height", capturedHeight)
+            .put("image_width", encoded.width)
+            .put("image_height", encoded.height)
+            .put("coordinate_scale_x", capturedWidth.toDouble() / encoded.width)
+            .put("coordinate_scale_y", capturedHeight.toDouble() / encoded.height)
+            .put("image_base64", Base64.encodeToString(encoded.bytes, Base64.NO_WRAP))
             .put("main_display_untouched", true)
     }
 
@@ -223,26 +227,33 @@ internal object FridayVirtualScreenRuntime {
         result
     }.getOrNull()
 
-    private fun encodeBoundedJpeg(source: Bitmap): ByteArray {
-        var current = source
-        var owned: Bitmap? = null
-        try {
-            val qualities = intArrayOf(55, 45, 35, 25)
-            for (quality in qualities) {
-                val output = ByteArrayOutputStream()
-                current.compress(Bitmap.CompressFormat.JPEG, quality, output)
-                val bytes = output.toByteArray()
-                if (bytes.size <= MAX_SCREENSHOT_BYTES) return bytes
-            }
-            val scaled = Bitmap.createScaledBitmap(source, 360, 800, true)
-            owned = scaled
+    private data class EncodedScreenshot(val bytes: ByteArray, val width: Int, val height: Int)
+
+    private fun encodeBoundedJpeg(source: Bitmap): EncodedScreenshot {
+        for (quality in intArrayOf(55, 45, 35, 25)) {
             val output = ByteArrayOutputStream()
-            scaled.compress(Bitmap.CompressFormat.JPEG, 45, output)
+            source.compress(Bitmap.CompressFormat.JPEG, quality, output)
             val bytes = output.toByteArray()
-            require(bytes.size <= MAX_SCREENSHOT_BYTES) { "virtual_screen_screenshot_too_large" }
-            return bytes
-        } finally {
-            owned?.recycle()
+            if (bytes.size <= MAX_SCREENSHOT_BYTES) {
+                return EncodedScreenshot(bytes, source.width, source.height)
+            }
         }
+        for (targetWidth in intArrayOf(360, 270, 180)) {
+            val targetHeight = (source.height.toDouble() * targetWidth / source.width).toInt().coerceAtLeast(1)
+            val scaled = Bitmap.createScaledBitmap(source, targetWidth, targetHeight, true)
+            try {
+                for (quality in intArrayOf(45, 35, 25)) {
+                    val output = ByteArrayOutputStream()
+                    scaled.compress(Bitmap.CompressFormat.JPEG, quality, output)
+                    val bytes = output.toByteArray()
+                    if (bytes.size <= MAX_SCREENSHOT_BYTES) {
+                        return EncodedScreenshot(bytes, scaled.width, scaled.height)
+                    }
+                }
+            } finally {
+                if (scaled !== source) scaled.recycle()
+            }
+        }
+        throw IllegalStateException("virtual_screen_screenshot_too_large")
     }
 }
