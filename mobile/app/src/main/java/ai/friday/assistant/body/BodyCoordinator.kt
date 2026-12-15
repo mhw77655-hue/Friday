@@ -109,10 +109,11 @@ class BodyCoordinator(
     private var speechRecognizer: FridaySpeechRecognizer? = null
     private var tts: FridayTts? = null
     private val voiceTurnLifecycleRecorder = VoiceTurnLifecycleDiagnostics.recorder
-    @Volatile private var activeVoiceTurnId: String? = null
-    @Volatile private var voiceTurnRequiresCognition = false
-    @Volatile private var voiceTurnReplyDelivered = false
-    @Volatile private var voiceTurnTtsActive = false
+    private val voiceTurnStateLock = Any()
+    private var activeVoiceTurnId: String? = null
+    private var voiceTurnRequiresCognition = false
+    private var voiceTurnReplyDelivered = false
+    private var voiceTurnTtsActive = false
     private var ttsRetryCount = 0
     private var modelRetryCount = 0
     private val phoneActionPlanner by lazy {
@@ -215,24 +216,29 @@ class BodyCoordinator(
             var speakingTurnId: String? = null
             output.isSpeaking.collect { speaking ->
                 if (speaking && !wasSpeaking) {
-                    val turnId = activeVoiceTurnId
-                    speakingTurnId = turnId
-                    if (turnId != null) {
-                        voiceTurnLifecycleRecorder.record(turnId, VoiceTurnStage.TTS_STARTED, "voice-output")
-                        voiceTurnTtsActive = true
+                    val turnId = synchronized(voiceTurnStateLock) {
+                        activeVoiceTurnId.also { current ->
+                            if (current != null) {
+                                voiceTurnLifecycleRecorder.record(current, VoiceTurnStage.TTS_STARTED, "voice-output")
+                                voiceTurnTtsActive = true
+                            }
+                        }
                     }
+                    speakingTurnId = turnId
                 } else if (!speaking && wasSpeaking) {
                     val completedTurnId = speakingTurnId
                     if (completedTurnId != null) {
-                        if (activeVoiceTurnId == completedTurnId && voiceTurnTtsActive) {
-                            voiceTurnLifecycleRecorder.record(
-                                completedTurnId,
-                                VoiceTurnStage.TTS_COMPLETED,
-                                "voice-output"
-                            )
+                        synchronized(voiceTurnStateLock) {
+                            if (activeVoiceTurnId == completedTurnId && voiceTurnTtsActive) {
+                                voiceTurnLifecycleRecorder.record(
+                                    completedTurnId,
+                                    VoiceTurnStage.TTS_COMPLETED,
+                                    "voice-output"
+                                )
+                                // The identity check and clear are one atomic state transition.
+                                clearVoiceTurnTracking(completedTurnId)
+                            }
                         }
-                        // Late completion from an interrupted turn cannot clear a newer turn ID.
-                        clearVoiceTurnTracking(completedTurnId)
                     }
                     speakingTurnId = null
                 }
@@ -242,9 +248,9 @@ class BodyCoordinator(
         }
     }
 
-    private fun recordVoiceTurnReplyDelivered() {
-        val turnId = activeVoiceTurnId ?: return
-        if (voiceTurnReplyDelivered) return
+    private fun recordVoiceTurnReplyDelivered() = synchronized(voiceTurnStateLock) {
+        val turnId = activeVoiceTurnId ?: return@synchronized
+        if (voiceTurnReplyDelivered) return@synchronized
         if (voiceTurnRequiresCognition) {
             voiceTurnLifecycleRecorder.record(turnId, VoiceTurnStage.COGNITION_COMPLETED, "cognition")
         }
@@ -252,8 +258,8 @@ class BodyCoordinator(
         voiceTurnReplyDelivered = true
     }
 
-    private fun clearVoiceTurnTracking(turnId: String?) {
-        if (turnId == null || activeVoiceTurnId != turnId) return
+    private fun clearVoiceTurnTracking(turnId: String?) = synchronized(voiceTurnStateLock) {
+        if (turnId == null || activeVoiceTurnId != turnId) return@synchronized
         activeVoiceTurnId = null
         voiceTurnRequiresCognition = false
         voiceTurnReplyDelivered = false
@@ -281,18 +287,20 @@ class BodyCoordinator(
             onStatusChanged = { s -> SpeechBridge.updateStatus(s) },
             lifecycleRecorder = voiceTurnLifecycleRecorder,
             onTurnIdCreated = { turnId ->
-                activeVoiceTurnId?.let { previousTurnId ->
-                    if (voiceTurnTtsActive) {
-                        voiceTurnLifecycleRecorder.record(previousTurnId, VoiceTurnStage.TTS_INTERRUPTED, "voice-output")
-                    } else if (!voiceTurnReplyDelivered) {
-                        voiceTurnLifecycleRecorder.record(previousTurnId, VoiceTurnStage.TURN_CANCELLED, "turn-path")
+                synchronized(voiceTurnStateLock) {
+                    activeVoiceTurnId?.let { previousTurnId ->
+                        if (voiceTurnTtsActive) {
+                            voiceTurnLifecycleRecorder.record(previousTurnId, VoiceTurnStage.TTS_INTERRUPTED, "voice-output")
+                        } else if (!voiceTurnReplyDelivered) {
+                            voiceTurnLifecycleRecorder.record(previousTurnId, VoiceTurnStage.TURN_CANCELLED, "turn-path")
+                        }
+                        clearVoiceTurnTracking(previousTurnId)
                     }
-                    clearVoiceTurnTracking(previousTurnId)
+                    activeVoiceTurnId = turnId
+                    voiceTurnRequiresCognition = false
+                    voiceTurnReplyDelivered = false
+                    voiceTurnTtsActive = false
                 }
-                activeVoiceTurnId = turnId
-                voiceTurnRequiresCognition = false
-                voiceTurnReplyDelivered = false
-                voiceTurnTtsActive = false
             }
         )
         val sttAvailable = speechRecognizer?.isAvailable() ?: false
@@ -529,8 +537,10 @@ class BodyCoordinator(
         when (event) {
             is BodyEvent.SttResult -> {
                 if (event.text.isNotBlank() && newState == BodyState.THINKING) {
-                    activeVoiceTurnId?.let { turnId ->
-                        voiceTurnLifecycleRecorder.record(turnId, VoiceTurnStage.TURN_ACCEPTED, "turn-path", event.language)
+                    synchronized(voiceTurnStateLock) {
+                        activeVoiceTurnId?.let { turnId ->
+                            voiceTurnLifecycleRecorder.record(turnId, VoiceTurnStage.TURN_ACCEPTED, "turn-path", event.language)
+                        }
                     }
                     inputTextToRoute = event.text.trim()
                 } else if (event.text.isBlank()) {
@@ -547,9 +557,11 @@ class BodyCoordinator(
                         speechRecognizer?.cancel()
                         clearVoiceTurnTracking(activeVoiceTurnId)
                     } else {
-                        activeVoiceTurnId?.let { turnId ->
-                            voiceTurnLifecycleRecorder.record(turnId, VoiceTurnStage.TURN_CANCELLED, "turn-path")
-                            clearVoiceTurnTracking(turnId)
+                        synchronized(voiceTurnStateLock) {
+                            activeVoiceTurnId?.let { turnId ->
+                                voiceTurnLifecycleRecorder.record(turnId, VoiceTurnStage.TURN_CANCELLED, "turn-path")
+                                clearVoiceTurnTracking(turnId)
+                            }
                         }
                     }
                     // Also route while already THINKING: a second typed turn
@@ -666,7 +678,9 @@ class BodyCoordinator(
                 handleError(trigger as? BodyEvent.ErrorOccurred)
             }
             BodyState.IDLE -> {
-                if (voiceTurnReplyDelivered && !voiceTurnTtsActive) clearVoiceTurnTracking(activeVoiceTurnId)
+                synchronized(voiceTurnStateLock) {
+                    if (voiceTurnReplyDelivered && !voiceTurnTtsActive) clearVoiceTurnTracking(activeVoiceTurnId)
+                }
                 // The platform recognizer has released its microphone lease.
                 // Resume local capture only after the interaction returns idle.
                 startMic()
@@ -785,19 +799,23 @@ class BodyCoordinator(
      * does not create a second reasoning, Human Core or reply-styling route.
      */
     private fun generateResponse(text: String) {
-        if (activeVoiceTurnId != null) voiceTurnRequiresCognition = true
+        synchronized(voiceTurnStateLock) {
+            if (activeVoiceTurnId != null) voiceTurnRequiresCognition = true
+        }
         LatencyLayer.onUserInput(text)
     }
 
     /** Handle interruption (barge-in). */
     private fun handleInterruption(trigger: BodyEvent) {
-        activeVoiceTurnId?.let { turnId ->
-            if (voiceTurnTtsActive) {
-                voiceTurnLifecycleRecorder.record(turnId, VoiceTurnStage.TTS_INTERRUPTED, "voice-output")
-            } else if (!voiceTurnReplyDelivered) {
-                voiceTurnLifecycleRecorder.record(turnId, VoiceTurnStage.TURN_CANCELLED, "turn-path")
+        synchronized(voiceTurnStateLock) {
+            activeVoiceTurnId?.let { turnId ->
+                if (voiceTurnTtsActive) {
+                    voiceTurnLifecycleRecorder.record(turnId, VoiceTurnStage.TTS_INTERRUPTED, "voice-output")
+                } else if (!voiceTurnReplyDelivered) {
+                    voiceTurnLifecycleRecorder.record(turnId, VoiceTurnStage.TURN_CANCELLED, "turn-path")
+                }
+                clearVoiceTurnTracking(turnId)
             }
-            clearVoiceTurnTracking(turnId)
         }
         // Stop both sides of the response: output playback and the actual
         // in-flight model generation, including the isolated worker's CANCEL.
