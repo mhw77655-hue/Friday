@@ -115,19 +115,21 @@ internal object FridayVirtualScreenRuntime {
             delay(100L)
             bitmap = active.latestFrame.get()
         }
-        val source = bitmap ?: throw IllegalStateException("virtual_screen_frame_not_ready")
+        if (bitmap == null) throw IllegalStateException("virtual_screen_frame_not_ready")
         val copy = synchronized(active.latestFrame) {
             (active.latestFrame.get() ?: throw IllegalStateException("virtual_screen_frame_not_ready"))
                 .copy(Bitmap.Config.ARGB_8888, false)
         } ?: throw IllegalStateException("virtual_screen_frame_copy_failed")
+        val capturedWidth = copy.width
+        val capturedHeight = copy.height
         val bytes = encodeBoundedJpeg(copy)
         copy.recycle()
         return JSONObject()
             .put("status", "captured")
             .put("display_id", active.displayId)
             .put("mime_type", "image/jpeg")
-            .put("width", source.width)
-            .put("height", source.height)
+            .put("width", capturedWidth)
+            .put("height", capturedHeight)
             .put("image_base64", Base64.encodeToString(bytes, Base64.NO_WRAP))
             .put("main_display_untouched", true)
     }
