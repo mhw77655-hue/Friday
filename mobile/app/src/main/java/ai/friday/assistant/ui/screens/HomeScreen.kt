@@ -2,6 +2,7 @@ package ai.friday.assistant.ui.screens
 
 import android.content.Context
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ai.friday.assistant.FridayMic
@@ -50,6 +52,23 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
     var maintenanceRunning by remember { mutableStateOf(false) }
     var maintenanceStatus by remember { mutableStateOf("") }
+    var maintenanceOutcomes by remember {
+        mutableStateOf<List<ai.friday.assistant.bootstrap.FridayOneButtonMaintenance.LaneStatus>>(emptyList())
+    }
+    var maintenanceOutcomesLoading by remember { mutableStateOf(false) }
+
+    fun refreshMaintenanceOutcomes() {
+        if (maintenanceOutcomesLoading) return
+        scope.launch {
+            maintenanceOutcomesLoading = true
+            maintenanceOutcomes = withContext(Dispatchers.IO) {
+                runCatching {
+                    ai.friday.assistant.bootstrap.FridayOneButtonMaintenance.statusSnapshot(context)
+                }.getOrDefault(emptyList())
+            }
+            maintenanceOutcomesLoading = false
+        }
+    }
     val individual = FridayEngine.fridayIndividual
     val cognitiveEngine = FridayEngine.cognitiveEngine
     val cognitiveFlow = cognitiveEngine?.cognitiveState ?: flowOf(CognitiveState())
@@ -80,15 +99,25 @@ fun HomeScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text("FRIDAY", style = FridayType.Label.copy(color = FridayColors.CoreIdle))
                 Text("Your space", style = FridayType.Technical.copy(color = FridayColors.TextSecondary))
             }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(readinessLabel, style = FridayType.Technical.copy(color = FridayColors.TextSecondary))
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.End
+            ) {
+                Text(
+                    readinessLabel,
+                    style = FridayType.Technical.copy(color = FridayColors.TextSecondary),
+                    textAlign = TextAlign.End,
+                    maxLines = 1
+                )
                 Text(
                     "APP ENGINE ONLY · MODEL STATUS SEPARATE",
-                    style = FridayType.Label.copy(color = FridayColors.TextSecondary)
+                    style = FridayType.Label.copy(color = FridayColors.TextSecondary),
+                    textAlign = TextAlign.End,
+                    maxLines = 2
                 )
             }
         }
@@ -117,13 +146,17 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                GlassPanel(modifier = Modifier.weight(1f)) {
+                GlassPanel(
+                    modifier = Modifier.weight(1f).clickable(role = Role.Button, onClick = onOpenIndividual)
+                ) {
                     Column(Modifier.fillMaxWidth().padding(12.dp)) {
                         Text("EXPERIENCES", style = FridayType.Label.copy(color = FridayColors.TextSecondary))
                         Text(experienceCount.toString(), style = FridayType.Display)
                     }
                 }
-                GlassPanel(modifier = Modifier.weight(1f)) {
+                GlassPanel(
+                    modifier = Modifier.weight(1f).clickable(role = Role.Button, onClick = onOpenIndividual)
+                ) {
                     Column(Modifier.fillMaxWidth().padding(12.dp)) {
                         Text("ASSOCIATIONS", style = FridayType.Label.copy(color = FridayColors.TextSecondary))
                         Text((individual?.experience?.associationCount() ?: 0).toString(), style = FridayType.Display)
@@ -176,6 +209,11 @@ fun HomeScreen(
                                 onSuccess = { it.summary() },
                                 onFailure = { "Maintenance could not start: " + (it.message ?: it.javaClass.simpleName) }
                             )
+                            if (result.isSuccess) {
+                                maintenanceOutcomes = withContext(Dispatchers.IO) {
+                                    ai.friday.assistant.bootstrap.FridayOneButtonMaintenance.statusSnapshot(context)
+                                }
+                            }
                             maintenanceRunning = false
                         }
                     }
@@ -192,6 +230,21 @@ fun HomeScreen(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
             )
+            TextButton(
+                onClick = ::refreshMaintenanceOutcomes,
+                enabled = !maintenanceOutcomesLoading,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (maintenanceOutcomesLoading) "READING LANE RESULTS…" else "REFRESH LANE RESULTS")
+            }
+            maintenanceOutcomes.forEach { lane ->
+                Text(
+                    lane.name + " · " + lane.state +
+                        if (lane.attempts > 0) " · attempt " + lane.attempts else "",
+                    style = FridayType.Technical.copy(color = FridayColors.TextSecondary),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
+                )
+            }
         }
     }
 }

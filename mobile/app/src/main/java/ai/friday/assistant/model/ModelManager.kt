@@ -46,7 +46,7 @@ private fun defaultModelResourceGovernor(context: Context?): ResourceGovernor {
 
 /** Explicit model selections fail closed rather than silently loading into a lower tier. */
 class ModelAdmissionRejectedException(val reason: String) :
-    IllegalStateException("model_admission_rejected")
+    IllegalStateException("model_admission_rejected: " + reason.take(512))
 
 /**
  * ModelManager — owns the offline human-runtime model lifecycle.
@@ -554,10 +554,10 @@ class ModelManager(
      */
     private fun resourceDowngradeReason(lowerTier: ModelTier?): String {
         val snapshot = resourceGovernor.currentSnapshot()
-        val pressureLevel = snapshot.shizukuMemoryPressureLevel ?: 0
-        return when {
+        val pressureLevel = snapshot.shizukuMemoryPressureLevel
+        val primaryReason = when {
             snapshot.isLowMemory -> "Android reports system-wide low-memory pressure."
-            pressureLevel >= 2 -> "System memory pressure is critical."
+            pressureLevel != null && pressureLevel >= 2 -> "System memory pressure is critical."
             pressureLevel == 1 -> "System memory pressure is elevated."
             snapshot.recentOomKills > 0L -> "A recent low-memory process termination requires a recovery window."
             snapshot.availableMemoryMb < 512L -> "Available RAM is below the 512 MB wake reserve."
@@ -565,6 +565,18 @@ class ModelManager(
             snapshot.batteryPercent < 10 && !snapshot.isCharging -> "Battery is below 10% while the phone is not charging."
             else -> "Resource governor requires ${lowerTier?.name ?: "a lower tier"}; explicit model loads do not downgrade."
         }
+        val cpu = if (snapshot.cpuLoadStatus == "available") {
+            "${snapshot.cpuLoadPercent}%"
+        } else {
+            snapshot.cpuLoadStatus
+        }
+        return (primaryReason + " Measured admission snapshot: raw host-available RAM ${snapshot.rawAvailableMemoryMb} MB / " +
+            "total ${snapshot.totalMemoryMb} MB; admission headroom ${snapshot.availableMemoryMb} MB; " +
+            "Android low-memory threshold ${snapshot.memoryThresholdMb} MB; low-memory=${snapshot.isLowMemory}; " +
+            "PSI level=${pressureLevel ?: "unknown"}; recent OOM kills=${snapshot.recentOomKills}; " +
+            "thermal level=${snapshot.thermalLevel}; CPU load=$cpu; " +
+            "battery=${snapshot.batteryPercent}%${if (snapshot.isCharging) " (charging)" else ""}.")
+            .take(512)
     }
 
     suspend fun wake(

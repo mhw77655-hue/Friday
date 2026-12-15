@@ -16,7 +16,10 @@ import java.security.MessageDigest
 import java.util.UUID
 import java.io.RandomAccessFile
 import java.io.FileInputStream
+import java.io.IOException
+import java.io.InputStream
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 internal data class AppOpMode(val operation: String, val mode: String)
 
@@ -225,15 +228,72 @@ internal fun parseFridayUserServiceProcesses(
     }
 }
 
-internal fun staleFridayUserServiceCandidates(
+internal fun initParentedFridayUserServiceCandidates(
     processes: List<FridayUserServiceProcess>,
     currentPid: Int
 ): List<FridayUserServiceProcess> =
-    processes.filter { it.pid != currentPid && it.parentPid == 1 }
+    processes.filter { it.pid > 1 && it.pid != currentPid && it.parentPid == 1 }
+
+internal fun reapInitParentedFridayUserServiceCandidates(
+    processes: List<FridayUserServiceProcess>,
+    currentPid: Int,
+    revalidate: (FridayUserServiceProcess) -> Boolean,
+    terminate: (Int) -> Unit
+): List<Int> {
+    val requested = mutableListOf<Int>()
+    initParentedFridayUserServiceCandidates(processes, currentPid)
+        .take(MAX_INIT_PARENTED_HELPER_REAP_CANDIDATES)
+        .forEach { candidate ->
+            // A stale process can exit and its PID can be reused between the
+            // inventory and signal. Re-read the exact PID's owner/name/PPID
+            // immediately before signalling; fail closed if that check fails.
+            val stillMatches = runCatching { revalidate(candidate) }.getOrDefault(false)
+            if (!stillMatches) return@forEach
+            runCatching { terminate(candidate.pid) }
+                .onSuccess { requested += candidate.pid }
+        }
+    return requested
+}
+
+private const val MAX_INIT_PARENTED_HELPER_REAP_CANDIDATES = 128
+
+/**
+ * Drain a process pipe without allowing a concurrent process/stream close to
+ * escape the reader thread. Android may surface that race as
+ * InterruptedIOException; it is a normal shutdown condition, not a thread-fatal
+ * application error. The output bound applies to retained bytes, while the
+ * stream continues to be drained to avoid blocking the child process.
+ */
+internal fun drainBoundedProcessOutput(
+    input: InputStream,
+    output: ByteArrayOutputStream,
+    maxBytes: Int
+): IOException? {
+    require(maxBytes >= 0)
+    var retained = 0
+    return try {
+        input.use { source ->
+            val buffer = ByteArray(2_048)
+            while (true) {
+                val count = source.read(buffer)
+                if (count < 0) break
+                val keep = minOf(count, maxBytes - retained)
+                if (keep > 0) {
+                    output.write(buffer, 0, keep)
+                    retained += keep
+                }
+            }
+        }
+        null
+    } catch (failure: IOException) {
+        failure
+    }
+}
 
 class FridayShellService : IFridayShellService.Stub() {
     private data class ApkTransfer(val file: File, val output: RandomAccessFile, val expectedSize: Long, val expectedSha256: String, var written: Long = 0L)
     private val apkTransfers = ConcurrentHashMap<String, ApkTransfer>()
+    private val helperReapAttempted = AtomicBoolean(false)
     private val daemonStartedAtEpochMs = System.currentTimeMillis()
     private val daemonInstanceId = UUID.randomUUID().toString()
 
@@ -246,21 +306,78 @@ class FridayShellService : IFridayShellService.Stub() {
     override fun identity(): String {
         val uid = Process.myUid()
         val pid = Process.myPid()
+        if (uid != 0 && uid != 2000) {
+            return "uid=$uid;pid=$pid;started_at=$daemonStartedAtEpochMs;instance=$daemonInstanceId" +
+                ";helper_scan=rejected;helper_process_count=-1" +
+                ";helper_termination_requested_pids=;helper_termination_verified_pids=" +
+                ";helper_init_parented_candidate_count=-1" +
+                ";helper_init_parented_candidate_rss_mb=-1;helper_init_parented_candidate_pids="
+        }
         val expectedUser = if (uid == 0) "root" else "shell"
         val expectedName = BuildConfig.APPLICATION_ID + ":device-capability"
-        val primaryPs = runFixed("ps", "-A", "-o", "USER,PID,PPID,RSS,NAME")
-        val parsed = parseFridayUserServiceProcesses(primaryPs, expectedUser, expectedName)
-            ?: parseFridayUserServiceProcesses(runFixed("ps", "-A"), expectedUser, expectedName)
-        val stale = parsed?.let { staleFridayUserServiceCandidates(it, pid) }.orEmpty()
-        val scan = if (parsed == null) "unavailable" else "observed"
+        val primaryPs = runFixed("ps", "-u", expectedUser, "-o", "USER,PID,PPID,RSS,NAME", timeoutMs = 1_000, readerJoinMs = 250)
+        val initial = parseFridayUserServiceProcesses(primaryPs, expectedUser, expectedName)
+        // A newly connected UserService is the single live service for this
+        // stable Shizuku package/tag. Shizuku issue #2603 documents that server
+        // restarts can leave old same-name UserService processes re-parented to
+        // init. Sweep only exact same-UID/name PPID-1 candidates at bind time,
+        // and revalidate each PID immediately before signalling it.
+        val initialCandidates = initial?.let { initParentedFridayUserServiceCandidates(it, pid) }.orEmpty()
+        val sweepAttempted = initial != null &&
+            initialCandidates.isNotEmpty() &&
+            helperReapAttempted.compareAndSet(false, true)
+        val revalidatedCandidates = if (sweepAttempted) {
+            val pidList = initialCandidates
+                .take(MAX_INIT_PARENTED_HELPER_REAP_CANDIDATES)
+                .joinToString(",") { it.pid.toString() }
+            parseFridayUserServiceProcesses(
+                runFixed("ps", "-p", pidList, "-o", "USER,PID,PPID,RSS,NAME", timeoutMs = 1_000, readerJoinMs = 250),
+                expectedUser,
+                expectedName
+            ).orEmpty().associateBy { it.pid }
+        } else {
+            emptyMap()
+        }
+        val terminationRequested = if (sweepAttempted) {
+            reapInitParentedFridayUserServiceCandidates(
+                processes = initial.orEmpty(),
+                currentPid = pid,
+                revalidate = { candidate ->
+                    revalidatedCandidates[candidate.pid]?.let {
+                        it.user == expectedUser &&
+                            it.processName == expectedName &&
+                            it.parentPid == 1
+                    } == true
+                },
+                terminate = { stalePid -> Process.killProcess(stalePid) }
+            )
+        } else {
+            emptyList()
+        }
+        val parsed = if (sweepAttempted) {
+            val refreshed = runFixed("ps", "-A", "-o", "USER,PID,PPID,RSS,NAME")
+            parseFridayUserServiceProcesses(refreshed, expectedUser, expectedName)
+        } else {
+            initial
+        }
+        val finalPids = parsed?.map { it.pid }?.toSet()
+        val terminationVerified = if (finalPids == null) emptyList()
+            else terminationRequested.filterNot { it in finalPids }
+        val initParented = parsed?.let { initParentedFridayUserServiceCandidates(it, pid) }.orEmpty()
+        if (sweepAttempted && (parsed == null || initParented.isNotEmpty())) helperReapAttempted.set(false)
+        val scan = if (parsed == null) "unavailable" else if (terminationRequested.isEmpty()) "observed" else "observed_after_cleanup_attempt"
         val helperCount = parsed?.size ?: -1
-        val staleRssMb = stale.sumOf { it.rssKb } / 1024L
-        val stalePids = stale.joinToString(",") { it.pid.toString() }
+        val initParentedRssMb = initParented.sumOf { it.rssKb } / 1024L
+        val initParentedPids = initParented.joinToString(",") { it.pid.toString() }
+        val requestedPids = terminationRequested.joinToString(",")
+        val verifiedPids = terminationVerified.joinToString(",")
         return "uid=$uid;pid=$pid;started_at=$daemonStartedAtEpochMs;instance=$daemonInstanceId" +
             ";helper_scan=$scan;helper_process_count=$helperCount" +
-            ";helper_stale_candidate_count=${if (parsed == null) -1 else stale.size}" +
-            ";helper_stale_candidate_rss_mb=${if (parsed == null) -1 else staleRssMb}" +
-            ";helper_stale_candidate_pids=$stalePids"
+            ";helper_termination_requested_pids=$requestedPids" +
+            ";helper_termination_verified_pids=$verifiedPids" +
+            ";helper_init_parented_candidate_count=${if (parsed == null) -1 else initParented.size}" +
+            ";helper_init_parented_candidate_rss_mb=${if (parsed == null) -1 else initParentedRssMb}" +
+            ";helper_init_parented_candidate_pids=$initParentedPids"
     }
 
     /**
@@ -707,37 +824,81 @@ class FridayShellService : IFridayShellService.Stub() {
      * can deadlock when commands such as dumpsys produce more than pipe capacity.
      * Retain a strict output bound while continuing to drain excess bytes.
      */
-    private fun runFixed(vararg command: String): String = runCatching {
-        val process = ProcessBuilder(*command).redirectErrorStream(true).start()
-        val output = ByteArrayOutputStream(MAX_COMMAND_OUTPUT_CHARS)
-        val reader = Thread({
-            process.inputStream.use { input ->
-                val buffer = ByteArray(2_048)
-                var retained = 0
-                while (true) {
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    val keep = minOf(count, MAX_COMMAND_OUTPUT_CHARS - retained)
-                    if (keep > 0) {
-                        output.write(buffer, 0, keep)
-                        retained += keep
-                    }
+    private fun runFixed(vararg command: String, timeoutMs: Long = 3_000, readerJoinMs: Long = 500): String {
+        var process: java.lang.Process? = null
+        var reader: Thread? = null
+        var restoreInterrupt = false
+        try {
+            val started = ProcessBuilder(*command).redirectErrorStream(true).start()
+            process = started
+            val output = ByteArrayOutputStream(MAX_COMMAND_OUTPUT_CHARS)
+            val processOutput = started.inputStream
+            var readerFailure: IOException? = null
+            val readerThread = Thread({
+                // Closing a process pipe from another thread may surface as
+                // InterruptedIOException. Capture it here; never let it escape
+                // the reader and crash the privileged UserService process.
+                readerFailure = drainBoundedProcessOutput(
+                    processOutput,
+                    output,
+                    MAX_COMMAND_OUTPUT_CHARS
+                )
+            }, "FridayShellOutputReader").apply {
+                isDaemon = true
+            }
+            reader = readerThread
+            readerThread.start()
+
+            val finished = started.waitFor(timeoutMs, TimeUnit.MILLISECONDS)
+            if (!finished) {
+                started.destroyForcibly()
+                started.waitFor(500, TimeUnit.MILLISECONDS)
+                return "timeout"
+            }
+
+            readerThread.join(readerJoinMs)
+            if (readerThread.isAlive) {
+                // A child may have inherited stdout even after the direct process
+                // exited. Close the pipe, then interrupt and join before returning.
+                runCatching { processOutput.close() }
+                readerThread.join(readerJoinMs)
+            }
+            if (readerThread.isAlive) {
+                readerThread.interrupt()
+                runCatching { processOutput.close() }
+                readerThread.join(readerJoinMs)
+            }
+
+            return when {
+                readerThread.isAlive -> "unavailable: output-reader-did-not-terminate"
+                readerFailure != null ->
+                    "unavailable: output-reader-" + readerFailure!!.javaClass.simpleName
+                else -> String(output.toByteArray(), StandardCharsets.UTF_8)
+                    .take(MAX_COMMAND_OUTPUT_CHARS)
+            }
+        } catch (_: InterruptedException) {
+            restoreInterrupt = true
+            return "unavailable: interrupted"
+        } catch (failure: Exception) {
+            return "unavailable: ${failure.javaClass.simpleName}"
+        } finally {
+            // No exceptional or cancelled path may leave a shell child running.
+            process?.let { child ->
+                if (child.isAlive) {
+                    child.destroyForcibly()
+                    runCatching { child.waitFor(500, TimeUnit.MILLISECONDS) }
+                }
+                runCatching { child.inputStream.close() }
+            }
+            reader?.let { outputReader ->
+                if (outputReader.isAlive) {
+                    outputReader.interrupt()
+                    runCatching { outputReader.join(readerJoinMs) }
                 }
             }
-        }, "FridayShellOutputReader").apply {
-            isDaemon = true
-            start()
+            if (restoreInterrupt) Thread.currentThread().interrupt()
         }
-        val finished = process.waitFor(3, TimeUnit.SECONDS)
-        if (!finished) {
-            process.destroyForcibly()
-            process.waitFor(500, TimeUnit.MILLISECONDS)
-            reader.join(500)
-            return@runCatching "timeout"
-        }
-        reader.join(500)
-        String(output.toByteArray(), StandardCharsets.UTF_8).take(MAX_COMMAND_OUTPUT_CHARS)
-    }.getOrElse { "unavailable: ${it.javaClass.simpleName}" }
+    }
 
     override fun beginApkInstall(expectedSize: Long, expectedSha256: String): String {
         if (Process.myUid() != 0 && Process.myUid() != 2000) {

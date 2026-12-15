@@ -7,6 +7,35 @@ import org.junit.Test
 
 class FridayEngineeringCommandBridgeBuilderReadinessTest {
     @Test
+    fun shizukuHelperDiagnosticsExposeRevalidatedCleanupEvidence() {
+        val result = FridayEngineeringCommandBridge.shizukuHelperDiagnosticsProjection(
+            "uid=2000;pid=99;helper_scan=observed_after_cleanup_attempt;helper_process_count=3;" +
+                "helper_termination_requested_pids=101,202;helper_termination_verified_pids=101;" +
+                "helper_init_parented_candidate_count=1;helper_init_parented_candidate_rss_mb=67;" +
+                "helper_init_parented_candidate_pids=202"
+        )
+
+        assertEquals("observed_after_cleanup_attempt", result.getString("shizuku_helper_scan"))
+        assertEquals(3, result.getInt("shizuku_helper_process_count"))
+        assertEquals(1, result.getInt("shizuku_helper_init_parented_candidate_count"))
+        assertEquals(67L, result.getLong("shizuku_helper_init_parented_candidate_rss_mb"))
+        assertEquals("202", result.getString("shizuku_helper_init_parented_candidate_pids"))
+        assertEquals("101,202", result.getString("shizuku_helper_termination_requested_pids"))
+        assertEquals("101", result.getString("shizuku_helper_termination_verified_pids"))
+    }
+
+    @Test
+    fun missingShizukuIdentityDoesNotInventHelperInventoryOrCleanup() {
+        val result = FridayEngineeringCommandBridge.shizukuHelperDiagnosticsProjection(null)
+
+        assertEquals("unavailable", result.getString("shizuku_helper_scan"))
+        assertTrue(result.isNull("shizuku_helper_process_count"))
+        assertTrue(result.isNull("shizuku_helper_init_parented_candidate_count"))
+        assertTrue(result.isNull("shizuku_helper_termination_requested_pids"))
+        assertTrue(result.isNull("shizuku_helper_termination_verified_pids"))
+    }
+
+    @Test
     fun explicitKickReplacesOnlyObservableNonRunningWork() {
         assertTrue(FridayEngineeringCommandBridge.shouldKickBuilder(
             workStatusAvailable = true,

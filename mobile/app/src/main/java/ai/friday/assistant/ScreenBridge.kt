@@ -60,11 +60,7 @@ object ScreenBridge {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
             val candidate = IFridayShellService.Stub.asInterface(binder)
             if (candidate == null) {
-                bindingInProgress = false
-                service = null
-                verifiedUid = null
-                verifiedIdentity = null
-                _status.value = "null service binder"
+                rejectUserService("null service binder")
                 return
             }
             // A Binder connection alone is not proof of privilege. Ask the
@@ -73,11 +69,15 @@ object ScreenBridge {
             val identity = runCatching { candidate.identity() }.getOrNull().orEmpty()
             val uid = Regex("(?:^|;)uid=(\\d+)(?:;|$)").find(identity)?.groupValues?.get(1)?.toIntOrNull()
             if (uid != 0 && uid != 2000) {
-                bindingInProgress = false
-                service = null
-                verifiedUid = null
-                verifiedIdentity = null
-                _status.value = "rejected Shizuku identity: ${if (uid == null) "unverified" else "uid=$uid"}"
+                rejectUserService(
+                    "rejected Shizuku identity: ${if (uid == null) "unverified" else "uid=$uid"}"
+                )
+                return
+            }
+            // A callback can arrive after ensureVerifiedBinding timed out and
+            // requested removal. Never publish a late service into the live slot.
+            if (!bindingInProgress) {
+                rejectUserService("late UserService connection after cancellation")
                 return
             }
             service = candidate
@@ -87,26 +87,32 @@ object ScreenBridge {
             _status.value = "bound · verified Shizuku uid=$uid"
         }
         override fun onServiceDisconnected(name: ComponentName?) {
-            bindingInProgress = false
-            service = null
-            verifiedUid = null
-            verifiedIdentity = null
-            _status.value = "disconnected"
+            rejectUserService("disconnected")
         }
         override fun onBindingDied(name: ComponentName?) {
-            bindingInProgress = false
-            service = null
-            verifiedUid = null
-            verifiedIdentity = null
-            _status.value = "binding died"
+            rejectUserService("binding died")
         }
         override fun onNullBinding(name: ComponentName?) {
-            bindingInProgress = false
-            service = null
-            verifiedUid = null
-            verifiedIdentity = null
-            _status.value = "empty binding"
+            rejectUserService("empty binding")
         }
+    }
+
+    /**
+     * A connected but untrusted UserService must not be left resident. Shizuku's
+     * remove=true path invokes the UserService destroy transaction; the service
+     * also has a bounded local cleanup implementation for its active transfers.
+     */
+    @Synchronized
+    private fun rejectUserService(reason: String) {
+        val args = userServiceArgs
+        service = null
+        verifiedUid = null
+        verifiedIdentity = null
+        bindingInProgress = false
+        val removed = args != null && runCatching {
+            Shizuku.unbindUserService(args, connection, true)
+        }.isSuccess
+        _status.value = if (removed) "${reason}; UserService teardown requested" else reason
     }
 
     @Synchronized
@@ -147,8 +153,7 @@ object ScreenBridge {
             _status.value = "binding Shizuku UserService..."
             Shizuku.bindUserService(args, connection)
         } catch (e: Exception) {
-            bindingInProgress = false
-            _status.value = "bind failed: ${e.message}"
+            rejectUserService("bind failed: ${e.message ?: e.javaClass.simpleName}")
         }
     }
 
@@ -320,8 +325,22 @@ object ScreenBridge {
         }
         if (result != null) return result
         synchronized(this) {
+            // A timeout is not proof that the remote start was cancelled. Remove
+            // the pending UserService so a later retry cannot accumulate another
+            // orphan beside a late connection from this attempt.
+            val args = userServiceArgs
+            service = null
+            verifiedUid = null
+            verifiedIdentity = null
             bindingInProgress = false
-            _status.value = "Shizuku binding verification timed out"
+            val removed = args != null && runCatching {
+                Shizuku.unbindUserService(args, connection, true)
+            }.isSuccess
+            _status.value = if (removed) {
+                "Shizuku binding verification timed out; UserService teardown requested"
+            } else {
+                "Shizuku binding verification timed out; teardown unavailable"
+            }
         }
         return _status.value
     }

@@ -1385,10 +1385,7 @@ internal object FridayEngineeringCommandBridge {
         val androidMemory = android.app.ActivityManager.MemoryInfo().also(activityManager::getMemoryInfo)
         val processPssMb = android.os.Debug.getPss().toLong().coerceAtLeast(0L) / 1024L
         val identity = ai.friday.assistant.ScreenBridge.currentIdentity()
-        val identityFields = identity.orEmpty().split(';').mapNotNull { field ->
-            val separator = field.indexOf('=')
-            if (separator <= 0) null else field.substring(0, separator) to field.substring(separator + 1)
-        }.toMap()
+        val helperDiagnostics = shizukuHelperDiagnosticsProjection(identity)
         return projection
             .put("shizuku_telemetry_available", kernel != null)
             .put("shizuku_telemetry_age_ms", kernel?.ageMs ?: JSONObject.NULL)
@@ -1411,11 +1408,28 @@ internal object FridayEngineeringCommandBridge {
             .put("shizuku_psi_some_avg10", kernel?.psiSomeAvg10 ?: JSONObject.NULL)
             .put("shizuku_psi_full_avg10", kernel?.psiFullAvg10 ?: JSONObject.NULL)
             .put("shizuku_recent_oom_kills", kernel?.recentOomKills ?: JSONObject.NULL)
-            .put("shizuku_helper_scan", identityFields["helper_scan"] ?: "unavailable")
-            .put("shizuku_helper_process_count", identityFields["helper_process_count"]?.toIntOrNull() ?: JSONObject.NULL)
-            .put("shizuku_helper_stale_candidate_count", identityFields["helper_stale_candidate_count"]?.toIntOrNull() ?: JSONObject.NULL)
-            .put("shizuku_helper_stale_candidate_rss_mb", identityFields["helper_stale_candidate_rss_mb"]?.toLongOrNull() ?: JSONObject.NULL)
-            .put("shizuku_helper_stale_candidate_pids", identityFields["helper_stale_candidate_pids"] ?: JSONObject.NULL)
+            .put("shizuku_helper_scan", helperDiagnostics.get("shizuku_helper_scan"))
+            .put("shizuku_helper_process_count", helperDiagnostics.get("shizuku_helper_process_count"))
+            .put("shizuku_helper_init_parented_candidate_count", helperDiagnostics.get("shizuku_helper_init_parented_candidate_count"))
+            .put("shizuku_helper_init_parented_candidate_rss_mb", helperDiagnostics.get("shizuku_helper_init_parented_candidate_rss_mb"))
+            .put("shizuku_helper_init_parented_candidate_pids", helperDiagnostics.get("shizuku_helper_init_parented_candidate_pids"))
+            .put("shizuku_helper_termination_requested_pids", helperDiagnostics.get("shizuku_helper_termination_requested_pids"))
+            .put("shizuku_helper_termination_verified_pids", helperDiagnostics.get("shizuku_helper_termination_verified_pids"))
+    }
+
+    internal fun shizukuHelperDiagnosticsProjection(identity: String?): JSONObject {
+        val fields = identity.orEmpty().split(';').mapNotNull { field ->
+            val separator = field.indexOf('=')
+            if (separator <= 0) null else field.substring(0, separator) to field.substring(separator + 1)
+        }.toMap()
+        return JSONObject()
+            .put("shizuku_helper_scan", fields["helper_scan"] ?: "unavailable")
+            .put("shizuku_helper_process_count", fields["helper_process_count"]?.toIntOrNull() ?: JSONObject.NULL)
+            .put("shizuku_helper_init_parented_candidate_count", fields["helper_init_parented_candidate_count"]?.toIntOrNull() ?: JSONObject.NULL)
+            .put("shizuku_helper_init_parented_candidate_rss_mb", fields["helper_init_parented_candidate_rss_mb"]?.toLongOrNull() ?: JSONObject.NULL)
+            .put("shizuku_helper_init_parented_candidate_pids", fields["helper_init_parented_candidate_pids"] ?: JSONObject.NULL)
+            .put("shizuku_helper_termination_requested_pids", fields["helper_termination_requested_pids"] ?: JSONObject.NULL)
+            .put("shizuku_helper_termination_verified_pids", fields["helper_termination_verified_pids"] ?: JSONObject.NULL)
     }
 
     internal fun diagnosticsStatusProjection(

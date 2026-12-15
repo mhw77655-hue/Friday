@@ -757,7 +757,13 @@ jobs:
       - name: Build app and instrumentation APKs for the disposable phone
         run: |
           set -euo pipefail
-          ./gradlew --no-configuration-cache :mobile:app:assembleDebug :mobile:app:assembleDebugAndroidTest
+          # Use the last signed release identity rather than the seed debug
+          # versionCode=1 so superseded-update integration tests execute.
+          ./gradlew --no-configuration-cache \
+            -PfridayVersionCode=2463 \
+            -PfridayVersionName=1.0.1463 \
+            -PfridaySourceRevision="${GITHUB_SHA}" \
+            :mobile:app:assembleDebug :mobile:app:assembleDebugAndroidTest
           test -s mobile/app/build/outputs/apk/debug/app-debug.apk
           test -s mobile/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 

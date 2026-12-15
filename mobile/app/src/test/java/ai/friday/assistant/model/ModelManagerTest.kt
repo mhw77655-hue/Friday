@@ -30,6 +30,17 @@ import java.nio.file.Files
 /** The human ModelManager is an offline-only provider boundary. */
 class ModelManagerTest {
 
+    @Test
+    fun `admission rejection keeps its actionable resource reason in the exception message`() {
+        val reason = "Required free memory: 1,400 MB; available: 880 MB."
+        val failure = ModelAdmissionRejectedException(reason)
+
+        assertEquals(reason, failure.reason)
+        assertTrue(failure.message.orEmpty().contains(reason))
+        assertTrue(failure.message.orEmpty().startsWith("model_admission_rejected: "))
+    }
+
+
     private fun manager(backend: ModelBackend? = null): ModelManager =
         ModelManager(
             context = null,

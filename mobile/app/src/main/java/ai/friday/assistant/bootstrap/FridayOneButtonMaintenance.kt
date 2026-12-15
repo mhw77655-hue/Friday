@@ -26,6 +26,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
+import java.util.concurrent.TimeUnit
 
 /**
  * Single owner-triggered entry point for Friday's existing maintenance lanes.
@@ -42,10 +43,49 @@ object FridayOneButtonMaintenance {
         val deviceReporting: String
     ) {
         fun summary(): String = listOf(
-            "Started " + queued.size + " maintenance lane(s): " + queued.joinToString(", ") + ".",
+            "Queued " + queued.size + " maintenance lane(s): " + queued.joinToString(", ") + ".",
             shizuku, github, relay, deviceReporting,
-            "Work is queued, not yet complete. Friday records each lane's actual result separately."
+            "Queue acceptance is not completion. Refresh the per-lane WorkManager results below."
         ).joinToString("\n")
+    }
+
+    data class LaneStatus(
+        val name: String,
+        val state: String,
+        val attempts: Int
+    )
+
+    /**
+     * Read the durable WorkManager state for each scheduled maintenance lane.
+     * A missing record is NOT_QUEUED; a failed query is UNAVAILABLE. Neither
+     * condition is presented as success.
+     */
+    suspend fun statusSnapshot(context: Context): List<LaneStatus> = withContext(Dispatchers.IO) {
+        val manager = WorkManager.getInstance(context.applicationContext)
+        val lanes = listOf(
+            "Phone capability survey" to HostBootstrapWorker.UNIQUE_WORK,
+            "Resident model readiness" to ResidentModelBootstrapWorker.UNIQUE_WORK_NAME,
+            "Canonical plan synchronization" to ObjectivePlanSyncWorker.UNIQUE_WORK,
+            "Objective execution scheduler" to ObjectiveExecutionWorker.UNIQUE_INITIAL_WORK,
+            "Signed release check" to UNIQUE_UPDATE_WORK,
+            "GitHub agent-result polling" to FridayAgentTaskRelayPollWorker.UNIQUE_NOW_WORK,
+            "Consented device report" to GitHubDeviceReportWorker.UNIQUE_WORK_NAME
+        )
+        lanes.map { (label, uniqueName) ->
+            val infos = runCatching {
+                manager.getWorkInfosForUniqueWork(uniqueName).get(5, TimeUnit.SECONDS)
+            }.getOrNull()
+            val states = infos.orEmpty().map { it.state.name }.distinct().sorted()
+            LaneStatus(
+                name = label,
+                state = when {
+                    infos == null -> "UNAVAILABLE"
+                    infos.isEmpty() -> "NOT_QUEUED"
+                    else -> states.joinToString("/")
+                },
+                attempts = infos?.maxOfOrNull { it.runAttemptCount } ?: 0
+            )
+        }
     }
 
     suspend fun start(context: Context): LaunchReport = withContext(Dispatchers.IO) {

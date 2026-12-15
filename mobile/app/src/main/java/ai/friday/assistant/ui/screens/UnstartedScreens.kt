@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -30,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ai.friday.assistant.FridayEngine
 import ai.friday.assistant.bootstrap.plan.ObjectiveExecutionLedgerStore
@@ -155,11 +157,22 @@ fun MissionsScreen() {
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
                 androidx.compose.foundation.layout.Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("CANONICAL DELIVERY PLAN", style = FridayType.Label)
-                    TextButton(onClick = { refreshKey++ }) { Text("REFRESH") }
+                    Text(
+                        "CANONICAL DELIVERY PLAN",
+                        style = FridayType.Label,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    TextButton(
+                        onClick = { refreshKey++ },
+                        modifier = Modifier.widthIn(min = 72.dp)
+                    ) {
+                        Text("REFRESH", style = FridayType.Technical, maxLines = 1, softWrap = false)
+                    }
                 }
                 if (ledger == null) {
                     Text(
@@ -375,8 +388,17 @@ fun MemoryScreen() {
     ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("FRIDAY'S MEMORY", style = FridayType.Display.copy(fontWeight = FontWeight.SemiBold))
-                Text("A living view of what she has retained", style = FridayType.Technical.copy(color = FridayColors.TextSecondary))
+                Text(
+                    "FRIDAY'S MEMORY",
+                    style = FridayType.Display.copy(fontWeight = FontWeight.SemiBold, fontSize = 24.sp),
+                    maxLines = 1,
+                    softWrap = false
+                )
+                Text(
+                    "A living view of what she has retained",
+                    style = FridayType.Technical.copy(color = FridayColors.TextSecondary),
+                    maxLines = 2
+                )
             }
             Button(onClick = { refresh += 1 }) { Text("Refresh") }
         }
@@ -398,13 +420,19 @@ fun MemoryScreen() {
         Spacer(Modifier.height(14.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)
         ) {
             tabs.forEachIndexed { index, label ->
                 Text(
                     text = label,
-                    style = FridayType.Label.copy(color = if (selectedTab == index) FridayColors.TextPrimary else FridayColors.TextSecondary),
-                    modifier = Modifier.clickable { selectedTab = index }.padding(vertical = 8.dp)
+                    style = FridayType.Label.copy(
+                        color = if (selectedTab == index) FridayColors.TextPrimary else FridayColors.TextSecondary,
+                        fontSize = 11.sp
+                    ),
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.weight(1f).clickable { selectedTab = index }
+                        .padding(vertical = 8.dp)
                 )
             }
         }

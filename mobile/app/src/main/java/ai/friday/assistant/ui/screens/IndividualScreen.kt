@@ -66,7 +66,7 @@ fun IndividualScreen() {
             Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("RESPONSE STYLE", style = FridayType.Label)
                 Text(
-                    "Changes how Friday answers, not what he knows or which actions he is allowed to perform.",
+                    "Changes how Friday answers, not what she knows or which actions she is allowed to perform.",
                     style = FridayType.Technical.copy(color = FridayColors.TextSecondary)
                 )
                 OutlinedTextField(

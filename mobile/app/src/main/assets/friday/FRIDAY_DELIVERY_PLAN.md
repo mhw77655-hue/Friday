@@ -4993,3 +4993,154 @@ No public release is authorized by this section. Keep the production-signed cand
 - Keep the objective ledger open until the physical-device and product-capability gates above are independently evidenced.
 
 This section supersedes older release checkpoints that refer to 1.0.1453/1.0.1458 as the next candidate. It does not supersede the owner's latest architecture restriction with the older OmniRoute/provider-account requirements.
+
+### 48.25.44 — 2026-12-15 Friday 1.0.1463 forensic reconciliation and repair branch
+
+This is an append-only engineering checkpoint. It does not supersede the physical-phone acceptance gates or authorize a release.
+
+#### Repository and report evidence
+
+- Current main at investigation start: `aed10b72ffe2b2d340b34aff4b293b0524a8445e`. The forensic repair branch is `fix/forensic-f005-shell-output-reader`; current head at this checkpoint is recorded by the PR, not main.
+- AntiGem's `Friday_1_0_1463_Forensic_Report.zip` was extracted by GitHub Actions run `49407776482`; extraction succeeded and produced artifact `16817435325`. The Markdown and JSON reports were read.
+- Evidence-quality limitation: the two attached UI hierarchy dumps identify `ai.antigem` as their foreground package, not `ai.friday.assistant`. Therefore the report's Friday UI observations are not independently proven by those attachments. The raw device logcat/process snapshots described in the report were not included in the extracted archive.
+- The JSON lists 16 findings: 2 CRITICAL, 4 HIGH, 5 MEDIUM and 5 LOW. The Markdown/JSON cross-reference to F-019 is inconsistent; JSON contains F-001 through F-016 only. Treat the report as an input to reconciliation, not an unquestionable acceptance record.
+
+#### Repairs in review — PR #483
+
+- PR #483 is a draft and remains unmerged. It now covers the source defects and UX/reporting repairs below; exact-head verification is still pending.
+- F-004: ScreenBridge now requests Shizuku UserService removal after bind timeout, failed bind, rejected identity, null binding, binding death or disconnect. This addresses a concrete late/pending-bind lifecycle gap. It is not yet proof that the reported 44 processes are eliminated; physical PID/process-count verification remains required.
+- F-005: the Friday shell output reader captures `IOException`/ `InterruptedIOException`, bounds retained output, closes inherited pipes and uses bounded reader joins. A concurrent-close regression test was added. This is a source repair, not device acceptance.
+- F-003: model-admission exceptions now preserve their actionable reason and measured RAM, low-memory, PSI, OOM, thermal, CPU and battery snapshot. Resource admission remains fail-closed.
+- F-007: maintenance status now distinguishes queued work from completion and exposes durable per-lane WorkManager states on Home.
+- F-008: Home's Experiences and Associations cards now navigate to Individual; an instrumentation regression test was added.
+- F-010: Task Inbox count now distinguishes open items from total cards shown.
+- F-011: corrected the Individual screen's masculine pronoun.
+- F-012: constrained Home header, Objectives refresh control, Memory title and Memory tabs to prevent the reported wrapping/overlap.
+- PR body records the full finding-by-finding reconciliation and the remaining blockers.
+
+#### Findings disposition
+
+- F-001 remains BLOCKED on physical acceptance: a supported resident model must be admitted and produce a real neural response. A model file, selected provider, cached handle or source declaration is not evidence of loaded inference.
+- F-002 remains BLOCKED on worker compatibility: the reported Qwen3.5 chat-template fingerprint is not in the current worker's supported set. Do not whitelist a fingerprint without inspecting and validating the actual template semantics. The current Model Manager already labels incompatible imports as stored-but-not-executable.
+- F-006 is NOT A DEFECT under the controlling voice-first plan: a user-facing chat composer/session list is explicitly outside the current product scope.
+- F-009 is NOT CONFIRMED: the Objectives screen already includes a create-objective control and refresh action; the supplied audit did not establish that the full scrollable screen was inspected.
+- F-013 is NOT CONFIRMED: System already renders diagnostic finding details; the audit did not establish a missing detail implementation.
+- F-014 is NOT ACCEPTED AS WRITTEN: do not add a free-form remote command surface. Preserve the owner-authorized, typed capability boundary and its constrained operations.
+- F-015 is an audit-host tooling limitation, not an application defect. Use the production signing workflow's certificate evidence.
+- F-016 remains an evidence/diagnostics limitation: the audit shell could not attribute loopback listener PIDs. Do not invent process ownership.
+
+#### Verification and release boundary
+
+- PR #483's existing pull-request workflow automatically started run `49410718601`, including JVM test shards. This was an automatic repository workflow event; no test jobs were manually dispatched or rerun in this session. Do not infer success from an in-progress run.
+- No physical handset, Shizuku process-count, resident-model inference, Qwen3.5 template, or model-persistence acceptance is claimed here.
+- No PR merge, APK publication, public release, app-data reset, model deletion or signing-identity change is authorized.
+- Next: inspect exact-head build/lint results; correct any compile or lint failure; then use the owner's installed-phone evidence to verify F-004/F-005 and the resident-model gates. Reconcile the device's actual state before closing F-001/F-002.
+
+#### Follow-up verification — 2026-12-15 01:32 local
+
+- Exact-head CI run `49412741987` on commit `b87d11fa638c770377e8ac2eb105d0fcdbec14c4` completed with failure. All six JVM test shards passed; embedded OmniRoute preparation, whole-repository source inventory and debug APK build passed.
+- The Android instrumented-test stage had one failure: `HomeScreenInteractionInstrumentedTest.buildRepairInvokesInjectedMaintenanceAndReportsQueuedNotCompletedWork`. The assertions still expected the previous summary copy (`Started ...` and `Work is queued, not yet complete.`) after the UI was intentionally changed to the more accurate `Queued ...` and `Queue acceptance is not completion.` wording. The UI behaviour itself was not shown to fail; the test was stale.
+- Updated those two test expectations in commit `dc1909b3110a1520ffa105db9ec011e979371a35`. Later safety and diagnostic-label refinements were committed in `f03c9eec7ec3c547e1bee14406e7373ba55a7f95`, `93aef778df6b8e107007c7726395a63ac52510ae`, `15d6372f8e3b9a86050ca46acf1538525fa69c24` and `aa1802a676287d7c22eebe9c12d19b32f789c1d4`. The intervening run `49420298973` was superseded; latest exact-head run `49420830336` is running against `aa1802a676287d7c22eebe9c12d19b32f789c1d4` and must complete before acceptance.
+- The earlier run's `VOICE_SUBSTRATE_DEMO_CRASH` log entry is emitted by the explicit voice crash-test path and is not, by itself, evidence of an unplanned application crash.
+- F-004 now combines Shizuku's tagged `unbindUserService(..., remove = true)` lifecycle with a one-time bind-time sweep for known Shizuku server-restart orphans. The sweep runs only inside a newly connected Friday UserService for the stable package/tag, considers same-UID, exact-process-name, PPID-1 candidates, revalidates each PID's UID/name/PPID immediately before signalling, caps the candidate set, and rescans to distinguish requested from observed termination. This is grounded in Shizuku issue #2603's documented orphan leak and same-name sweep workaround. Physical process-count/RAM recovery still requires phone acceptance; source-level logic does not prove the 44 observed processes were removed.
+- No merge, signed release or phone-acceptance package is authorized by this checkpoint.
+
+
+### 48.25.44 — 2026-12-15 02:47 local: virtual-phone version downgrade repair
+
+- Exact-head CI run `49427338818` on `1da544b1baabb4d5e756379484c5250b612bee3a` failed in the disposable Android phone job. The exact install error was `INSTALL_FAILED_VERSION_DOWNGRADE`: the emulator already had Friday versionCode `2463`, but the APK rebuilt by the later coverage Gradle invocation had the default versionCode `1`.
+- Root cause confirmed in `tools/friday-builder/run_virtual_phone_tests.sh`: the workflow's earlier assemble step passed `-PfridayVersionCode=2463` and `-PfridayVersionName=1.0.1463`, but the script launched a new Gradle process for `:mobile:app:createDebugAndroidTestCoverageReport` without those properties. `mobile/app/build.gradle.kts` defaults to versionCode 1 when the property is absent. The second Gradle invocation therefore rebuilt the target APK with the seed identity before instrumentation attempted to install it.
+- Repair committed: `0f6b6348f1b77389fd5ef86919e14250ccda2dab`. The coverage Gradle invocation now passes the same candidate versionCode/versionName and source revision. This preserves the intended 1.0.1463 test identity across separate Gradle processes.
+- Regression test committed: `1eee77875968cf67cae9724fd22cd247b78d81a6`, adding `tools/friday-builder/test_virtual_phone_version_contract.py` to assert that the workflow's initial assemble and the coverage rebuild use the same version identity.
+- Exact-head CI run `49432482288` is running against `1eee77875968cf67cae9724fd22cd247b78d81a6`. It has started the six JVM shards, embedded OmniRoute preparation and repository inventory; Android emulator/instrumentation result is not yet available. The prior run `49427338818` is a confirmed packaging/test-harness failure, not a passed instrumented test.
+- No APK has been signed or published, no PR has been merged, and no physical-phone acceptance is claimed. The ARM64 worker execution, Shizuku process/RAM recovery, resident neural inference, Qwen3.5 template compatibility and persistence gates remain open until evidence is collected on the owner's physical phone.
+
+
+### 48.25.45 — 2026-12-15 03:15 local: exact-head CI acceptance after version-identity repair
+
+- Exact-head workflow run `49432680128` completed successfully on commit `3c379199f7b0daf1ebd91e0428f7f51365a1beaf`.
+- All six JVM shards passed; aggregate JUnit evidence: 2,541 tests, 0 failures, 0 errors, 0 skipped.
+- Whole-repository inventory/source audit passed: 1,198 tracked code/config files, 627 production Kotlin files audited, 42 Python files syntax-compiled. Static heuristic output contained 328 deviations and 603 observations with zero model calls; these are triage signals, not 328 confirmed defects. Whole-app source trace reported zero failure locations and zero Python syntax errors.
+- Embedded OmniRoute Android runtime prepared and uploaded successfully (artifact `16830750904`, 391,474,893 bytes).
+- Android harness suite: 154 Python tests passed, including both `test_virtual_phone_version_contract` regression tests; Python line coverage was 48%. Debug APK build, Android Lint, focused Builder/AntiGem/Memory/cognition tests and AArch64 worker QEMU/reference checks passed.
+- Disposable API 35 x86_64 emulator: 123 instrumented tests, 0 failures, 1 skip. The only skip was `Aarch64AsmWorkerLaunchInstrumentedTest.packagedWorkerSelectionExecutesInsideFridayAppSandbox`, which requires ARM64 and cannot execute on this x86_64 virtual phone. The newer-installed-version update test was no longer skipped with candidate versionCode 2463. Initial and post-instrumentation APK installs both succeeded; the coverage report was generated; Friday's MainActivity launched and remained in the task stack. No `INSTALL_FAILED_VERSION_DOWNGRADE` occurred.
+- Evidence artifact `friday-virtual-phone-evidence` ID `16831606262`; debug candidate artifact `friday-verified-debug-apk` ID `16831527671`. These are CI artifacts, not signed release artifacts.
+- Mainline signing gate was skipped because this is a pull-request branch. PR #483 remains draft and unmerged; no signed APK or public release was produced.
+- Still OPEN: physical ARM64 worker execution, Shizuku orphan/process-count and RAM recovery on the owner's phone, actual resident neural-model load and inference, the exact imported Qwen3.5 chat-template compatibility question, and model persistence across real app/process/device lifecycle. Emulator success does not close those physical acceptance gates.
+- The earlier `INSTALL_FAILED_VERSION_DOWNGRADE` was a test-harness rebuild defect: the coverage Gradle invocation dropped the version properties and rebuilt versionCode 1. The repair and regression test are in commits `0f6b6348f1b77389fd5ef86919e14250ccda2dab` and `1eee77875968cf67cae9724fd22cd247b78d81a6`; run `49432680128` verifies the corrected path.
+
+
+### 48.25.46 — 2026-12-15: extracted physical forensic report and latest exact-head verification
+
+#### Report extraction and evidence quality
+
+- GitHub Actions extraction run [49407776482](https://github.com/mhw77655-hue/Friday/actions/runs/49407776482) completed successfully on main commit `aed10b72ffe2b2d340b34aff4b293b0524a8445e`. ZIP CRC/path/size validation and artifact upload all passed. Extracted artifact: `friday-1-0-1463-forensic-report-extracted`, ID `16817435325`; archive SHA-256: `6b6419730ef7e7ca2c4d42010466dabaaf9df2304756f9885d6a0b969d1c9792`.
+- Both report files were extracted and read. The JSON contains F-001 through F-016 (16 findings: 2 CRITICAL, 4 HIGH, 5 MEDIUM, 5 LOW). The Markdown references F-019 in its loopback discussion while its coverage matrix/JSON use F-016; this is a report cross-reference defect, not a new app finding.
+- Evidence limitation confirmed directly: both attached UI XML files identify foreground package `ai.antigem`, not `ai.friday.assistant`. The attached screenshots show AntiGem UI rather than Friday's app UI. The archive does not include the raw logcat or process-list snapshots cited by the report. Treat the narrative observations as leads pending reproduction; do not represent the attachments as direct Friday-screen evidence.
+
+#### Source reconciliation against the exact installed build
+
+- The installed 1.0.1463 source revision is `092c12e5431c42f74898c957bcc43da9119f5767`. Its Objectives screen already contains the objective text field and CREATE OBJECTIVE action; System already renders diagnostic finding severity, observed result, assessment and recommended action. Therefore F-009 and F-013 are not confirmed source omissions; retain them as device-retest questions only if the installed UI demonstrably differs.
+- F-006 (typed chat) is outside the controlling voice-first product scope. F-014's requested free-form remote command surface conflicts with the read-only, typed-capability security boundary and is not accepted as written.
+- F-015 is resolved as an audit-host limitation: signed-release run `49314615966` records certificate SHA-256 `FD84811F911585D8152DC2BFFF700D8FCE36D5A07DF392BE89F91D5646A6D1B8`; no app defect is implied. F-016 listener ownership remains indeterminate; do not invent PID attribution.
+- F-001 remains a CRITICAL physical acceptance blocker: a real resident neural model must load and complete inference. F-002 remains blocked on actual Qwen3.5 template compatibility; never whitelist the unsupported fingerprint without semantic validation. F-003's actionable admission explanation is repaired in PR #483, but successful on-device model admission is not yet proven.
+- PR #483 contains source repairs for the shell reader and Shizuku UserService lifecycle (F-004/F-005), maintenance outcome reporting (F-007), Home card clickability (F-008), Task Inbox count clarity (F-010), pronoun consistency (F-011), and reported layout issues (F-012). Source changes and regression tests do not establish physical process/RAM recovery; that remains open.
+
+#### Latest exact-head verification — PR #483
+
+- Exact PR head `5ea7d5fa2ea86f2822b0e6d590749635564b5075`, run [49436633556](https://github.com/mhw77655-hue/Friday/actions/runs/49436633556): workflow completed successfully. Aggregate JVM evidence: 2,541 tests, 0 failures, 0 errors, 0 skipped. Whole-repository source inventory, embedded OmniRoute preparation, debug APK/lint and focused regression suites completed successfully.
+- Disposable API 35 x86_64 emulator: 123 instrumented tests, 0 failures, 1 skip. The only skip is actual AArch64 worker execution, which requires ARM64; packaging/ELF checks do not replace that execution. The 2463 / 1.0.1463 test identity was preserved through the coverage rebuild; no version downgrade occurred.
+- Evidence artifacts include `friday-virtual-phone-evidence` ID `16831978976`, `friday-verified-debug-apk` ID `16831664229`, and `friday-omniroute-android-runtime` ID `16831537676`. The APK is a CI debug candidate, not a signed release.
+- PR #483 remains draft and unmerged. No physical-phone acceptance, ARM64 worker execution, process-count/RAM recovery, real resident-model inference, Qwen3.5 compatibility, or model persistence is claimed. No signed APK was produced by this PR run and no public release is authorized.
+
+#### Next acceptance gates
+
+1. On the owner's physical phone, recheck installed package/version/source/signer without clearing data or uninstalling.
+2. Reproduce F-004/F-005 with before/after helper counts, PPID/UID/name evidence, RAM/PSI/OOM measurements and logcat; verify no fatal reader exception and no orphan accumulation after repeated maintenance cycles.
+3. Execute the packaged AArch64 worker in Friday's real app sandbox; load the pinned resident model and record model/backend identity, resource admission, first token, generation, memory/latency and unload/reload across process restart.
+4. Re-test only those UI findings whose report evidence was not tied to Friday's package. Keep F-009/F-013 unconfirmed unless actual device reproduction contradicts the exact installed source.
+5. Keep PR #483 draft until the physical acceptance gates are evidenced or explicitly carried as owner-approved blockers. Do not merge or release on emulator success alone.
+
+
+### 48.25.47 — 2026-12-15: exact-head CI completed; audit and device evidence qualified
+
+#### Exact-head CI run 49441080382
+
+- PR #483 exact head: `a4d18e4d65c1b2fc12e707870b5118cb7c45cc40`. Run [49441080382](https://github.com/mhw77655-hue/Friday/actions/runs/49441080382) completed successfully; all jobs required for the PR build passed.
+- JVM aggregate: **2,541 tests, 0 failures, 0 errors, 0 skipped**.
+- Android API 35 x86_64 disposable emulator: **123 instrumented tests, 0 failures, 1 skipped**. Exact skip: `Aarch64AsmWorkerLaunchInstrumentedTest.packagedWorkerSelectionExecutesInsideFridayAppSandbox`; the emulator cannot execute AArch64. The log briefly reports 124 tests finished while Gradle summary reports 123 tests started; use the JUnit report as authoritative and investigate the one-test discrepancy before expanding this as a count claim.
+- Python harness and contract tests, source inventory, embedded OmniRoute preparation, debug APK build, Android Lint and focused model identity / Builder / AntiGem bridge / Memory / cognition regression suites passed. The AArch64 worker was built and QEMU checks ran; this is not handset execution.
+- Android Lint: 0 errors, 141 warnings, 5 hints. These warnings are not all confirmed defects; preserve them for triage rather than suppressing them wholesale.
+- Mutation-sensitivity campaign and disposable-key release smoke build were skipped by their explicit `workflow_dispatch`-only conditions. The mainline signing gate was skipped for this PR. No signed release was produced.
+- Debug candidate artifact `unverified-debug-apk-candidate` ID `16835236196`; APK SHA-256 `76e961c2ac12f72062d3b08c810f06459d54a4053b20afb446e277f765de76ac`. It is a debug acceptance candidate only, not an installable signed update for the existing app identity.
+- Emulator evidence artifact ID `16833723948`; whole-repository source audit artifact ID `16834845795`; whole-app trace artifact ID `16834840859`.
+
+#### Source-audit artifact triage
+
+- The audit artifact inventories 1,198 tracked code/config files (209,821 lines), scans 627 production Kotlin files, syntax-compiles 42 Python files and syntax-checks 8 shell scripts.
+- It emits 328 heuristic deviations and 603 observations with zero model calls. Deviation categories: 236 named dependency wires, 51 fixed thresholds, 32 fixed classifications, 9 meaning-arbiter signals. These are static pattern matches, not 328 confirmed defects. Many thresholds are resource/safety bounds; do not remove them mechanically.
+- Its own self-audit emits 7 additional threshold signals in `.ralph/audit.py`; it explicitly leaves them open and makes no patch. This is a tooling-quality finding, not a production-app failure.
+- Continue manual triage against VISION.md Sections 4, 12 and 13; record only semantically validated findings with exact call-path evidence. No source patch was justified solely by the scanner counts.
+
+#### Live device recheck
+
+- Live Control status briefly reported `connected=true`, `enrolled=true`, `revoked=false`, but the snapshot was stale and had no app version/source revision. A fresh privacy-minimised inspection request failed with `snapshot_validation_failed`. A subsequent bridge-health check failed because the tunnel client had not been seen for more than 300 seconds. The device connection is therefore intermittent and no fresh phone snapshot was obtained.
+- Do not claim physical acceptance. The physical ARM64 worker execution, Shizuku process/RAM recovery, resident model load/inference, Qwen3.5 template acceptance and persistence across restart remain open.
+
+#### Release decision
+
+PR #483 remains draft and unmerged. Do not merge or publish the debug candidate. Next action is to stabilize the enrolled phone tunnel, obtain a fresh validated snapshot, and execute the physical acceptance gates. In parallel, manually triage the static-audit signals and inspect the 141 lint warnings without weakening safety/resource controls.
+
+
+### 48.25.48 — 2026-12-15: Android Lint warning triage (run 49441080382)
+
+The downloaded `friday-android-lint-report` XML was parsed directly. Exact totals: **141 warnings, 5 hints, 0 errors**. Warning categories: UseKtx 86, ApplySharedPref 15, GradleDependency 14, StaticFieldLeak 13, ObsoleteSdkInt 4, ModifierParameter 3, and one each ImplicitSamInstance, InlinedApi, PrivateApi, DiscouragedApi, UsableSpace and ViewConstructor. Hints: AutoboxingStateCreation 5.
+
+Manual source spot-checks:
+- StaticFieldLeak reports on FridayEngine-owned process singletons are not automatically proven leaks: `FridayEngine.init` explicitly stores `context.applicationContext`, and the engine is intentionally process-scoped. LatencyLayer similarly stores `context.applicationContext`. Still verify each constructor receives that normalized app context; do not suppress the category globally.
+- PrivateApi in `FridayShellService.systemServiceBinder` uses reflection for Android ServiceManager and UserHandle. Call sites are guarded to Shizuku root/shell UIDs and only query an allowlist / package metadata, but hidden-API availability remains platform-dependent. Keep the fail-closed handling; test on the supported Android versions and document fallback behavior.
+- DiscouragedApi flags `scheduleAtFixedRate` in `MainThreadLivenessMonitor`. The monitor starts/stops with foreground lifecycle and cancels its task on stop; inspect whether delayed/cached process catch-up can cause burst ticks, and consider fixed-delay scheduling only with a timing regression test.
+- ApplySharedPref flags synchronous commits in credential, consent, live-control and updater stores. Do not mechanically replace them with `apply()`: several stores use synchronous persistence as a durability boundary. Review call-thread context and whether callers depend on the returned commit boolean; only migrate after proving the persistence contract.
+- The remaining majority are KTX/style/dependency-age or optimization notices. Keep as triage; no safe broad mechanical patch is justified by lint alone.
+
+No code changes were made from this lint pass because the highest-risk warnings require lifecycle/authorization/durability reasoning and test coverage. The full XML report remains in CI artifact `friday-android-lint-report` ID `16835400825`.
