@@ -46,14 +46,14 @@ class FridayShellServiceParsingTest {
         assertTrue((flags and VIRTUAL_DISPLAY_FLAG_DESTROY_CONTENT_ON_REMOVAL) != 0)
         assertTrue((flags and VIRTUAL_DISPLAY_FLAG_TRUSTED) != 0)
         assertTrue((flags and VIRTUAL_DISPLAY_FLAG_OWN_DISPLAY_GROUP) != 0)
-        assertTrue((flags and VIRTUAL_DISPLAY_FLAG_ALWAYS_UNLOCKED) != 0)
+        assertEquals(0, flags and (1 shl 12)) // Keep the platform's lock state.
         assertTrue((flags and VIRTUAL_DISPLAY_FLAG_TOUCH_FEEDBACK_DISABLED) != 0)
         assertTrue((flags and VIRTUAL_DISPLAY_FLAG_OWN_FOCUS) != 0)
         assertEquals(0, flags and (1 shl 15)) // Do not join the device display group.
 
         val api30 = fridayVirtualDisplayFlags(sdk = 30, trusted = true)
         assertEquals(0, api30 and VIRTUAL_DISPLAY_FLAG_OWN_DISPLAY_GROUP)
-        assertEquals(0, api30 and VIRTUAL_DISPLAY_FLAG_ALWAYS_UNLOCKED)
+        assertEquals(0, api30 and (1 shl 12))
         assertEquals(0, api30 and VIRTUAL_DISPLAY_FLAG_OWN_FOCUS)
         assertTrue((api30 and VIRTUAL_DISPLAY_FLAG_TRUSTED) != 0)
 
