@@ -825,7 +825,7 @@ internal object FridayEngineeringCommandBridge {
     private fun importedModelsInventory(context: Context, args: JSONObject): JSONObject {
         requireOnlyKeys(args, emptySet())
         val records = UniversalGgufImporter(context).installed()
-        val root = File(context.filesDir, "models/imported").canonicalFile
+        val root = File(context.filesDir, "models/imported")
         val inventory = records.map { record ->
             val file = runCatching {
                 ImportedModelVaultPathPolicy.resolve(
