@@ -1459,7 +1459,7 @@ internal object FridayEngineeringCommandBridge {
 
     private fun diagnosticsTrace(args: JSONObject, context: Context): JSONObject {
         requireOnlyKeys(args, setOf("limit", "process"))
-        val limit = if (args.has("limit")) args.getInt("limit") else 100
+        val limit = if (args.has("limit")) args.getInt("limit") else ai.friday.assistant.diagnostics.RuntimeTraceJournal.MAX_EXPORT_EVENTS
         val process = args.optString("process", "all")
         require(limit in 1..ai.friday.assistant.diagnostics.RuntimeTraceJournal.MAX_EXPORT_EVENTS) {
             "diagnostics_trace_limit_invalid"
