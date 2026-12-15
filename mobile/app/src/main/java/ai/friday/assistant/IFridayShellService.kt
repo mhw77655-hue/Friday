@@ -21,6 +21,8 @@ interface IFridayShellService : IInterface {
     fun launchFridayOnVirtualDisplay(displayId: Int): String
     fun tapFridayVirtualDisplay(displayId: Int, x: Int, y: Int): String
     fun typeFridayVirtualDisplay(displayId: Int, text: String): String
+    fun swipeFridayVirtualDisplay(displayId: Int, x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Int): String
+    fun keyFridayVirtualDisplay(displayId: Int, keyCode: Int): String
     fun setDozeWhitelist(enabled: Boolean): String
     fun isDozeWhitelisted(): String
     fun launchApp(packageName: String): String
@@ -121,6 +123,24 @@ interface IFridayShellService : IInterface {
                     val displayId = data.readInt()
                     val text = data.readString().orEmpty()
                     val result = typeFridayVirtualDisplay(displayId, text)
+                    reply?.writeNoException()
+                    reply?.writeString(result)
+                    return true
+                }
+                TRANSACTION_SWIPE_FRIDAY_VIRTUAL_DISPLAY -> {
+                    data.enforceInterface(DESCRIPTOR)
+                    val displayId = data.readInt()
+                    val x1 = data.readInt(); val y1 = data.readInt()
+                    val x2 = data.readInt(); val y2 = data.readInt()
+                    val duration = data.readInt()
+                    val result = swipeFridayVirtualDisplay(displayId, x1, y1, x2, y2, duration)
+                    reply?.writeNoException()
+                    reply?.writeString(result)
+                    return true
+                }
+                TRANSACTION_KEY_FRIDAY_VIRTUAL_DISPLAY -> {
+                    data.enforceInterface(DESCRIPTOR)
+                    val result = keyFridayVirtualDisplay(data.readInt(), data.readInt())
                     reply?.writeNoException()
                     reply?.writeString(result)
                     return true
@@ -236,6 +256,8 @@ interface IFridayShellService : IInterface {
             const val TRANSACTION_LAUNCH_FRIDAY_VIRTUAL_DISPLAY = IBinder.FIRST_CALL_TRANSACTION + 19
             const val TRANSACTION_TAP_FRIDAY_VIRTUAL_DISPLAY = IBinder.FIRST_CALL_TRANSACTION + 20
             const val TRANSACTION_TYPE_FRIDAY_VIRTUAL_DISPLAY = IBinder.FIRST_CALL_TRANSACTION + 21
+            const val TRANSACTION_SWIPE_FRIDAY_VIRTUAL_DISPLAY = IBinder.FIRST_CALL_TRANSACTION + 22
+            const val TRANSACTION_KEY_FRIDAY_VIRTUAL_DISPLAY = IBinder.FIRST_CALL_TRANSACTION + 23
             const val TRANSACTION_DOZE_WHITELIST = IBinder.FIRST_CALL_TRANSACTION + 3
             const val TRANSACTION_LAUNCH_APP = IBinder.FIRST_CALL_TRANSACTION + 4
             const val TRANSACTION_IS_PACKAGE_FOREGROUND = IBinder.FIRST_CALL_TRANSACTION + 10
@@ -376,6 +398,18 @@ interface IFridayShellService : IInterface {
                 reply.recycle()
             }
         }
+
+        override fun swipeFridayVirtualDisplay(
+            displayId: Int, x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Int
+        ): String = transactString(Stub.TRANSACTION_SWIPE_FRIDAY_VIRTUAL_DISPLAY) {
+            it.writeInt(displayId); it.writeInt(x1); it.writeInt(y1)
+            it.writeInt(x2); it.writeInt(y2); it.writeInt(durationMs)
+        }
+
+        override fun keyFridayVirtualDisplay(displayId: Int, keyCode: Int): String =
+            transactString(Stub.TRANSACTION_KEY_FRIDAY_VIRTUAL_DISPLAY) {
+                it.writeInt(displayId); it.writeInt(keyCode)
+            }
 
         override fun typeFridayVirtualDisplay(displayId: Int, text: String): String =
             transactString(Stub.TRANSACTION_TYPE_FRIDAY_VIRTUAL_DISPLAY) {
