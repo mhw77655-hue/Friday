@@ -376,7 +376,9 @@ class ModelManager(
      * a typed unavailable result and can retain lexical retrieval.
      */
     suspend fun embedWithActiveModel(texts: List<String>): ModelEmbeddingBatch {
-        require(texts.isNotEmpty() && texts.size <= ai.friday.assistant.model.asm.AsmWorkerProtocol.MAX_POINT_TEXTS)
+        require(texts.isNotEmpty() && texts.size <= 128) {
+            "A single memory embedding batch is limited to 128 texts."
+        }
         val pointBackend = modelBackend as? PointEmbeddingModelBackend
             ?: throw ModelGenerationFailure(
                 "POINT_EMBEDDINGS_UNAVAILABLE",
@@ -396,7 +398,9 @@ class ModelManager(
                         "The pinned local model is no longer available."
                     )
                 }
-                val vectors = pointBackend.embedPoints(pinned.handle, texts)
+                val vectors = texts.chunked(
+                    ai.friday.assistant.model.asm.AsmWorkerProtocol.MAX_POINT_TEXTS
+                ).flatMap { chunk -> pointBackend.embedPoints(pinned.handle, chunk) }
                 val modelId = modelBackend.resolvedModelId(pinned.handle)
                     ?: throw ModelGenerationFailure(
                         "EMBEDDING_MODEL_ID_UNAVAILABLE",
