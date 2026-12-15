@@ -343,7 +343,7 @@ class FridayShellService private constructor(private val shizukuContext: Context
         val stale = parseOrphanedFridayHelperPids(processList, Process.myPid())
         if (stale.isEmpty()) return
         stale.forEach { runFixed("kill", "-TERM", it.toString()) }
-        Thread.sleep(150L)
+        runCatching { Thread.sleep(150L) }
         val remaining = runFixed("ps", "-A")
         if (remaining.startsWith("unavailable:") || remaining == "timeout") return
         parseOrphanedFridayHelperPids(remaining, Process.myPid()).forEach {
