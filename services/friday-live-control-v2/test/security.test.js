@@ -283,6 +283,14 @@ test("accepts the privacy-minimised v5 Android projection with strict engineerin
   assert.equal(Object.hasOwn(result, "managed_operation"), false);
   assert.equal(Object.keys(result.privacy).length, 7);
 
+  // Installed v1.0.1475 clients use the original v5 projection without the
+  // newer POINT-activity field. The exact legacy shape remains valid and is
+  // normalized to zero; arbitrary extra fields remain rejected.
+  const legacyV5WithoutPointCount = validV5();
+  delete legacyV5WithoutPointCount.inference_active_point_embedding_count;
+  const legacyResult = validateInspectionSnapshot(legacyV5WithoutPointCount, now);
+  assert.equal(legacyResult.inference_active_point_embedding_count, 0);
+
   const legacyV5 = validV5();
   for (const key of [
     "pending_name_invalid_count", "pending_symlink_count", "pending_non_regular_count",
