@@ -927,7 +927,12 @@ private fun OfflineModelLibrary(
                                             importLauncher.launch(intent)
                                         }
                                     ) { Text("Import from device") }
-                                    if (asset.resident && asset.expectedBytes != null && asset.sha256 != null) {
+                                    if (asset.resident &&
+                                        asset.expectedBytes != null &&
+                                        asset.sha256 != null &&
+                                        asset.githubReleaseTag != null &&
+                                        asset.githubReleaseAssetId != null
+                                    ) {
                                         TextButton(
                                             enabled = importJob == null && !vaultReconciling,
                                             onClick = {
