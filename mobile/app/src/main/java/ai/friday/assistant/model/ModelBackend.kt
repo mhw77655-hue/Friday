@@ -17,6 +17,15 @@ import ai.friday.assistant.env.ModelProviderType
  *    silently succeeds
  *  - [unloadModel] invalidates the handle: `isLoaded(handle)` is false after
  */
+/**
+ * Optional capability for native model backends that can return final-normalised
+ * hidden states without generating tokens. Callers must not assume every backend
+ * supports this capability.
+ */
+interface PointEmbeddingModelBackend {
+    suspend fun embedPoints(handle: ModelHandle, texts: List<String>): List<FloatArray>
+}
+
 interface ModelBackend {
 
     /** Load a whole model context and return its handle. */
