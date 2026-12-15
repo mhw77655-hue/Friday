@@ -47,6 +47,7 @@ internal object FridayEngineeringUiOperator {
                 .put("screenshot_width", image.optInt("image_width"))
                 .put("screenshot_height", image.optInt("image_height"))
                 .put("screenshot_ephemeral", true)
+                .put("ephemeral_image", true)
         }
         return result
     }
