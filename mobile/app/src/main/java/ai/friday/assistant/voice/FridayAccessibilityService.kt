@@ -156,10 +156,6 @@ class FridayAccessibilityService : AccessibilityService() {
             window.javaClass.getMethod("getDisplayId").invoke(window) as Int
         }.getOrDefault(-1)
 
-    private fun windowDisplayId(window: AccessibilityWindowInfo): Int =
-        runCatching {
-            window.javaClass.getMethod("getDisplayId").invoke(window) as Int
-        }.getOrDefault(-1)
 
     private fun findFridayRootForDisplay(displayId: Int): AccessibilityNodeInfo? {
         if (android.os.Build.VERSION.SDK_INT < 33 || displayId <= 0) return null
@@ -777,3 +773,4 @@ sealed interface PhoneControlResult {
     data class Unavailable(val reason: String) : PhoneControlResult
     data class UserActionRequired(val reason: String) : PhoneControlResult
 }
+
