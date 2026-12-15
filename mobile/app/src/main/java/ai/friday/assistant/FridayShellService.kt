@@ -374,7 +374,9 @@ class FridayShellService private constructor(
     private val virtualDisplaySurfaces = ConcurrentHashMap<Int, Surface>()
     private val virtualDisplayFlags = ConcurrentHashMap<Int, Int>()
     private val virtualDisplaySystem by lazy { FridayVirtualDisplaySystem() }
-    private val helperMainHandler = Handler(Looper.getMainLooper())
+    private val helperMainHandler by lazy {
+        Handler(Looper.getMainLooper() ?: throw IllegalStateException("helper_main_looper_unavailable"))
+    }
     private val virtualScreenLock = Any()
     @Volatile private var virtualScreenOwnerUid: Int = -1
     @Volatile private var virtualScreenOwnerToken: IBinder? = null
