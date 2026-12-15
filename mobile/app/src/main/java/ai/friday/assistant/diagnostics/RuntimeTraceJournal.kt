@@ -253,23 +253,15 @@ class RuntimeTraceJournal(
             synchronized(lock) {
                 for (index in 0 until minOf(array.length(), maxEvents)) {
                     val event = array.optJSONObject(index) ?: continue
-                    if (validStoredEvent(event)) {
-                        events.addLast(JSONObject(event.toString()))
-                        sequence = maxOf(sequence, event.optLong("sequence"))
-                    }
+                    val sanitized = sanitizeStoredEvent(event, processLabel) ?: continue
+                    events.addLast(sanitized)
+                    sequence = maxOf(sequence, sanitized.optLong("sequence"))
                 }
                 version = sequence
                 persistedVersion = version
             }
         }
     }
-
-    private fun validStoredEvent(event: JSONObject): Boolean =
-        event.optString("trace_id").matches(TRACE_ID) &&
-            event.optString("operation").matches(TOKEN) &&
-            event.optString("component").matches(TOKEN) &&
-            event.optString("outcome") in OUTCOMES &&
-            event.optString("process") == processLabel
 
     companion object {
         const val SCHEMA = "friday-runtime-trace-v1"
@@ -288,6 +280,48 @@ class RuntimeTraceJournal(
 
         private fun validErrorClass(value: String): Boolean = ERROR_CLASS.matches(value)
 
+        private fun sanitizeStoredEvent(event: JSONObject, expectedProcess: String): JSONObject? {
+            val traceId = event.optString("trace_id").takeIf { it.matches(TRACE_ID) } ?: return null
+            val operation = event.optString("operation").takeIf { it.matches(TOKEN) } ?: return null
+            val component = event.optString("component").takeIf { it.matches(TOKEN) } ?: return null
+            val outcome = event.optString("outcome").takeIf { it in OUTCOMES } ?: return null
+            if (event.optString("process") != expectedProcess) return null
+            val parent = event.optString("parent_trace_id")
+                .takeIf { it.isNotBlank() && it != "null" && it.matches(TRACE_ID) }
+            val threadName = event.optString("thread_name")
+                .filter { it.isLetterOrDigit() || it in "._:-" }.take(80)
+            val source = event.optString("source_location").takeIf(::validSourceLocation)
+            val errorClass = event.optString("error_class").takeIf(::validErrorClass)
+            val sourceStack = JSONArray()
+            val stack = event.optJSONArray("failure_stack") ?: JSONArray()
+            for (index in 0 until minOf(stack.length(), MAX_STACK_FRAMES)) {
+                stack.optString(index).takeIf(::validSourceLocation)?.let(sourceStack::put)
+            }
+            fun nullableLong(key: String): Any {
+                if (!event.has(key) || event.isNull(key)) return JSONObject.NULL
+                return event.optLong(key, -1L).takeIf { it >= 0L } ?: JSONObject.NULL
+            }
+            return JSONObject()
+                .put("sequence", event.optLong("sequence").coerceAtLeast(0L))
+                .put("trace_id", traceId)
+                .put("parent_trace_id", parent ?: JSONObject.NULL)
+                .put("operation", operation)
+                .put("component", component)
+                .put("outcome", outcome)
+                .put("at_elapsed_realtime_ms", event.optLong("at_elapsed_realtime_ms").coerceAtLeast(0L))
+                .put("duration_ms", nullableLong("duration_ms"))
+                .put("process", expectedProcess)
+                .put("thread_name", threadName)
+                .put("thread_id", event.optLong("thread_id").coerceAtLeast(0L))
+                .put("source_location", source ?: JSONObject.NULL)
+                .put("error_class", errorClass ?: JSONObject.NULL)
+                .put("failure_stack", sourceStack)
+                .put("heap_used_bytes", nullableLong("heap_used_bytes"))
+                .put("heap_max_bytes", nullableLong("heap_max_bytes"))
+                .put("native_heap_allocated_bytes", nullableLong("native_heap_allocated_bytes"))
+                .put("pss_kb", nullableLong("pss_kb"))
+        }
+
         fun exportFromFiles(directory: File, process: String = "all", limit: Int = MAX_EXPORT_EVENTS): JSONObject {
             require(process == "all" || process in PROCESS_LABELS)
             require(limit in 1..MAX_EXPORT_EVENTS)
@@ -301,12 +335,7 @@ class RuntimeTraceJournal(
                     } else {
                         val array = root.optJSONArray("events") ?: JSONArray()
                         (0 until array.length()).mapNotNull { index ->
-                            array.optJSONObject(index)?.takeIf {
-                                it.optString("trace_id").matches(TRACE_ID) &&
-                                    it.optString("operation").matches(TOKEN) &&
-                                    it.optString("component").matches(TOKEN) &&
-                                    it.optString("outcome") in OUTCOMES
-                            }?.let { JSONObject(it.toString()) }
+                            array.optJSONObject(index)?.let { sanitizeStoredEvent(it, label) }
                         }
                     }
                 }.getOrDefault(emptyList())
