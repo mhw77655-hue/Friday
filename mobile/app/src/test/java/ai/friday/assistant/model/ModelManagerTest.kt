@@ -578,6 +578,32 @@ class ModelManagerTest {
     }
 
     @Test
+    fun `owner interruption cancels the production contextual streaming generation`() = runBlocking {
+        val backend = CancellableStreamingBackend()
+        val scope = CoroutineScope(Dispatchers.Default)
+        val manager = ModelManager(
+            context = null,
+            scope = scope,
+            backend = backend,
+            autoSweep = false
+        )
+        val handle = manager.request(OrganRole.RESIDENT, task = "interrupt-contextual-test")
+        val generation = async {
+            manager.sendWithContextAsync("long contextual request", emptyList(), handle)
+        }
+
+        withTimeout(3_000) { backend.started.await() }
+        manager.cancelCurrentGeneration()
+        withTimeout(3_000) { backend.cancelled.await() }
+        val outcome = runCatching { generation.await() }
+
+        assertTrue(outcome.exceptionOrNull() is kotlinx.coroutines.CancellationException)
+        assertEquals("", manager.lastReply.value)
+        assertEquals("cancelled", manager.status.value)
+        scope.cancel()
+    }
+
+    @Test
     fun `heuristic reply is explicitly labelled and never claims a neural model identity`() = runBlocking {
         val m = manager()
         m.send("hello Friday")
