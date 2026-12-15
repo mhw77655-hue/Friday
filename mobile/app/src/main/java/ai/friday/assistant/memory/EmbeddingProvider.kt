@@ -22,6 +22,13 @@ interface EmbeddingProvider {
      * (never a stub/random/zero placeholder) with [dimension] entries.
      */
     fun embed(text: String): FloatArray
+
+    /** Coroutine-aware path for native/on-device embedding backends. */
+    suspend fun embedAsync(text: String): FloatArray = embed(text)
+
+    /** Bounded batch path; native workers can amortize one IPC/worker round-trip. */
+    suspend fun embedBatchAsync(texts: List<String>): List<FloatArray> =
+        texts.map { embedAsync(it) }
 }
 
 /**
