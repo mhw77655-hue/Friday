@@ -175,9 +175,9 @@ internal class HttpsPinnedModelDownloader : PinnedModelDownloader {
         expectedBytes: Long,
         network: ModelDownloadNetwork
     ): PinnedResponse {
+        var current = pinnedGitHubReleaseAssetUrl(asset)
         verifyGitHubRelease(asset, expectedBytes, network)
         currentCoroutineContext().ensureActive()
-        var current = pinnedGitHubReleaseAssetUrl(asset)
         repeat(MAX_REDIRECTS + 1) { redirectIndex ->
             require(current.protocol.equals("https", ignoreCase = true) &&
                 isTrustedGitHubModelHost(current.host)
