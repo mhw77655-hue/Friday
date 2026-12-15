@@ -18,7 +18,7 @@ class OfflineModelCatalogTest {
         assertTrue(matchesPinnedModelSize(396_705_472L, model))
         assertFalse(matchesPinnedModelSize(396_705_471L, model))
         assertFalse(matchesPinnedModelSize(396_705_473L, model))
-        assertEquals("Apache-2.0", model.license)
+        assertEquals("Apache-2.0 (upstream Qwen3 weights)", model.license)
         assertTrue(model.resident)
         assertEquals("model-qwen3-0.6b-q4km-v1", model.githubReleaseTag)
         assertEquals(609661144L, model.githubReleaseAssetId)
