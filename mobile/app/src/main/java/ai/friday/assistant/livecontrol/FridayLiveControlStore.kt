@@ -90,7 +90,7 @@ class FridayLiveControlStore internal constructor(
     fun deviceIdForEnrollment(): String = deviceId() ?: UUID.randomUUID().toString()
 
     /** The server revoked this device. Keep the identity key and ID so a fresh pairing can reuse them. */
-    fun markRevokedByServer() = synchronized(STATUS_LOCK) {
+    fun markRevokedByServer(): Unit = synchronized(STATUS_LOCK) {
         prefs.edit()
             .putBoolean(KEY_ENROLLED, false)
             .putBoolean(KEY_ENABLED, false)
@@ -99,6 +99,7 @@ class FridayLiveControlStore internal constructor(
             .putString(KEY_STATUS, FridayLiveControlStatus.REVOKED.code)
             .putInt(KEY_STATUS_DETAIL, 0)
             .commit()
+        Unit
     }
 
     /** Owner-initiated local revocation. */
@@ -115,7 +116,7 @@ class FridayLiveControlStore internal constructor(
             .commit()
     }
 
-    fun setStatus(status: FridayLiveControlStatus, detail: Int = 0) = synchronized(STATUS_LOCK) {
+    fun setStatus(status: FridayLiveControlStatus, detail: Int = 0): Unit = synchronized(STATUS_LOCK) {
         // Server revocation is terminal for the current enrollment. A stale
         // runLoop callback can arrive after the transport has been detached;
         // it must not replace the owner's actionable REVOKED state with an
@@ -128,6 +129,7 @@ class FridayLiveControlStore internal constructor(
             .putInt(KEY_STATUS_DETAIL, detail.coerceIn(0, 999))
             .putLong(KEY_STATUS_AT, clock())
             .commit()
+        Unit
     }
 
     fun status(): FridayLiveControlStatus =
