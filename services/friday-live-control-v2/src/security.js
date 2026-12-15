@@ -189,6 +189,7 @@ export function validateInspectionSnapshot(input, now = Date.now()) {
     throw new TypeError("Inspection privacy declaration is invalid.");
   }
 
+  let pointEmbeddingCount = 0;
   if (isV5) {
     // Keep the Android v5 transport contract aligned with the exact remote
     // projection. These semantic labels prevent clients from interpreting
@@ -216,7 +217,7 @@ export function validateInspectionSnapshot(input, now = Date.now()) {
         input.installed_gguf_count !== input.installed_catalog_gguf_count + input.imported_gguf_file_count) {
       throw new TypeError("Inspection v5 model counts are inconsistent.");
     }
-    const pointEmbeddingCount = input.inference_active_point_embedding_count ?? 0;
+    pointEmbeddingCount = input.inference_active_point_embedding_count ?? 0;
     if (hasPointEmbeddingCount &&
         (!Number.isSafeInteger(pointEmbeddingCount) || pointEmbeddingCount < 0)) {
       throw new TypeError("Inspection v5 inference point embedding count is invalid.");
