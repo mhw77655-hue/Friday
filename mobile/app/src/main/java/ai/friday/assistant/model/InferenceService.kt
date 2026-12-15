@@ -376,6 +376,7 @@ class InferenceService : Service() {
         const val KEY_RUNTIME_PROCESS_EPOCH = "runtime_process_epoch"
         const val KEY_RUNTIME_ACTIVE_MODELS = "runtime_active_models"
         const val KEY_RUNTIME_ACTIVE_GENERATIONS = "runtime_active_generations"
+        const val KEY_RUNTIME_ACTIVE_POINT_EMBEDDINGS = "runtime_active_point_embeddings"
         const val KEY_RUNTIME_CAPABILITY_VERSION = "runtime_capability_version"
         const val KEY_RUNTIME_CAPABILITIES = "runtime_capabilities"
         const val KEY_RUNTIME_STATE = "runtime_state"
