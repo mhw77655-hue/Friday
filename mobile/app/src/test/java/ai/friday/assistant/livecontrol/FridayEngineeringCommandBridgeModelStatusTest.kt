@@ -29,7 +29,6 @@ class FridayEngineeringCommandBridgeModelStatusTest {
         )
 
         assertEquals(3, result.getInt("registered_count"))
-        assertEquals(3, result.getInt("registered_count"))
         assertEquals(1, result.getInt("present_size_matched_count"))
         assertEquals(
             "registry_entries_including_missing_or_size_mismatched_files",
