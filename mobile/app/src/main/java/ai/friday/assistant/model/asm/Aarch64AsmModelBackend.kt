@@ -247,19 +247,19 @@ class Aarch64AsmModelBackend(
     override fun generateStream(handle: ModelHandle, prompt: String): Flow<GenerationEvent> =
         generateStream(handle, prompt, ModelGenerationOptions.DEFAULT)
 
-    @OptIn(InternalCoroutinesApi::class)
     override fun generateStream(
         handle: ModelHandle,
         prompt: String,
         options: ModelGenerationOptions
-    ): Flow<GenerationEvent> = flow {
-        ai.friday.assistant.diagnostics.FridayRuntimeTrace.traceSuspend(
-            "inference.generate_stream", "aarch64_asm_backend", captureMemory = true
-        ) {
-            generateStreamInternal(handle, prompt, options).collect { emit(it) }
-        }
-    }
+    ): Flow<GenerationEvent> =
+        ai.friday.assistant.diagnostics.FridayRuntimeTrace.traceFlow(
+            "inference.generate_stream",
+            "aarch64_asm_backend",
+            captureMemory = true,
+            upstream = generateStreamInternal(handle, prompt, options)
+        )
 
+    @OptIn(InternalCoroutinesApi::class)
     private fun generateStreamInternal(
         handle: ModelHandle,
         prompt: String,
