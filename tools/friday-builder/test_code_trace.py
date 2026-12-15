@@ -43,7 +43,7 @@ class CodeTraceTests(unittest.TestCase):
         self.assertEqual(frames, [("Engine.kt", 42, "at ai.friday.Engine.run(Engine.kt:42)")])
 
     def test_logcat_prefixed_stack_frame_is_supported(self):
-        line = "12-15 16:04:38.123  1234  1234 E AndroidRuntime: at ai.friday.Engine.run(Engine.kt:42)\\n"
+        line = "12-15 16:04:38.123  1234  1234 E AndroidRuntime: at ai.friday.Engine.run(Engine.kt:42)\n"
         frames = list(MODULE.stack_locations(line))
         self.assertEqual(frames, [("Engine.kt", 42, line.strip())])
 
