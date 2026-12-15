@@ -73,6 +73,14 @@ class FridayShellServiceParsingTest {
     }
 
     @Test
+    fun `accessibility activation asks before reactivating existing services`() {
+        assertTrue(shouldRequireExistingAccessibilityConsent("0", 1, false))
+        assertFalse(shouldRequireExistingAccessibilityConsent("1", 1, false))
+        assertFalse(shouldRequireExistingAccessibilityConsent("0", 0, false))
+        assertFalse(shouldRequireExistingAccessibilityConsent("0", 1, true))
+    }
+
+    @Test
     fun `other accessibility service count excludes Friday and deduplicates entries`() {
         val friday = "ai.friday.assistant/ai.friday.assistant.voice.FridayAccessibilityService"
         val existing = "com.example.one/.OneService:com.example.one/.OneService:$friday"
