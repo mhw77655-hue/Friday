@@ -445,6 +445,21 @@ internal object FridayEngineeringCommandBridge {
                 require(args.has("display_id") && args.has("text")) { "virtual_screen_type_arguments_required" }
                 FridayVirtualScreenRuntime.type(args.getInt("display_id"), args.getString("text"))
             }
+            "ui.second_screen.swipe" -> {
+                requireOnlyKeys(args, setOf("display_id", "x1", "y1", "x2", "y2", "duration_ms"))
+                require(setOf("display_id", "x1", "y1", "x2", "y2", "duration_ms").all(args::has)) {
+                    "virtual_screen_swipe_arguments_required"
+                }
+                FridayVirtualScreenRuntime.swipe(
+                    args.getInt("display_id"), args.getInt("x1"), args.getInt("y1"),
+                    args.getInt("x2"), args.getInt("y2"), args.getInt("duration_ms")
+                )
+            }
+            "ui.second_screen.key" -> {
+                requireOnlyKeys(args, setOf("display_id", "key_code"))
+                require(args.has("display_id") && args.has("key_code")) { "virtual_screen_key_arguments_required" }
+                FridayVirtualScreenRuntime.key(args.getInt("display_id"), args.getInt("key_code"))
+            }
             "ui.second_screen.stop" -> {
                 requireOnlyKeys(args, emptySet())
                 FridayVirtualScreenRuntime.stop()
