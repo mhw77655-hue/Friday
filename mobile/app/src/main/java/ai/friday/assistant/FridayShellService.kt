@@ -1,13 +1,14 @@
 package ai.friday.assistant
 
 import android.os.Process
+import android.os.Binder
+import android.os.IBinder
+import android.os.Handler
+import android.os.Looper
 import android.content.Context
-import android.content.ContextWrapper
-import android.content.AttributionSource
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.view.Surface
-import android.view.Display
 import android.os.Build
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
@@ -19,6 +20,7 @@ import java.io.File
 import java.io.ByteArrayOutputStream
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.CountDownLatch
 import java.security.MessageDigest
 import java.util.UUID
 import java.io.RandomAccessFile
@@ -371,6 +373,13 @@ class FridayShellService private constructor(
     constructor(context: Context) : this(context.applicationContext, Unit)
 
     private val virtualDisplays = ConcurrentHashMap<Int, VirtualDisplay>()
+    private val virtualDisplaySurfaces = ConcurrentHashMap<Int, Surface>()
+    private val virtualDisplayFlags = ConcurrentHashMap<Int, Int>()
+    private val virtualDisplaySystem by lazy { FridayVirtualDisplaySystem() }
+    private val helperMainHandler = Handler(Looper.getMainLooper())
+    private val virtualScreenLock = Any()
+    @Volatile private var virtualScreenOwnerUid: Int = -1
+    @Volatile private var virtualScreenOwnerToken: IBinder? = null
 
     init {
         cleanupStaleFridayHelperProcesses()
