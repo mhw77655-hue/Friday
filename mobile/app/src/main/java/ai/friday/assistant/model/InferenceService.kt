@@ -209,6 +209,7 @@ class InferenceService : Service() {
                             response.putString(KEY_RUNTIME_PROCESS_EPOCH, processEpoch)
                             response.putInt(KEY_RUNTIME_ACTIVE_MODELS, handles.size)
                             response.putInt(KEY_RUNTIME_ACTIVE_GENERATIONS, activeGenerations.size)
+                            response.putInt(KEY_RUNTIME_ACTIVE_POINT_EMBEDDINGS, activePointEmbeddings.size)
                             response.putInt(KEY_RUNTIME_CAPABILITY_VERSION, capabilities.contractVersion)
                             response.putStringArray(
                                 KEY_RUNTIME_CAPABILITIES,
