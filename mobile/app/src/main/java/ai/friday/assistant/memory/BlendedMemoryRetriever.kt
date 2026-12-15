@@ -115,6 +115,11 @@ class BlendedMemoryRetriever(
             val vector = embeddingProvider.embed(text)
             if (vector.size != embeddingProvider.dimension) {
                 embeddingUnavailableUntilMs = monotonicNowMs() + embeddingFailureCooldownMs
+                ai.friday.assistant.diagnostics.FridayRuntimeTrace.instant(
+                    "memory.embedding.dimension_mismatch",
+                    "galaxy_memory",
+                    IllegalStateException("embedding_dimension_mismatch")
+                )
                 null
             } else {
                 embeddingUnavailableUntilMs = 0L
