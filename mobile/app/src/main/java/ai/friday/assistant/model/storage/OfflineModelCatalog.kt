@@ -12,29 +12,38 @@ data class OfflineModelAsset(
     val expectedMinimumBytes: Long,
     val resident: Boolean,
     val sha256: String? = null,
-    /** Exact upstream byte length when the pinned artifact metadata is available. */
-    val expectedBytes: Long? = null
+    /** Exact byte length reported by the pinned GitHub release asset. */
+    val expectedBytes: Long? = null,
+    /** Immutable GitHub release tag that publishes this exact model asset. */
+    val githubReleaseTag: String? = null,
+    /** GitHub's immutable release-asset ID; used with the release metadata digest. */
+    val githubReleaseAssetId: Long? = null
 )
 
 internal fun matchesPinnedModelSize(actualBytes: Long, asset: OfflineModelAsset): Boolean =
     asset.expectedBytes?.let { actualBytes == it } ?: (actualBytes >= asset.expectedMinimumBytes)
 
 object OfflineModelCatalog {
-    // The selected AArch64 assembly engine supports Qwen3/Qwen3.5. Keep the
-    // resident tier on the verified Qwen3-0.6B Phase 01 model so a constrained
-    // phone has a genuine offline conversation path.
+    // The selected AArch64 assembly engine supports Qwen3/Qwen3.5. The Q4_K_M
+    // artifact is a GitHub-hosted mirror of Unsloth's Qwen3-0.6B-GGUF release,
+    // not a Qwen-maintained release. Pin the mirror's tag commit, release asset
+    // ID, exact byte count and GitHub-published SHA-256; Friday independently
+    // verifies the downloaded bytes and runtime GGUF/template contract before
+    // promotion. The owner-approved network boundary remains GitHub only.
     val resident = OfflineModelAsset(
         id = "qwen3-0.6b",
         displayName = "Qwen3 0.6B Resident · Q4_K_M",
-        repository = "Qwen/Qwen3-0.6B-GGUF",
-        revision = "8e42d41f70cb6c571f58c3f31bd9287b372d97cc",
+        repository = "wuliao00/PriceLens",
+        revision = "4404b5006ee8120e5fefb53d8a6895d04d014692",
         filename = "Qwen3-0.6B-Q4_K_M.gguf",
-        license = "Apache-2.0",
-        description = "Qwen3 0.6B is the verified Phase 01 model in the selected AArch64 lineage. Approximately 397 MB; runtime memory is higher and reasoning capability is limited.",
+        license = "Apache-2.0 (upstream Qwen3 weights)",
+        description = "Unsloth Qwen3-0.6B-GGUF Q4_K_M, mirrored in the wuliao00/PriceLens GitHub release. This is not a Qwen-maintained release. Provenance is pinned to GitHub tag model-qwen3-0.6b-q4km-v1, commit 4404b5006ee8120e5fefb53d8a6895d04d014692, release asset 609661144, 396,705,472 bytes and SHA-256 ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a. Friday verifies release metadata, exact bytes, GGUF structure, chat template and AArch64 compatibility before atomic installation. Runtime memory is higher than file size; Nano admission remains required.",
         expectedMinimumBytes = 360L * 1024L * 1024L,
         resident = true,
-        sha256 = "b0638f08417a2d3c8652760462eb5407c6e30173cf9608ad0820757a281eea0e",
-        expectedBytes = 396_704_416L
+        sha256 = "ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a",
+        expectedBytes = 396_705_472L,
+        githubReleaseTag = "model-qwen3-0.6b-q4km-v1",
+        githubReleaseAssetId = 609661144L
     )
 
     // Compatibility names retained for existing callers; they all resolve to
