@@ -41,11 +41,19 @@ const SNAPSHOT_KEYS_V4 = [
 // The v5 Android remote projection intentionally omits the richer v4
 // capability inventory and managed-operation objects. It carries the v3
 // operational projection plus privacy-safe queue counters only.
-const SNAPSHOT_KEYS_V5 = [
+const SNAPSHOT_KEYS_V5_BASE = [
   ...SNAPSHOT_KEYS_V3.filter(key => key !== "privacy"),
   "engineering_command_queue", "network_semantics", "voice_runtime_semantics",
-  "model_runtime_semantics", "inference_readiness", "inference_active_point_embedding_count", "installed_gguf_count_semantics",
+  "model_runtime_semantics", "inference_readiness", "installed_gguf_count_semantics",
   "installed_catalog_gguf_count", "imported_gguf_file_count", "privacy"
+].sort();
+
+// v5 predates POINT activity telemetry on installed clients. Accept both the
+// original exact v5 shape and the extended exact v5 shape; never accept arbitrary
+// additional fields. Older clients project a zero active-embedding count.
+const SNAPSHOT_KEYS_V5 = [
+  ...SNAPSHOT_KEYS_V5_BASE.filter(key => key !== "privacy"),
+  "inference_active_point_embedding_count", "privacy"
 ].sort();
 
 const PRIVACY_KEYS_V1 = [
@@ -125,8 +133,12 @@ export function validateInspectionSnapshot(input, now = Date.now()) {
     (input.schema === SNAPSHOT_SCHEMA_V3 && hasV4Shape);
   const isV3 = input.schema === SNAPSHOT_SCHEMA_V3 || isV4 || isV5;
   const isV2 = input.schema === SNAPSHOT_SCHEMA_V2 || isV3;
-  const expectedKeys = isV5 ? SNAPSHOT_KEYS_V5 : (isV4 ? SNAPSHOT_KEYS_V4 :
-    (isV3 ? SNAPSHOT_KEYS_V3 : (isV2 ? SNAPSHOT_KEYS_V2 : SNAPSHOT_KEYS_V1)));
+  const hasPointEmbeddingCount = Object.prototype.hasOwnProperty.call(
+    input, "inference_active_point_embedding_count"
+  );
+  const expectedKeys = isV5
+    ? (hasPointEmbeddingCount ? SNAPSHOT_KEYS_V5 : SNAPSHOT_KEYS_V5_BASE)
+    : (isV4 ? SNAPSHOT_KEYS_V4 : (isV3 ? SNAPSHOT_KEYS_V3 : (isV2 ? SNAPSHOT_KEYS_V2 : SNAPSHOT_KEYS_V1)));
   const privacyKeys = isV4 ? PRIVACY_KEYS_V4 : (isV2 ? PRIVACY_KEYS_V2 : PRIVACY_KEYS_V1);
   if (JSON.stringify(keys) !== JSON.stringify(expectedKeys)) {
     throw new TypeError("Inspection snapshot contains missing or unapproved fields.");
@@ -177,6 +189,7 @@ export function validateInspectionSnapshot(input, now = Date.now()) {
     throw new TypeError("Inspection privacy declaration is invalid.");
   }
 
+  let pointEmbeddingCount = 0;
   if (isV5) {
     // Keep the Android v5 transport contract aligned with the exact remote
     // projection. These semantic labels prevent clients from interpreting
@@ -204,18 +217,19 @@ export function validateInspectionSnapshot(input, now = Date.now()) {
         input.installed_gguf_count !== input.installed_catalog_gguf_count + input.imported_gguf_file_count) {
       throw new TypeError("Inspection v5 model counts are inconsistent.");
     }
+    pointEmbeddingCount = input.inference_active_point_embedding_count ?? 0;
+    if (hasPointEmbeddingCount &&
+        (!Number.isSafeInteger(pointEmbeddingCount) || pointEmbeddingCount < 0)) {
+      throw new TypeError("Inspection v5 inference point embedding count is invalid.");
+    }
     const expectedInferenceReadiness =
       input.inference_active_generation_count > 0 ? "generating" :
-      input.inference_active_point_embedding_count > 0 ? "embedding" :
+      pointEmbeddingCount > 0 ? "embedding" :
       input.inference_active_model_count > 0 ? "model_loaded" :
       input.inference_runtime_state === "SERVICE_READY" ? "service_ready_no_model" :
       input.inference_runtime_state === "UNKNOWN" ? "unknown" : "unavailable";
     if (input.inference_readiness !== expectedInferenceReadiness) {
       throw new TypeError("Inspection v5 inference readiness is inconsistent.");
-    }
-    if (!Number.isSafeInteger(input.inference_active_point_embedding_count) ||
-        input.inference_active_point_embedding_count < 0) {
-      throw new TypeError("Inspection v5 inference point embedding count is invalid.");
     }
 
     const queue = input.engineering_command_queue;
@@ -464,7 +478,7 @@ export function validateInspectionSnapshot(input, now = Date.now()) {
     voice_runtime_semantics: input.voice_runtime_semantics,
     model_runtime_semantics: input.model_runtime_semantics,
     inference_readiness: input.inference_readiness,
-    inference_active_point_embedding_count: input.inference_active_point_embedding_count,
+    inference_active_point_embedding_count: pointEmbeddingCount,
     installed_gguf_count_semantics: input.installed_gguf_count_semantics,
     installed_catalog_gguf_count: input.installed_catalog_gguf_count,
     imported_gguf_file_count: input.imported_gguf_file_count,
