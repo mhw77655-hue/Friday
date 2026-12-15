@@ -311,14 +311,12 @@ internal fun drainBoundedProcessOutput(
     }
 }
 
-class FridayShellService : IFridayShellService.Stub() {
-    @Volatile private var shizukuContext: Context? = null
-    private val virtualDisplays = ConcurrentHashMap<Int, VirtualDisplay>()
+class FridayShellService private constructor(private val shizukuContext: Context?) : IFridayShellService.Stub() {
+    constructor() : this(null)
+    /** Shizuku supplies the helper's context through this constructor. */
+    constructor(context: Context) : this(context.applicationContext)
 
-    /** Shizuku supplies a shell-context constructor when available; no-arg remains compatible. */
-    constructor(context: Context) : this() {
-        shizukuContext = context.applicationContext
-    }
+    private val virtualDisplays = ConcurrentHashMap<Int, VirtualDisplay>()
     private data class ApkTransfer(val file: File, val output: RandomAccessFile, val expectedSize: Long, val expectedSha256: String, var written: Long = 0L)
     private val apkTransfers = ConcurrentHashMap<String, ApkTransfer>()
     private val helperReapAttempted = AtomicBoolean(false)
