@@ -983,8 +983,14 @@ class FridayShellService private constructor(
         }
         if (virtualDisplays.isNotEmpty()) {
             val existing = virtualDisplays.entries.first()
-            if (virtualDisplaySurfaces[existing.key] !== surface) runCatching { surface.release() }
-            return "status=already_running; display_id=" + existing.key
+            if (virtualDisplaySurfaces[existing.key] === surface) {
+                return "status=already_running; display_id=" + existing.key
+            }
+            onHelperMain {
+                virtualDisplays.remove(existing.key)?.release()
+                virtualDisplaySurfaces.remove(existing.key)?.release()
+                virtualDisplayFlags.remove(existing.key)
+            }
         }
         return runCatching {
             val created = onHelperMain {
