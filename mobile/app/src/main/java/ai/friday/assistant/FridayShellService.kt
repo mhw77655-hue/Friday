@@ -7,6 +7,7 @@ import android.content.AttributionSource
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.view.Surface
+import android.view.Display
 import android.os.Looper
 import android.os.Build
 import android.content.pm.ApplicationInfo
@@ -842,6 +843,9 @@ class FridayShellService private constructor(private val shizukuContext: Context
             val display = created ?: throw IllegalStateException("Android refused the virtual display", lastFailure)
             val id = display.display.displayId
             require(id > 0) { "Android returned the default display id" }
+            require(display.display.flags and Display.FLAG_PRIVATE == 0) {
+                "Android did not honor the public virtual-display flag"
+            }
             virtualDisplays.put(id, display)?.release()
             "status=verified; display_id=$id; width=$width; height=$height; density_dpi=$densityDpi; shell_uid=${Process.myUid()}; mirrors_default_display=false"
         }.getOrElse {
