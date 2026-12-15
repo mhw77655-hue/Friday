@@ -7,6 +7,7 @@ import ai.friday.assistant.model.ModelBackendCapability
 import ai.friday.assistant.model.ModelBackendCapabilities
 import ai.friday.assistant.model.GenerationEvent
 import ai.friday.assistant.model.StreamingModelBackend
+import ai.friday.assistant.model.PointEmbeddingModelBackend
 import ai.friday.assistant.model.ModelGenerationOptions
 import ai.friday.assistant.model.ModelGenerationFinishReason
 import ai.friday.assistant.model.ModelGenerationFailure
@@ -51,7 +52,7 @@ class Aarch64AsmModelBackend(
     private val workerExecutable: File,
     private val startupTimeoutMs: Long = 90_000L,
     private val gracefulStopTimeoutMs: Long = 2_000L
-) : StreamingModelBackend {
+) : StreamingModelBackend, PointEmbeddingModelBackend {
 
     private data class GenerationSettings(
         val maxTokens: Int,
@@ -73,6 +74,7 @@ class Aarch64AsmModelBackend(
     )
 
     private val nextHandle = AtomicLong(0)
+    private companion object { const val POINT_STOP_REASON = 7L }
     private val sessions = ConcurrentHashMap<ModelHandle, Session>()
 
     override suspend fun loadModel(config: ModelBackendConfig): ModelHandle =
@@ -195,7 +197,8 @@ class Aarch64AsmModelBackend(
         supported = setOf(
             ModelBackendCapability.STREAMING,
             ModelBackendCapability.NATIVE_CANCELLATION,
-            ModelBackendCapability.PER_REQUEST_GENERATION_OPTIONS
+            ModelBackendCapability.PER_REQUEST_GENERATION_OPTIONS,
+            ModelBackendCapability.POINT_EMBEDDINGS
         )
     )
 
@@ -389,6 +392,121 @@ class Aarch64AsmModelBackend(
             session.ioLock.unlock()
         }
     }.flowOn(Dispatchers.IO)
+
+    override suspend fun embedPoints(handle: ModelHandle, texts: List<String>): List<FloatArray> =
+        ai.friday.assistant.diagnostics.FridayRuntimeTrace.traceSuspend(
+            "worker.point_embeddings",
+            "aarch64_asm_backend",
+            captureMemory = true
+        ) {
+            embedPointsInternal(handle, texts)
+        }
+
+    @OptIn(InternalCoroutinesApi::class)
+    private suspend fun embedPointsInternal(handle: ModelHandle, texts: List<String>): List<FloatArray> =
+        withContext(Dispatchers.IO) {
+            val request = AsmWorkerProtocol.encodePoint(texts)
+            val session = sessions[handle]
+                ?: throw IllegalStateException("Model handle ${handle.id} is not loaded.")
+            session.ioLock.lock()
+            try {
+                currentCoroutineContext().ensureActive()
+                check(session.process.isAlive) { "AArch64 inference worker exited unexpectedly." }
+                val cancellationRegistration = currentCoroutineContext().job.invokeOnCompletion(
+                    onCancelling = true,
+                    invokeImmediately = true
+                ) { cause ->
+                    if (cause is CancellationException) {
+                        runCatching {
+                            synchronized(session.output) {
+                                session.output.write(AsmWorkerProtocol.encodeCancel())
+                                session.output.flush()
+                            }
+                        }
+                    }
+                }
+                var finished = false
+                try {
+                    synchronized(session.output) {
+                        session.output.write(request)
+                        session.output.flush()
+                    }
+                    val hiddenByGroup = HashMap<Long, AsmWorkerProtocol.HiddenVector>(texts.size)
+                    while (!finished) {
+                        currentCoroutineContext().ensureActive()
+                        val frame = AsmWorkerProtocol.readFrame(session.input)
+                            ?: throw EOFException("AArch64 worker closed stdout before POINT DONE.")
+                        when (frame.type) {
+                            AsmWorkerProtocol.Type.HIDDEN -> {
+                                val hidden = AsmWorkerProtocol.parseHidden(frame.payload)
+                                require(hidden.groupIndex in 0L until texts.size.toLong()) {
+                                    "POINT returned an out-of-range group index."
+                                }
+                                require(hidden.markIndex == 0L) {
+                                    "POINT returned an unexpected mark index."
+                                }
+                                require(hiddenByGroup.put(hidden.groupIndex, hidden) == null) {
+                                    "POINT returned a duplicate hidden vector for a group."
+                                }
+                            }
+                            AsmWorkerProtocol.Type.DONE -> {
+                                val done = AsmWorkerProtocol.parseDone(frame.payload)
+                                finished = true
+                                require(done.stopReason == POINT_STOP_REASON) {
+                                    "POINT ended with unexpected stop reason ${done.stopReason}."
+                                }
+                                require(done.generatedTokens == hiddenByGroup.size.toLong()) {
+                                    "POINT DONE hidden count did not match HIDDEN frames."
+                                }
+                                require(hiddenByGroup.size == texts.size) {
+                                    "POINT returned ${hiddenByGroup.size} vectors for ${texts.size} groups."
+                                }
+                                val dimensions = hiddenByGroup.values.map { it.dimension }.toSet()
+                                require(dimensions.size == 1) { "POINT returned inconsistent hidden dimensions." }
+                                return@withContext texts.indices.map { index ->
+                                    hiddenByGroup[index.toLong()]?.values
+                                        ?: throw IllegalStateException("POINT omitted group $index.")
+                                }
+                            }
+                            AsmWorkerProtocol.Type.ERROR -> {
+                                val error = AsmWorkerProtocol.parseError(frame.payload)
+                                throw IllegalStateException(
+                                    "AArch64 worker POINT error (${error.code}): ${error.message}"
+                                )
+                            }
+                            else -> throw IllegalStateException(
+                                "Unexpected AArch64 worker frame type ${frame.type} during POINT."
+                            )
+                        }
+                    }
+                    error("POINT worker loop ended without DONE.")
+                } finally {
+                    cancellationRegistration.dispose()
+                    if (!finished && session.process.isAlive) {
+                        val drain = CompletableFuture.supplyAsync {
+                            var terminal = false
+                            while (!terminal) {
+                                val frame = AsmWorkerProtocol.readFrame(session.input)
+                                    ?: throw EOFException("Worker exited before POINT cancellation acknowledgement.")
+                                terminal = frame.type == AsmWorkerProtocol.Type.DONE ||
+                                    frame.type == AsmWorkerProtocol.Type.ERROR
+                            }
+                            true
+                        }
+                        try {
+                            withContext(NonCancellable) {
+                                drain.get(5, TimeUnit.SECONDS)
+                            }
+                        } catch (_: Exception) {
+                            session.process.destroyForcibly()
+                            sessions.remove(handle, session)
+                        }
+                    }
+                }
+            } finally {
+                session.ioLock.unlock()
+            }
+        }
 
     private fun decodeUtf8(bytes: ByteArray, endOfInput: Boolean): String {
         val decoder = Charsets.UTF_8.newDecoder()
