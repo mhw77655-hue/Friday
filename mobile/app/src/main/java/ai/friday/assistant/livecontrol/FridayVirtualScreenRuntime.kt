@@ -100,7 +100,7 @@ internal object FridayVirtualScreenRuntime {
         val deadline = SystemClock.elapsedRealtime() + 5_000L
         while (frame.get() == null && SystemClock.elapsedRealtime() < deadline) delay(100L)
         JSONObject()
-            .put("status", if (frame.get() != null) "ready" else "created_waiting_for_first_frame")
+            .put("status", if (frame.get() != null) "frame_ready" else "created_waiting_for_first_frame")
             .put("display_id", id)
             .put("width", WIDTH)
             .put("height", HEIGHT)
