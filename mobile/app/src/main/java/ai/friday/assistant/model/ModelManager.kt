@@ -370,6 +370,65 @@ class ModelManager(
         }
     }
 
+    /**
+     * Embed text with an already-loaded resident/reasoning model. This never
+     * loads a second model: if no compatible local model is warm, callers get
+     * a typed unavailable result and can retain lexical retrieval.
+     */
+    suspend fun embedWithActiveModel(texts: List<String>): ModelEmbeddingBatch =
+        ai.friday.assistant.diagnostics.FridayRuntimeTrace.traceSuspend(
+            "memory.embed_points",
+            "model_manager",
+            captureMemory = true
+        ) {
+            embedWithActiveModelInternal(texts)
+        }
+
+    private suspend fun embedWithActiveModelInternal(texts: List<String>): ModelEmbeddingBatch {
+        require(texts.isNotEmpty() && texts.size <= 128) {
+            "A single memory embedding batch is limited to 128 texts."
+        }
+        val pointBackend = modelBackend as? PointEmbeddingModelBackend
+            ?: throw ModelGenerationFailure(
+                "POINT_EMBEDDINGS_UNAVAILABLE",
+                "The active inference backend does not expose native hidden-state extraction."
+            )
+        val pinned = pinCachedTier(ModelTier.RESIDENT)
+            ?: pinCachedTier(ModelTier.ON_DEMAND_REASONING)
+            ?: throw ModelGenerationFailure(
+                "NO_WARM_EMBEDDING_MODEL",
+                "No resident or reasoning model is currently loaded; no additional model will be loaded for memory retrieval."
+            )
+        return try {
+            sendMutex.withLock {
+                if (!modelBackend.isAvailable(pinned.handle)) {
+                    throw ModelGenerationFailure(
+                        "EMBEDDING_MODEL_UNAVAILABLE",
+                        "The pinned local model is no longer available."
+                    )
+                }
+                val vectors = texts.chunked(
+                    ai.friday.assistant.model.asm.AsmWorkerProtocol.MAX_POINT_TEXTS
+                ).flatMap { chunk -> pointBackend.embedPoints(pinned.handle, chunk) }
+                val modelId = modelBackend.resolvedModelId(pinned.handle)
+                    ?: throw ModelGenerationFailure(
+                        "EMBEDDING_MODEL_ID_UNAVAILABLE",
+                        "The inference backend did not confirm the loaded model identity."
+                    )
+                require(vectors.size == texts.size && vectors.isNotEmpty()) {
+                    "Native point embedding batch is incomplete."
+                }
+                val dimension = vectors.first().size
+                require(dimension > 0 && vectors.all { it.size == dimension }) {
+                    "Native point embedding dimensions are inconsistent."
+                }
+                ModelEmbeddingBatch(modelId, vectors)
+            }
+        } finally {
+            unpin(pinned.tier)
+        }
+    }
+
     private data class PinnedHandle(val tier: ModelTier?, val handle: ModelHandle)
 
     /** Atomically resolve a tier's current handle and protect it from reclamation. */

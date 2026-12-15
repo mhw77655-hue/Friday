@@ -134,6 +134,17 @@ class FridayInspectionSnapshotTest {
         assertEquals(1, remote.getInt("inference_active_model_count"))
         assertEquals(2, remote.getInt("inference_active_generation_count"))
         assertEquals(2, remote.getJSONArray("inference_capabilities").length())
+        val embedding = snapshot.copy(
+            inferenceActiveGenerationCount = 0,
+            inferenceActivePointEmbeddingCount = 1,
+            inferenceCapabilities = setOf("POINT_EMBEDDINGS")
+        ).toRemoteJson()
+        assertEquals("embedding", embedding.getString("inference_readiness"))
+        assertEquals(1, embedding.getInt("inference_active_point_embedding_count"))
+        assertEquals(
+            "POINT_EMBEDDINGS",
+            embedding.getJSONArray("inference_capabilities").getString(0)
+        )
         assertEquals(3, remote.getInt("installed_gguf_count"))
         assertEquals(1, remote.getInt("installed_catalog_gguf_count"))
         assertEquals(2, remote.getInt("imported_gguf_file_count"))

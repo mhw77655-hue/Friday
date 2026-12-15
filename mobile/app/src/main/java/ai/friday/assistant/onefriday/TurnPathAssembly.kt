@@ -209,7 +209,9 @@ class TurnPathAssembly private constructor(
 
             // ── Memory substrate: real store, real scorer, real retrieval ──────
             val graphStore = stores.graphStore()
-            val embeddingProvider = stores.embeddingProvider()
+            val embeddingProvider = ai.friday.assistant.memory.MutableEmbeddingProvider(
+                stores.embeddingProvider()
+            )
             val retriever = BlendedMemoryRetriever(
                 graphStore,
                 embeddingProvider,
@@ -393,6 +395,12 @@ class TurnPathAssembly private constructor(
                     ports.recordWorkloadOutcome(organ, succeeded, latencyMs, peakMemoryMb)
                 },
                 // No cloud adapter is supplied: human turns cannot route to remote inference.
+            )
+            // Use the already-loaded local model's POINT hidden states for memory
+            // vectors. The provider never loads a second model and falls back
+            // immediately to lexical retrieval when no model is warm.
+            embeddingProvider.replace(
+                ai.friday.assistant.memory.ActiveModelPointEmbeddingProvider { modelManager }
             )
             val cognitiveAdmissionPolicy = CognitiveAdmissionPolicy()
             val anchorEngine = AnchorEngine(modelManager, cognitiveAdmissionPolicy)

@@ -10,6 +10,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlinx.coroutines.runBlocking
 
 /**
  * CONTINUITY-GATE-ENFORCED-SEAM AC1/AC4 — the gate is a real registry: wired
@@ -33,7 +34,7 @@ class ContinuityGateTest {
             }
         )
 
-        val snap = gate.snapshotForTurn(turnIndex = 1, userText = "hello")
+        val snap = runBlocking { gate.snapshotForTurn(turnIndex = 1, userText = "hello") }
         assertEquals("hello", snap.userText)
         assertNull("no dialect detector wired -> no dialect signal", snap.dialectSignal)
         assertNull("no estimator wired -> no mental state", snap.mentalState)
@@ -61,11 +62,13 @@ class ContinuityGateTest {
         assertTrue(kinds.contains(ContinuityGate.SignalKind.SOCIAL_RELATIONSHIP))
         assertTrue(kinds.contains(ContinuityGate.SignalKind.MENTAL_STATE))
 
-        val snap = gate.snapshotForTurn(
-            turnIndex = 1,
-            userText = "ايه رايك كده",
-            mentionedEntities = listOf("Alice")
-        )
+        val snap = runBlocking {
+            gate.snapshotForTurn(
+                turnIndex = 1,
+                userText = "ايه رايك كده",
+                mentionedEntities = listOf("Alice")
+            )
+        }
         assertEquals("ar-EG", snap.dialectSignal!!.detectedLanguageMix)
         assertTrue("mental-state hypothesis is expected per turn", snap.mentalState != null)
         assertTrue(

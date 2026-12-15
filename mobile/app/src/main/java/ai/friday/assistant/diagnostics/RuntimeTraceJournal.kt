@@ -440,10 +440,11 @@ object FridayRuntimeTrace {
         operation: String,
         component: String,
         captureMemory: Boolean = false,
+        parentTraceId: String? = null,
         block: suspend () -> T
     ): T {
         val active = journal ?: return block()
-        val parent = activeTraceId.get()
+        val parent = activeTraceId.get() ?: parentTraceId?.takeIf(::validTraceId)
         val traceId = UUID.randomUUID().toString()
         val started = android.os.SystemClock.elapsedRealtime()
         val thread = Thread.currentThread()
@@ -514,6 +515,12 @@ object FridayRuntimeTrace {
     }
 
     fun currentProcessLabel(): String = processLabel
+
+    /** Current span ID for propagation over the authenticated local Binder boundary. */
+    fun currentTraceId(): String? = activeTraceId.get()?.takeIf(::validTraceId)
+
+    private fun validTraceId(value: String): Boolean =
+        runCatching { UUID.fromString(value); true }.getOrDefault(false)
 
     private fun finish(
         active: RuntimeTraceJournal,
