@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.content.Intent
 import android.os.Bundle
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import android.view.accessibility.AccessibilityEvent
 import android.graphics.Rect
 import android.media.AudioManager
@@ -63,11 +64,16 @@ class FridayAccessibilityService : AccessibilityService() {
         is PhoneControlCommand.OpenApp -> openApp(command.label)
     }
 
-    private fun describeEngineeringWindow(): JSONObject {
-        val root = rootInActiveWindow
-            ?: return JSONObject().put("available", false).put("package", JSONObject.NULL)
+    private fun describeEngineeringWindow(): JSONObject =
+        describeEngineeringWindow(rootInActiveWindow)
+
+    private fun describeEngineeringWindow(root: AccessibilityNodeInfo?): JSONObject {
+        if (root == null) {
+            return JSONObject().put("available", false).put("package", JSONObject.NULL)
                 .put("controls", JSONArray()).put("focused_editable_count", 0)
-                .put("focused_editable_text_length", -1).put("tree_sha256", "0".repeat(64))
+                .put("focused_password_count", 0).put("focused_editable_text_length", -1)
+                .put("tree_sha256", "0".repeat(64))
+        }
         try {
             val packageName = root.packageName?.toString().orEmpty()
             val controls = JSONArray()
@@ -145,6 +151,44 @@ class FridayAccessibilityService : AccessibilityService() {
         }
     }
 
+    private fun windowDisplayId(window: AccessibilityWindowInfo): Int =
+        runCatching {
+            window.javaClass.getMethod("getDisplayId").invoke(window) as Int
+        }.getOrDefault(-1)
+
+    private fun describeEngineeringWindowForDisplay(displayId: Int): JSONObject {
+        if (android.os.Build.VERSION.SDK_INT < 33) {
+            return JSONObject().put("available", false).put("package", JSONObject.NULL)
+                .put("controls", JSONArray()).put("focused_editable_count", 0)
+                .put("focused_password_count", 0).put("focused_editable_text_length", -1)
+                .put("tree_sha256", "0".repeat(64))
+                .put("reason", "accessibility_display_id_requires_android_13")
+        }
+        val allWindows = windows
+        var selectedRoot: AccessibilityNodeInfo? = null
+        var selectedIsActive = false
+        try {
+            allWindows.forEach { window ->
+                if (windowDisplayId(window) != displayId) return@forEach
+                val candidate = window.root ?: return@forEach
+                if (candidate.packageName?.toString() != ai.friday.assistant.BuildConfig.APPLICATION_ID) {
+                    candidate.recycle()
+                    return@forEach
+                }
+                if (selectedRoot == null || (!selectedIsActive && window.isActive)) {
+                    selectedRoot?.recycle()
+                    selectedRoot = candidate
+                    selectedIsActive = window.isActive
+                } else {
+                    candidate.recycle()
+                }
+            }
+            return describeEngineeringWindow(selectedRoot)
+        } finally {
+            allWindows.forEach { runCatching { it.recycle() } }
+        }
+    }
+
     private fun sha256(value: String): String =
         MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
@@ -174,6 +218,47 @@ class FridayAccessibilityService : AccessibilityService() {
             return visit(root, 0)
         } finally {
             root.recycle()
+        }
+    }
+
+    private fun focusedEditableTextMatchesForDisplay(
+        displayId: Int,
+        expectedPackage: String,
+        expectedText: String
+    ): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < 33) return false
+        val allWindows = windows
+        try {
+            for (window in allWindows) {
+                if (windowDisplayId(window) != displayId) continue
+                val root = window.root ?: continue
+                try {
+                    if (root.packageName?.toString() != expectedPackage) continue
+                    var visited = 0
+                    fun visit(node: AccessibilityNodeInfo, depth: Int): Boolean {
+                        if (visited >= MAX_ENGINEERING_UI_NODES ||
+                            depth > MAX_ENGINEERING_UI_DEPTH || !node.isVisibleToUser
+                        ) return false
+                        visited++
+                        if (node.isEditable && node.isFocused && !node.isPassword &&
+                            node.text?.toString() == expectedText
+                        ) return true
+                        for (index in 0 until node.childCount) {
+                            if (visited >= MAX_ENGINEERING_UI_NODES) break
+                            val child = node.getChild(index) ?: continue
+                            val matched = try { visit(child, depth + 1) } finally { child.recycle() }
+                            if (matched) return true
+                        }
+                        return false
+                    }
+                    if (visit(root, 0)) return true
+                } finally {
+                    root.recycle()
+                }
+            }
+            return false
+        } finally {
+            allWindows.forEach { runCatching { it.recycle() } }
         }
     }
 
@@ -500,8 +585,20 @@ class FridayAccessibilityService : AccessibilityService() {
                     .put("focused_password_count", 0)
                     .put("focused_editable_text_length", -1).put("tree_sha256", "0".repeat(64))
 
+        fun engineeringUiSnapshotForDisplay(displayId: Int): JSONObject =
+            active.get()?.describeEngineeringWindowForDisplay(displayId)
+                ?: JSONObject().put("available", false).put("package", JSONObject.NULL)
+                    .put("controls", JSONArray()).put("focused_editable_count", 0)
+                    .put("focused_password_count", 0)
+                    .put("focused_editable_text_length", -1).put("tree_sha256", "0".repeat(64))
+
         fun focusedEditableTextMatches(expectedPackage: String, expectedText: String): Boolean =
             active.get()?.focusedEditableTextMatches(expectedPackage, expectedText) == true
+
+        fun focusedEditableTextMatchesForDisplay(
+            displayId: Int, expectedPackage: String, expectedText: String
+        ): Boolean =
+            active.get()?.focusedEditableTextMatchesForDisplay(displayId, expectedPackage, expectedText) == true
 
         fun isEnabled(): Boolean = active.get() != null
 
