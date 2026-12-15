@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.pm.PackageManager
 import android.content.Context
 import android.content.ServiceConnection
+import android.os.Binder
 import android.os.IBinder
 import android.view.Surface
 import android.util.Log
@@ -30,6 +31,8 @@ object ScreenBridge {
     @Volatile private var verifiedUid: Int? = null
     @Volatile private var verifiedIdentity: String? = null
     @Volatile private var bindingInProgress: Boolean = false
+    /** Remote UserService exits when this app-process Binder dies, including Android force-stop. */
+    private val appLifetimeToken = Binder()
 
     private val _status = MutableStateFlow("not bound")
     val status: StateFlow<String> = _status.asStateFlow()
@@ -86,6 +89,13 @@ object ScreenBridge {
                     "shizuku.connection.late", "shizuku_bridge", IllegalStateException("late_connection")
                 )
                 rejectUserService("late UserService connection after cancellation")
+                return
+            }
+            val ownerResult = runCatching {
+                candidate.initFridayVirtualScreen(appLifetimeToken)
+            }.getOrNull()
+            if (ownerResult?.startsWith("status=verified") != true) {
+                rejectUserService("Shizuku helper lifetime ownership failed")
                 return
             }
             service = candidate
@@ -378,6 +388,16 @@ object ScreenBridge {
             }
         }
         return _status.value
+    }
+
+    /** Reassert the app-lifetime death token before any virtual-display operation. */
+    suspend fun ensureFridayHelperLifetime(): String? = withContext(Dispatchers.IO) {
+        val svc = service ?: return@withContext null
+        withTimeoutOrNull(8_000) {
+            runCatching { svc.initFridayVirtualScreen(appLifetimeToken) }
+                .onFailure { _status.value = "Shizuku helper lifetime binding failed: ${it.javaClass.simpleName}" }
+                .getOrNull()
+        }
     }
 
     /** Actual UID proved by the connected UserService, not inferred from a running server. */
