@@ -18,8 +18,12 @@ EXTS = {".kt",".kts",".java",".py",".go",".js",".jsx",".ts",".tsx",".swift",".rs
 SKIP = {".git",".gradle","build","out","generated","node_modules",".idea"}
 DECL = re.compile(r"^\s*(?:(?:public|private|protected|internal|static|final|open|override|suspend|inline|tailrec|operator|infix|external|async|export|default|abstract|data|sealed|enum|annotation)\s+)*(?:fun\s+(?:<[^>]+>\s*)?(?:[\w?.<>]+\.)?([A-Za-z_]\w*)\s*(?:<[^>]+>\s*)?\(|(?:function\s+|def\s+|func\s+|fn\s+)([A-Za-z_]\w*)\s*\(|(?:class|interface|object|struct|enum|trait)\s+([A-Za-z_]\w*))")
 CALL = re.compile(r"\b([A-Za-z_]\w*)\s*\(")
-JAVA_STACK = re.compile(r"^\s*at\s+[\w.$<>]+\(([^():]+?\.(?:kt|kts|java|js|ts|go)):(\d+)\)\s*$", re.M)
-PY_STACK = re.compile(r"""^\s*File ["']([^"']+\.py)["'], line (\d+)(?:, in .*)?$""", re.M)
+JAVA_STACK = re.compile(
+    r"^[ \t]*(?:(?:\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\.\d+\s+\d+\s+\d+\s+[VDIWEF]\s+[\w./-]+:\s*)|(?:[VDIWEF]/[\w./-]+\(\d+\):\s*))?"
+    r"at\s+[\w.$<>]+\(([^():]+?\.(?:kt|kts|java|js|ts|go)):(\d+)\)[ \t]*$",
+    re.M
+)
+PY_STACK = re.compile(r"""^[ \t]*File ["']([^"']+\.py)["'], line (\d+)(?:, in .*)?$""", re.M)
 KEYWORDS = {"if","when","for","while","catch","switch","return","throw","super","this","typeof","synchronized","require","assert"}
 
 def py_symbols(rel, source):
