@@ -355,7 +355,7 @@ async function executeWorkflowEngineeringCommand(deviceId, operation, commandArg
 
 function engineeringAuthorization(operation) {
   if (READ_ONLY_ENGINEERING_OPERATIONS.has(operation)) return "LIVE_CONTROL_SESSION";
-  if (operation === "ui.snapshot" || operation === "ui.act" || operation === "ui.enable_accessibility") return "ENGINEERING_CONTROL_AND_FRIDAY_PACKAGE_SCOPE";
+  if (operation === "ui.snapshot" || operation === "ui.act" || operation === "ui.enable_accessibility" || operation.startsWith("ui.second_screen.")) return "ENGINEERING_CONTROL_AND_FRIDAY_PACKAGE_SCOPE";
   if (operation === "builder.kick") return "ENGINEERING_CONTROL_AND_BUILDER_READINESS";
   return "ENGINEERING_CONTROL";
 }
