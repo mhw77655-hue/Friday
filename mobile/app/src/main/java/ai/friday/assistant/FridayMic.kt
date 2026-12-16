@@ -1,6 +1,7 @@
 package ai.friday.assistant
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
@@ -89,7 +90,8 @@ object FridayMic {
         return evidence.takeIf { age in 0..maxAgeMs }
     }
 
-    private fun emitCompletedUtterance(samples: ShortArray) {
+    private fun emitCompletedUtterance(samples: ShortArray, detector: String) {
+        VoiceListenTrace.event("utterance.completed", "detector=$detector; samples=${samples.size}; durationMs=${samples.size * 1000L / SAMPLE_RATE}")
         _latestProsodyEvidence.value = VoiceProsodyExtractor.extract(
             samples = samples,
             sampleRateHz = SAMPLE_RATE,
@@ -145,6 +147,16 @@ object FridayMic {
     }
     private var audioRecord: AudioRecord? = null
 
+    /** Snapshot the live recorder and Android's competing recording clients for one Listen trace. */
+    fun recordListenTraceSnapshot(context: Context, phase: String) {
+        val record = synchronized(this) { audioRecord }
+        VoiceListenTrace.event(
+            "capture.audio_record_snapshot",
+            "phase=$phase; fridayMicRecording=${_isRecording.value}; state=${record?.state ?: -1}; recordingState=${record?.recordingState ?: -1}; sampleRate=${record?.sampleRate ?: SAMPLE_RATE}; lastLevel=${_lastLevel.value}"
+        )
+        VoiceListenTrace.recordActiveRecordingClients(context, phase)
+    }
+
     private val bufferLock = Any()
     private val ringBuffer = ShortArray(SAMPLE_RATE * BUFFER_SECONDS)
     private var writePos = 0
@@ -156,6 +168,10 @@ object FridayMic {
     @SuppressLint("MissingPermission")
     @Synchronized
     fun start(scope: CoroutineScope) {
+        VoiceListenTrace.event(
+            "capture.friday_mic_start",
+            "recording=${_isRecording.value}; recorderPresent=${audioRecord != null}"
+        )
         // MainActivity and BodyCoordinator may both request the same process
         // microphone during startup. Serialize acquisition so they can never
         // open competing AudioRecord instances.
@@ -211,6 +227,10 @@ object FridayMic {
 
         audioRecord = record
         _isRecording.value = true
+        VoiceListenTrace.event(
+            "capture.audio_record_started",
+            "state=${record.state}; recordingState=${record.recordingState}; sampleRate=${record.sampleRate}; requestedSampleRate=$SAMPLE_RATE; bufferBytes=${minBufSize * 2}"
+        )
 
         job = scope.launch(Dispatchers.Default, start = CoroutineStart.ATOMIC) {
             try {
@@ -236,6 +256,7 @@ object FridayMic {
                     }
                     val rms = sqrt(sum / read)
                     _lastLevel.value = rms.toInt()
+                    VoiceListenTrace.onAudioFrame(read, rms.toInt(), _lastLevel.value)
 
                     val now = System.currentTimeMillis()
                     val activeVad = synchronized(vadLock) { vad }
@@ -249,6 +270,7 @@ object FridayMic {
                                     val vadDetectedSpeech = activeVad.isSpeechDetected()
                                     val completedSegmentsPending = !activeVad.empty()
                                     if (vadDetectedSpeech) {
+                                        VoiceListenTrace.eventOnce("detection.silero_speech", "Silero isSpeechDetected=true")
                                         synchronized(bufferLock) {
                                             if (speechStartPos == null) speechStartPos = writePos
                                             lastSpeechAtMs = now
@@ -261,7 +283,7 @@ object FridayMic {
                                                 .toInt().toShort()
                                         }
                                         if (utterance.size >= SAMPLE_RATE / 5) {
-                                            emitCompletedUtterance(utterance)
+                                            emitCompletedUtterance(utterance, "silero")
                                         }
                                         activeVad.pop()
                                         synchronized(bufferLock) {
@@ -294,6 +316,7 @@ object FridayMic {
                     synchronized(bufferLock) {
                         if (!usedVad) {
                             if (rms > SPEECH_RMS_THRESHOLD) {
+                                VoiceListenTrace.eventOnce("detection.rms_fallback_speech", "rms=${rms.toInt()}; threshold=$SPEECH_RMS_THRESHOLD")
                                 if (speechStartPos == null) speechStartPos = writePos
                                 lastSpeechAtMs = now
                             } else if (speechStartPos != null && now - lastSpeechAtMs > SILENCE_HANG_MS) {
@@ -302,7 +325,7 @@ object FridayMic {
                                 val utterance = ShortArray(minOf(length, ringBuffer.size))
                                 for (i in utterance.indices) utterance[i] = ringBuffer[(start + i) % ringBuffer.size]
                                 if (utterance.size >= SAMPLE_RATE / 5) {
-                                    emitCompletedUtterance(utterance)
+                                    emitCompletedUtterance(utterance, "rms_fallback")
                                 } else {
                                     // Preserve the endpoint event even when a very short utterance is discarded.
                                     _speechEnded.tryEmit(Unit)
