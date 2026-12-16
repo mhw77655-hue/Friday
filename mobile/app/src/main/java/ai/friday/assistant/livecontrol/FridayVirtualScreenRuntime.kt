@@ -258,8 +258,9 @@ internal object FridayVirtualScreenRuntime {
     suspend fun screenshot(maxBytes: Int = MAX_SCREENSHOT_BYTES): JSONObject {
         require(maxBytes in 8 * 1024..MAX_SCREENSHOT_BYTES) { "virtual_screen_screenshot_limit_invalid" }
         require(ScreenBridge.isVerifiedBound) { "shizuku_helper_unavailable" }
-        val (displayId, bitmap) = lifecycleMutex.withLock {
+        val (displayId, bitmap, displayAwake) = lifecycleMutex.withLock {
             val active = session ?: throw IllegalStateException("virtual_screen_not_running")
+            markUsed()
             var image = active.latestFrame.get()
             val deadline = SystemClock.elapsedRealtime() + 3_000L
             while (image == null && SystemClock.elapsedRealtime() < deadline) {
@@ -271,16 +272,15 @@ internal object FridayVirtualScreenRuntime {
                 (active.latestFrame.get() ?: throw IllegalStateException("virtual_screen_frame_not_ready"))
                     .toBitmapOrNull()
             } ?: throw IllegalStateException("virtual_screen_frame_copy_failed")
-            active.displayId to copy
+            Triple(active.displayId, copy, active.displayAwake)
         }
         val capturedWidth = bitmap.width
         val capturedHeight = bitmap.height
         val encoded = try { encodeBoundedJpeg(bitmap, maxBytes) } finally { bitmap.recycle() }
-        markUsed()
         return JSONObject()
             .put("status", "captured")
             .put("display_id", displayId)
-            .put("display_awake", session?.displayAwake == true)
+            .put("display_awake", displayAwake)
             .put("mime_type", "image/jpeg")
             .put("display_width", capturedWidth)
             .put("display_height", capturedHeight)
