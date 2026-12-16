@@ -144,7 +144,7 @@ object VoiceListenTrace {
                 peakRms = maxOf(peakRms, rms.coerceAtLeast(0))
             }
             lastLevel = currentLastLevel
-            if (frameCount == frames.toLong()) {
+            if (frames > 0 && frameCount == frames.toLong()) {
                 appendLocked("capture.first_frames", "firstReadFrames=$frames; rms=$rms; lastLevel=$currentLastLevel")
             }
         }
@@ -234,6 +234,7 @@ object VoiceListenTrace {
         mutableReport.value = buildString {
             appendLine("FRIDAY LISTEN TRACE")
             appendLine("started=${Instant.ofEpochMilli(startedEpochMs)} locale=$localeTag")
+            appendLine("source_revision=${BuildConfig.SOURCE_REVISION} versionCode=${BuildConfig.VERSION_CODE} versionName=${BuildConfig.VERSION_NAME}")
             appendLine("firstStageProducingNothing=${firstFailure ?: "not yet determined"}")
             appendLine("timeoutFired=${timeoutFired ?: "none"}")
             appendLine("capture=${captureStats()}")
