@@ -94,18 +94,24 @@ class VoiceService : Service() {
                     requestedContextTokens = 512
                 )
                 val resources = runCatching { symbiosis.resourceSnapshot() }.getOrNull()
+                // Mirror the existing policy's 1.08 model-byte working-set estimate
+                // and ceil(contextTokens * 0.06) scratch charge for reporting only.
+                val residentWeightMb = (entry.expectedRamMb.toLong() * 108L + 99L) / 100L
+                val reportedContextTokens = admission.contextTokens.takeIf { it > 0 } ?: 512
+                val contextScratchMb = (reportedContextTokens.toLong() * 6L + 99L) / 100L
                 recordRecognitionTrace("moonshine.admission", JSONObject()
                     .put("modelId", entry.id)
                     .put("modelSizeMb", entry.sizeMb)
                     .put("expectedRamMb", entry.expectedRamMb)
+                    .put("residentWeightMb", residentWeightMb)
                     .put("allowed", admission.allowed)
                     .put("requiredMemoryMb", admission.requiredMemoryMb)
                     .put("requestedContextTokens", 512)
                     .put("admittedContextTokens", admission.contextTokens)
                     .put("planAdaptiveReserveMb", admission.plan.memoryReserveMb)
                     .put("runtimeOverheadMb", 192)
-                    .put("contextScratchMb", 31)
-                    .put("effectiveAdmissionReserveMb", (admission.requiredMemoryMb - entry.expectedRamMb - 31L - 192L).coerceAtLeast(0L))
+                    .put("contextScratchMb", contextScratchMb)
+                    .put("effectiveAdmissionReserveMb", (admission.requiredMemoryMb - residentWeightMb - contextScratchMb - 192L).coerceAtLeast(0L))
                     .put("rawHostAvailableMemoryMb", resources?.rawAvailableMemoryMb ?: -1L)
                     .put("resourceSnapshotHeadroomMb", resources?.availableMemoryMb ?: -1L)
                     .put("reason", admission.reason)
