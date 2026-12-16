@@ -356,9 +356,9 @@ object FridayMic {
                     // Only the owner of the currently published recorder may
                     // release it. stop() can detach it while read() is blocked.
                     if (audioRecord === record) {
+                        VoiceListenTrace.event("capture.audio_record_releasing", "state=${record.state}; recordingState=${record.recordingState}")
                         runCatching { record.stop() }
                         runCatching { record.release() }
-                        VoiceListenTrace.event("capture.audio_record_released", "state=${record.state}; recordingState=${record.recordingState}")
                         audioRecord = null
                         job = null
                         _isRecording.value = false
