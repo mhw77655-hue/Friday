@@ -48,6 +48,18 @@ object SpeechBridge {
         else -> "STT_FAILURE"
     }
 
+    fun recordFallbackWarning(context: Context, message: String) {
+        val safe = message.filterNot(Char::isISOControl).take(240).ifBlank { "Local speech recognition failed; fallback was used." }
+        val prefs = context.applicationContext.getSharedPreferences("friday_voice_diagnostics", Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString("last_stt_warning", safe)
+            .putString("last_stt_failure_code", failureCode(safe))
+            .putInt("stt_failure_count", prefs.getInt("stt_failure_count", 0) + 1)
+            .putLong("last_stt_warning_at", System.currentTimeMillis())
+            .apply()
+        _status.value = "local STT fallback used: " + safe
+    }
+
     fun clearFailure(context: Context) {
         _failureMessage.value = ""
         context.applicationContext.getSharedPreferences("friday_voice_diagnostics", Context.MODE_PRIVATE)
