@@ -116,6 +116,7 @@ internal object FridayEngineeringUiOperator {
             else -> error("ui_action_not_allowlisted")
         }
 
+        FridayVirtualScreenRuntime.noteActivity()
         val actionResult = withContext(Dispatchers.Main.immediate) {
             val current = snapshot(context, includeScreenshot = false)
             require(current.optBoolean("available") &&
