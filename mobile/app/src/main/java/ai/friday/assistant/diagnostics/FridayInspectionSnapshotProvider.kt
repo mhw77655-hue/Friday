@@ -1,6 +1,7 @@
 package ai.friday.assistant.diagnostics
 
 import android.content.Context
+import androidx.annotation.RequiresApi
 import ai.friday.assistant.BuildConfig
 import ai.friday.assistant.FridayEngine
 import ai.friday.assistant.env.AndroidHostSnapshot
@@ -64,6 +65,7 @@ private object OnDeviceSpeechLanguageSupportProbe {
         return "CHECK_PENDING"
     }
 
+    @RequiresApi(android.os.Build.VERSION_CODES.TIRAMISU)
     private fun scheduleProbe(context: Context, localeTag: String, key: String) {
         if (!inFlight.add(localeTag)) return
         val handler = android.os.Handler(android.os.Looper.getMainLooper())
