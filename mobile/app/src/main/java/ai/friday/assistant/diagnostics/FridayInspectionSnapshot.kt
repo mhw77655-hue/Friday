@@ -63,7 +63,10 @@ data class FridayInspectionSnapshot(
     val voicePingLatencyMs: Long? = null,
     val liveCapabilityInventory: LiveCapabilityInventory? = null,
     val managedOperation: ManagedOperationSnapshot? = null,
-    val engineeringCommandQueue: JSONObject? = null
+    val engineeringCommandQueue: JSONObject? = null,
+    val onDeviceSpeechRecognitionAvailable: Boolean? = null,
+    val systemTtsEnginePresent: Boolean? = null,
+    val voiceModelInventory: JSONObject? = null
 ) {
     private fun inferenceReadiness(): String = when {
         inferenceActiveGenerationCount > 0 -> "generating"
@@ -88,6 +91,11 @@ data class FridayInspectionSnapshot(
         .put("shizuku", shizuku)
         .put("microphone_permission", microphonePermission)
         .put("speech_recognition", speechRecognition)
+        .put("on_device_speech_recognition_available", onDeviceSpeechRecognitionAvailable ?: JSONObject.NULL)
+        .put("speech_recognition_en_us", onDeviceSpeechRecognitionAvailable?.let { if (it) "on_device_service_available_language_support_unverified" else "unavailable" } ?: "unknown")
+        .put("speech_recognition_ar_eg", onDeviceSpeechRecognitionAvailable?.let { if (it) "on_device_service_available_language_support_unverified" else "unavailable" } ?: "unknown")
+        .put("system_tts_engine_present", systemTtsEnginePresent ?: JSONObject.NULL)
+        .put("voice_model_inventory", voiceModelInventory?.let { JSONObject(it.toString()) } ?: JSONObject.NULL)
         .put("voice_runtime", voiceRuntime)
         .put("voice_runtime_semantics", "voice_host_and_state_only_not_end_to_end_audio_quality")
         .put("model_runtime", modelRuntime)
