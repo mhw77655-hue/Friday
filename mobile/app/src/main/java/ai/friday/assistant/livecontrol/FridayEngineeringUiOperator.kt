@@ -208,12 +208,14 @@ internal object FridayEngineeringUiOperator {
                         while (!FridayAccessibilityService.isEnabled()) delay(100L)
                     }
                     val running = FridayAccessibilityService.isEnabled()
+                    val connectionState = FridayAccessibilityService.connectionState(context)
                     JSONObject()
                         .put("status", if (settingsStatus == "verified" && running) "verified"
-                            else if (settingsStatus == "verified") "settings_verified_service_not_connected"
+                            else if (settingsStatus == "verified") "settings_verified_$connectionState"
                             else settingsStatus)
                         .put("details", result)
                         .put("accessibility_running", running)
+                        .put("accessibility_connection_state", connectionState)
                 }
             }
             "second_screen_start" -> {
