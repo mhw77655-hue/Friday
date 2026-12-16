@@ -20,6 +20,10 @@ import org.xmlpull.v1.XmlPullParser
 import rikka.shizuku.Shizuku
 import java.io.StringReader
 
+/** A non-negative Shizuku peek result means a UserService record already exists. */
+internal fun shouldReplaceExistingShizukuUserService(version: Int?): Boolean =
+    version != null && version >= 0
+
 internal fun isValidShizukuPackageName(packageName: String): Boolean =
     Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+").matches(packageName)
 
@@ -205,8 +209,55 @@ object ScreenBridge {
         if (bindingInProgress) return
         val args = createUserServiceArgs(context)
         userServiceArgs = args
+        bindingInProgress = true
+
+        // A force-stopped app can leave a non-daemon Shizuku UserService record
+        // whose shell process was re-parented to init. Never silently attach to
+        // that possibly stale helper on the next launch: inspect and remove the
+        // record, then verify it is absent before binding a fresh service.
+        val existingVersion = peekExistingUserServiceVersion(context)
+        if (existingVersion == null) {
+            bindingInProgress = false
+            _status.value = "could not verify existing Shizuku UserService state; refusing an unsafe rebind"
+            ai.friday.assistant.diagnostics.FridayRuntimeTrace.instant(
+                "shizuku.stale_user_service.probe_failed",
+                "shizuku_bridge",
+                IllegalStateException("existing_user_service_state_unknown")
+            )
+            return
+        }
+        if (shouldReplaceExistingShizukuUserService(existingVersion)) {
+            val removal = runCatching {
+                Shizuku.unbindUserService(args, connection, true)
+            }
+            if (removal.isFailure) {
+                bindingInProgress = false
+                _status.value = "existing Shizuku UserService cleanup failed: ${removal.exceptionOrNull()?.javaClass?.simpleName ?: "unknown"}"
+                ai.friday.assistant.diagnostics.FridayRuntimeTrace.instant(
+                    "shizuku.stale_user_service.cleanup_failed",
+                    "shizuku_bridge",
+                    removal.exceptionOrNull() ?: IllegalStateException("stale_user_service_cleanup_failed")
+                )
+                return
+            }
+            val remainingVersion = peekExistingUserServiceVersion(context)
+            if (remainingVersion != -1) {
+                bindingInProgress = false
+                _status.value = "existing Shizuku UserService removal could not be verified; refusing to attach to a possibly stale helper"
+                ai.friday.assistant.diagnostics.FridayRuntimeTrace.instant(
+                    "shizuku.stale_user_service.cleanup_unverified",
+                    "shizuku_bridge",
+                    IllegalStateException("existing_user_service_removal_unverified")
+                )
+                return
+            }
+            ai.friday.assistant.diagnostics.FridayRuntimeTrace.instant(
+                "shizuku.stale_user_service.removed",
+                "shizuku_bridge",
+                captureMemory = true
+            )
+        }
         try {
-            bindingInProgress = true
             _status.value = "binding Shizuku UserService..."
             Shizuku.bindUserService(args, connection)
         } catch (e: Exception) {
