@@ -20,7 +20,7 @@ import org.xmlpull.v1.XmlPullParser
 import rikka.shizuku.Shizuku
 import java.io.StringReader
 
-/** A non-negative Shizuku peek result means a UserService record already exists. */
+/** Only Shizuku's documented -1 sentinel means absent; all other results are handled conservatively. */
 internal fun shouldReplaceExistingShizukuUserService(version: Int?): Boolean =
     version != null && version != -1
 
