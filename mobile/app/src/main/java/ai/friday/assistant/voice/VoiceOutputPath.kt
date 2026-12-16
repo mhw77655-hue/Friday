@@ -157,6 +157,7 @@ class VoiceOutputPath(
                         SpeechBridge.updateStatus("audible speech fallback provider: legacy StreamingTts")
                         fallback.speakStreaming(segment, vocabulary ?: emptyVocabulary())
                     } else if (!spoken && !profile.referenceAudioPath.isNullOrBlank()) {
+                        SpeechBridge.updateStatus("VOICE OUTPUT FAILED: reference-conditioned voice synthesis failed; identity-preserving fallback withheld")
                         Log.w(TAG, "Reference voice synthesis failed; refusing to substitute an unrelated voice")
                     }
                 }
