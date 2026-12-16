@@ -243,6 +243,13 @@ const validV5 = () => {
   return input;
 }
 
+test("accepts an explicit recognizer support-query limitation without claiming a language failure", () => {
+  const input = validV5();
+  input.speech_recognition_en_us = "CHECK_UNSUPPORTED";
+  const result = validateInspectionSnapshot(input, now);
+  assert.equal(result.speech_recognition_en_us, "CHECK_UNSUPPORTED");
+});
+
 test("accepts the privacy-minimised v5 Android projection with strict engineering queue telemetry", () => {
   const result = validateInspectionSnapshot(validV5(), now);
   assert.equal(result.schema, "friday-live-inspection-v5");
