@@ -114,8 +114,18 @@ object VoiceListenTrace {
     fun fail(stage: String, detail: String) {
         synchronized(lock) {
             if (!active) return
-            if (firstFailure == null) firstFailure = stage
             if (stage.contains("timeout", ignoreCase = true)) timeoutFired = stage
+            if (firstFailure == null) {
+                firstFailure = if (stage == "mic_wait_20s") {
+                    when {
+                        frameCount == 0L -> "capture.no_frames"
+                        !speechDetected -> "detection.no_speech"
+                        !utteranceEmitted -> "detection.no_completed_utterance"
+                        !wavWritten -> "wav.not_written"
+                        else -> stage
+                    }
+                } else stage
+            }
             appendLocked("failure.$stage", detail)
             publishLocked()
         }
@@ -189,7 +199,7 @@ object VoiceListenTrace {
             )
             appendLocked(
                 "listen.verdict",
-                "firstStageProducingNothing=${firstFailure ?: "none"}; timeoutFired=${timeoutFired ?: "none"}; micWait20sFired=${timeoutFired == "mic_wait_20s"}; sttTimeout8sConfigured=$configuredSttTimeoutMs; sttTimeout8sFired=${timeoutFired == "stt_timeout_8s"}"
+                "firstStageProducingNothing=${firstFailure ?: "none"}; timeoutFired=${timeoutFired ?: "none"}; micWait20sFired=${timeoutFired == "mic_wait_20s"}; sttTimeout8sConfigured=$configuredSttTimeoutMs; sttTimeout8sFired=${timeoutFired == "stt_timeout_8s"}; platformTimeout30sFired=${timeoutFired == "platform_timeout_30s"}"
             )
             active = false
             publishLocked()
