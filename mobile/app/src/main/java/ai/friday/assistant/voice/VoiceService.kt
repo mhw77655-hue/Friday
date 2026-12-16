@@ -73,7 +73,7 @@ class VoiceService : Service() {
             governor = null,
             scope = scope,
             admissionGate = { entry ->
-                val admission = symbiosis.admitModel(
+                val admission = symbiosis.admitVoiceModel(
                     modelBytes = entry.expectedRamMb * 1024L * 1024L,
                     requestedContextTokens = 512
                 )
