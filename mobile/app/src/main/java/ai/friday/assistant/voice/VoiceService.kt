@@ -26,6 +26,7 @@ import java.io.File
 import ai.friday.assistant.symbiosis.NanoSymbioticController
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 
 private const val TAG = "VoiceService"
 
@@ -51,6 +52,21 @@ class VoiceService : Service() {
     private val startRealtime = SystemClock.elapsedRealtime()
     private val voicePid = Process.myPid()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val activeRecognitionTrace = AtomicReference<JSONArray?>(null)
+
+    private fun recordRecognitionTrace(stage: String, detail: JSONObject) {
+        val trace = activeRecognitionTrace.get() ?: return
+        synchronized(trace) {
+            trace.put(JSONObject()
+                .put("atEpochMs", System.currentTimeMillis())
+                .put("stage", stage)
+                .put("detail", detail))
+        }
+    }
+
+    private fun copyRecognitionTrace(trace: JSONArray): JSONArray = synchronized(trace) {
+        JSONArray().also { copy -> for (index in 0 until trace.length()) copy.put(trace.getJSONObject(index)) }
+    }
 
     private lateinit var registry: VoiceProviderRegistry
     private lateinit var selector: VoiceProviderSelector
@@ -76,6 +92,20 @@ class VoiceService : Service() {
                 val admission = symbiosis.admitVoiceModel(
                     modelBytes = entry.expectedRamMb * 1024L * 1024L,
                     requestedContextTokens = 512
+                )
+                val resources = runCatching { symbiosis.resourceSnapshot() }.getOrNull()
+                recordRecognitionTrace("moonshine.admission", JSONObject()
+                    .put("modelId", entry.id)
+                    .put("modelSizeMb", entry.sizeMb)
+                    .put("expectedRamMb", entry.expectedRamMb)
+                    .put("allowed", admission.allowed)
+                    .put("requiredMemoryMb", admission.requiredMemoryMb)
+                    .put("contextTokens", admission.contextTokens)
+                    .put("reserveMb", admission.plan.memoryReserveMb)
+                    .put("runtimeOverheadMb", 192)
+                    .put("availableMemoryMb", resources?.availableMemoryMb ?: -1L)
+                    .put("rawAvailableMemoryMb", resources?.rawAvailableMemoryMb ?: -1L)
+                    .put("reason", admission.reason)
                 )
                 if (admission.allowed) null else admission.reason
             },
@@ -226,48 +256,86 @@ class VoiceService : Service() {
         }
 
         override fun recognizeWav(localeTag: String, wavPath: String): String {
-            val selected = MoonshineModelSelection.forLocale(localeTag)
-                ?: return JSONObject().put("success", false).put("error", "No local speech model is configured for $localeTag").toString()
-            val wav = runCatching { File(wavPath).canonicalFile }.getOrNull()
-                ?: return JSONObject().put("success", false).put("error", "Invalid audio path").toString()
-            val cacheRoot = runCatching { service.cacheDir.canonicalFile }.getOrNull()
-                ?: return JSONObject().put("success", false).put("error", "Audio cache unavailable").toString()
-            if (!wav.path.startsWith(cacheRoot.path + File.separator) || !wav.isFile || wav.length() !in 44..1_000_000) {
-                return JSONObject().put("success", false).put("error", "Audio file is outside the allowed cache or exceeds the size limit").toString()
+            val trace = JSONArray()
+            service.activeRecognitionTrace.set(trace)
+            fun response(success: Boolean, error: String? = null, text: String? = null): String {
+                val payload = JSONObject()
+                    .put("success", success)
+                    .put("provider", "sherpa-onnx-moonshine-v2")
+                    .put("offline", true)
+                    .put("language", localeTag)
+                    .put("trace", service.copyRecognitionTrace(trace))
+                if (text != null) payload.put("text", text)
+                if (error != null) payload.put("error", error)
+                service.activeRecognitionTrace.compareAndSet(trace, null)
+                return payload.toString()
             }
+
+            service.recordRecognitionTrace("moonshine.request_received", JSONObject()
+                .put("locale", localeTag)
+                .put("wavPathProvided", wavPath.isNotBlank())
+                .put("voiceProcessPid", service.voicePid)
+            )
+            val selected = MoonshineModelSelection.forLocale(localeTag)
+                ?: return response(false, "No local speech model is configured for $localeTag")
+            val wav = runCatching { File(wavPath).canonicalFile }.getOrNull()
+                ?: return response(false, "Invalid audio path")
+            val cacheRoot = runCatching { service.cacheDir.canonicalFile }.getOrNull()
+                ?: return response(false, "Audio cache unavailable")
+            if (!wav.path.startsWith(cacheRoot.path + File.separator) || !wav.isFile || wav.length() !in 44..1_000_000) {
+                return response(false, "Audio file is outside the allowed cache or exceeds the size limit")
+            }
+            service.recordRecognitionTrace("moonshine.wav_validated", JSONObject()
+                .put("bytes", wav.length())
+                .put("modifiedAt", wav.lastModified())
+                .put("modelId", selected.id)
+                .put("expectedRamMb", selected.expectedRamMb)
+            )
             val generation = recognitionGeneration.incrementAndGet()
             val result = CompletableDeferred<String>()
             val accepted = scheduler.submit {
                 if (recognitionGeneration.get() != generation) {
-                    result.complete(JSONObject().put("success", false).put("error", "recognition cancelled").toString())
+                    result.complete(response(false, "recognition cancelled"))
                     return@submit
                 }
-                val response = runCatching {
+                service.recordRecognitionTrace("moonshine.scheduler_started", JSONObject()
+                    .put("schedulerCompleted", service.scheduler.completed)
+                    .put("maxConcurrent", service.scheduler.maxConcurrencyObserved)
+                )
+                val recognition = runCatching {
                     kotlinx.coroutines.runBlocking {
-                        service.moonshineSpeechInput.transcribeWav(wav, selected).getOrThrow()
+                        service.moonshineSpeechInput.transcribeWav(wav, selected) { stage, detail ->
+                            service.recordRecognitionTrace(stage, detail)
+                        }.getOrThrow()
                     }
-                }.fold(
+                }
+                val payload = recognition.fold(
                     onSuccess = { text ->
-                        JSONObject().put("success", true).put("text", text)
-                            .put("provider", "sherpa-onnx-moonshine-v2")
-                            .put("offline", true).put("language", selected.languages.first()).toString()
+                        service.recordRecognitionTrace("moonshine.service_result", JSONObject()
+                            .put("success", true)
+                            .put("transcriptPresent", text.isNotBlank())
+                            .put("transcriptCharacters", text.length)
+                        )
+                        response(true, text = text)
                     },
                     onFailure = { failure ->
-                        JSONObject().put("success", false)
+                        service.recordRecognitionTrace("moonshine.service_result", JSONObject()
+                            .put("success", false)
+                            .put("errorType", failure.javaClass.name)
                             .put("error", failure.message ?: "Local speech recognition failed")
-                            .put("provider", "sherpa-onnx-moonshine-v2")
-                            .put("offline", true).toString()
+                        )
+                        response(false, failure.message ?: "Local speech recognition failed")
                     }
                 )
                 result.complete(
-                    if (recognitionGeneration.get() == generation) response
-                    else JSONObject().put("success", false).put("error", "recognition cancelled").toString()
+                    if (recognitionGeneration.get() == generation) payload
+                    else response(false, "recognition cancelled")
                 )
             }
-            if (!accepted) return JSONObject().put("success", false).put("error", "voice scheduler closed").toString()
+            if (!accepted) return response(false, "voice scheduler closed")
             return kotlinx.coroutines.runBlocking {
                 kotlinx.coroutines.withTimeoutOrNull(TimeUnit.MINUTES.toMillis(6)) { result.await() }
-                    ?: JSONObject().put("success", false).put("error", "local recognition timed out").toString()
+                    ?: response(false, "local recognition timed out after 6 minutes")
             }
         }
 
