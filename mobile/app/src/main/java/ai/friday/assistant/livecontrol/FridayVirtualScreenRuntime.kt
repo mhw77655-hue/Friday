@@ -11,6 +11,7 @@ import android.util.Base64
 import ai.friday.assistant.ScreenBridge
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -34,6 +35,8 @@ internal object FridayVirtualScreenRuntime {
     private const val HEIGHT = 1200
     private const val DENSITY_DPI = 240
     private const val MAX_SCREENSHOT_BYTES = 40 * 1024
+    private const val IDLE_STOP_TIMEOUT_MS = 10 * 60 * 1_000L
+    private const val IDLE_STOP_RETRY_MS = 30 * 1_000L
 
     private data class Session(
         var displayId: Int,
@@ -41,13 +44,55 @@ internal object FridayVirtualScreenRuntime {
         val thread: HandlerThread,
         val latestFrame: AtomicReference<Image?>,
         val frameCount: AtomicLong,
-        val acceptingFrames: AtomicBoolean
+        val acceptingFrames: AtomicBoolean,
+        var displayAwake: Boolean
     )
 
     @Volatile private var session: Session? = null
     private val lifecycleMutex = Mutex()
     private val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @Volatile private var lastFailure: String? = null
+    @Volatile private var idleStopJob: Job? = null
+    @Volatile private var lastUsedAtElapsedMs: Long = 0L
+
+    private fun markUsed() {
+        lastUsedAtElapsedMs = SystemClock.elapsedRealtime()
+        scheduleIdleStop()
+    }
+
+    private fun scheduleIdleStop(delayMs: Long = IDLE_STOP_TIMEOUT_MS) {
+        idleStopJob?.cancel()
+        idleStopJob = cleanupScope.launch {
+            delay(delayMs.coerceAtLeast(1_000L))
+            // Run cleanup in a separate coroutine so a successful stop can cancel
+            // this timer without cancelling its own release operation.
+            cleanupScope.launch { stopIfIdle() }
+        }
+    }
+
+    private suspend fun stopIfIdle() = lifecycleMutex.withLock {
+        val active = session ?: return@withLock
+        val idleFor = SystemClock.elapsedRealtime() - lastUsedAtElapsedMs
+        if (idleFor < IDLE_STOP_TIMEOUT_MS) {
+            scheduleIdleStop(IDLE_STOP_TIMEOUT_MS - idleFor)
+            return@withLock
+        }
+        val release = runCatching {
+            ensureHelperOwner()
+            ScreenBridge.releaseFridayVirtualDisplay(active.displayId)
+        }.getOrNull()
+        val released = release?.startsWith("status=verified") == true
+        val alreadyGone = release?.contains("reason=unknown_display") == true
+        if (released || alreadyGone) {
+            session = null
+            closeReader(active.reader, active.thread, active.latestFrame, active.acceptingFrames)
+            idleStopJob = null
+            lastFailure = "virtual_screen_idle_timeout"
+        } else {
+            lastFailure = "virtual_screen_idle_release_failed"
+            scheduleIdleStop(IDLE_STOP_RETRY_MS)
+        }
+    }
 
     private suspend fun ensureHelperOwner() {
         val result = ScreenBridge.ensureFridayHelperLifetime()
@@ -75,6 +120,8 @@ internal object FridayVirtualScreenRuntime {
                 active.frameCount.set(0L)
             }
             active.displayId = id
+            active.displayAwake = Regex("display_awake=(true|false)")
+                .find(createResult)?.groupValues?.get(1) == "true"
             val baseline = active.frameCount.get()
             val launch = ScreenBridge.launchFridayOnVirtualDisplay(id)
                 ?: throw IllegalStateException("friday_virtual_display_launch_unavailable")
@@ -87,6 +134,8 @@ internal object FridayVirtualScreenRuntime {
                 .put("height", HEIGHT)
                 .put("launch", launch)
                 .put("new_frame_after_launch", ready)
+                .put("display_awake", active.displayAwake)
+                .put("idle_timeout_ms", IDLE_STOP_TIMEOUT_MS)
                 .put("mirrors_main_display", false)
                 .put("other_app_tasks_untouched", true)
                 .put("friday_task_isolated", true)
@@ -125,8 +174,11 @@ internal object FridayVirtualScreenRuntime {
             throw IllegalStateException(response.take(180))
         }
 
-        val active = Session(id, reader, thread, frame, frameCount, acceptingFrames)
+        val displayAwake = Regex("display_awake=(true|false)")
+            .find(response)?.groupValues?.get(1) == "true"
+        val active = Session(id, reader, thread, frame, frameCount, acceptingFrames, displayAwake)
         session = active
+        markUsed()
         val baseline = active.frameCount.get()
         val launch = ScreenBridge.launchFridayOnVirtualDisplay(id)
         if (launch == null || !launch.startsWith("status=verified")) {
@@ -152,6 +204,8 @@ internal object FridayVirtualScreenRuntime {
             .put("density_dpi", DENSITY_DPI)
             .put("launch", launch)
             .put("first_frame_ready", ready)
+            .put("display_awake", displayAwake)
+            .put("idle_timeout_ms", IDLE_STOP_TIMEOUT_MS)
             .put("mirrors_main_display", false)
             .put("other_app_tasks_untouched", true)
             .put("friday_task_isolated", true)
@@ -201,9 +255,11 @@ internal object FridayVirtualScreenRuntime {
         val capturedWidth = bitmap.width
         val capturedHeight = bitmap.height
         val encoded = try { encodeBoundedJpeg(bitmap, maxBytes) } finally { bitmap.recycle() }
+        markUsed()
         return JSONObject()
             .put("status", "captured")
             .put("display_id", displayId)
+            .put("display_awake", session?.displayAwake == true)
             .put("mime_type", "image/jpeg")
             .put("display_width", capturedWidth)
             .put("display_height", capturedHeight)
@@ -225,6 +281,7 @@ internal object FridayVirtualScreenRuntime {
         val result = ScreenBridge.tapFridayVirtualDisplay(displayId, x, y)
             ?: throw IllegalStateException("shizuku_input_unavailable")
         require(result.startsWith("status=dispatched")) { result }
+        markUsed()
         JSONObject().put("status", "dispatched").put("display_id", displayId).put("x", x).put("y", y)
     }
 
@@ -241,6 +298,7 @@ internal object FridayVirtualScreenRuntime {
         val result = ScreenBridge.swipeFridayVirtualDisplay(displayId, x1, y1, x2, y2, durationMs)
             ?: throw IllegalStateException("shizuku_swipe_unavailable")
         require(result.startsWith("status=dispatched")) { result }
+        markUsed()
         JSONObject().put("status", "dispatched").put("display_id", displayId).put("duration_ms", durationMs)
     }
 
@@ -254,6 +312,7 @@ internal object FridayVirtualScreenRuntime {
         val result = ScreenBridge.keyFridayVirtualDisplay(displayId, keyCode)
             ?: throw IllegalStateException("shizuku_key_input_unavailable")
         require(result.startsWith("status=dispatched")) { result }
+        markUsed()
         JSONObject().put("status", "dispatched").put("display_id", displayId).put("key_code", keyCode)
     }
 
@@ -267,6 +326,7 @@ internal object FridayVirtualScreenRuntime {
         val result = ScreenBridge.typeFridayVirtualDisplay(displayId, text)
             ?: throw IllegalStateException("shizuku_text_input_unavailable")
         require(result.startsWith("status=dispatched")) { result }
+        markUsed()
         JSONObject().put("status", "dispatched").put("display_id", displayId).put("character_count", text.length)
     }
 
@@ -284,6 +344,8 @@ internal object FridayVirtualScreenRuntime {
                 .put("retryable", true)
         }
         session = null
+        idleStopJob?.cancel()
+        idleStopJob = null
         closeReader(active.reader, active.thread, active.latestFrame, active.acceptingFrames)
         lastFailure = null
         JSONObject()
@@ -301,6 +363,8 @@ internal object FridayVirtualScreenRuntime {
                 if (ScreenBridge.isVerifiedBound) return@withLock
                 val active = session ?: return@withLock
                 session = null
+                idleStopJob?.cancel()
+                idleStopJob = null
                 closeReader(active.reader, active.thread, active.latestFrame, active.acceptingFrames)
                 lastFailure = "shizuku_helper_died"
             }
@@ -323,6 +387,8 @@ internal object FridayVirtualScreenRuntime {
             .put("display_id", active?.displayId ?: JSONObject.NULL)
             .put("frame_ready", active?.latestFrame?.get() != null)
             .put("frame_count", active?.frameCount?.get() ?: 0L)
+            .put("display_awake", active?.displayAwake ?: false)
+            .put("idle_timeout_ms", if (active != null) IDLE_STOP_TIMEOUT_MS else JSONObject.NULL)
             .put("last_failure", lastFailure ?: JSONObject.NULL)
     }
 
