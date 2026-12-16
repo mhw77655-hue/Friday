@@ -117,9 +117,11 @@ class PlatformSpeechRecognizerPort(
         val listener = object : android.speech.RecognitionListener {
             override fun onReadyForSpeech(params: android.os.Bundle?) {
                 VoiceListenTrace.eventOnce("platform.ready_for_speech", "Android SpeechRecognizer is ready")
+                VoiceListenTrace.recordActiveRecordingClients(context, "platform_ready_for_speech")
             }
             override fun onBeginningOfSpeech() {
                 VoiceListenTrace.eventOnce("platform.beginning_of_speech", "Android platform recognizer detected speech")
+                VoiceListenTrace.recordActiveRecordingClients(context, "platform_beginning_of_speech")
             }
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {
@@ -147,6 +149,7 @@ class PlatformSpeechRecognizerPort(
                 VoiceListenTrace.event("platform.results", "matchCount=${matches.size}; transcriptPresent=${!text.isNullOrBlank()}; characters=${text?.length ?: 0}")
                 lastFailure = if (text.isNullOrBlank()) "On-device recognizer completed without a transcript for " + locale.toLanguageTag() else null
                 onPartial(null)
+                VoiceListenTrace.recordActiveRecordingClients(context, "platform_results")
                 finish(sr)
                 onResult(text)
             }
@@ -171,6 +174,7 @@ class PlatformSpeechRecognizerPort(
                     )
                 )
                 onPartial(null)
+                VoiceListenTrace.recordActiveRecordingClients(context, "platform_error")
                 finish(sr)
                 onResult(null)
             }
