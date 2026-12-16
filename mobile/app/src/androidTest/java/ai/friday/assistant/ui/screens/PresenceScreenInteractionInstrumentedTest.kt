@@ -27,6 +27,8 @@ class PresenceScreenInteractionInstrumentedTest {
     fun presenceHasNoChatOrSessionControlsAndStartsListening() {
         var status by mutableStateOf("IDLE")
         var voiceActionCount = 0
+        var listenTestCount = 0
+        var speakTestCount = 0
 
         compose.setContent {
             FridayTheme {
@@ -35,7 +37,12 @@ class PresenceScreenInteractionInstrumentedTest {
                     voiceLevel = 0f,
                     voiceActive = false,
                     morphologySeed = 0L,
-                    onSpeakClick = { voiceActionCount++ }
+                    transcript = null,
+                    failure = null,
+                    speechStatus = "ready",
+                    onSpeakClick = { voiceActionCount++ },
+                    onListenTestClick = { listenTestCount++ },
+                    onTestSpeak = { speakTestCount++ }
                 )
             }
         }
@@ -43,8 +50,12 @@ class PresenceScreenInteractionInstrumentedTest {
         compose.onNodeWithText("FRIDAY").assertIsDisplayed()
         compose.onNodeWithText("PRESENCE").assertIsDisplayed()
         compose.onNodeWithText("Friday is here.").assertIsDisplayed()
-        compose.onNodeWithText("SPEAK").assertHasClickAction().performClick()
+        compose.onNodeWithText("TALK TO FRIDAY").assertHasClickAction().performClick()
         compose.runOnIdle { assertEquals(1, voiceActionCount) }
+        compose.onNodeWithText("LISTEN TEST · STT ONLY").assertHasClickAction().performClick()
+        compose.runOnIdle { assertEquals(1, listenTestCount) }
+        compose.onNodeWithText("SPEAK TEST · SYSTEM TTS").assertHasClickAction().performClick()
+        compose.runOnIdle { assertEquals(1, speakTestCount) }
 
         listOf("Conversation", "Sessions", "Session Detail", "Send message", "Type a message")
             .forEach { label ->
