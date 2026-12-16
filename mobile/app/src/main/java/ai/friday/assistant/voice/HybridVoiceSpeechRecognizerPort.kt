@@ -13,6 +13,17 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
 
+internal fun recordLocalSttFallbackFailure(
+    message: String,
+    recordFailure: (String) -> Unit,
+    recordFallbackWarning: (String) -> Unit
+) {
+    val safe = message.filterNot(Char::isISOControl).take(240)
+        .ifBlank { "Local speech recognition failed without a reported cause." }
+    recordFailure(safe)
+    recordFallbackWarning(safe)
+}
+
 internal fun dispatchOnDeviceFallback(
     isAvailable: Boolean,
     fallback: () -> Unit,
@@ -61,8 +72,11 @@ class HybridVoiceSpeechRecognizerPort(
         activeJob?.cancel()
         if (host == null) {
             FridayMic.stop()
-            lastFailure = "Local voice service is not bound; Moonshine STT was not attempted."
-            lastFallbackWarning = lastFailure
+            recordLocalSttFallbackFailure(
+                "Local voice service is not bound; Moonshine STT was not attempted.",
+                recordFailure = { lastFailure = it },
+                recordFallbackWarning = { lastFallbackWarning = it }
+            )
             runPlatformFallback(locale, onPartial, onResult)
             return
         }
@@ -70,7 +84,11 @@ class HybridVoiceSpeechRecognizerPort(
         activeJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             var wav: java.io.File? = null
             if (!FridayMic.isRecording.value) {
-                lastFailure = "Friday microphone capture could not start. Check RECORD_AUDIO permission and Android AudioRecord availability."
+                recordLocalSttFallbackFailure(
+                    "Friday microphone capture could not start. Check RECORD_AUDIO permission and Android AudioRecord availability.",
+                    recordFailure = { lastFailure = it },
+                    recordFallbackWarning = { lastFallbackWarning = it }
+                )
                 runPlatformFallback(locale, onPartial, onResult)
                 return@launch
             }
@@ -78,8 +96,11 @@ class HybridVoiceSpeechRecognizerPort(
                 val samples = withTimeoutOrNull(20_000) { FridayMic.completedUtterances.first() }
                 if (samples == null) {
                     FridayMic.stop()
-                    lastFailure = "No completed speech utterance was captured within 20 seconds. Check microphone capture and speak clearly."
-                    lastFallbackWarning = lastFailure
+                    recordLocalSttFallbackFailure(
+                        "No completed speech utterance was captured within 20 seconds. Check microphone capture and speak clearly.",
+                        recordFailure = { lastFailure = it },
+                        recordFallbackWarning = { lastFallbackWarning = it }
+                    )
                     runPlatformFallback(locale, onPartial, onResult)
                     return@launch
                 }
@@ -93,19 +114,28 @@ class HybridVoiceSpeechRecognizerPort(
                     lastFailure = null
                     onResult(local.text)
                 } else {
-                    lastFailure = local.provider + ": " + (local.error ?: "local recognition failed")
-                    lastFallbackWarning = lastFailure
+                    recordLocalSttFallbackFailure(
+                        local.provider + ": " + (local.error ?: "local recognition failed"),
+                        recordFailure = { lastFailure = it },
+                        recordFallbackWarning = { lastFallbackWarning = it }
+                    )
                     runPlatformFallback(locale, onPartial, onResult)
                 }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                lastFailure = "Local microphone/recognition path failed: " + (failure.message ?: failure::class.java.simpleName)
-                lastFallbackWarning = lastFailure
+                recordLocalSttFallbackFailure(
+                    "Local microphone/recognition path failed: " + (failure.message ?: failure::class.java.simpleName),
+                    recordFailure = { lastFailure = it },
+                    recordFallbackWarning = { lastFallbackWarning = it }
+                )
                 runPlatformFallback(locale, onPartial, onResult)
             } catch (failure: LinkageError) {
-                lastFailure = "Local speech runtime is unavailable: " + (failure.message ?: failure::class.java.simpleName)
-                lastFallbackWarning = lastFailure
+                recordLocalSttFallbackFailure(
+                    "Local speech runtime is unavailable: " + (failure.message ?: failure::class.java.simpleName),
+                    recordFailure = { lastFailure = it },
+                    recordFallbackWarning = { lastFallbackWarning = it }
+                )
                 runPlatformFallback(locale, onPartial, onResult)
             } finally {
                 wav?.delete()
