@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ai.friday.assistant.FridayMic
+import ai.friday.assistant.SpeechBridge
 import ai.friday.assistant.ui.EngineAccess
 import ai.friday.assistant.ui.WakingSurface
 import ai.friday.assistant.ui.components.GlassPanel
@@ -47,7 +49,12 @@ fun PresenceScreen() {
     }
 
     val context = LocalContext.current
+    LaunchedEffect(context) { SpeechBridge.restoreFailure(context) }
     val state by body.state.collectAsStateWithLifecycle()
+    val transcript by SpeechBridge.lastResult.collectAsStateWithLifecycle()
+    val partialTranscript by SpeechBridge.partialTranscript.collectAsStateWithLifecycle()
+    val speechFailure by SpeechBridge.failureMessage.collectAsStateWithLifecycle()
+    val speechStatus by SpeechBridge.status.collectAsStateWithLifecycle()
     val microphoneLevel by FridayMic.lastLevel.collectAsStateWithLifecycle(initialValue = 0)
     val microphoneRecording by FridayMic.isRecording.collectAsStateWithLifecycle(initialValue = false)
     val voiceOutput = EngineAccess.voiceOutputPath().value
@@ -82,6 +89,9 @@ fun PresenceScreen() {
 
     PresenceSurface(
         status = status,
+        transcript = partialTranscript.ifBlank { transcript },
+        failure = speechFailure,
+        speechStatus = speechStatus,
         voiceLevel = voiceLevel,
         voiceActive = active || microphoneRecording,
         morphologySeed = ai.friday.assistant.FridayEngine.fridayIndividual
@@ -96,17 +106,22 @@ fun PresenceScreen() {
             } else {
                 microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
             }
-        }
+        },
+        onTestSpeak = { body.testSpeechOutput() }
     )
 }
 
 @Composable
 internal fun PresenceSurface(
     status: String,
+    transcript: String,
+    failure: String,
+    speechStatus: String,
     voiceLevel: Float,
     voiceActive: Boolean,
     morphologySeed: Long,
-    onSpeakClick: () -> Unit
+    onSpeakClick: () -> Unit,
+    onTestSpeak: () -> Unit
 ) {
     Column(
         modifier = Modifier.fillMaxSize()
@@ -142,6 +157,15 @@ internal fun PresenceSurface(
             modifier = Modifier.padding(top = 8.dp),
             textAlign = TextAlign.Center
         )
+        if (transcript.isNotBlank()) {
+            Text("Heard: " + transcript, style = FridayType.Body, modifier = Modifier.padding(top = 12.dp), textAlign = TextAlign.Center)
+        }
+        if (failure.isNotBlank()) {
+            Text("VOICE INPUT FAILED: " + failure, style = FridayType.Technical.copy(color = FridayColors.CoreIdle), modifier = Modifier.padding(top = 12.dp), textAlign = TextAlign.Center)
+        }
+        if (speechStatus.isNotBlank() && speechStatus != "idle") {
+            Text(speechStatus, style = FridayType.Technical.copy(color = FridayColors.TextSecondary), modifier = Modifier.padding(top = 6.dp), textAlign = TextAlign.Center)
+        }
         Spacer(Modifier.height(28.dp))
         GlassPanel(modifier = Modifier.fillMaxWidth()) {
             Column(
@@ -153,10 +177,13 @@ internal fun PresenceSurface(
                         when (status) {
                             "LISTENING" -> "STOP LISTENING"
                             "THINKING", "SPEAKING" -> "INTERRUPT"
-                            else -> "SPEAK"
+                            else -> "LISTEN TEST"
                         },
                         style = FridayType.Label.copy(color = FridayColors.CoreIdle)
                     )
+                }
+                TextButton(onClick = onTestSpeak) {
+                    Text("SPEAK TEST · SYSTEM TTS", style = FridayType.Label.copy(color = FridayColors.CoreIdle))
                 }
             }
         }
