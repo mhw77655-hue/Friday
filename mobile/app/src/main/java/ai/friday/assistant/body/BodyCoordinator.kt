@@ -589,7 +589,25 @@ class BodyCoordinator(
             if (clean.isNotBlank()) {
                 SpeechBridge.recordResult(clean)
                 SpeechBridge.clearFailure(context)
-                SpeechBridge.updateStatus("Listen test passed · transcript captured · " + locale.toLanguageTag())
+                val fallbackWarning = recognizer.fallbackWarningMessage
+                if (!fallbackWarning.isNullOrBlank()) {
+                    SpeechBridge.recordFallbackWarning(context, fallbackWarning)
+                    failureSurface.report(
+                        ai.friday.assistant.failure.FailureReport(
+                            subsystem = "STT_LOCAL", operation = "listen_test_fallback",
+                            severity = ai.friday.assistant.failure.FailureSeverity.DEGRADED,
+                            category = ai.friday.assistant.failure.FailureCategory.STT,
+                            message = "Local STT failed; Android on-device Listen-test fallback succeeded.",
+                            source = "BodyCoordinator", cause = fallbackWarning,
+                            dependency = locale.toLanguageTag(),
+                            recoverability = ai.friday.assistant.failure.Recoverability.RETRYABLE,
+                            recoveryAction = ai.friday.assistant.failure.RecoveryAction.FALLBACK
+                        )
+                    )
+                    SpeechBridge.updateStatus("Listen test passed · transcript captured · fallback: " + fallbackWarning)
+                } else {
+                    SpeechBridge.updateStatus("Listen test passed · transcript captured · " + locale.toLanguageTag())
+                }
             } else {
                 val cause = recognizer.failureMessage ?: recognizer.status.takeIf { it.isNotBlank() } ?: "Speech recognition returned no transcript."
                 SpeechBridge.recordFailure(context, cause)
