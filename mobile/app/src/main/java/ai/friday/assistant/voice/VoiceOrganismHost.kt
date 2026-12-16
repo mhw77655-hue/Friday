@@ -160,16 +160,28 @@ class VoiceOrganismHost(
         decodeAudioResult(resultJson, path)
     }
 
-    suspend fun recognizeWav(localeTag: String, wavPath: String): String? = withContext(Dispatchers.IO) {
-        val svc = service ?: return@withContext null
-        val response = runCatching { svc.recognizeWav(localeTag, wavPath) }.getOrNull() ?: return@withContext null
-        val json = runCatching { org.json.JSONObject(response) }.getOrNull() ?: return@withContext null
-        if (!json.optBoolean("success", false)) {
-            Log.w(TAG, "Local ASR failed: ${json.optString("error", "unknown error")}")
-            return@withContext null
+    data class SpeechRecognitionResult(val text: String?, val provider: String, val error: String?)
+
+    suspend fun recognizeWavDetailed(localeTag: String, wavPath: String): SpeechRecognitionResult = withContext(Dispatchers.IO) {
+        val svc = service ?: return@withContext SpeechRecognitionResult(null, "sherpa-onnx-moonshine-v2", "Voice service is not bound.")
+        val response = runCatching { svc.recognizeWav(localeTag, wavPath) }.getOrElse {
+            return@withContext SpeechRecognitionResult(null, "sherpa-onnx-moonshine-v2", "Voice service request failed: " + (it.message ?: it::class.java.simpleName))
         }
-        json.optString("text").trim().takeIf { it.isNotBlank() }
+        val json = runCatching { org.json.JSONObject(response) }.getOrElse {
+            return@withContext SpeechRecognitionResult(null, "sherpa-onnx-moonshine-v2", "Voice service returned an invalid recognition response.")
+        }
+        val provider = json.optString("provider", "sherpa-onnx-moonshine-v2").take(64)
+        if (!json.optBoolean("success", false)) {
+            val error = json.optString("error", "Local speech recognition failed.").take(240)
+            Log.w(TAG, "Local ASR failed: " + error)
+            return@withContext SpeechRecognitionResult(null, provider, error)
+        }
+        val text = json.optString("text").trim().takeIf { it.isNotBlank() }
+        SpeechRecognitionResult(text, provider, if (text == null) "Local speech recognition returned an empty transcript." else null)
     }
+
+    suspend fun recognizeWav(localeTag: String, wavPath: String): String? =
+        recognizeWavDetailed(localeTag, wavPath).text
 
     /** Acquire the pinned VAD model inside :voice and return its shared app-data path. */
     suspend fun ensureVadModelPath(timeoutMs: Long = 20_000): String? = withContext(Dispatchers.IO) {
