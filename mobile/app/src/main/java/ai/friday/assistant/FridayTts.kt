@@ -23,6 +23,23 @@ internal fun classifyTtsError(
     else -> TtsErrorRecovery.UNRELATED
 }
 
+internal fun dispatchTtsErrorFallback(
+    utteranceId: String?,
+    speechUtteranceId: String,
+    plainTextUtteranceId: String,
+    text: String?,
+    successResult: Int,
+    submitPlainText: (String, String) -> Int
+): TtsErrorRecovery = when (classifyTtsError(utteranceId, speechUtteranceId, plainTextUtteranceId)) {
+    TtsErrorRecovery.RETRY_PLAIN_TEXT -> {
+        if (text.isNullOrBlank()) TtsErrorRecovery.FALLBACK_FAILED
+        else if (submitPlainText(text, plainTextUtteranceId) == successResult) TtsErrorRecovery.RETRY_PLAIN_TEXT
+        else TtsErrorRecovery.FALLBACK_FAILED
+    }
+    TtsErrorRecovery.FALLBACK_FAILED -> TtsErrorRecovery.FALLBACK_FAILED
+    TtsErrorRecovery.UNRELATED -> TtsErrorRecovery.UNRELATED
+}
+
 /**
  * Text-to-speech via Android's configured system TextToSpeech engine. The
  * system default is used deliberately so the path works with the engine the
@@ -164,28 +181,20 @@ class FridayTts(
                     callback(null)
                     return
                 }
-                when (classifyTtsError(utteranceId, SPEECH_UTTERANCE_ID, PLAIN_TEXT_UTTERANCE_ID)) {
-                    TtsErrorRecovery.RETRY_PLAIN_TEXT -> {
-                        val plainText = lastSpeechText
-                        if (plainText.isNullOrBlank()) {
-                            status = "speech failed: no text available for plain-text fallback"
-                            return
-                        }
-                        status = "SSML speech failed; retrying plain text"
-                        val retry = engine?.speak(
-                            plainText,
-                            TextToSpeech.QUEUE_FLUSH,
-                            null,
-                            PLAIN_TEXT_UTTERANCE_ID
-                        ) ?: TextToSpeech.ERROR
-                        if (retry != TextToSpeech.SUCCESS) {
-                            status = "speech failed: plain-text fallback rejected ($retry)"
-                            lastSpeechText = null
-                        }
-                    }
+                val recovery = dispatchTtsErrorFallback(
+                    utteranceId = utteranceId,
+                    speechUtteranceId = SPEECH_UTTERANCE_ID,
+                    plainTextUtteranceId = PLAIN_TEXT_UTTERANCE_ID,
+                    text = lastSpeechText,
+                    successResult = TextToSpeech.SUCCESS
+                ) { plainText, fallbackId ->
+                    engine?.speak(plainText, TextToSpeech.QUEUE_FLUSH, null, fallbackId) ?: TextToSpeech.ERROR
+                }
+                when (recovery) {
+                    TtsErrorRecovery.RETRY_PLAIN_TEXT -> status = "SSML speech failed; retrying plain text"
                     TtsErrorRecovery.FALLBACK_FAILED -> {
                         lastSpeechText = null
-                        status = "speech failed: Android system TTS plain-text fallback also failed"
+                        status = "speech failed: Android system TTS plain-text fallback failed"
                     }
                     TtsErrorRecovery.UNRELATED -> status = "speech failed: Android system TTS utterance error"
                 }
