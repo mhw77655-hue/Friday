@@ -78,7 +78,7 @@ class VoiceTurnLifecycleRecorder(
         )
         events.addLast(event)
         while (events.size > capacity) events.removeFirst()
-        snapshotObserver?.invoke(events.toList())
+        runCatching { snapshotObserver?.invoke(events.toList()) }
         return event
     }
 
@@ -92,7 +92,7 @@ class VoiceTurnLifecycleRecorder(
     @Synchronized
     fun clear() {
         events.clear()
-        snapshotObserver?.invoke(emptyList())
+        runCatching { snapshotObserver?.invoke(emptyList()) }
     }
 
     @Synchronized
