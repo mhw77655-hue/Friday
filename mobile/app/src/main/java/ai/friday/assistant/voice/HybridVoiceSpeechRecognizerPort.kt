@@ -61,7 +61,9 @@ class HybridVoiceSpeechRecognizerPort(
         activeJob?.cancel()
         if (host == null) {
             FridayMic.stop()
-            platformFallback.recognize(locale, onPartial, onResult)
+            lastFailure = "Local voice service is not bound; Moonshine STT was not attempted."
+            lastFallbackWarning = lastFailure
+            runPlatformFallback(locale, onPartial, onResult)
             return
         }
         FridayMic.start(scope)
