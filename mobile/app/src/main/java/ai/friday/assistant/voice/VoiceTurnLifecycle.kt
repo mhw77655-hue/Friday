@@ -134,9 +134,13 @@ object VoiceTurnLifecycleDiagnostics {
                 val item = stored.optJSONObject(index) ?: continue
                 val stage = runCatching { VoiceTurnStage.valueOf(item.optString("stage")) }.getOrNull() ?: continue
                 val component = item.optString("component").takeIf { it in allowedComponents } ?: "other"
-                val locale = item.optString("locale_tag").takeIf { it.isNotBlank() && it.length <= VoiceTurnLifecycleRecorder.MAX_LOCALE_LENGTH }
+                val locale = if (item.isNull("locale_tag")) null else item.optString("locale_tag")
+                    .takeIf { it.isNotBlank() && it.length <= VoiceTurnLifecycleRecorder.MAX_LOCALE_LENGTH }
+                val turnId = item.optString("turn_id").takeIf {
+                    it.isNotBlank() && it.length <= VoiceTurnLifecycleRecorder.MAX_TURN_ID_LENGTH
+                } ?: continue
                 add(VoiceTurnLifecycleEvent(
-                    turnId = item.optString("turn_id").take(VoiceTurnLifecycleRecorder.MAX_TURN_ID_LENGTH),
+                    turnId = turnId,
                     sequence = item.optLong("sequence").coerceAtLeast(0L),
                     stage = stage,
                     localeTag = locale,
