@@ -91,6 +91,9 @@ object FridayInspectionSnapshotProvider {
         }.getOrNull()
         val voiceLifecycleEvents = ai.friday.assistant.voice.VoiceTurnLifecycleDiagnostics.recorder.snapshot()
         val voiceLifecycleStageCounts = voiceLifecycleEvents.groupingBy { it.stage.name }.eachCount()
+        val voicePrefs = context.applicationContext.getSharedPreferences("friday_voice_diagnostics", android.content.Context.MODE_PRIVATE)
+        val sttFailureCount = voicePrefs.getInt("stt_failure_count", 0).coerceAtLeast(0)
+        val sttLastFailureCode = voicePrefs.getString("last_stt_failure_code", "UNKNOWN") ?: "UNKNOWN"
         val voiceModelInventory = runCatching {
             val capabilities = voiceHost?.capabilitiesJson()?.let { org.json.JSONObject(it) }
             val models = capabilities?.optJSONArray("models") ?: org.json.JSONArray()
@@ -163,6 +166,8 @@ object FridayInspectionSnapshotProvider {
             voiceModelInventory = voiceModelInventory,
             voiceTurnEventCount = voiceLifecycleEvents.size,
             voiceTurnStageCounts = voiceLifecycleStageCounts,
+            sttFailureCount = sttFailureCount,
+            sttLastFailureCode = sttLastFailureCode,
             voiceRuntime = voiceRuntimeStatus,
             voiceHostState = voiceSubstrate?.state?.name ?: "UNKNOWN",
             voiceState = voiceState?.name ?: "UNKNOWN",
