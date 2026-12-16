@@ -288,7 +288,7 @@ class FridayTts(
         activeSpeechIsFallback = false
         val ssml = toSsml(text)
         val result = eng.speak(ssml, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
-        if (result != TextToSpeech.SUCCESS) {
+        if (result != TextToSpeech.SUCCESS && activeSpeechUtteranceId == utteranceId && !activeSpeechIsFallback) {
             // Immediate SSML rejection uses the same one-shot fallback as an
             // asynchronous onError callback.
             val fallbackId = "$utteranceId-plain"
