@@ -190,6 +190,8 @@ internal const val VIRTUAL_DISPLAY_FLAG_DEVICE_DISPLAY_GROUP = 1 shl 15
 internal const val VIRTUAL_DISPLAY_FLAG_OWN_FOCUS = 1 shl 14
 internal const val VIRTUAL_DISPLAY_FLAG_STEAL_TOP_FOCUS_DISABLED = 1 shl 16
 
+internal fun supportsPerDisplayWakeLock(sdk: Int): Boolean = sdk >= 31
+
 internal fun fridayVirtualDisplayFlags(
     sdk: Int = Build.VERSION.SDK_INT,
     trusted: Boolean = true
