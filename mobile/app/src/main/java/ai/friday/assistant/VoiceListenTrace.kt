@@ -48,6 +48,10 @@ object VoiceListenTrace {
     private var rmsWindows = 0L
     private var peakRms = 0
     private var lastLevel = 0
+    private var firstFrameEpochMs = 0L
+    private var lastFrameEpochMs = 0L
+    private var firstFrameElapsedMs = 0L
+    private var lastFrameElapsedMs = 0L
     private var speechDetected = false
     private var utteranceEmitted = false
     private var wavWritten = false
@@ -66,6 +70,10 @@ object VoiceListenTrace {
             rmsWindows = 0L
             peakRms = 0
             lastLevel = 0
+            firstFrameEpochMs = 0L
+            lastFrameEpochMs = 0L
+            firstFrameElapsedMs = 0L
+            lastFrameElapsedMs = 0L
             speechDetected = false
             utteranceEmitted = false
             wavWritten = false
@@ -137,16 +145,22 @@ object VoiceListenTrace {
         synchronized(lock) {
             if (!active) return
             if (frames > 0) {
+                val nowEpoch = System.currentTimeMillis()
+                val nowElapsed = android.os.SystemClock.elapsedRealtime() - startedElapsedMs
+                if (frameCount == 0L) {
+                    firstFrameEpochMs = nowEpoch
+                    firstFrameElapsedMs = nowElapsed
+                    appendLocked("capture.first_frames", "firstReadFrames=$frames; rms=$rms; lastLevel=$currentLastLevel")
+                }
                 frameCount += frames
                 readCalls++
                 rmsSum += rms.coerceAtLeast(0)
                 rmsWindows++
                 peakRms = maxOf(peakRms, rms.coerceAtLeast(0))
+                lastFrameEpochMs = nowEpoch
+                lastFrameElapsedMs = nowElapsed
             }
             lastLevel = currentLastLevel
-            if (frames > 0 && frameCount == frames.toLong()) {
-                appendLocked("capture.first_frames", "firstReadFrames=$frames; rms=$rms; lastLevel=$currentLastLevel")
-            }
         }
     }
 
@@ -197,7 +211,7 @@ object VoiceListenTrace {
             )
             appendLocked(
                 "capture.window_summary",
-                "frames=$frameCount; readCalls=$readCalls; averageRms=${if (rmsWindows == 0L) 0 else (rmsSum / rmsWindows).toInt()}; peakRms=$peakRms; lastLevel=$lastLevel"
+                "frames=$frameCount; readCalls=$readCalls; firstFrameEpochMs=$firstFrameEpochMs; firstFrameElapsedMs=$firstFrameElapsedMs; lastFrameEpochMs=$lastFrameEpochMs; lastFrameElapsedMs=$lastFrameElapsedMs; averageRms=${if (rmsWindows == 0L) 0 else (rmsSum / rmsWindows).toInt()}; peakRms=$peakRms; lastLevel=$lastLevel"
             )
             appendLocked(
                 "listen.verdict",
@@ -221,7 +235,7 @@ object VoiceListenTrace {
     }
 
     fun captureStats(): String = synchronized(lock) {
-        "frames=$frameCount; readCalls=$readCalls; averageRms=${if (rmsWindows == 0L) 0 else (rmsSum / rmsWindows).toInt()}; peakRms=$peakRms; lastLevel=$lastLevel"
+        "frames=$frameCount; readCalls=$readCalls; firstFrameEpochMs=$firstFrameEpochMs; firstFrameElapsedMs=$firstFrameElapsedMs; lastFrameEpochMs=$lastFrameEpochMs; lastFrameElapsedMs=$lastFrameElapsedMs; averageRms=${if (rmsWindows == 0L) 0 else (rmsSum / rmsWindows).toInt()}; peakRms=$peakRms; lastLevel=$lastLevel"
     }
 
     private fun appendLocked(stage: String, detail: String) {
