@@ -133,7 +133,7 @@ class FridayTtsErrorFallbackTest {
 
         assertEquals("TTS", report.subsystem)
         assertEquals("speak_fallback", report.operation)
-        assertEquals(ai.friday.assistant.failure.FailureSeverity.WARNING, report.severity)
+        assertEquals(ai.friday.assistant.failure.FailureSeverity.DEGRADED, report.severity)
         assertEquals("android-system-tts", report.dependency)
     }
 
