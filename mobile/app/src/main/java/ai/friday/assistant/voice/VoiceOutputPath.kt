@@ -5,6 +5,7 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.util.Log
+import ai.friday.assistant.SpeechBridge
 import ai.friday.assistant.body.StreamingTts
 import ai.friday.assistant.body.VocabularyStore
 import ai.friday.assistant.voice.provider.VoiceSynthesisParams
@@ -98,6 +99,7 @@ class VoiceOutputPath(
                     )
                     if (!isCurrentUtterance(utteranceToken)) break
                     if (!spoken && fallback != null && profile.referenceAudioPath.isNullOrBlank()) {
+                        SpeechBridge.updateStatus("audible speech fallback provider: legacy StreamingTts")
                         fallback.speakStreaming(segment, vocabulary ?: emptyVocabulary())
                     } else if (!spoken && !profile.referenceAudioPath.isNullOrBlank()) {
                         Log.w(TAG, "Reference voice synthesis failed; refusing to substitute an unrelated voice")
@@ -150,6 +152,7 @@ class VoiceOutputPath(
                     )
                     if (!isCurrentUtterance(token)) break
                     if (!spoken && fallback != null && profile.referenceAudioPath.isNullOrBlank()) {
+                        SpeechBridge.updateStatus("audible speech fallback provider: legacy StreamingTts")
                         fallback.speakStreaming(segment, vocabulary ?: emptyVocabulary())
                     } else if (!spoken && !profile.referenceAudioPath.isNullOrBlank()) {
                         Log.w(TAG, "Reference voice synthesis failed; refusing to substitute an unrelated voice")
@@ -244,9 +247,13 @@ class VoiceOutputPath(
         } ?: return false
 
         if (!isCurrentUtterance(utteranceToken)) return true
-        return withContext(Dispatchers.IO) {
+        SpeechBridge.updateStatus("audible speech provider: " + audio.providerId)
+        val played = withContext(Dispatchers.IO) {
             playWav(audio.audioFile, audio.sampleRate, audio.channels, utteranceToken)
         }
+        if (played) SpeechBridge.updateStatus("audible speech complete · provider: " + audio.providerId)
+        else SpeechBridge.updateStatus("audible speech failed · provider: " + audio.providerId)
+        played
     }
 
     // ───────────────────────────────────────────────── playback
