@@ -152,7 +152,7 @@ object FridayMic {
         val record = synchronized(this) { audioRecord }
         VoiceListenTrace.event(
             "capture.audio_record_snapshot",
-            "phase=$phase; fridayMicRecording=${_isRecording.value}; state=${record?.state ?: -1}; recordingState=${record?.recordingState ?: -1}; audioSessionId=${record?.audioSessionId ?: -1}; sampleRate=${record?.sampleRate ?: SAMPLE_RATE}; lastLevel=${_lastLevel.value}"
+            "phase=$phase; fridayMicRecording=${_isRecording.value}; audioRecordPresent=${record != null}; state=${record?.state ?: -1}; recordingState=${record?.recordingState ?: -1}; audioSessionId=${record?.audioSessionId ?: -1}; sampleRate=${record?.sampleRate ?: SAMPLE_RATE}; lastLevel=${_lastLevel.value}"
         )
         VoiceListenTrace.recordActiveRecordingClients(context, phase)
     }
