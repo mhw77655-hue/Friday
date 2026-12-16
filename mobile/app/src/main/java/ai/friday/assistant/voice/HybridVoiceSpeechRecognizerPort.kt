@@ -38,7 +38,10 @@ class HybridVoiceSpeechRecognizerPort(
     private val platformFallback: SpeechRecognizerPort
 ) : SpeechRecognizerPort {
     @Volatile private var activeJob: Job? = null
+    @Volatile private var lastFailure: String? = null
     private val requestGeneration = AtomicLong(0)
+
+    override fun lastFailureMessage(): String? = lastFailure ?: platformFallback.lastFailureMessage()
 
     private fun localHost(): VoiceOrganismHost? =
         runCatching { hostProvider() }.getOrNull()
@@ -51,6 +54,7 @@ class HybridVoiceSpeechRecognizerPort(
     override fun recognize(locale: Locale, onPartial: (String?) -> Unit, onResult: (String?) -> Unit) {
         val host = localHost()
         val generation = requestGeneration.incrementAndGet()
+        lastFailure = null
         activeJob?.cancel()
         if (host == null) {
             FridayMic.stop()
@@ -64,45 +68,53 @@ class HybridVoiceSpeechRecognizerPort(
                 val samples = withTimeoutOrNull(20_000) { FridayMic.completedUtterances.first() }
                 if (samples == null) {
                     FridayMic.stop()
-                    onPartial(null)
-                    onResult(null)
+                    lastFailure = "No completed speech utterance was captured within 20 seconds. Check microphone capture and speak clearly."
+                    runPlatformFallback(locale, onPartial, onResult)
                     return@launch
                 }
                 FridayMic.stop()
                 wav = withContext(Dispatchers.IO) { Pcm16WavWriter.write(context.cacheDir, samples) }
                 onPartial(null)
-                val transcript = withContext(Dispatchers.IO) {
-                    host.recognizeWav(locale.toLanguageTag(), wav!!.absolutePath)
+                val local = withContext(Dispatchers.IO) {
+                    host.recognizeWavDetailed(locale.toLanguageTag(), wav!!.absolutePath)
                 }
-                if (transcript != null) {
-                    onResult(transcript)
+                if (local.text != null) {
+                    lastFailure = null
+                    onResult(local.text)
                 } else {
-                    // If local model admission/decode fails, retry with Android's
-                    // explicitly on-device recognizer. Never use network STT.
-                    dispatchOnDeviceFallback(
-                        isAvailable = platformFallback.isRecognitionAvailable(),
-                        fallback = { platformFallback.recognize(locale, onPartial, onResult) },
-                        onUnavailable = { onResult(null) }
-                    )
+                    lastFailure = local.provider + ": " + (local.error ?: "local recognition failed")
+                    runPlatformFallback(locale, onPartial, onResult)
                 }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
-                dispatchOnDeviceFallback(
-                    isAvailable = platformFallback.isRecognitionAvailable(),
-                    fallback = { platformFallback.recognize(locale, onPartial, onResult) },
-                    onUnavailable = { onResult(null) }
-                )
-            } catch (_: LinkageError) {
-                dispatchOnDeviceFallback(
-                    isAvailable = platformFallback.isRecognitionAvailable(),
-                    fallback = { platformFallback.recognize(locale, onPartial, onResult) },
-                    onUnavailable = { onResult(null) }
-                )
+            } catch (failure: Exception) {
+                lastFailure = "Local microphone/recognition path failed: " + (failure.message ?: failure::class.java.simpleName)
+                runPlatformFallback(locale, onPartial, onResult)
+            } catch (failure: LinkageError) {
+                lastFailure = "Local speech runtime is unavailable: " + (failure.message ?: failure::class.java.simpleName)
+                runPlatformFallback(locale, onPartial, onResult)
             } finally {
                 wav?.delete()
                 if (requestGeneration.get() == generation) activeJob = null
             }
+        }
+    }
+
+    private fun runPlatformFallback(locale: Locale, onPartial: (String?) -> Unit, onResult: (String?) -> Unit) {
+        val localFailure = lastFailure
+        if (!platformFallback.isRecognitionAvailable()) {
+            lastFailure = listOfNotNull(localFailure, platformFallback.availabilityMessage()).joinToString("; ")
+            onPartial(null)
+            onResult(null)
+            return
+        }
+        platformFallback.recognize(locale, onPartial) { transcript ->
+            if (transcript.isNullOrBlank()) {
+                lastFailure = listOfNotNull(localFailure, platformFallback.lastFailureMessage() ?: "On-device fallback returned no transcript.").joinToString("; ")
+            } else {
+                lastFailure = null
+            }
+            onResult(transcript)
         }
     }
 
