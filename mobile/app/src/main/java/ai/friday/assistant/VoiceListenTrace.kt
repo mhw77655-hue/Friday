@@ -100,6 +100,12 @@ object VoiceListenTrace {
     fun eventOnce(stage: String, detail: String = "") {
         synchronized(lock) {
             if (!active || events.any { it.contains(" $stage ") }) return
+            when (stage) {
+                "detection.silero_speech", "detection.rms_fallback_speech" -> speechDetected = true
+                "utterance.completed" -> utteranceEmitted = true
+                "wav.written" -> wavWritten = true
+                "recognition.transcript_received" -> transcriptReceived = true
+            }
             appendLocked(stage, detail)
             publishLocked()
         }
