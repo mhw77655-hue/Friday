@@ -50,4 +50,12 @@ class VoiceOutputPathFailureTest {
         assertEquals(false, shouldPropagateVoiceOutputError(IllegalStateException("recoverable")))
     }
 
+    @Test
+    fun playbackMustReachAllFramesUnlessUtteranceWasInterrupted() {
+        assertEquals(true, audioTrackPlaybackCompleted(100, 100, utteranceStillCurrent = true))
+        assertEquals(false, audioTrackPlaybackCompleted(100, 72, utteranceStillCurrent = true))
+        assertEquals(true, audioTrackPlaybackCompleted(100, 0, utteranceStillCurrent = false))
+        assertEquals(false, audioTrackPlaybackCompleted(0, 0, utteranceStillCurrent = true))
+    }
+
 }
