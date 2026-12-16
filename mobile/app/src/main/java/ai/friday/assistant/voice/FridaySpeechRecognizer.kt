@@ -143,7 +143,7 @@ class PlatformSpeechRecognizerPort(
             }
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {
-                if (!buffer.isNullOrEmpty()) VoiceListenTrace.eventOnce("platform.audio_buffer_received", "bytes=${buffer.size}")
+                if (buffer != null && buffer.isNotEmpty()) VoiceListenTrace.eventOnce("platform.audio_buffer_received", "bytes=${buffer.size}")
             }
             override fun onEndOfSpeech() {
                 VoiceListenTrace.event("platform.end_of_speech", "Android recognizer ended speech input")
