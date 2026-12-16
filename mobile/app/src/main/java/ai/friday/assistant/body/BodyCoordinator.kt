@@ -15,6 +15,7 @@ import ai.friday.assistant.voice.PlatformHotwordSupportPort
 import ai.friday.assistant.voice.HybridVoiceSpeechRecognizerPort
 import ai.friday.assistant.voice.PlatformSpeechRecognizerPort
 import ai.friday.assistant.voice.SimpleSystemSpeechRecognizerPort
+import ai.friday.assistant.voice.SelectableSpeechRecognizerPort
 import ai.friday.assistant.voice.VoiceInputSettings
 import ai.friday.assistant.voice.VoiceTurnLifecycleDiagnostics
 import ai.friday.assistant.voice.VoiceTurnStage
