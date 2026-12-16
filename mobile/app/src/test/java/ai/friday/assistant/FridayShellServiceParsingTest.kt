@@ -133,7 +133,7 @@ class FridayShellServiceParsingTest {
     }
 
     @Test
-    fun \`accessibility refresh removes only Friday and preserves every other enabled service\`() {
+    fun `accessibility refresh removes only Friday and preserves every other enabled service`() {
         val friday = "ai.friday.assistant/ai.friday.assistant.voice.FridayAccessibilityService"
         val other = "com.example.one/.OneService:com.example.two/com.example.two.TwoService"
         assertEquals(other, removeEnabledAccessibilityService("$other:$friday:$friday", friday))
