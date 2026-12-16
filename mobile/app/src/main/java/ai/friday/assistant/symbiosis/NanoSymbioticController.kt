@@ -251,6 +251,24 @@ class NanoSymbioticController(
         return admission
     }
 
+    /**
+     * Admit a Sherpa/ONNX voice model in the isolated :voice process.
+     * Its model-specific expected RAM already includes the ASR/TTS working set;
+     * it must not be charged the separate 512 MiB llm.asm worker allowance.
+     * Keep the full Android reserve and a bounded 192 MiB voice-runtime allowance.
+     */
+    fun admitVoiceModel(modelBytes: Long, requestedContextTokens: Int): ModelAdmission {
+        val admission = policy.admitModel(
+            host = readHost(),
+            modelBytes = modelBytes,
+            requestedContextTokens = requestedContextTokens,
+            additionalReserveMb = modelAdmissionReserveMb(),
+            runtimeOverheadMb = VOICE_MODEL_RUNTIME_OVERHEAD_MB
+        )
+        mutablePlan.value = admission.plan
+        return admission
+    }
+
     /** Admit a GGUF using its parsed direct/converted resident tensor profile. */
     fun admitModel(
         workingSet: ModelWorkingSetEstimate,
