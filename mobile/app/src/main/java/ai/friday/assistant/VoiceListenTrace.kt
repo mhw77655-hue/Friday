@@ -114,7 +114,7 @@ object VoiceListenTrace {
     fun fail(stage: String, detail: String) {
         synchronized(lock) {
             if (!active) return
-            if (stage.contains("timeout", ignoreCase = true)) {
+            if (stage.contains("timeout", ignoreCase = true) || stage == "mic_wait_20s") {
                 timeoutFired = (timeoutFired?.split(",").orEmpty() + stage).distinct().joinToString(",")
             }
             if (firstFailure == null) {
