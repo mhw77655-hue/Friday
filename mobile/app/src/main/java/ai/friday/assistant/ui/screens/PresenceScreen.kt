@@ -107,6 +107,13 @@ fun PresenceScreen() {
                 microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
             }
         },
+        onListenTestClick = {
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                body.listenTest()
+            } else {
+                microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            }
+        },
         onTestSpeak = { body.testSpeechOutput() }
     )
 }
@@ -121,6 +128,7 @@ internal fun PresenceSurface(
     voiceActive: Boolean,
     morphologySeed: Long,
     onSpeakClick: () -> Unit,
+    onListenTestClick: () -> Unit,
     onTestSpeak: () -> Unit
 ) {
     Column(
@@ -175,10 +183,16 @@ internal fun PresenceSurface(
                 TextButton(onClick = onSpeakClick) {
                     Text(
                         when (status) {
-                            "LISTENING" -> "STOP LISTENING"
+                            "LISTENING" -> "STOP TALK"
                             "THINKING", "SPEAKING" -> "INTERRUPT"
-                            else -> "LISTEN TEST"
+                            else -> "TALK TO FRIDAY"
                         },
+                        style = FridayType.Label.copy(color = FridayColors.CoreIdle)
+                    )
+                }
+                TextButton(onClick = onListenTestClick) {
+                    Text(
+                        if (speechStatus.startsWith("Listen test active")) "STOP LISTEN TEST" else "LISTEN TEST · STT ONLY",
                         style = FridayType.Label.copy(color = FridayColors.CoreIdle)
                     )
                 }
