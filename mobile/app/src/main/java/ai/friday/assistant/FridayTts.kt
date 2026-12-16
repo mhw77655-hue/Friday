@@ -199,7 +199,7 @@ class FridayTts(
                         lastSpeechText = null
                         status = "speech failed: Android system TTS plain-text fallback failed"
                     }
-                    TtsErrorRecovery.UNRELATED -> status = "speech failed: Android system TTS utterance error"
+                    TtsErrorRecovery.UNRELATED -> Unit // stale or unrelated callback; never interrupt the active utterance
                 }
             }
         })
@@ -307,6 +307,9 @@ class FridayTts(
     }
 
     fun interrupt() {
+        activeSpeechUtteranceId = null
+        activeSpeechIsFallback = false
+        lastSpeechText = null
         engine?.stop()
     }
 
@@ -364,6 +367,9 @@ class FridayTts(
     }
 
     fun stop() {
+        activeSpeechUtteranceId = null
+        activeSpeechIsFallback = false
+        lastSpeechText = null
         val holder = ai.friday.assistant.tts.ProcessTtsHolder
         if (holder.getPrimaryOwnerId() == OWNER_ID) {
             runCatching { engine?.stop() }
