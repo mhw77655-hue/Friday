@@ -56,7 +56,8 @@ private object OnDeviceSpeechLanguageSupportProbe {
         val key = "on_device_language_support_${localeTag.lowercase().replace('-', '_')}"
         val checkedAt = prefs.getLong("${key}_at", 0L)
         val cached = prefs.getString(key, null)
-        if (cached != null && System.currentTimeMillis() - checkedAt in 0..CACHE_TTL_MS) {
+        val cacheTtl = if (cached == "CHECK_ERROR") 30_000L else CACHE_TTL_MS
+        if (cached != null && System.currentTimeMillis() - checkedAt in 0..cacheTtl) {
             return cached
         }
         scheduleProbe(appContext, localeTag, key)
