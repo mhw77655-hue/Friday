@@ -39,13 +39,13 @@ class SelectableSpeechRecognizerPort(
     override fun lastFallbackWarningMessage(): String? = active.lastFallbackWarningMessage()
 
     override fun recognize(locale: java.util.Locale, onPartial: (String?) -> Unit, onResult: (String?) -> Unit) {
-        cancel()
+        active.cancel()
         active = selected()
         active.recognize(locale, onPartial, onResult)
     }
 
     override fun cancel() {
-        simple.cancel()
-        advanced.cancel()
+        // Never touch the legacy capture stack while the simple system path is active.
+        active.cancel()
     }
 }
