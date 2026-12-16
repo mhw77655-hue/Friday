@@ -181,6 +181,7 @@ object FridayMic {
             AudioRecord.getMinBufferSize(SAMPLE_RATE, CHANNEL_CONFIG, AUDIO_FORMAT)
         }.getOrDefault(-1)
         if (minBufSize <= 0) {
+            VoiceListenTrace.fail("audio_record_min_buffer_failed", "AudioRecord.getMinBufferSize returned $minBufSize")
             _lastLevel.value = -1
             return
         }
@@ -193,15 +194,18 @@ object FridayMic {
                 AUDIO_FORMAT,
                 minBufSize * 2
             )
-        } catch (_: SecurityException) {
+        } catch (failure: SecurityException) {
+            VoiceListenTrace.fail("audio_record_create_denied", failure.message ?: failure.javaClass.simpleName)
             _lastLevel.value = -1
             return
-        } catch (_: IllegalStateException) {
+        } catch (failure: IllegalStateException) {
+            VoiceListenTrace.fail("audio_record_create_failed", failure.message ?: failure.javaClass.simpleName)
             _lastLevel.value = -1
             return
         }
 
         if (record.state != AudioRecord.STATE_INITIALIZED) {
+            VoiceListenTrace.fail("audio_record_not_initialized", "AudioRecord.state=${record.state}; expected=${AudioRecord.STATE_INITIALIZED}")
             runCatching { record.release() }
             _lastLevel.value = -1
             return
@@ -210,16 +214,19 @@ object FridayMic {
         try {
             record.startRecording()
             if (record.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
+                VoiceListenTrace.fail("audio_record_start_state_failed", "recordingState=${record.recordingState}; expected=${AudioRecord.RECORDSTATE_RECORDING}")
                 runCatching { record.stop() }
                 runCatching { record.release() }
                 _lastLevel.value = -1
                 return
             }
-        } catch (_: SecurityException) {
+        } catch (failure: SecurityException) {
+            VoiceListenTrace.fail("audio_record_start_denied", failure.message ?: failure.javaClass.simpleName)
             runCatching { record.release() }
             _lastLevel.value = -1
             return
-        } catch (_: IllegalStateException) {
+        } catch (failure: IllegalStateException) {
+            VoiceListenTrace.fail("audio_record_start_failed", failure.message ?: failure.javaClass.simpleName)
             runCatching { record.release() }
             _lastLevel.value = -1
             return
@@ -241,10 +248,12 @@ object FridayMic {
                         record.read(buffer, 0, buffer.size)
                     } catch (cancelled: kotlinx.coroutines.CancellationException) {
                         throw cancelled
-                    } catch (_: Exception) {
+                    } catch (failure: Exception) {
+                        VoiceListenTrace.fail("audio_record_read_exception", failure.javaClass.simpleName + ": " + (failure.message ?: "no message"))
                         -1
                     }
                     if (read < 0) {
+                        VoiceListenTrace.fail("audio_record_read_failed", "AudioRecord.read returned $read")
                         _lastLevel.value = -1
                         break
                     }
@@ -310,6 +319,7 @@ object FridayMic {
                                     runCatching { activeVad.release() }
                                 }
                             }
+                            VoiceListenTrace.eventOnce("detection.silero_failed", failure.javaClass.simpleName + ": " + (failure.message ?: "no message") + "; RMS fallback retained")
                             android.util.Log.w("FridayMic", "Silero VAD runtime failed; switching to RMS endpointing: ${failure.message}")
                         }
                     }
@@ -327,6 +337,7 @@ object FridayMic {
                                 if (utterance.size >= SAMPLE_RATE / 5) {
                                     emitCompletedUtterance(utterance, "rms_fallback")
                                 } else {
+                                    VoiceListenTrace.event("utterance.discarded_too_short", "detector=rms_fallback; samples=${utterance.size}; minimum=${SAMPLE_RATE / 5}")
                                     // Preserve the endpoint event even when a very short utterance is discarded.
                                     _speechEnded.tryEmit(Unit)
                                 }
@@ -347,6 +358,7 @@ object FridayMic {
                     if (audioRecord === record) {
                         runCatching { record.stop() }
                         runCatching { record.release() }
+                        VoiceListenTrace.event("capture.audio_record_released", "state=${record.state}; recordingState=${record.recordingState}")
                         audioRecord = null
                         job = null
                         _isRecording.value = false
