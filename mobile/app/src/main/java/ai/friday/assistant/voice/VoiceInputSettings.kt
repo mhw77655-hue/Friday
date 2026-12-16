@@ -18,3 +18,34 @@ object VoiceInputSettings {
             .apply()
     }
 }
+
+/** Chooses the requested voice path at the start of each recognition session. */
+class SelectableSpeechRecognizerPort(
+    private val isAdvancedEnabled: () -> Boolean,
+    private val simple: SpeechRecognizerPort,
+    private val advanced: SpeechRecognizerPort
+) : SpeechRecognizerPort {
+    @Volatile private var active: SpeechRecognizerPort = simple
+
+    private fun selected(): SpeechRecognizerPort =
+        if (isAdvancedEnabled()) advanced else simple
+
+    override val requiresExclusiveMicrophone: Boolean
+        get() = active.requiresExclusiveMicrophone
+
+    override fun isRecognitionAvailable(): Boolean = selected().isRecognitionAvailable()
+    override fun availabilityMessage(): String? = selected().availabilityMessage()
+    override fun lastFailureMessage(): String? = active.lastFailureMessage()
+    override fun lastFallbackWarningMessage(): String? = active.lastFallbackWarningMessage()
+
+    override fun recognize(locale: java.util.Locale, onPartial: (String?) -> Unit, onResult: (String?) -> Unit) {
+        cancel()
+        active = selected()
+        active.recognize(locale, onPartial, onResult)
+    }
+
+    override fun cancel() {
+        simple.cancel()
+        advanced.cancel()
+    }
+}
