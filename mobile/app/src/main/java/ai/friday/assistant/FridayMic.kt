@@ -1,6 +1,7 @@
 package ai.friday.assistant
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
@@ -89,7 +90,8 @@ object FridayMic {
         return evidence.takeIf { age in 0..maxAgeMs }
     }
 
-    private fun emitCompletedUtterance(samples: ShortArray) {
+    private fun emitCompletedUtterance(samples: ShortArray, detector: String) {
+        VoiceListenTrace.event("utterance.completed", "detector=$detector; samples=${samples.size}; durationMs=${samples.size * 1000L / SAMPLE_RATE}")
         _latestProsodyEvidence.value = VoiceProsodyExtractor.extract(
             samples = samples,
             sampleRateHz = SAMPLE_RATE,
@@ -145,6 +147,16 @@ object FridayMic {
     }
     private var audioRecord: AudioRecord? = null
 
+    /** Snapshot the live recorder and Android's competing recording clients for one Listen trace. */
+    fun recordListenTraceSnapshot(context: Context, phase: String) {
+        val record = synchronized(this) { audioRecord }
+        VoiceListenTrace.event(
+            "capture.audio_record_snapshot",
+            "phase=$phase; fridayMicRecording=${_isRecording.value}; audioRecordPresent=${record != null}; state=${record?.state ?: -1}; recordingState=${record?.recordingState ?: -1}; audioSessionId=${record?.audioSessionId ?: -1}; sampleRate=${record?.sampleRate ?: SAMPLE_RATE}; lastLevel=${_lastLevel.value}"
+        )
+        VoiceListenTrace.recordActiveRecordingClients(context, phase)
+    }
+
     private val bufferLock = Any()
     private val ringBuffer = ShortArray(SAMPLE_RATE * BUFFER_SECONDS)
     private var writePos = 0
@@ -156,6 +168,10 @@ object FridayMic {
     @SuppressLint("MissingPermission")
     @Synchronized
     fun start(scope: CoroutineScope) {
+        VoiceListenTrace.event(
+            "capture.friday_mic_start",
+            "recording=${_isRecording.value}; recorderPresent=${audioRecord != null}"
+        )
         // MainActivity and BodyCoordinator may both request the same process
         // microphone during startup. Serialize acquisition so they can never
         // open competing AudioRecord instances.
@@ -165,6 +181,7 @@ object FridayMic {
             AudioRecord.getMinBufferSize(SAMPLE_RATE, CHANNEL_CONFIG, AUDIO_FORMAT)
         }.getOrDefault(-1)
         if (minBufSize <= 0) {
+            VoiceListenTrace.fail("audio_record_min_buffer_failed", "AudioRecord.getMinBufferSize returned $minBufSize")
             _lastLevel.value = -1
             return
         }
@@ -177,15 +194,18 @@ object FridayMic {
                 AUDIO_FORMAT,
                 minBufSize * 2
             )
-        } catch (_: SecurityException) {
+        } catch (failure: SecurityException) {
+            VoiceListenTrace.fail("audio_record_create_denied", failure.message ?: failure.javaClass.simpleName)
             _lastLevel.value = -1
             return
-        } catch (_: IllegalStateException) {
+        } catch (failure: IllegalStateException) {
+            VoiceListenTrace.fail("audio_record_create_failed", failure.message ?: failure.javaClass.simpleName)
             _lastLevel.value = -1
             return
         }
 
         if (record.state != AudioRecord.STATE_INITIALIZED) {
+            VoiceListenTrace.fail("audio_record_not_initialized", "AudioRecord.state=${record.state}; expected=${AudioRecord.STATE_INITIALIZED}")
             runCatching { record.release() }
             _lastLevel.value = -1
             return
@@ -194,16 +214,19 @@ object FridayMic {
         try {
             record.startRecording()
             if (record.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
+                VoiceListenTrace.fail("audio_record_start_state_failed", "recordingState=${record.recordingState}; expected=${AudioRecord.RECORDSTATE_RECORDING}")
                 runCatching { record.stop() }
                 runCatching { record.release() }
                 _lastLevel.value = -1
                 return
             }
-        } catch (_: SecurityException) {
+        } catch (failure: SecurityException) {
+            VoiceListenTrace.fail("audio_record_start_denied", failure.message ?: failure.javaClass.simpleName)
             runCatching { record.release() }
             _lastLevel.value = -1
             return
-        } catch (_: IllegalStateException) {
+        } catch (failure: IllegalStateException) {
+            VoiceListenTrace.fail("audio_record_start_failed", failure.message ?: failure.javaClass.simpleName)
             runCatching { record.release() }
             _lastLevel.value = -1
             return
@@ -211,6 +234,10 @@ object FridayMic {
 
         audioRecord = record
         _isRecording.value = true
+        VoiceListenTrace.event(
+            "capture.audio_record_started",
+            "state=${record.state}; recordingState=${record.recordingState}; sampleRate=${record.sampleRate}; requestedSampleRate=$SAMPLE_RATE; bufferBytes=${minBufSize * 2}"
+        )
 
         job = scope.launch(Dispatchers.Default, start = CoroutineStart.ATOMIC) {
             try {
@@ -221,10 +248,12 @@ object FridayMic {
                         record.read(buffer, 0, buffer.size)
                     } catch (cancelled: kotlinx.coroutines.CancellationException) {
                         throw cancelled
-                    } catch (_: Exception) {
+                    } catch (failure: Exception) {
+                        VoiceListenTrace.fail("audio_record_read_exception", failure.javaClass.simpleName + ": " + (failure.message ?: "no message"))
                         -1
                     }
                     if (read < 0) {
+                        VoiceListenTrace.fail("audio_record_read_failed", "AudioRecord.read returned $read")
                         _lastLevel.value = -1
                         break
                     }
@@ -236,6 +265,7 @@ object FridayMic {
                     }
                     val rms = sqrt(sum / read)
                     _lastLevel.value = rms.toInt()
+                    VoiceListenTrace.onAudioFrame(read, rms.toInt(), _lastLevel.value)
 
                     val now = System.currentTimeMillis()
                     val activeVad = synchronized(vadLock) { vad }
@@ -249,6 +279,7 @@ object FridayMic {
                                     val vadDetectedSpeech = activeVad.isSpeechDetected()
                                     val completedSegmentsPending = !activeVad.empty()
                                     if (vadDetectedSpeech) {
+                                        VoiceListenTrace.eventOnce("detection.silero_speech", "Silero isSpeechDetected=true")
                                         synchronized(bufferLock) {
                                             if (speechStartPos == null) speechStartPos = writePos
                                             lastSpeechAtMs = now
@@ -261,7 +292,9 @@ object FridayMic {
                                                 .toInt().toShort()
                                         }
                                         if (utterance.size >= SAMPLE_RATE / 5) {
-                                            emitCompletedUtterance(utterance)
+                                            emitCompletedUtterance(utterance, "silero")
+                                        } else {
+                                            VoiceListenTrace.event("utterance.discarded_too_short", "detector=silero; samples=${utterance.size}; minimum=${SAMPLE_RATE / 5}")
                                         }
                                         activeVad.pop()
                                         synchronized(bufferLock) {
@@ -288,12 +321,14 @@ object FridayMic {
                                     runCatching { activeVad.release() }
                                 }
                             }
+                            VoiceListenTrace.eventOnce("detection.silero_failed", failure.javaClass.simpleName + ": " + (failure.message ?: "no message") + "; RMS fallback retained")
                             android.util.Log.w("FridayMic", "Silero VAD runtime failed; switching to RMS endpointing: ${failure.message}")
                         }
                     }
                     synchronized(bufferLock) {
                         if (!usedVad) {
                             if (rms > SPEECH_RMS_THRESHOLD) {
+                                VoiceListenTrace.eventOnce("detection.rms_fallback_speech", "rms=${rms.toInt()}; threshold=$SPEECH_RMS_THRESHOLD")
                                 if (speechStartPos == null) speechStartPos = writePos
                                 lastSpeechAtMs = now
                             } else if (speechStartPos != null && now - lastSpeechAtMs > SILENCE_HANG_MS) {
@@ -302,8 +337,9 @@ object FridayMic {
                                 val utterance = ShortArray(minOf(length, ringBuffer.size))
                                 for (i in utterance.indices) utterance[i] = ringBuffer[(start + i) % ringBuffer.size]
                                 if (utterance.size >= SAMPLE_RATE / 5) {
-                                    emitCompletedUtterance(utterance)
+                                    emitCompletedUtterance(utterance, "rms_fallback")
                                 } else {
+                                    VoiceListenTrace.event("utterance.discarded_too_short", "detector=rms_fallback; samples=${utterance.size}; minimum=${SAMPLE_RATE / 5}")
                                     // Preserve the endpoint event even when a very short utterance is discarded.
                                     _speechEnded.tryEmit(Unit)
                                 }
@@ -322,6 +358,7 @@ object FridayMic {
                     // Only the owner of the currently published recorder may
                     // release it. stop() can detach it while read() is blocked.
                     if (audioRecord === record) {
+                        VoiceListenTrace.event("capture.audio_record_releasing", "state=${record.state}; recordingState=${record.recordingState}")
                         runCatching { record.stop() }
                         runCatching { record.release() }
                         audioRecord = null

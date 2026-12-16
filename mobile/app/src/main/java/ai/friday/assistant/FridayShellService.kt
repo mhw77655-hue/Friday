@@ -244,6 +244,15 @@ internal fun countOtherEnabledAccessibilityServices(current: String?, component:
         .distinctBy { it.lowercase() }
         .size
 
+internal fun removeEnabledAccessibilityService(current: String?, component: String): String {
+    require(component.matches(Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+/[A-Za-z][A-Za-z0-9_.$]*")))
+    return current.orEmpty().split(':')
+        .map(String::trim)
+        .filter { it.isNotEmpty() && it != "null" && !it.equals(component, ignoreCase = true) }
+        .distinctBy { it.lowercase() }
+        .joinToString(":")
+}
+
 internal fun accessibilityServiceListContains(current: String?, component: String): Boolean =
     current.orEmpty().split(':').any { it.trim().equals(component, ignoreCase = true) }
 
@@ -1174,8 +1183,36 @@ class FridayShellService private constructor(
         }
         val merged = runCatching { mergeEnabledAccessibilityServices(current, component) }
             .getOrElse { return "status=rejected; reason=component_invalid" }
+
+        // If Friday is already listed and the master switch is on but the
+        // AccessibilityService process is not bound, writing the identical
+        // secure-setting value is not a reliable rebind signal. Toggle only
+        // Friday's own component out and back in; every other service remains
+        // in the list throughout, and the final state is read back below.
+        if (currentMaster == "1" && accessibilityServiceListContains(current, component)) {
+            val withoutFriday = removeEnabledAccessibilityService(current, component)
+            val disableResult = runFixed(
+                "settings", "put", "secure", "enabled_accessibility_services", withoutFriday
+            )
+            if (disableResult.startsWith("unavailable:") || disableResult == "timeout") {
+                runFixed("settings", "put", "secure", "enabled_accessibility_services", merged)
+                return "status=failed; reason=friday_accessibility_refresh_disable_failed"
+            }
+            val disabledReadback = runFixed(
+                "settings", "get", "secure", "enabled_accessibility_services"
+            )
+            if (disabledReadback.startsWith("unavailable:") || disabledReadback == "timeout" ||
+                accessibilityServiceListContains(disabledReadback, component)) {
+                runFixed("settings", "put", "secure", "enabled_accessibility_services", merged)
+                return "status=failed; reason=friday_accessibility_refresh_disable_unverified"
+            }
+        }
+
         val writeServices = runFixed("settings", "put", "secure", "enabled_accessibility_services", merged)
         if (writeServices.startsWith("unavailable:") || writeServices == "timeout") {
+            // Best-effort restore the intended Friday component if the refresh
+            // write failed after the temporary removal.
+            runFixed("settings", "put", "secure", "enabled_accessibility_services", merged)
             return "status=failed; reason=accessibility_services_write_failed"
         }
         if (currentMaster == "0") {

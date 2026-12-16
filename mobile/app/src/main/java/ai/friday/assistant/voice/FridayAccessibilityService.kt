@@ -2,6 +2,10 @@ package ai.friday.assistant.voice
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
+import android.content.Context
+import android.content.ComponentName
+import android.view.accessibility.AccessibilityManager
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.os.Bundle
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
@@ -27,6 +31,12 @@ import kotlin.math.roundToInt
  * It uses semantic accessibility nodes first and global system actions second;
  * it does not bypass secure windows, permission dialogs or app-level security.
  */
+internal fun accessibilityConnectionState(systemEnabled: Boolean, connected: Boolean): String = when {
+    connected -> "connected"
+    systemEnabled -> "enabled_but_not_bound"
+    else -> "disabled"
+}
+
 class FridayAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
     override fun onInterrupt() = Unit
@@ -34,6 +44,11 @@ class FridayAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         active.set(this)
+    }
+
+    override fun onUnbind(intent: Intent?): Boolean {
+        if (active.get() === this) active.set(null)
+        return super.onUnbind(intent)
     }
 
     override fun onDestroy() {
@@ -736,6 +751,20 @@ class FridayAccessibilityService : AccessibilityService() {
         }
 
         fun isEnabled(): Boolean = active.get() != null
+
+        /** Distinguish Android's enabled setting from a service that has actually bound. */
+        fun isSystemEnabled(context: Context): Boolean = runCatching {
+            val manager = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
+                ?: return@runCatching false
+            val component = ComponentName(context, FridayAccessibilityService::class.java)
+            manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK).any { info ->
+                val service = info.resolveInfo?.serviceInfo
+                service?.packageName == component.packageName && service.name == component.className
+            }
+        }.getOrDefault(false)
+
+        fun connectionState(context: Context): String =
+            accessibilityConnectionState(isSystemEnabled(context), isEnabled())
 
         /** A short-lived local-only description; editable/password values are never copied. */
         fun activeScreenSummary(): String =

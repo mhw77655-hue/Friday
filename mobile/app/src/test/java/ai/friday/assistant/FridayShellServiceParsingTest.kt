@@ -1,11 +1,20 @@
 package ai.friday.assistant
 
+import ai.friday.assistant.voice.accessibilityConnectionState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FridayShellServiceParsingTest {
+    @Test
+    fun `accessibility activation distinguishes enabled settings from a bound service`() {
+        assertEquals("disabled", accessibilityConnectionState(systemEnabled = false, connected = false))
+        assertEquals("enabled_but_not_bound", accessibilityConnectionState(systemEnabled = true, connected = false))
+        assertEquals("connected", accessibilityConnectionState(systemEnabled = false, connected = true))
+        assertEquals("connected", accessibilityConnectionState(systemEnabled = true, connected = true))
+    }
+
     @Test
     fun `AppOps parser reads uid modes and strips timing metadata`() {
         val modes = parseAppOpsModes(
@@ -121,6 +130,15 @@ class FridayShellServiceParsingTest {
         assertEquals(friday, mergeEnabledAccessibilityServices(null, friday))
         assertEquals(friday, mergeEnabledAccessibilityServices("null", friday))
         assertEquals(friday, mergeEnabledAccessibilityServices("", friday))
+    }
+
+    @Test
+    fun `accessibility refresh removes only Friday and preserves every other enabled service`() {
+        val friday = "ai.friday.assistant/ai.friday.assistant.voice.FridayAccessibilityService"
+        val other = "com.example.one/.OneService:com.example.two/com.example.two.TwoService"
+        assertEquals(other, removeEnabledAccessibilityService("$other:$friday:$friday", friday))
+        assertEquals("", removeEnabledAccessibilityService(friday, friday))
+        assertEquals(other, removeEnabledAccessibilityService(other, friday))
     }
 
     @Test

@@ -85,6 +85,8 @@ import ai.friday.assistant.update.FridayUpdateStateStore
 import ai.friday.assistant.github.reporting.GitHubCredentialStore
 import ai.friday.assistant.github.reporting.ReaInvestigationCoordinator
 import ai.friday.assistant.github.reporting.FridayGitHubReportClient
+import ai.friday.assistant.ui.EngineAccess
+import ai.friday.assistant.VoiceListenTrace
 import ai.friday.assistant.ui.theme.FridayColors
 import ai.friday.assistant.ui.theme.FridayType
 import ai.friday.assistant.reverseengineering.InstalledApplicationCatalog
@@ -130,6 +132,8 @@ fun SettingsScreen(
     }
 ) {
     val context = LocalContext.current
+    val bodyCoordinator = EngineAccess.bodyCoordinator().value
+    val listenTraceReport by VoiceListenTrace.report.collectAsState()
 
     val scope = rememberCoroutineScope()
     val chatGptAuth = remember(context) { ChatGPTPlanAuth(context) }
@@ -1209,6 +1213,29 @@ fun SettingsScreen(
         SettingsGroup("Voice and device decisions", "Speech status and optional Jev decision support", personalExpanded, { personalExpanded = !personalExpanded }) {
         SectionLabel("VOICE")
         Text(text = "TTS voice: en-GB (system)", style = FridayType.Technical)
+        Text(
+            text = "Run one content-free capture trace. Friday records AudioRecord frames and levels, Android recording clients/silencing, endpoint detection, WAV creation, Moonshine admission/load/decode and the exact platform fallback result.",
+            style = FridayType.Label,
+            modifier = Modifier.padding(vertical = 6.dp)
+        )
+        Button(
+            onClick = { bodyCoordinator?.listenTrace() },
+            enabled = bodyCoordinator != null,
+            modifier = Modifier.fillMaxWidth().testTag("friday_listen_trace_button")
+        ) { Text("Listen trace") }
+        TextButton(
+            onClick = {
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                clipboard?.setPrimaryClip(ClipData.newPlainText("Friday Listen trace", listenTraceReport))
+            },
+            enabled = listenTraceReport.startsWith("FRIDAY LISTEN TRACE"),
+            modifier = Modifier.testTag("friday_listen_trace_copy")
+        ) { Text("Copy trace report") }
+        Text(
+            text = listenTraceReport,
+            style = FridayType.Technical,
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).testTag("friday_listen_trace_report")
+        )
 
         JevCredentialSection(context)
 

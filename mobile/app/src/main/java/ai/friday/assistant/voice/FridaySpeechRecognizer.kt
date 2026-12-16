@@ -1,5 +1,6 @@
 package ai.friday.assistant.voice
 
+import ai.friday.assistant.VoiceListenTrace
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
 
@@ -25,6 +26,24 @@ interface SpeechRecognizerPort {
     )
 
     fun cancel()
+}
+
+private fun platformSpeechErrorName(code: Int): String = when (code) {
+    1 -> "ERROR_NETWORK_TIMEOUT"
+    2 -> "ERROR_NETWORK"
+    3 -> "ERROR_AUDIO"
+    4 -> "ERROR_SERVER"
+    5 -> "ERROR_CLIENT"
+    6 -> "ERROR_SPEECH_TIMEOUT"
+    7 -> "ERROR_NO_MATCH"
+    8 -> "ERROR_RECOGNIZER_BUSY"
+    9 -> "ERROR_INSUFFICIENT_PERMISSIONS"
+    10 -> "ERROR_TOO_MANY_REQUESTS"
+    11 -> "ERROR_SERVER_DISCONNECTED"
+    12 -> "ERROR_LANGUAGE_NOT_SUPPORTED"
+    13 -> "ERROR_LANGUAGE_UNAVAILABLE"
+    14 -> "ERROR_CANNOT_CHECK_SUPPORT"
+    else -> "UNKNOWN_SPEECH_RECOGNIZER_ERROR"
 }
 
 /** Production adapter over Android's platform SpeechRecognizer API. */
@@ -62,6 +81,7 @@ class PlatformSpeechRecognizerPort(
         lastFailure = null
         val unavailable = availabilityMessage()
         if (unavailable != null) {
+            VoiceListenTrace.fail("platform_recognizer_unavailable", unavailable)
             lastFailure = unavailable
             onFailure(
                 ai.friday.assistant.failure.FailureReport(
@@ -89,6 +109,7 @@ class PlatformSpeechRecognizerPort(
                 )
             }
         } catch (failure: Throwable) {
+            VoiceListenTrace.fail("platform_recognizer_create_failed", failure.javaClass.simpleName + ": " + (failure.message ?: "no message"))
             lastFailure = "Android could not create an on-device speech recognizer: " + (failure.message ?: failure::class.java.simpleName)
             onFailure(
                 ai.friday.assistant.failure.FailureReport(
@@ -112,11 +133,25 @@ class PlatformSpeechRecognizerPort(
         var delivered = false
 
         val listener = object : android.speech.RecognitionListener {
-            override fun onReadyForSpeech(params: android.os.Bundle?) {}
-            override fun onBeginningOfSpeech() {}
+            override fun onReadyForSpeech(params: android.os.Bundle?) {
+                VoiceListenTrace.eventOnce("platform.ready_for_speech", "Android SpeechRecognizer is ready")
+                // Snapshot FridayMic and Android's active recording clients at the same instant.
+                // This proves whether Friday's AudioRecord overlaps the platform recognizer.
+                ai.friday.assistant.FridayMic.recordListenTraceSnapshot(context, "platform_ready_for_speech")
+            }
+            override fun onBeginningOfSpeech() {
+                VoiceListenTrace.eventOnce("platform.beginning_of_speech", "Android platform recognizer detected speech")
+                ai.friday.assistant.FridayMic.recordListenTraceSnapshot(context, "platform_beginning_of_speech")
+            }
             override fun onRmsChanged(rmsdB: Float) {}
-            override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() {}
+            override fun onBufferReceived(buffer: ByteArray?) {
+                VoiceListenTrace.event("platform.audio_buffer_callback", "bufferPresent=${buffer != null}; bytes=${buffer?.size ?: 0}")
+                ai.friday.assistant.FridayMic.recordListenTraceSnapshot(context, "platform_audio_buffer_callback")
+            }
+            override fun onEndOfSpeech() {
+                VoiceListenTrace.event("platform.end_of_speech", "Android recognizer ended speech input")
+                ai.friday.assistant.FridayMic.recordListenTraceSnapshot(context, "platform_end_of_speech")
+            }
 
             override fun onPartialResults(partialResults: android.os.Bundle?) {
                 if (delivered || activeRecognizer !== sr) return
@@ -133,8 +168,10 @@ class PlatformSpeechRecognizerPort(
                     ?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION)
                     .orEmpty()
                 val text = matches.firstOrNull { it.isNotBlank() }
+                VoiceListenTrace.event("platform.results", "matchCount=${matches.size}; transcriptPresent=${!text.isNullOrBlank()}; characters=${text?.length ?: 0}")
                 lastFailure = if (text.isNullOrBlank()) "On-device recognizer completed without a transcript for " + locale.toLanguageTag() else null
                 onPartial(null)
+                ai.friday.assistant.FridayMic.recordListenTraceSnapshot(context, "platform_results")
                 finish(sr)
                 onResult(text)
             }
@@ -142,6 +179,7 @@ class PlatformSpeechRecognizerPort(
             override fun onError(error: Int) {
                 if (delivered || activeRecognizer !== sr) return
                 delivered = true
+                VoiceListenTrace.fail("platform_error", "code=$error; name=${platformSpeechErrorName(error)}; locale=${locale.toLanguageTag()}")
                 lastFailure = "On-device speech recognition failed for " + locale.toLanguageTag() + ": SpeechRecognizer.ERROR_" + error
                 onFailure(
                     ai.friday.assistant.failure.FailureReport(
@@ -158,6 +196,7 @@ class PlatformSpeechRecognizerPort(
                     )
                 )
                 onPartial(null)
+                ai.friday.assistant.FridayMic.recordListenTraceSnapshot(context, "platform_error")
                 finish(sr)
                 onResult(null)
             }
@@ -181,6 +220,7 @@ class PlatformSpeechRecognizerPort(
         val timeout = Runnable {
             if (delivered || activeRecognizer !== sr) return@Runnable
             delivered = true
+            VoiceListenTrace.fail("platform_timeout_30s", "Android on-device SpeechRecognizer timeout after 30000ms for ${locale.toLanguageTag()}")
             lastFailure = "On-device speech recognition timed out after 30 seconds for " + locale.toLanguageTag() + "."
             onFailure(
                 ai.friday.assistant.failure.FailureReport(
@@ -201,8 +241,10 @@ class PlatformSpeechRecognizerPort(
         timeoutRunnable = timeout
         timeoutHandler.postDelayed(timeout, 30_000L)
 
+        VoiceListenTrace.event("platform.start_listening", "intent=ACTION_RECOGNIZE_SPEECH; offline=true; locale=${locale.toLanguageTag()}; timeoutMs=30000")
         runCatching { sr.startListening(intent) }
             .onFailure { t ->
+                VoiceListenTrace.fail("platform_start_failed", t.javaClass.simpleName + ": " + (t.message ?: "no message"))
                 if (delivered || activeRecognizer !== sr) return@onFailure
                 delivered = true
                 lastFailure = "On-device speech recognition could not start: " + (t.message ?: t::class.java.simpleName)
