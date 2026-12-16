@@ -70,7 +70,9 @@ data class FridayInspectionSnapshot(
     val voiceTurnEventCount: Int = 0,
     val voiceTurnStageCounts: Map<String, Int> = emptyMap(),
     val sttFailureCount: Int = 0,
-    val sttLastFailureCode: String = "UNKNOWN"
+    val sttLastFailureCode: String = "UNKNOWN",
+    val speechRecognitionEnUs: String = "UNKNOWN",
+    val speechRecognitionArEg: String = "UNKNOWN"
 ) {
     private fun inferenceReadiness(): String = when {
         inferenceActiveGenerationCount > 0 -> "generating"
@@ -96,8 +98,8 @@ data class FridayInspectionSnapshot(
         .put("microphone_permission", microphonePermission)
         .put("speech_recognition", speechRecognition)
         .put("on_device_speech_recognition_available", onDeviceSpeechRecognitionAvailable ?: JSONObject.NULL)
-        .put("speech_recognition_en_us", onDeviceSpeechRecognitionAvailable?.let { if (it) "on_device_service_available_language_support_unverified" else "unavailable" } ?: "unknown")
-        .put("speech_recognition_ar_eg", onDeviceSpeechRecognitionAvailable?.let { if (it) "on_device_service_available_language_support_unverified" else "unavailable" } ?: "unknown")
+        .put("speech_recognition_en_us", closedEnum(SPEECH_LANGUAGE_SUPPORT_STATES, speechRecognitionEnUs))
+        .put("speech_recognition_ar_eg", closedEnum(SPEECH_LANGUAGE_SUPPORT_STATES, speechRecognitionArEg))
         .put("system_tts_engine_present", systemTtsEnginePresent ?: JSONObject.NULL)
         .put("voice_model_inventory", voiceModelInventory?.let { JSONObject(it.toString()) } ?: JSONObject.NULL)
         .put("voice_turn_event_count", voiceTurnEventCount.coerceAtLeast(0))
@@ -202,8 +204,8 @@ data class FridayInspectionSnapshot(
             .put("microphone_permission", microphonePermission)
             .put("speech_recognition", speechRecognition)
             .put("on_device_speech_recognition_available", onDeviceSpeechRecognitionAvailable ?: JSONObject.NULL)
-            .put("speech_recognition_en_us", onDeviceSpeechRecognitionAvailable?.let { if (it) "on_device_service_available_language_support_unverified" else "unavailable" } ?: "unknown")
-            .put("speech_recognition_ar_eg", onDeviceSpeechRecognitionAvailable?.let { if (it) "on_device_service_available_language_support_unverified" else "unavailable" } ?: "unknown")
+            .put("speech_recognition_en_us", closedEnum(SPEECH_LANGUAGE_SUPPORT_STATES, speechRecognitionEnUs))
+            .put("speech_recognition_ar_eg", closedEnum(SPEECH_LANGUAGE_SUPPORT_STATES, speechRecognitionArEg))
             .put("system_tts_engine_present", systemTtsEnginePresent ?: JSONObject.NULL)
             .put("voice_model_inventory", voiceModelInventory?.let { JSONObject(it.toString()) } ?: JSONObject.NULL)
             .put("voice_turn_event_count", voiceTurnEventCount.coerceAtLeast(0))
@@ -266,6 +268,7 @@ data class FridayInspectionSnapshot(
         private val VOICE_STATES = setOf("UNKNOWN", "CREATED", "STARTING", "READY", "BUSY", "DEGRADED", "FAILED", "RESTARTING", "STOPPED")
         private val VOICE_TURN_STAGES = setOf("RECOGNIZER_CREATED", "SPEECH_SESSION_STARTED", "FINAL_TRANSCRIPT_RECEIVED", "EMPTY_RECOGNITION_RESULT", "RECOGNIZER_FAILED", "TURN_ACCEPTED", "COGNITION_COMPLETED", "REPLY_DELIVERED", "TTS_STARTED", "TTS_COMPLETED", "TTS_INTERRUPTED", "TURN_CANCELLED")
         private val STT_FAILURE_CODES = setOf("UNKNOWN", "ON_DEVICE_UNAVAILABLE", "PLATFORM_RECOGNIZER_ERROR", "STT_TIMEOUT", "LOCAL_STT_FAILURE", "MIC_CAPTURE_FAILURE", "STT_FAILURE")
+        private val SPEECH_LANGUAGE_SUPPORT_STATES = setOf("UNKNOWN", "CHECK_PENDING", "CHECK_ERROR", "SERVICE_UNAVAILABLE", "UNSUPPORTED_API", "INSTALLED_EXACT", "INSTALLED_LANGUAGE_ONLY", "PENDING_DOWNLOAD_EXACT", "PENDING_DOWNLOAD_LANGUAGE_ONLY", "DOWNLOADABLE_EXACT", "DOWNLOADABLE_LANGUAGE_ONLY", "UNSUPPORTED")
         private val MODEL_IMPORT_PHASES = setOf("IDLE", "OPENING_SOURCE", "COPYING", "VERIFYING", "PROMOTING", "COMPLETE", "FAILED", "CANCELLED")
         private val ACTIVE_MODEL_IMPORT_PHASES = setOf("OPENING_SOURCE", "COPYING", "VERIFYING", "PROMOTING")
         private val MODEL_IMPORT_ERROR_CODES = setOf(
