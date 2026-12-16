@@ -70,6 +70,11 @@ internal object FridayVirtualScreenRuntime {
         scheduleIdleStop()
     }
 
+    /** Refreshes the bounded lifetime for accessibility-node actions on the virtual display. */
+    fun noteActivity() {
+        if (session != null) markUsed()
+    }
+
     private fun scheduleIdleStop(delayMs: Long = IDLE_STOP_TIMEOUT_MS) {
         idleStopJob?.cancel()
         idleStopJob = cleanupScope.launch {
