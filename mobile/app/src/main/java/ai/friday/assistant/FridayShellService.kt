@@ -989,6 +989,7 @@ class FridayShellService private constructor(
                 runCatching { virtualDisplaySurfaces.remove(entry.key)?.release() }
                 virtualDisplayFlags.remove(entry.key)
             }
+            virtualDisplaySystem.releaseAllDisplayWakeLocks()
         }
         virtualScreenOwnerUid = -1
         virtualScreenOwnerToken = null
@@ -1007,7 +1008,10 @@ class FridayShellService private constructor(
         if (virtualDisplays.isNotEmpty()) {
             val existing = virtualDisplays.entries.first()
             if (virtualDisplaySurfaces[existing.key] === surface) {
-                return "status=already_running; display_id=" + existing.key
+                val displayAwake = virtualDisplaySystem.acquireDisplayWakeLock(existing.key)
+                return "status=already_running; display_id=" + existing.key +
+                    "; display_awake=" + displayAwake +
+                    "; wake_lock_scope=virtual_display_only"
             }
             onHelperMain {
                 virtualDisplaySystem.releaseDisplayWakeLock(existing.key)
