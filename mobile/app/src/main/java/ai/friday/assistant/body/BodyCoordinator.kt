@@ -665,6 +665,7 @@ class BodyCoordinator(
             LanguageRouter.Language.ENGLISH -> java.util.Locale.US
         }
         VoiceListenTrace.event("recognition.listen_test_started", "requiresExclusiveMicrophone=${recognizer.requiresExclusiveMicrophone}")
+        FridayMic.recordListenTraceSnapshot(context, "before_recognizer_handoff")
         if (recognizer.requiresExclusiveMicrophone) FridayMic.stop()
         SpeechBridge.clearPartialTranscript()
         SpeechBridge.updateStatus("Listen test active · speak now · " + locale.toLanguageTag())
