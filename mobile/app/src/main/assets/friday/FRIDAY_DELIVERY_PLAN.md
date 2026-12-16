@@ -1,6 +1,7 @@
 # FRIDAY — The Unified Vision and Delivery Plan
 
-**Plan revision:** 2026-12-11  
+**Plan revision:** 2026-12-15  
+**Last reconciled:** 2026-12-15 — 1.0.1475 physical acceptance and current-main integration  
 **Status:** sole active delivery plan  
 **Product:** Friday — one continuing digital individual  
 **Android identity:** `ai.friday.assistant`  
@@ -5144,3 +5145,118 @@ Manual source spot-checks:
 - The remaining majority are KTX/style/dependency-age or optimization notices. Keep as triage; no safe broad mechanical patch is justified by lint alone.
 
 No code changes were made from this lint pass because the highest-risk warnings require lifecycle/authorization/durability reasoning and test coverage. The full XML report remains in CI artifact `friday-android-lint-report` ID `16835400825`.
+
+
+### 48.25.49 — 2026-12-15: owner-supplied 1.0.1475 physical acceptance and source-level repair continuation
+
+This entry supersedes older 1.0.1463-only device assumptions and the previous stale Live Control snapshot as the latest physical evidence. Full report: [FRIDAY_1_0_1475_PHYSICAL_ACCEPTANCE_2026-12-15.md](FRIDAY_1_0_1475_PHYSICAL_ACCEPTANCE_2026-12-15.md).
+
+#### Physical acceptance evidence
+
+- Installed package `ai.friday.assistant`, versionName `1.0.1475`, versionCode `2475`: PASS.
+- APK SHA-256: `cac3c8d3543f3440c31d1077ea4ea6b955a19203d0744941d145816af5b54cde`. Full signing certificate chain and source revision were not exposed; do not infer either.
+- Device: realme RMX3472, Android 14/API 34, arm64-v8a, 7.22 GiB RAM. At the resident load rejection, MemAvailable was about 1,995 MiB.
+- Model Manager reported Qwen3 0.6B Resident Q4_K_M installed and SHA-256 verified, but production model loading was denied with the explicit working-set/native-worker/Android-reserve message. HEURISTIC remained active; no neural token generation was achieved.
+- Friday remained navigable and no Friday crash/ANR/OOM was observed during the limited UI, rejected-load and restart checks. Repeated inference and loaded-model persistence were not testable because no model loaded.
+- After restart, Friday correctly reported no resident/reasoning/voice/vision model loaded and HEURISTIC fallback active.
+- Voice did not receive spoken input: LISTENING/STOP LISTENING UI transitions were observed, but no transcript, cognition, reply or TTS turn was produced. Mark end-to-end voice NOT PROVEN, not a confirmed STT code failure.
+- Shizuku shell-owned `ai.friday.assistant:device-capability` PID 21959, PPID 1, RSS ~84,628 kB survived app force-stop. This is a real cleanup anomaly; the audit did not capture the service identity token after relaunch, so whether it was reused or an untracked orphan remains unresolved.
+
+#### Source-level diagnosis and repair
+
+- Current Nano policy explicitly denies the 396,704,416-byte Qwen3 0.6B working set at both 1,860 MiB and 2,322 MiB available on a 7,397 MiB device. Admission includes resident tensors, KV/context, a 512 MiB native-worker allowance and at least a 1,536 MiB Android reserve. The physical denial at ~1,995 MiB matches the current fail-closed policy; it is not evidence of an importer/checksum defect.
+- Do not remove the reserve, bypass Nano or force model load. The owner has reported severe lag/freezing. Dense model weights are still loaded into resident allocations by the pinned AArch64 worker; its mmap path does not yet provide dense-weight paging.
+- New issue [#501 — memory-safe dense resident inference on constrained 7–8 GiB Android devices](https://github.com/mhw77655-hue/Friday/issues/501) tracks the missing dense-model memory capability, worker implementation and physical benchmark gates. Sparse expert paging #324 is not a substitute for dense Qwen weight paging.
+- Shizuku's documented UserService orphan symptom matches upstream [RikkaApps/Shizuku#2603](https://github.com/RikkaApps/Shizuku/issues/2603). Friday already uses non-daemon mode, explicit idle unbind, a destroy transaction, and a revalidated same-UID/name/PPID-1 sweep on a fresh UserService. New [PR #502](https://github.com/mhw77655-hue/Friday/pull/502) additionally peeks the existing service record, removes any stale tagged record, verifies removal, then binds a fresh helper; it fails closed when cleanup cannot be verified. PR #502 is open, not yet merged, and still requires exact-head CI plus physical before/after PID/RSS verification.
+
+#### Mainline integration since the previous checkpoint
+
+Exact-head CI succeeded for each branch before merge:
+- PR #498 forensic stack-frame parsing/deduplication — merged as `af9bb8f8a16eb043a9ee068ca8a02db91cca2743`.
+- PR #499 paired main-process memory samples around production cognitive turns — merged as `cc76f084fed4dcdc4bb28e9bc337f00e5ceeefb5`.
+- PR #500 packaging hygiene with no APK size cap — merged as `2f8d8879516f632735361e7529e861f68a29d3c4`.
+- PR #497 experimental native POINT embeddings from an already-warm model, with single-slot serialization and forget/redaction handling — merged as `6bf0a961e51109a26dc2bf060a590af0ed66f820`. It remains experimental until real on-device inference and semantic ranking are verified.
+
+#### Current next actions — implementation, then evidence
+
+1. Complete PR #502 exact-head CI; merge only if the suite passes. Install a build containing it and repeat helper identity/PID/PPID/RSS checks across normal idle unbind, force-stop and relaunch. Do not kill processes by name alone.
+2. Implement and benchmark a memory-safe dense-model execution path or a compatible lower-footprint model/runtime under #501. Preserve the current resource governor until measured evidence supports a new budget. Require actual offline neural tokens, stable repeated generation, unload/reload and restart persistence without OOM/UI stalls.
+3. Run voice acceptance with an actual spoken utterance and capture the same turn through STT, cognition, reply delivery and TTS. The previous audit did not supply speech.
+4. Reconcile Qwen3.5 template compatibility against the exact installed model; do not whitelist an unsupported template fingerprint without semantic tests.
+5. Only then update physical acceptance and release decisions. The signed 1.0.1475 candidate was not published; a CI build or signed artifact is not application acceptance.
+
+**Overall verdict remains NOT ACCEPTED.** Version identity passed; genuine resident neural inference, neural resource stability/persistence, end-to-end voice and verified Shizuku helper cleanup remain open. No completion or release claim is authorized by this evidence.
+
+
+### 48.25.50 — 2026-12-15: direct Live Control v2 and fresh handset inspection verified
+
+The dedicated Android Live Control v2 path is now proven end-to-end for authenticated typed operations and privacy-minimised inspection. This supersedes the assumption that only the older Android-hosted MCP bridge could provide access.
+
+#### Live verification
+
+- Phone enrolled, not revoked, and connected over the dedicated device-authenticated outbound WebSocket.
+- Owner-enabled engineering-control grant is active: `models.refresh_health` completed successfully. The command surface remains typed/allowlisted; it is not arbitrary shell access.
+- Live operations successfully queried `runtime.status`, `diagnostics.status`, `diagnostics.process_exits`, `diagnostics.failures`, `models.status`, `objectives.status`, `builder.status`, `tasks.list`, and `system.graph`.
+- `builder.kick` was invoked once and safely refused before dispatch: `kick_requested=false`, `kick_blocked=no_cloud_builder_resource_available`.
+- After server fixes below, the phone returned an accepted v5 snapshot at 2026-12-15T20:47:22.059Z UTC. Live status confirmed `snapshot_fresh=true`, `snapshot_age_ms=8002`, `last_snapshot_error_code=null`, app `1.0.1475` / versionCode 2475, source revision `ba29f593489f6c4af8a094ec0a280c9b556a3a02`.
+- Snapshot shows `voice_runtime=ready`, host `BOUND`, voice state `READY`, ping 21 ms; this is service readiness only, not proof of an actual spoken STT→cognition→reply→TTS turn.
+- Snapshot shows `model_runtime=degraded`, bootstrap `WAITING_FOR_HOST_CAPACITY`, inference service `SERVICE_READY`, readiness `service_ready_no_model`, active model count 0. No neural generation is claimed.
+
+#### Snapshot protocol repairs deployed
+
+- PR #503 merged as `a26c9dae4d669f28a311828cd6183aa12001a76a`; Railway deployment `6b43b7de-51ea-42bf-9c7a-e8b7eb099927` succeeded. It added the missing `degraded` runtime status, POINT embedding telemetry/readiness and precise safe validation categories.
+- The first live retry exposed a backward-compatibility regression: installed v1.0.1475 emits the original exact v5 key set without the newer POINT count. The server returned `snapshot_fields_mismatch`. This was not hidden.
+- PR #504 fixed it by accepting either exact legacy-v5 or exact extended-v5 key sets, normalizing the absent POINT count to zero, validating it when present, and retaining strict rejection of arbitrary extra fields. Merged as `3da1379c84943070a84d0b682aba4d1de9803e20`; Railway deployment `35d62925-add5-4af1-8e3c-ad64ed9bdd3c` succeeded.
+- A fresh handset snapshot then passed validation. The deployed service now accepts the actual installed 1.0.1475 projection and current-main extended projection.
+
+#### Remaining live-control boundaries
+
+- UI snapshots/actions still fail with `accessibility_service_unavailable`. The owner must explicitly enable Friday's AccessibilityService in Android Settings. The ChatGPT UI operator itself is scoped to Friday's package, requires fresh tree-hash preconditions and verified postconditions; it cannot enable its own accessibility service.
+- The older Android-hosted MCP tunnel remains offline (`Tunnel-client has not been seen for 300 seconds`). It is not needed for v2 typed operations or fresh inspection.
+- Builder currently has zero eligible no-additional-payment cloud resources. GitHub repository credential is configured; local Builder execution is deliberately disabled. ChatGPT plan/background consent is false but explicitly optional, not the blocker.
+- The embedded OmniRoute subscription-only provider is the Builder resource path. Its pool is empty because no usable locally encrypted inference key is available. Friday Settings contains the owner-facing flow to start embedded OmniRoute, provision a restricted inference-only key, sign in to an eligible subscription provider, and test the subscription route. No paid fallback is permitted.
+- The live Builder ledger contains six queued parent objective tasks; objectives B–E are blocked after six free-resource/decomposition attempts with `resume_requires_owner_action=true`. The Builder cannot resume them until an eligible resource is configured and an owner kick is authorized.
+
+**Result:** direct typed Live Control and fresh privacy-minimised inspection are now working. Full UI operation still requires the owner's Android accessibility toggle; Builder execution still requires the owner to complete the in-app no-additional-payment OmniRoute provider setup. These are separate from the neural-model resource governor and physical voice acceptance gates.
+
+
+### 48.25.51 — 2026-12-15: Shizuku-owned Accessibility activation and isolated second-screen control
+
+**Status: source implementation under PR #506; exact-head CI, signed-candidate installation and physical acceptance are pending. Do not claim live UI control until the signed build is installed and the handset tests pass.**
+
+#### Confirmed root causes and source changes
+
+- The installed 1.0.1475 handset had an authenticated Shizuku shell connection, but Friday's typed UserService exposed no owner-scoped operation to enable Friday's own AccessibilityService. This unnecessarily forced a manual Settings toggle.
+- The handwritten Binder stub used Shizuku's destroy transaction 16777114; the UserService contract requires 16777115. PR #506 corrects the transaction and its Binder contract test. It bumps the UserService version to **15** so Shizuku replaces the old helper and loads the expanded protocol.
+- The virtual-screen helper now binds its lifetime to a Binder token owned by Friday's app process. If that process dies, the helper releases its VirtualDisplay and Surface and terminates. Explicit helper teardown also releases all display resources. Startup cleanup remains limited to revalidated stale processes with Friday's exact helper process name and shell/root identity.
+- The ui.act sub-action "enable_accessibility" writes only Friday's fixed AccessibilityService component into Settings.Secure.enabled_accessibility_services, preserves every existing entry, and reads both settings back. If the master switch is off while other services are listed, it returns confirmation_required unless the owner explicitly passes allow_existing_services=true; this avoids silently reactivating other apps' services. It requires the standing engineering-control grant, a verified Shizuku UID and Friday's caller UID, then waits for Friday's AccessibilityService to connect. It exposes no arbitrary shell command, component name or settings key.
+- Accessibility metadata declares interactive-window retrieval and screenshot capability. The live UI operator now selects Friday's AccessibilityWindowInfo by the virtual display ID; it does not fall back to rootInActiveWindow on the physical display.
+- The second screen is a shell-owned, trusted public Android VirtualDisplay using PUBLIC | OWN_CONTENT_ONLY, touch support, rotation, destroy-on-removal, an independent display group and independent focus. The IME is hidden on that display. It deliberately does not set ALWAYS_UNLOCKED (the device lock state remains respected) or DEVICE_DISPLAY_GROUP; it never enables auto-mirroring.
+- Friday's MainActivity is launched on the target display using display-targeted ActivityOptions and task-management APIs. If Friday already has a task, only that Friday task may be moved; otherwise a separate Friday task is launched. The helper verifies that a Friday task is visible on the requested positive display ID. Other app tasks are not moved. The physical display is not mirrored or captured; if Friday was foreground there, moving its task can reveal the app that was underneath it.
+- Tap, swipe and allowlisted key events use InputManager events explicitly tagged with the virtual display ID, not unscoped main-display input. Low-level text injection is bounded printable ASCII; semantic ui.act text entry uses AccessibilityService ACTION_SET_TEXT on the selected virtual-display window.
+- ImageReader frames remain as Images between screenshots; a Bitmap is allocated only when a screenshot is requested. ui.snapshot now combines a bounded JPEG from that ImageReader with Friday's accessibility tree from the same display ID. It refuses when the virtual display is not running; it never silently falls back to a physical-display screenshot.
+
+#### AntiGem implementation review and licensing
+
+- Reviewed the public antigem/antigem standalone branch, including VScreen.kt, VScreenHidden.kt, VScreenService.kt, ShizukuShell.kt and the VScreen architecture/API notes. The review informed the display ownership, per-display input, task-launch, frame-retention and helper-death design.
+- AntiGem is GPL-3.0, while Friday has no declared repository licence. No AntiGem source code was copied into Friday; this is an independent implementation of the required Android/Shizuku behaviour, avoiding an unapproved licence change.
+
+#### Required verification before acceptance
+
+1. Dedicated Live Control v2 tests pass for every new operation, argument contract, scope and privacy rule.
+2. Full Android build and JVM/Android Binder tests pass on the exact PR head; the signed release candidate is built from that exact verified main commit.
+3. Install the signed candidate on the enrolled ARM64 Android 14 handset; verify version, versionCode, signing certificate and source revision.
+4. Execute ui.act with action enable_accessibility through the authenticated Live Control channel. Verify settings read-back and that Friday's AccessibilityService actually connects; a setting value alone is insufficient.
+5. Execute ui.act with action second_screen_start; require a positive display ID, verified Friday task visibility, a fresh post-launch ImageReader frame and a screenshot visibly showing Friday on that display.
+6. Execute ui.snapshot; verify both its screenshot and accessibility tree identify the same virtual display. Confirm there is no physical-display screenshot fallback.
+7. Exercise second_screen_tap, second_screen_swipe, second_screen_type, second_screen_key, plus semantic ui.act tap/type/scroll. Verify every operation targets Friday on the virtual display. Confirm no other app task is moved and the physical display is never mirrored or captured; record the expected relocation of Friday's task if it was on the main display.
+8. Stop the virtual display; verify the display is released. Stop/rebind the Shizuku helper and verify no orphan device-capability process remains.
+9. Repeat start/stop and a normal app restart; verify no helper accumulation, stale display, RAM leak or UI hang.
+
+#### Security and truth contract
+
+- This is an explicit owner-authorized engineering operation, not a silent Accessibility permission bypass. Existing Shizuku authorization and the standing engineering-control grant are required.
+- The virtual display is own-content-only; it must never mirror the user's physical screen. Only Friday's package/task is a launch or task-move target.
+- The device's lock state is preserved; the virtual display is not forced always-unlocked.
+- The helper may terminate only a stale process with the exact Friday helper name and shell/root identity.
+- No screenshot, UI action, service enablement, display creation or helper cleanup is considered successful until the live device returns matching evidence.

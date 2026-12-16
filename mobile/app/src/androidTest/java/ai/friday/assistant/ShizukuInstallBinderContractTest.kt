@@ -24,6 +24,22 @@ class ShizukuInstallBinderContractTest {
             override fun diagnosticsSnapshot() = "{}"
             override fun memoryPressureSnapshot() = """{"schema":1,"status":"observed","uid":2000,"sdk":35,"meminfo":"MemTotal: 8000000 kB","memoryPressure":"some avg10=0.10","vmstat":"oom_kill 0","capturedAt":1}"""
             override fun captureScreenSummary() = ""
+            override fun initFridayVirtualScreen(ownerToken: android.os.IBinder) = "status=verified; owner_uid=10276"
+            override fun enableFridayAccessibilityService(allowExistingServices: Boolean) =
+                "status=verified; allow_existing_services=$allowExistingServices"
+            override fun createFridayVirtualDisplay(width: Int, height: Int, densityDpi: Int, surface: android.view.Surface) =
+                "status=verified; display_id=3"
+            override fun releaseFridayVirtualDisplay(displayId: Int) = "status=verified; display_id=$displayId"
+            override fun launchFridayOnVirtualDisplay(displayId: Int) = "status=requested; display_id=$displayId"
+            override fun tapFridayVirtualDisplay(displayId: Int, x: Int, y: Int) =
+                "status=dispatched; display_id=$displayId; x=$x; y=$y"
+            override fun typeFridayVirtualDisplay(displayId: Int, text: String) =
+                "status=dispatched; display_id=$displayId; text=$text"
+            override fun swipeFridayVirtualDisplay(
+                displayId: Int, x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Int
+            ) = "status=dispatched; display_id=$displayId; duration_ms=$durationMs"
+            override fun keyFridayVirtualDisplay(displayId: Int, keyCode: Int) =
+                "status=dispatched; display_id=$displayId; key_code=$keyCode"
             override fun setDozeWhitelist(enabled: Boolean) = "status=verified"
             override fun isDozeWhitelisted() = "status=verified; enabled=false"
             override fun launchApp(packageName: String) = "status=verified"
@@ -61,6 +77,26 @@ class ShizukuInstallBinderContractTest {
         val client = IFridayShellService.Proxy(service.asBinder())
         assertEquals(true, client.isPackageForeground("com.example.app"))
         assertEquals("com.example.app", observedForegroundPackage)
+        assertEquals(
+            "status=verified; owner_uid=10276",
+            client.initFridayVirtualScreen(android.os.Binder())
+        )
+        assertEquals(
+            "status=verified; allow_existing_services=true",
+            client.enableFridayAccessibilityService(true)
+        )
+        assertEquals("status=verified; display_id=3", client.releaseFridayVirtualDisplay(3))
+        assertEquals("status=requested; display_id=3", client.launchFridayOnVirtualDisplay(3))
+        assertEquals("status=dispatched; display_id=3; x=12; y=34", client.tapFridayVirtualDisplay(3, 12, 34))
+        assertEquals("status=dispatched; display_id=3; text=Friday", client.typeFridayVirtualDisplay(3, "Friday"))
+        assertEquals(
+            "status=dispatched; display_id=3; duration_ms=450",
+            client.swipeFridayVirtualDisplay(3, 1, 2, 3, 4, 450)
+        )
+        assertEquals(
+            "status=dispatched; display_id=3; key_code=66",
+            client.keyFridayVirtualDisplay(3, 66)
+        )
         val packageInventory = client.listInstalledPackages(includeSystemApps = false)
         assertTrue(packageInventory.contains("\"status\":\"verified\""))
         assertTrue(packageInventory.contains("ai.friday.assistant"))

@@ -35,6 +35,95 @@ class FridayShellServiceParsingTest {
     }
 
     @Test
+    fun `virtual display flags are public presentation and never mirror the default display`() {
+        val flags = fridayVirtualDisplayFlags(sdk = 34)
+        assertTrue((flags and android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC) != 0)
+        assertTrue((flags and android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION) != 0)
+        assertTrue((flags and android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY) != 0)
+        assertEquals(0, flags and android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR)
+        assertTrue((flags and VIRTUAL_DISPLAY_FLAG_SUPPORTS_TOUCH) != 0)
+        assertTrue((flags and VIRTUAL_DISPLAY_FLAG_ROTATES_WITH_CONTENT) != 0)
+        assertTrue((flags and VIRTUAL_DISPLAY_FLAG_DESTROY_CONTENT_ON_REMOVAL) != 0)
+        assertTrue((flags and VIRTUAL_DISPLAY_FLAG_TRUSTED) != 0)
+        assertTrue((flags and VIRTUAL_DISPLAY_FLAG_OWN_DISPLAY_GROUP) != 0)
+        assertEquals(0, flags and (1 shl 12)) // Keep the platform's lock state.
+        assertTrue((flags and VIRTUAL_DISPLAY_FLAG_TOUCH_FEEDBACK_DISABLED) != 0)
+        assertTrue((flags and VIRTUAL_DISPLAY_FLAG_OWN_FOCUS) != 0)
+        assertEquals(0, flags and (1 shl 15)) // Do not join the device display group.
+
+        val api30 = fridayVirtualDisplayFlags(sdk = 30, trusted = true)
+        assertEquals(0, api30 and VIRTUAL_DISPLAY_FLAG_OWN_DISPLAY_GROUP)
+        assertEquals(0, api30 and (1 shl 12))
+        assertEquals(0, api30 and VIRTUAL_DISPLAY_FLAG_OWN_FOCUS)
+        assertTrue((api30 and VIRTUAL_DISPLAY_FLAG_TRUSTED) != 0)
+
+        val untrusted = fridayVirtualDisplayFlags(sdk = 34, trusted = false)
+        assertEquals(0, untrusted and VIRTUAL_DISPLAY_FLAG_TRUSTED)
+        assertTrue((fridayVirtualDisplayFlags(sdk = 35) and
+            VIRTUAL_DISPLAY_FLAG_STEAL_TOP_FOCUS_DISABLED) != 0)
+    }
+
+    @Test
+    fun `stale helper cleanup targets only other Friday shell service processes`() {
+        val output = """
+            USER PID PPID VSZ RSS WCHAN ADDR S NAME
+            shell 21959 1 1000 80000 0 0 S ai.friday.assistant:device-capability
+            shell 22000 1 1000 80000 0 0 S ai.friday.assistant
+            shell 22001 1 1000 80000 0 0 S com.example.other
+            u0_a100 22002 1 1000 80000 0 0 S ai.friday.assistant:device-capability
+        """.trimIndent()
+        assertEquals(listOf(21959), parseOrphanedFridayHelperPids(output, currentPid = 21958))
+        assertEquals(emptyList<Int>(), parseOrphanedFridayHelperPids(output, currentPid = 21959))
+    }
+
+    @Test
+    fun `Shizuku UserService destroy transaction matches the platform contract`() {
+        assertEquals(16777115, IFridayShellService.Stub.SHIZUKU_DESTROY_TRANSACTION)
+    }
+
+    @Test
+    fun `accessibility service merge preserves existing services and is idempotent`() {
+        val friday = "ai.friday.assistant/ai.friday.assistant.voice.FridayAccessibilityService"
+        val existing = "com.example.one/.OneService:com.example.two/com.example.two.TwoService"
+        val merged = mergeEnabledAccessibilityServices(existing, friday)
+        assertTrue(accessibilityServiceListContains(merged, friday))
+        assertTrue(merged.contains("com.example.one/.OneService"))
+        assertTrue(merged.contains("com.example.two/com.example.two.TwoService"))
+        assertEquals(merged, mergeEnabledAccessibilityServices(merged, friday))
+    }
+
+    @Test
+    fun `accessibility activation asks before reactivating existing services`() {
+        assertTrue(shouldRequireExistingAccessibilityConsent("0", 1, false))
+        assertFalse(shouldRequireExistingAccessibilityConsent("1", 1, false))
+        assertFalse(shouldRequireExistingAccessibilityConsent("0", 0, false))
+        assertFalse(shouldRequireExistingAccessibilityConsent("0", 1, true))
+    }
+
+    @Test
+    fun `other accessibility service count excludes Friday and deduplicates entries`() {
+        val friday = "ai.friday.assistant/ai.friday.assistant.voice.FridayAccessibilityService"
+        val existing = "com.example.one/.OneService:com.example.one/.OneService:$friday"
+        assertEquals(1, countOtherEnabledAccessibilityServices(existing, friday))
+        assertEquals(0, countOtherEnabledAccessibilityServices(friday, friday))
+        assertEquals(0, countOtherEnabledAccessibilityServices(null, friday))
+    }
+
+    @Test
+    fun `accessibility service merge handles null and empty settings safely`() {
+        val friday = "ai.friday.assistant/ai.friday.assistant.voice.FridayAccessibilityService"
+        assertEquals(friday, mergeEnabledAccessibilityServices(null, friday))
+        assertEquals(friday, mergeEnabledAccessibilityServices("null", friday))
+        assertEquals(friday, mergeEnabledAccessibilityServices("", friday))
+    }
+
+    @Test
+    fun `accessibility component validation rejects arbitrary settings payloads`() {
+        val invalid = "ai.friday.assistant/Friday;settings put secure accessibility_enabled 0"
+        assertFalse(runCatching { mergeEnabledAccessibilityServices("", invalid) }.isSuccess)
+    }
+
+    @Test
     fun `window summary omits private text and returns structural evidence only`() {
         val privateXml = """<hierarchy><node text="bank balance 12345" package="com.bank.app"/><node text="private message"/></hierarchy>"""
 

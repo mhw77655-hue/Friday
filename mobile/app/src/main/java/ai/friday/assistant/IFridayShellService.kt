@@ -4,6 +4,7 @@ import android.os.Binder
 import android.os.IBinder
 import android.os.IInterface
 import android.os.Parcel
+import android.view.Surface
 
 /**
  * Narrow Binder contract for Friday's Shizuku UserService.
@@ -14,6 +15,15 @@ interface IFridayShellService : IInterface {
     fun diagnosticsSnapshot(): String
     fun memoryPressureSnapshot(): String
     fun captureScreenSummary(): String
+    fun enableFridayAccessibilityService(allowExistingServices: Boolean): String
+    fun initFridayVirtualScreen(ownerToken: IBinder): String
+    fun createFridayVirtualDisplay(width: Int, height: Int, densityDpi: Int, surface: Surface): String
+    fun releaseFridayVirtualDisplay(displayId: Int): String
+    fun launchFridayOnVirtualDisplay(displayId: Int): String
+    fun tapFridayVirtualDisplay(displayId: Int, x: Int, y: Int): String
+    fun typeFridayVirtualDisplay(displayId: Int, text: String): String
+    fun swipeFridayVirtualDisplay(displayId: Int, x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Int): String
+    fun keyFridayVirtualDisplay(displayId: Int, keyCode: Int): String
     fun setDozeWhitelist(enabled: Boolean): String
     fun isDozeWhitelisted(): String
     fun launchApp(packageName: String): String
@@ -63,6 +73,85 @@ interface IFridayShellService : IInterface {
                 TRANSACTION_CAPTURE_SCREEN -> {
                     data.enforceInterface(DESCRIPTOR)
                     val result = captureScreenSummary()
+                    reply?.writeNoException()
+                    reply?.writeString(result)
+                    return true
+                }
+                TRANSACTION_ENABLE_FRIDAY_ACCESSIBILITY -> {
+                    data.enforceInterface(DESCRIPTOR)
+                    val allowExistingServices = data.readInt() != 0
+                    val result = enableFridayAccessibilityService(allowExistingServices)
+                    reply?.writeNoException()
+                    reply?.writeString(result)
+                    return true
+                }
+                TRANSACTION_INIT_FRIDAY_VIRTUAL_SCREEN -> {
+                    data.enforceInterface(DESCRIPTOR)
+                    val ownerToken = data.readStrongBinder()
+                    val result = ownerToken?.let(::initFridayVirtualScreen)
+                        ?: "status=rejected; reason=owner_token_missing"
+                    reply?.writeNoException()
+                    reply?.writeString(result)
+                    return true
+                }
+                TRANSACTION_CREATE_FRIDAY_VIRTUAL_DISPLAY -> {
+                    data.enforceInterface(DESCRIPTOR)
+                    val width = data.readInt()
+                    val height = data.readInt()
+                    val density = data.readInt()
+                    val surface = Surface.CREATOR.createFromParcel(data)
+                    val result = createFridayVirtualDisplay(width, height, density, surface)
+                    reply?.writeNoException()
+                    reply?.writeString(result)
+                    return true
+                }
+                TRANSACTION_RELEASE_FRIDAY_VIRTUAL_DISPLAY -> {
+                    data.enforceInterface(DESCRIPTOR)
+                    val result = releaseFridayVirtualDisplay(data.readInt())
+                    reply?.writeNoException()
+                    reply?.writeString(result)
+                    return true
+                }
+                TRANSACTION_LAUNCH_FRIDAY_VIRTUAL_DISPLAY -> {
+                    data.enforceInterface(DESCRIPTOR)
+                    val result = launchFridayOnVirtualDisplay(data.readInt())
+                    reply?.writeNoException()
+                    reply?.writeString(result)
+                    return true
+                }
+                TRANSACTION_TAP_FRIDAY_VIRTUAL_DISPLAY -> {
+                    data.enforceInterface(DESCRIPTOR)
+                    val displayId = data.readInt()
+                    val x = data.readInt()
+                    val y = data.readInt()
+                    val result = tapFridayVirtualDisplay(displayId, x, y)
+                    reply?.writeNoException()
+                    reply?.writeString(result)
+                    return true
+                }
+                TRANSACTION_TYPE_FRIDAY_VIRTUAL_DISPLAY -> {
+                    data.enforceInterface(DESCRIPTOR)
+                    val displayId = data.readInt()
+                    val text = data.readString().orEmpty()
+                    val result = typeFridayVirtualDisplay(displayId, text)
+                    reply?.writeNoException()
+                    reply?.writeString(result)
+                    return true
+                }
+                TRANSACTION_SWIPE_FRIDAY_VIRTUAL_DISPLAY -> {
+                    data.enforceInterface(DESCRIPTOR)
+                    val displayId = data.readInt()
+                    val x1 = data.readInt(); val y1 = data.readInt()
+                    val x2 = data.readInt(); val y2 = data.readInt()
+                    val duration = data.readInt()
+                    val result = swipeFridayVirtualDisplay(displayId, x1, y1, x2, y2, duration)
+                    reply?.writeNoException()
+                    reply?.writeString(result)
+                    return true
+                }
+                TRANSACTION_KEY_FRIDAY_VIRTUAL_DISPLAY -> {
+                    data.enforceInterface(DESCRIPTOR)
+                    val result = keyFridayVirtualDisplay(data.readInt(), data.readInt())
                     reply?.writeNoException()
                     reply?.writeString(result)
                     return true
@@ -172,6 +261,15 @@ interface IFridayShellService : IInterface {
             const val TRANSACTION_DIAGNOSTICS = IBinder.FIRST_CALL_TRANSACTION + 1
             const val TRANSACTION_MEMORY_PRESSURE_SNAPSHOT = IBinder.FIRST_CALL_TRANSACTION + 15
             const val TRANSACTION_CAPTURE_SCREEN = IBinder.FIRST_CALL_TRANSACTION + 2
+            const val TRANSACTION_ENABLE_FRIDAY_ACCESSIBILITY = IBinder.FIRST_CALL_TRANSACTION + 16
+            const val TRANSACTION_INIT_FRIDAY_VIRTUAL_SCREEN = IBinder.FIRST_CALL_TRANSACTION + 24
+            const val TRANSACTION_CREATE_FRIDAY_VIRTUAL_DISPLAY = IBinder.FIRST_CALL_TRANSACTION + 17
+            const val TRANSACTION_RELEASE_FRIDAY_VIRTUAL_DISPLAY = IBinder.FIRST_CALL_TRANSACTION + 18
+            const val TRANSACTION_LAUNCH_FRIDAY_VIRTUAL_DISPLAY = IBinder.FIRST_CALL_TRANSACTION + 19
+            const val TRANSACTION_TAP_FRIDAY_VIRTUAL_DISPLAY = IBinder.FIRST_CALL_TRANSACTION + 20
+            const val TRANSACTION_TYPE_FRIDAY_VIRTUAL_DISPLAY = IBinder.FIRST_CALL_TRANSACTION + 21
+            const val TRANSACTION_SWIPE_FRIDAY_VIRTUAL_DISPLAY = IBinder.FIRST_CALL_TRANSACTION + 22
+            const val TRANSACTION_KEY_FRIDAY_VIRTUAL_DISPLAY = IBinder.FIRST_CALL_TRANSACTION + 23
             const val TRANSACTION_DOZE_WHITELIST = IBinder.FIRST_CALL_TRANSACTION + 3
             const val TRANSACTION_LAUNCH_APP = IBinder.FIRST_CALL_TRANSACTION + 4
             const val TRANSACTION_IS_PACKAGE_FOREGROUND = IBinder.FIRST_CALL_TRANSACTION + 10
@@ -184,7 +282,7 @@ interface IFridayShellService : IInterface {
             const val TRANSACTION_WRITE_APK_CHUNK = IBinder.FIRST_CALL_TRANSACTION + 7
             const val TRANSACTION_COMMIT_APK_INSTALL = IBinder.FIRST_CALL_TRANSACTION + 8
             const val TRANSACTION_CANCEL_APK_INSTALL = IBinder.FIRST_CALL_TRANSACTION + 9
-            const val SHIZUKU_DESTROY_TRANSACTION = 16777114
+            const val SHIZUKU_DESTROY_TRANSACTION = 16777115
 
             @JvmStatic
             fun asInterface(binder: IBinder?): IFridayShellService? {
@@ -254,6 +352,87 @@ interface IFridayShellService : IInterface {
                 reply.recycle()
             }
         }
+
+        override fun enableFridayAccessibilityService(allowExistingServices: Boolean): String {
+            val data = Parcel.obtain()
+            val reply = Parcel.obtain()
+            return try {
+                data.writeInterfaceToken(Stub.DESCRIPTOR)
+                data.writeInt(if (allowExistingServices) 1 else 0)
+                remote.transact(Stub.TRANSACTION_ENABLE_FRIDAY_ACCESSIBILITY, data, reply, 0)
+                reply.readException()
+                reply.readString() ?: "status=unverified"
+            } finally {
+                data.recycle()
+                reply.recycle()
+            }
+        }
+
+        override fun initFridayVirtualScreen(ownerToken: IBinder): String =
+            transactString(Stub.TRANSACTION_INIT_FRIDAY_VIRTUAL_SCREEN) {
+                it.writeStrongBinder(ownerToken)
+            }
+
+        override fun createFridayVirtualDisplay(width: Int, height: Int, densityDpi: Int, surface: Surface): String {
+            val data = Parcel.obtain()
+            val reply = Parcel.obtain()
+            return try {
+                data.writeInterfaceToken(Stub.DESCRIPTOR)
+                data.writeInt(width)
+                data.writeInt(height)
+                data.writeInt(densityDpi)
+                surface.writeToParcel(data, 0)
+                remote.transact(Stub.TRANSACTION_CREATE_FRIDAY_VIRTUAL_DISPLAY, data, reply, 0)
+                reply.readException()
+                reply.readString() ?: "status=unverified"
+            } finally {
+                data.recycle()
+                reply.recycle()
+            }
+        }
+
+        override fun releaseFridayVirtualDisplay(displayId: Int): String =
+            transactString(Stub.TRANSACTION_RELEASE_FRIDAY_VIRTUAL_DISPLAY) { it.writeInt(displayId) }
+
+        override fun launchFridayOnVirtualDisplay(displayId: Int): String =
+            transactString(Stub.TRANSACTION_LAUNCH_FRIDAY_VIRTUAL_DISPLAY) { it.writeInt(displayId) }
+
+        override fun tapFridayVirtualDisplay(displayId: Int, x: Int, y: Int): String =
+            transactString(Stub.TRANSACTION_TAP_FRIDAY_VIRTUAL_DISPLAY) {
+                it.writeInt(displayId); it.writeInt(x); it.writeInt(y)
+            }
+
+        private fun transactString(code: Int, write: (Parcel) -> Unit): String {
+            val data = Parcel.obtain()
+            val reply = Parcel.obtain()
+            return try {
+                data.writeInterfaceToken(Stub.DESCRIPTOR)
+                write(data)
+                remote.transact(code, data, reply, 0)
+                reply.readException()
+                reply.readString() ?: "status=unverified"
+            } finally {
+                data.recycle()
+                reply.recycle()
+            }
+        }
+
+        override fun swipeFridayVirtualDisplay(
+            displayId: Int, x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Int
+        ): String = transactString(Stub.TRANSACTION_SWIPE_FRIDAY_VIRTUAL_DISPLAY) {
+            it.writeInt(displayId); it.writeInt(x1); it.writeInt(y1)
+            it.writeInt(x2); it.writeInt(y2); it.writeInt(durationMs)
+        }
+
+        override fun keyFridayVirtualDisplay(displayId: Int, keyCode: Int): String =
+            transactString(Stub.TRANSACTION_KEY_FRIDAY_VIRTUAL_DISPLAY) {
+                it.writeInt(displayId); it.writeInt(keyCode)
+            }
+
+        override fun typeFridayVirtualDisplay(displayId: Int, text: String): String =
+            transactString(Stub.TRANSACTION_TYPE_FRIDAY_VIRTUAL_DISPLAY) {
+                it.writeInt(displayId); it.writeString(text)
+            }
 
         override fun setDozeWhitelist(enabled: Boolean): String {
             val data = Parcel.obtain()

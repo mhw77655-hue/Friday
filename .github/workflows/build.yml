@@ -1112,10 +1112,10 @@ jobs:
               });
             }
 
-  # Package a phone-acceptance candidate after the build passes.
-  # This is artifact integrity evidence, not a claim of app functionality.
+  # Package a debug-signed test artifact after the build passes.
+  # It is not installable over the permanent production-signed phone build.
   verified-debug-apk:
-    name: Package phone-acceptance debug candidate
+    name: Package verified debug test APK
     if: ${{ needs.debug-apk.result == 'success' && needs.android-emulator.result == 'success' && needs.full-source-audit.result == 'success' && needs.jvm-unit-tests.result == 'success' && needs.jvm-test-results.result == 'success' }}
     needs:
       - cancel-stale-runs
@@ -1143,13 +1143,26 @@ jobs:
           sha256sum "$APK" | tee candidate/SHA256SUMS
           echo "VERIFIED_SOURCE_COMMIT=$GITHUB_SHA" | tee candidate/SOURCE_COMMIT.txt
 
-      - name: Publish phone-acceptance candidate
+      - name: Record debug-only installability boundary
+        run: |
+          cat > candidate/INSTALLABILITY.txt <<'EOF'
+          This artifact is debug-signed and is for development/test validation only.
+          It cannot update an installed Friday production APK because Android requires
+          the same permanent signing certificate for an in-place update.
+          For physical phone acceptance, use the friday-signed-release-* artifact
+          produced by the Friday signed release workflow after a successful main build.
+          That artifact is signed with the permanent release certificate and carries
+          the monotonic production version code.
+          EOF
+
+      - name: Publish verified debug test artifact
         uses: actions/upload-artifact@v4
         with:
-          name: friday-verified-debug-apk
+          name: friday-verified-debug-test-apk
           path: |
             candidate/app-debug.apk
             candidate/SHA256SUMS
             candidate/SOURCE_COMMIT.txt
+            candidate/INSTALLABILITY.txt
           if-no-files-found: error
           retention-days: 30

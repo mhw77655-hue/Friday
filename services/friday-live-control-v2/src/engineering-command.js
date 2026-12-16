@@ -84,6 +84,61 @@ export function buildEngineeringCommand(operation, argumentsValue, idempotencyKe
   const args = argumentsValue && typeof argumentsValue === "object" && !Array.isArray(argumentsValue)
     ? argumentsValue : {};
   const argumentKeys = Object.keys(args).sort();
+  if (operation === "ui.act" && typeof args.action === "string" &&
+      new Set([
+        "enable_accessibility", "second_screen_start", "second_screen_status",
+        "second_screen_screenshot", "second_screen_tap", "second_screen_swipe",
+        "second_screen_type", "second_screen_key", "second_screen_stop"
+      ]).has(args.action)) {
+    const action = args.action;
+    if (args.expected_package !== "ai.friday.assistant") {
+      throw new Error("engineering_command_arguments_invalid");
+    }
+    const expectedKeys = {
+      enable_accessibility: ["action", "allow_existing_services", "expected_package"],
+      second_screen_start: ["action", "expected_package"],
+      second_screen_status: ["action", "expected_package"],
+      second_screen_screenshot: ["action", "expected_package"],
+      second_screen_tap: ["action", "display_id", "expected_package", "x", "y"],
+      second_screen_swipe: ["action", "display_id", "duration_ms", "expected_package", "x1", "x2", "y1", "y2"],
+      second_screen_type: ["action", "display_id", "expected_package", "text"],
+      second_screen_key: ["action", "display_id", "expected_package", "key_code"],
+      second_screen_stop: ["action", "expected_package"]
+    }[action];
+    if (argumentKeys.length !== expectedKeys.length ||
+        argumentKeys.some((key, index) => key !== expectedKeys[index])) {
+      throw new Error("engineering_command_arguments_invalid");
+    }
+    if (action === "enable_accessibility" && typeof args.allow_existing_services !== "boolean") {
+      throw new Error("engineering_command_arguments_invalid");
+    }
+    if (["second_screen_tap", "second_screen_swipe", "second_screen_type", "second_screen_key"].includes(action) &&
+        (!Number.isSafeInteger(args.display_id) || args.display_id < 1)) {
+      throw new Error("engineering_command_arguments_invalid");
+    }
+    if (action === "second_screen_tap" &&
+        (!Number.isSafeInteger(args.x) || args.x < 0 || args.x >= 540 ||
+         !Number.isSafeInteger(args.y) || args.y < 0 || args.y >= 1200)) {
+      throw new Error("engineering_command_arguments_invalid");
+    }
+    if (action === "second_screen_swipe" &&
+        (!Number.isSafeInteger(args.x1) || args.x1 < 0 || args.x1 >= 540 ||
+         !Number.isSafeInteger(args.x2) || args.x2 < 0 || args.x2 >= 540 ||
+         !Number.isSafeInteger(args.y1) || args.y1 < 0 || args.y1 >= 1200 ||
+         !Number.isSafeInteger(args.y2) || args.y2 < 0 || args.y2 >= 1200 ||
+         !Number.isSafeInteger(args.duration_ms) || args.duration_ms < 100 || args.duration_ms > 2000)) {
+      throw new Error("engineering_command_arguments_invalid");
+    }
+    if (action === "second_screen_type" &&
+        (typeof args.text !== "string" || args.text.length < 1 || args.text.length > 200 ||
+         /[^\x20-\x7e]/.test(args.text))) {
+      throw new Error("engineering_command_arguments_invalid");
+    }
+    if (action === "second_screen_key" &&
+        ![4, 19, 20, 21, 22, 61, 62, 66, 67, 82].includes(args.key_code)) {
+      throw new Error("engineering_command_arguments_invalid");
+    }
+  }
   if (operation === "models.status" && argumentKeys.length !== 0) {
     throw new Error("engineering_command_arguments_invalid");
   }

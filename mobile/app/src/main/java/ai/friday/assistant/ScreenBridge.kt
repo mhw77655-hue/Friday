@@ -4,7 +4,9 @@ import android.content.ComponentName
 import android.content.pm.PackageManager
 import android.content.Context
 import android.content.ServiceConnection
+import android.os.Binder
 import android.os.IBinder
+import android.view.Surface
 import android.util.Log
 import android.util.Xml
 import kotlinx.coroutines.Dispatchers
@@ -29,13 +31,18 @@ object ScreenBridge {
     @Volatile private var verifiedUid: Int? = null
     @Volatile private var verifiedIdentity: String? = null
     @Volatile private var bindingInProgress: Boolean = false
+    @Volatile private var deathLinkedBinder: IBinder? = null
+    @Volatile private var connectingBinder: IBinder? = null
+    /** Remote UserService exits when this app-process Binder dies, including Android force-stop. */
+    private val appLifetimeToken = Binder()
 
     private val _status = MutableStateFlow("not bound")
     val status: StateFlow<String> = _status.asStateFlow()
 
     /** True only for a connected UserService whose shell/root UID was verified. */
     val isVerifiedBound: Boolean
-        get() = service != null && (verifiedUid == 0 || verifiedUid == 2000) && isVerifiedShizukuStatus(_status.value)
+        get() = service != null && deathLinkedBinder?.isBinderAlive == true &&
+            (verifiedUid == 0 || verifiedUid == 2000) && isVerifiedShizukuStatus(_status.value)
 
     internal fun isVerifiedShizukuStatus(status: String): Boolean =
         status.startsWith("bound · verified Shizuku uid=")
@@ -44,7 +51,7 @@ object ScreenBridge {
     internal fun isValidAppOpsPackageName(packageName: String): Boolean =
         isValidShizukuPackageName(packageName)
 
-    private const val USER_SERVICE_VERSION = 13
+    private const val USER_SERVICE_VERSION = 15
     private const val DAEMON_PROBE_PREFS = "friday_shizuku_daemon_probe"
     private const val KEY_LAST_DAEMON_IDENTITY = "last_verified_daemon_identity"
 
@@ -58,6 +65,7 @@ object ScreenBridge {
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+            if (!bindingInProgress && service?.asBinder()?.isBinderAlive == true) return
             val candidate = IFridayShellService.Stub.asInterface(binder)
             if (candidate == null) {
                 ai.friday.assistant.diagnostics.FridayRuntimeTrace.instant("shizuku.binder.null", "shizuku_bridge")
@@ -84,27 +92,54 @@ object ScreenBridge {
                 ai.friday.assistant.diagnostics.FridayRuntimeTrace.instant(
                     "shizuku.connection.late", "shizuku_bridge", IllegalStateException("late_connection")
                 )
-                rejectUserService("late UserService connection after cancellation")
+                if (service?.asBinder()?.isBinderAlive != true) {
+                    rejectUserService("late UserService connection after cancellation")
+                }
                 return
             }
-            service = candidate
-            verifiedUid = uid
-            verifiedIdentity = identity
-            bindingInProgress = false
-            _status.value = "bound · verified Shizuku uid=$uid"
+            val remoteBinder = candidate.asBinder()
+            connectingBinder = remoteBinder
+            val deathRecipient = IBinder.DeathRecipient {
+                val stillCurrent = service?.asBinder() === remoteBinder || connectingBinder === remoteBinder
+                if (stillCurrent) rejectUserService("Shizuku helper binder died")
+            }
+            if (runCatching { remoteBinder.linkToDeath(deathRecipient, 0) }.isFailure) {
+                rejectUserService("Shizuku helper binder already dead")
+                return
+            }
+            val ownerResult = runCatching {
+                candidate.initFridayVirtualScreen(appLifetimeToken)
+            }.getOrNull()
+            synchronized(this@ScreenBridge) {
+                if (ownerResult?.startsWith("status=verified") != true ||
+                    !bindingInProgress || !remoteBinder.isBinderAlive) {
+                    rejectUserService("Shizuku helper lifetime ownership failed")
+                    return
+                }
+                deathLinkedBinder = remoteBinder
+                service = candidate
+                connectingBinder = null
+                verifiedUid = uid
+                verifiedIdentity = identity
+                bindingInProgress = false
+                _status.value = "bound · verified Shizuku uid=$uid"
+            }
             ai.friday.assistant.diagnostics.FridayRuntimeTrace.instant(
                 "shizuku.user_service.verified", "shizuku_bridge", captureMemory = true
             )
         }
         override fun onServiceDisconnected(name: ComponentName?) {
+            if (service?.asBinder()?.isBinderAlive == true) return
             ai.friday.assistant.diagnostics.FridayRuntimeTrace.instant("shizuku.user_service.disconnected", "shizuku_bridge")
             rejectUserService("disconnected")
         }
         override fun onBindingDied(name: ComponentName?) {
+            if (service?.asBinder()?.isBinderAlive == true) return
             ai.friday.assistant.diagnostics.FridayRuntimeTrace.instant("shizuku.user_service.binding_died", "shizuku_bridge")
             rejectUserService("binding died")
         }
         override fun onNullBinding(name: ComponentName?) {
+            if (service?.asBinder()?.isBinderAlive == true) return
             ai.friday.assistant.diagnostics.FridayRuntimeTrace.instant("shizuku.user_service.null_binding", "shizuku_bridge")
             rejectUserService("empty binding")
         }
@@ -119,9 +154,12 @@ object ScreenBridge {
     private fun rejectUserService(reason: String) {
         val args = userServiceArgs
         service = null
+        deathLinkedBinder = null
+        connectingBinder = null
         verifiedUid = null
         verifiedIdentity = null
         bindingInProgress = false
+        ai.friday.assistant.livecontrol.FridayVirtualScreenRuntime.onHelperDied()
         val removed = args != null && runCatching {
             Shizuku.unbindUserService(args, connection, true)
         }.isSuccess
@@ -185,9 +223,12 @@ object ScreenBridge {
         val args = userServiceArgs ?: createUserServiceArgs(context).also { userServiceArgs = it }
         val result = runCatching { Shizuku.unbindUserService(args, connection, true) }
         service = null
+        deathLinkedBinder = null
+        connectingBinder = null
         bindingInProgress = false
         verifiedUid = null
         verifiedIdentity = null
+        ai.friday.assistant.livecontrol.FridayVirtualScreenRuntime.onHelperDied()
         _status.value = if (result.isSuccess) {
             "unbound"
         } else {
@@ -277,8 +318,11 @@ object ScreenBridge {
     fun onShizukuUnavailable() {
         bindingInProgress = false
         service = null
+        deathLinkedBinder = null
+        connectingBinder = null
         verifiedUid = null
         verifiedIdentity = null
+        ai.friday.assistant.livecontrol.FridayVirtualScreenRuntime.onHelperDied()
         _status.value = "Shizuku unavailable"
         _lastScreenText.value = "not bound"
     }
@@ -335,16 +379,33 @@ object ScreenBridge {
      */
     suspend fun ensureVerifiedBinding(context: Context, timeoutMillis: Long = 12_000): String {
         withContext(Dispatchers.IO) {
-            if (service == null) bind(context)
+            synchronized(this@ScreenBridge) {
+                if (isVerifiedBound || bindingInProgress) return@synchronized
+                val staleArgs = userServiceArgs
+                val hadStaleService = service != null || deathLinkedBinder != null
+                service = null
+                deathLinkedBinder = null
+                connectingBinder = null
+                verifiedUid = null
+                verifiedIdentity = null
+                bindingInProgress = false
+                _status.value = "not bound"
+                if (hadStaleService && staleArgs != null) {
+                    runCatching { Shizuku.unbindUserService(staleArgs, connection, true) }
+                }
+                bind(context)
+            }
         }
         val result = withTimeoutOrNull(timeoutMillis) {
             _status.first { status ->
-                status.startsWith("bound · verified Shizuku uid=") ||
+                (status.startsWith("bound · verified Shizuku uid=") && isVerifiedBound) ||
                     status.startsWith("Shizuku not running") ||
                     status.startsWith("Shizuku permission not granted") ||
                     status.startsWith("rejected Shizuku identity") ||
                     status.startsWith("bind failed") ||
-                    status == "binding died" || status == "empty binding"
+                    status.startsWith("Shizuku helper") ||
+                    status.startsWith("disconnected") ||
+                    status.startsWith("binding died") || status.startsWith("empty binding")
             }
         }
         if (result != null) {
@@ -364,9 +425,12 @@ object ScreenBridge {
             // orphan beside a late connection from this attempt.
             val args = userServiceArgs
             service = null
+            deathLinkedBinder = null
+            connectingBinder = null
             verifiedUid = null
             verifiedIdentity = null
             bindingInProgress = false
+            ai.friday.assistant.livecontrol.FridayVirtualScreenRuntime.onHelperDied()
             val removed = args != null && runCatching {
                 Shizuku.unbindUserService(args, connection, true)
             }.isSuccess
@@ -377,6 +441,16 @@ object ScreenBridge {
             }
         }
         return _status.value
+    }
+
+    /** Reassert the app-lifetime death token before any virtual-display operation. */
+    suspend fun ensureFridayHelperLifetime(): String? = withContext(Dispatchers.IO) {
+        val svc = service ?: return@withContext null
+        withTimeoutOrNull(8_000) {
+            runCatching { svc.initFridayVirtualScreen(appLifetimeToken) }
+                .onFailure { _status.value = "Shizuku helper lifetime binding failed: ${it.javaClass.simpleName}" }
+                .getOrNull()
+        }
     }
 
     /** Actual UID proved by the connected UserService, not inferred from a running server. */
@@ -524,6 +598,91 @@ object ScreenBridge {
                     .onFailure { _status.value = "Doze whitelist update failed: ${it.message}" }
                     .getOrNull()
             } ?: run { _status.value = "Doze whitelist update timed out"; null }
+    }
+
+    /** Enable only Friday's own AccessibilityService via the verified Shizuku shell helper. */
+    suspend fun enableFridayAccessibilityService(allowExistingServices: Boolean): String? = withContext(Dispatchers.IO) {
+        val svc = service ?: return@withContext null
+        withTimeoutOrNull(10_000) {
+            runCatching { svc.enableFridayAccessibilityService(allowExistingServices) }
+                .onFailure { _status.value = "Accessibility enable failed: ${it.message}" }
+                .getOrNull()
+        } ?: run { _status.value = "Accessibility enable timed out"; null }
+    }
+
+    suspend fun initFridayVirtualScreen(ownerToken: IBinder): String? = withContext(Dispatchers.IO) {
+        val svc = service ?: return@withContext null
+        withTimeoutOrNull(8_000) {
+            runCatching { svc.initFridayVirtualScreen(ownerToken) }
+                .onFailure { _status.value = "Virtual screen owner binding failed: ${it.message}" }
+                .getOrNull()
+        }
+    }
+
+    suspend fun createFridayVirtualDisplay(width: Int, height: Int, densityDpi: Int, surface: Surface): String? =
+        withContext(Dispatchers.IO) {
+            val svc = service ?: return@withContext null
+            withTimeoutOrNull(20_000) {
+                runCatching { svc.createFridayVirtualDisplay(width, height, densityDpi, surface) }
+                    .onFailure { _status.value = "Virtual display creation failed: ${it.message}" }
+                    .getOrNull()
+            }
+        }
+
+    suspend fun releaseFridayVirtualDisplay(displayId: Int): String? = withContext(Dispatchers.IO) {
+        val svc = service ?: return@withContext null
+        withTimeoutOrNull(20_000) {
+            runCatching { svc.releaseFridayVirtualDisplay(displayId) }
+                .onFailure { _status.value = "Virtual display release failed: ${it.message}" }
+                .getOrNull()
+        }
+    }
+
+    suspend fun launchFridayOnVirtualDisplay(displayId: Int): String? = withContext(Dispatchers.IO) {
+        val svc = service ?: return@withContext null
+        withTimeoutOrNull(20_000) {
+            runCatching { svc.launchFridayOnVirtualDisplay(displayId) }
+                .onFailure { _status.value = "Friday virtual display launch failed: ${it.message}" }
+                .getOrNull()
+        }
+    }
+
+    suspend fun tapFridayVirtualDisplay(displayId: Int, x: Int, y: Int): String? = withContext(Dispatchers.IO) {
+        val svc = service ?: return@withContext null
+        withTimeoutOrNull(8_000) {
+            runCatching { svc.tapFridayVirtualDisplay(displayId, x, y) }
+                .onFailure { _status.value = "Virtual display input failed: ${it.message}" }
+                .getOrNull()
+        }
+    }
+
+    suspend fun swipeFridayVirtualDisplay(
+        displayId: Int, x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Int
+    ): String? = withContext(Dispatchers.IO) {
+        val svc = service ?: return@withContext null
+        withTimeoutOrNull(8_000) {
+            runCatching { svc.swipeFridayVirtualDisplay(displayId, x1, y1, x2, y2, durationMs) }
+                .onFailure { _status.value = "Virtual display swipe failed: ${it.message}" }
+                .getOrNull()
+        }
+    }
+
+    suspend fun keyFridayVirtualDisplay(displayId: Int, keyCode: Int): String? = withContext(Dispatchers.IO) {
+        val svc = service ?: return@withContext null
+        withTimeoutOrNull(8_000) {
+            runCatching { svc.keyFridayVirtualDisplay(displayId, keyCode) }
+                .onFailure { _status.value = "Virtual display key failed: ${it.message}" }
+                .getOrNull()
+        }
+    }
+
+    suspend fun typeFridayVirtualDisplay(displayId: Int, text: String): String? = withContext(Dispatchers.IO) {
+        val svc = service ?: return@withContext null
+        withTimeoutOrNull(20_000) {
+            runCatching { svc.typeFridayVirtualDisplay(displayId, text) }
+                .onFailure { _status.value = "Virtual display text input failed: ${it.message}" }
+                .getOrNull()
+        }
     }
 
     /** Read the current Friday-only Doze exemption without changing device state. */

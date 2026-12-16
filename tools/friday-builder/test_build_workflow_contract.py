@@ -70,12 +70,16 @@ class BuildWorkflowContractTests(unittest.TestCase):
         self.assertEqual(canonical.read_bytes(), bundled.read_bytes())
         self.assertIn("Verify APK-bundled delivery plan matches canonical source", self.workflow)
 
-    def test_installable_apk_is_promoted_only_after_all_required_gates(self):
+    def test_debug_test_apk_is_promoted_only_after_all_required_gates(self):
         self.assertIn("name: unverified-debug-apk-candidate", self.workflow)
         gate = self.workflow.split("  verified-debug-apk:", 1)[1]
         for job in ("debug-apk", "android-emulator", "full-source-audit", "jvm-unit-tests", "jvm-test-results"):
             self.assertIn(f"- {job}", gate)
-        self.assertIn("name: friday-verified-debug-apk", gate)
+        self.assertIn("name: friday-verified-debug-test-apk", gate)
+        self.assertIn("candidate/INSTALLABILITY.txt", gate)
+        self.assertIn("This artifact is debug-signed and is for development/test validation only.", gate)
+        self.assertIn("same permanent signing certificate", gate)
+        self.assertIn("friday-signed-release-* artifact", gate)
         self.assertIn("unzip -t", gate)
         self.assertIn("sha256sum", gate)
 
