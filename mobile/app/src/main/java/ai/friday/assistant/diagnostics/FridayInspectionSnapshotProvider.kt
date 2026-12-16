@@ -5,6 +5,121 @@ import ai.friday.assistant.BuildConfig
 import ai.friday.assistant.FridayEngine
 import ai.friday.assistant.env.AndroidHostSnapshot
 
+internal fun speechLanguageSupportStatus(
+    requestedTag: String,
+    installed: List<String>,
+    pending: List<String>,
+    supported: List<String>
+): String {
+    val requested = java.util.Locale.forLanguageTag(requestedTag)
+    fun match(values: List<String>): String? {
+        if (values.any { it.equals(requestedTag, ignoreCase = true) }) return "EXACT"
+        if (values.any { candidate ->
+                val locale = java.util.Locale.forLanguageTag(candidate)
+                locale.language.equals(requested.language, ignoreCase = true) &&
+                    locale.country.isBlank() && requested.country.isNotBlank()
+            }) return "LANGUAGE_ONLY"
+        return null
+    }
+    return when {
+        match(installed) == "EXACT" -> "INSTALLED_EXACT"
+        match(installed) == "LANGUAGE_ONLY" -> "INSTALLED_LANGUAGE_ONLY"
+        match(pending) == "EXACT" -> "PENDING_DOWNLOAD_EXACT"
+        match(pending) == "LANGUAGE_ONLY" -> "PENDING_DOWNLOAD_LANGUAGE_ONLY"
+        match(supported) == "EXACT" -> "DOWNLOADABLE_EXACT"
+        match(supported) == "LANGUAGE_ONLY" -> "DOWNLOADABLE_LANGUAGE_ONLY"
+        else -> "UNSUPPORTED"
+    }
+}
+
+/**
+ * Queries the actual on-device recognizer for each requested locale. The
+ * query is asynchronous and cached; it never asks the online recognizer for
+ * language support and never starts microphone capture.
+ */
+private object OnDeviceSpeechLanguageSupportProbe {
+    private const val PREFS = "friday_voice_diagnostics"
+    private const val CACHE_TTL_MS = 6L * 60L * 60L * 1000L
+    private val inFlight = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    fun status(context: Context, localeTag: String): String {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) {
+            return "UNSUPPORTED_API"
+        }
+        val available = runCatching {
+            android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+        }.getOrNull()
+        if (available != true) return "SERVICE_UNAVAILABLE"
+
+        val appContext = context.applicationContext
+        val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val key = "on_device_language_support_${localeTag.lowercase().replace('-', '_')}"
+        val checkedAt = prefs.getLong("${key}_at", 0L)
+        val cached = prefs.getString(key, null)
+        if (cached != null && System.currentTimeMillis() - checkedAt in 0..CACHE_TTL_MS) {
+            return cached
+        }
+        scheduleProbe(appContext, localeTag, key)
+        return "CHECK_PENDING"
+    }
+
+    private fun scheduleProbe(context: Context, localeTag: String, key: String) {
+        if (!inFlight.add(localeTag)) return
+        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        handler.post {
+            val recognizer = runCatching {
+                android.speech.SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+            }.getOrElse {
+                persist(context, key, "CHECK_ERROR")
+                inFlight.remove(localeTag)
+                return@post
+            }
+            val request = android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, localeTag)
+                putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, localeTag)
+                putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            }
+            val executor = java.util.concurrent.Executor { command -> handler.post(command) }
+            try {
+                recognizer.checkRecognitionSupport(
+                    request,
+                    executor,
+                    object : android.speech.RecognitionSupportCallback {
+                        override fun onSupportResult(support: android.speech.RecognitionSupport) {
+                            val result = speechLanguageSupportStatus(
+                                requestedTag = localeTag,
+                                installed = support.installedOnDeviceLanguages,
+                                pending = support.pendingOnDeviceLanguages,
+                                supported = support.supportedOnDeviceLanguages
+                            )
+                            persist(context, key, result)
+                            runCatching { recognizer.destroy() }
+                            inFlight.remove(localeTag)
+                        }
+
+                        override fun onError(error: Int) {
+                            persist(context, key, "CHECK_ERROR")
+                            runCatching { recognizer.destroy() }
+                            inFlight.remove(localeTag)
+                        }
+                    }
+                )
+            } catch (_: Throwable) {
+                persist(context, key, "CHECK_ERROR")
+                runCatching { recognizer.destroy() }
+                inFlight.remove(localeTag)
+            }
+        }
+    }
+
+    private fun persist(context: Context, key: String, value: String) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(key, value)
+            .putLong("${key}_at", System.currentTimeMillis())
+            .apply()
+    }
+}
+
 /**
  * Captures only the strict live-inspection projection. It never exports the
  * richer support report or raw diagnostic/failure content; event evidence is
@@ -85,6 +200,8 @@ object FridayInspectionSnapshotProvider {
                 android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(context.applicationContext)
         }.getOrNull()
         val speechStatus = speechRecognitionStatus(onDeviceSpeechAvailable)
+        val speechRecognitionEnUs = OnDeviceSpeechLanguageSupportProbe.status(context.applicationContext, "en-US")
+        val speechRecognitionArEg = OnDeviceSpeechLanguageSupportProbe.status(context.applicationContext, "ar-EG")
         val systemTtsEnginePresent = runCatching {
             val intent = android.content.Intent(android.speech.tts.TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE)
             context.packageManager.queryIntentServices(intent, 0).isNotEmpty()
@@ -162,6 +279,8 @@ object FridayInspectionSnapshotProvider {
             microphonePermission = if (host.permissions["record_audio"] == true) "ready" else "permission_required",
             speechRecognition = speechStatus,
             onDeviceSpeechRecognitionAvailable = onDeviceSpeechAvailable,
+            speechRecognitionEnUs = speechRecognitionEnUs,
+            speechRecognitionArEg = speechRecognitionArEg,
             systemTtsEnginePresent = systemTtsEnginePresent,
             voiceModelInventory = voiceModelInventory,
             voiceTurnEventCount = voiceLifecycleEvents.size,
