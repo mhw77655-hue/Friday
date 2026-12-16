@@ -114,7 +114,9 @@ object VoiceListenTrace {
     fun fail(stage: String, detail: String) {
         synchronized(lock) {
             if (!active) return
-            if (stage.contains("timeout", ignoreCase = true)) timeoutFired = stage
+            if (stage.contains("timeout", ignoreCase = true)) {
+                timeoutFired = (timeoutFired?.split(",").orEmpty() + stage).distinct().joinToString(",")
+            }
             if (firstFailure == null) {
                 firstFailure = if (stage == "mic_wait_20s") {
                     when {
@@ -199,7 +201,7 @@ object VoiceListenTrace {
             )
             appendLocked(
                 "listen.verdict",
-                "firstStageProducingNothing=${firstFailure ?: "none"}; timeoutFired=${timeoutFired ?: "none"}; micWait20sFired=${timeoutFired == "mic_wait_20s"}; sttTimeout8sConfigured=$configuredSttTimeoutMs; sttTimeout8sFired=${timeoutFired == "stt_timeout_8s"}; platformTimeout30sFired=${timeoutFired == "platform_timeout_30s"}"
+                "firstStageProducingNothing=${firstFailure ?: "none"}; timeoutFired=${timeoutFired ?: "none"}; micWait20sFired=${timeoutFired?.split(",")?.contains("mic_wait_20s") == true}; sttTimeout8sConfigured=$configuredSttTimeoutMs; sttTimeout8sFired=${timeoutFired?.split(",")?.contains("stt_timeout_8s") == true}; platformTimeout30sFired=${timeoutFired?.split(",")?.contains("platform_timeout_30s") == true}"
             )
             active = false
             publishLocked()
