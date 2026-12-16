@@ -24,6 +24,10 @@ import kotlin.math.sqrt
 
 private const val TAG = "VoiceOutputPath"
 
+internal fun shouldPropagateVoiceOutputError(error: Throwable): Boolean =
+    error is VirtualMachineError || error is ThreadDeath
+
+
 internal fun createVoiceOutputFailureReport(
     cause: String,
     fallbackUsed: Boolean
@@ -144,6 +148,7 @@ class VoiceOutputPath(
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (e: Throwable) {
+                if (shouldPropagateVoiceOutputError(e)) throw e
                 val cause = e.message ?: e::class.java.simpleName
                 reportHabitatFailure("Voice output pipeline threw: " + cause, fallbackUsed = false)
                 SpeechBridge.updateStatus("VOICE OUTPUT FAILED: " + cause)
@@ -210,6 +215,7 @@ class VoiceOutputPath(
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (e: Throwable) {
+                if (shouldPropagateVoiceOutputError(e)) throw e
                 val cause = e.message ?: e::class.java.simpleName
                 reportHabitatFailure("Streaming voice output pipeline threw: " + cause, fallbackUsed = false)
                 SpeechBridge.updateStatus("VOICE OUTPUT FAILED: " + cause)
