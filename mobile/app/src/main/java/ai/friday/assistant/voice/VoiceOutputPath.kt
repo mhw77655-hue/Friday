@@ -383,7 +383,11 @@ class VoiceOutputPath(
                 Thread.sleep(20)
             }
             _audioLevel.value = 0f
-            runCatching { track.stop() }
+            try {
+                track.stop()
+            } catch (cleanup: Throwable) {
+                if (shouldPropagateVoiceOutputError(cleanup)) throw cleanup
+            }
             true
         } catch (e: Throwable) {
             Log.w(TAG, "playback failed: ${e.message}")
