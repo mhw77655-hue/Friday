@@ -27,6 +27,12 @@ private const val TAG = "VoiceOutputPath"
 internal fun shouldPropagateVoiceOutputError(error: Throwable): Boolean =
     error is VirtualMachineError || error is ThreadDeath
 
+internal fun audioTrackPlaybackCompleted(
+    totalFrames: Int,
+    playedFrames: Int,
+    utteranceStillCurrent: Boolean
+): Boolean = !utteranceStillCurrent || (totalFrames > 0 && playedFrames >= totalFrames)
+
 
 internal fun createVoiceOutputFailureReport(
     cause: String,
@@ -359,6 +365,9 @@ class VoiceOutputPath(
         val pcm = Pcm16WavReader.read(file, channels) ?: return false
         val encoding = AudioFormat.ENCODING_PCM_16BIT
         val channelMask = if (channels >= 2) AudioFormat.CHANNEL_OUT_STEREO else AudioFormat.CHANNEL_OUT_MONO
+        val bytesPerFrame = channels.coerceAtLeast(1) * 2
+        val totalFrames = pcm.size / bytesPerFrame
+        if (sampleRate <= 0 || totalFrames <= 0) return false
         val minBuf = AudioTrack.getMinBufferSize(sampleRate, channelMask, encoding).coerceAtLeast(pcm.size)
         val track = AudioTrack.Builder()
             .setAudioAttributes(
@@ -377,22 +386,33 @@ class VoiceOutputPath(
             .build()
         return try {
             if (!isCurrentUtterance(utteranceToken)) return true
-            track.write(pcm, 0, pcm.size)
+            var offset = 0
+            while (offset < pcm.size) {
+                val written = track.write(pcm, offset, pcm.size - offset)
+                if (written <= 0) return false
+                offset += written
+            }
             track.play()
             nativePlaybackActive = true
             _isSpeaking.value = true
-            val bytesPerFrame = channels.coerceAtLeast(1) * 2
-            val totalFrames = pcm.size / bytesPerFrame
             val windowFrames = (sampleRate / 25).coerceAtLeast(1)
+            val deadlineMs = android.os.SystemClock.elapsedRealtime() +
+                (totalFrames.toLong() * 1000L / sampleRate) + 5_000L
             while (track.playState == AudioTrack.PLAYSTATE_PLAYING && isCurrentUtterance(utteranceToken)) {
                 val playedFrames = track.playbackHeadPosition.coerceAtLeast(0).coerceAtMost(totalFrames)
                 val firstFrame = (playedFrames - windowFrames).coerceAtLeast(0)
                 val firstByte = firstFrame * bytesPerFrame
                 val endByte = playedFrames * bytesPerFrame
                 _audioLevel.value = pcmWindowLevel(pcm, firstByte, endByte)
+                if (android.os.SystemClock.elapsedRealtime() > deadlineMs) return false
                 Thread.sleep(20)
             }
             _audioLevel.value = 0f
+            if (!isCurrentUtterance(utteranceToken)) return true
+            val finalPlayedFrames = track.playbackHeadPosition.coerceAtLeast(0).coerceAtMost(totalFrames)
+            if (!audioTrackPlaybackCompleted(totalFrames, finalPlayedFrames, utteranceStillCurrent = true)) {
+                return false
+            }
             try {
                 track.stop()
             } catch (cleanup: Throwable) {
