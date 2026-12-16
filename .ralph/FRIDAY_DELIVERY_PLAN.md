@@ -1,7 +1,7 @@
 # FRIDAY — The Unified Vision and Delivery Plan
 
-**Plan revision:** 2026-12-15  
-**Last reconciled:** 2026-12-15 — 1.0.1475 physical acceptance and current-main integration  
+**Plan revision:** 2026-12-16  
+**Last reconciled:** 2026-12-16 — Shizuku UI-control implementation merged; mainline verification pending  
 **Status:** sole active delivery plan  
 **Product:** Friday — one continuing digital individual  
 **Android identity:** `ai.friday.assistant`  
@@ -5217,12 +5217,12 @@ The dedicated Android Live Control v2 path is now proven end-to-end for authenti
 - The embedded OmniRoute subscription-only provider is the Builder resource path. Its pool is empty because no usable locally encrypted inference key is available. Friday Settings contains the owner-facing flow to start embedded OmniRoute, provision a restricted inference-only key, sign in to an eligible subscription provider, and test the subscription route. No paid fallback is permitted.
 - The live Builder ledger contains six queued parent objective tasks; objectives B–E are blocked after six free-resource/decomposition attempts with `resume_requires_owner_action=true`. The Builder cannot resume them until an eligible resource is configured and an owner kick is authorized.
 
-**Result:** direct typed Live Control and fresh privacy-minimised inspection are now working. Full UI operation still requires the owner's Android accessibility toggle; Builder execution still requires the owner to complete the in-app no-additional-payment OmniRoute provider setup. These are separate from the neural-model resource governor and physical voice acceptance gates.
+**Result:** direct typed Live Control and fresh privacy-minimised inspection are working. The merged Shizuku UI-control implementation now provides an owner-authorized path to enable Friday's AccessibilityService and operate a separate virtual display; it is not accepted until a signed mainline build passes the handset tests below. Builder execution still requires the owner to complete the in-app no-additional-payment OmniRoute provider setup. These are separate from the neural-model resource governor and physical voice acceptance gates.
 
 
 ### 48.25.51 — 2026-12-15: Shizuku-owned Accessibility activation and isolated second-screen control
 
-**Status: source implementation under PR #506; exact-head CI, signed-candidate installation and physical acceptance are pending. Do not claim live UI control until the signed build is installed and the handset tests pass.**
+**Status: merged to `main` as `574f2455f96d6d36442715ab180a573018e6b3af` (PR #506). PR-head Android/JVM, disposable-device, source-audit and Live Control v2 workflows passed. Mainline build, formal-contract and Live Control workflows were queued at reconciliation time. A signed release candidate and physical handset acceptance are still pending. Do not claim live UI control until the signed build is installed and the handset tests pass.**
 
 #### Confirmed root causes and source changes
 
@@ -5243,8 +5243,8 @@ The dedicated Android Live Control v2 path is now proven end-to-end for authenti
 
 #### Required verification before acceptance
 
-1. Dedicated Live Control v2 tests pass for every new operation, argument contract, scope and privacy rule.
-2. Full Android build and JVM/Android Binder tests pass on the exact PR head; the signed release candidate is built from that exact verified main commit.
+1. **Passed on PR head `a7b51d9e7c67d2e1ba439ddcd26401e3e2d24fa1`:** dedicated Live Control v2 tests for the new operations, argument contracts, scope and privacy rules; Android build, six JVM shards, Android Binder/disposable-device tests and whole-source audit.
+2. **Pending on merged main:** complete mainline build/formal-contract/Live Control workflows, then build a signed release candidate from the exact verified main commit. The PR's debug test APK is not a production-installable update.
 3. Install the signed candidate on the enrolled ARM64 Android 14 handset; verify version, versionCode, signing certificate and source revision.
 4. Execute ui.act with action enable_accessibility through the authenticated Live Control channel. Verify settings read-back and that Friday's AccessibilityService actually connects; a setting value alone is insufficient.
 5. Execute ui.act with action second_screen_start; require a positive display ID, verified Friday task visibility, a fresh post-launch ImageReader frame and a screenshot visibly showing Friday on that display.
