@@ -76,7 +76,7 @@ class HybridVoiceSpeechRecognizerPortTest {
 
         assertEquals(warning, failure)
         assertEquals(240, failure?.length)
-        assertFalse(failure.orEmpty().contains("\\n"))
+        assertFalse(failure.orEmpty().contains('\n'))
     }
 
 }
