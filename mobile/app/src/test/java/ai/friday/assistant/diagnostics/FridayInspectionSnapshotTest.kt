@@ -126,7 +126,9 @@ class FridayInspectionSnapshotTest {
             systemTtsEnginePresent = true,
             voiceModelInventory = JSONObject().put("models", JSONArray().put(JSONObject().put("id", "moonshine-en").put("present", false))),
             voiceTurnEventCount = 3,
-            voiceTurnStageCounts = mapOf("FINAL_TRANSCRIPT_RECEIVED" to 1, "TTS_COMPLETED" to 1)
+            voiceTurnStageCounts = mapOf("FINAL_TRANSCRIPT_RECEIVED" to 1, "TTS_COMPLETED" to 1),
+            sttFailureCount = 2,
+            sttLastFailureCode = "PLATFORM_RECOGNIZER_ERROR"
         )
         val remote = snapshot.toRemoteJson()
         assertEquals(FridayInspectionSnapshot.REMOTE_SCHEMA, remote.getString("schema"))
@@ -142,6 +144,8 @@ class FridayInspectionSnapshotTest {
         assertEquals(3, remote.getInt("voice_turn_event_count"))
         assertEquals(1, remote.getJSONObject("voice_turn_stage_counts").getInt("FINAL_TRANSCRIPT_RECEIVED"))
         assertEquals(1, remote.getJSONObject("voice_turn_stage_counts").getInt("TTS_COMPLETED"))
+        assertEquals(2, remote.getInt("stt_failure_count"))
+        assertEquals("PLATFORM_RECOGNIZER_ERROR", remote.getString("stt_last_failure_code"))
         assertEquals(1, remote.getInt("inference_active_model_count"))
         assertEquals(2, remote.getInt("inference_active_generation_count"))
         assertEquals(2, remote.getJSONArray("inference_capabilities").length())
