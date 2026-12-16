@@ -1,0 +1,1282 @@
+Repository status update (1)
+============================
+
+ChatGPT:
+You're right. And I've now gone back and examined the actual Friday engineering history. I owe you a correction.
+We already did the hard architectural work for OmniRoute. I should have been finishing that implementation instead of proposing OpenCode, Codex and another agent architecture.
+What Friday already has
+I found the actual history:
+
+PR #468 merged the OmniRoute Builder integration.
+Friday has an embedded OmniRoute runtime.
+The Android runtime has an isolated Node process.
+Builder uses the auto/subscription route.
+It rejects payment-required responses and has no paid API fallback.
+Builder has repository access and the candidate-generation workflow.
+
+The actual blocker
+Confirmed in December 15 device evidence
+Issue #186 records the actual live-device diagnosis:
+
+
+
+Component
+Status
+
+
+
+OmniRoute runtime
+Implemented
+
+
+Builder integration
+Implemented
+
+
+GitHub credentials
+Configured
+
+
+Local Builder execution
+Disabled intentionally
+
+
+Eligible cloud inference resource
+Zero
+
+
+Provider authentication
+Not completed
+
+
+Builder task execution
+Blocked
+
+
+The important distinction:
+OmniRoute is not the missing feature. Its usable inference provider is missing.
+The existing Friday setup expects a connected subscription provider and a locally encrypted inference key. The service being healthy does not mean an AI provider is authenticated or capable of answering requests.
+What I should work on now
+I am returning to the existing delivery objective, not creating another competing architecture.
+
+Trace the entire embedded OmniRoute startup and authentication flow.
+Identify why provider onboarding and credential persistence aren't completing.
+Verify model discovery and the auto/subscription route.
+Verify actual streaming and tool-calling compatibility with Friday Builder.
+Repair Builder's blocked-task recovery and dispatch.
+Run a real repository investigation and patch-generation task through OmniRoute.
+Verify that it produces a valid candidate, passes CI and survives interruption.
+
+No paid API fallback. No reducing Friday's Android security. No replacing OmniRoute with another gateway.
+One distinction I won't hide: the existing route uses subscription quota, not unlimited free inference. If the configured provider requires an existing subscription, we must respect that.
+And I accept responsibility for the drift. I made an unnecessary documentation-only commit (f08ba4c) instead of advancing the already-existing OmniRoute objective. I won't pretend that was meaningful product progress.
+The correct target is OmniRoute integration and Builder execution, followed by the unfinished cooperation objective #186.
+That's where I should have been working all along.
+
+You:
+I need you to go inspect Friday entire history from the top to bottom and come and tell me every single blocker and every unfinished work there's Web search $superpowers
+
+ChatGPT:
+I'm going to do this as a full forensic audit, not another quick status check.
+I'll inspect Friday from its earliest recorded development through the current main branch, reconcile the delivery plan against actual code, and trace unfinished work through issues, pull requests, commits, CI, release history and the forensic reports.
+I'll use the Superpowers engineering methodology you explicitly requested. I will distinguish confirmed blockers from suspected problems, completed work from merely documented work, and physical-device tests from emulator or source-only evidence.
+Repository under investigation: mhw77655-hue/Friday.
+Friday forensic audit — findings as of December 16, 2026
+I found a substantially larger unfinished-work inventory than the recent conversations suggested.
+The biggest problem isn't that Friday has no implementation. It is that Friday has accumulated a large amount of implemented infrastructure without completing the end-to-end product acceptance that proves those systems actually work together.
+There are also old, still-open objectives that have been overtaken by newer implementations, and several important capabilities that remain incomplete despite having extensive source code.
+I want to distinguish what I verified from what still needs investigation.
+1. Current repository reality
+
+  
+    **Friday / main**
+    Accessible
+  
+  
+  Full commit: `f08ba4c80e1f10e4dde3d95ae195c10fd8431337`
+  
+  
+    
+      
+      Open issues
+    
+    
+      
+      Open pull requests
+    
+    
+      
+      Branches in first listing
+    
+    
+      
+      GitHub open issue/PR count
+    
+  
+  The latest commit is documentation-only. The previous application commit is `179e572ebe8e0a7719e7c75bf294c6d7d4368429`.
+  [Repository](https://github.com/mhw77655-hue/Friday) · [Commits](https://github.com/mhw77655-hue/Friday/commits/main) · [Issues](https://github.com/mhw77655-hue/Friday/issues) · [Pull requests](https://github.com/mhw77655-hue/Friday/pulls)
+CI and releases
+The previously discussed CI run is now complete:
+
+Main build 49692856564: success.
+Signed-release workflow 49696571962: success.
+These runs target the 179e572 application commit, not the later documentation-only f08ba4c commit.
+
+Main build
+Signed-release workflow
+This is good source/build evidence. It does not establish successful installation or physical-device acceptance.
+2. The actual blockers — ranked by importance
+These are the major unfinished workstreams I identified from the canonical plan and live open issues.
+
+  
+    **A. Real local neural intelligence**
+    Critical
+  
+  **Issues:** [#501](https://github.com/mhw77655-hue/Friday/issues/501), [#421](https://github.com/mhw77655-hue/Friday/issues/421), [#324](https://github.com/mhw77655-hue/Friday/issues/324), [#325](https://github.com/mhw77655-hue/Friday/issues/325), [#326](https://github.com/mhw77655-hue/Friday/issues/326)  Confirmed:
+
+The Qwen3 0.6B Q4_K_M profile is installed and SHA-256 verified in the 1.0.1475 device evidence.
+Actual production inference is still rejected by the memory admission policy.
+Friday consequently remains on HEURISTIC rather than genuine local neural generation.
+The current dense-weight loading architecture has not demonstrated safe operation within the device's memory budget.
+
+  Remaining:
+
+Measure actual peak and steady-state worker memory.
+Investigate memory-mapped or streaming dense-weight loading.
+Verify KV-cache and scratch allocation.
+Implement a compatible runtime solution.
+Prove real offline token generation, repeated turns and unload/reload on the phone.
+
+  Issue #324 is a separate sparse-model experiment. It must not be mistaken for the dense-model solution.
+  
+  
+    B. OmniRoute and Builder
+    Critical
+  
+  Issues: #186, #391, #396, #175, #268
+  Confirmed:
+
+OmniRoute was embedded through PR #472.
+Builder was switched toward OmniRoute through PR #468.
+Candidate CI preparation was added through PRs #491 and #494.
+Friday has repository and candidate-generation infrastructure.
+
+  Remaining:
+
+Prove provider authentication and actual usable inference.
+Verify zero-cost/subscription routing without silently using paid APIs.
+Prove streaming and tool-call compatibility.
+Prove Builder can investigate a real repository task through OmniRoute.
+Prove candidate generation, isolated verification, review and recovery.
+Complete the durable engineering workspace and worker-resumption architecture.
+
+  Important: #396 records that the existing Railway project is an inspection service, not a persistent engineering workspace, and previous Railway agent execution encountered HTTP 402 usage limits. GitHub Actions is disposable infrastructure, not a persistent workstation.
+  I do not consider OmniRoute complete merely because its runtime starts.
+  
+  
+    C. Complete voice conversation
+    Critical
+  
+  Issue: #270
+  Confirmed source work:
+
+Production turn lifecycle wiring.
+Speech recognition integration.
+Streaming speech output.
+Multiple synthesis providers.
+Voice diagnostics.
+
+  Remaining:
+
+Prove microphone input reaches the real cognition pipeline.
+Prove the answer reaches TTS and is audibly played.
+Verify cancellation, interruption and barge-in.
+Test Egyptian Arabic (ar-EG) and Arabic/English switching on the actual handset.
+Distinguish native synthesis from Android TTS fallback.
+
+  Source integration is not evidence of a working audible conversation.
+  
+  
+    D. Complete Android control
+    Partially implemented
+  
+  Issues: #208, #217, #169, #78
+  Confirmed:
+
+Shizuku integration.
+Accessibility activation implementation.
+Typed Binder operations.
+Virtual-display implementation.
+Second-screen lifecycle improvements.
+
+  PRs #506, #507 and #508 are merged.
+  Remaining:
+
+Verify Accessibility activation on the physical device.
+Verify Shizuku UID and effective privileges per operation.
+Test process cleanup after force-stop.
+Prove second-display screenshots and actual interaction.
+Complete package management, including safe uninstall and restoration.
+Expand the verified capability surface beyond the operations already implemented.
+
+  The Canta-class requirement in #217 is particularly important: Friday must be able to diagnose and manage the owner's installed applications, not simply inspect her own memory.
+  
+  
+    E. Whole-app correctness
+    Incomplete audit
+  
+  Issues: #403, #385, #393
+  Remaining:
+
+Inventory every screen, destination and button.
+Find inert and misleading settings.
+Reconcile model status across all diagnostic interfaces.
+Verify CPU, RAM, thermal and process telemetry.
+Separate scheduled Builder work from actually executing work.
+Ensure all user-visible readiness claims have real evidence.
+
+  The existing issue #403 explicitly says the complete screen/action inventory and physical acceptance are incomplete.
+  
+  
+    F. Live diagnostic collaboration
+    Incomplete
+  
+  Issues: #188, #233, #204
+  Remaining:
+
+A reliable live-device evidence path.
+Durable task submission and status through the direct tunnel.
+Owner-controlled diagnostic capture and redaction.
+Source-correlated device evidence.
+Reconnect, expiry and revocation acceptance.
+A complete engineering feedback loop.
+
+  The repository documents a successful earlier read-only connection, but also subsequent offline observations. It cannot be treated as continuously available.
+  
+  
+    G. Recovery and autonomous repair
+    Acceptance outstanding
+  
+  Issues: #72, #169, #175, #2
+  Remaining:
+
+Demonstrate a real failure being identified.
+Diagnose the exact candidate and reproduce the failure.
+Generate a bounded repair.
+Independently test the repaired candidate.
+Preserve recovery checkpoints.
+Verify promotion and rollback.
+
+  Friday has parts of the repair architecture, but a complete installed-Friday-to-successful-repair episode remains unproven.
+
+3. Full open-issue inventory
+I retrieved 46 open issues. These are the records that need reconciliation against the implementation and acceptance evidence.
+
+
+
+Area
+Open issue numbers
+
+
+
+Neural inference and models
+#501, #421, #393, #326, #325, #324
+
+
+OmniRoute, Builder and engineering
+#505, #482, #465, #396, #391, #186, #175, #172, #2
+
+
+Android and device capabilities
+#379, #378, #217, #208, #78, #77
+
+
+Voice and cognition
+#270, #269, #266, #203, #192, #191, #190, #189, #184
+
+
+Diagnostics and truth
+#385, #204, #188, #233, #168
+
+
+Recovery and continuity
+#169, #268, #73, #72, #74
+
+
+UI and product experience
+#403, #187
+
+
+Security and delivery
+#234, #76, #75
+
+
+Additional open issues that need specific triage:
+
+#271: WorkManager foreground-service crash verification.
+#391: provider-neutral Builder routing.
+#396: persistent engineering workspace.
+#444 is closed, but its zero-price OVH resource registration needs to be distinguished from an actually working inference resource.
+
+An open issue is not automatically proof that its implementation is missing. Some have been partially addressed by later PRs. Their closure must be decided using the latest source and acceptance evidence, not simply the issue status.
+4. Open pull requests and accumulated development debt
+There are five open PRs:
+
+
+
+PR
+Subject
+My assessment
+
+
+
+#502
+Shizuku stale UserService repair
+Superseded by merged #507; reconcile and close if redundant
+
+
+#277
+Exact-target approval consumption
+Requires current-source and security review
+
+
+#276
+Sentinel, Android and recovery test hardening
+Requires current-source and CI reconciliation
+
+
+#116
+Friday Table architecture
+Old proposal; reconcile with canonical plan
+
+
+#115
+Builder and AI-pool acceptance
+Old proposal; reconcile with current Builder architecture
+
+
+There is a larger issue: the first branch listing contains more than 100 branches, many with names beginning audit/, build/, feat/, fix/ and docs/.
+The repository's own AGENTS.md says to use main as the canonical product line and avoid competing development branches. This branch accumulation creates a real risk of duplicated work and abandoned fixes.
+It needs a branch-to-main reconciliation, not indiscriminate deletion.
+5. Important historical work that must not be repeated
+I found evidence of substantial existing implementations.
+These should be treated as assets, not rebuilt:
+
+
+
+Existing work
+Evidence
+
+
+
+OmniRoute embedded runtime
+PR #472
+
+
+Builder cloud routing
+PR #468
+
+
+Candidate sandbox preparation
+PRs #491, #494
+
+
+Voice lifecycle diagnostics
+PRs #464, #495
+
+
+Runtime forensic tracing
+PR #490
+
+
+Shizuku orphan recovery
+PR #489
+
+
+Imported model integrity checks
+PR #485
+
+
+Builder objective queue recovery
+PR #463
+
+
+Native POINT embeddings
+PR #497
+
+
+Accessibility and second display
+PR #506
+
+
+Shizuku stale-service repair
+PR #507
+
+
+Virtual-display power and cleanup
+PR #508
+
+
+The existence of these merged changes does not establish full product acceptance. But it does establish that Friday already has significant infrastructure to finish.
+6. Older issues and stale historical requirements
+Several records need careful reconciliation because they refer to old installed versions or earlier architecture.
+Examples:
+
+#421 contains older Qwen3.5 2B and 1.0.1261 device evidence. The newer #501 evidence describes Qwen3 0.6B on 1.0.1475.
+#393 describes an older discrepancy between imported-model inventory and inspection snapshots.
+#184 concerns an older installed-app conversation/continuity repair.
+#208 and #217 contain older installed-version references.
+#188 documents earlier successful and unsuccessful live-inspection sessions.
+
+These cannot simply be treated as current failures. They must be checked against the newer source, current device evidence and the actual acceptance requirements.
+7. The canonical plan is the authority
+I read the current .ralph/FRIDAY_DELIVERY_PLAN.md, .ralph/VISION.md, .ralph/OWNER_WORDS.md, AGENTS.md and REPO_FACTS.md.
+The current plan's priorities are much broader than the latest handful of GitHub issues:
+
+A useful, continuous offline seed.
+A complete voice-first presence.
+Developmental individuality and relationship continuity.
+Universal perception, understanding and action.
+Liquid Symbiosis and resource adaptation.
+Builder, capability acquisition and self-development.
+An intrinsic immune system and verified delivery.
+
+The plan explicitly rejects pretending that a running service, declared component, green CI or model-generated explanation proves a production capability.
+That is the right standard.
+
+8. What I have not yet established
+I will not call this a literally complete top-to-bottom historical audit yet.
+The repository's history extends back to September, and my inspection in this pass covered the current mainline, recent commit history, the first 100 listed branches, all 46 open issues, all five open PRs and key canonical documents.
+I have not yet exhaustively traversed every historical commit, every closed issue, every merged PR, every historical workflow artifact and every supporting architecture document. Nor have I independently inspected every Android source file or re-run the physical-device acceptance tests.
+Those are material gaps. I won't conceal them behind a confident-sounding report.
+9. The correct order of work
+My recommended order is:
+
+  
+    **Stabilize the current baseline**Reconcile all merged PRs, open PRs, stale branches, maintenance issues and current release provenance.
+
+  
+  
+    **Finish OmniRoute and Builder**Prove the actual free/subscription inference path and a complete real coding task. This is the engineering capability needed to accelerate the rest.
+
+  
+  
+    **Repair real local inference**Solve the Qwen3 0.6B memory problem without reducing the Android safety reserve.
+
+  
+  
+    **Complete voice**Make the full microphone-to-understanding-to-audible-response cycle work.
+
+  
+  
+    **Finish Android capabilities**Verify Shizuku, Accessibility, virtual display, package management and resource cleanup.
+
+  
+  
+    **Complete whole-app acceptance**Test every screen, action, setting, diagnostic and navigation path.
+
+  
+  
+    **Finish autonomous recovery**Demonstrate a genuine failure-to-repair-to-independent-verification cycle.
+
+  
+My most important conclusion: Friday is not one feature away from completion. It has seven interconnected delivery objectives, with several existing implementations awaiting real integration or acceptance. OmniRoute, local inference, voice and the physical Android body are the most consequential immediate blockers.
+I also found a process problem: too much work has been recorded as individual fixes and PRs without a single continuously reconciled acceptance ledger. That is one reason the same problems keep resurfacing.
+The next audit pass should be a source-by-source and commit-by-commit reconciliation, producing one definitive blocker ledger in the canonical delivery plan—not another competing roadmap or another documentation-only milestone.
+
+You:
+Hay givr me thr full delivery plan based on the current state
+
+ChatGPT:
+This is the delivery plan I would use to finish Friday from its actual development state—not restart the project, replace existing systems, or create another parallel architecture.
+The governing rule is: finish what already exists, repair what is broken, and accept nothing without evidence.
+FRIDAY — COMPLETE PRODUCT DELIVERY PLAN
+
+  
+    **Delivery baseline**
+    Not yet accepted
+  
+  **Repository:** `mhw77655-hue/Friday`  Baseline commit: f08ba4c80e1f10e4dde3d95ae195c10fd8431337
+  Application baseline: 179e572ebe8e0a7719e7c75bf294c6d7d4368429
+  Delivery authority: .ralph/FRIDAY_DELIVERY_PLAN.md
+  Strategy: Preserve existing architecture; finish and verify the complete product.
+
+1. Final product definition
+Friday must become one continuous digital individual with an Android body, local capabilities, remote resources and the ability to develop herself.
+The finished product must have:
+
+Persistent identity, memory and continuity.
+Natural voice-first interaction.
+Genuine reasoning and local intelligence.
+Complete Android perception and control.
+Adaptive resource management.
+An autonomous engineering and development capability.
+Recovery, security and verified self-maintenance.
+A coherent, reliable user experience.
+
+A component existing in source code is not completion. Each capability must work through the actual application.
+
+2. Priority 0 — Establish and protect the baseline
+First priority
+Objective: Establish one trustworthy version of Friday before further feature work.
+Tasks:
+
+[ ] Verify latest main SHA and repository state.
+[ ] Verify the canonical delivery plan and owner requirements.
+[ ] Reconcile all open PRs against merged implementations.
+[ ] Identify obsolete branches and duplicate fixes.
+[ ] Inspect all outstanding CI failures and warnings.
+[ ] Verify release signing and APK provenance.
+[ ] Identify the actual installed handset version.
+[ ] Reconcile the 1.0.1475 forensic evidence with subsequent builds.
+[ ] Inspect the four uploaded screenshot ZIP archives and their inspection workflow.
+[ ] Produce a definitive objective ledger.
+
+Acceptance criteria
+
+One canonical branch.
+No unaccounted-for release candidates.
+No duplicated active repairs.
+Every objective has an owner, source location, test and acceptance condition.
+Existing working features remain protected.
+
+Deliverable: a verified baseline and dependency map.
+3. Priority 1 — Finish OmniRoute and Builder
+Critical blocker
+Objective: Give Friday a functioning engineering agent without mandatory paid API tokens.
+Existing architecture to preserve:
+
+Embedded OmniRoute.
+Builder integration.
+auto/subscription routing.
+Existing GitHub authentication.
+Candidate-generation infrastructure.
+Existing Android runtime.
+
+Relevant historical work includes PRs #468, #472, #491 and #494, and issue #186.
+Implementation tasks
+A. Provider and authentication
+
+[ ] Trace the complete OmniRoute startup lifecycle.
+[ ] Repair provider onboarding.
+[ ] Verify encrypted credential persistence.
+[ ] Verify subscription authentication.
+[ ] Verify free-model routing.
+[ ] Verify model discovery.
+[ ] Reject paid routes unless explicitly authorized.
+[ ] Implement clear recovery when providers become unavailable.
+
+B. Actual inference
+
+[ ] Complete a real prompt through OmniRoute.
+[ ] Verify streaming responses.
+[ ] Verify tool calling.
+[ ] Verify cancellation.
+[ ] Verify reconnect and interrupted requests.
+[ ] Verify provider fallback without accidental billing.
+
+C. Builder
+
+[ ] Complete real repository discovery.
+[ ] Complete source inspection.
+[ ] Generate an actual code patch.
+[ ] Execute tests.
+[ ] Generate a candidate artifact.
+[ ] Verify the candidate independently.
+[ ] Implement durable task recovery.
+[ ] Verify approval and promotion boundaries.
+[ ] Verify rollback.
+
+Acceptance test
+Give Friday an actual GitHub repair task. Friday must investigate, identify a defect, generate a patch, test it and present evidence of the result.
+A successful HTTP response is not sufficient.
+4. Priority 2 — Repair local neural intelligence
+Critical blocker
+Objective: Achieve real offline neural inference without sacrificing Android stability.
+Relevant issues: #501, #421, #324, #325 and #326.
+Existing evidence:
+
+Qwen3 0.6B Q4_K_M profile.
+Approximately 1,995 MiB available RAM in the reported load attempt.
+Admission rejection.
+HEURISTIC fallback.
+Existing 1,536 MiB Android reserve.
+Existing 512 MiB native-worker allowance.
+
+Engineering work
+A. Memory accounting
+
+[ ] Trace the exact admission calculation.
+[ ] Record the individual model, tokenizer, worker and reserve components.
+[ ] Measure worker RSS, PSS and VmHWM.
+[ ] Capture Android memory pressure.
+[ ] Measure cold and warm loading.
+[ ] Separate peak load memory from steady-state memory.
+[ ] Verify actual KV-cache precision.
+[ ] Measure scratch buffers and tensor repacking.
+
+B. Loader repair
+
+[ ] Investigate issue #501's dense-weight loading architecture.
+[ ] Prototype bounded streaming or memory-mapped tensor loading.
+[ ] Avoid unnecessary dense copies.
+[ ] Ensure cancellation releases partially allocated resources.
+[ ] Ensure unload actually releases resident allocations.
+[ ] Keep the Android safety reserve intact.
+
+C. Inference acceptance
+
+[ ] Load the actual pinned model.
+[ ] Generate real tokens offline.
+[ ] Complete multiple consecutive turns.
+[ ] Test interruption.
+[ ] Test unload and reload.
+[ ] Test application restart.
+[ ] Test foreground responsiveness under memory pressure.
+[ ] Confirm HEURISTIC is not silently reported as neural inference.
+
+Acceptance test
+Friday must perform genuine local inference on the phone, remain responsive and recover its memory after unloading.
+5. Priority 3 — Complete the voice organism
+Critical blocker
+Relevant issue: #270.
+Existing source includes speech recognition, VoiceOrganismHost, VoiceOutputPath, streaming speech and several TTS providers.
+Work
+
+[ ] Complete microphone permission and lifecycle handling.
+[ ] Verify actual recognition results.
+[ ] Verify recognition reaches the cognition pipeline.
+[ ] Verify cognition produces a response.
+[ ] Verify streaming speech output.
+[ ] Verify audio is physically audible.
+[ ] Verify interruption and barge-in.
+[ ] Verify speech cancellation.
+[ ] Verify TTS provider fallback.
+[ ] Verify model acquisition and resource cleanup.
+[ ] Verify Arabic and English switching.
+[ ] Test Egyptian Arabic separately from Modern Standard Arabic.
+[ ] Measure first-audio latency and complete-turn latency.
+
+Acceptance test
+Speak naturally to Friday, receive a meaningful response and hear her answer without manually invoking separate components.
+Repeat across application restarts and network loss.
+6. Priority 4 — Complete Android perception and control
+Partially implemented
+Existing capabilities include Accessibility, Shizuku, typed operations and virtual-display infrastructure.
+Relevant issues: #208, #217, #169 and #78.
+A. Accessibility
+
+[ ] Verify service activation.
+[ ] Verify accessibility node discovery.
+[ ] Verify text extraction.
+[ ] Verify scrolling and navigation.
+[ ] Verify clicking and typing.
+[ ] Verify foreground application detection.
+[ ] Verify recovery when the service disconnects.
+
+B. Shizuku
+
+[ ] Verify actual Shizuku connection.
+[ ] Verify effective UID.
+[ ] Verify privileges per operation.
+[ ] Verify operation-specific authorization.
+[ ] Verify stale UserService recovery.
+[ ] Verify process cleanup after force-stop.
+[ ] Verify failure recovery after Shizuku restarts.
+
+C. Second screen
+
+[ ] Verify virtual display creation.
+[ ] Verify display ID.
+[ ] Verify rendering.
+[ ] Verify screenshots of the separate display.
+[ ] Verify taps, swipes and typing.
+[ ] Verify navigation.
+[ ] Verify physical display independence.
+[ ] Verify lifecycle and resource release.
+
+D. Application management
+
+[ ] Complete installed-package inventory.
+[ ] Complete application inspection.
+[ ] Verify launch and force-stop.
+[ ] Verify package enable/disable where supported.
+[ ] Verify safe uninstall and recovery.
+[ ] Verify permission and capability diagnostics.
+
+Acceptance test
+Friday must inspect and operate actual Android applications, including a complete second-display interaction test, without compromising owner control or Android security.
+7. Priority 5 — Complete memory, identity and continuity
+Objective: Friday must remain one continuous individual rather than behaving like a collection of disconnected sessions.
+Work
+
+[ ] Audit identity persistence.
+[ ] Audit memory creation and retrieval.
+[ ] Verify conversation continuity.
+[ ] Verify session recovery.
+[ ] Verify restart persistence.
+[ ] Verify offline continuity.
+[ ] Verify conflict resolution between local and remote state.
+[ ] Verify that temporary context is not mistaken for permanent memory.
+[ ] Verify recovery from corrupted or incomplete state.
+[ ] Verify backup and restoration.
+
+Acceptance test
+Restart Friday, disconnect the network and verify that identity and required continuity survive.
+8. Priority 6 — Complete Liquid Symbiosis and resource adaptation
+Objective: Friday must adapt intelligently to available resources without destabilizing Android.
+Work
+
+[ ] Audit resource discovery.
+[ ] Audit local and remote resource registration.
+[ ] Verify resource health.
+[ ] Verify resource eligibility.
+[ ] Verify workload placement.
+[ ] Verify RAM and CPU budgeting.
+[ ] Verify thermal adaptation.
+[ ] Verify network-loss recovery.
+[ ] Verify remote-resource failure handling.
+[ ] Verify graceful degradation.
+[ ] Verify recovery when resources return.
+
+Acceptance test
+Simulate resource loss and memory pressure. Friday must degrade safely, maintain continuity and recover when resources become available.
+9. Priority 7 — Complete the immune system and autonomous recovery
+Relevant issues: #72, #169, #175 and #268.
+Objective: Friday must identify failures, contain them and recover without pretending that recovery succeeded.
+Work
+
+[ ] Complete health monitoring.
+[ ] Complete process monitoring.
+[ ] Complete crash detection.
+[ ] Complete stale-helper detection.
+[ ] Complete resource-leak detection.
+[ ] Implement bounded automatic recovery.
+[ ] Preserve diagnostic evidence.
+[ ] Implement rollback.
+[ ] Verify recovery checkpoints.
+[ ] Verify repeated-failure escalation.
+[ ] Verify recovery after interrupted updates.
+
+Acceptance test
+Deliberately trigger a controlled failure, verify that Friday identifies it, recovers, preserves evidence and reports the actual outcome.
+10. Priority 8 — Complete the entire application
+Relevant issues: #403, #385 and #393.
+Objective: Eliminate the gap between what the UI promises and what the application actually does.
+Audit every screen
+
+[ ] Home.
+[ ] Conversation.
+[ ] Voice.
+[ ] Memory.
+[ ] Identity.
+[ ] Models.
+[ ] OmniRoute.
+[ ] Builder.
+[ ] Android controls.
+[ ] Second screen.
+[ ] Resource management.
+[ ] Diagnostics.
+[ ] Settings.
+[ ] Security.
+[ ] Updates.
+[ ] About.
+
+For every screen:
+
+Verify every button.
+Verify every setting.
+Verify every navigation path.
+Verify loading and error states.
+Verify permission failures.
+Verify accessibility.
+Verify displayed data against the real underlying state.
+
+Acceptance test
+No inert buttons, fabricated readiness indicators, misleading model status or inaccessible primary workflows.
+11. Priority 9 — Security and release engineering
+Relevant issue: #234 and repository security requirements.
+Work
+
+[ ] Audit authentication and token storage.
+[ ] Audit local encryption.
+[ ] Audit Shizuku authorization.
+[ ] Audit Accessibility boundaries.
+[ ] Audit remote control authentication.
+[ ] Audit diagnostic data redaction.
+[ ] Audit update signatures.
+[ ] Audit rollback safety.
+[ ] Verify production signing identity.
+[ ] Verify release artifact integrity.
+[ ] Verify upgrade from the previous installed release.
+[ ] Verify fresh installation.
+[ ] Verify recovery after interrupted installation.
+
+Acceptance test
+A signed, reproducible release can be installed and upgraded without losing continuity or weakening security.
+
+12. Master execution sequence
+The following dependency order avoids wasting time fixing features that depend on unfinished infrastructure.
+
+  
+    **Baseline and evidence reconciliation**Freeze the verified starting point and establish the complete ledger.
+
+  
+  
+    **OmniRoute and Builder**Establish the engineering capability and prove a real coding task.
+
+  
+  
+    **Local neural inference**Repair memory admission and loading while preserving device stability.
+
+  
+  
+    **Voice**Complete the entire speech-to-cognition-to-speech lifecycle.
+
+  
+  
+    **Android body**Complete Accessibility, Shizuku, second screen and application control.
+
+  
+  
+    **Continuity and resource adaptation**Finish memory, identity, offline operation and adaptive resource management.
+
+  
+  
+    **Immune system**Complete failure detection, repair, recovery and rollback.
+
+  
+  
+    **Whole-application acceptance**Test every screen and every user-visible action.
+
+  
+  
+    **Production release**Signed build, upgrade testing, forensic verification and final acceptance.
+
+  
+13. Final acceptance gates
+Friday is not finished until every gate below has evidence.
+
+
+
+Gate
+Required proof
+
+
+
+Identity
+Persistent identity and continuity
+
+
+Memory
+Retrieval, persistence and recovery
+
+
+Voice
+Real microphone-to-audible-answer conversation
+
+
+Neural intelligence
+Real offline inference
+
+
+OmniRoute
+Successful provider inference
+
+
+Builder
+Successful real source repair task
+
+
+Accessibility
+Actual device interaction
+
+
+Shizuku
+Verified privileged operations
+
+
+Second screen
+Independent display interaction
+
+
+Symbiosis
+Safe resource adaptation
+
+
+Immune system
+Successful controlled recovery
+
+
+Application
+All screens and actions verified
+
+
+Security
+No unauthorized privilege escalation
+
+
+Release
+Signed, installed and upgrade-tested build
+
+
+Each acceptance record must include:
+
+Exact application version and commit.
+Device and Android version.
+Reproduction procedure.
+Expected and observed result.
+Logs or screenshots.
+Source changes.
+Test results.
+Independent retest result.
+
+A skipped test is not a pass. An emulator test is not a physical-device pass. A source implementation is not a runtime pass.
+
+14. The permanent blocker ledger
+This is the central operational record I want maintained inside the existing canonical plan.
+# FRIDAY — DELIVERY OBJECTIVE LEDGER
+Status: Active delivery
+Authority: .ralph/FRIDAY_DELIVERY_PLAN.md
+Rule: No objective is complete without implementation evidence and acceptance evidence.
+P0 — Baseline integrity
+
+[ ] Reconcile main, PRs, branches and historical fixes.
+[ ] Verify release provenance and installed version.
+[ ] Reconcile forensic reports and screenshots.
+[ ] Establish objective dependencies and acceptance owners.
+
+P1 — OmniRoute and Builder
+
+[ ] Complete provider authentication and persistence.
+[ ] Verify subscription/free inference routing.
+[ ] Verify streaming and tool calls.
+[ ] Complete real repository investigation.
+[ ] Complete patch generation and candidate verification.
+[ ] Complete durable task recovery and rollback.
+
+P2 — Local neural intelligence
+
+[ ] Reproduce admission rejection.
+[ ] Measure peak and steady-state memory.
+[ ] Diagnose dense-weight loading.
+[ ] Implement bounded loading.
+[ ] Preserve Android reserve.
+[ ] Verify real offline inference and unload/reload.
+
+P3 — Voice organism
+
+[ ] Complete recognition-to-cognition-to-speech.
+[ ] Verify audible output.
+[ ] Verify interruption and cancellation.
+[ ] Verify Arabic and English behavior.
+[ ] Verify fallback and resource cleanup.
+
+P4 — Android body
+
+[ ] Verify Accessibility.
+[ ] Verify Shizuku operations and permissions.
+[ ] Verify stale-helper cleanup.
+[ ] Verify virtual-display interaction.
+[ ] Complete application/package management.
+
+P5 — Identity and continuity
+
+[ ] Verify identity persistence.
+[ ] Verify memory persistence and retrieval.
+[ ] Verify offline continuity.
+[ ] Verify restart and corruption recovery.
+
+P6 — Liquid Symbiosis
+
+[ ] Verify resource discovery and health.
+[ ] Verify workload placement.
+[ ] Verify memory, CPU and thermal adaptation.
+[ ] Verify remote-resource failure and recovery.
+
+P7 — Immune system
+
+[ ] Verify failure detection.
+[ ] Verify bounded recovery.
+[ ] Verify diagnostic preservation.
+[ ] Verify rollback and repeated-failure handling.
+
+P8 — Whole application
+
+[ ] Audit every screen and navigation path.
+[ ] Audit every button and setting.
+[ ] Reconcile displayed status with real runtime state.
+[ ] Resolve accessibility and usability defects.
+
+P9 — Production delivery
+
+[ ] Verify security boundaries.
+[ ] Verify production signing.
+[ ] Verify clean installation and upgrade.
+[ ] Complete physical-device regression.
+[ ] Publish final release and evidence.
+
+Completion policy
+
+No assumed success.
+No source-only acceptance.
+No emulator-to-device equivalence.
+No paid API fallback without owner authorization.
+No reduction of Android safety protections to make tests pass.
+No duplicate architecture where an existing implementation can be repaired.
+Every repair requires a regression test.
+Every closed objective requires independently reproducible evidence.
+
+15. What I would tackle first
+I would not start by changing the UI, adding more features or creating another AI agent.
+I would start with OmniRoute and Builder, because a functioning engineering agent will accelerate the repair and verification of every other subsystem.
+Then I would address the dense-weight loader, voice and Android body in parallel where their dependencies allow.
+The final objective is not another Friday APK with a higher version number. It is one complete Friday application that can demonstrate every promised capability on the actual device.
+One important qualification: this is the consolidated delivery plan based on the repository evidence reviewed so far. The historical audit still needs exhaustive commit-by-commit and source-file reconciliation before every individual issue can be marked definitively resolved or outstanding.
+
+You:
+That plan is right in substance, but it stalls on its sequence. Its critical path, P1, is OmniRoute and Builder, and that needs outside provider accounts and rate limits. That is exactly the zero-budget wall you hit, so everything behind it waits.
+I'd take that dependency off the critical path. ChatGPT already reads the repo and merges PRs, and the app already has the GitHub report, candidate-PR and signed-update clients. Let ChatGPT be the builder over GitHub and leave OmniRoute for later.
+Nine priorities and fourteen gates is also more than one person working from a phone can close. The minimum Friday is the evidence loop, then real neural replies, then voice. Everything else waits until those three are proven.
+Here is the task for ChatGPT, built from what I verified in the source.
+Paste that into ChatGPT as is. It stops after step 3, so you get a physical report before anyone touches the neural loader. One check for you: look at the repo's Releases page for a signed APK, because I couldn't confirm one exists.
+Go excuit this now @Web search
+
+ChatGPT:
+I’m taking the revised critical path: GitHub-backed evidence loop → real neural replies → voice. OmniRoute and provider accounts are not prerequisites, and I will stop after the voice stage rather than changing the neural loader.
+I checked the live repository. main is still at f08ba4c; that commit only adds the engineering-agent architecture document. The Releases page does contain an APK, but the newest release returned is Friday 1.0.1178, published December 7—not evidence of a signed APK for the newer app versions. I’m checking the release asset and current source/CI state before deciding what can safely be delivered. 
+Physical-device report — Friday 1.0.1475
+Live inspection succeeded Neural replies not proven
+The phone is currently connected and enrolled. The fresh snapshot is from the actual handset, not an emulator.
+
+
+
+Check
+Physical result
+
+
+
+Device
+realme RMX3472, Android 14, ARM64
+
+
+Installed Friday
+1.0.1475, versionCode 2475
+
+
+Running source revision
+ba29f593489f6c4af8a094ec0a280c9b556a3a02
+
+
+Live Control
+Connected; snapshot fresh
+
+
+Shizuku
+Ready
+
+
+Microphone permission
+Ready
+
+
+Speech recognition
+Ready
+
+
+Voice service
+Bound and READY
+
+
+Neural inference
+Service ready, zero active models
+
+
+Active provider
+HEURISTIC fallback
+
+
+1. Neural replies
+Not working yet
+The handset confirms:
+
+Qwen3 0.6B is present and its catalog file is verified.
+Qwen3.5 2B and another imported model are present and size-matched, but their current status does not establish checksum verification.
+Neither resident nor reasoning model is loaded.
+No neural generation is active.
+
+The resource governor is refusing activation:
+
+
+
+Measurement
+Current reading
+
+
+
+Android available memory
+approximately 2,239 MiB
+
+
+Effective model-admission headroom
+approximately 1 MiB
+
+
+Qwen3 0.6B estimated requirement
+2,507 MiB
+
+
+Qwen3.5 2B estimated requirement
+3,526 MiB
+
+
+There are also four recorded LOW_MEMORY process exits around 03:07 UTC, affecting Friday's main, inference and voice processes. This is important evidence given the freezing and lag you previously reported.
+I did not lower the reserve, force a model load, or modify the neural loader.
+2. Voice
+Service ready; conversation unproven
+The microphone permission, speech-recognition capability and voice host report ready. The voice host responds with a 2 ms ping.
+But the diagnostic voice-turn history is empty. There is no captured proof of:
+spoken input → recognition → cognition → reply → audible speech
+So voice is not accepted yet. A READY service is not a successful conversation.
+3. Evidence loop
+The phone successfully returned a fresh privacy-minimised snapshot. However, the objective ledger still needs repair:
+
+Seven objectives remain unassessed.
+Nine phases require reassessment.
+Sixty-four tasks exist, with six queued parent tasks.
+No phase currently has recorded verification evidence.
+The ledger reports OBJECTIVE_ASSESSMENTS_QUEUED_AWAITING_DECOMPOSITION.
+
+That means we have a working physical inspection channel, but the evidence has not yet become a trustworthy, completed objective ledger.
+Signed APK check
+A production-signed candidate exists
+I checked both the repository Releases page and the actual signing workflow.
+
+Latest published GitHub Release: Friday 1.0.1178, December 7, with an APK asset.
+Newer candidate: Friday 1.0.1487, versionCode 2487.
+Candidate source commit: 179e572ebe8e0a7719e7c75bf294c6d7d4368429.
+Production certificate SHA-256: FD84811F911585D8152DC2BFFF700D8FCE36D5A07DF392BE89F91D5646A6D1B8.
+APK SHA-256: 634d0f7436fd8a766cf0d928b37c7ec44968302487bea922b1e4f2356cdd17f4.
+
+The signing workflow completed successfully and its logs show apksigner verifying the production certificate. I also downloaded the artifact and independently confirmed that its APK hash matches its metadata.
+Important: 1.0.1487 is an unpublished GitHub Actions artifact, not a published Release. The workflow withheld publication, so I have not represented it as an available normal release update.
+
+Open the signed 1.0.1487 workflow artifact
+Open Friday's Releases page
+
+Stop point
+The physical report is complete. I have not installed an update, changed the neural loader, forced inference, or changed device permissions.
+The evidence says the next engineering problem is real neural generation under the existing safety/resource constraints—not another provider integration. Voice follows once that works, with actual spoken-turn evidence required.
+I’m stopping here as requested, before neural-loader changes.
+
+You:
+FRIDAY TASK: FIX VOICE
+Owner facts, not up for debate: the mic indicator shows recording, no transcript ever appears, and Friday never speaks. Release publication stays disabled by the owner's choice. The owner installs signed artifacts from Actions. OmniRoute is off the critical path.
+Evidence first. Do not assume a cause. From reading source at f08ba4c, these are hypotheses. Confirm or refute each from device evidence, then fix the real one:
+H1. Production STT is on-device only. PlatformSpeechRecognizerPort uses SpeechRecognizer.isOnDeviceRecognitionAvailable and createOnDeviceSpeechRecognizer, never network. If that is false it reports an STT_PLATFORM failure and calls onResult(null) with nothing visible to the user. Meanwhile FridayInspectionSnapshotProvider reports speech ready using the weaker SpeechRecognizer.isRecognitionAvailable. The report can say Ready while production cannot recognize.
+H2. Local STT (HybridVoiceSpeechRecognizerPort to VoiceOrganismHost, Moonshine models) may fail admission under the same memory gate that blocks neural. The last report showed about 1 MiB of headroom and four LOW_MEMORY kills, including the :voice process. Or the models were never downloaded. Either way it falls through silently to H1.
+H3. Even with a transcript, speech output may fail: no system TTS engine, Sherpa models not downloaded, or admission rejection, with no audible fallback.
+Steps:
+
+Gather existing evidence: recorded STT_PLATFORM failure reports and causes, the turn diagnostic journal, which local STT and TTS models are installed, the on-device availability result for en-US and ar-EG, and whether a system TTS engine exists. Add these to the acceptance report. If failures are not persisted, persist them.
+Make failure visible. When recognition returns null, show the exact cause on the Presence screen and record it. Never drop back to IDLE silently. Change the readiness check to use the same on-device check as production.
+Add a Speak test (system TTS, no model, no cognition) and a Listen test (shows the raw transcript or the exact failure), so each half is proven separately.
+Fix whichever of H1 to H3 the evidence shows. If it is memory admission, do not change the 1,536 MiB reserve. Report the numbers and propose any change separately from measured data.
+Add regression tests for each fixed path. Run CI. Tell the owner the exact run and versionCode to install.
+
+Acceptance: a physical report whose source_revision equals the tested commit, showing a recognized utterance as text, the reply (HEURISTIC is acceptable), and audible speech with the provider name. Anything else is UNVERIFIED.
+After voice: neural. The owner will reboot, open only Friday and press Load on Qwen3 0.6B. Use that result before any loader change.
+
+ChatGPT:
+Live voice investigation
+The phone is connected, and I have collected fresh device diagnostics. The first important finding is that the voice host being READY does not mean its speech recognizer is ready.
+Current physical-device evidence:
+
+Friday 1.0.1475, Android 14, device source revision ba29f593489f6c4af8a094ec0a280c9b556a3a02.
+Voice host: BOUND; voice state: READY.
+Model runtime: degraded; no voice model tier loaded.
+Active cognition provider: HEURISTIC.
+The diagnostic journal currently retains zero voice-turn lifecycle events.
+Four recorded LOW_MEMORY exits include the :voice process.
+Current device memory readings vary by subsystem: Android reports about 2,069 MiB available, while model admission reports about 2,193 MiB system-available and zero effective admission headroom. The 1,536 MiB reserve remains untouched.
+
+The current persisted failure list contains one model-artifact dependency failure, not a recorded STT_PLATFORM failure. That does not clear H1: the current diagnostic surface may simply not be persisting or exposing the relevant speech failure.
+I confirmed two source-level defects that can explain the silent failure:
+
+Friday's inspection readiness check uses Android's general isRecognitionAvailable, while production requires isOnDeviceRecognitionAvailable. A green readiness result can therefore be false reassurance.
+The local Moonshine path converts detailed model/admission errors into null. The UI then clears the transcript and returns to its ordinary presence state without showing the underlying cause.
+
+The four low-memory exits make H2 a serious possibility, but they do not prove that Moonshine admission caused this particular failed listening attempt. I'm keeping that distinction in the fix and evidence.
+I’ve implemented the first repair set on PR #509:
+
+Local STT now preserves Moonshine's actual error instead of discarding it.
+A failed local capture or model attempt falls back to Android's on-device recognizer, without enabling network recognition.
+If both routes fail, Presence retains and displays the reason.
+STT failure reports and the content-free voice-turn journal are persisted across restarts.
+Presence now has separate Listen and system-TTS Speak tests.
+Friday uses the configured Android system TTS engine instead of hard-coding Google's package.
+The inspection report now includes voice model/provider inventory and system TTS availability.
+
+The 1,536 MiB reserve is unchanged. No neural-loader changes, release publication, or OmniRoute provider work have been made.
+The first CI pass caught one compile error in the new output-provider reporting path: a missing explicit return. I traced it to VoiceOutputPath.kt, fixed it, and restarted verification against the corrected commit. I’m not treating the earlier failed run as a pass. 
+I also closed an important diagnostic gap: if Moonshine fails but Android fallback succeeds, Friday now records the Moonshine failure instead of erasing it just because the user received a transcript. Successful speech and degraded local STT will be reported separately.
+Normal conversation remains available as Talk to Friday; the isolated Listen test does not invoke cognition. Actual voice-output provider identity is now carried back to Presence as well. 
+The corrected commit now compiles, and all six JVM test shards have passed—including the new recognizer failure, failure-code, lifecycle persistence, and inspection-report tests. The earlier compile failure is resolved. The repository-wide source audit and embedded-runtime preparation are still running; I’m waiting for those checks before merging. 
+The Android instrumented build caught a second regression: the existing Presence test still called the old single-button interface. I updated it to exercise all three separate controls—Talk, Listen-only, and System TTS—and started a fresh run. This was a test-harness failure, not evidence of a physical-device voice failure.
+
+You:
+Have you finished @Web search
+
+ChatGPT:
+No. The Friday voice task is not finished. I checked the live GitHub state rather than relying on the previous progress messages.
+Here is the actual status:
+
+
+
+Item
+Status
+
+
+
+Voice repair work
+In progress
+
+
+Voice failure visibility changes
+Being developed
+
+
+Presence instrumentation test
+Updated
+
+
+Latest PR build
+Passed
+
+
+Earlier full verification run
+Cancelled
+
+
+Android instrumented build
+Failed
+
+
+Physical-device voice test
+Unverified
+
+
+Recognized transcript and audible reply
+Unverified
+
+
+Important evidence:
+
+Latest successful PR build: Run 49719223129.
+Voice work branch: fix/voice-evidence-and-visible-failures.
+Its commit: 223809690ca1be17c9831bec73b606534dbc33d4.
+The main branch has not advanced to that commit.
+
+I will not call this fixed just because CI passed.
+Remaining work: verify the actual changes, repair the failed Android instrumentation build, merge only after verification, produce a signed installable artifact through Actions, and obtain the physical report proving transcript, reply and audible speech.
+The neural loader remains untouched until the voice acceptance evidence is complete, as requested.
