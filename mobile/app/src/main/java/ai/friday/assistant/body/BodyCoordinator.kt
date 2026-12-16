@@ -796,10 +796,10 @@ class BodyCoordinator(
                 SpeechBridge.recordFailure(context, cause)
                 failureSurface.report(
                     ai.friday.assistant.failure.FailureReport(
-                        subsystem = "STT",
+                        subsystem = "STT_PLATFORM",
                         operation = "recognize",
                         severity = ai.friday.assistant.failure.FailureSeverity.ERROR,
-                        category = ai.friday.assistant.failure.FailureCategory.LANGUAGE,
+                        category = ai.friday.assistant.failure.FailureCategory.STT,
                         message = "Voice recognition failed: " + cause,
                         source = "BodyCoordinator",
                         cause = cause,
