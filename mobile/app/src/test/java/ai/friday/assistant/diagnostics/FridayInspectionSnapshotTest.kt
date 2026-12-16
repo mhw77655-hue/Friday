@@ -415,4 +415,58 @@ class FridayInspectionSnapshotTest {
         assertFalse(snapshot.toString().contains("private provider path"))
     }
 
+    @Test
+    fun classifiesInstalledPendingAndDownloadableOnDeviceSpeechLanguagesSeparately() {
+        assertEquals(
+            "INSTALLED_EXACT",
+            speechLanguageSupportStatus("en-US", listOf("en-US"), emptyList(), emptyList())
+        )
+        assertEquals(
+            "INSTALLED_LANGUAGE_ONLY",
+            speechLanguageSupportStatus("en-US", listOf("en"), emptyList(), emptyList())
+        )
+        assertEquals(
+            "PENDING_DOWNLOAD_EXACT",
+            speechLanguageSupportStatus("ar-EG", emptyList(), listOf("ar-EG"), emptyList())
+        )
+        assertEquals(
+            "DOWNLOADABLE_EXACT",
+            speechLanguageSupportStatus("ar-EG", emptyList(), emptyList(), listOf("ar-EG"))
+        )
+        assertEquals(
+            "UNSUPPORTED",
+            speechLanguageSupportStatus("ar-EG", listOf("en-US"), emptyList(), emptyList())
+        )
+    }
+
+    @Test
+    fun remoteSnapshotKeepsEnglishAndEgyptianArabicSupportIndependent() {
+        val json = FridayInspectionSnapshot(
+            capturedAtEpochMs = 1L,
+            deviceCaptureAtEpochMs = 1L,
+            sourceRevision = "a".repeat(40),
+            appVersionName = "1.0",
+            appVersionCode = 1L,
+            androidApi = 34,
+            network = "ready",
+            battery = "ready",
+            shizuku = "ready",
+            microphonePermission = "ready",
+            speechRecognition = "ready",
+            voiceRuntime = "ready",
+            modelRuntime = "degraded",
+            availableMemoryBytes = 1L,
+            availableStorageBytes = 1L,
+            eventCount = 0,
+            failureCount = 0,
+            onDeviceSpeechRecognitionAvailable = true,
+            speechRecognitionEnUs = "INSTALLED_EXACT",
+            speechRecognitionArEg = "UNSUPPORTED"
+        ).toRemoteJson()
+
+        assertEquals("INSTALLED_EXACT", json.getString("speech_recognition_en_us"))
+        assertEquals("UNSUPPORTED", json.getString("speech_recognition_ar_eg"))
+        assertFalse(json.toString().contains("language_support_unverified"))
+    }
+
 }
