@@ -25,7 +25,15 @@ internal object FridayEngineeringUiOperator {
 
     private suspend fun snapshot(context: Context, includeScreenshot: Boolean): JSONObject {
         require(ScreenBridge.isVerifiedBound) { "shizuku_helper_unavailable" }
-        require(FridayAccessibilityService.isEnabled()) { "accessibility_service_unavailable" }
+        val accessibilityConnected = withTimeoutOrNull(5_000) {
+            while (!FridayAccessibilityService.isEnabled()) delay(100)
+            true
+        } == true
+        if (!accessibilityConnected) {
+            throw IllegalStateException(
+                "accessibility_service_${FridayAccessibilityService.connectionState(context)}"
+            )
+        }
         val screen = FridayVirtualScreenRuntime.status()
         require(screen.optBoolean("running")) { "virtual_screen_not_running" }
         val displayId = screen.optInt("display_id", -1)
