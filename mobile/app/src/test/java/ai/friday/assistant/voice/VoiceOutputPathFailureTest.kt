@@ -42,4 +42,12 @@ class VoiceOutputPathFailureTest {
         assertTrue(report.cause.orEmpty().length <= 240)
         assertEquals(-1, report.cause.orEmpty().indexOf('\n'))
     }
+    @Test
+    fun fatalVmErrorsArePropagatedInsteadOfConvertedToVoiceFallbacks() {
+        assertTrue(shouldPropagateVoiceOutputError(OutOfMemoryError("test")))
+        assertTrue(shouldPropagateVoiceOutputError(StackOverflowError("test")))
+        assertTrue(shouldPropagateVoiceOutputError(ThreadDeath()))
+        assertEquals(false, shouldPropagateVoiceOutputError(IllegalStateException("recoverable")))
+    }
+
 }
