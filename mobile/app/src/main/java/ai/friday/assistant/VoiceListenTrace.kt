@@ -11,6 +11,21 @@ import java.io.File
 import java.time.Instant
 import java.util.Locale
 
+internal fun firstMissingListenStage(
+    frames: Long,
+    speechDetected: Boolean,
+    utteranceEmitted: Boolean,
+    wavWritten: Boolean,
+    transcriptReceived: Boolean
+): String? = when {
+    transcriptReceived -> null
+    frames <= 0L -> "capture.no_frames"
+    !speechDetected -> "detection.no_speech"
+    !utteranceEmitted -> "detection.no_completed_utterance"
+    !wavWritten -> "wav.not_written"
+    else -> "recognition.no_transcript"
+}
+
 /**
  * Content-free, single-attempt evidence for the owner's Listen trace action.
  * It records stage/timing/audio metadata only; raw PCM and recognized words are
@@ -149,12 +164,14 @@ object VoiceListenTrace {
         synchronized(lock) {
             if (!active) return
             if (transcriptLength > 0) transcriptReceived = true
-            if (transcriptLength <= 0 && firstFailure == null) firstFailure = when {
-                frameCount == 0L -> "capture.no_frames"
-                !speechDetected -> "detection.no_speech"
-                !utteranceEmitted -> "detection.no_completed_utterance"
-                !wavWritten -> "wav.not_written"
-                else -> "recognition.no_transcript"
+            if (transcriptLength <= 0 && firstFailure == null) {
+                firstFailure = firstMissingListenStage(
+                    frameCount,
+                    speechDetected,
+                    utteranceEmitted,
+                    wavWritten,
+                    transcriptReceived
+                )
             }
             appendLocked(
                 "listen.finished",
