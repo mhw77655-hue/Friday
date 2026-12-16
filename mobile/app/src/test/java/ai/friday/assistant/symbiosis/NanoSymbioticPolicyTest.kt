@@ -92,6 +92,80 @@ class NanoSymbioticPolicyTest {
     }
 
     @Test
+    fun `voice model admission uses a separate runtime allowance and preserves the full Android reserve`() {
+        val host = HostResourceState(
+            availableMemoryMb = 2_498,
+            cpuLoadPercent = 52.0,
+            thermalLevel = 0,
+            batteryPercent = 69,
+            isCharging = true,
+            availableStorageMb = 10_240,
+            totalMemoryMb = 7_397,
+            memoryThresholdMb = 432
+        )
+        val admission = policy.admitModel(
+            host = host,
+            modelBytes = 512L * 1024L * 1024L,
+            requestedContextTokens = 512,
+            runtimeOverheadMb = VOICE_MODEL_RUNTIME_OVERHEAD_MB
+        )
+
+        assertTrue(admission.allowed)
+        assertEquals(512, admission.contextTokens)
+        assertEquals(2_312L, admission.requiredMemoryMb)
+        assertEquals(1_536L, effectiveModelAdmissionReserveMb(0L, 0L, 0L, 7_397L, 432L))
+    }
+
+    @Test
+    fun `voice model admission still fails closed below the calculated working set`() {
+        val host = HostResourceState(
+            availableMemoryMb = 2_311,
+            cpuLoadPercent = 52.0,
+            thermalLevel = 0,
+            batteryPercent = 69,
+            isCharging = true,
+            availableStorageMb = 10_240,
+            totalMemoryMb = 7_397,
+            memoryThresholdMb = 432
+        )
+        val admission = policy.admitModel(
+            host = host,
+            modelBytes = 512L * 1024L * 1024L,
+            requestedContextTokens = 512,
+            runtimeOverheadMb = VOICE_MODEL_RUNTIME_OVERHEAD_MB
+        )
+
+        assertFalse(admission.allowed)
+        assertEquals(2_312L, admission.requiredMemoryMb)
+        assertTrue(admission.reason.contains("Android reserve"))
+    }
+
+    @Test
+    fun `voice admission still honors larger adaptive reserves`() {
+        val host = HostResourceState(
+            availableMemoryMb = 2_500,
+            cpuLoadPercent = 52.0,
+            thermalLevel = 0,
+            batteryPercent = 69,
+            isCharging = true,
+            availableStorageMb = 10_240,
+            totalMemoryMb = 7_397,
+            memoryThresholdMb = 432
+        )
+        val admission = policy.admitModel(
+            host = host,
+            modelBytes = 512L * 1024L * 1024L,
+            requestedContextTokens = 512,
+            additionalReserveMb = 1_800L,
+            runtimeOverheadMb = VOICE_MODEL_RUNTIME_OVERHEAD_MB
+        )
+
+        assertFalse(admission.allowed)
+        assertEquals(2_576L, admission.requiredMemoryMb)
+        assertTrue(admission.reason.contains("Android reserve"))
+    }
+
+    @Test
     fun `critical thermal or low memory switches to critical mode`() {
         val plan = policy.plan(
             HostResourceState(

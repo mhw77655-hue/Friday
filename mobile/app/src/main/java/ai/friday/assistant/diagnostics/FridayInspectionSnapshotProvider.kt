@@ -6,6 +6,13 @@ import ai.friday.assistant.BuildConfig
 import ai.friday.assistant.FridayEngine
 import ai.friday.assistant.env.AndroidHostSnapshot
 
+internal fun speechLanguageSupportProbeErrorStatus(error: Int): String = when (error) {
+    android.speech.SpeechRecognizer.ERROR_CANNOT_CHECK_SUPPORT -> "CHECK_UNSUPPORTED"
+    android.speech.SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> "UNSUPPORTED"
+    android.speech.SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> "PENDING_DOWNLOAD_EXACT"
+    else -> "CHECK_ERROR"
+}
+
 internal fun speechLanguageSupportStatus(
     requestedTag: String,
     installed: List<String>,
@@ -89,9 +96,12 @@ private object OnDeviceSpeechLanguageSupportProbe {
                 override fun onEvent(eventType: Int, params: android.os.Bundle?) = Unit
             })
             val request = android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, localeTag)
                 putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, localeTag)
+                putExtra(android.speech.RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 3)
             }
             val executor = java.util.concurrent.Executor { command -> handler.post(command) }
             val finished = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -125,7 +135,7 @@ private object OnDeviceSpeechLanguageSupportProbe {
                         override fun onError(error: Int) {
                             if (!finished.compareAndSet(false, true)) return
                             handler.removeCallbacks(timeout)
-                            persist(context, key, "CHECK_ERROR")
+                            persist(context, key, speechLanguageSupportProbeErrorStatus(error))
                             runCatching { recognizer.destroy() }
                             inFlight.remove(localeTag)
                         }

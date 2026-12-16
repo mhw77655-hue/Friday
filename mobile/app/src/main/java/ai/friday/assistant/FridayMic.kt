@@ -26,6 +26,20 @@ import kotlinx.coroutines.launch
 import kotlin.math.sqrt
 import java.util.concurrent.Executors
 
+
+
+/**
+ * True when RMS endpointing must remain available alongside the optional VAD.
+ * A loaded VAD that has not detected speech is not evidence that the input is
+ * silence; retaining RMS fallback prevents a false-negative VAD from starving
+ * the local and platform recognizers.
+ */
+internal fun shouldUseRmsEndpointing(
+    vadAvailable: Boolean,
+    vadDetectedSpeech: Boolean,
+    completedSegmentsPending: Boolean
+): Boolean = !vadAvailable || (!vadDetectedSpeech && !completedSegmentsPending)
+
 /**
  * Raw microphone capture. Also keeps a rolling buffer of raw samples so the
  * tap-to-trigger / platform-STT path can re-attempt an utterance if the first
@@ -232,7 +246,9 @@ object FridayMic {
                             synchronized(vadLock) {
                                 if (vad === activeVad) {
                                     activeVad.acceptWaveform(normalized)
-                                    if (activeVad.isSpeechDetected()) {
+                                    val vadDetectedSpeech = activeVad.isSpeechDetected()
+                                    val completedSegmentsPending = !activeVad.empty()
+                                    if (vadDetectedSpeech) {
                                         synchronized(bufferLock) {
                                             if (speechStartPos == null) speechStartPos = writePos
                                             lastSpeechAtMs = now
@@ -248,9 +264,20 @@ object FridayMic {
                                             emitCompletedUtterance(utterance)
                                         }
                                         activeVad.pop()
-                                        synchronized(bufferLock) { speechStartPos = null }
+                                        synchronized(bufferLock) {
+                                            speechStartPos = null
+                                            lastSpeechAtMs = 0L
+                                        }
                                     }
-                                    usedVad = true
+                                    // A constructed VAD is not proof that it detected speech.
+                                    // Keep the measured RMS endpointing path alive while Silero
+                                    // is idle or has not produced a segment; otherwise a healthy
+                                    // but non-triggering VAD silently starves every STT provider.
+                                    usedVad = !shouldUseRmsEndpointing(
+                                        vadAvailable = true,
+                                        vadDetectedSpeech = vadDetectedSpeech,
+                                        completedSegmentsPending = completedSegmentsPending
+                                    )
                                 }
                             }
                         } catch (failure: Throwable) {

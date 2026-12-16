@@ -173,6 +173,26 @@ class FridayInspectionSnapshotTest {
     }
 
     @Test
+    fun speechLanguageSupportProbeDistinguishesUnsupportedChecksFromLanguageFailures() {
+        assertEquals(
+            "CHECK_UNSUPPORTED",
+            speechLanguageSupportProbeErrorStatus(android.speech.SpeechRecognizer.ERROR_CANNOT_CHECK_SUPPORT)
+        )
+        assertEquals(
+            "UNSUPPORTED",
+            speechLanguageSupportProbeErrorStatus(android.speech.SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED)
+        )
+        assertEquals(
+            "PENDING_DOWNLOAD_EXACT",
+            speechLanguageSupportProbeErrorStatus(android.speech.SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE)
+        )
+        assertEquals(
+            "CHECK_ERROR",
+            speechLanguageSupportProbeErrorStatus(android.speech.SpeechRecognizer.ERROR_CLIENT)
+        )
+    }
+
+    @Test
     fun rejectsUnsupportedReportSchema() {
         val error = runCatching {
             FridayInspectionSnapshot.fromDiagnosticReport(

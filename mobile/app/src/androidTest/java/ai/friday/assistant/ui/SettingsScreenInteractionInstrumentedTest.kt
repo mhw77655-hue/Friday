@@ -246,8 +246,18 @@ class SettingsScreenInteractionInstrumentedTest {
         // long Settings surface, a row can be only partially visible after the
         // preceding expansion/recomposition; Compose may otherwise tap a clipped
         // switch without dispatching its checked-change callback.
+        compose.onNodeWithTag("friday_runtime_toggle").performScrollTo()
+        // Scrolling a deeply nested SettingsGroup can complete before the
+        // semantics tree publishes the final viewport bounds on slower devices.
+        // Wait for actual visibility rather than treating the intermediate
+        // clipped frame as a product failure.
+        compose.waitUntil(5_000) {
+            runCatching {
+                compose.onNodeWithTag("friday_runtime_toggle").assertIsDisplayed()
+                true
+            }.getOrDefault(false)
+        }
         compose.onNodeWithTag("friday_runtime_toggle")
-            .performScrollTo()
             .assertIsDisplayed()
             .assertIsOff()
             // Exercise the real switch hit target, not only its semantics
