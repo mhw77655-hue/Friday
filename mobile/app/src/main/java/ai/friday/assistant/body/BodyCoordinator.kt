@@ -315,38 +315,38 @@ class BodyCoordinator(
         hotwordAvailability = HotwordAvailabilityProbe.queryAndLog(PlatformHotwordSupportPort(context))
         Log.i(TAG, "Hotword availability: $hotwordAvailability")
 
-        // Default voice input is Android's direct system recognizer in the main
-        // process. The legacy local stack remains available only by explicit opt-in.
-        val advancedLocalVoice = VoiceInputSettings.isAdvancedLocalEnabled(context)
-        val recognizerPort: ai.friday.assistant.voice.SpeechRecognizerPort =
-            if (advancedLocalVoice) {
-                HybridVoiceSpeechRecognizerPort(
-                    context = context,
-                    scope = backgroundScope,
-                    hostProvider = { runCatching { FridayEngine.getVoiceOrganismHost() }.getOrNull() },
-                    platformFallback = PlatformSpeechRecognizerPort(context) { r -> failureSurface.report(r) }
+        // Android system speech is the default. The old local stack is retained
+        // and selected only when the owner enables Advanced local voice.
+        val simplePort = SimpleSystemSpeechRecognizerPort(context) { code, description ->
+            val message = "Speech recognition error $code: $description"
+            SpeechBridge.recordFailure(context, message)
+            SpeechBridge.updateStatus(message)
+            failureSurface.report(
+                ai.friday.assistant.failure.FailureReport(
+                    subsystem = "STT_PLATFORM",
+                    operation = "recognize",
+                    severity = ai.friday.assistant.failure.FailureSeverity.RECOVERABLE,
+                    category = ai.friday.assistant.failure.FailureCategory.STT,
+                    message = message,
+                    source = "SimpleSystemSpeechRecognizerPort",
+                    cause = "SpeechRecognizer.ERROR_$code",
+                    dependency = languageRouter.currentLanguage.value.code,
+                    recoverability = ai.friday.assistant.failure.Recoverability.RETRYABLE,
+                    recoveryAction = ai.friday.assistant.failure.RecoveryAction.RETRY
                 )
-            } else {
-                SimpleSystemSpeechRecognizerPort(context) { code, description ->
-                    val message = "Speech recognition error $code: $description"
-                    SpeechBridge.recordFailure(context, message)
-                    SpeechBridge.updateStatus(message)
-                    failureSurface.report(
-                        ai.friday.assistant.failure.FailureReport(
-                            subsystem = "STT_PLATFORM",
-                            operation = "recognize",
-                            severity = ai.friday.assistant.failure.FailureSeverity.RECOVERABLE,
-                            category = ai.friday.assistant.failure.FailureCategory.STT,
-                            message = message,
-                            source = "SimpleSystemSpeechRecognizerPort",
-                            cause = "SpeechRecognizer.ERROR_$code",
-                            dependency = languageRouter.currentLanguage.value.code,
-                            recoverability = ai.friday.assistant.failure.Recoverability.RETRYABLE,
-                            recoveryAction = ai.friday.assistant.failure.RecoveryAction.RETRY
-                        )
-                    )
-                }
-            }
+            )
+        }
+        val advancedPort = HybridVoiceSpeechRecognizerPort(
+            context = context,
+            scope = backgroundScope,
+            hostProvider = { runCatching { FridayEngine.getVoiceOrganismHost() }.getOrNull() },
+            platformFallback = PlatformSpeechRecognizerPort(context) { r -> failureSurface.report(r) }
+        )
+        val recognizerPort = SelectableSpeechRecognizerPort(
+            isAdvancedEnabled = { VoiceInputSettings.isAdvancedLocalEnabled(context) },
+            simple = simplePort,
+            advanced = advancedPort
+        )
         speechRecognizer = FridaySpeechRecognizer(
             recognizerPort,
             onStatusChanged = { s -> SpeechBridge.updateStatus(s) },
