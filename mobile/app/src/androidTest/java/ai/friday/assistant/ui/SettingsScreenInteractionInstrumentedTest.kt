@@ -60,7 +60,7 @@ class SettingsScreenInteractionInstrumentedTest {
     }
 
     @Test
-    fun listenTraceActionAndReportAreVisibleInVoiceSettings() {
+    fun simpleVoiceControlsAndAdvancedOptInAreVisible() {
         compose.setContent {
             FridayTheme {
                 SettingsScreen()
@@ -69,14 +69,15 @@ class SettingsScreenInteractionInstrumentedTest {
         compose.waitForIdle()
         compose.onNodeWithText("Voice and device decisions").performScrollTo().performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag("friday_listen_trace_button")
+        compose.onNodeWithTag("friday_advanced_local_voice_toggle")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertIsOff()
+        compose.onNodeWithTag("friday_listen_test_button")
             .performScrollTo()
             .assertIsDisplayed()
             .assertHasClickAction()
-        compose.onNodeWithTag("friday_listen_trace_report")
-            .performScrollTo()
-            .assertIsDisplayed()
-        compose.onNodeWithTag("friday_listen_trace_copy")
+        compose.onNodeWithTag("friday_speak_test_button")
             .performScrollTo()
             .assertIsDisplayed()
             .assertHasClickAction()
