@@ -148,6 +148,7 @@ class SimpleSystemSpeechRecognizerPort(
             SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> "language is not supported"
             SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> "language data is unavailable"
             SpeechRecognizer.ERROR_CANNOT_CHECK_SUPPORT -> "language support could not be checked"
+            SpeechRecognizer.ERROR_CANNOT_LISTEN_TO_DOWNLOAD_EVENTS -> "language download status could not be monitored"
             else -> "unrecognized speech service error"
         }
     }
