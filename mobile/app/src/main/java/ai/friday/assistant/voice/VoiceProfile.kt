@@ -44,17 +44,13 @@ enum class ResourcePreference { BATTERY, BALANCED, QUALITY }
  */
 fun defaultVoiceProviderForLanguage(language: String, preferredProvider: String? = null): String {
     val requested = preferredProvider?.trim().orEmpty()
-    val isArabic = language.trim().lowercase().startsWith("ar")
-    // The default/system and legacy Piper preferences should still allow the
-    // Arabic-capable local provider to be considered first. The selector checks
-    // whether its files are present and falls back to Android TTS if not.
-    if (isArabic && (requested.isBlank() || requested == "system" || requested == "piper")) {
-        return "sherpa-arabic"
+    // The simple voice default uses Android's existing SystemTtsVoiceProvider
+    // for both English and Egyptian Arabic. Explicit non-legacy preferences
+    // remain respected; stale Piper profiles migrate to the system provider.
+    return when {
+        requested.isBlank() || requested == "piper" -> "system"
+        else -> requested
     }
-    // "piper" was the old English default, but that pack has no in-app installer
-    // and is not shipped. Migrate stale English profiles to Android offline TTS.
-    if (requested == "piper" || requested.isBlank()) return "system"
-    return requested
 }
 
 /** The built-in default voice profile — "Friday" — seeded when no profiles exist yet. */
