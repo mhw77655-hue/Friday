@@ -202,6 +202,20 @@ const validV5 = () => {
     model_import_error_text_included: false,
     raw_events_or_failure_messages_included: false
   };
+  input.on_device_speech_recognition_available = true;
+  input.speech_recognition_en_us = "INSTALLED_EXACT";
+  input.speech_recognition_ar_eg = "DOWNLOADABLE_LANGUAGE_ONLY";
+  input.system_tts_engine_present = true;
+  input.voice_model_inventory = {
+    status: "AVAILABLE",
+    speech_recognition: { provider: "sherpa-onnx-moonshine-v2", offline: true, languages: ["ar", "en"] },
+    models: [{ id: "piper-en", state: "MODEL_READY", present: true, memoryMb: 48 }],
+    providers: [{ id: "piper", offline: true, languages: ["en", "ar-EG"] }]
+  };
+  input.voice_turn_event_count = 2;
+  input.voice_turn_stage_counts = { RECOGNIZER_CREATED: 1, FINAL_TRANSCRIPT_RECEIVED: 1 };
+  input.stt_failure_count = 1;
+  input.stt_last_failure_code = "LOCAL_STT_FAILURE";
   input.engineering_command_queue = {
     pending_count: 4,
     eligible_pending_count: 3,
@@ -243,10 +257,32 @@ test("accepts the privacy-minimised v5 Android projection with strict engineerin
   assert.equal(result.model_runtime_semantics, "model_tier_availability_for_activation_not_proof_of_loaded_model");
   assert.equal(result.inference_readiness, "model_loaded");
   assert.equal(result.inference_active_point_embedding_count, 0);
+  assert.equal(result.on_device_speech_recognition_available, true);
+  assert.equal(result.speech_recognition_en_us, "INSTALLED_EXACT");
+  assert.equal(result.speech_recognition_ar_eg, "DOWNLOADABLE_LANGUAGE_ONLY");
+  assert.equal(result.system_tts_engine_present, true);
+  assert.equal(result.voice_model_inventory.providers[0].id, "piper");
+  assert.equal(result.voice_turn_event_count, 2);
+  assert.equal(result.voice_turn_stage_counts.FINAL_TRANSCRIPT_RECEIVED, 1);
+  assert.equal(result.stt_failure_count, 1);
+  assert.equal(result.stt_last_failure_code, "LOCAL_STT_FAILURE");
+
   assert.equal(result.installed_catalog_gguf_count, 0);
   assert.equal(result.imported_gguf_file_count, 1);
   assert.equal(result.installed_gguf_count, 1);
   assert.equal(Object.hasOwn(result, "live_capability_inventory"), false);
+
+  const invalidVoiceState = validV5();
+  invalidVoiceState.speech_recognition_ar_eg = "SUPPORTED_MAYBE";
+  assert.throws(() => validateInspectionSnapshot(invalidVoiceState, now), /speech language support/);
+
+  const voicePrivacyInjection = validV5();
+  voicePrivacyInjection.voice_model_inventory.providers[0].private_path = "/data/user/0";
+  assert.throws(() => validateInspectionSnapshot(voicePrivacyInjection, now), /voice provider entry/);
+
+  const invalidVoiceStageCount = validV5();
+  invalidVoiceStageCount.voice_turn_stage_counts.PRIVATE_STAGE = 1;
+  assert.throws(() => validateInspectionSnapshot(invalidVoiceStageCount, now), /voice turn stage counts/);
 
   const invalidSemantics = validV5();
   invalidSemantics.network_semantics = "connected_to_internet";
