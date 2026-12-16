@@ -8,36 +8,28 @@ import android.speech.tts.Voice
 import android.util.Log
 import java.io.File
 import java.util.Locale
+import java.util.UUID
 
 private const val TAG = "FridayTts"
 
 internal enum class TtsErrorRecovery { RETRY_PLAIN_TEXT, FALLBACK_FAILED, UNRELATED }
 
-internal fun classifyTtsError(
-    utteranceId: String?,
-    speechUtteranceId: String,
-    plainTextUtteranceId: String
-): TtsErrorRecovery = when (utteranceId) {
-    speechUtteranceId -> TtsErrorRecovery.RETRY_PLAIN_TEXT
-    plainTextUtteranceId -> TtsErrorRecovery.FALLBACK_FAILED
-    else -> TtsErrorRecovery.UNRELATED
-}
-
 internal fun dispatchTtsErrorFallback(
     utteranceId: String?,
-    speechUtteranceId: String,
-    plainTextUtteranceId: String,
+    activeUtteranceId: String?,
+    activeIsFallback: Boolean,
     text: String?,
     successResult: Int,
     submitPlainText: (String, String) -> Int
-): TtsErrorRecovery = when (classifyTtsError(utteranceId, speechUtteranceId, plainTextUtteranceId)) {
-    TtsErrorRecovery.RETRY_PLAIN_TEXT -> {
-        if (text.isNullOrBlank()) TtsErrorRecovery.FALLBACK_FAILED
-        else if (submitPlainText(text, plainTextUtteranceId) == successResult) TtsErrorRecovery.RETRY_PLAIN_TEXT
-        else TtsErrorRecovery.FALLBACK_FAILED
+): TtsErrorRecovery {
+    if (utteranceId == null || utteranceId != activeUtteranceId) return TtsErrorRecovery.UNRELATED
+    if (activeIsFallback || text.isNullOrBlank()) return TtsErrorRecovery.FALLBACK_FAILED
+    val fallbackId = "$utteranceId-plain"
+    return if (submitPlainText(text, fallbackId) == successResult) {
+        TtsErrorRecovery.RETRY_PLAIN_TEXT
+    } else {
+        TtsErrorRecovery.FALLBACK_FAILED
     }
-    TtsErrorRecovery.FALLBACK_FAILED -> TtsErrorRecovery.FALLBACK_FAILED
-    TtsErrorRecovery.UNRELATED -> TtsErrorRecovery.UNRELATED
 }
 
 /**
@@ -55,6 +47,8 @@ class FridayTts(
     private val appContext = context.applicationContext
     private var engine: TextToSpeech? = null
     @Volatile private var lastSpeechText: String? = null
+    @Volatile private var activeSpeechUtteranceId: String? = null
+    @Volatile private var activeSpeechIsFallback: Boolean = false
 
     /** Preload completions keyed by utterance id (routed by the listener). */
     private val pendingPreloads = java.util.concurrent.ConcurrentHashMap<String, (File?) -> Unit>()
@@ -168,10 +162,12 @@ class FridayTts(
                     // A pre-synthesized cache WAV finished — hand the file back.
                     callback(fileForId(utteranceId)?.takeIf { it.exists() })
                 } else {
-                    if (utteranceId == SPEECH_UTTERANCE_ID || utteranceId == PLAIN_TEXT_UTTERANCE_ID) {
+                    if (utteranceId != null && utteranceId == activeSpeechUtteranceId) {
+                        activeSpeechUtteranceId = null
+                        activeSpeechIsFallback = false
                         lastSpeechText = null
+                        status = "ready (${engine?.defaultVoice?.name ?: "voice unknown"})"
                     }
-                    status = "ready (${engine?.defaultVoice?.name ?: "voice unknown"})"
                 }
             }
             @Deprecated("Deprecated in Java")
@@ -183,12 +179,19 @@ class FridayTts(
                 }
                 val recovery = dispatchTtsErrorFallback(
                     utteranceId = utteranceId,
-                    speechUtteranceId = SPEECH_UTTERANCE_ID,
-                    plainTextUtteranceId = PLAIN_TEXT_UTTERANCE_ID,
+                    activeUtteranceId = activeSpeechUtteranceId,
+                    activeIsFallback = activeSpeechIsFallback,
                     text = lastSpeechText,
                     successResult = TextToSpeech.SUCCESS
                 ) { plainText, fallbackId ->
-                    engine?.speak(plainText, TextToSpeech.QUEUE_FLUSH, null, fallbackId) ?: TextToSpeech.ERROR
+                    activeSpeechUtteranceId = fallbackId
+                    activeSpeechIsFallback = true
+                    val result = engine?.speak(plainText, TextToSpeech.QUEUE_FLUSH, null, fallbackId) ?: TextToSpeech.ERROR
+                    if (result != TextToSpeech.SUCCESS && activeSpeechUtteranceId == fallbackId) {
+                        activeSpeechUtteranceId = null
+                        activeSpeechIsFallback = false
+                    }
+                    result
                 }
                 when (recovery) {
                     TtsErrorRecovery.RETRY_PLAIN_TEXT -> status = "SSML speech failed; retrying plain text"
@@ -279,15 +282,25 @@ class FridayTts(
             return
         }
         val eng = slot.value
+        val utteranceId = "friday-utterance-${UUID.randomUUID()}"
         lastSpeechText = text
+        activeSpeechUtteranceId = utteranceId
+        activeSpeechIsFallback = false
         val ssml = toSsml(text)
-        val result = eng.speak(ssml, TextToSpeech.QUEUE_FLUSH, null, SPEECH_UTTERANCE_ID)
+        val result = eng.speak(ssml, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
         if (result != TextToSpeech.SUCCESS) {
-            // Immediate SSML rejection: use the same bounded plain-text path
-            // as asynchronous UtteranceProgressListener.onError callbacks.
-            val retry = eng.speak(text, TextToSpeech.QUEUE_FLUSH, null, PLAIN_TEXT_UTTERANCE_ID)
+            // Immediate SSML rejection uses the same one-shot fallback as an
+            // asynchronous onError callback.
+            val fallbackId = "$utteranceId-plain"
+            activeSpeechUtteranceId = fallbackId
+            activeSpeechIsFallback = true
+            val retry = eng.speak(text, TextToSpeech.QUEUE_FLUSH, null, fallbackId)
             if (retry != TextToSpeech.SUCCESS) {
-                lastSpeechText = null
+                if (activeSpeechUtteranceId == fallbackId) {
+                    activeSpeechUtteranceId = null
+                    activeSpeechIsFallback = false
+                    lastSpeechText = null
+                }
                 status = "speech failed: SSML and plain-text requests were rejected ($result, $retry)"
             }
         }
@@ -348,8 +361,6 @@ class FridayTts(
         const val OWNER_ID = "ai.friday.assistant.FridayTts"
         const val CACHE_DIR_NAME = "friday_tts_cache"
         const val PRELOAD_ID_PREFIX = "friday-preload-"
-        const val SPEECH_UTTERANCE_ID = "friday-utterance"
-        const val PLAIN_TEXT_UTTERANCE_ID = "friday-utterance-plain"
     }
 
     fun stop() {
