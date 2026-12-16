@@ -124,4 +124,30 @@ class FridayTtsErrorFallbackTest {
         assertEquals(TtsErrorRecovery.UNRELATED, result)
         assertEquals(0, submissions)
     }
+    @Test
+    fun acceptedPlainTextFallbackIsPersistedAsDegradedEvidence() {
+        val report = createTtsSpeechFailureReport(
+            "SSML rejected; plain text accepted.",
+            fallbackSucceeded = true
+        )
+
+        assertEquals("TTS", report.subsystem)
+        assertEquals("speak_fallback", report.operation)
+        assertEquals(ai.friday.assistant.failure.FailureSeverity.WARNING, report.severity)
+        assertEquals("android-system-tts", report.dependency)
+    }
+
+    @Test
+    fun failedPlainTextFallbackIsPersistedAsTerminalEvidence() {
+        val report = createTtsSpeechFailureReport(
+            "SSML and plain text rejected.",
+            fallbackSucceeded = false
+        )
+
+        assertEquals("TTS", report.subsystem)
+        assertEquals("speak", report.operation)
+        assertEquals(ai.friday.assistant.failure.FailureSeverity.ERROR, report.severity)
+        assertEquals(ai.friday.assistant.failure.Recoverability.RETRYABLE, report.recoverability)
+    }
+
 }
