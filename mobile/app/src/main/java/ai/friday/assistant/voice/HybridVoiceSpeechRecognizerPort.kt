@@ -158,9 +158,13 @@ class HybridVoiceSpeechRecognizerPort(
                     lastFailure = null
                     onResult(local.text)
                 } else {
-                    VoiceListenTrace.fail("moonshine_failed", "provider=${local.provider}; cause=${local.error ?: "local recognition failed"}")
+                    val localError = local.error ?: "local recognition failed"
+                    VoiceListenTrace.fail(
+                        if (localError.contains("timed out after 6 minutes", ignoreCase = true)) "moonshine_timeout_6m" else "moonshine_failed",
+                        "provider=${local.provider}; cause=$localError"
+                    )
                     recordLocalSttFallbackFailure(
-                        local.provider + ": " + (local.error ?: "local recognition failed"),
+                        local.provider + ": " + localError,
                         recordFailure = { lastFailure = it },
                         recordFallbackWarning = { lastFallbackWarning = it }
                     )
