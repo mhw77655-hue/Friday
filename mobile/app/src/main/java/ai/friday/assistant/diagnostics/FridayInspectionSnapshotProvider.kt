@@ -91,12 +91,23 @@ private object OnDeviceSpeechLanguageSupportProbe {
                 putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             }
             val executor = java.util.concurrent.Executor { command -> handler.post(command) }
+            val finished = java.util.concurrent.atomic.AtomicBoolean(false)
+            val timeout = Runnable {
+                if (finished.compareAndSet(false, true)) {
+                    persist(context, key, "CHECK_ERROR")
+                    runCatching { recognizer.destroy() }
+                    inFlight.remove(localeTag)
+                }
+            }
+            handler.postDelayed(timeout, 10_000L)
             try {
                 recognizer.checkRecognitionSupport(
                     request,
                     executor,
                     object : android.speech.RecognitionSupportCallback {
                         override fun onSupportResult(support: android.speech.RecognitionSupport) {
+                            if (!finished.compareAndSet(false, true)) return
+                            handler.removeCallbacks(timeout)
                             val result = speechLanguageSupportStatus(
                                 requestedTag = localeTag,
                                 installed = support.installedOnDeviceLanguages,
@@ -109,6 +120,8 @@ private object OnDeviceSpeechLanguageSupportProbe {
                         }
 
                         override fun onError(error: Int) {
+                            if (!finished.compareAndSet(false, true)) return
+                            handler.removeCallbacks(timeout)
                             persist(context, key, "CHECK_ERROR")
                             runCatching { recognizer.destroy() }
                             inFlight.remove(localeTag)
@@ -116,9 +129,12 @@ private object OnDeviceSpeechLanguageSupportProbe {
                     }
                 )
             } catch (_: Throwable) {
-                persist(context, key, "CHECK_ERROR")
-                runCatching { recognizer.destroy() }
-                inFlight.remove(localeTag)
+                if (finished.compareAndSet(false, true)) {
+                    handler.removeCallbacks(timeout)
+                    persist(context, key, "CHECK_ERROR")
+                    runCatching { recognizer.destroy() }
+                    inFlight.remove(localeTag)
+                }
             }
         }
     }
