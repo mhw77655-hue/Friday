@@ -32,6 +32,27 @@ internal fun dispatchTtsErrorFallback(
     }
 }
 
+internal fun createTtsSpeechFailureReport(
+    cause: String,
+    fallbackSucceeded: Boolean
+): ai.friday.assistant.failure.FailureReport =
+    ai.friday.assistant.failure.FailureReport(
+        subsystem = "TTS",
+        operation = if (fallbackSucceeded) "speak_fallback" else "speak",
+        severity = if (fallbackSucceeded)
+            ai.friday.assistant.failure.FailureSeverity.WARNING
+        else ai.friday.assistant.failure.FailureSeverity.ERROR,
+        category = ai.friday.assistant.failure.FailureCategory.TTS,
+        message = if (fallbackSucceeded)
+            "Android system TTS SSML failed; plain-text fallback was accepted"
+        else "Android system TTS speech failed after plain-text fallback",
+        source = "FridayTts",
+        cause = cause.filterNot(Char::isISOControl).take(240),
+        dependency = "android-system-tts",
+        recoverability = ai.friday.assistant.failure.Recoverability.RETRYABLE,
+        recoveryAction = ai.friday.assistant.failure.RecoveryAction.RETRY
+    )
+
 /**
  * Text-to-speech via Android's configured system TextToSpeech engine. The
  * system default is used deliberately so the path works with the engine the
@@ -194,10 +215,20 @@ class FridayTts(
                     result
                 }
                 when (recovery) {
-                    TtsErrorRecovery.RETRY_PLAIN_TEXT -> status = "SSML speech failed; retrying plain text"
+                    TtsErrorRecovery.RETRY_PLAIN_TEXT -> {
+                        status = "SSML speech failed; retrying plain text"
+                        onFailure(createTtsSpeechFailureReport(
+                            "Android system TTS onError for SSML utterance; plain-text fallback was accepted.",
+                            fallbackSucceeded = true
+                        ))
+                    }
                     TtsErrorRecovery.FALLBACK_FAILED -> {
                         lastSpeechText = null
                         status = "speech failed: Android system TTS plain-text fallback failed"
+                        onFailure(createTtsSpeechFailureReport(
+                            "Android system TTS plain-text fallback failed after SSML failure.",
+                            fallbackSucceeded = false
+                        ))
                     }
                     TtsErrorRecovery.UNRELATED -> Unit // stale or unrelated callback; never interrupt the active utterance
                 }
@@ -302,6 +333,15 @@ class FridayTts(
                     lastSpeechText = null
                 }
                 status = "speech failed: SSML and plain-text requests were rejected ($result, $retry)"
+                onFailure(createTtsSpeechFailureReport(
+                    "Android TextToSpeech rejected SSML ($result) and plain-text fallback ($retry).",
+                    fallbackSucceeded = false
+                ))
+            } else {
+                onFailure(createTtsSpeechFailureReport(
+                    "Android TextToSpeech rejected SSML ($result); plain-text fallback was accepted.",
+                    fallbackSucceeded = true
+                ))
             }
         }
     }
