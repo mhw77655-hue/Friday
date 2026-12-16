@@ -535,6 +535,22 @@ class BodyCoordinator(
         }
     }
 
+    /** Direct Android system-TTS check: no cognition, neural model or microphone. */
+    fun testSpeechOutput() {
+        val engine = tts
+        if (engine == null) {
+            SpeechBridge.recordFailure(context, "System TTS test failed: FridayTts is not initialized.")
+            return
+        }
+        val currentStatus = engine.status
+        if (!currentStatus.startsWith("ready", ignoreCase = true) && currentStatus != "speaking") {
+            SpeechBridge.recordFailure(context, "System TTS is not ready: " + currentStatus)
+            return
+        }
+        SpeechBridge.updateStatus("system TTS test submitted to Android system TTS")
+        engine.speak("This is Friday's system speech test.")
+    }
+
     /** Tag the in-flight turn so failures during it correlate to one TURN-id. */
     private fun beginTurn(text: String) {
         failureSurface.currentTurnId = failureSurface.newTurnId()
@@ -730,6 +746,10 @@ class BodyCoordinator(
     private fun startPlatformRecognition() {
         val recognizer = speechRecognizer
         if (recognizer == null || !recognizer.isAvailable()) {
+            SpeechBridge.recordFailure(
+                context,
+                recognizer?.availabilityFailureMessage() ?: "No on-device speech recognizer is available."
+            )
             failureSurface.report(
                 ai.friday.assistant.failure.FailureReport(
                     subsystem = "STT_PLATFORM",
@@ -764,7 +784,12 @@ class BodyCoordinator(
         ) { text ->
             val clean = text?.trim().orEmpty()
             SpeechBridge.clearPartialTranscript()
-            if (clean.isNotBlank()) SpeechBridge.recordResult(clean)
+            if (clean.isNotBlank()) {
+                SpeechBridge.recordResult(clean)
+                SpeechBridge.clearFailure(context)
+            } else {
+                SpeechBridge.recordFailure(context, recognizer.failureMessage ?: recognizer.status.takeIf { it.isNotBlank() } ?: "Speech recognition returned no transcript.")
+            }
             // Deliver success OR failure. A null/blank result must close the
             // listening state and release the mic lease rather than strand it.
             emitEvent(
