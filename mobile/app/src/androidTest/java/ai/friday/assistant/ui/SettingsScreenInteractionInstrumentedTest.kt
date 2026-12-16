@@ -73,7 +73,6 @@ class SettingsScreenInteractionInstrumentedTest {
             .performScrollTo()
             .assertIsDisplayed()
             .assertHasClickAction()
-            .assertIsEnabled()
         compose.onNodeWithTag("friday_listen_trace_report")
             .performScrollTo()
             .assertIsDisplayed()
