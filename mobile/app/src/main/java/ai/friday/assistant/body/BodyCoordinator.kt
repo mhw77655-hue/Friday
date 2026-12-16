@@ -543,6 +543,10 @@ class BodyCoordinator(
 
     /** One-shot STT-only test. It never emits BodyEvent.SttResult or invokes cognition. */
     fun listenTest() {
+        if (_state.value == BodyState.LISTENING || _state.value == BodyState.THINKING || _state.value == BodyState.SPEAKING) {
+            SpeechBridge.updateStatus("Listen test unavailable while a conversation is active")
+            return
+        }
         val recognizer = speechRecognizer
         if (listenTestActive) {
             listenTestActive = false
@@ -610,12 +614,12 @@ class BodyCoordinator(
     fun testSpeechOutput() {
         val engine = tts
         if (engine == null) {
-            SpeechBridge.recordFailure(context, "System TTS test failed: FridayTts is not initialized.")
+            SpeechBridge.updateStatus("SYSTEM TTS TEST FAILED: FridayTts is not initialized.")
             return
         }
         val currentStatus = engine.status
         if (!currentStatus.startsWith("ready", ignoreCase = true) && currentStatus != "speaking") {
-            SpeechBridge.recordFailure(context, "System TTS is not ready: " + currentStatus)
+            SpeechBridge.updateStatus("SYSTEM TTS TEST FAILED: " + currentStatus)
             return
         }
         SpeechBridge.updateStatus("system TTS test submitted to Android system TTS")
@@ -815,6 +819,7 @@ class BodyCoordinator(
 
     /** Start the Android platform speech recognizer using Friday's current language route. */
     private fun startPlatformRecognition() {
+        listenTestActive = false
         val recognizer = speechRecognizer
         if (recognizer == null || !recognizer.isAvailable()) {
             SpeechBridge.recordFailure(
