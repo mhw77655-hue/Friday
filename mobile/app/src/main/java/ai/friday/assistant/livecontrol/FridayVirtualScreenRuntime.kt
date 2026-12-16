@@ -72,7 +72,7 @@ internal object FridayVirtualScreenRuntime {
     }
 
     /** Refreshes the bounded lifetime for accessibility-node actions on the virtual display. */
-    fun noteActivity() {
+    suspend fun noteActivity() = lifecycleMutex.withLock {
         if (session != null) markUsed()
     }
 
