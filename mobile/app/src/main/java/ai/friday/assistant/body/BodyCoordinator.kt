@@ -14,6 +14,8 @@ import ai.friday.assistant.voice.FridaySpeechRecognizer
 import ai.friday.assistant.voice.PlatformHotwordSupportPort
 import ai.friday.assistant.voice.HybridVoiceSpeechRecognizerPort
 import ai.friday.assistant.voice.PlatformSpeechRecognizerPort
+import ai.friday.assistant.voice.SimpleSystemSpeechRecognizerPort
+import ai.friday.assistant.voice.VoiceInputSettings
 import ai.friday.assistant.voice.VoiceTurnLifecycleDiagnostics
 import ai.friday.assistant.voice.VoiceTurnStage
 import ai.friday.assistant.latency.LatencyLayer
@@ -313,15 +315,40 @@ class BodyCoordinator(
         hotwordAvailability = HotwordAvailabilityProbe.queryAndLog(PlatformHotwordSupportPort(context))
         Log.i(TAG, "Hotword availability: $hotwordAvailability")
 
-        // Local-first STT: FridayMic captures one bounded utterance; the isolated
-        // :voice habitat runs Moonshine v2. Android on-device STT is the only fallback.
+        // Default voice input is Android's direct system recognizer in the main
+        // process. The legacy local stack remains available only by explicit opt-in.
+        val advancedLocalVoice = VoiceInputSettings.isAdvancedLocalEnabled(context)
+        val recognizerPort: ai.friday.assistant.voice.SpeechRecognizerPort =
+            if (advancedLocalVoice) {
+                HybridVoiceSpeechRecognizerPort(
+                    context = context,
+                    scope = backgroundScope,
+                    hostProvider = { runCatching { FridayEngine.getVoiceOrganismHost() }.getOrNull() },
+                    platformFallback = PlatformSpeechRecognizerPort(context) { r -> failureSurface.report(r) }
+                )
+            } else {
+                SimpleSystemSpeechRecognizerPort(context) { code, description ->
+                    val message = "Speech recognition error $code: $description"
+                    SpeechBridge.recordFailure(context, message)
+                    SpeechBridge.updateStatus(message)
+                    failureSurface.report(
+                        ai.friday.assistant.failure.FailureReport(
+                            subsystem = "STT_PLATFORM",
+                            operation = "recognize",
+                            severity = ai.friday.assistant.failure.FailureSeverity.RECOVERABLE,
+                            category = ai.friday.assistant.failure.FailureCategory.STT,
+                            message = message,
+                            source = "SimpleSystemSpeechRecognizerPort",
+                            cause = "SpeechRecognizer.ERROR_$code",
+                            dependency = languageRouter.currentLanguage.value.code,
+                            recoverability = ai.friday.assistant.failure.Recoverability.RETRYABLE,
+                            recoveryAction = ai.friday.assistant.failure.RecoveryAction.RETRY
+                        )
+                    )
+                }
+            }
         speechRecognizer = FridaySpeechRecognizer(
-            HybridVoiceSpeechRecognizerPort(
-                context = context,
-                scope = backgroundScope,
-                hostProvider = { runCatching { FridayEngine.getVoiceOrganismHost() }.getOrNull() },
-                platformFallback = PlatformSpeechRecognizerPort(context) { r -> failureSurface.report(r) }
-            ),
+            recognizerPort,
             onStatusChanged = { s -> SpeechBridge.updateStatus(s) },
             lifecycleRecorder = voiceTurnLifecycleRecorder,
             onTurnIdCreated = { turnId ->
