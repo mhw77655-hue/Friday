@@ -293,6 +293,8 @@ object FridayMic {
                                         }
                                         if (utterance.size >= SAMPLE_RATE / 5) {
                                             emitCompletedUtterance(utterance, "silero")
+                                        } else {
+                                            VoiceListenTrace.event("utterance.discarded_too_short", "detector=silero; samples=${utterance.size}; minimum=${SAMPLE_RATE / 5}")
                                         }
                                         activeVad.pop()
                                         synchronized(bufferLock) {
