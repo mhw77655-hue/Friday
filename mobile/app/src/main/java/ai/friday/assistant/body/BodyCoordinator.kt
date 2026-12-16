@@ -442,6 +442,7 @@ class BodyCoordinator(
     }
 
     private fun startMic() {
+        if (!VoiceInputSettings.isAdvancedLocalEnabled(context)) return
         micJob = backgroundScope.launch(Dispatchers.Default) {
             try {
                 FridayMic.start(backgroundScope)
@@ -665,7 +666,7 @@ class BodyCoordinator(
             VoiceListenTrace.cancel(context, "Owner cancelled the in-progress listen test.")
             listenTestActive = false
             recognizer?.cancel()
-            FridayMic.start(backgroundScope)
+            if (VoiceInputSettings.isAdvancedLocalEnabled(context)) FridayMic.start(backgroundScope)
             SpeechBridge.updateStatus("Listen test cancelled")
             return
         }
@@ -694,7 +695,10 @@ class BodyCoordinator(
         }
         VoiceListenTrace.event("recognition.listen_test_started", "requiresExclusiveMicrophone=${recognizer.requiresExclusiveMicrophone}")
         FridayMic.recordListenTraceSnapshot(context, "before_recognizer_handoff")
-        if (recognizer.requiresExclusiveMicrophone) FridayMic.stop()
+        if (VoiceInputSettings.isAdvancedLocalEnabled(context)) {
+            if (recognizer.requiresExclusiveMicrophone) FridayMic.stop()
+            else FridayMic.start(backgroundScope)
+        }
         SpeechBridge.clearPartialTranscript()
         SpeechBridge.updateStatus("Listen test active · speak now · " + locale.toLanguageTag())
         recognizer.recognize(
@@ -744,7 +748,7 @@ class BodyCoordinator(
                 )
             }
             VoiceListenTrace.finish(context, clean.length, recognizer.failureMessage)
-            FridayMic.start(backgroundScope)
+            if (VoiceInputSettings.isAdvancedLocalEnabled(context)) FridayMic.start(backgroundScope)
         }
     }
 
@@ -988,7 +992,10 @@ class BodyCoordinator(
 
         // The local habitat path consumes FridayMic's already captured utterance.
         // Only the Android on-device fallback needs to take the microphone lease itself.
-        if (recognizer.requiresExclusiveMicrophone) FridayMic.stop()
+        if (VoiceInputSettings.isAdvancedLocalEnabled(context)) {
+            if (recognizer.requiresExclusiveMicrophone) FridayMic.stop()
+            else FridayMic.start(backgroundScope)
+        }
 
         val locale = when (languageRouter.currentLanguage.value) {
             LanguageRouter.Language.EGYPTIAN_ARABIC -> java.util.Locale("ar", "EG")
@@ -1256,7 +1263,7 @@ class BodyCoordinator(
         backgroundJob.cancel()
         eventQueue.close()
         micJob?.cancel()
-        FridayMic.stopAsync()
+        if (VoiceInputSettings.isAdvancedLocalEnabled(context)) FridayMic.stopAsync()
         speechRecognizer?.cancel()
         SpeechBridge.clearPartialTranscript()
         tts?.stop()
