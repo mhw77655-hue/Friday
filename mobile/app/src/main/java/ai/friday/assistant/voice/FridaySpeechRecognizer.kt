@@ -135,18 +135,22 @@ class PlatformSpeechRecognizerPort(
         val listener = object : android.speech.RecognitionListener {
             override fun onReadyForSpeech(params: android.os.Bundle?) {
                 VoiceListenTrace.eventOnce("platform.ready_for_speech", "Android SpeechRecognizer is ready")
-                VoiceListenTrace.recordActiveRecordingClients(context, "platform_ready_for_speech")
+                // Snapshot FridayMic and Android's active recording clients at the same instant.
+                // This proves whether Friday's AudioRecord overlaps the platform recognizer.
+                ai.friday.assistant.FridayMic.recordListenTraceSnapshot(context, "platform_ready_for_speech")
             }
             override fun onBeginningOfSpeech() {
                 VoiceListenTrace.eventOnce("platform.beginning_of_speech", "Android platform recognizer detected speech")
-                VoiceListenTrace.recordActiveRecordingClients(context, "platform_beginning_of_speech")
+                ai.friday.assistant.FridayMic.recordListenTraceSnapshot(context, "platform_beginning_of_speech")
             }
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {
-                if (buffer != null && buffer.isNotEmpty()) VoiceListenTrace.eventOnce("platform.audio_buffer_received", "bytes=${buffer.size}")
+                VoiceListenTrace.event("platform.audio_buffer_callback", "bufferPresent=${buffer != null}; bytes=${buffer?.size ?: 0}")
+                ai.friday.assistant.FridayMic.recordListenTraceSnapshot(context, "platform_audio_buffer_callback")
             }
             override fun onEndOfSpeech() {
                 VoiceListenTrace.event("platform.end_of_speech", "Android recognizer ended speech input")
+                ai.friday.assistant.FridayMic.recordListenTraceSnapshot(context, "platform_end_of_speech")
             }
 
             override fun onPartialResults(partialResults: android.os.Bundle?) {
@@ -167,7 +171,7 @@ class PlatformSpeechRecognizerPort(
                 VoiceListenTrace.event("platform.results", "matchCount=${matches.size}; transcriptPresent=${!text.isNullOrBlank()}; characters=${text?.length ?: 0}")
                 lastFailure = if (text.isNullOrBlank()) "On-device recognizer completed without a transcript for " + locale.toLanguageTag() else null
                 onPartial(null)
-                VoiceListenTrace.recordActiveRecordingClients(context, "platform_results")
+                ai.friday.assistant.FridayMic.recordListenTraceSnapshot(context, "platform_results")
                 finish(sr)
                 onResult(text)
             }
@@ -192,7 +196,7 @@ class PlatformSpeechRecognizerPort(
                     )
                 )
                 onPartial(null)
-                VoiceListenTrace.recordActiveRecordingClients(context, "platform_error")
+                ai.friday.assistant.FridayMic.recordListenTraceSnapshot(context, "platform_error")
                 finish(sr)
                 onResult(null)
             }
