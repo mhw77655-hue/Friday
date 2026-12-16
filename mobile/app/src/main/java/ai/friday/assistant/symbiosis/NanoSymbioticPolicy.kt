@@ -65,6 +65,8 @@ internal fun effectiveModelAdmissionReserveMb(
 }
 
 internal const val MODEL_LOAD_RUNTIME_OVERHEAD_MB = 512L
+/** Additional non-model process allowance for Sherpa/ONNX voice inference. */
+internal const val VOICE_MODEL_RUNTIME_OVERHEAD_MB = 192L
 
 /** Headroom available to a new model after OS reserve and native-worker allowance. */
 internal fun effectiveModelAdmissionHeadroomMb(
@@ -192,7 +194,8 @@ class NanoSymbioticPolicy {
         host: HostResourceState,
         modelBytes: Long,
         requestedContextTokens: Int,
-        additionalReserveMb: Long = 0L
+        additionalReserveMb: Long = 0L,
+        runtimeOverheadMb: Long = MODEL_LOAD_RUNTIME_OVERHEAD_MB
     ): ModelAdmission {
         val legacyWeightWorkingSetMb =
             ceil(modelBytes.coerceAtLeast(0L).toDouble() / (1024.0 * 1024.0) * 1.08).toLong()
@@ -201,6 +204,7 @@ class NanoSymbioticPolicy {
             modelBytes = modelBytes,
             requestedContextTokens = requestedContextTokens,
             additionalReserveMb = additionalReserveMb,
+            runtimeOverheadMb = runtimeOverheadMb,
             residentWeightMb = legacyWeightWorkingSetMb,
             directWeightMb = 0L,
             convertedWeightMb = 0L,
@@ -241,6 +245,7 @@ class NanoSymbioticPolicy {
             modelBytes = workingSet.modelFileBytes,
             requestedContextTokens = requestedContextTokens,
             additionalReserveMb = additionalReserveMb,
+            runtimeOverheadMb = MODEL_LOAD_RUNTIME_OVERHEAD_MB,
             residentWeightMb = residentWeightMb,
             directWeightMb = directWeightMb,
             convertedWeightMb = convertedWeightMb,
@@ -335,6 +340,7 @@ class NanoSymbioticPolicy {
         modelBytes: Long,
         requestedContextTokens: Int,
         additionalReserveMb: Long,
+        runtimeOverheadMb: Long,
         residentWeightMb: Long,
         directWeightMb: Long,
         convertedWeightMb: Long,
@@ -364,8 +370,9 @@ class NanoSymbioticPolicy {
             totalMemoryMb = host.totalMemoryMb,
             memoryThresholdMb = host.memoryThresholdMb
         )
+        val runtimeAllowanceMb = runtimeOverheadMb.coerceAtLeast(0L)
         fun required(context: Int): Long =
-            residentWeightMb + ceil(context * 0.06).toLong() + MODEL_LOAD_RUNTIME_OVERHEAD_MB + reserveMb
+            residentWeightMb + ceil(context * 0.06).toLong() + runtimeAllowanceMb + reserveMb
 
         val selectedContext = if (blockedReason == null) {
             contexts.firstOrNull { host.availableMemoryMb >= required(it) }
@@ -380,10 +387,10 @@ class NanoSymbioticPolicy {
             selectedContext != null && selectedContext < requestedContextTokens ->
                 "Admitted with a reduced context of $selectedContext tokens to protect phone headroom."
             allowed -> "Admitted within NAE's current ${currentPlan.mode} resource envelope."
-            else -> "The model working set, native-worker allowance and Android reserve exceed available RAM."
+            else -> "The model working set, runtime allowance and Android reserve exceed available RAM."
         }
         val detailedReason = if (allowed && estimateDescription == "GGUF resident") {
-            "$reason GGUF resident memory $residentWeightMb MB (direct $directWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); needs $requiredMb MB incl. $MODEL_LOAD_RUNTIME_OVERHEAD_MB MB worker allowance and $reserveMb MB Android reserve, host has ${host.availableMemoryMb} MB. Matrix paging is not implemented."
+            "$reason GGUF resident memory $residentWeightMb MB (direct $directWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); needs $requiredMb MB incl. $runtimeAllowanceMb MB runtime allowance and $reserveMb MB Android reserve, host has ${host.availableMemoryMb} MB. Matrix paging is not implemented."
         } else if (!allowed && estimateDescription == "GGUF resident") {
             "$reason GGUF resident $residentWeightMb MB (direct $directWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); needs $requiredMb MB incl. $MODEL_LOAD_RUNTIME_OVERHEAD_MB MB worker allowance and $reserveMb MB Android reserve, host has ${host.availableMemoryMb} MB. The loader keeps matrices resident."
         } else reason
