@@ -181,12 +181,11 @@ object VoiceListenTrace {
         }
         event("capture.recording_clients", "phase=$phase; count=${clients.size}")
         clients.forEachIndexed { index, client ->
-            val packageName = runCatching { client.clientPackageName }.getOrDefault("unknown")
             val sampleRate = runCatching { client.clientFormat.sampleRate }.getOrDefault(0)
             val silenced = runCatching { client.isClientSilenced }.getOrDefault(false)
             event(
                 "capture.recording_client",
-                "phase=$phase; index=$index; package=$packageName; uid=${client.clientUid}; session=${client.clientAudioSessionId}; sampleRate=$sampleRate; clientSilenced=$silenced"
+                "phase=$phase; index=$index; session=${client.clientAudioSessionId}; sampleRate=$sampleRate; clientSilenced=$silenced; thirdPartyProcessIdentity=not_exposed_by_public_AudioRecordingConfiguration"
             )
         }
     }
