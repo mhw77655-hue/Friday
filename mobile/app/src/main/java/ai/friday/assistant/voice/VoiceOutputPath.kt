@@ -144,8 +144,10 @@ class VoiceOutputPath(
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (e: Throwable) {
-                SpeechBridge.updateStatus("VOICE OUTPUT FAILED: " + (e.message ?: e::class.java.simpleName))
-                Log.w(TAG, "voice output failed: ${e.message}")
+                val cause = e.message ?: e::class.java.simpleName
+                reportHabitatFailure("Voice output pipeline threw: " + cause, fallbackUsed = false)
+                SpeechBridge.updateStatus("VOICE OUTPUT FAILED: " + cause)
+                Log.w(TAG, "voice output failed: " + cause)
             } finally {
                 if (isCurrentUtterance(utteranceToken)) {
                     activeUtteranceToken = null
@@ -176,6 +178,7 @@ class VoiceOutputPath(
         val session = StreamSession(token, Channel(Channel.UNLIMITED), IncrementalSentenceSegmenter())
         activeStream = session
         activeUtteranceToken = token
+        lastHabitatFailure = null
         val myJob = scope.launch(start = CoroutineStart.LAZY) {
             if (!isCurrentUtterance(token)) return@launch
             _isSpeaking.value = true
@@ -189,18 +192,28 @@ class VoiceOutputPath(
                     )
                     if (!isCurrentUtterance(token)) break
                     if (!spoken && fallback != null && profile.referenceAudioPath.isNullOrBlank()) {
+                        reportHabitatFailure(lastHabitatFailure ?: "Voice habitat returned no playable audio.", fallbackUsed = true)
                         SpeechBridge.updateStatus("audible speech fallback provider: legacy StreamingTts")
                         fallback.speakStreaming(segment, vocabulary ?: emptyVocabulary())
-                    } else if (!spoken && !profile.referenceAudioPath.isNullOrBlank()) {
-                        SpeechBridge.updateStatus("VOICE OUTPUT FAILED: reference-conditioned voice synthesis failed; identity-preserving fallback withheld")
-                        Log.w(TAG, "Reference voice synthesis failed; refusing to substitute an unrelated voice")
+                    } else if (!spoken) {
+                        val cause = lastHabitatFailure ?: "Voice habitat returned no playable audio."
+                        reportHabitatFailure(
+                            if (!profile.referenceAudioPath.isNullOrBlank())
+                                "$cause; identity-preserving fallback was withheld."
+                            else "$cause; no fallback provider is configured.",
+                            fallbackUsed = false
+                        )
+                        SpeechBridge.updateStatus("VOICE OUTPUT FAILED: " + cause)
+                        Log.w(TAG, "Voice habitat speech failed: $cause")
                     }
                 }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (e: Throwable) {
-                SpeechBridge.updateStatus("VOICE OUTPUT FAILED: " + (e.message ?: e::class.java.simpleName))
-                Log.w(TAG, "streaming voice output failed: ${e.message}")
+                val cause = e.message ?: e::class.java.simpleName
+                reportHabitatFailure("Streaming voice output pipeline threw: " + cause, fallbackUsed = false)
+                SpeechBridge.updateStatus("VOICE OUTPUT FAILED: " + cause)
+                Log.w(TAG, "streaming voice output failed: " + cause)
             } finally {
                 if (isCurrentUtterance(token)) {
                     activeUtteranceToken = null
