@@ -177,7 +177,7 @@ internal class FridayVirtualDisplaySystem {
     @Suppress("DEPRECATION")
     @Synchronized
     fun acquireDisplayWakeLock(displayId: Int): Boolean {
-        if (Build.VERSION.SDK_INT < 31 || displayId <= 0) return false
+        if (!supportsPerDisplayWakeLock(Build.VERSION.SDK_INT) || displayId <= 0) return false
         displayWakeLocks[displayId]?.let { existing ->
             if (runCatching { existing.isHeld }.getOrDefault(false)) return true
             displayWakeLocks.remove(displayId)
