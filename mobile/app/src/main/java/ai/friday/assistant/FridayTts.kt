@@ -40,7 +40,7 @@ internal fun createTtsSpeechFailureReport(
         subsystem = "TTS",
         operation = if (fallbackSucceeded) "speak_fallback" else "speak",
         severity = if (fallbackSucceeded)
-            ai.friday.assistant.failure.FailureSeverity.WARNING
+            ai.friday.assistant.failure.FailureSeverity.DEGRADED
         else ai.friday.assistant.failure.FailureSeverity.ERROR,
         category = ai.friday.assistant.failure.FailureCategory.TTS,
         message = if (fallbackSucceeded)
