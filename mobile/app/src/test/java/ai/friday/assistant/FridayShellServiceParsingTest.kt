@@ -133,6 +133,15 @@ class FridayShellServiceParsingTest {
     }
 
     @Test
+    fun \`accessibility refresh removes only Friday and preserves every other enabled service\`() {
+        val friday = "ai.friday.assistant/ai.friday.assistant.voice.FridayAccessibilityService"
+        val other = "com.example.one/.OneService:com.example.two/com.example.two.TwoService"
+        assertEquals(other, removeEnabledAccessibilityService("$other:$friday:$friday", friday))
+        assertEquals("", removeEnabledAccessibilityService(friday, friday))
+        assertEquals(other, removeEnabledAccessibilityService(other, friday))
+    }
+
+    @Test
     fun `accessibility component validation rejects arbitrary settings payloads`() {
         val invalid = "ai.friday.assistant/Friday;settings put secure accessibility_enabled 0"
         assertFalse(runCatching { mergeEnabledAccessibilityServices("", invalid) }.isSuccess)
