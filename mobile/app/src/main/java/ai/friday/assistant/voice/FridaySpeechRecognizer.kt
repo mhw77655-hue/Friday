@@ -28,6 +28,24 @@ interface SpeechRecognizerPort {
     fun cancel()
 }
 
+private fun platformSpeechErrorName(code: Int): String = when (code) {
+    1 -> "ERROR_NETWORK_TIMEOUT"
+    2 -> "ERROR_NETWORK"
+    3 -> "ERROR_AUDIO"
+    4 -> "ERROR_SERVER"
+    5 -> "ERROR_CLIENT"
+    6 -> "ERROR_SPEECH_TIMEOUT"
+    7 -> "ERROR_NO_MATCH"
+    8 -> "ERROR_RECOGNIZER_BUSY"
+    9 -> "ERROR_INSUFFICIENT_PERMISSIONS"
+    10 -> "ERROR_TOO_MANY_REQUESTS"
+    11 -> "ERROR_SERVER_DISCONNECTED"
+    12 -> "ERROR_LANGUAGE_NOT_SUPPORTED"
+    13 -> "ERROR_LANGUAGE_UNAVAILABLE"
+    14 -> "ERROR_CANNOT_CHECK_SUPPORT"
+    else -> "UNKNOWN_SPEECH_RECOGNIZER_ERROR"
+}
+
 /** Production adapter over Android's platform SpeechRecognizer API. */
 class PlatformSpeechRecognizerPort(
     private val context: android.content.Context,
@@ -157,7 +175,7 @@ class PlatformSpeechRecognizerPort(
             override fun onError(error: Int) {
                 if (delivered || activeRecognizer !== sr) return
                 delivered = true
-                VoiceListenTrace.fail("platform_error", "SpeechRecognizer.ERROR_$error for ${locale.toLanguageTag()}")
+                VoiceListenTrace.fail("platform_error", "code=$error; name=${platformSpeechErrorName(error)}; locale=${locale.toLanguageTag()}")
                 lastFailure = "On-device speech recognition failed for " + locale.toLanguageTag() + ": SpeechRecognizer.ERROR_" + error
                 onFailure(
                     ai.friday.assistant.failure.FailureReport(
