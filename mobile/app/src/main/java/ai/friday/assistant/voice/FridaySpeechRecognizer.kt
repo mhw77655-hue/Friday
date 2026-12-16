@@ -14,6 +14,7 @@ interface SpeechRecognizerPort {
 
     /** Optional local-only availability explanation for the UI. */
     fun availabilityMessage(): String? = null
+    fun lastFailureMessage(): String? = null
 
     /** Begin one locale-specific session. A new call replaces the prior session. */
     fun recognize(
@@ -32,6 +33,9 @@ class PlatformSpeechRecognizerPort(
 ) : SpeechRecognizerPort {
 
     @Volatile private var activeRecognizer: android.speech.SpeechRecognizer? = null
+    @Volatile private var lastFailure: String? = null
+
+    override fun lastFailureMessage(): String? = lastFailure
 
     override fun isRecognitionAvailable(): Boolean = availabilityMessage() == null
 
@@ -43,7 +47,7 @@ class PlatformSpeechRecognizerPort(
             null
         } else {
             "No on-device speech recognition service is available. Network recognition is disabled for Friday."
-        }
+        }.also { lastFailure = it }
     }
 
     override fun recognize(
@@ -52,8 +56,10 @@ class PlatformSpeechRecognizerPort(
         onResult: (String?) -> Unit
     ) {
         cancel()
+        lastFailure = null
         val unavailable = availabilityMessage()
         if (unavailable != null) {
+            lastFailure = unavailable
             onFailure(
                 ai.friday.assistant.failure.FailureReport(
                     subsystem = "STT_PLATFORM",
@@ -80,6 +86,7 @@ class PlatformSpeechRecognizerPort(
                 )
             }
         } catch (failure: Throwable) {
+            lastFailure = "Android could not create an on-device speech recognizer: " + (failure.message ?: failure::class.java.simpleName)
             onFailure(
                 ai.friday.assistant.failure.FailureReport(
                     subsystem = "STT_PLATFORM",
@@ -123,6 +130,7 @@ class PlatformSpeechRecognizerPort(
                     ?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION)
                     .orEmpty()
                 val text = matches.firstOrNull { it.isNotBlank() }
+                lastFailure = if (text.isNullOrBlank()) "On-device recognizer completed without a transcript for " + locale.toLanguageTag() else null
                 onPartial(null)
                 finish(sr)
                 onResult(text)
@@ -131,6 +139,7 @@ class PlatformSpeechRecognizerPort(
             override fun onError(error: Int) {
                 if (delivered || activeRecognizer !== sr) return
                 delivered = true
+                lastFailure = "On-device speech recognition failed for " + locale.toLanguageTag() + ": SpeechRecognizer.ERROR_" + error
                 onFailure(
                     ai.friday.assistant.failure.FailureReport(
                         subsystem = "STT_PLATFORM",
@@ -170,6 +179,7 @@ class PlatformSpeechRecognizerPort(
             .onFailure { t ->
                 if (delivered || activeRecognizer !== sr) return@onFailure
                 delivered = true
+                lastFailure = "On-device speech recognition could not start: " + (t.message ?: t::class.java.simpleName)
                 onFailure(
                     ai.friday.assistant.failure.FailureReport(
                         subsystem = "STT_PLATFORM",
@@ -220,6 +230,10 @@ class FridaySpeechRecognizer(
     private val generation = AtomicLong(0)
     @Volatile private var clearPartial: (() -> Unit)? = null
     @Volatile private var activeLifecycleTurnId: String? = null
+    @Volatile var failureMessage: String? = null
+        private set
+
+    fun availabilityFailureMessage(): String? = port.availabilityMessage()
 
     val requiresExclusiveMicrophone: Boolean get() = port.requiresExclusiveMicrophone
     fun isAvailable(): Boolean = port.isRecognitionAvailable()
@@ -234,6 +248,7 @@ class FridaySpeechRecognizer(
             lifecycleRecorder?.record(previousTurn, VoiceTurnStage.TURN_CANCELLED, "stt")
         }
         val session = generation.incrementAndGet()
+        failureMessage = null
         val turnId = lifecycleRecorder?.newTurnId()
         activeLifecycleTurnId = turnId
         if (turnId != null) {
@@ -248,7 +263,8 @@ class FridaySpeechRecognizer(
             }
             clearPartial?.invoke()
             clearPartial = null
-            status = port.availabilityMessage() ?: "unavailable"
+            failureMessage = port.availabilityMessage() ?: port.lastFailureMessage() ?: "Speech recognition is unavailable."
+            status = failureMessage ?: "unavailable"
             onStatusChanged(status)
             onResult(null)
             return
@@ -285,7 +301,8 @@ class FridaySpeechRecognizer(
                         )
                         activeLifecycleTurnId = null
                     }
-                    status = if (clean.isNotBlank()) "heard: $clean" else "no result"
+                    failureMessage = if (clean.isBlank()) port.lastFailureMessage() ?: "Speech recognition returned no transcript." else null
+                    status = if (clean.isNotBlank()) "heard: $clean" else "no result: " + failureMessage
                     onStatusChanged(status)
                     onResult(clean.ifBlank { null })
                 }
