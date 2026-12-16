@@ -45,7 +45,11 @@ const SNAPSHOT_KEYS_V5_BASE = [
   ...SNAPSHOT_KEYS_V3.filter(key => key !== "privacy"),
   "engineering_command_queue", "network_semantics", "voice_runtime_semantics",
   "model_runtime_semantics", "inference_readiness", "installed_gguf_count_semantics",
-  "installed_catalog_gguf_count", "imported_gguf_file_count", "privacy"
+  "installed_catalog_gguf_count", "imported_gguf_file_count",
+  "on_device_speech_recognition_available", "speech_recognition_en_us",
+  "speech_recognition_ar_eg", "system_tts_engine_present", "voice_model_inventory",
+  "voice_turn_event_count", "voice_turn_stage_counts", "stt_failure_count",
+  "stt_last_failure_code", "privacy"
 ].sort();
 
 // v5 predates POINT activity telemetry on installed clients. Accept both the
@@ -203,6 +207,94 @@ export function validateInspectionSnapshot(input, now = Date.now()) {
     for (const [field, expected] of Object.entries(expectedSemantics)) {
       if (input[field] !== expected) {
         throw new TypeError("Inspection v5 semantics are invalid: " + field);
+      }
+    }
+    for (const field of ["on_device_speech_recognition_available", "system_tts_engine_present"]) {
+      if (input[field] !== null && typeof input[field] !== "boolean") {
+        throw new TypeError("Inspection v5 voice availability is invalid: " + field);
+      }
+    }
+    const speechSupportStates = new Set([
+      "UNKNOWN", "CHECK_PENDING", "CHECK_ERROR", "SERVICE_UNAVAILABLE", "UNSUPPORTED_API",
+      "INSTALLED_EXACT", "INSTALLED_LANGUAGE_ONLY", "PENDING_DOWNLOAD_EXACT",
+      "PENDING_DOWNLOAD_LANGUAGE_ONLY", "DOWNLOADABLE_EXACT", "DOWNLOADABLE_LANGUAGE_ONLY",
+      "UNSUPPORTED"
+    ]);
+    for (const field of ["speech_recognition_en_us", "speech_recognition_ar_eg"]) {
+      if (!speechSupportStates.has(input[field])) {
+        throw new TypeError("Inspection v5 speech language support is invalid: " + field);
+      }
+    }
+    for (const field of ["voice_turn_event_count", "stt_failure_count"]) {
+      if (!Number.isSafeInteger(input[field]) || input[field] < 0) {
+        throw new TypeError("Inspection v5 voice counter is invalid: " + field);
+      }
+    }
+    const sttFailureCodes = new Set([
+      "UNKNOWN", "ON_DEVICE_UNAVAILABLE", "PLATFORM_RECOGNIZER_ERROR", "STT_TIMEOUT",
+      "LOCAL_STT_FAILURE", "MIC_CAPTURE_FAILURE", "STT_FAILURE"
+    ]);
+    if (!sttFailureCodes.has(input.stt_last_failure_code)) {
+      throw new TypeError("Inspection v5 STT failure code is invalid.");
+    }
+    const voiceTurnStages = new Set([
+      "RECOGNIZER_CREATED", "SPEECH_SESSION_STARTED", "FINAL_TRANSCRIPT_RECEIVED",
+      "EMPTY_RECOGNITION_RESULT", "RECOGNIZER_FAILED", "TURN_ACCEPTED",
+      "COGNITION_COMPLETED", "REPLY_DELIVERED", "TTS_STARTED", "TTS_COMPLETED",
+      "TTS_INTERRUPTED", "TURN_CANCELLED"
+    ]);
+    const stageCounts = input.voice_turn_stage_counts;
+    if (!stageCounts || typeof stageCounts !== "object" || Array.isArray(stageCounts) ||
+        Object.entries(stageCounts).some(([stage, count]) =>
+          !voiceTurnStages.has(stage) || !Number.isSafeInteger(count) || count < 0) ||
+        Object.values(stageCounts).reduce((sum, count) => sum + count, 0) !== input.voice_turn_event_count) {
+      throw new TypeError("Inspection v5 voice turn stage counts are invalid.");
+    }
+    const inventory = input.voice_model_inventory;
+    if (inventory !== null) {
+      if (!inventory || typeof inventory !== "object" || Array.isArray(inventory) ||
+          !["AVAILABLE", "UNAVAILABLE"].includes(inventory.status)) {
+        throw new TypeError("Inspection v5 voice model inventory is invalid.");
+      }
+      if (inventory.status === "UNAVAILABLE") {
+        if (JSON.stringify(Object.keys(inventory).sort()) !== JSON.stringify(["status"])) {
+          throw new TypeError("Inspection v5 unavailable voice inventory shape is invalid.");
+        }
+      } else {
+        const inventoryKeys = ["status", "speech_recognition", "models", "providers"].sort();
+        if (JSON.stringify(Object.keys(inventory).sort()) !== JSON.stringify(inventoryKeys) ||
+            !Array.isArray(inventory.models) || inventory.models.length > 128 ||
+            !Array.isArray(inventory.providers) || inventory.providers.length > 128) {
+          throw new TypeError("Inspection v5 voice inventory shape is invalid.");
+        }
+        const validLanguages = values => Array.isArray(values) && values.length <= 64 &&
+          values.every(value => typeof value === "string" && /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/.test(value));
+        const speech = inventory.speech_recognition;
+        if (speech !== null &&
+            (!speech || typeof speech !== "object" || Array.isArray(speech) ||
+             JSON.stringify(Object.keys(speech).sort()) !== JSON.stringify(["languages", "offline", "provider"].sort()) ||
+             typeof speech.provider !== "string" || !/^[a-z0-9._-]{1,64}$/.test(speech.provider) ||
+             typeof speech.offline !== "boolean" || !validLanguages(speech.languages))) {
+          throw new TypeError("Inspection v5 voice speech-recognition inventory is invalid.");
+        }
+        for (const model of inventory.models) {
+          if (!model || typeof model !== "object" || Array.isArray(model) ||
+              JSON.stringify(Object.keys(model).sort()) !== JSON.stringify(["id", "memoryMb", "present", "state"].sort()) ||
+              typeof model.id !== "string" || !/^[a-z0-9._-]{1,64}$/.test(model.id) ||
+              typeof model.state !== "string" || !/^[A-Z][A-Z0-9_]{0,39}$/.test(model.state) ||
+              typeof model.present !== "boolean" ||
+              !Number.isSafeInteger(model.memoryMb) || model.memoryMb < 0) {
+            throw new TypeError("Inspection v5 voice model entry is invalid.");
+          }
+        }
+        for (const provider of inventory.providers) {
+          if (!provider || typeof provider !== "object" || Array.isArray(provider) ||
+              JSON.stringify(Object.keys(provider).sort()) !== JSON.stringify(["id", "languages", "offline"].sort()) ||
+              typeof provider.id !== "string" || !/^[a-z0-9._-]{1,64}$/.test(provider.id) ||
+              typeof provider.offline !== "boolean" || !validLanguages(provider.languages)) {
+            throw new TypeError("Inspection v5 voice provider entry is invalid.");
+          }
+        }
       }
     }
     for (const field of ["installed_catalog_gguf_count", "imported_gguf_file_count"]) {
@@ -474,6 +566,15 @@ export function validateInspectionSnapshot(input, now = Date.now()) {
     managed_operation: managedOperation
   });
   if (isV5) Object.assign(normalized, {
+    on_device_speech_recognition_available: input.on_device_speech_recognition_available,
+    speech_recognition_en_us: input.speech_recognition_en_us,
+    speech_recognition_ar_eg: input.speech_recognition_ar_eg,
+    system_tts_engine_present: input.system_tts_engine_present,
+    voice_model_inventory: input.voice_model_inventory === null ? null : Object.freeze(input.voice_model_inventory),
+    voice_turn_event_count: input.voice_turn_event_count,
+    voice_turn_stage_counts: Object.freeze({ ...input.voice_turn_stage_counts }),
+    stt_failure_count: input.stt_failure_count,
+    stt_last_failure_code: input.stt_last_failure_code,
     network_semantics: input.network_semantics,
     voice_runtime_semantics: input.voice_runtime_semantics,
     model_runtime_semantics: input.model_runtime_semantics,
