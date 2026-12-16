@@ -23,6 +23,16 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
+internal fun hasVirtualScreenIdleExpired(
+    lastUsedAtElapsedMs: Long,
+    nowElapsedMs: Long,
+    timeoutMs: Long
+): Boolean {
+    require(timeoutMs > 0L)
+    return nowElapsedMs >= lastUsedAtElapsedMs &&
+        nowElapsedMs - lastUsedAtElapsedMs >= timeoutMs
+}
+
 /**
  * Owner-authorized, Shizuku-backed second screen for Friday itself.
  *
@@ -72,8 +82,9 @@ internal object FridayVirtualScreenRuntime {
 
     private suspend fun stopIfIdle() = lifecycleMutex.withLock {
         val active = session ?: return@withLock
-        val idleFor = SystemClock.elapsedRealtime() - lastUsedAtElapsedMs
-        if (idleFor < IDLE_STOP_TIMEOUT_MS) {
+        val now = SystemClock.elapsedRealtime()
+        if (!hasVirtualScreenIdleExpired(lastUsedAtElapsedMs, now, IDLE_STOP_TIMEOUT_MS)) {
+            val idleFor = (now - lastUsedAtElapsedMs).coerceAtLeast(0L)
             scheduleIdleStop(IDLE_STOP_TIMEOUT_MS - idleFor)
             return@withLock
         }
