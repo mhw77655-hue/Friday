@@ -863,6 +863,21 @@ class BodyCoordinator(
             if (clean.isNotBlank()) {
                 SpeechBridge.recordResult(clean)
                 SpeechBridge.clearFailure(context)
+                recognizer.fallbackWarningMessage?.let { warning ->
+                    SpeechBridge.recordFallbackWarning(context, warning)
+                    failureSurface.report(
+                        ai.friday.assistant.failure.FailureReport(
+                            subsystem = "STT_LOCAL", operation = "fallback",
+                            severity = ai.friday.assistant.failure.FailureSeverity.DEGRADED,
+                            category = ai.friday.assistant.failure.FailureCategory.STT,
+                            message = "Local STT failed; Android on-device fallback succeeded.",
+                            source = "BodyCoordinator", cause = warning,
+                            dependency = languageRouter.currentLanguage.value.code,
+                            recoverability = ai.friday.assistant.failure.Recoverability.RETRYABLE,
+                            recoveryAction = ai.friday.assistant.failure.RecoveryAction.FALLBACK
+                        )
+                    )
+                }
             } else {
                 val cause = recognizer.failureMessage ?: recognizer.status.takeIf { it.isNotBlank() } ?: "Speech recognition returned no transcript."
                 SpeechBridge.recordFailure(context, cause)
