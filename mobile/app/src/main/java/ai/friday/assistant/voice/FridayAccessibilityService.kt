@@ -31,6 +31,12 @@ import kotlin.math.roundToInt
  * It uses semantic accessibility nodes first and global system actions second;
  * it does not bypass secure windows, permission dialogs or app-level security.
  */
+internal fun accessibilityConnectionState(systemEnabled: Boolean, connected: Boolean): String = when {
+    connected -> "connected"
+    systemEnabled -> "enabled_but_not_bound"
+    else -> "disabled"
+}
+
 class FridayAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
     override fun onInterrupt() = Unit
@@ -757,11 +763,8 @@ class FridayAccessibilityService : AccessibilityService() {
             }
         }.getOrDefault(false)
 
-        fun connectionState(context: Context): String = when {
-            isEnabled() -> "connected"
-            isSystemEnabled(context) -> "enabled_but_not_bound"
-            else -> "disabled"
-        }
+        fun connectionState(context: Context): String =
+            accessibilityConnectionState(isSystemEnabled(context), isEnabled())
 
         /** A short-lived local-only description; editable/password values are never copied. */
         fun activeScreenSummary(): String =
