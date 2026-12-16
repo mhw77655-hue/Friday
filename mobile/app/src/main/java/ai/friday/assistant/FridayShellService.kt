@@ -1195,6 +1195,7 @@ class FridayShellService private constructor(
                 "settings", "put", "secure", "enabled_accessibility_services", withoutFriday
             )
             if (disableResult.startsWith("unavailable:") || disableResult == "timeout") {
+                runFixed("settings", "put", "secure", "enabled_accessibility_services", merged)
                 return "status=failed; reason=friday_accessibility_refresh_disable_failed"
             }
             val disabledReadback = runFixed(
@@ -1202,6 +1203,7 @@ class FridayShellService private constructor(
             )
             if (disabledReadback.startsWith("unavailable:") || disabledReadback == "timeout" ||
                 accessibilityServiceListContains(disabledReadback, component)) {
+                runFixed("settings", "put", "secure", "enabled_accessibility_services", merged)
                 return "status=failed; reason=friday_accessibility_refresh_disable_unverified"
             }
         }
