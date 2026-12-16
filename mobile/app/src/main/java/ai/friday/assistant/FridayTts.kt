@@ -11,6 +11,18 @@ import java.util.Locale
 
 private const val TAG = "FridayTts"
 
+internal enum class TtsErrorRecovery { RETRY_PLAIN_TEXT, FALLBACK_FAILED, UNRELATED }
+
+internal fun classifyTtsError(
+    utteranceId: String?,
+    speechUtteranceId: String,
+    plainTextUtteranceId: String
+): TtsErrorRecovery = when (utteranceId) {
+    speechUtteranceId -> TtsErrorRecovery.RETRY_PLAIN_TEXT
+    plainTextUtteranceId -> TtsErrorRecovery.FALLBACK_FAILED
+    else -> TtsErrorRecovery.UNRELATED
+}
+
 /**
  * Text-to-speech via Android's configured system TextToSpeech engine. The
  * system default is used deliberately so the path works with the engine the
@@ -25,6 +37,7 @@ class FridayTts(
 ) {
     private val appContext = context.applicationContext
     private var engine: TextToSpeech? = null
+    @Volatile private var lastSpeechText: String? = null
 
     /** Preload completions keyed by utterance id (routed by the listener). */
     private val pendingPreloads = java.util.concurrent.ConcurrentHashMap<String, (File?) -> Unit>()
@@ -138,6 +151,9 @@ class FridayTts(
                     // A pre-synthesized cache WAV finished — hand the file back.
                     callback(fileForId(utteranceId)?.takeIf { it.exists() })
                 } else {
+                    if (utteranceId == SPEECH_UTTERANCE_ID || utteranceId == PLAIN_TEXT_UTTERANCE_ID) {
+                        lastSpeechText = null
+                    }
                     status = "ready (${engine?.defaultVoice?.name ?: "voice unknown"})"
                 }
             }
@@ -146,10 +162,32 @@ class FridayTts(
                 val callback = utteranceId?.let { pendingPreloads.remove(it) }
                 if (callback != null) {
                     callback(null)
-                } else {
-                    // If SSML parsing itself is the cause, fall back to plain
-                    // text once rather than leaving the utterance silently dropped.
-                    status = "speak failed, retrying plain text"
+                    return
+                }
+                when (classifyTtsError(utteranceId, SPEECH_UTTERANCE_ID, PLAIN_TEXT_UTTERANCE_ID)) {
+                    TtsErrorRecovery.RETRY_PLAIN_TEXT -> {
+                        val plainText = lastSpeechText
+                        if (plainText.isNullOrBlank()) {
+                            status = "speech failed: no text available for plain-text fallback"
+                            return
+                        }
+                        status = "SSML speech failed; retrying plain text"
+                        val retry = engine?.speak(
+                            plainText,
+                            TextToSpeech.QUEUE_FLUSH,
+                            null,
+                            PLAIN_TEXT_UTTERANCE_ID
+                        ) ?: TextToSpeech.ERROR
+                        if (retry != TextToSpeech.SUCCESS) {
+                            status = "speech failed: plain-text fallback rejected ($retry)"
+                            lastSpeechText = null
+                        }
+                    }
+                    TtsErrorRecovery.FALLBACK_FAILED -> {
+                        lastSpeechText = null
+                        status = "speech failed: Android system TTS plain-text fallback also failed"
+                    }
+                    TtsErrorRecovery.UNRELATED -> status = "speech failed: Android system TTS utterance error"
                 }
             }
         })
@@ -232,12 +270,17 @@ class FridayTts(
             return
         }
         val eng = slot.value
+        lastSpeechText = text
         val ssml = toSsml(text)
-        val result = eng.speak(ssml, TextToSpeech.QUEUE_FLUSH, null, "friday-utterance")
+        val result = eng.speak(ssml, TextToSpeech.QUEUE_FLUSH, null, SPEECH_UTTERANCE_ID)
         if (result != TextToSpeech.SUCCESS) {
-            // SSML rejected by this engine/voice combo -- fall back to plain
-            // text rather than staying silent.
-            eng.speak(text, TextToSpeech.QUEUE_FLUSH, null, "friday-utterance-plain")
+            // Immediate SSML rejection: use the same bounded plain-text path
+            // as asynchronous UtteranceProgressListener.onError callbacks.
+            val retry = eng.speak(text, TextToSpeech.QUEUE_FLUSH, null, PLAIN_TEXT_UTTERANCE_ID)
+            if (retry != TextToSpeech.SUCCESS) {
+                lastSpeechText = null
+                status = "speech failed: SSML and plain-text requests were rejected ($result, $retry)"
+            }
         }
     }
 
@@ -296,6 +339,8 @@ class FridayTts(
         const val OWNER_ID = "ai.friday.assistant.FridayTts"
         const val CACHE_DIR_NAME = "friday_tts_cache"
         const val PRELOAD_ID_PREFIX = "friday-preload-"
+        const val SPEECH_UTTERANCE_ID = "friday-utterance"
+        const val PLAIN_TEXT_UTTERANCE_ID = "friday-utterance-plain"
     }
 
     fun stop() {
