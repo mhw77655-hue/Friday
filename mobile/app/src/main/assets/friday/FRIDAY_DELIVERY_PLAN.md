@@ -5260,3 +5260,27 @@ The dedicated Android Live Control v2 path is now proven end-to-end for authenti
 - The device's lock state is preserved; the virtual display is not forced always-unlocked.
 - The helper may terminate only a stale process with the exact Friday helper name and shell/root identity.
 - No screenshot, UI action, service enablement, display creation or helper cleanup is considered successful until the live device returns matching evidence.
+
+
+### 48.25.52 — 2026-12-16: voice capture fallback and speech-support truth repair
+
+#### Fresh physical-device evidence
+
+- The enrolled phone is running Friday 1.0.1492 / source revision `a11a9796af744c2a49f1b8dad28494933f91dea7`, Android 14/API 34. Live inspection is fresh and the cloud snapshot contract is accepted.
+- A content-free voice lifecycle trace contains two English recognizer sessions: one was cancelled after approximately 11 seconds; the second ended with `EMPTY_RECOGNITION_RESULT` after approximately 34 seconds. No final transcript, cognition completion, reply delivery or TTS completion was recorded.
+- The current source uses Silero VAD when the model is configured. In `FridayMic`, the frame loop previously marked VAD as the exclusive endpointing path whenever a VAD instance existed—even when `isSpeechDetected()` was false and no completed segment was queued. That disabled the existing RMS fallback on precisely the frames where VAD had not detected speech. This is a source-confirmed false-negative fallback defect.
+- The language-support probe mapped every `checkRecognitionSupport` callback error to `CHECK_ERROR`, including Android's explicit `ERROR_CANNOT_CHECK_SUPPORT`. It also omitted `EXTRA_LANGUAGE_MODEL` and other request options used by the real recognizer. Therefore `CHECK_ERROR` did not prove that English or Egyptian Arabic was unsupported.
+- The isolated `:voice` service asks the shared Nano model-admission path to reserve a 512 MiB Moonshine model. That path adds the 512 MiB native-worker allowance and at least 1,536 MiB Android reserve. Fresh device samples showed 1,790–2,217 MiB system-available RAM. The source-derived minimum therefore exceeds the observed headroom; the local ASR pack can be refused before ONNX recognition. This is a capacity/admission constraint, not evidence of a corrupt model file. The reserve was not reduced and no model was force-loaded.
+
+#### Implemented repair in PR candidate
+
+- RMS endpointing now remains available when Silero is present but has not detected speech and has no completed segment pending. Silero retains ownership when it detects speech or has a completed segment. Regression tests cover both handoff states.
+- The support-probe request now uses the same free-form, offline, partial-result and result-count options as the production recognizer.
+- Android support-query errors are classified distinctly: `ERROR_CANNOT_CHECK_SUPPORT` becomes `CHECK_UNSUPPORTED`; unsupported language becomes `UNSUPPORTED`; unavailable language becomes `PENDING_DOWNLOAD_EXACT`. Other failures remain `CHECK_ERROR`.
+- The cloud v5 exact allowlist accepts the new closed status and has a regression test. No arbitrary fields or raw error text were added.
+
+#### Verification and remaining acceptance
+
+- PR-head Android/JVM, cloud contract and full build workflows are pending at this plan revision; do not claim them passed until the exact candidate reports success.
+- This repair does not claim Moonshine model activation. Its admission remains fail-closed until measured memory is sufficient. A smaller ASR model or a separately measured voice-specific budget requires a real peak-PSS/foreground-responsiveness benchmark before promotion.
+- Physical acceptance remains open: install a signed candidate, speak an actual English utterance and Egyptian Arabic utterance, verify transcript → cognition → reply → audible TTS, test interruption/return-to-idle, and capture per-process PSS and memory headroom. No release publication is authorized by this entry.
