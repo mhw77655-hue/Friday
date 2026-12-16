@@ -39,9 +39,11 @@ class HybridVoiceSpeechRecognizerPort(
 ) : SpeechRecognizerPort {
     @Volatile private var activeJob: Job? = null
     @Volatile private var lastFailure: String? = null
+    @Volatile private var lastFallbackWarning: String? = null
     private val requestGeneration = AtomicLong(0)
 
     override fun lastFailureMessage(): String? = lastFailure ?: platformFallback.lastFailureMessage()
+    override fun lastFallbackWarningMessage(): String? = lastFallbackWarning
 
     private fun localHost(): VoiceOrganismHost? =
         runCatching { hostProvider() }.getOrNull()
@@ -55,6 +57,7 @@ class HybridVoiceSpeechRecognizerPort(
         val host = localHost()
         val generation = requestGeneration.incrementAndGet()
         lastFailure = null
+        lastFallbackWarning = null
         activeJob?.cancel()
         if (host == null) {
             FridayMic.stop()
@@ -74,6 +77,7 @@ class HybridVoiceSpeechRecognizerPort(
                 if (samples == null) {
                     FridayMic.stop()
                     lastFailure = "No completed speech utterance was captured within 20 seconds. Check microphone capture and speak clearly."
+                    lastFallbackWarning = lastFailure
                     runPlatformFallback(locale, onPartial, onResult)
                     return@launch
                 }
@@ -88,15 +92,18 @@ class HybridVoiceSpeechRecognizerPort(
                     onResult(local.text)
                 } else {
                     lastFailure = local.provider + ": " + (local.error ?: "local recognition failed")
+                    lastFallbackWarning = lastFailure
                     runPlatformFallback(locale, onPartial, onResult)
                 }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
                 lastFailure = "Local microphone/recognition path failed: " + (failure.message ?: failure::class.java.simpleName)
+                lastFallbackWarning = lastFailure
                 runPlatformFallback(locale, onPartial, onResult)
             } catch (failure: LinkageError) {
                 lastFailure = "Local speech runtime is unavailable: " + (failure.message ?: failure::class.java.simpleName)
+                lastFallbackWarning = lastFailure
                 runPlatformFallback(locale, onPartial, onResult)
             } finally {
                 wav?.delete()
