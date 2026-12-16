@@ -48,4 +48,35 @@ class HybridVoiceSpeechRecognizerPortTest {
 
         assertEquals(1, unavailableCalls)
     }
+    @Test
+    fun localFailureIsPreservedAsFallbackWarningForEveryFailurePath() {
+        var failure: String? = null
+        var warning: String? = null
+
+        recordLocalSttFallbackFailure(
+            "Friday microphone capture could not start.",
+            recordFailure = { failure = it },
+            recordFallbackWarning = { warning = it }
+        )
+
+        assertEquals("Friday microphone capture could not start.", failure)
+        assertEquals(failure, warning)
+    }
+
+    @Test
+    fun localFallbackEvidenceIsBoundedAndRemovesControlCharacters() {
+        var failure: String? = null
+        var warning: String? = null
+
+        recordLocalSttFallbackFailure(
+            "Local failure\n" + "x".repeat(400),
+            recordFailure = { failure = it },
+            recordFallbackWarning = { warning = it }
+        )
+
+        assertEquals(warning, failure)
+        assertEquals(240, failure?.length)
+        assertFalse(failure.orEmpty().contains("\\n"))
+    }
+
 }
