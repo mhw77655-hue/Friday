@@ -160,7 +160,12 @@ class VoiceOrganismHost(
         decodeAudioResult(resultJson, path)
     }
 
-    data class SpeechRecognitionResult(val text: String?, val provider: String, val error: String?)
+    data class SpeechRecognitionResult(
+        val text: String?,
+        val provider: String,
+        val error: String?,
+        val trace: List<String> = emptyList()
+    )
 
     suspend fun recognizeWavDetailed(localeTag: String, wavPath: String): SpeechRecognitionResult = withContext(Dispatchers.IO) {
         val svc = service ?: return@withContext SpeechRecognitionResult(null, "sherpa-onnx-moonshine-v2", "Voice service is not bound.")
@@ -171,13 +176,27 @@ class VoiceOrganismHost(
             return@withContext SpeechRecognitionResult(null, "sherpa-onnx-moonshine-v2", "Voice service returned an invalid recognition response.")
         }
         val provider = json.optString("provider", "sherpa-onnx-moonshine-v2").take(64)
+        val traceJson = json.optJSONArray("trace")
+        val trace = buildList {
+            if (traceJson != null) {
+                for (index in 0 until traceJson.length()) {
+                    val item = traceJson.optJSONObject(index) ?: continue
+                    add(item.toString().take(1200))
+                }
+            }
+        }
         if (!json.optBoolean("success", false)) {
             val error = json.optString("error", "Local speech recognition failed.").take(240)
             Log.w(TAG, "Local ASR failed: " + error)
-            return@withContext SpeechRecognitionResult(null, provider, error)
+            return@withContext SpeechRecognitionResult(null, provider, error, trace)
         }
         val text = json.optString("text").trim().takeIf { it.isNotBlank() }
-        SpeechRecognitionResult(text, provider, if (text == null) "Local speech recognition returned an empty transcript." else null)
+        SpeechRecognitionResult(
+            text,
+            provider,
+            if (text == null) "Local speech recognition returned an empty transcript." else null,
+            trace
+        )
     }
 
     suspend fun recognizeWav(localeTag: String, wavPath: String): String? =
