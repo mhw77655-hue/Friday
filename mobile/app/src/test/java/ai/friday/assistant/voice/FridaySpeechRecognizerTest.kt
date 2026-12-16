@@ -79,7 +79,8 @@ class FridaySpeechRecognizerTest {
         var transcript: String? = "open the door",
         var cancelled: Boolean = false,
         var completeImmediately: Boolean = true,
-        private val availabilityMessage: String? = null
+        private val availabilityMessage: String? = null,
+        private val failureMessage: String? = null
     ) : SpeechRecognizerPort {
         var lastLocale: Locale? = null
         var partialCallback: ((String?) -> Unit)? = null
@@ -88,6 +89,7 @@ class FridaySpeechRecognizerTest {
         override fun isRecognitionAvailable(): Boolean = available
 
         override fun availabilityMessage(): String? = availabilityMessage
+        override fun lastFailureMessage(): String? = failureMessage
 
         override fun recognize(
             locale: Locale,
@@ -188,7 +190,20 @@ class FridaySpeechRecognizerTest {
         var delivered: String? = "sentinel"
         recognizer.recognize(Locale.US) { delivered = it }
         assertNull(delivered)
-        assertEquals("no result", recognizer.status)
+        assertEquals("no result: Speech recognition returned no transcript.", recognizer.status)
+    }
+
+    @Test
+    fun `recognition failure cause remains visible in status`() {
+        val port = FakeRecognizerPort(transcript = null, failureMessage = "SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS")
+        val recognizer = FridaySpeechRecognizer(port)
+        var delivered: String? = "sentinel"
+
+        recognizer.recognize(Locale.US) { delivered = it }
+
+        assertNull(delivered)
+        assertEquals("SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS", recognizer.failureMessage)
+        assertTrue(recognizer.status.contains("ERROR_INSUFFICIENT_PERMISSIONS"))
     }
 
     @Test
