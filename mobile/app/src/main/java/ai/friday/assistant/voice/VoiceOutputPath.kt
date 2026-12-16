@@ -257,7 +257,7 @@ class VoiceOutputPath(
         }
         if (played) SpeechBridge.updateStatus("audible speech complete · provider: " + audio.providerId)
         else SpeechBridge.updateStatus("audible speech failed · provider: " + audio.providerId)
-        played
+        return played
     }
 
     // ───────────────────────────────────────────────── playback
