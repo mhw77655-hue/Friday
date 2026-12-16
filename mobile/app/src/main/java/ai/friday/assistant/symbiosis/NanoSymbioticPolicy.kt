@@ -360,9 +360,10 @@ class NanoSymbioticPolicy {
         val baseContext = min(requestedContextTokens.coerceAtLeast(512), currentPlan.contextTokenBudget)
         val contexts = listOf(baseContext, min(baseContext, 2048), min(baseContext, 1024), min(baseContext, 768), 512)
             .distinct().filter { it > 0 }.sortedDescending()
-        // Model-load admission reserves OS headroom plus the native worker's
-        // measured-safe allocation allowance. This is separate from incremental
-        // inference scratch in admitLoadedModelTurn().
+        // Model-load admission reserves OS headroom plus a runtime-specific
+        // measured/declared allowance. The default is the llm.asm worker budget;
+        // isolated hosts may supply their own bounded allowance. This is separate
+        // from incremental inference scratch in admitLoadedModelTurn().
         val reserveMb = effectiveModelAdmissionReserveMb(
             adaptiveReserveMb = currentPlan.memoryReserveMb,
             hostStudyReserveMb = additionalReserveMb,
