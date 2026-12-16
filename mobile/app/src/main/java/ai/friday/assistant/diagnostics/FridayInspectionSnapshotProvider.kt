@@ -79,9 +79,32 @@ object FridayInspectionSnapshotProvider {
             voiceSubstrate?.state?.name,
             voiceState?.name
         )
-        val speechStatus = runCatching {
-            android.speech.SpeechRecognizer.isRecognitionAvailable(context.applicationContext)
-        }.getOrNull().let(::speechRecognitionStatus)
+        // Match production exactly: Friday creates only Android's on-device recognizer.
+        val onDeviceSpeechAvailable = runCatching {
+            android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S &&
+                android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(context.applicationContext)
+        }.getOrNull()
+        val speechStatus = speechRecognitionStatus(onDeviceSpeechAvailable)
+        val systemTtsEnginePresent = runCatching {
+            val intent = android.content.Intent(android.speech.tts.TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE)
+            context.packageManager.queryIntentServices(intent, 0).isNotEmpty()
+        }.getOrNull()
+        val voiceModelInventory = runCatching {
+            val capabilities = voiceHost?.capabilitiesJson()?.let(::org.json.JSONObject)
+            val models = capabilities?.optJSONArray("models") ?: org.json.JSONArray()
+            val providers = capabilities?.optJSONArray("providers") ?: org.json.JSONArray()
+            org.json.JSONObject()
+                .put("models", models)
+                .put("providers", org.json.JSONArray().apply {
+                    for (index in 0 until providers.length()) {
+                        val item = providers.optJSONObject(index) ?: continue
+                        put(org.json.JSONObject()
+                            .put("id", item.optString("id").take(64))
+                            .put("offline", item.optBoolean("offline"))
+                            .put("languages", item.optJSONArray("languages") ?: org.json.JSONArray()))
+                    }
+                })
+        }.getOrNull()
         // Only aggregate counts cross the inspection boundary. Read the bounded
         // lifecycle journal and filenames/metadata; never forward raw event or
         // crash contents, exception text, stack traces or conversation data.
@@ -133,6 +156,9 @@ object FridayInspectionSnapshotProvider {
             shizuku = if (host.shizukuBinderReachable) "ready" else "unavailable",
             microphonePermission = if (host.permissions["record_audio"] == true) "ready" else "permission_required",
             speechRecognition = speechStatus,
+            onDeviceSpeechRecognitionAvailable = onDeviceSpeechAvailable,
+            systemTtsEnginePresent = systemTtsEnginePresent,
+            voiceModelInventory = voiceModelInventory,
             voiceRuntime = voiceRuntimeStatus,
             voiceHostState = voiceSubstrate?.state?.name ?: "UNKNOWN",
             voiceState = voiceState?.name ?: "UNKNOWN",
