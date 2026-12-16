@@ -21,8 +21,10 @@ import ai.friday.assistant.companioncore.engine.FridayRuntimeIntegration
 import ai.friday.assistant.model.ModelManager
 import ai.friday.assistant.body.LanguageRouter
 import ai.friday.assistant.voice.VoiceOutputPath
+import ai.friday.assistant.voice.Pcm16WavWriter
 import ai.friday.assistant.model.OrganRole
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -33,8 +35,10 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.runBlocking
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -567,7 +571,57 @@ class BodyCoordinator(
         }
         VoiceListenTrace.begin(context, locale.toLanguageTag(), BodyConfig.STT_TIMEOUT_MS)
         VoiceListenTrace.event("recognition.listen_trace_action", "one-shot STT-only attempt; cognition and response generation are not invoked")
+        if (_state.value == BodyState.LISTENING || _state.value == BodyState.THINKING || _state.value == BodyState.SPEAKING) {
+            VoiceListenTrace.fail("listen_busy", "A conversation is already active; no listen attempt was started.")
+            VoiceListenTrace.finish(context, 0, "Conversation already active")
+            return
+        }
+        if (listenTestActive) {
+            listenTest()
+            return
+        }
+        val recognizer = speechRecognizer
+        if (recognizer == null || !recognizer.isAvailable()) {
+            val cause = recognizer?.availabilityFailureMessage() ?: "No local or on-device speech recognizer is available."
+            runCaptureOnlyListenTrace(cause)
+            return
+        }
         listenTest()
+    }
+
+    /**
+     * Even when STT is unavailable, still prove whether PCM reaches FridayMic.
+     * This is diagnostic-only: it captures one utterance, writes a temporary
+     * WAV for file validation, deletes it, and never attempts cognition.
+     */
+    private fun runCaptureOnlyListenTrace(recognizerFailure: String) {
+        VoiceListenTrace.event("recognition.unavailable", recognizerFailure)
+        VoiceListenTrace.event("platform_fallback.skipped", "The on-device recognizer is unavailable: $recognizerFailure")
+        FridayMic.start(backgroundScope)
+        FridayMic.recordListenTraceSnapshot(context, "capture_only_start")
+        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            val samples = withTimeoutOrNull(20_000) { FridayMic.completedUtterances.first() }
+            if (samples == null) {
+                VoiceListenTrace.fail("mic_wait_20s", "No completed utterance within 20000ms while STT was unavailable; ${VoiceListenTrace.captureStats()}")
+                VoiceListenTrace.finish(context, 0, recognizerFailure)
+                return@launch
+            }
+            VoiceListenTrace.event("utterance.received_by_stt", "capture-only; samples=${samples.size}; durationMs=${samples.size * 1000L / VoiceCaptureLimits.SAMPLE_RATE}")
+            val wav = runCatching {
+                withContext(Dispatchers.IO) { Pcm16WavWriter.write(context.cacheDir, samples) }
+            }.getOrElse {
+                VoiceListenTrace.fail("wav_write_failed", it.javaClass.simpleName + ": " + (it.message ?: "no message"))
+                VoiceListenTrace.finish(context, 0, recognizerFailure)
+                return@launch
+            }
+            try {
+                VoiceListenTrace.event("wav.written", "capture-only; exists=${wav.isFile}; bytes=${wav.length()}; sampleRate=${Pcm16WavWriter.SAMPLE_RATE}; channels=1; pcmSamples=${samples.size}")
+                VoiceListenTrace.fail("recognizer_unavailable", recognizerFailure)
+            } finally {
+                wav.delete()
+            }
+            VoiceListenTrace.finish(context, 0, recognizerFailure)
+        }
     }
 
     /** One-shot STT-only test. It never emits BodyEvent.SttResult or invokes cognition. */
