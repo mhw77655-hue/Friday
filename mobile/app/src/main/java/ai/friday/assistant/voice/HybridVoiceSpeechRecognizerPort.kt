@@ -140,6 +140,8 @@ class HybridVoiceSpeechRecognizerPort(
                             VoiceListenTrace.fail("moonshine_admission_denied", detail?.optString("reason", "Model admission denied") ?: "Model admission denied")
                         stage == "moonshine.load_failed" ->
                             VoiceListenTrace.fail("moonshine_load_failed", detail?.optString("error", "Model acquisition failed") ?: "Model acquisition failed")
+                        stage == "moonshine.decode_completed" && detail?.optBoolean("transcriptPresent", true) == false ->
+                            VoiceListenTrace.fail("moonshine_decode_empty_result", "Decode completed without text; decodeMs=${detail?.optLong("decodeMs", -1L) ?: -1L}")
                         stage == "moonshine.exception" -> {
                             val previousStages = local.trace.takeWhile { it != raw }
                             val failureStage = when {
@@ -147,7 +149,7 @@ class HybridVoiceSpeechRecognizerPort(
                                 previousStages.any { it.contains("moonshine.native_load_started") } -> "moonshine_native_load_failed"
                                 else -> "moonshine_load_or_validation_failed"
                             }
-                            VoiceListenTrace.fail(failureStage, detail?.optString("type", "exception") + ": " + (detail?.optString("message") ?: "no message"))
+                            VoiceListenTrace.fail(failureStage, (detail?.optString("type", "exception") ?: "exception") + ": " + (detail?.optString("message") ?: "no message"))
                         }
                     }
                 }
