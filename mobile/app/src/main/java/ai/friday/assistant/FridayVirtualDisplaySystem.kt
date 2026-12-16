@@ -180,7 +180,8 @@ internal class FridayVirtualDisplaySystem {
         if (!supportsPerDisplayWakeLock(Build.VERSION.SDK_INT) || displayId <= 0) return false
         displayWakeLocks[displayId]?.let { existing ->
             if (runCatching { existing.isHeld }.getOrDefault(false)) return true
-            displayWakeLocks.remove(displayId)
+            displayWakeLocks.remove(displayId, existing)
+            runCatching { existing.release() }
         }
         val acquired = runCatching {
             val powerManager = shellContext.getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -205,7 +206,7 @@ internal class FridayVirtualDisplaySystem {
     @Synchronized
     fun releaseDisplayWakeLock(displayId: Int) {
         displayWakeLocks.remove(displayId)?.let { lock ->
-            runCatching { if (lock.isHeld) lock.release() }
+            runCatching { lock.release() }
         }
     }
 
