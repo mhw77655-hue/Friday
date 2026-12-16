@@ -49,7 +49,7 @@ const validV3 = () => {
   input.inference_backend_id = "aarch64.asm.nano";
   input.inference_active_model_count = 1;
   input.inference_active_generation_count = 0;
-  input.inference_capabilities = ["RUNTIME_DIAGNOSTICS", "STREAMING"];
+  input.inference_capabilities = ["RUNTIME_DIAGNOSTICS", "STREAMING", "PER_REQUEST_GENERATION_OPTIONS", "POINT_EMBEDDINGS"];
   return input;
 };
 
@@ -111,7 +111,7 @@ test("accepts strict v3 isolated inference runtime facts and rejects unapproved 
   assert.equal(result.inference_backend_id, "aarch64.asm.nano");
   assert.equal(result.inference_active_model_count, 1);
   assert.equal(result.inference_active_generation_count, 0);
-  assert.deepEqual(result.inference_capabilities, ["RUNTIME_DIAGNOSTICS", "STREAMING"]);
+  assert.deepEqual(result.inference_capabilities, ["RUNTIME_DIAGNOSTICS", "STREAMING", "PER_REQUEST_GENERATION_OPTIONS", "POINT_EMBEDDINGS"]);
 
   const unknownCapability = validV3();
   unknownCapability.inference_capabilities = ["PRIVATE_TRACE"];

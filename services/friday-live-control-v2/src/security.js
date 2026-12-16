@@ -422,7 +422,8 @@ export function validateInspectionSnapshot(input, now = Date.now()) {
     const runtimeStates = new Set(["UNKNOWN", "SERVICE_READY", "SERVICE_DEGRADED"]);
     const capabilities = new Set([
       "STREAMING", "NATIVE_CANCELLATION", "SESSION_REUSE", "STRUCTURED_REASONING_EVENTS",
-      "TOOL_CALL_EVENTS", "MODEL_INTROSPECTION", "MEMORY_BUDGET_CONTROL", "RUNTIME_DIAGNOSTICS"
+      "TOOL_CALL_EVENTS", "MODEL_INTROSPECTION", "MEMORY_BUDGET_CONTROL", "RUNTIME_DIAGNOSTICS",
+      "PER_REQUEST_GENERATION_OPTIONS", "POINT_EMBEDDINGS"
     ]);
     if (!runtimeStates.has(input.inference_runtime_state) ||
         !(input.inference_backend_id === null ||
