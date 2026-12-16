@@ -566,6 +566,15 @@ export function validateInspectionSnapshot(input, now = Date.now()) {
     managed_operation: managedOperation
   });
   if (isV5) Object.assign(normalized, {
+    on_device_speech_recognition_available: input.on_device_speech_recognition_available,
+    speech_recognition_en_us: input.speech_recognition_en_us,
+    speech_recognition_ar_eg: input.speech_recognition_ar_eg,
+    system_tts_engine_present: input.system_tts_engine_present,
+    voice_model_inventory: input.voice_model_inventory === null ? null : Object.freeze(input.voice_model_inventory),
+    voice_turn_event_count: input.voice_turn_event_count,
+    voice_turn_stage_counts: Object.freeze({ ...input.voice_turn_stage_counts }),
+    stt_failure_count: input.stt_failure_count,
+    stt_last_failure_code: input.stt_last_failure_code,
     network_semantics: input.network_semantics,
     voice_runtime_semantics: input.voice_runtime_semantics,
     model_runtime_semantics: input.model_runtime_semantics,
