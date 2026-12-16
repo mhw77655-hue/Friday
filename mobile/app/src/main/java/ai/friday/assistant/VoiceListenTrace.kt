@@ -86,7 +86,7 @@ object VoiceListenTrace {
             configuredSttTimeoutMs = sttTimeoutMs
             active = true
             appendLocked("listen.begin", "locale=$locale; processPid=${Process.myPid()}; processUid=${Process.myUid()}; package=${context.packageName}")
-            appendLocked("timeout.configuration", "micWaitMs=20000; BodyConfig.STT_TIMEOUT_MS=$sttTimeoutMs; the one-shot Listen trace path uses the mic wait before decode")
+            appendLocked("timeout.configuration", "micWaitMs=20000; BodyConfig.STT_TIMEOUT_MS=$sttTimeoutMs; sttTimeout8sArmed=false for this one-shot ListenTest path; local Moonshine request has a separate 6-minute service cap")
         }
         recordActiveRecordingClients(context, "listen.begin")
     }
@@ -215,7 +215,7 @@ object VoiceListenTrace {
             )
             appendLocked(
                 "listen.verdict",
-                "firstStageProducingNothing=${firstFailure ?: "none"}; timeoutFired=${timeoutFired ?: "none"}; micWait20sFired=${timeoutFired?.split(",")?.contains("mic_wait_20s") == true}; sttTimeout8sConfigured=$configuredSttTimeoutMs; sttTimeout8sFired=${timeoutFired?.split(",")?.contains("stt_timeout_8s") == true}; platformTimeout30sFired=${timeoutFired?.split(",")?.contains("platform_timeout_30s") == true}"
+                "firstStageProducingNothing=${firstFailure ?: "none"}; timeoutFired=${timeoutFired ?: "none"}; micWait20sFired=${timeoutFired?.split(",")?.contains("mic_wait_20s") == true}; sttTimeout8sConfigured=$configuredSttTimeoutMs; sttTimeout8sFired=${timeoutFired?.split(",")?.contains("stt_timeout_8s") == true}; platformTimeout30sFired=${timeoutFired?.split(",")?.contains("platform_timeout_30s") == true}; moonshineTimeout6mFired=${timeoutFired?.split(",")?.contains("moonshine_timeout_6m") == true}"
             )
             active = false
             publishLocked()
