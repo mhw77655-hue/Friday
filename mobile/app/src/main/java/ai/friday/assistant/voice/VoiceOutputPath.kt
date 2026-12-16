@@ -329,8 +329,18 @@ class VoiceOutputPath(
 
         if (!isCurrentUtterance(utteranceToken)) return true
         SpeechBridge.updateStatus("audible speech provider: " + audio.providerId)
-        val played = withContext(Dispatchers.IO) {
-            playWav(audio.audioFile, audio.sampleRate, audio.channels, utteranceToken)
+        val played = try {
+            withContext(Dispatchers.IO) {
+                playWav(audio.audioFile, audio.sampleRate, audio.channels, utteranceToken)
+            }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            lastHabitatFailure = "AudioTrack playback failed: " + (failure.message ?: failure::class.java.simpleName)
+            false
+        } catch (failure: LinkageError) {
+            lastHabitatFailure = "AudioTrack runtime is unavailable: " + (failure.message ?: failure::class.java.simpleName)
+            false
         }
         if (played) {
             lastHabitatFailure = null
