@@ -100,13 +100,13 @@ class VoiceTurnLifecycleRecorder(
         events.clear()
         snapshot.takeLast(capacity).forEach(events::addLast)
         sequence.set((events.maxOfOrNull { it.sequence } ?: -1L) + 1L)
-        snapshotObserver?.invoke(events.toList())
+        runCatching { snapshotObserver?.invoke(events.toList()) }
     }
 
     @Synchronized
     fun observeSnapshots(observer: ((List<VoiceTurnLifecycleEvent>) -> Unit)?) {
         snapshotObserver = observer
-        observer?.invoke(events.toList())
+        runCatching { observer?.invoke(events.toList()) }
     }
 
     companion object {
@@ -170,7 +170,7 @@ object VoiceTurnLifecycleDiagnostics {
         val retained = source.snapshot()
         val events = retained.takeLast(limit)
         return org.json.JSONObject()
-            .put("scope", "in_memory_bounded_content_free")
+            .put("scope", "persistent_bounded_content_free")
             .put("retained_event_count", retained.size)
             .put("returned_event_count", events.size)
             .put("truncated", retained.size > events.size)
