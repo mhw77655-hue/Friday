@@ -36,7 +36,7 @@ internal fun createVoiceOutputFailureReport(
         subsystem = "TTS",
         operation = if (fallbackUsed) "speak_fallback" else "speak",
         severity = if (fallbackUsed)
-            ai.friday.assistant.failure.FailureSeverity.WARNING
+            ai.friday.assistant.failure.FailureSeverity.DEGRADED
         else ai.friday.assistant.failure.FailureSeverity.ERROR,
         category = ai.friday.assistant.failure.FailureCategory.TTS,
         message = if (fallbackUsed)
