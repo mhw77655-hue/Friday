@@ -383,6 +383,17 @@ jobs:
 
       - name: Build the pinned ARMv8.0 AArch64 offline inference worker
         run: |
+          set -euo pipefail
+          # The hosted Ubuntu image may include an unrelated Microsoft apt feed.
+          # Its intermittent 403 must not block installing this Ubuntu package.
+          # Disable only that feed for this ephemeral job; Ubuntu repository
+          # signature verification remains enabled.
+          for source in /etc/apt/sources.list.d/*; do
+            [[ -f "$source" ]] || continue
+            if sudo grep -q "packages.microsoft.com" "$source"; then
+              sudo mv "$source" "$source.friday-disabled"
+            fi
+          done
           sudo apt-get update
           sudo apt-get install -y binutils-aarch64-linux-gnu
           FRIDAY_SKIP_WORKER_RUNTIME_TESTS=true bash scripts/build_friday_asm_worker.sh

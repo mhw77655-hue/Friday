@@ -8,8 +8,50 @@ import android.speech.tts.Voice
 import android.util.Log
 import java.io.File
 import java.util.Locale
+import java.util.UUID
 
 private const val TAG = "FridayTts"
+
+internal enum class TtsErrorRecovery { RETRY_PLAIN_TEXT, FALLBACK_FAILED, UNRELATED }
+
+internal fun dispatchTtsErrorFallback(
+    utteranceId: String?,
+    activeUtteranceId: String?,
+    activeIsFallback: Boolean,
+    text: String?,
+    successResult: Int,
+    submitPlainText: (String, String) -> Int
+): TtsErrorRecovery {
+    if (utteranceId == null || utteranceId != activeUtteranceId) return TtsErrorRecovery.UNRELATED
+    if (activeIsFallback || text.isNullOrBlank()) return TtsErrorRecovery.FALLBACK_FAILED
+    val fallbackId = "$utteranceId-plain"
+    return if (submitPlainText(text, fallbackId) == successResult) {
+        TtsErrorRecovery.RETRY_PLAIN_TEXT
+    } else {
+        TtsErrorRecovery.FALLBACK_FAILED
+    }
+}
+
+internal fun createTtsSpeechFailureReport(
+    cause: String,
+    fallbackSucceeded: Boolean
+): ai.friday.assistant.failure.FailureReport =
+    ai.friday.assistant.failure.FailureReport(
+        subsystem = "TTS",
+        operation = if (fallbackSucceeded) "speak_fallback" else "speak",
+        severity = if (fallbackSucceeded)
+            ai.friday.assistant.failure.FailureSeverity.DEGRADED
+        else ai.friday.assistant.failure.FailureSeverity.ERROR,
+        category = ai.friday.assistant.failure.FailureCategory.TTS,
+        message = if (fallbackSucceeded)
+            "Android system TTS SSML failed; plain-text fallback was accepted"
+        else "Android system TTS speech failed after plain-text fallback",
+        source = "FridayTts",
+        cause = cause.filterNot(Char::isISOControl).take(240),
+        dependency = "android-system-tts",
+        recoverability = ai.friday.assistant.failure.Recoverability.RETRYABLE,
+        recoveryAction = ai.friday.assistant.failure.RecoveryAction.RETRY
+    )
 
 /**
  * Text-to-speech via Android's configured system TextToSpeech engine. The
@@ -25,6 +67,9 @@ class FridayTts(
 ) {
     private val appContext = context.applicationContext
     private var engine: TextToSpeech? = null
+    @Volatile private var lastSpeechText: String? = null
+    @Volatile private var activeSpeechUtteranceId: String? = null
+    @Volatile private var activeSpeechIsFallback: Boolean = false
 
     /** Preload completions keyed by utterance id (routed by the listener). */
     private val pendingPreloads = java.util.concurrent.ConcurrentHashMap<String, (File?) -> Unit>()
@@ -130,7 +175,7 @@ class FridayTts(
             override fun onStart(utteranceId: String?) {
                 // Pre-synthesis (cache WAV) starts too, but must not flip the
                 // status to "speaking" — only live speech does.
-                if (!isPreloadId(utteranceId)) status = "speaking"
+                if (!isPreloadId(utteranceId) && utteranceId != null && utteranceId == activeSpeechUtteranceId) status = "speaking"
             }
             override fun onDone(utteranceId: String?) {
                 val callback = utteranceId?.let { pendingPreloads.remove(it) }
@@ -138,7 +183,12 @@ class FridayTts(
                     // A pre-synthesized cache WAV finished — hand the file back.
                     callback(fileForId(utteranceId)?.takeIf { it.exists() })
                 } else {
-                    status = "ready (${engine?.defaultVoice?.name ?: "voice unknown"})"
+                    if (utteranceId != null && utteranceId == activeSpeechUtteranceId) {
+                        activeSpeechUtteranceId = null
+                        activeSpeechIsFallback = false
+                        lastSpeechText = null
+                        status = "ready (${engine?.defaultVoice?.name ?: "voice unknown"})"
+                    }
                 }
             }
             @Deprecated("Deprecated in Java")
@@ -146,10 +196,41 @@ class FridayTts(
                 val callback = utteranceId?.let { pendingPreloads.remove(it) }
                 if (callback != null) {
                     callback(null)
-                } else {
-                    // If SSML parsing itself is the cause, fall back to plain
-                    // text once rather than leaving the utterance silently dropped.
-                    status = "speak failed, retrying plain text"
+                    return
+                }
+                val recovery = dispatchTtsErrorFallback(
+                    utteranceId = utteranceId,
+                    activeUtteranceId = activeSpeechUtteranceId,
+                    activeIsFallback = activeSpeechIsFallback,
+                    text = lastSpeechText,
+                    successResult = TextToSpeech.SUCCESS
+                ) { plainText, fallbackId ->
+                    activeSpeechUtteranceId = fallbackId
+                    activeSpeechIsFallback = true
+                    val result = engine?.speak(plainText, TextToSpeech.QUEUE_FLUSH, null, fallbackId) ?: TextToSpeech.ERROR
+                    if (result != TextToSpeech.SUCCESS && activeSpeechUtteranceId == fallbackId) {
+                        activeSpeechUtteranceId = null
+                        activeSpeechIsFallback = false
+                    }
+                    result
+                }
+                when (recovery) {
+                    TtsErrorRecovery.RETRY_PLAIN_TEXT -> {
+                        status = "SSML speech failed; retrying plain text"
+                        onFailure(createTtsSpeechFailureReport(
+                            "Android system TTS onError for SSML utterance; plain-text fallback was accepted.",
+                            fallbackSucceeded = true
+                        ))
+                    }
+                    TtsErrorRecovery.FALLBACK_FAILED -> {
+                        lastSpeechText = null
+                        status = "speech failed: Android system TTS plain-text fallback failed"
+                        onFailure(createTtsSpeechFailureReport(
+                            "Android system TTS plain-text fallback failed after SSML failure.",
+                            fallbackSucceeded = false
+                        ))
+                    }
+                    TtsErrorRecovery.UNRELATED -> Unit // stale or unrelated callback; never interrupt the active utterance
                 }
             }
         })
@@ -232,16 +313,43 @@ class FridayTts(
             return
         }
         val eng = slot.value
+        val utteranceId = "friday-utterance-${UUID.randomUUID()}"
+        lastSpeechText = text
+        activeSpeechUtteranceId = utteranceId
+        activeSpeechIsFallback = false
         val ssml = toSsml(text)
-        val result = eng.speak(ssml, TextToSpeech.QUEUE_FLUSH, null, "friday-utterance")
-        if (result != TextToSpeech.SUCCESS) {
-            // SSML rejected by this engine/voice combo -- fall back to plain
-            // text rather than staying silent.
-            eng.speak(text, TextToSpeech.QUEUE_FLUSH, null, "friday-utterance-plain")
+        val result = eng.speak(ssml, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+        if (result != TextToSpeech.SUCCESS && activeSpeechUtteranceId == utteranceId && !activeSpeechIsFallback) {
+            // Immediate SSML rejection uses the same one-shot fallback as an
+            // asynchronous onError callback.
+            val fallbackId = "$utteranceId-plain"
+            activeSpeechUtteranceId = fallbackId
+            activeSpeechIsFallback = true
+            val retry = eng.speak(text, TextToSpeech.QUEUE_FLUSH, null, fallbackId)
+            if (retry != TextToSpeech.SUCCESS) {
+                if (activeSpeechUtteranceId == fallbackId) {
+                    activeSpeechUtteranceId = null
+                    activeSpeechIsFallback = false
+                    lastSpeechText = null
+                }
+                status = "speech failed: SSML and plain-text requests were rejected ($result, $retry)"
+                onFailure(createTtsSpeechFailureReport(
+                    "Android TextToSpeech rejected SSML ($result) and plain-text fallback ($retry).",
+                    fallbackSucceeded = false
+                ))
+            } else {
+                onFailure(createTtsSpeechFailureReport(
+                    "Android TextToSpeech rejected SSML ($result); plain-text fallback was accepted.",
+                    fallbackSucceeded = true
+                ))
+            }
         }
     }
 
     fun interrupt() {
+        activeSpeechUtteranceId = null
+        activeSpeechIsFallback = false
+        lastSpeechText = null
         engine?.stop()
     }
 
@@ -299,6 +407,9 @@ class FridayTts(
     }
 
     fun stop() {
+        activeSpeechUtteranceId = null
+        activeSpeechIsFallback = false
+        lastSpeechText = null
         val holder = ai.friday.assistant.tts.ProcessTtsHolder
         if (holder.getPrimaryOwnerId() == OWNER_ID) {
             runCatching { engine?.stop() }
