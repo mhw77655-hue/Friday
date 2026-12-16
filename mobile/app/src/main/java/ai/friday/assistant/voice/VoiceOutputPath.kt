@@ -400,10 +400,15 @@ class VoiceOutputPath(
             }
             true
         } catch (e: Throwable) {
-            Log.w(TAG, "playback failed: ${e.message}")
+            if (shouldPropagateVoiceOutputError(e)) throw e
+            Log.w(TAG, "playback failed: " + (e.message ?: e::class.java.simpleName))
             false
         } finally {
-            runCatching { track.release() }
+            try {
+                track.release()
+            } catch (cleanup: Throwable) {
+                if (shouldPropagateVoiceOutputError(cleanup)) throw cleanup
+            }
             if (isCurrentUtterance(utteranceToken)) {
                 nativePlaybackActive = false
                 _isSpeaking.value = fallback?.isSpeaking?.value ?: false
