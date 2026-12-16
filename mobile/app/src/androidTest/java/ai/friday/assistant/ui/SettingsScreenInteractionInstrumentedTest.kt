@@ -60,6 +60,26 @@ class SettingsScreenInteractionInstrumentedTest {
     }
 
     @Test
+    fun listenTraceActionAndReportAreVisibleInVoiceSettings() {
+        compose.setContent {
+            FridayTheme {
+                SettingsScreen()
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("Voice and device decisions").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("friday_listen_trace_button")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertHasClickAction()
+            .assertIsEnabled()
+        compose.onNodeWithTag("friday_listen_trace_report")
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
     fun independentJevStoreInstancesCannotLeaveUndecryptableCredentialState() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val preferences = context.getSharedPreferences("jev_secure", Context.MODE_PRIVATE)
