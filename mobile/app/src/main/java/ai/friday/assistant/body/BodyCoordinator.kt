@@ -770,8 +770,13 @@ class BodyCoordinator(
             SpeechBridge.updateStatus("SYSTEM TTS TEST FAILED: " + currentStatus)
             return
         }
-        SpeechBridge.updateStatus("system TTS test submitted to Android system TTS")
-        engine.speak("This is Friday's system speech test.")
+        SpeechBridge.updateStatus("Android system TTS test submitted")
+        runCatching { engine.speak("This is Friday's system speech test.") }
+            .onFailure { failure ->
+                val cause = failure.javaClass.simpleName + ": " + (failure.message ?: "no detail")
+                SpeechBridge.updateStatus("ANDROID SYSTEM TTS SPEAK ERROR: " + cause)
+                failureSurface.report(createSystemTtsTestFailureReport(cause))
+            }
     }
 
     /** Tag the in-flight turn so failures during it correlate to one TURN-id. */
