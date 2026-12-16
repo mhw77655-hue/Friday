@@ -812,7 +812,8 @@ object FridayEngine {
                 context = appContext,
                 scope = scope,
                 fallback = streamingTts,
-                profileStore = voiceProfileStore
+                profileStore = voiceProfileStore,
+                onFailure = { report -> failureSurface.report(report) }
             )
             FridayEngine.voiceOutputPath = voiceOutputPath
             ai.friday.assistant.latency.LatencyLayer.setStreamingVoiceOutput(voiceOutputPath)

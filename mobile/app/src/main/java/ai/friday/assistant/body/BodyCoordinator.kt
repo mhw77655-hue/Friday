@@ -42,6 +42,23 @@ import java.util.concurrent.ConcurrentHashMap
 
 private const val TAG = "BodyCoordinator"
 
+internal fun createSystemTtsTestFailureReport(
+    cause: String
+): ai.friday.assistant.failure.FailureReport =
+    ai.friday.assistant.failure.FailureReport(
+        subsystem = "TTS",
+        operation = "speak_test",
+        severity = ai.friday.assistant.failure.FailureSeverity.ERROR,
+        category = ai.friday.assistant.failure.FailureCategory.TTS,
+        message = "Android system TTS test could not start",
+        source = "BodyCoordinator",
+        cause = cause.filterNot(Char::isISOControl).take(240),
+        dependency = "android-system-tts",
+        recoverability = ai.friday.assistant.failure.Recoverability.RETRYABLE,
+        recoveryAction = ai.friday.assistant.failure.RecoveryAction.RETRY
+    )
+
+
 /**
  * Android interaction coordinator for microphone capture, platform speech
  * recognition, playback interruption and presence events. Its finite
@@ -632,11 +649,14 @@ class BodyCoordinator(
     fun testSpeechOutput() {
         val engine = tts
         if (engine == null) {
-            SpeechBridge.updateStatus("SYSTEM TTS TEST FAILED: FridayTts is not initialized.")
+            val cause = "FridayTts is not initialized."
+            failureSurface.report(createSystemTtsTestFailureReport(cause))
+            SpeechBridge.updateStatus("SYSTEM TTS TEST FAILED: " + cause)
             return
         }
         val currentStatus = engine.status
         if (!currentStatus.startsWith("ready", ignoreCase = true) && currentStatus != "speaking") {
+            failureSurface.report(createSystemTtsTestFailureReport(currentStatus))
             SpeechBridge.updateStatus("SYSTEM TTS TEST FAILED: " + currentStatus)
             return
         }
