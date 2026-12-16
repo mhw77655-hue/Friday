@@ -1,0 +1,208 @@
+package ai.friday.assistant
+
+import android.content.Context
+import android.media.AudioManager
+import android.os.Build
+import android.os.Process
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.io.File
+import java.time.Instant
+import java.util.Locale
+
+/**
+ * Content-free, single-attempt evidence for the owner's Listen trace action.
+ * It records stage/timing/audio metadata only; raw PCM and recognized words are
+ * never persisted or exported by this recorder.
+ */
+object VoiceListenTrace {
+    private val lock = Any()
+    private val mutableReport = MutableStateFlow("No Listen trace has been run.")
+    val report: StateFlow<String> = mutableReport.asStateFlow()
+
+    @Volatile private var active = false
+    private var startedElapsedMs = 0L
+    private var startedEpochMs = 0L
+    private var localeTag = "unknown"
+    private var configuredSttTimeoutMs = 0L
+    private val events = mutableListOf<String>()
+    private var frameCount = 0L
+    private var readCalls = 0L
+    private var rmsSum = 0.0
+    private var rmsWindows = 0L
+    private var peakRms = 0
+    private var lastLevel = 0
+    private var speechDetected = false
+    private var utteranceEmitted = false
+    private var wavWritten = false
+    private var transcriptReceived = false
+    private var firstFailure: String? = null
+    private var timeoutFired: String? = null
+
+    fun isActive(): Boolean = active
+
+    fun begin(context: Context, locale: String, sttTimeoutMs: Long) {
+        synchronized(lock) {
+            events.clear()
+            frameCount = 0L
+            readCalls = 0L
+            rmsSum = 0.0
+            rmsWindows = 0L
+            peakRms = 0
+            lastLevel = 0
+            speechDetected = false
+            utteranceEmitted = false
+            wavWritten = false
+            transcriptReceived = false
+            firstFailure = null
+            timeoutFired = null
+            startedElapsedMs = android.os.SystemClock.elapsedRealtime()
+            startedEpochMs = System.currentTimeMillis()
+            localeTag = locale
+            configuredSttTimeoutMs = sttTimeoutMs
+            active = true
+            appendLocked("listen.begin", "locale=$locale; processPid=${Process.myPid()}; processUid=${Process.myUid()}; package=${context.packageName}")
+            appendLocked("timeout.configuration", "micWaitMs=20000; BodyConfig.STT_TIMEOUT_MS=$sttTimeoutMs; the one-shot Listen trace path uses the mic wait before decode")
+        }
+        recordActiveRecordingClients(context, "listen.begin")
+    }
+
+    fun event(stage: String, detail: String = "") {
+        synchronized(lock) {
+            if (!active) return
+            when (stage) {
+                "detection.silero_speech", "detection.rms_fallback_speech" -> speechDetected = true
+                "utterance.completed" -> utteranceEmitted = true
+                "wav.written" -> wavWritten = true
+                "recognition.transcript_received" -> transcriptReceived = true
+            }
+            appendLocked(stage, detail)
+            publishLocked()
+        }
+    }
+
+    fun eventOnce(stage: String, detail: String = "") {
+        synchronized(lock) {
+            if (!active || events.any { it.contains(" $stage ") }) return
+            appendLocked(stage, detail)
+            publishLocked()
+        }
+    }
+
+    fun fail(stage: String, detail: String) {
+        synchronized(lock) {
+            if (!active) return
+            if (firstFailure == null) firstFailure = stage
+            if (stage.contains("timeout", ignoreCase = true)) timeoutFired = stage
+            appendLocked("failure.$stage", detail)
+            publishLocked()
+        }
+    }
+
+    fun onAudioFrame(frames: Int, rms: Int, currentLastLevel: Int) {
+        synchronized(lock) {
+            if (!active) return
+            if (frames > 0) {
+                frameCount += frames
+                readCalls++
+                rmsSum += rms.coerceAtLeast(0)
+                rmsWindows++
+                peakRms = maxOf(peakRms, rms.coerceAtLeast(0))
+            }
+            lastLevel = currentLastLevel
+            if (frameCount == frames.toLong()) {
+                appendLocked("capture.first_frames", "firstReadFrames=$frames; rms=$rms; lastLevel=$currentLastLevel")
+            }
+        }
+    }
+
+    fun recordActiveRecordingClients(context: Context, phase: String) {
+        if (!active) return
+        val manager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        if (manager == null) {
+            event("capture.recording_clients", "phase=$phase; AudioManager unavailable")
+            return
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            event("capture.recording_clients", "phase=$phase; active recording configurations require API 29+")
+            return
+        }
+        val clients = runCatching { manager.activeRecordingConfigurations }.getOrElse {
+            event("capture.recording_clients", "phase=$phase; query failed=${it.javaClass.simpleName}:${it.message}")
+            return
+        }
+        event("capture.recording_clients", "phase=$phase; count=${clients.size}")
+        clients.forEachIndexed { index, client ->
+            val packageName = runCatching { client.clientPackageName }.getOrDefault("unknown")
+            val sampleRate = runCatching { client.clientFormat.sampleRate }.getOrDefault(0)
+            val silenced = runCatching { client.isClientSilenced }.getOrDefault(false)
+            event(
+                "capture.recording_client",
+                "phase=$phase; index=$index; package=$packageName; uid=${client.clientUid}; session=${client.clientAudioSessionId}; sampleRate=$sampleRate; clientSilenced=$silenced"
+            )
+        }
+    }
+
+    fun finish(context: Context, transcriptLength: Int, failure: String? = null) {
+        recordActiveRecordingClients(context, "listen.finish")
+        synchronized(lock) {
+            if (!active) return
+            if (transcriptLength > 0) transcriptReceived = true
+            if (transcriptLength <= 0 && firstFailure == null) firstFailure = when {
+                frameCount == 0L -> "capture.no_frames"
+                !speechDetected -> "detection.no_speech"
+                !utteranceEmitted -> "detection.no_completed_utterance"
+                !wavWritten -> "wav.not_written"
+                else -> "recognition.no_transcript"
+            }
+            appendLocked(
+                "listen.finished",
+                "transcriptPresent=${transcriptLength > 0}; transcriptLength=$transcriptLength; failure=${failure ?: "none"}"
+            )
+            appendLocked(
+                "capture.window_summary",
+                "frames=$frameCount; readCalls=$readCalls; averageRms=${if (rmsWindows == 0L) 0 else (rmsSum / rmsWindows).toInt()}; peakRms=$peakRms; lastLevel=$lastLevel"
+            )
+            appendLocked(
+                "listen.verdict",
+                "firstStageProducingNothing=${firstFailure ?: "none"}; timeoutFired=${timeoutFired ?: "none"}; micWait20sFired=${timeoutFired == "mic_wait_20s"}; sttTimeout8sConfigured=$configuredSttTimeoutMs; sttTimeout8sFired=${timeoutFired == "stt_timeout_8s"}"
+            )
+            active = false
+            publishLocked()
+            runCatching {
+                File(context.filesDir, "diagnostics").apply { mkdirs() }
+                    .resolve("latest-listen-trace.txt")
+                    .writeText(mutableReport.value, Charsets.UTF_8)
+                context.getSharedPreferences("friday_voice_listen_trace", Context.MODE_PRIVATE)
+                    .edit().putString("latest_report", mutableReport.value).apply()
+            }
+        }
+    }
+
+    fun cancel(context: Context, reason: String) {
+        fail("cancelled", reason)
+        finish(context, 0, reason)
+    }
+
+    fun captureStats(): String = synchronized(lock) {
+        "frames=$frameCount; readCalls=$readCalls; averageRms=${if (rmsWindows == 0L) 0 else (rmsSum / rmsWindows).toInt()}; peakRms=$peakRms; lastLevel=$lastLevel"
+    }
+
+    private fun appendLocked(stage: String, detail: String) {
+        val elapsed = (android.os.SystemClock.elapsedRealtime() - startedElapsedMs).coerceAtLeast(0L)
+        events += "${Instant.ofEpochMilli(System.currentTimeMillis())} +${elapsed}ms $stage ${detail.filterNot(Char::isISOControl).take(700)}"
+        if (events.size > 160) events.removeAt(0)
+    }
+
+    private fun publishLocked() {
+        mutableReport.value = buildString {
+            appendLine("FRIDAY LISTEN TRACE")
+            appendLine("started=${Instant.ofEpochMilli(startedEpochMs)} locale=$localeTag")
+            appendLine("firstStageProducingNothing=${firstFailure ?: "not yet determined"}")
+            appendLine("timeoutFired=${timeoutFired ?: "none"}")
+            appendLine("capture=${captureStats()}")
+            events.forEach(::appendLine)
+        }
+    }
+}
