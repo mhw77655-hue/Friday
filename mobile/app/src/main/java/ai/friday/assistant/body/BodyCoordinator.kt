@@ -606,7 +606,7 @@ class BodyCoordinator(
                 VoiceListenTrace.finish(context, 0, recognizerFailure)
                 return@launch
             }
-            VoiceListenTrace.event("utterance.received_by_stt", "capture-only; samples=${samples.size}; durationMs=${samples.size * 1000L / VoiceCaptureLimits.SAMPLE_RATE}")
+            VoiceListenTrace.event("utterance.received_by_stt", "capture-only; samples=${samples.size}; durationMs=${samples.size * 1000L / Pcm16WavWriter.SAMPLE_RATE}")
             val wav = runCatching {
                 withContext(Dispatchers.IO) { Pcm16WavWriter.write(context.cacheDir, samples) }
             }.getOrElse {
