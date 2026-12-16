@@ -63,7 +63,14 @@ data class FridayInspectionSnapshot(
     val voicePingLatencyMs: Long? = null,
     val liveCapabilityInventory: LiveCapabilityInventory? = null,
     val managedOperation: ManagedOperationSnapshot? = null,
-    val engineeringCommandQueue: JSONObject? = null
+    val engineeringCommandQueue: JSONObject? = null,
+    val onDeviceSpeechRecognitionAvailable: Boolean? = null,
+    val systemTtsEnginePresent: Boolean? = null,
+    val voiceModelInventory: JSONObject? = null,
+    val voiceTurnEventCount: Int = 0,
+    val voiceTurnStageCounts: Map<String, Int> = emptyMap(),
+    val sttFailureCount: Int = 0,
+    val sttLastFailureCode: String = "UNKNOWN"
 ) {
     private fun inferenceReadiness(): String = when {
         inferenceActiveGenerationCount > 0 -> "generating"
@@ -88,6 +95,17 @@ data class FridayInspectionSnapshot(
         .put("shizuku", shizuku)
         .put("microphone_permission", microphonePermission)
         .put("speech_recognition", speechRecognition)
+        .put("on_device_speech_recognition_available", onDeviceSpeechRecognitionAvailable ?: JSONObject.NULL)
+        .put("speech_recognition_en_us", onDeviceSpeechRecognitionAvailable?.let { if (it) "on_device_service_available_language_support_unverified" else "unavailable" } ?: "unknown")
+        .put("speech_recognition_ar_eg", onDeviceSpeechRecognitionAvailable?.let { if (it) "on_device_service_available_language_support_unverified" else "unavailable" } ?: "unknown")
+        .put("system_tts_engine_present", systemTtsEnginePresent ?: JSONObject.NULL)
+        .put("voice_model_inventory", voiceModelInventory?.let { JSONObject(it.toString()) } ?: JSONObject.NULL)
+        .put("voice_turn_event_count", voiceTurnEventCount.coerceAtLeast(0))
+        .put("voice_turn_stage_counts", JSONObject().apply {
+            voiceTurnStageCounts.filterKeys { it in VOICE_TURN_STAGES }.forEach { (stage, count) -> put(stage, count.coerceAtLeast(0)) }
+        })
+        .put("stt_failure_count", sttFailureCount.coerceAtLeast(0))
+        .put("stt_last_failure_code", closedEnum(STT_FAILURE_CODES, sttLastFailureCode))
         .put("voice_runtime", voiceRuntime)
         .put("voice_runtime_semantics", "voice_host_and_state_only_not_end_to_end_audio_quality")
         .put("model_runtime", modelRuntime)
@@ -183,6 +201,17 @@ data class FridayInspectionSnapshot(
             .put("shizuku", shizuku)
             .put("microphone_permission", microphonePermission)
             .put("speech_recognition", speechRecognition)
+            .put("on_device_speech_recognition_available", onDeviceSpeechRecognitionAvailable ?: JSONObject.NULL)
+            .put("speech_recognition_en_us", onDeviceSpeechRecognitionAvailable?.let { if (it) "on_device_service_available_language_support_unverified" else "unavailable" } ?: "unknown")
+            .put("speech_recognition_ar_eg", onDeviceSpeechRecognitionAvailable?.let { if (it) "on_device_service_available_language_support_unverified" else "unavailable" } ?: "unknown")
+            .put("system_tts_engine_present", systemTtsEnginePresent ?: JSONObject.NULL)
+            .put("voice_model_inventory", voiceModelInventory?.let { JSONObject(it.toString()) } ?: JSONObject.NULL)
+            .put("voice_turn_event_count", voiceTurnEventCount.coerceAtLeast(0))
+            .put("voice_turn_stage_counts", JSONObject().apply {
+                voiceTurnStageCounts.filterKeys { it in VOICE_TURN_STAGES }.forEach { (stage, count) -> put(stage, count.coerceAtLeast(0)) }
+            })
+            .put("stt_failure_count", sttFailureCount.coerceAtLeast(0))
+            .put("stt_last_failure_code", closedEnum(STT_FAILURE_CODES, sttLastFailureCode))
             .put("voice_runtime", voiceRuntime)
             .put("voice_runtime_semantics", "voice_host_and_state_only_not_end_to_end_audio_quality")
             .put("model_runtime", modelRuntime)
@@ -235,6 +264,8 @@ data class FridayInspectionSnapshot(
         )
         private val VOICE_HOST_STATES = setOf("UNKNOWN", "OFFLINE", "BINDING", "BOUND", "REBINDING", "DISABLED")
         private val VOICE_STATES = setOf("UNKNOWN", "CREATED", "STARTING", "READY", "BUSY", "DEGRADED", "FAILED", "RESTARTING", "STOPPED")
+        private val VOICE_TURN_STAGES = setOf("RECOGNIZER_CREATED", "SPEECH_SESSION_STARTED", "FINAL_TRANSCRIPT_RECEIVED", "EMPTY_RECOGNITION_RESULT", "RECOGNIZER_FAILED", "TURN_ACCEPTED", "COGNITION_COMPLETED", "REPLY_DELIVERED", "TTS_STARTED", "TTS_COMPLETED", "TTS_INTERRUPTED", "TURN_CANCELLED")
+        private val STT_FAILURE_CODES = setOf("UNKNOWN", "ON_DEVICE_UNAVAILABLE", "PLATFORM_RECOGNIZER_ERROR", "STT_TIMEOUT", "LOCAL_STT_FAILURE", "MIC_CAPTURE_FAILURE", "STT_FAILURE")
         private val MODEL_IMPORT_PHASES = setOf("IDLE", "OPENING_SOURCE", "COPYING", "VERIFYING", "PROMOTING", "COMPLETE", "FAILED", "CANCELLED")
         private val ACTIVE_MODEL_IMPORT_PHASES = setOf("OPENING_SOURCE", "COPYING", "VERIFYING", "PROMOTING")
         private val MODEL_IMPORT_ERROR_CODES = setOf(

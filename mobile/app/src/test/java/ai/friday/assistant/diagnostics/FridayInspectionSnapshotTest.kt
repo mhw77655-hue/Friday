@@ -121,7 +121,14 @@ class FridayInspectionSnapshotTest {
             inferenceBackendId = "aarch64.asm.nano",
             inferenceActiveModelCount = 1,
             inferenceActiveGenerationCount = 2,
-            inferenceCapabilities = setOf("STREAMING", "RUNTIME_DIAGNOSTICS")
+            inferenceCapabilities = setOf("STREAMING", "RUNTIME_DIAGNOSTICS"),
+            onDeviceSpeechRecognitionAvailable = true,
+            systemTtsEnginePresent = true,
+            voiceModelInventory = JSONObject().put("models", JSONArray().put(JSONObject().put("id", "moonshine-en").put("present", false))),
+            voiceTurnEventCount = 3,
+            voiceTurnStageCounts = mapOf("FINAL_TRANSCRIPT_RECEIVED" to 1, "TTS_COMPLETED" to 1),
+            sttFailureCount = 2,
+            sttLastFailureCode = "PLATFORM_RECOGNIZER_ERROR"
         )
         val remote = snapshot.toRemoteJson()
         assertEquals(FridayInspectionSnapshot.REMOTE_SCHEMA, remote.getString("schema"))
@@ -131,6 +138,14 @@ class FridayInspectionSnapshotTest {
         assertEquals("voice_host_and_state_only_not_end_to_end_audio_quality", remote.getString("voice_runtime_semantics"))
         assertEquals("model_tier_availability_for_activation_not_proof_of_loaded_model", remote.getString("model_runtime_semantics"))
         assertEquals("aarch64.asm.nano", remote.getString("inference_backend_id"))
+        assertTrue(remote.getBoolean("on_device_speech_recognition_available"))
+        assertTrue(remote.getBoolean("system_tts_engine_present"))
+        assertEquals("moonshine-en", remote.getJSONObject("voice_model_inventory").getJSONArray("models").getJSONObject(0).getString("id"))
+        assertEquals(3, remote.getInt("voice_turn_event_count"))
+        assertEquals(1, remote.getJSONObject("voice_turn_stage_counts").getInt("FINAL_TRANSCRIPT_RECEIVED"))
+        assertEquals(1, remote.getJSONObject("voice_turn_stage_counts").getInt("TTS_COMPLETED"))
+        assertEquals(2, remote.getInt("stt_failure_count"))
+        assertEquals("PLATFORM_RECOGNIZER_ERROR", remote.getString("stt_last_failure_code"))
         assertEquals(1, remote.getInt("inference_active_model_count"))
         assertEquals(2, remote.getInt("inference_active_generation_count"))
         assertEquals(2, remote.getJSONArray("inference_capabilities").length())

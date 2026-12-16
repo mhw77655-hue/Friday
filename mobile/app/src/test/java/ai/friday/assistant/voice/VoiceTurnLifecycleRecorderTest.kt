@@ -44,6 +44,28 @@ class VoiceTurnLifecycleRecorderTest {
     }
 
     @Test
+    fun `snapshot observer persists events and restored sequence continues`() {
+        val original = VoiceTurnLifecycleRecorder(nowMs = { 10L }, newId = { "persistent-turn" })
+        var saved: List<VoiceTurnLifecycleEvent> = emptyList()
+        original.observeSnapshots { saved = it }
+        val turnId = original.newTurnId()
+        original.record(turnId, VoiceTurnStage.RECOGNIZER_CREATED, "stt", "en-US")
+        original.record(turnId, VoiceTurnStage.EMPTY_RECOGNITION_RESULT, "stt", "en-US")
+
+        assertEquals(2, saved.size)
+        val restored = VoiceTurnLifecycleRecorder(nowMs = { 20L })
+        restored.restore(saved)
+        val next = restored.record(turnId, VoiceTurnStage.RECOGNIZER_FAILED, "stt", "en-US")
+
+        assertEquals(2L, next.sequence)
+        assertEquals(listOf(
+            VoiceTurnStage.RECOGNIZER_CREATED,
+            VoiceTurnStage.EMPTY_RECOGNITION_RESULT,
+            VoiceTurnStage.RECOGNIZER_FAILED
+        ), restored.snapshot().map { it.stage })
+    }
+
+    @Test
     fun `rejects invalid identifiers and component metadata`() {
         val recorder = VoiceTurnLifecycleRecorder()
         assertRejected { recorder.record("", VoiceTurnStage.TURN_ACCEPTED, "turn-path") }

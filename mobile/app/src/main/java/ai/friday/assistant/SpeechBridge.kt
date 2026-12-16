@@ -1,5 +1,6 @@
 package ai.friday.assistant
 
+import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,6 +16,55 @@ object SpeechBridge {
 
     private val _partialTranscript = MutableStateFlow("")
     val partialTranscript: StateFlow<String> = _partialTranscript.asStateFlow()
+
+    private val _failureMessage = MutableStateFlow("")
+    val failureMessage: StateFlow<String> = _failureMessage.asStateFlow()
+
+    fun restoreFailure(context: Context) {
+        _failureMessage.value = context.applicationContext.getSharedPreferences("friday_voice_diagnostics", Context.MODE_PRIVATE)
+            .getString("last_stt_failure", "").orEmpty()
+    }
+
+    fun recordFailure(context: Context, message: String) {
+        val safe = message.filterNot(Char::isISOControl).take(240).ifBlank { "Speech recognition failed without a reported cause." }
+        val prefs = context.applicationContext.getSharedPreferences("friday_voice_diagnostics", Context.MODE_PRIVATE)
+        val code = failureCode(safe)
+        _failureMessage.value = safe
+        _status.value = "recognition failed: " + safe
+        prefs.edit()
+            .putString("last_stt_failure", safe)
+            .putString("last_stt_failure_code", code)
+            .putInt("stt_failure_count", prefs.getInt("stt_failure_count", 0) + 1)
+            .putLong("last_stt_failure_at", System.currentTimeMillis())
+            .apply()
+    }
+
+    internal fun failureCode(message: String): String = when {
+        message.contains("isOnDeviceRecognitionAvailable", ignoreCase = true) || message.contains("No on-device speech recognition service", ignoreCase = true) -> "ON_DEVICE_UNAVAILABLE"
+        message.contains("SpeechRecognizer.ERROR_", ignoreCase = true) -> "PLATFORM_RECOGNIZER_ERROR"
+        message.contains("timed out", ignoreCase = true) || message.contains("20 seconds", ignoreCase = true) || message.contains("30 seconds", ignoreCase = true) -> "STT_TIMEOUT"
+        message.contains("sherpa-onnx-moonshine", ignoreCase = true) || message.contains("local speech", ignoreCase = true) || message.contains("local voice service", ignoreCase = true) || message.contains("model admission", ignoreCase = true) -> "LOCAL_STT_FAILURE"
+        message.contains("microphone capture", ignoreCase = true) || message.contains("AudioRecord", ignoreCase = true) -> "MIC_CAPTURE_FAILURE"
+        else -> "STT_FAILURE"
+    }
+
+    fun recordFallbackWarning(context: Context, message: String) {
+        val safe = message.filterNot(Char::isISOControl).take(240).ifBlank { "Local speech recognition failed; fallback was used." }
+        val prefs = context.applicationContext.getSharedPreferences("friday_voice_diagnostics", Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString("last_stt_warning", safe)
+            .putString("last_stt_failure_code", failureCode(safe))
+            .putInt("stt_failure_count", prefs.getInt("stt_failure_count", 0) + 1)
+            .putLong("last_stt_warning_at", System.currentTimeMillis())
+            .apply()
+        _status.value = "local STT fallback used: " + safe
+    }
+
+    fun clearFailure(context: Context) {
+        _failureMessage.value = ""
+        context.applicationContext.getSharedPreferences("friday_voice_diagnostics", Context.MODE_PRIVATE)
+            .edit().remove("last_stt_failure").remove("last_stt_failure_at").apply()
+    }
 
     fun updateStatus(value: String) {
         _status.value = value

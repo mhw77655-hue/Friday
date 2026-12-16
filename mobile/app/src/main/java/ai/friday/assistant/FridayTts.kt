@@ -10,18 +10,13 @@ import java.io.File
 import java.util.Locale
 
 private const val TAG = "FridayTts"
-private const val PREFERRED_ENGINE = "com.google.android.tts"
 
 /**
- * Text-to-speech via Android's system TextToSpeech service. Three quality
- * levers, all explicit rather than left to device defaults: (1) force
- * Google's TTS engine specifically when installed, since some phones
- * default to a lower-quality vendor engine even when Google's is
- * available; (2) explicitly enumerate installed voices and select the
- * highest quality tier for English, since TextToSpeech does not
- * automatically use its best voice without being asked; (3) wrap outgoing
- * text in SSML with explicit pause/emphasis markers, since flat TTS output
- * runs sentences together without them.
+ * Text-to-speech via Android's configured system TextToSpeech engine. The
+ * system default is used deliberately so the path works with the engine the
+ * owner actually has installed, rather than hard-coding Google's package.
+ * Friday still selects an installed English voice and wraps speech in SSML
+ * with explicit pauses.
  */
 class FridayTts(
     context: Context,
@@ -89,7 +84,7 @@ class FridayTts(
                     message = "TTS engine failed to initialize",
                     source = "FridayTts",
                     cause = "engine status $initStatus",
-                    dependency = PREFERRED_ENGINE,
+                    dependency = "android-system-tts",
                     recoverability = ai.friday.assistant.failure.Recoverability.RECOVERABLE,
                     recoveryAction = ai.friday.assistant.failure.RecoveryAction.RETRY_WITH_BACKOFF
                 )
@@ -120,12 +115,12 @@ class FridayTts(
             ai.friday.assistant.tts.ProcessTtsHolder.gate.markReady()
         }
 
-        // Try forcing Google's engine first; if it's not installed on this
-        // device, this constructor's init callback will report failure and
-        // we fall back to whatever the system default is.
-        val forced = TextToSpeech(appContext, initListener, PREFERRED_ENGINE)
-        engine = forced
-        ai.friday.assistant.tts.ProcessTtsHolder.setEngine(OWNER_ID, forced)
+        // Use Android's configured default engine. Forcing a specific vendor
+        // package made Friday fail even when another working system TTS engine
+        // was installed on the phone.
+        val systemEngine = TextToSpeech(appContext, initListener)
+        engine = systemEngine
+        ai.friday.assistant.tts.ProcessTtsHolder.setEngine(OWNER_ID, systemEngine)
         attachProgressListener()
         return true
     }

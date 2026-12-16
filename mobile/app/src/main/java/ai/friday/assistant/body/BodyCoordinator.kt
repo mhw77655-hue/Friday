@@ -168,6 +168,7 @@ class BodyCoordinator(
     private var currentUtteranceAudio: ShortArray? = null
 
     init {
+        VoiceTurnLifecycleDiagnostics.initialize(context)
         // One consumer per queue preserves event and command ordering. Platform
         // callbacks never suspend, and queued inputs are not discarded under load.
         eventConsumerJob = queueScope.launch { eventLoop() }
@@ -321,8 +322,8 @@ class BodyCoordinator(
         SpeechBridge.updateStatus(if (sttAvailable) "ready; waiting for an explicit listening request" else "unavailable")
         Log.i(TAG, "Platform STT: ${if (sttAvailable) "available" else "UNAVAILABLE"}")
         if (!sttAvailable) {
-            // Honest degradation: no platform recognizer service installed, so
-            // voice input is unavailable and surfaced as a degraded capability.
+            // Honest degradation: the local habitat and its on-device fallback are both unavailable.
+            SpeechBridge.recordFailure(context, speechRecognizer?.failureMessage ?: "No local or on-device speech recognizer is available.")
             failureSurface.report(
                 ai.friday.assistant.failure.FailureReport(
                     subsystem = "STT_PLATFORM",
@@ -340,7 +341,10 @@ class BodyCoordinator(
         // TTS (re-enabled, unchanged) — pure android.speech.tts.TextToSpeech
         // with zero native/JNI code. Never implicated in the crash; speech
         // output is safe to enable and does actually fire on a real turn.
-        tts = FridayTts(context, onStatusChanged = { status -> TtsBridge.updateStatus(status) },
+        tts = FridayTts(context, onStatusChanged = { status ->
+            TtsBridge.updateStatus(status)
+            SpeechBridge.updateStatus("Android system TTS · " + status)
+        },
             onFailure = { r -> recoveryController.handle(r) })
         // Register before starting: Android may deliver the asynchronous init
         // callback before start() returns.
@@ -533,6 +537,111 @@ class BodyCoordinator(
                 emitEvent(BodyEvent.SpeechStart)
             }
         }
+    }
+
+    @Volatile private var listenTestActive = false
+
+    /** One-shot STT-only test. It never emits BodyEvent.SttResult or invokes cognition. */
+    fun listenTest() {
+        if (_state.value == BodyState.LISTENING || _state.value == BodyState.THINKING || _state.value == BodyState.SPEAKING) {
+            SpeechBridge.updateStatus("Listen test unavailable while a conversation is active")
+            return
+        }
+        val recognizer = speechRecognizer
+        if (listenTestActive) {
+            listenTestActive = false
+            recognizer?.cancel()
+            FridayMic.start(backgroundScope)
+            SpeechBridge.updateStatus("Listen test cancelled")
+            return
+        }
+        if (recognizer == null || !recognizer.isAvailable()) {
+            val cause = recognizer?.availabilityFailureMessage() ?: "No local or on-device speech recognizer is available."
+            SpeechBridge.recordFailure(context, cause)
+            failureSurface.report(
+                ai.friday.assistant.failure.FailureReport(
+                    subsystem = "STT_PLATFORM", operation = "listen_test",
+                    severity = ai.friday.assistant.failure.FailureSeverity.DEGRADED,
+                    category = ai.friday.assistant.failure.FailureCategory.STT,
+                    message = "Listen test unavailable: " + cause,
+                    source = "BodyCoordinator", cause = cause,
+                    recoverability = ai.friday.assistant.failure.Recoverability.RETRYABLE,
+                    recoveryAction = ai.friday.assistant.failure.RecoveryAction.FALLBACK
+                )
+            )
+            return
+        }
+        listenTestActive = true
+        val locale = when (languageRouter.currentLanguage.value) {
+            LanguageRouter.Language.EGYPTIAN_ARABIC -> java.util.Locale("ar", "EG")
+            LanguageRouter.Language.ENGLISH -> java.util.Locale.US
+        }
+        if (recognizer.requiresExclusiveMicrophone) FridayMic.stop()
+        SpeechBridge.clearPartialTranscript()
+        SpeechBridge.updateStatus("Listen test active · speak now · " + locale.toLanguageTag())
+        recognizer.recognize(
+            locale = locale,
+            onPartial = { partial -> SpeechBridge.updatePartialTranscript(partial) }
+        ) { text ->
+            listenTestActive = false
+            val clean = text?.trim().orEmpty()
+            SpeechBridge.clearPartialTranscript()
+            if (clean.isNotBlank()) {
+                SpeechBridge.recordResult(clean)
+                SpeechBridge.clearFailure(context)
+                val fallbackWarning = recognizer.fallbackWarningMessage
+                if (!fallbackWarning.isNullOrBlank()) {
+                    SpeechBridge.recordFallbackWarning(context, fallbackWarning)
+                    failureSurface.report(
+                        ai.friday.assistant.failure.FailureReport(
+                            subsystem = "STT_LOCAL", operation = "listen_test_fallback",
+                            severity = ai.friday.assistant.failure.FailureSeverity.DEGRADED,
+                            category = ai.friday.assistant.failure.FailureCategory.STT,
+                            message = "Local STT failed; Android on-device Listen-test fallback succeeded.",
+                            source = "BodyCoordinator", cause = fallbackWarning,
+                            dependency = locale.toLanguageTag(),
+                            recoverability = ai.friday.assistant.failure.Recoverability.RETRYABLE,
+                            recoveryAction = ai.friday.assistant.failure.RecoveryAction.FALLBACK
+                        )
+                    )
+                    SpeechBridge.updateStatus("Listen test passed · transcript captured · fallback: " + fallbackWarning)
+                } else {
+                    SpeechBridge.updateStatus("Listen test passed · transcript captured · " + locale.toLanguageTag())
+                }
+            } else {
+                val cause = recognizer.failureMessage ?: recognizer.status.takeIf { it.isNotBlank() } ?: "Speech recognition returned no transcript."
+                SpeechBridge.recordFailure(context, cause)
+                failureSurface.report(
+                    ai.friday.assistant.failure.FailureReport(
+                        subsystem = "STT_PLATFORM", operation = "listen_test",
+                        severity = ai.friday.assistant.failure.FailureSeverity.ERROR,
+                        category = ai.friday.assistant.failure.FailureCategory.STT,
+                        message = "Listen test failed: " + cause,
+                        source = "BodyCoordinator", cause = cause,
+                        dependency = locale.toLanguageTag(),
+                        recoverability = ai.friday.assistant.failure.Recoverability.RETRYABLE,
+                        recoveryAction = ai.friday.assistant.failure.RecoveryAction.RETRY
+                    )
+                )
+            }
+            FridayMic.start(backgroundScope)
+        }
+    }
+
+    /** Direct Android system-TTS check: no cognition, neural model or microphone. */
+    fun testSpeechOutput() {
+        val engine = tts
+        if (engine == null) {
+            SpeechBridge.updateStatus("SYSTEM TTS TEST FAILED: FridayTts is not initialized.")
+            return
+        }
+        val currentStatus = engine.status
+        if (!currentStatus.startsWith("ready", ignoreCase = true) && currentStatus != "speaking") {
+            SpeechBridge.updateStatus("SYSTEM TTS TEST FAILED: " + currentStatus)
+            return
+        }
+        SpeechBridge.updateStatus("system TTS test submitted to Android system TTS")
+        engine.speak("This is Friday's system speech test.")
     }
 
     /** Tag the in-flight turn so failures during it correlate to one TURN-id. */
@@ -728,8 +837,13 @@ class BodyCoordinator(
 
     /** Start the Android platform speech recognizer using Friday's current language route. */
     private fun startPlatformRecognition() {
+        listenTestActive = false
         val recognizer = speechRecognizer
         if (recognizer == null || !recognizer.isAvailable()) {
+            SpeechBridge.recordFailure(
+                context,
+                recognizer?.availabilityFailureMessage() ?: "No on-device speech recognizer is available."
+            )
             failureSurface.report(
                 ai.friday.assistant.failure.FailureReport(
                     subsystem = "STT_PLATFORM",
@@ -764,7 +878,42 @@ class BodyCoordinator(
         ) { text ->
             val clean = text?.trim().orEmpty()
             SpeechBridge.clearPartialTranscript()
-            if (clean.isNotBlank()) SpeechBridge.recordResult(clean)
+            if (clean.isNotBlank()) {
+                SpeechBridge.recordResult(clean)
+                SpeechBridge.clearFailure(context)
+                recognizer.fallbackWarningMessage?.let { warning ->
+                    SpeechBridge.recordFallbackWarning(context, warning)
+                    failureSurface.report(
+                        ai.friday.assistant.failure.FailureReport(
+                            subsystem = "STT_LOCAL", operation = "fallback",
+                            severity = ai.friday.assistant.failure.FailureSeverity.DEGRADED,
+                            category = ai.friday.assistant.failure.FailureCategory.STT,
+                            message = "Local STT failed; Android on-device fallback succeeded.",
+                            source = "BodyCoordinator", cause = warning,
+                            dependency = languageRouter.currentLanguage.value.code,
+                            recoverability = ai.friday.assistant.failure.Recoverability.RETRYABLE,
+                            recoveryAction = ai.friday.assistant.failure.RecoveryAction.FALLBACK
+                        )
+                    )
+                }
+            } else {
+                val cause = recognizer.failureMessage ?: recognizer.status.takeIf { it.isNotBlank() } ?: "Speech recognition returned no transcript."
+                SpeechBridge.recordFailure(context, cause)
+                failureSurface.report(
+                    ai.friday.assistant.failure.FailureReport(
+                        subsystem = "STT_PLATFORM",
+                        operation = "recognize",
+                        severity = ai.friday.assistant.failure.FailureSeverity.ERROR,
+                        category = ai.friday.assistant.failure.FailureCategory.STT,
+                        message = "Voice recognition failed: " + cause,
+                        source = "BodyCoordinator",
+                        cause = cause,
+                        dependency = languageRouter.currentLanguage.value.code,
+                        recoverability = ai.friday.assistant.failure.Recoverability.RETRYABLE,
+                        recoveryAction = ai.friday.assistant.failure.RecoveryAction.RETRY
+                    )
+                )
+            }
             // Deliver success OR failure. A null/blank result must close the
             // listening state and release the mic lease rather than strand it.
             emitEvent(

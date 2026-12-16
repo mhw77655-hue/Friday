@@ -376,7 +376,7 @@ class VoiceService : Service() {
                 )
                 if (result.success) {
                     VoiceMetrics.recordSynthesis(provider.id, language, wallMs, result.durationMs, result.sampleRate)
-                    json(true, sampleRate = result.sampleRate, channels = result.channels, durationMs = result.durationMs)
+                    json(true, sampleRate = result.sampleRate, channels = result.channels, durationMs = result.durationMs, providerId = provider.id)
                 } else {
                     service.failureController.onSynthesisFailure(provider.id, result.error)
                     json(false, error = result.error ?: "synthesis failed")
@@ -424,9 +424,11 @@ class VoiceService : Service() {
             sampleRate: Int = 0,
             channels: Int = 1,
             durationMs: Long = 0,
-            error: String? = null
+            error: String? = null,
+            providerId: String = "unknown"
         ): String = JSONObject()
             .put("success", success)
+            .put("providerId", providerId)
             .put("sampleRate", sampleRate)
             .put("channels", channels)
             .put("durationMs", durationMs)
