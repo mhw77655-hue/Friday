@@ -184,9 +184,13 @@ internal const val VIRTUAL_DISPLAY_FLAG_ROTATES_WITH_CONTENT = 1 shl 7
 internal const val VIRTUAL_DISPLAY_FLAG_DESTROY_CONTENT_ON_REMOVAL = 1 shl 8
 internal const val VIRTUAL_DISPLAY_FLAG_TRUSTED = 1 shl 10
 internal const val VIRTUAL_DISPLAY_FLAG_OWN_DISPLAY_GROUP = 1 shl 11
+internal const val VIRTUAL_DISPLAY_FLAG_ALWAYS_UNLOCKED = 1 shl 12
 internal const val VIRTUAL_DISPLAY_FLAG_TOUCH_FEEDBACK_DISABLED = 1 shl 13
+internal const val VIRTUAL_DISPLAY_FLAG_DEVICE_DISPLAY_GROUP = 1 shl 15
 internal const val VIRTUAL_DISPLAY_FLAG_OWN_FOCUS = 1 shl 14
 internal const val VIRTUAL_DISPLAY_FLAG_STEAL_TOP_FOCUS_DISABLED = 1 shl 16
+
+internal fun supportsPerDisplayWakeLock(sdk: Int): Boolean = sdk >= 31
 
 internal fun fridayVirtualDisplayFlags(
     sdk: Int = Build.VERSION.SDK_INT,
@@ -200,6 +204,8 @@ internal fun fridayVirtualDisplayFlags(
         VIRTUAL_DISPLAY_FLAG_DESTROY_CONTENT_ON_REMOVAL
     if (trusted) flags = flags or VIRTUAL_DISPLAY_FLAG_TRUSTED
     if (sdk >= 31) flags = flags or VIRTUAL_DISPLAY_FLAG_OWN_DISPLAY_GROUP
+    // Keep Android's physical lock state and display-group isolation authoritative:
+    // deliberately do not set ALWAYS_UNLOCKED or DEVICE_DISPLAY_GROUP.
     if (sdk >= 33) flags = flags or VIRTUAL_DISPLAY_FLAG_TOUCH_FEEDBACK_DISABLED
     if (sdk >= 34) flags = flags or VIRTUAL_DISPLAY_FLAG_OWN_FOCUS
     if (sdk >= 35 && trusted) flags = flags or VIRTUAL_DISPLAY_FLAG_STEAL_TOP_FOCUS_DISABLED
@@ -978,10 +984,12 @@ class FridayShellService private constructor(
         onHelperMain {
             virtualDisplays.entries.toList().forEach { entry ->
                 virtualDisplays.remove(entry.key)
+                runCatching { virtualDisplaySystem.releaseDisplayWakeLock(entry.key) }
                 runCatching { entry.value.release() }
                 runCatching { virtualDisplaySurfaces.remove(entry.key)?.release() }
                 virtualDisplayFlags.remove(entry.key)
             }
+            virtualDisplaySystem.releaseAllDisplayWakeLocks()
         }
         virtualScreenOwnerUid = -1
         virtualScreenOwnerToken = null
@@ -1000,9 +1008,13 @@ class FridayShellService private constructor(
         if (virtualDisplays.isNotEmpty()) {
             val existing = virtualDisplays.entries.first()
             if (virtualDisplaySurfaces[existing.key] === surface) {
-                return "status=already_running; display_id=" + existing.key
+                val displayAwake = virtualDisplaySystem.acquireDisplayWakeLock(existing.key)
+                return "status=already_running; display_id=" + existing.key +
+                    "; display_awake=" + displayAwake +
+                    "; wake_lock_scope=virtual_display_only"
             }
             onHelperMain {
+                virtualDisplaySystem.releaseDisplayWakeLock(existing.key)
                 virtualDisplays.remove(existing.key)?.release()
                 virtualDisplaySurfaces.remove(existing.key)?.release()
                 virtualDisplayFlags.remove(existing.key)
@@ -1012,6 +1024,7 @@ class FridayShellService private constructor(
             val created = onHelperMain {
                 virtualDisplaySystem.createDisplay(width, height, densityDpi, surface)
             }
+            val displayAwake = virtualDisplaySystem.acquireDisplayWakeLock(created.id)
             virtualDisplays[created.id] = created.display
             virtualDisplaySurfaces[created.id] = surface
             virtualDisplayFlags[created.id] = created.flags
@@ -1022,6 +1035,8 @@ class FridayShellService private constructor(
                 "; flags=" + created.flags +
                 "; trusted=" + created.trusted +
                 "; ime_hidden=" + created.imeHidden +
+                "; display_awake=" + displayAwake +
+                "; wake_lock_scope=virtual_display_only" +
                 "; own_content_only=true; mirrors_default_display=false"
         }.getOrElse { failure ->
             runCatching { surface.release() }
@@ -1036,6 +1051,7 @@ class FridayShellService private constructor(
         return runCatching {
             onHelperMain {
                 virtualDisplays.remove(displayId)
+                virtualDisplaySystem.releaseDisplayWakeLock(displayId)
                 display.release()
                 virtualDisplaySurfaces.remove(displayId)?.release()
                 virtualDisplayFlags.remove(displayId)

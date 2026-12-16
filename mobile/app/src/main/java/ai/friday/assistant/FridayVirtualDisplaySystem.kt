@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
 import android.os.Process
+import android.os.PowerManager
 import android.os.SystemClock
 import android.view.Display
 import android.view.InputDevice
@@ -25,6 +26,7 @@ import android.view.Surface
 import androidx.annotation.RequiresApi
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Shell-process Android display/input adapter.
@@ -61,6 +63,7 @@ internal class FridayVirtualDisplaySystem {
     }
 
     private val shellContext: Context by lazy { makeShellContext() }
+    private val displayWakeLocks = ConcurrentHashMap<Int, PowerManager.WakeLock>()
     private val displayManager: DisplayManager by lazy {
         val constructor = DisplayManager::class.java
             .getDeclaredConstructor(Context::class.java)
@@ -165,6 +168,51 @@ internal class FridayVirtualDisplaySystem {
             runCatching { createdDisplay.release() }
             throw failure
         }
+    }
+
+    /**
+     * Keeps only this isolated virtual display's own power group awake while
+     * Friday is actively using it. The physical display retains its own timeout.
+     */
+    @Suppress("DEPRECATION")
+    @Synchronized
+    fun acquireDisplayWakeLock(displayId: Int): Boolean {
+        if (!supportsPerDisplayWakeLock(Build.VERSION.SDK_INT) || displayId <= 0) return false
+        displayWakeLocks[displayId]?.let { existing ->
+            if (runCatching { existing.isHeld }.getOrDefault(false)) return true
+            displayWakeLocks.remove(displayId, existing)
+            runCatching { existing.release() }
+        }
+        val acquired = runCatching {
+            val powerManager = shellContext.getSystemService(Context.POWER_SERVICE) as PowerManager
+            val method = PowerManager::class.java.getMethod(
+                "newWakeLock",
+                Int::class.javaPrimitiveType,
+                String::class.java,
+                Int::class.javaPrimitiveType
+            )
+            val flags = PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP
+            (method.invoke(powerManager, flags, "Friday:VirtualDisplay", displayId) as PowerManager.WakeLock).apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+        }.onFailure { failure ->
+            android.util.Log.w("FridayVirtualDisplay", "per-display wake lock unavailable", failure)
+        }.getOrNull() ?: return false
+        displayWakeLocks[displayId] = acquired
+        return true
+    }
+
+    @Synchronized
+    fun releaseDisplayWakeLock(displayId: Int) {
+        displayWakeLocks.remove(displayId)?.let { lock ->
+            runCatching { lock.release() }
+        }
+    }
+
+    @Synchronized
+    fun releaseAllDisplayWakeLocks() {
+        displayWakeLocks.keys.toList().forEach(::releaseDisplayWakeLock)
     }
 
     fun hideIme(displayId: Int): Boolean {
