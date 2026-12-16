@@ -354,6 +354,7 @@ internal object FridayVirtualScreenRuntime {
         val released = release?.startsWith("status=verified") == true
         val alreadyGone = release?.contains("reason=unknown_display") == true
         if (!released && !alreadyGone) {
+            scheduleIdleStop(IDLE_STOP_RETRY_MS)
             return@withLock JSONObject()
                 .put("status", "release_failed")
                 .put("display_id", active.displayId)
