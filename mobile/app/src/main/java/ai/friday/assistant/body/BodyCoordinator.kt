@@ -168,6 +168,7 @@ class BodyCoordinator(
     private var currentUtteranceAudio: ShortArray? = null
 
     init {
+        VoiceTurnLifecycleDiagnostics.initialize(context)
         // One consumer per queue preserves event and command ordering. Platform
         // callbacks never suspend, and queued inputs are not discarded under load.
         eventConsumerJob = queueScope.launch { eventLoop() }
