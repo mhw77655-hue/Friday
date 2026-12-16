@@ -137,7 +137,7 @@ class HybridVoiceSpeechRecognizerPort(
                     val detail = item?.optJSONObject("detail")
                     when {
                         stage == "moonshine.admission" && detail?.optBoolean("allowed", true) == false ->
-                            VoiceListenTrace.fail("moonshine_admission_denied", detail.optString("reason", "Model admission denied"))
+                            VoiceListenTrace.fail("moonshine_admission_denied", detail?.optString("reason", "Model admission denied") ?: "Model admission denied")
                         stage == "moonshine.load_failed" ->
                             VoiceListenTrace.fail("moonshine_load_failed", detail?.optString("error", "Model acquisition failed") ?: "Model acquisition failed")
                         stage == "moonshine.exception" -> {
