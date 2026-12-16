@@ -296,7 +296,7 @@ class FridaySpeechRecognizer(
             }
             clearPartial?.invoke()
             clearPartial = null
-            failureMessage = port.availabilityMessage() ?: port.lastFailureMessage() ?: "Speech recognition is unavailable."
+            failureMessage = port.availabilityMessage() ?: port.lastFailureMessage()
             status = failureMessage ?: "unavailable"
             onStatusChanged(status)
             onResult(null)
