@@ -60,8 +60,10 @@ class FridayShellServiceParsingTest {
 
         val untrusted = fridayVirtualDisplayFlags(sdk = 34, trusted = false)
         assertEquals(0, untrusted and VIRTUAL_DISPLAY_FLAG_TRUSTED)
-        assertTrue((fridayVirtualDisplayFlags(sdk = 35) and
-            VIRTUAL_DISPLAY_FLAG_STEAL_TOP_FOCUS_DISABLED) != 0)
+        val api35 = fridayVirtualDisplayFlags(sdk = 35)
+        assertTrue((api35 and VIRTUAL_DISPLAY_FLAG_STEAL_TOP_FOCUS_DISABLED) != 0)
+        assertEquals(0, api35 and VIRTUAL_DISPLAY_FLAG_ALWAYS_UNLOCKED)
+        assertEquals(0, api35 and VIRTUAL_DISPLAY_FLAG_DEVICE_DISPLAY_GROUP)
         assertFalse(supportsPerDisplayWakeLock(30))
         assertTrue(supportsPerDisplayWakeLock(31))
         assertTrue(supportsPerDisplayWakeLock(34))
