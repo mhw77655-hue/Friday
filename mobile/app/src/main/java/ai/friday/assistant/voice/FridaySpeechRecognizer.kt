@@ -34,6 +34,8 @@ class PlatformSpeechRecognizerPort(
 
     @Volatile private var activeRecognizer: android.speech.SpeechRecognizer? = null
     @Volatile private var lastFailure: String? = null
+    private val timeoutHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    @Volatile private var timeoutRunnable: Runnable? = null
 
     override fun lastFailureMessage(): String? = lastFailure
 
@@ -175,6 +177,29 @@ class PlatformSpeechRecognizerPort(
             putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 3)
         }
 
+        val timeout = Runnable {
+            if (delivered || activeRecognizer !== sr) return@Runnable
+            delivered = true
+            lastFailure = "On-device speech recognition timed out after 30 seconds for " + locale.toLanguageTag() + "."
+            onFailure(
+                ai.friday.assistant.failure.FailureReport(
+                    subsystem = "STT_PLATFORM", operation = "recognize_timeout",
+                    severity = ai.friday.assistant.failure.FailureSeverity.RECOVERABLE,
+                    category = ai.friday.assistant.failure.FailureCategory.STT,
+                    message = "On-device speech recognition timed out",
+                    source = "PlatformSpeechRecognizerPort", cause = lastFailure,
+                    dependency = locale.toLanguageTag(),
+                    recoverability = ai.friday.assistant.failure.Recoverability.RETRYABLE,
+                    recoveryAction = ai.friday.assistant.failure.RecoveryAction.RETRY
+                )
+            )
+            onPartial(null)
+            finish(sr)
+            onResult(null)
+        }
+        timeoutRunnable = timeout
+        timeoutHandler.postDelayed(timeout, 30_000L)
+
         runCatching { sr.startListening(intent) }
             .onFailure { t ->
                 if (delivered || activeRecognizer !== sr) return@onFailure
@@ -200,6 +225,8 @@ class PlatformSpeechRecognizerPort(
     }
 
     override fun cancel() {
+        timeoutRunnable?.let(timeoutHandler::removeCallbacks)
+        timeoutRunnable = null
         val sr = activeRecognizer ?: return
         activeRecognizer = null
         runCatching { sr.cancel() }
@@ -208,6 +235,8 @@ class PlatformSpeechRecognizerPort(
 
     private fun finish(sr: android.speech.SpeechRecognizer) {
         if (activeRecognizer !== sr) return
+        timeoutRunnable?.let(timeoutHandler::removeCallbacks)
+        timeoutRunnable = null
         activeRecognizer = null
         runCatching { sr.stopListening() }
         runCatching { sr.destroy() }
