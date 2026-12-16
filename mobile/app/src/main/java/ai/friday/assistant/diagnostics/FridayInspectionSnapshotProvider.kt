@@ -90,7 +90,7 @@ object FridayInspectionSnapshotProvider {
             context.packageManager.queryIntentServices(intent, 0).isNotEmpty()
         }.getOrNull()
         val voiceModelInventory = runCatching {
-            val capabilities = voiceHost?.capabilitiesJson()?.let(::org.json.JSONObject)
+            val capabilities = voiceHost?.capabilitiesJson()?.let { org.json.JSONObject(it) }
             val models = capabilities?.optJSONArray("models") ?: org.json.JSONArray()
             val providers = capabilities?.optJSONArray("providers") ?: org.json.JSONArray()
             org.json.JSONObject()
