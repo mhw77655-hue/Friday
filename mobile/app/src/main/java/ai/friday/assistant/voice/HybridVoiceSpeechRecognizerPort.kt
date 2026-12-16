@@ -64,6 +64,11 @@ class HybridVoiceSpeechRecognizerPort(
         FridayMic.start(scope)
         activeJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             var wav: java.io.File? = null
+            if (!FridayMic.isRecording.value) {
+                lastFailure = "Friday microphone capture could not start. Check RECORD_AUDIO permission and Android AudioRecord availability."
+                runPlatformFallback(locale, onPartial, onResult)
+                return@launch
+            }
             try {
                 val samples = withTimeoutOrNull(20_000) { FridayMic.completedUtterances.first() }
                 if (samples == null) {
