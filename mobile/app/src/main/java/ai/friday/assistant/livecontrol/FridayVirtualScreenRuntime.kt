@@ -62,6 +62,7 @@ internal object FridayVirtualScreenRuntime {
     private val lifecycleMutex = Mutex()
     private val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @Volatile private var lastFailure: String? = null
+    @Volatile private var lastStopReason: String? = null
     @Volatile private var idleStopJob: Job? = null
     @Volatile private var lastUsedAtElapsedMs: Long = 0L
 
@@ -103,7 +104,8 @@ internal object FridayVirtualScreenRuntime {
             session = null
             closeReader(active.reader, active.thread, active.latestFrame, active.acceptingFrames)
             idleStopJob = null
-            lastFailure = "virtual_screen_idle_timeout"
+            lastFailure = null
+            lastStopReason = "idle_timeout"
         } else {
             lastFailure = "virtual_screen_idle_release_failed"
             scheduleIdleStop(IDLE_STOP_RETRY_MS)
@@ -195,6 +197,8 @@ internal object FridayVirtualScreenRuntime {
             .find(response)?.groupValues?.get(1) == "true"
         val active = Session(id, reader, thread, frame, frameCount, acceptingFrames, displayAwake)
         session = active
+        lastFailure = null
+        lastStopReason = null
         markUsed()
         val baseline = active.frameCount.get()
         val launch = ScreenBridge.launchFridayOnVirtualDisplay(id)
@@ -366,6 +370,7 @@ internal object FridayVirtualScreenRuntime {
         idleStopJob = null
         closeReader(active.reader, active.thread, active.latestFrame, active.acceptingFrames)
         lastFailure = null
+        lastStopReason = "owner_requested"
         JSONObject()
             .put("status", if (released) "stopped" else "already_released")
             .put("display_id", active.displayId)
@@ -385,6 +390,7 @@ internal object FridayVirtualScreenRuntime {
                 idleStopJob = null
                 closeReader(active.reader, active.thread, active.latestFrame, active.acceptingFrames)
                 lastFailure = "shizuku_helper_died"
+                lastStopReason = "helper_died"
             }
         }
     }
@@ -408,6 +414,7 @@ internal object FridayVirtualScreenRuntime {
             .put("display_awake", active?.displayAwake ?: false)
             .put("idle_timeout_ms", if (active != null) IDLE_STOP_TIMEOUT_MS else JSONObject.NULL)
             .put("last_failure", lastFailure ?: JSONObject.NULL)
+            .put("last_stop_reason", lastStopReason ?: JSONObject.NULL)
     }
 
     private fun Image.toBitmapOrNull(): Bitmap? = runCatching {
