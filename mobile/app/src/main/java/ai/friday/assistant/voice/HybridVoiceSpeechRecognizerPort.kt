@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
+import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicLong
 
 internal fun recordLocalSttFallbackFailure(
@@ -73,6 +74,7 @@ class HybridVoiceSpeechRecognizerPort(
         lastFallbackWarning = null
         activeJob?.cancel()
         if (host == null) {
+            VoiceListenTrace.fail("moonshine_not_attempted", "Local voice service is not bound; local Moonshine recognition was skipped.")
             FridayMic.stop()
             recordLocalSttFallbackFailure(
                 "Local voice service is not bound; Moonshine STT was not attempted.",
@@ -116,14 +118,39 @@ class HybridVoiceSpeechRecognizerPort(
                 }
                 VoiceListenTrace.event("utterance.received_by_stt", "samples=${samples.size}; durationMs=${samples.size * 1000L / VoiceCaptureLimits.SAMPLE_RATE}")
                 FridayMic.stop()
-                wav = withContext(Dispatchers.IO) { Pcm16WavWriter.write(context.cacheDir, samples) }
+                try {
+                    wav = withContext(Dispatchers.IO) { Pcm16WavWriter.write(context.cacheDir, samples) }
+                } catch (failure: Exception) {
+                    VoiceListenTrace.fail("wav_write_failed", failure.javaClass.simpleName + ": " + (failure.message ?: "no message"))
+                    throw failure
+                }
                 VoiceListenTrace.event("wav.written", "exists=${wav!!.isFile}; bytes=${wav!!.length()}; sampleRate=${Pcm16WavWriter.SAMPLE_RATE}; channels=1; pcmSamples=${samples.size}")
                 onPartial(null)
                 VoiceListenTrace.event("moonshine.request_started", "locale=${locale.toLanguageTag()}; wavBytes=${wav!!.length()}")
                 val local = withContext(Dispatchers.IO) {
                     host.recognizeWavDetailed(locale.toLanguageTag(), wav!!.absolutePath)
                 }
-                local.trace.forEach { VoiceListenTrace.event("moonshine.voice_process_stage", it) }
+                local.trace.forEach { raw ->
+                    VoiceListenTrace.event("moonshine.voice_process_stage", raw)
+                    val item = runCatching { JSONObject(raw) }.getOrNull()
+                    val stage = item?.optString("stage").orEmpty()
+                    val detail = item?.optJSONObject("detail")
+                    when {
+                        stage == "moonshine.admission" && detail?.optBoolean("allowed", true) == false ->
+                            VoiceListenTrace.fail("moonshine_admission_denied", detail.optString("reason", "Model admission denied"))
+                        stage == "moonshine.load_failed" ->
+                            VoiceListenTrace.fail("moonshine_load_failed", detail?.optString("error", "Model acquisition failed") ?: "Model acquisition failed")
+                        stage == "moonshine.exception" -> {
+                            val previousStages = local.trace.takeWhile { it != raw }
+                            val failureStage = when {
+                                previousStages.any { it.contains("moonshine.decode_started") } -> "moonshine_decode_failed"
+                                previousStages.any { it.contains("moonshine.native_load_started") } -> "moonshine_native_load_failed"
+                                else -> "moonshine_load_or_validation_failed"
+                            }
+                            VoiceListenTrace.fail(failureStage, detail?.optString("type", "exception") + ": " + (detail?.optString("message") ?: "no message"))
+                        }
+                    }
+                }
                 if (local.text != null) {
                     VoiceListenTrace.event("moonshine.transcript_received", "characters=${local.text.length}")
                     lastFailure = null
