@@ -24,7 +24,8 @@ class SimpleSystemSpeechRecognizerPortTest {
             SpeechRecognizer.ERROR_SERVER_DISCONNECTED to "recognition service disconnected",
             SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED to "language is not supported",
             SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE to "language data is unavailable",
-            SpeechRecognizer.ERROR_CANNOT_CHECK_SUPPORT to "language support could not be checked"
+            SpeechRecognizer.ERROR_CANNOT_CHECK_SUPPORT to "language support could not be checked",
+            SpeechRecognizer.ERROR_CANNOT_LISTEN_TO_DOWNLOAD_EVENTS to "language download status could not be monitored"
         )
         expected.forEach { (code, description) ->
             assertEquals(description, SimpleSystemSpeechRecognizerPort.speechErrorDescription(code))
