@@ -4,6 +4,7 @@ import ai.friday.assistant.ui.screens.SettingsScreen
 import ai.friday.assistant.ui.theme.FridayTheme
 import ai.friday.assistant.diagnostics.PhoneActionDiagnostics
 import ai.friday.assistant.voice.JevApiKeyStore
+import ai.friday.assistant.voice.VoiceInputSettings
 import ai.friday.assistant.github.reporting.GitHubCredentialStore
 import androidx.test.core.app.ApplicationProvider
 import android.content.Context
@@ -61,6 +62,7 @@ class SettingsScreenInteractionInstrumentedTest {
 
     @Test
     fun simpleVoiceControlsAndAdvancedOptInAreVisible() {
+        VoiceInputSettings.setAdvancedLocalEnabled(ApplicationProvider.getApplicationContext(), false)
         compose.setContent {
             FridayTheme {
                 SettingsScreen()
