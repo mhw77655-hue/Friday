@@ -1,0 +1,45 @@
+package ai.friday.assistant.voice
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class VoiceOutputPathFailureTest {
+    @Test
+    fun habitatFailureWithLegacyFallbackIsPersistedAsDegradedEvidence() {
+        val report = createVoiceOutputFailureReport(
+            "Voice habitat returned no synthesized audio.",
+            fallbackUsed = true
+        )
+
+        assertEquals("TTS", report.subsystem)
+        assertEquals("speak_fallback", report.operation)
+        assertEquals(ai.friday.assistant.failure.FailureSeverity.WARNING, report.severity)
+        assertEquals(ai.friday.assistant.failure.RecoveryAction.FALLBACK, report.recoveryAction)
+        assertEquals("voice-habitat", report.dependency)
+    }
+
+    @Test
+    fun outputFailureWithoutSafeFallbackIsPersistedAsError() {
+        val report = createVoiceOutputFailureReport(
+            "AudioTrack playback failed.",
+            fallbackUsed = false
+        )
+
+        assertEquals("TTS", report.subsystem)
+        assertEquals("speak", report.operation)
+        assertEquals(ai.friday.assistant.failure.FailureSeverity.ERROR, report.severity)
+        assertEquals(ai.friday.assistant.failure.RecoveryAction.RETRY, report.recoveryAction)
+    }
+
+    @Test
+    fun failureCauseIsBoundedAndControlCharactersAreRemoved() {
+        val report = createVoiceOutputFailureReport(
+            "AudioTrack failed\n" + "x".repeat(400),
+            fallbackUsed = false
+        )
+
+        assertTrue(report.cause.orEmpty().length <= 240)
+        assertEquals(-1, report.cause.orEmpty().indexOf('\n'))
+    }
+}
