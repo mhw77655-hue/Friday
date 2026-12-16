@@ -22,7 +22,7 @@ import java.io.StringReader
 
 /** A non-negative Shizuku peek result means a UserService record already exists. */
 internal fun shouldReplaceExistingShizukuUserService(version: Int?): Boolean =
-    version != null && version >= 0
+    version != null && version != -1
 
 internal fun isValidShizukuPackageName(packageName: String): Boolean =
     Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+").matches(packageName)
