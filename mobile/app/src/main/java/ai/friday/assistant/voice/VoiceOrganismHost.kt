@@ -207,7 +207,8 @@ class VoiceOrganismHost(
         val sampleRate: Int,
         val channels: Int,
         val durationMs: Long,
-        val audioFile: java.io.File
+        val audioFile: java.io.File,
+        val providerId: String = "unknown"
     )
 
     private fun encodeOptions(p: ai.friday.assistant.voice.provider.VoiceSynthesisParams): String = runCatching {
@@ -230,7 +231,8 @@ class VoiceOrganismHost(
             sampleRate = o.optInt("sampleRate", 0),
             channels = o.optInt("channels", 1),
             durationMs = o.optLong("durationMs", 0),
-            audioFile = file
+            audioFile = file,
+            providerId = o.optString("providerId", "unknown").take(64)
         )
     }
 
