@@ -321,8 +321,8 @@ class BodyCoordinator(
         SpeechBridge.updateStatus(if (sttAvailable) "ready; waiting for an explicit listening request" else "unavailable")
         Log.i(TAG, "Platform STT: ${if (sttAvailable) "available" else "UNAVAILABLE"}")
         if (!sttAvailable) {
-            // Honest degradation: no platform recognizer service installed, so
-            // voice input is unavailable and surfaced as a degraded capability.
+            // Honest degradation: the local habitat and its on-device fallback are both unavailable.
+            SpeechBridge.recordFailure(context, speechRecognizer?.failureMessage ?: "No local or on-device speech recognizer is available.")
             failureSurface.report(
                 ai.friday.assistant.failure.FailureReport(
                     subsystem = "STT_PLATFORM",
@@ -340,7 +340,10 @@ class BodyCoordinator(
         // TTS (re-enabled, unchanged) — pure android.speech.tts.TextToSpeech
         // with zero native/JNI code. Never implicated in the crash; speech
         // output is safe to enable and does actually fire on a real turn.
-        tts = FridayTts(context, onStatusChanged = { status -> TtsBridge.updateStatus(status) },
+        tts = FridayTts(context, onStatusChanged = { status ->
+            TtsBridge.updateStatus(status)
+            SpeechBridge.updateStatus("Android system TTS · " + status)
+        },
             onFailure = { r -> recoveryController.handle(r) })
         // Register before starting: Android may deliver the asynchronous init
         // callback before start() returns.
@@ -788,7 +791,22 @@ class BodyCoordinator(
                 SpeechBridge.recordResult(clean)
                 SpeechBridge.clearFailure(context)
             } else {
-                SpeechBridge.recordFailure(context, recognizer.failureMessage ?: recognizer.status.takeIf { it.isNotBlank() } ?: "Speech recognition returned no transcript.")
+                val cause = recognizer.failureMessage ?: recognizer.status.takeIf { it.isNotBlank() } ?: "Speech recognition returned no transcript."
+                SpeechBridge.recordFailure(context, cause)
+                failureSurface.report(
+                    ai.friday.assistant.failure.FailureReport(
+                        subsystem = "STT",
+                        operation = "recognize",
+                        severity = ai.friday.assistant.failure.FailureSeverity.ERROR,
+                        category = ai.friday.assistant.failure.FailureCategory.LANGUAGE,
+                        message = "Voice recognition failed: " + cause,
+                        source = "BodyCoordinator",
+                        cause = cause,
+                        dependency = languageRouter.currentLanguage.value.code,
+                        recoverability = ai.friday.assistant.failure.Recoverability.RETRYABLE,
+                        recoveryAction = ai.friday.assistant.failure.RecoveryAction.RETRY
+                    )
+                )
             }
             // Deliver success OR failure. A null/blank result must close the
             // listening state and release the mic lease rather than strand it.
