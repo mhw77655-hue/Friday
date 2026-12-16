@@ -15,6 +15,7 @@ interface SpeechRecognizerPort {
     /** Optional local-only availability explanation for the UI. */
     fun availabilityMessage(): String? = null
     fun lastFailureMessage(): String? = null
+    fun lastFallbackWarningMessage(): String? = null
 
     /** Begin one locale-specific session. A new call replaces the prior session. */
     fun recognize(
@@ -261,6 +262,8 @@ class FridaySpeechRecognizer(
     @Volatile private var activeLifecycleTurnId: String? = null
     @Volatile var failureMessage: String? = null
         private set
+    @Volatile var fallbackWarningMessage: String? = null
+        private set
 
     fun availabilityFailureMessage(): String? = port.availabilityMessage()
 
@@ -278,6 +281,7 @@ class FridaySpeechRecognizer(
         }
         val session = generation.incrementAndGet()
         failureMessage = null
+        fallbackWarningMessage = null
         val turnId = lifecycleRecorder?.newTurnId()
         activeLifecycleTurnId = turnId
         if (turnId != null) {
@@ -331,6 +335,7 @@ class FridaySpeechRecognizer(
                         activeLifecycleTurnId = null
                     }
                     failureMessage = if (clean.isBlank()) port.lastFailureMessage() ?: "Speech recognition returned no transcript." else null
+                    fallbackWarningMessage = port.lastFallbackWarningMessage()
                     status = if (clean.isNotBlank()) "heard: $clean" else "no result: " + failureMessage
                     onStatusChanged(status)
                     onResult(clean.ifBlank { null })
