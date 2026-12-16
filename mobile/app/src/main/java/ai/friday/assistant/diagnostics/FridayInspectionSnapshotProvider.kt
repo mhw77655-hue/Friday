@@ -89,6 +89,8 @@ object FridayInspectionSnapshotProvider {
             val intent = android.content.Intent(android.speech.tts.TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE)
             context.packageManager.queryIntentServices(intent, 0).isNotEmpty()
         }.getOrNull()
+        val voiceLifecycleEvents = ai.friday.assistant.voice.VoiceTurnLifecycleDiagnostics.recorder.snapshot()
+        val voiceLifecycleStageCounts = voiceLifecycleEvents.groupingBy { it.stage.name }.eachCount()
         val voiceModelInventory = runCatching {
             val capabilities = voiceHost?.capabilitiesJson()?.let { org.json.JSONObject(it) }
             val models = capabilities?.optJSONArray("models") ?: org.json.JSONArray()
@@ -159,6 +161,8 @@ object FridayInspectionSnapshotProvider {
             onDeviceSpeechRecognitionAvailable = onDeviceSpeechAvailable,
             systemTtsEnginePresent = systemTtsEnginePresent,
             voiceModelInventory = voiceModelInventory,
+            voiceTurnEventCount = voiceLifecycleEvents.size,
+            voiceTurnStageCounts = voiceLifecycleStageCounts,
             voiceRuntime = voiceRuntimeStatus,
             voiceHostState = voiceSubstrate?.state?.name ?: "UNKNOWN",
             voiceState = voiceState?.name ?: "UNKNOWN",
