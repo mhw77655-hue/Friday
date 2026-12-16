@@ -154,7 +154,7 @@ class FridayTts(
             override fun onStart(utteranceId: String?) {
                 // Pre-synthesis (cache WAV) starts too, but must not flip the
                 // status to "speaking" — only live speech does.
-                if (!isPreloadId(utteranceId)) status = "speaking"
+                if (!isPreloadId(utteranceId) && utteranceId != null && utteranceId == activeSpeechUtteranceId) status = "speaking"
             }
             override fun onDone(utteranceId: String?) {
                 val callback = utteranceId?.let { pendingPreloads.remove(it) }
