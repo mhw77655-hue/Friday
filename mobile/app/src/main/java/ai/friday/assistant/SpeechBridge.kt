@@ -27,10 +27,25 @@ object SpeechBridge {
 
     fun recordFailure(context: Context, message: String) {
         val safe = message.filterNot(Char::isISOControl).take(240).ifBlank { "Speech recognition failed without a reported cause." }
+        val prefs = context.applicationContext.getSharedPreferences("friday_voice_diagnostics", Context.MODE_PRIVATE)
+        val code = failureCode(safe)
         _failureMessage.value = safe
         _status.value = "recognition failed: " + safe
-        context.applicationContext.getSharedPreferences("friday_voice_diagnostics", Context.MODE_PRIVATE)
-            .edit().putString("last_stt_failure", safe).putLong("last_stt_failure_at", System.currentTimeMillis()).apply()
+        prefs.edit()
+            .putString("last_stt_failure", safe)
+            .putString("last_stt_failure_code", code)
+            .putInt("stt_failure_count", prefs.getInt("stt_failure_count", 0) + 1)
+            .putLong("last_stt_failure_at", System.currentTimeMillis())
+            .apply()
+    }
+
+    internal fun failureCode(message: String): String = when {
+        message.contains("isOnDeviceRecognitionAvailable", ignoreCase = true) || message.contains("No on-device speech recognition service", ignoreCase = true) -> "ON_DEVICE_UNAVAILABLE"
+        message.contains("SpeechRecognizer.ERROR_", ignoreCase = true) -> "PLATFORM_RECOGNIZER_ERROR"
+        message.contains("timed out", ignoreCase = true) || message.contains("20 seconds", ignoreCase = true) || message.contains("30 seconds", ignoreCase = true) -> "STT_TIMEOUT"
+        message.contains("sherpa-onnx-moonshine", ignoreCase = true) || message.contains("local speech", ignoreCase = true) || message.contains("model admission", ignoreCase = true) -> "LOCAL_STT_FAILURE"
+        message.contains("microphone capture", ignoreCase = true) || message.contains("AudioRecord", ignoreCase = true) -> "MIC_CAPTURE_FAILURE"
+        else -> "STT_FAILURE"
     }
 
     fun clearFailure(context: Context) {
