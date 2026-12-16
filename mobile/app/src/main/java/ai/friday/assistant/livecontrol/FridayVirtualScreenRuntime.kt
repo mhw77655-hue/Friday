@@ -127,6 +127,7 @@ internal object FridayVirtualScreenRuntime {
                 ?: throw IllegalStateException("friday_virtual_display_launch_unavailable")
             require(launch.startsWith("status=verified")) { launch }
             val ready = awaitFrameAfter(active, baseline)
+            markUsed()
             return@withLock JSONObject()
                 .put("status", if (ready) "already_running" else "running_waiting_for_frame")
                 .put("display_id", id)
