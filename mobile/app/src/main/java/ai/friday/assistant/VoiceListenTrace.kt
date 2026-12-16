@@ -185,7 +185,7 @@ object VoiceListenTrace {
             val silenced = runCatching { client.isClientSilenced }.getOrDefault(false)
             event(
                 "capture.recording_client",
-                "phase=$phase; index=$index; session=${client.clientAudioSessionId}; audioSource=${client.audioSource}; sampleRate=$sampleRate; channels=${runCatching { client.clientFormat.channelCount }.getOrDefault(0)}; encoding=${runCatching { client.clientFormat.encoding }.getOrDefault(0)}; clientSilenced=$silenced; thirdPartyProcessIdentity=not_exposed_by_public_AudioRecordingConfiguration"
+                "phase=$phase; index=$index; session=${client.clientAudioSessionId}; clientAudioSource=${client.clientAudioSource}; activeAudioSource=${client.audioSource}; sampleRate=$sampleRate; channels=${runCatching { client.clientFormat.channelCount }.getOrDefault(0)}; encoding=${runCatching { client.clientFormat.encoding }.getOrDefault(0)}; clientSilenced=$silenced; thirdPartyProcessIdentity=not_exposed_by_public_AudioRecordingConfiguration"
             )
         }
     }
