@@ -395,7 +395,10 @@ class BodyCoordinator(
             TtsBridge.updateStatus(status)
             SpeechBridge.updateStatus("Android system TTS · " + status)
         },
-            onFailure = { r -> recoveryController.handle(r) })
+            onFailure = { r ->
+                SpeechBridge.updateStatus("Android system TTS error · " + (r.cause ?: r.message))
+                recoveryController.handle(r)
+            })
         // Register before starting: Android may deliver the asynchronous init
         // callback before start() returns.
         recoveryController.register(
