@@ -1223,6 +1223,14 @@ fun SettingsScreen(
             enabled = bodyCoordinator != null,
             modifier = Modifier.fillMaxWidth().testTag("friday_listen_trace_button")
         ) { Text("Listen trace") }
+        TextButton(
+            onClick = {
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                clipboard?.setPrimaryClip(ClipData.newPlainText("Friday Listen trace", listenTraceReport))
+            },
+            enabled = listenTraceReport.startsWith("FRIDAY LISTEN TRACE"),
+            modifier = Modifier.testTag("friday_listen_trace_copy")
+        ) { Text("Copy trace report") }
         Text(
             text = listenTraceReport,
             style = FridayType.Technical,
