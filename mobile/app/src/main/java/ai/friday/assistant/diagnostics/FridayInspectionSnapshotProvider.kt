@@ -240,19 +240,34 @@ object FridayInspectionSnapshotProvider {
         val sttLastFailureCode = voicePrefs.getString("last_stt_failure_code", "UNKNOWN") ?: "UNKNOWN"
         val voiceModelInventory = runCatching {
             val capabilities = voiceHost?.capabilitiesJson()?.let { org.json.JSONObject(it) }
-            val models = capabilities?.optJSONArray("models") ?: org.json.JSONArray()
-            val providers = capabilities?.optJSONArray("providers") ?: org.json.JSONArray()
-            org.json.JSONObject()
-                .put("models", models)
-                .put("providers", org.json.JSONArray().apply {
-                    for (index in 0 until providers.length()) {
-                        val item = providers.optJSONObject(index) ?: continue
-                        put(org.json.JSONObject()
-                            .put("id", item.optString("id").take(64))
-                            .put("offline", item.optBoolean("offline"))
-                            .put("languages", item.optJSONArray("languages") ?: org.json.JSONArray()))
-                    }
-                })
+            if (capabilities == null) {
+                org.json.JSONObject().put("status", "UNAVAILABLE")
+            } else {
+                val models = capabilities.optJSONArray("models") ?: org.json.JSONArray()
+                val providers = capabilities.optJSONArray("providers") ?: org.json.JSONArray()
+                val speech = capabilities.optJSONObject("speechRecognition")
+                org.json.JSONObject()
+                    .put("status", "AVAILABLE")
+                    .put("speech_recognition", speech?.let {
+                        val provider = it.optString("provider").takeIf { value ->
+                            value.matches(Regex("[a-z0-9._-]{1,64}"))
+                        } ?: "unknown"
+                        org.json.JSONObject()
+                            .put("provider", provider)
+                            .put("offline", it.optBoolean("offline"))
+                            .put("languages", it.optJSONArray("languages") ?: org.json.JSONArray())
+                    } ?: org.json.JSONObject.NULL)
+                    .put("models", models)
+                    .put("providers", org.json.JSONArray().apply {
+                        for (index in 0 until providers.length()) {
+                            val item = providers.optJSONObject(index) ?: continue
+                            put(org.json.JSONObject()
+                                .put("id", item.optString("id").take(64))
+                                .put("offline", item.optBoolean("offline"))
+                                .put("languages", item.optJSONArray("languages") ?: org.json.JSONArray()))
+                        }
+                    })
+            }
         }.getOrNull()
         // Only aggregate counts cross the inspection boundary. Read the bounded
         // lifecycle journal and filenames/metadata; never forward raw event or
