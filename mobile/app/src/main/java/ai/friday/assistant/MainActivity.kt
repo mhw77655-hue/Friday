@@ -38,6 +38,12 @@ internal fun videoShareSummary(mediaCount: Int, linkCount: Int): String {
 }
 
 class MainActivity : ComponentActivity() {
+    private val systemSpeechDialogLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        SpeechBridge.completeSystemSpeechDialog(result.resultCode, result.data)
+    }
+
     private val micPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -57,6 +63,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        SpeechBridge.installSystemSpeechDialogLauncher { request ->
+            systemSpeechDialogLauncher.launch(request)
+        }
         // Friday owns a true AMOLED-black system chrome; keep status/navigation
         // glyphs light so contrast remains correct on Android 10+.
         window.statusBarColor = android.graphics.Color.BLACK
@@ -242,6 +251,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        SpeechBridge.installSystemSpeechDialogLauncher(null)
         super.onDestroy()
         if (!ai.friday.assistant.runtime.FridayRuntimeController.isEnabled(this) ||
             !ai.friday.assistant.runtime.FridayRuntimeController.isMicrophoneServiceActive(this)

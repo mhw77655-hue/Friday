@@ -339,7 +339,12 @@ class BodyCoordinator(
                     )
                 )
             },
-            onListeningStatus = { status -> SpeechBridge.updateStatus(status) }
+            onListeningStatus = { status -> SpeechBridge.updateStatus(status) },
+            onLevelChanged = { level -> SpeechBridge.updateInputLevel(level) },
+            onAttemptTimeline = { timeline -> SpeechBridge.updateListenTimeline(timeline) },
+            onFallbackRequested = { locale, result ->
+                if (!SpeechBridge.launchSystemSpeechDialog(locale, result)) result(null)
+            }
         )
         val advancedPort = HybridVoiceSpeechRecognizerPort(
             context = context,
@@ -598,6 +603,15 @@ class BodyCoordinator(
     }
 
     @Volatile private var listenTestActive = false
+    private val listenTestOwnsRecognizer = AtomicBoolean(false)
+
+    /** Stop all Friday-owned speech playback before Android acquires the microphone. */
+    private fun stopSpeechOutputBeforeListening() {
+        runCatching { TtsBridge.stopSpeaking() }
+        runCatching { tts?.interrupt() }
+        runCatching { FridayEngine.getVoiceOutputPath()?.interrupt() }
+        runCatching { FridayEngine.getStreamingTts().interrupt() }
+    }
 
     /** Starts exactly one content-free capture/recognition trace for the owner. */
     fun listenTrace() {
@@ -660,7 +674,7 @@ class BodyCoordinator(
         }
     }
 
-    /** One-shot STT-only test. It never emits BodyEvent.SttResult or invokes cognition. */
+    /** One-shot end-to-end voice test: transcript enters cognition and the reply uses the normal TTS path. */
     fun listenTest() {
         val advancedLocalVoice = VoiceInputSettings.isAdvancedLocalEnabled(context)
         if (_state.value == BodyState.LISTENING || _state.value == BodyState.THINKING || _state.value == BodyState.SPEAKING) {
@@ -701,6 +715,7 @@ class BodyCoordinator(
             return
         }
         listenTestActive = true
+        stopSpeechOutputBeforeListening()
         val locale = when (languageRouter.currentLanguage.value) {
             LanguageRouter.Language.EGYPTIAN_ARABIC -> java.util.Locale("ar", "EG")
             LanguageRouter.Language.ENGLISH -> java.util.Locale.US
@@ -708,13 +723,18 @@ class BodyCoordinator(
         if (advancedLocalVoice) {
             VoiceListenTrace.event("recognition.listen_test_started", "requiresExclusiveMicrophone=${recognizer.requiresExclusiveMicrophone}")
             FridayMic.recordListenTraceSnapshot(context, "before_recognizer_handoff")
-            if (recognizer.requiresExclusiveMicrophone) FridayMic.stop()
-            else FridayMic.start(backgroundScope)
         }
+        if (recognizer.requiresExclusiveMicrophone) FridayMic.stop()
+        else if (advancedLocalVoice) FridayMic.start(backgroundScope)
         SpeechBridge.clearPartialTranscript()
+        SpeechBridge.updateInputLevel(0f)
+        SpeechBridge.updateListenTimeline("Attempt started · waiting for Android speech callbacks")
+        listenTestOwnsRecognizer.set(true)
+        emitEvent(BodyEvent.WakeDetected(1.0f))
+        emitEvent(BodyEvent.SpeechStart)
         SpeechBridge.updateStatus(
             if (advancedLocalVoice) "Listen test active · speak now · " + locale.toLanguageTag()
-            else "Connecting to Android speech service · " + locale.toLanguageTag()
+            else "Connecting to Android speech service · wait for tone + vibration · " + locale.toLanguageTag()
         )
         recognizer.recognize(
             locale = locale,
@@ -744,13 +764,17 @@ class BodyCoordinator(
                             recoveryAction = ai.friday.assistant.failure.RecoveryAction.FALLBACK
                         )
                     )
-                    SpeechBridge.updateStatus("Listen test passed · transcript captured · fallback: " + fallbackWarning)
+                    SpeechBridge.updateStatus("Listen test passed · system recognizer fallback · " + fallbackWarning)
+                } else if (SpeechBridge.status.value.contains("system speech dialog fallback", ignoreCase = true)) {
+                    SpeechBridge.updateStatus("Listen test passed · system speech dialog fallback")
                 } else {
-                    SpeechBridge.updateStatus("Listen test passed · transcript captured · " + locale.toLanguageTag())
+                    SpeechBridge.updateStatus("Listen test passed · Android SpeechRecognizer · " + locale.toLanguageTag())
                 }
+                emitEvent(BodyEvent.SttResult(clean, 0.9f, locale.toLanguageTag()))
             } else {
                 val cause = recognizer.failureMessage ?: recognizer.status.takeIf { it.isNotBlank() } ?: "Speech recognition returned no transcript."
                 SpeechBridge.recordFailure(context, cause)
+                emitEvent(BodyEvent.SttResult("", 0f, locale.toLanguageTag()))
                 failureSurface.report(
                     ai.friday.assistant.failure.FailureReport(
                         subsystem = "STT_PLATFORM", operation = "listen_test",
@@ -924,10 +948,11 @@ class BodyCoordinator(
             }
             BodyState.LISTENING -> {
                 companionIntegration.onUserSubmitted()
-                // Push-to-talk / tap-to-trigger: route live speech through the
-                // platform recognizer. Self-endpointing; the result arrives via
-                // the SttResult event once recognized.
-                startPlatformRecognition()
+                // Listen test starts its own one-shot recognizer; do not start a
+                // second platform session from the generic state transition.
+                if (!listenTestOwnsRecognizer.compareAndSet(true, false)) {
+                    startPlatformRecognition()
+                }
             }
             BodyState.HEARING -> {
                 // Speech captured while a turn was in flight — with platform
@@ -1014,15 +1039,14 @@ class BodyCoordinator(
 
         // The local habitat path consumes FridayMic's already captured utterance.
         // Only the Android on-device fallback needs to take the microphone lease itself.
-        if (VoiceInputSettings.isAdvancedLocalEnabled(context)) {
-            if (recognizer.requiresExclusiveMicrophone) FridayMic.stop()
-            else FridayMic.start(backgroundScope)
-        }
+        if (recognizer.requiresExclusiveMicrophone) FridayMic.stop()
+        else if (VoiceInputSettings.isAdvancedLocalEnabled(context)) FridayMic.start(backgroundScope)
 
         val locale = when (languageRouter.currentLanguage.value) {
             LanguageRouter.Language.EGYPTIAN_ARABIC -> java.util.Locale("ar", "EG")
             LanguageRouter.Language.ENGLISH -> java.util.Locale.US
         }
+        stopSpeechOutputBeforeListening()
         SpeechBridge.clearPartialTranscript()
         recognizer.recognize(
             locale = locale,

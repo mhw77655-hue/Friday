@@ -135,6 +135,10 @@ fun SettingsScreen(
     val context = LocalContext.current
     val bodyCoordinator = EngineAccess.bodyCoordinator().value
     val speechStatus by SpeechBridge.status.collectAsState()
+    val speechTranscript by SpeechBridge.lastResult.collectAsState()
+    val partialSpeechTranscript by SpeechBridge.partialTranscript.collectAsState()
+    val speechInputLevel by SpeechBridge.inputLevel.collectAsState()
+    val listenTimeline by SpeechBridge.listenTimeline.collectAsState()
     var advancedLocalVoice by remember(context) { mutableStateOf(VoiceInputSettings.isAdvancedLocalEnabled(context)) }
 
     val scope = rememberCoroutineScope()
@@ -1242,6 +1246,15 @@ fun SettingsScreen(
             style = FridayType.Technical,
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).testTag("friday_voice_status")
         )
+        Text(
+            text = when {
+                partialSpeechTranscript.isNotBlank() -> "Hearing: $partialSpeechTranscript"
+                speechTranscript.isNotBlank() -> "Transcript: $speechTranscript"
+                else -> "Transcript: waiting for speech"
+            },
+            style = FridayType.Technical,
+            modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp).testTag("friday_listen_transcript")
+        )
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1257,6 +1270,16 @@ fun SettingsScreen(
                 modifier = Modifier.weight(1f).testTag("friday_speak_test_button")
             ) { Text("Speak test") }
         }
+        Text("Live input level", style = FridayType.Technical, modifier = Modifier.padding(top = 8.dp))
+        LinearProgressIndicator(
+            progress = speechInputLevel,
+            modifier = Modifier.fillMaxWidth().testTag("friday_listen_level_meter")
+        )
+        Text(
+            text = "Attempt timeline: $listenTimeline",
+            style = FridayType.Technical,
+            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag("friday_listen_timeline")
+        )
 
         JevCredentialSection(context)
 
