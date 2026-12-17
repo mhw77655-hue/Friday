@@ -122,6 +122,21 @@ class VoiceProviderSelectorTest {
     }
 
     @Test
+    fun `explicit Arabic neural preference remains available when deliberately selected`() {
+        val arabic = FakeProvider(
+            "sherpa-arabic", setOf("ar", "ar-EG"), VoiceQuality.HIGH,
+            listOf(VoiceInfo("nabra", "Nabra", "ar-EG", quality = VoiceQuality.HIGH))
+        )
+        val system = FakeProvider("system", setOf("ar", "ar-EG"), VoiceQuality.MEDIUM)
+        val selection = VoiceProviderSelector(registry(system to 100, arabic to 0)).select(
+            DefaultFridayVoiceProfile.copy(language = "ar-EG", preferredProvider = "sherpa-arabic")
+        )
+        assertTrue(selection is VoiceProviderSelector.Selection.Selected)
+        assertEquals("sherpa-arabic", (selection as VoiceProviderSelector.Selection.Selected).provider.id)
+        assertEquals("nabra", selection.voice?.id)
+    }
+
+    @Test
     fun `system TTS is the configured default for English and Egyptian Arabic`() {
         assertEquals("system", defaultVoiceProviderForLanguage("en"))
         assertEquals("system", defaultVoiceProviderForLanguage("en-US"))
