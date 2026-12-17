@@ -44,13 +44,14 @@ enum class ResourcePreference { BATTERY, BALANCED, QUALITY }
  */
 fun defaultVoiceProviderForLanguage(language: String, preferredProvider: String? = null): String {
     val requested = preferredProvider?.trim().orEmpty()
-    // The simple voice default uses Android's existing SystemTtsVoiceProvider
-    // for both English and Egyptian Arabic. Explicit non-legacy preferences
-    // remain respected; stale Piper profiles migrate to the system provider.
-    return when {
-        requested.isBlank() || requested == "piper" -> "system"
-        else -> requested
+    val isArabic = language.trim().lowercase().startsWith("ar")
+    // Preserve existing language-specific profile migration for callers outside
+    // the simple reply path. VoiceOutputPath explicitly selects system TTS.
+    if (isArabic && (requested.isBlank() || requested == "system" || requested == "piper")) {
+        return "sherpa-arabic"
     }
+    if (requested == "piper" || requested.isBlank()) return "system"
+    return requested
 }
 
 /** The built-in default voice profile — "Friday" — seeded when no profiles exist yet. */
