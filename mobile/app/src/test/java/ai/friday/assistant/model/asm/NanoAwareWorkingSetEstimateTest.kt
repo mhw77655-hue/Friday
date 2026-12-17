@@ -23,6 +23,7 @@ class NanoAwareWorkingSetEstimateTest {
 
         assertEquals(300L * 1024L * 1024L, estimate.modelFileBytes)
         assertEquals(profile.directWeightBytes, estimate.directWeightBytes)
+        assertEquals(profile.directWeightBytes, estimate.fileBackedWeightBytes)
         assertEquals(profile.convertedWeightBytes, estimate.convertedWeightBytes)
         assertEquals(profile.auxiliaryBytes, estimate.auxiliaryBytes)
         assertTrue(estimate.complete)
