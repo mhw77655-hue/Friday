@@ -318,7 +318,10 @@ class BodyCoordinator(
 
         // Android system speech is the default. The old local stack is retained
         // and selected only when the owner enables Advanced local voice.
-        val simplePort = SimpleSystemSpeechRecognizerPort(context) { code, description ->
+        val simplePort = SimpleSystemSpeechRecognizerPort(
+            context = context,
+            onListeningStatus = { status -> SpeechBridge.updateStatus(status) }
+        ) { code, description ->
             val message = "Speech recognition error $code: $description"
             SpeechBridge.recordFailure(context, message)
             SpeechBridge.updateStatus(message)
@@ -708,7 +711,10 @@ class BodyCoordinator(
             else FridayMic.start(backgroundScope)
         }
         SpeechBridge.clearPartialTranscript()
-        SpeechBridge.updateStatus("Listen test active · speak now · " + locale.toLanguageTag())
+        SpeechBridge.updateStatus(
+            if (advancedLocalVoice) "Listen test active · speak now · " + locale.toLanguageTag()
+            else "Connecting to Android speech service · " + locale.toLanguageTag()
+        )
         recognizer.recognize(
             locale = locale,
             onPartial = { partial -> SpeechBridge.updatePartialTranscript(partial) }
