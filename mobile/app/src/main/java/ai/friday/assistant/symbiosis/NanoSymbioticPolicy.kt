@@ -337,7 +337,6 @@ class NanoSymbioticPolicy {
             directWeightMb = directWeightMb,
             convertedWeightMb = convertedWeightMb,
             auxiliaryMemoryMb = auxiliaryMemoryMb,
-            fileBackedWeightMb = fileBackedWeightMb,
             fileBackedWeightMb = ceil(workingSet.fileBackedWeightBytes.toDouble() / (1024.0 * 1024.0)).toLong(),
             residentWeightsAlreadyLoaded = true,
             shouldUnloadResidentModel = blockedReason != null
@@ -403,7 +402,7 @@ class NanoSymbioticPolicy {
         val detailedReason = if (allowed && estimateDescription == "GGUF resident") {
             "$reason GGUF anonymous resident memory $residentWeightMb MB (direct $directWeightMb, file-backed $fileBackedWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); needs $requiredMb MB incl. $runtimeAllowanceMb MB runtime allowance and $reserveMb MB Android reserve, host has ${host.availableMemoryMb} MB. direct-layout tensors use read-only file-backed mapping."
         } else if (!allowed && estimateDescription == "GGUF resident") {
-            "$reason GGUF resident $residentWeightMb MB (direct $directWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); needs $requiredMb MB incl. $MODEL_LOAD_RUNTIME_OVERHEAD_MB MB worker allowance and $reserveMb MB Android reserve, host has ${host.availableMemoryMb} MB. direct-layout tensors are file-backed; converted tensors remain resident."
+            "$reason GGUF anonymous resident $residentWeightMb MB (direct $directWeightMb, file-backed $fileBackedWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); needs $requiredMb MB incl. $MODEL_LOAD_RUNTIME_OVERHEAD_MB MB worker allowance and $reserveMb MB Android reserve, host has ${host.availableMemoryMb} MB. direct-layout tensors are file-backed; converted tensors remain resident."
         } else reason
         return ModelAdmission(
             allowed = allowed,
@@ -414,7 +413,8 @@ class NanoSymbioticPolicy {
             estimatedResidentWeightMb = residentWeightMb,
             directWeightMb = directWeightMb,
             convertedWeightMb = convertedWeightMb,
-            auxiliaryMemoryMb = auxiliaryMemoryMb
+            auxiliaryMemoryMb = auxiliaryMemoryMb,
+            fileBackedWeightMb = fileBackedWeightMb
         )
     }
 
