@@ -101,7 +101,7 @@ class VoiceProviderSelectorTest {
 
 
     @Test
-    fun `synthesis default keeps Arabic requests on the Arabic neural provider ahead of system fallback`() {
+    fun `simple Arabic default selects Android system TTS ahead of neural alternatives`() {
         val arabic = FakeProvider(
             "sherpa-arabic", setOf("ar", "ar-EG"), VoiceQuality.HIGH,
             listOf(VoiceInfo("nabra", "Nabra", "ar-EG", quality = VoiceQuality.HIGH)),
@@ -117,19 +117,19 @@ class VoiceProviderSelectorTest {
         val selection = VoiceProviderSelector(registry(system to 0, arabic to 50)).select(profile)
 
         assertTrue(selection is VoiceProviderSelector.Selection.Selected)
-        assertEquals("sherpa-arabic", (selection as VoiceProviderSelector.Selection.Selected).provider.id)
-        assertEquals("nabra", selection.voice?.id)
+        assertEquals("system", (selection as VoiceProviderSelector.Selection.Selected).provider.id)
+        assertEquals(null, selection.voice?.id)
     }
 
     @Test
-    fun `English defaults to Android system TTS when no neural pack is provisioned`() {
+    fun `system TTS is the configured default for English and Egyptian Arabic`() {
         assertEquals("system", defaultVoiceProviderForLanguage("en"))
         assertEquals("system", defaultVoiceProviderForLanguage("en-US"))
         assertEquals(
-            "sherpa-arabic",
+            "system",
             defaultVoiceProviderForLanguage("ar-EG", DefaultFridayVoiceProfile.preferredProvider)
         )
-        assertEquals("sherpa-arabic", defaultVoiceProviderForLanguage("ar-EG", "system"))
+        assertEquals("system", defaultVoiceProviderForLanguage("ar-EG", "system"))
     }
 
     @Test
