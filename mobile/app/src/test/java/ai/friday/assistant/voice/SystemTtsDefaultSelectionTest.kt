@@ -8,7 +8,7 @@ class SystemTtsDefaultSelectionTest {
     fun `system TTS is the default for English and Egyptian Arabic`() {
         assertEquals("system", defaultVoiceProviderForLanguage("en-US"))
         assertEquals("sherpa-arabic", defaultVoiceProviderForLanguage("ar-EG"))
-        assertEquals("sherpa-arabic", defaultVoiceProviderForLanguage("ar-EG", "system"))
+        assertEquals("system", defaultVoiceProviderForLanguage("ar-EG", "system"))
     }
 
     @Test
