@@ -115,11 +115,14 @@ data class ModelWorkingSetEstimate(
     val directWeightBytes: Long,
     val convertedWeightBytes: Long,
     val auxiliaryBytes: Long,
-    val complete: Boolean
+    val complete: Boolean,
+    /** Direct-layout tensor bytes backed by the verified read-only model mapping. */
+    val fileBackedWeightBytes: Long = 0L
 ) {
     init {
         require(modelFileBytes > 0L)
         require(directWeightBytes >= 0L && convertedWeightBytes >= 0L && auxiliaryBytes >= 0L)
+        require(fileBackedWeightBytes in 0L..directWeightBytes)
     }
 }
 
@@ -133,6 +136,8 @@ data class ModelAdmission(
     val directWeightMb: Long = 0L,
     val convertedWeightMb: Long = 0L,
     val auxiliaryMemoryMb: Long = 0L,
+    /** Read-only file-backed tensor bytes; reclaimable by the OS, not anonymous worker allocation. */
+    val fileBackedWeightMb: Long = 0L,
     /** True when this admission covers a turn using weights already resident in the worker. */
     val residentWeightsAlreadyLoaded: Boolean = false,
     /** Reclaim the resident worker only for genuine host-pressure blockers, not a small turn budget. */
@@ -232,10 +237,11 @@ class NanoSymbioticPolicy {
                 plan = plan(host)
             )
         }
-        val residentBytes = Math.addExact(
+        val allWeightBytes = Math.addExact(
             Math.addExact(workingSet.directWeightBytes, workingSet.convertedWeightBytes),
             workingSet.auxiliaryBytes
         )
+        val residentBytes = Math.subtractExact(allWeightBytes, workingSet.fileBackedWeightBytes)
         val residentWeightMb = ceil(residentBytes.toDouble() / (1024.0 * 1024.0)).toLong()
         val directWeightMb = ceil(workingSet.directWeightBytes.toDouble() / (1024.0 * 1024.0)).toLong()
         val convertedWeightMb = ceil(workingSet.convertedWeightBytes.toDouble() / (1024.0 * 1024.0)).toLong()
@@ -250,6 +256,7 @@ class NanoSymbioticPolicy {
             directWeightMb = directWeightMb,
             convertedWeightMb = convertedWeightMb,
             auxiliaryMemoryMb = auxiliaryMemoryMb,
+            fileBackedWeightMb = ceil(workingSet.fileBackedWeightBytes.toDouble() / (1024.0 * 1024.0)).toLong(),
             estimateDescription = "GGUF resident"
         )
     }
@@ -330,6 +337,7 @@ class NanoSymbioticPolicy {
             directWeightMb = directWeightMb,
             convertedWeightMb = convertedWeightMb,
             auxiliaryMemoryMb = auxiliaryMemoryMb,
+            fileBackedWeightMb = ceil(workingSet.fileBackedWeightBytes.toDouble() / (1024.0 * 1024.0)).toLong(),
             residentWeightsAlreadyLoaded = true,
             shouldUnloadResidentModel = blockedReason != null
         )
@@ -345,6 +353,7 @@ class NanoSymbioticPolicy {
         directWeightMb: Long,
         convertedWeightMb: Long,
         auxiliaryMemoryMb: Long,
+        fileBackedWeightMb: Long = 0L,
         estimateDescription: String
     ): ModelAdmission {
         val currentPlan = plan(host)
@@ -391,7 +400,7 @@ class NanoSymbioticPolicy {
             else -> "The model working set, runtime allowance and Android reserve exceed available RAM."
         }
         val detailedReason = if (allowed && estimateDescription == "GGUF resident") {
-            "$reason GGUF resident memory $residentWeightMb MB (direct $directWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); needs $requiredMb MB incl. $runtimeAllowanceMb MB runtime allowance and $reserveMb MB Android reserve, host has ${host.availableMemoryMb} MB. Matrix paging is not implemented."
+            "$reason GGUF anonymous resident memory $residentWeightMb MB (direct $directWeightMb, file-backed $fileBackedWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); needs $requiredMb MB incl. $runtimeAllowanceMb MB runtime allowance and $reserveMb MB Android reserve, host has ${host.availableMemoryMb} MB. Matrix paging is not implemented."
         } else if (!allowed && estimateDescription == "GGUF resident") {
             "$reason GGUF resident $residentWeightMb MB (direct $directWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); needs $requiredMb MB incl. $MODEL_LOAD_RUNTIME_OVERHEAD_MB MB worker allowance and $reserveMb MB Android reserve, host has ${host.availableMemoryMb} MB. The loader keeps matrices resident."
         } else reason
