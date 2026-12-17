@@ -47,7 +47,10 @@ fun defaultVoiceProviderForLanguage(language: String, preferredProvider: String?
     val isArabic = language.trim().lowercase().startsWith("ar")
     // Preserve existing language-specific profile migration for callers outside
     // the simple reply path. VoiceOutputPath explicitly selects system TTS.
-    if (isArabic && (requested.isBlank() || requested == "system" || requested == "piper")) {
+    // An explicit system selection is authoritative for Friday's simple voice path,
+    // including Egyptian Arabic. Do not silently replace it with a neural provider.
+    if (requested == "system") return "system"
+    if (isArabic && (requested.isBlank() || requested == "piper")) {
         return "sherpa-arabic"
     }
     if (requested == "piper" || requested.isBlank()) return "system"
