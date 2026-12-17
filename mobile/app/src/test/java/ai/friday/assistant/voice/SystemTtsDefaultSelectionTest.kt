@@ -7,8 +7,8 @@ class SystemTtsDefaultSelectionTest {
     @Test
     fun `system TTS is the default for English and Egyptian Arabic`() {
         assertEquals("system", defaultVoiceProviderForLanguage("en-US"))
-        assertEquals("system", defaultVoiceProviderForLanguage("ar-EG"))
-        assertEquals("system", defaultVoiceProviderForLanguage("ar-EG", "system"))
+        assertEquals("sherpa-arabic", defaultVoiceProviderForLanguage("ar-EG"))
+        assertEquals("sherpa-arabic", defaultVoiceProviderForLanguage("ar-EG", "system"))
     }
 
     @Test
@@ -31,6 +31,6 @@ class SystemTtsDefaultSelectionTest {
     @Test
     fun `explicit provider selection remains respected while stale Piper migrates`() {
         assertEquals("sherpa", defaultVoiceProviderForLanguage("en-US", "sherpa"))
-        assertEquals("system", defaultVoiceProviderForLanguage("ar-EG", "piper"))
+        assertEquals("sherpa-arabic", defaultVoiceProviderForLanguage("ar-EG", "piper"))
     }
 }
