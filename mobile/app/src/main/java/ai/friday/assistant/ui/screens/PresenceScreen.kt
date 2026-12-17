@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,6 +56,8 @@ fun PresenceScreen() {
     val partialTranscript by SpeechBridge.partialTranscript.collectAsStateWithLifecycle()
     val speechFailure by SpeechBridge.failureMessage.collectAsStateWithLifecycle()
     val speechStatus by SpeechBridge.status.collectAsStateWithLifecycle()
+    val speechInputLevel by SpeechBridge.inputLevel.collectAsStateWithLifecycle()
+    val listenTimeline by SpeechBridge.listenTimeline.collectAsStateWithLifecycle()
     val microphoneLevel by FridayMic.lastLevel.collectAsStateWithLifecycle(initialValue = 0)
     val microphoneRecording by FridayMic.isRecording.collectAsStateWithLifecycle(initialValue = false)
     val voiceOutput = EngineAccess.voiceOutputPath().value
@@ -92,6 +95,8 @@ fun PresenceScreen() {
         transcript = partialTranscript.ifBlank { transcript },
         failure = speechFailure,
         speechStatus = speechStatus,
+        inputLevel = speechInputLevel,
+        listenTimeline = listenTimeline,
         voiceLevel = voiceLevel,
         voiceActive = active || microphoneRecording,
         morphologySeed = ai.friday.assistant.FridayEngine.fridayIndividual
@@ -124,6 +129,8 @@ internal fun PresenceSurface(
     transcript: String,
     failure: String,
     speechStatus: String,
+    inputLevel: Float,
+    listenTimeline: String,
     voiceLevel: Float,
     voiceActive: Boolean,
     morphologySeed: Long,
@@ -173,6 +180,16 @@ internal fun PresenceSurface(
         }
         if (speechStatus.isNotBlank() && speechStatus != "idle") {
             Text(speechStatus, style = FridayType.Technical.copy(color = FridayColors.TextSecondary), modifier = Modifier.padding(top = 6.dp), textAlign = TextAlign.Center)
+        }
+        if (speechStatus.startsWith("Connecting to Android") ||
+            speechStatus.startsWith("Android speech service") ||
+            speechStatus.startsWith("Speech detected") ||
+            speechStatus.startsWith("Listen test") ||
+            speechStatus.contains("speech dialog fallback", ignoreCase = true)
+        ) {
+            Text("LIVE INPUT LEVEL", style = FridayType.Technical, modifier = Modifier.padding(top = 8.dp))
+            LinearProgressIndicator(progress = inputLevel, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+            Text("LISTEN TIMELINE · $listenTimeline", style = FridayType.Technical, modifier = Modifier.fillMaxWidth().padding(top = 6.dp), textAlign = TextAlign.Center)
         }
         Spacer(Modifier.height(28.dp))
         GlassPanel(modifier = Modifier.fillMaxWidth()) {
