@@ -64,7 +64,23 @@ class SimpleSystemSpeechRecognizerPort(
         }
         main.post {
             if (request != generation.get()) return@post
-            try {
+            onListeningStatus("Opening Android speech dialog · primary route")
+            onAttemptTimeline("primary route · Android speech dialog opened")
+            onFallbackRequested(locale) { dialogTranscript ->
+            if (request != generation.get()) return@onFallbackRequested
+            if (!shouldStartInAppBackup(dialogTranscript)) {
+                failure = null
+                consecutiveErrors = 0
+                onAttemptTimeline("primary route · system dialog transcript received")
+                onListeningStatus("Transcript received · Android system speech dialog")
+                onPartial(null)
+                onResult(dialogTranscript)
+            } else {
+                onAttemptTimeline("primary route · dialog cancelled or unavailable · starting in-app backup")
+                onListeningStatus("System dialog returned no transcript · starting in-app recognizer backup")
+                main.post {
+                    if (request != generation.get()) return@post
+                    try {
                 val active = SpeechRecognizer.createSpeechRecognizer(appContext)
                 recognizer = active
                 var completed = false
@@ -90,28 +106,12 @@ class SimpleSystemSpeechRecognizerPort(
                     runCatching { active.cancel() }
                     runCatching { active.destroy() }
                 }
+                // The system speech dialog is the primary route. This in-app
+                // recognizer is only reached when the dialog is cancelled,
+                // unavailable, or returns no transcript.
                 fun finishWithFallbackOrNull() {
-                    if (shouldLaunchSystemDialogFallback(++consecutiveErrors)) {
-                        record("system dialog fallback requested")
-                        onListeningStatus("Android recognizer failed twice · opening system speech dialog")
-                        onFallbackRequested(locale) { fallbackText ->
-                            if (request != generation.get()) return@onFallbackRequested
-                            if (!fallbackText.isNullOrBlank()) {
-                                consecutiveErrors = 0
-                                failure = null
-                                timeline += "fallback transcript received at " + elapsed()
-                                publishTimeline()
-                                onListeningStatus("Transcript received · system speech dialog fallback")
-                                onResult(fallbackText)
-                            } else {
-                                timeline += "fallback returned no transcript at " + elapsed()
-                                publishTimeline()
-                                onResult(null)
-                            }
-                        }
-                    } else {
-                        onResult(null)
-                    }
+                    consecutiveErrors += 1
+                    onResult(null)
                 }
                 active.setRecognitionListener(object : RecognitionListener {
                     override fun onReadyForSpeech(params: android.os.Bundle?) {
@@ -194,10 +194,13 @@ class SimpleSystemSpeechRecognizerPort(
                     putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 1_500)
                 }
                 active.startListening(intent)
-            } catch (error: Throwable) {
-                failure = "Could not start Android speech recognition: ${error.javaClass.simpleName}: ${error.message ?: "no detail"}"
-                onPartial(null)
-                onResult(null)
+                    } catch (error: Throwable) {
+                        failure = "Could not start Android speech recognition: ${error.javaClass.simpleName}: ${error.message ?: "no detail"}"
+                        onPartial(null)
+                        onResult(null)
+                    }
+                }
+            }
             }
         }
     }
@@ -236,8 +239,8 @@ class SimpleSystemSpeechRecognizerPort(
         fun speechLevelFromRmsDb(rmsdB: Float): Float =
             ((rmsdB + 2f) / 14f).coerceIn(0f, 1f)
 
-        fun shouldLaunchSystemDialogFallback(consecutiveFailures: Int): Boolean =
-            consecutiveFailures >= 2
+        fun shouldStartInAppBackup(dialogTranscript: String?): Boolean =
+            dialogTranscript.isNullOrBlank()
 
         fun speechErrorDescription(code: Int): String = when (code) {
             SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "network connection timed out"

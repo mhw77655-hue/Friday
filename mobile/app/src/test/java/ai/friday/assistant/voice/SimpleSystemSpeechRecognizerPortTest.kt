@@ -42,11 +42,15 @@ class SimpleSystemSpeechRecognizerPortTest {
     }
 
     @Test
-    fun `system dialog fallback starts after two consecutive platform failures`() {
-        assertFalse(SimpleSystemSpeechRecognizerPort.shouldLaunchSystemDialogFallback(0))
-        assertFalse(SimpleSystemSpeechRecognizerPort.shouldLaunchSystemDialogFallback(1))
-        assertTrue(SimpleSystemSpeechRecognizerPort.shouldLaunchSystemDialogFallback(2))
-        assertTrue(SimpleSystemSpeechRecognizerPort.shouldLaunchSystemDialogFallback(3))
+    fun `system dialog transcript is accepted as the primary route`() {
+        assertFalse(SimpleSystemSpeechRecognizerPort.shouldStartInAppBackup("what's the weather like in Cairo today"))
+    }
+
+    @Test
+    fun `in app recognizer is used only when system dialog has no transcript`() {
+        assertTrue(SimpleSystemSpeechRecognizerPort.shouldStartInAppBackup(null))
+        assertTrue(SimpleSystemSpeechRecognizerPort.shouldStartInAppBackup(""))
+        assertTrue(SimpleSystemSpeechRecognizerPort.shouldStartInAppBackup("   "))
     }
 
     @Test
