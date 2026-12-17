@@ -41,7 +41,9 @@ object SpeechBridge {
 
     internal fun failureCode(message: String): String = when {
         message.contains("isOnDeviceRecognitionAvailable", ignoreCase = true) || message.contains("No on-device speech recognition service", ignoreCase = true) -> "ON_DEVICE_UNAVAILABLE"
-        message.contains("SpeechRecognizer.ERROR_", ignoreCase = true) -> "PLATFORM_RECOGNIZER_ERROR"
+        message.contains("SpeechRecognizer.ERROR_", ignoreCase = true) ||
+            Regex("""\\bSpeechRecognizer error\\s+\\d+\\b""", RegexOption.IGNORE_CASE).containsMatchIn(message) ||
+            Regex("""\\bSpeech recognition error\\s+\\d+\\b""", RegexOption.IGNORE_CASE).containsMatchIn(message) -> "PLATFORM_RECOGNIZER_ERROR"
         message.contains("timed out", ignoreCase = true) || message.contains("20 seconds", ignoreCase = true) || message.contains("30 seconds", ignoreCase = true) -> "STT_TIMEOUT"
         message.contains("sherpa-onnx-moonshine", ignoreCase = true) || message.contains("local speech", ignoreCase = true) || message.contains("local voice service", ignoreCase = true) || message.contains("model admission", ignoreCase = true) -> "LOCAL_STT_FAILURE"
         message.contains("microphone capture", ignoreCase = true) || message.contains("AudioRecord", ignoreCase = true) -> "MIC_CAPTURE_FAILURE"
