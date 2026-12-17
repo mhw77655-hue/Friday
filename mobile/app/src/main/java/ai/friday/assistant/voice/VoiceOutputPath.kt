@@ -119,8 +119,7 @@ class VoiceOutputPath(
     fun speak(text: String, language: String? = null, voiceId: String? = null, vocabulary: VocabularyStore? = null) {
         if (text.isBlank()) return
         interrupt()
-        val profile = (profileStore.get(DefaultFridayVoiceProfile.id) ?: DefaultFridayVoiceProfile)
-            .copy(preferredProvider = "system")
+        val profile = systemTtsReplyProfile(profileStore.get(DefaultFridayVoiceProfile.id) ?: DefaultFridayVoiceProfile)
         val lang = language ?: profile.language
         val utteranceToken = Any()
         activeUtteranceToken = utteranceToken
