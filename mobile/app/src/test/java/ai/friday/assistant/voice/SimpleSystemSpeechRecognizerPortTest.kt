@@ -34,6 +34,12 @@ class SimpleSystemSpeechRecognizerPortTest {
     }
 
     @Test
+    fun `system recognizer allows natural conversational pauses`() {
+        assertEquals(5_000, SimpleSystemSpeechRecognizerPort.COMPLETE_SILENCE_LENGTH_MS)
+        assertEquals(5_000, SimpleSystemSpeechRecognizerPort.POSSIBLY_COMPLETE_SILENCE_LENGTH_MS)
+    }
+
+    @Test
     fun `system speech level meter clamps quiet and loud RMS values`() {
         assertEquals(0f, SimpleSystemSpeechRecognizerPort.speechLevelFromRmsDb(-80f), 0.0001f)
         assertEquals(0f, SimpleSystemSpeechRecognizerPort.speechLevelFromRmsDb(-2f), 0.0001f)
