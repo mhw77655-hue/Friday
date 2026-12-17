@@ -40,6 +40,8 @@ class PresenceScreenInteractionInstrumentedTest {
                     transcript = "",
                     failure = "",
                     speechStatus = "ready",
+                    inputLevel = 0f,
+                    listenTimeline = "No listen attempt yet.",
                     onSpeakClick = { voiceActionCount++ },
                     onListenTestClick = { listenTestCount++ },
                     onTestSpeak = { speakTestCount++ }
@@ -52,7 +54,7 @@ class PresenceScreenInteractionInstrumentedTest {
         compose.onNodeWithText("Friday is here.").assertIsDisplayed()
         compose.onNodeWithText("TALK TO FRIDAY").assertHasClickAction().performClick()
         compose.runOnIdle { assertEquals(1, voiceActionCount) }
-        compose.onNodeWithText("LISTEN TEST · STT ONLY").assertHasClickAction().performClick()
+        compose.onNodeWithText("LISTEN TEST · VOICE TURN").assertHasClickAction().performClick()
         compose.runOnIdle { assertEquals(1, listenTestCount) }
         compose.onNodeWithText("SPEAK TEST · SYSTEM TTS").assertHasClickAction().performClick()
         compose.runOnIdle { assertEquals(1, speakTestCount) }
