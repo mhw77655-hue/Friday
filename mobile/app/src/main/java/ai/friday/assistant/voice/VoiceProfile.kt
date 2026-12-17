@@ -45,14 +45,11 @@ enum class ResourcePreference { BATTERY, BALANCED, QUALITY }
 fun defaultVoiceProviderForLanguage(language: String, preferredProvider: String? = null): String {
     val requested = preferredProvider?.trim().orEmpty()
     val isArabic = language.trim().lowercase().startsWith("ar")
-    // The default/system and legacy Piper preferences should still allow the
-    // Arabic-capable local provider to be considered first. The selector checks
-    // whether its files are present and falls back to Android TTS if not.
+    // Preserve existing language-specific profile migration for callers outside
+    // the simple reply path. VoiceOutputPath explicitly selects system TTS.
     if (isArabic && (requested.isBlank() || requested == "system" || requested == "piper")) {
         return "sherpa-arabic"
     }
-    // "piper" was the old English default, but that pack has no in-app installer
-    // and is not shipped. Migrate stale English profiles to Android offline TTS.
     if (requested == "piper" || requested.isBlank()) return "system"
     return requested
 }
@@ -69,3 +66,7 @@ val DefaultFridayVoiceProfile = VoiceProfile(
     qualityPreference = VoiceQuality.HIGH,
     resourcePreference = ResourcePreference.BALANCED
 )
+
+/** Keep normal Friday replies on Android's system TTS provider. */
+internal fun systemTtsReplyProfile(profile: VoiceProfile): VoiceProfile =
+    profile.copy(preferredProvider = "system")

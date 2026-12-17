@@ -4,6 +4,7 @@ import ai.friday.assistant.ui.screens.SettingsScreen
 import ai.friday.assistant.ui.theme.FridayTheme
 import ai.friday.assistant.diagnostics.PhoneActionDiagnostics
 import ai.friday.assistant.voice.JevApiKeyStore
+import ai.friday.assistant.voice.VoiceInputSettings
 import ai.friday.assistant.github.reporting.GitHubCredentialStore
 import androidx.test.core.app.ApplicationProvider
 import android.content.Context
@@ -60,7 +61,8 @@ class SettingsScreenInteractionInstrumentedTest {
     }
 
     @Test
-    fun listenTraceActionAndReportAreVisibleInVoiceSettings() {
+    fun simpleVoiceControlsAndAdvancedOptInAreVisible() {
+        VoiceInputSettings.setAdvancedLocalEnabled(ApplicationProvider.getApplicationContext(), false)
         compose.setContent {
             FridayTheme {
                 SettingsScreen()
@@ -69,17 +71,21 @@ class SettingsScreenInteractionInstrumentedTest {
         compose.waitForIdle()
         compose.onNodeWithText("Voice and device decisions").performScrollTo().performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag("friday_listen_trace_button")
+        compose.onNodeWithTag("friday_advanced_local_voice_toggle")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertIsOff()
+        compose.onNodeWithTag("friday_listen_test_button")
             .performScrollTo()
             .assertIsDisplayed()
             .assertHasClickAction()
-        compose.onNodeWithTag("friday_listen_trace_report")
-            .performScrollTo()
-            .assertIsDisplayed()
-        compose.onNodeWithTag("friday_listen_trace_copy")
+        compose.onNodeWithTag("friday_speak_test_button")
             .performScrollTo()
             .assertIsDisplayed()
             .assertHasClickAction()
+        compose.onNodeWithTag("friday_voice_status")
+            .performScrollTo()
+            .assertIsDisplayed()
     }
 
     @Test

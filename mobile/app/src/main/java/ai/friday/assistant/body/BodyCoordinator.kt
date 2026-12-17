@@ -14,6 +14,9 @@ import ai.friday.assistant.voice.FridaySpeechRecognizer
 import ai.friday.assistant.voice.PlatformHotwordSupportPort
 import ai.friday.assistant.voice.HybridVoiceSpeechRecognizerPort
 import ai.friday.assistant.voice.PlatformSpeechRecognizerPort
+import ai.friday.assistant.voice.SimpleSystemSpeechRecognizerPort
+import ai.friday.assistant.voice.SelectableSpeechRecognizerPort
+import ai.friday.assistant.voice.VoiceInputSettings
 import ai.friday.assistant.voice.VoiceTurnLifecycleDiagnostics
 import ai.friday.assistant.voice.VoiceTurnStage
 import ai.friday.assistant.latency.LatencyLayer
@@ -313,15 +316,40 @@ class BodyCoordinator(
         hotwordAvailability = HotwordAvailabilityProbe.queryAndLog(PlatformHotwordSupportPort(context))
         Log.i(TAG, "Hotword availability: $hotwordAvailability")
 
-        // Local-first STT: FridayMic captures one bounded utterance; the isolated
-        // :voice habitat runs Moonshine v2. Android on-device STT is the only fallback.
+        // Android system speech is the default. The old local stack is retained
+        // and selected only when the owner enables Advanced local voice.
+        val simplePort = SimpleSystemSpeechRecognizerPort(context) { code, description ->
+            val message = "Speech recognition error $code: $description"
+            SpeechBridge.recordFailure(context, message)
+            SpeechBridge.updateStatus(message)
+            failureSurface.report(
+                ai.friday.assistant.failure.FailureReport(
+                    subsystem = "STT_PLATFORM",
+                    operation = "recognize",
+                    severity = ai.friday.assistant.failure.FailureSeverity.RECOVERABLE,
+                    category = ai.friday.assistant.failure.FailureCategory.STT,
+                    message = message,
+                    source = "SimpleSystemSpeechRecognizerPort",
+                    cause = "SpeechRecognizer.ERROR_$code",
+                    dependency = languageRouter.currentLanguage.value.code,
+                    recoverability = ai.friday.assistant.failure.Recoverability.RETRYABLE,
+                    recoveryAction = ai.friday.assistant.failure.RecoveryAction.RETRY
+                )
+            )
+        }
+        val advancedPort = HybridVoiceSpeechRecognizerPort(
+            context = context,
+            scope = backgroundScope,
+            hostProvider = { runCatching { FridayEngine.getVoiceOrganismHost() }.getOrNull() },
+            platformFallback = PlatformSpeechRecognizerPort(context) { r -> failureSurface.report(r) }
+        )
+        val recognizerPort = SelectableSpeechRecognizerPort(
+            isAdvancedEnabled = { VoiceInputSettings.isAdvancedLocalEnabled(context) },
+            simple = simplePort,
+            advanced = advancedPort
+        )
         speechRecognizer = FridaySpeechRecognizer(
-            HybridVoiceSpeechRecognizerPort(
-                context = context,
-                scope = backgroundScope,
-                hostProvider = { runCatching { FridayEngine.getVoiceOrganismHost() }.getOrNull() },
-                platformFallback = PlatformSpeechRecognizerPort(context) { r -> failureSurface.report(r) }
-            ),
+            recognizerPort,
             onStatusChanged = { s -> SpeechBridge.updateStatus(s) },
             lifecycleRecorder = voiceTurnLifecycleRecorder,
             onTurnIdCreated = { turnId ->
@@ -367,7 +395,10 @@ class BodyCoordinator(
             TtsBridge.updateStatus(status)
             SpeechBridge.updateStatus("Android system TTS · " + status)
         },
-            onFailure = { r -> recoveryController.handle(r) })
+            onFailure = { r ->
+                SpeechBridge.updateStatus("Android system TTS error · " + (r.cause ?: r.message))
+                recoveryController.handle(r)
+            })
         // Register before starting: Android may deliver the asynchronous init
         // callback before start() returns.
         recoveryController.register(
@@ -414,6 +445,7 @@ class BodyCoordinator(
     }
 
     private fun startMic() {
+        if (!VoiceInputSettings.isAdvancedLocalEnabled(context)) return
         micJob = backgroundScope.launch(Dispatchers.Default) {
             try {
                 FridayMic.start(backgroundScope)
@@ -637,7 +669,7 @@ class BodyCoordinator(
             VoiceListenTrace.cancel(context, "Owner cancelled the in-progress listen test.")
             listenTestActive = false
             recognizer?.cancel()
-            FridayMic.start(backgroundScope)
+            if (VoiceInputSettings.isAdvancedLocalEnabled(context)) FridayMic.start(backgroundScope)
             SpeechBridge.updateStatus("Listen test cancelled")
             return
         }
@@ -666,7 +698,10 @@ class BodyCoordinator(
         }
         VoiceListenTrace.event("recognition.listen_test_started", "requiresExclusiveMicrophone=${recognizer.requiresExclusiveMicrophone}")
         FridayMic.recordListenTraceSnapshot(context, "before_recognizer_handoff")
-        if (recognizer.requiresExclusiveMicrophone) FridayMic.stop()
+        if (VoiceInputSettings.isAdvancedLocalEnabled(context)) {
+            if (recognizer.requiresExclusiveMicrophone) FridayMic.stop()
+            else FridayMic.start(backgroundScope)
+        }
         SpeechBridge.clearPartialTranscript()
         SpeechBridge.updateStatus("Listen test active · speak now · " + locale.toLanguageTag())
         recognizer.recognize(
@@ -716,7 +751,7 @@ class BodyCoordinator(
                 )
             }
             VoiceListenTrace.finish(context, clean.length, recognizer.failureMessage)
-            FridayMic.start(backgroundScope)
+            if (VoiceInputSettings.isAdvancedLocalEnabled(context)) FridayMic.start(backgroundScope)
         }
     }
 
@@ -735,8 +770,13 @@ class BodyCoordinator(
             SpeechBridge.updateStatus("SYSTEM TTS TEST FAILED: " + currentStatus)
             return
         }
-        SpeechBridge.updateStatus("system TTS test submitted to Android system TTS")
-        engine.speak("This is Friday's system speech test.")
+        SpeechBridge.updateStatus("Android system TTS test submitted")
+        runCatching { engine.speak("This is Friday's system speech test.") }
+            .onFailure { failure ->
+                val cause = failure.javaClass.simpleName + ": " + (failure.message ?: "no detail")
+                SpeechBridge.updateStatus("ANDROID SYSTEM TTS SPEAK ERROR: " + cause)
+                failureSurface.report(createSystemTtsTestFailureReport(cause))
+            }
     }
 
     /** Tag the in-flight turn so failures during it correlate to one TURN-id. */
@@ -960,7 +1000,10 @@ class BodyCoordinator(
 
         // The local habitat path consumes FridayMic's already captured utterance.
         // Only the Android on-device fallback needs to take the microphone lease itself.
-        if (recognizer.requiresExclusiveMicrophone) FridayMic.stop()
+        if (VoiceInputSettings.isAdvancedLocalEnabled(context)) {
+            if (recognizer.requiresExclusiveMicrophone) FridayMic.stop()
+            else FridayMic.start(backgroundScope)
+        }
 
         val locale = when (languageRouter.currentLanguage.value) {
             LanguageRouter.Language.EGYPTIAN_ARABIC -> java.util.Locale("ar", "EG")
@@ -1228,7 +1271,7 @@ class BodyCoordinator(
         backgroundJob.cancel()
         eventQueue.close()
         micJob?.cancel()
-        FridayMic.stopAsync()
+        if (VoiceInputSettings.isAdvancedLocalEnabled(context)) FridayMic.stopAsync()
         speechRecognizer?.cancel()
         SpeechBridge.clearPartialTranscript()
         tts?.stop()

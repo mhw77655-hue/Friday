@@ -86,7 +86,8 @@ import ai.friday.assistant.github.reporting.GitHubCredentialStore
 import ai.friday.assistant.github.reporting.ReaInvestigationCoordinator
 import ai.friday.assistant.github.reporting.FridayGitHubReportClient
 import ai.friday.assistant.ui.EngineAccess
-import ai.friday.assistant.VoiceListenTrace
+import ai.friday.assistant.SpeechBridge
+import ai.friday.assistant.voice.VoiceInputSettings
 import ai.friday.assistant.ui.theme.FridayColors
 import ai.friday.assistant.ui.theme.FridayType
 import ai.friday.assistant.reverseengineering.InstalledApplicationCatalog
@@ -133,7 +134,8 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val bodyCoordinator = EngineAccess.bodyCoordinator().value
-    val listenTraceReport by VoiceListenTrace.report.collectAsState()
+    val speechStatus by SpeechBridge.status.collectAsState()
+    var advancedLocalVoice by remember(context) { mutableStateOf(VoiceInputSettings.isAdvancedLocalEnabled(context)) }
 
     val scope = rememberCoroutineScope()
     val chatGptAuth = remember(context) { ChatGPTPlanAuth(context) }
@@ -1212,30 +1214,49 @@ fun SettingsScreen(
         }
         SettingsGroup("Voice and device decisions", "Speech status and optional Jev decision support", personalExpanded, { personalExpanded = !personalExpanded }) {
         SectionLabel("VOICE")
-        Text(text = "TTS voice: en-GB (system)", style = FridayType.Technical)
         Text(
-            text = "Run one content-free capture trace. Friday records AudioRecord frames and levels, Android recording clients/silencing, endpoint detection, WAV creation, Moonshine admission/load/decode and the exact platform fallback result.",
+            text = "Voice input uses Android's system speech recognizer by default. Partial words appear while you speak; the final transcript enters Friday's normal cognition and reply flow.",
             style = FridayType.Label,
             modifier = Modifier.padding(vertical = 6.dp)
         )
-        Button(
-            onClick = { bodyCoordinator?.listenTrace() },
-            enabled = bodyCoordinator != null,
-            modifier = Modifier.fillMaxWidth().testTag("friday_listen_trace_button")
-        ) { Text("Listen trace") }
-        TextButton(
-            onClick = {
-                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                clipboard?.setPrimaryClip(ClipData.newPlainText("Friday Listen trace", listenTraceReport))
-            },
-            enabled = listenTraceReport.startsWith("FRIDAY LISTEN TRACE"),
-            modifier = Modifier.testTag("friday_listen_trace_copy")
-        ) { Text("Copy trace report") }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Advanced local voice", style = FridayType.Label)
+                Text("Use FridayMic, Silero and Moonshine instead of Android system recognition.", style = FridayType.Technical)
+            }
+            Switch(
+                checked = advancedLocalVoice,
+                onCheckedChange = { enabled ->
+                    advancedLocalVoice = enabled
+                    VoiceInputSettings.setAdvancedLocalEnabled(context, enabled)
+                },
+                modifier = Modifier.testTag("friday_advanced_local_voice_toggle")
+            )
+        }
         Text(
-            text = listenTraceReport,
+            text = "Speech and TTS status: $speechStatus",
             style = FridayType.Technical,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).testTag("friday_listen_trace_report")
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).testTag("friday_voice_status")
         )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Button(
+                onClick = { bodyCoordinator?.listenTest() },
+                enabled = bodyCoordinator != null,
+                modifier = Modifier.weight(1f).testTag("friday_listen_test_button")
+            ) { Text("Listen test") }
+            Button(
+                onClick = { bodyCoordinator?.testSpeechOutput() },
+                enabled = bodyCoordinator != null,
+                modifier = Modifier.weight(1f).testTag("friday_speak_test_button")
+            ) { Text("Speak test") }
+        }
 
         JevCredentialSection(context)
 

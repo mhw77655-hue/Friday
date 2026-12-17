@@ -66,8 +66,9 @@ internal fun createVoiceOutputFailureReport(
  * isolated process that owns the native models), and the returned WAV is
  * played through [AudioTrack]. The legacy in-process [StreamingTts] remains
  * as the per-sentence fallback — the body still answers even if the habitat
- * is not yet ready — but the voice itself is Friday's (Kokoro in the habitat),
- * not the system engine's.
+ * is not yet ready. The default provider is Android's existing
+ * SystemTtsVoiceProvider; neural providers remain available only through an
+ * explicitly selected voice profile.
  *
  * The habitat and the app share a UID, so the WAV crosses the boundary as a
  * file read from [VoiceOrganismHost.VoiceAudio.audioFile] — no Binder size cap.
@@ -118,7 +119,7 @@ class VoiceOutputPath(
     fun speak(text: String, language: String? = null, voiceId: String? = null, vocabulary: VocabularyStore? = null) {
         if (text.isBlank()) return
         interrupt()
-        val profile = profileStore.get(DefaultFridayVoiceProfile.id) ?: DefaultFridayVoiceProfile
+        val profile = systemTtsReplyProfile(profileStore.get(DefaultFridayVoiceProfile.id) ?: DefaultFridayVoiceProfile)
         val lang = language ?: profile.language
         val utteranceToken = Any()
         activeUtteranceToken = utteranceToken
