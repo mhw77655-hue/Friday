@@ -604,6 +604,14 @@ class BodyCoordinator(
 
     @Volatile private var listenTestActive = false
 
+    /** Stop all Friday-owned speech playback before Android acquires the microphone. */
+    private fun stopSpeechOutputBeforeListening() {
+        runCatching { TtsBridge.stopSpeaking() }
+        runCatching { tts?.interrupt() }
+        runCatching { FridayEngine.getVoiceOutputPath()?.interrupt() }
+        runCatching { FridayEngine.getStreamingTts().interrupt() }
+    }
+
     /** Starts exactly one content-free capture/recognition trace for the owner. */
     fun listenTrace() {
         val locale = when (languageRouter.currentLanguage.value) {
@@ -706,11 +714,7 @@ class BodyCoordinator(
             return
         }
         listenTestActive = true
-        // Release every Friday-owned playback path before Android takes the microphone.
-        runCatching { TtsBridge.stopSpeaking() }
-        runCatching { tts?.interrupt() }
-        runCatching { FridayEngine.getVoiceOutputPath()?.interrupt() }
-        runCatching { FridayEngine.getStreamingTts().interrupt() }
+        stopSpeechOutputBeforeListening()
         val locale = when (languageRouter.currentLanguage.value) {
             LanguageRouter.Language.EGYPTIAN_ARABIC -> java.util.Locale("ar", "EG")
             LanguageRouter.Language.ENGLISH -> java.util.Locale.US
@@ -1040,6 +1044,7 @@ class BodyCoordinator(
             LanguageRouter.Language.EGYPTIAN_ARABIC -> java.util.Locale("ar", "EG")
             LanguageRouter.Language.ENGLISH -> java.util.Locale.US
         }
+        stopSpeechOutputBeforeListening()
         SpeechBridge.clearPartialTranscript()
         recognizer.recognize(
             locale = locale,
