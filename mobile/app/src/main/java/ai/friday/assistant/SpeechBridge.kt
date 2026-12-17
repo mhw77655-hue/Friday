@@ -3,6 +3,7 @@ package ai.friday.assistant
 import android.content.Context
 import android.content.Intent
 import android.speech.RecognizerIntent
+import ai.friday.assistant.voice.SimpleSystemSpeechRecognizerPort
 import android.app.Activity
 import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,6 +51,10 @@ object SpeechBridge {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, locale.toLanguageTag())
             putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to Friday")
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+            // Match the primary recognizer so natural pauses do not prematurely end fallback speech.
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, SimpleSystemSpeechRecognizerPort.COMPLETE_SILENCE_LENGTH_MS)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, SimpleSystemSpeechRecognizerPort.POSSIBLY_COMPLETE_SILENCE_LENGTH_MS)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 1_500)
         }
         return runCatching { launcher(intent); true }.getOrElse {
             pendingSystemSpeechResult = null
