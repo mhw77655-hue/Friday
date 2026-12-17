@@ -6,9 +6,10 @@ import java.nio.ByteOrder
 
 /**
  * Conservative resident-memory profile for the pinned AArch64 GGUF loader.
- * Direct-format Q8_0/Q4_K matrices are read into the model arena; formats
- * without a native matrix kernel are converted into Q8_0 allocations. The
- * loader does not demand-map the model matrices.
+ * Direct-format Q8_0/Q4_K matrices are backed by the worker's read-only
+ * whole-file mapping and are demand-paged by the Linux kernel. Formats without
+ * a native matrix kernel are converted into anonymous Q8_0 allocations. The
+ * admission profile keeps those mapped and converted byte classes separate.
  */
 data class GgufRuntimeMemoryProfile(
     val directWeightBytes: Long = 0L,
