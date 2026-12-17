@@ -284,9 +284,13 @@ class NanoSymbioticPolicy {
                 residentWeightsAlreadyLoaded = true
             )
         }
-        val residentBytes = Math.addExact(
-            Math.addExact(workingSet.directWeightBytes, workingSet.convertedWeightBytes),
-            workingSet.auxiliaryBytes
+        // MemAvailable is sampled after the worker has loaded the mapped model.
+        // File-backed pages currently resident are already reflected in that
+        // host measurement; charging the full mapped tensor range again would
+        // double-count it. Converted and auxiliary allocations remain anonymous.
+        val residentBytes = Math.subtractExact(
+            Math.addExact(Math.addExact(workingSet.directWeightBytes, workingSet.convertedWeightBytes), workingSet.auxiliaryBytes),
+            workingSet.fileBackedWeightBytes
         )
         val residentWeightMb = ceil(residentBytes.toDouble() / (1024.0 * 1024.0)).toLong()
         val directWeightMb = ceil(workingSet.directWeightBytes.toDouble() / (1024.0 * 1024.0)).toLong()
