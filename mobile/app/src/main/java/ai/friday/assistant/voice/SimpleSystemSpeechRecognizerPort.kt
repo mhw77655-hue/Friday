@@ -73,9 +73,16 @@ class SimpleSystemSpeechRecognizerPort(
                 var peakLevel = 0f
                 fun elapsed(): String = "%.1f s".format(Locale.US,
                     (SystemClock.elapsedRealtime() - attemptStartedAt).coerceAtLeast(0L) / 1000f)
+                fun publishTimeline() {
+                    val display = timeline.toMutableList()
+                    if (display.none { it.startsWith("ready at ") }) display += "ready at none"
+                    if (display.none { it.startsWith("speech began at ") }) display += "speech began at none"
+                    display += "peak level " + "%.2f".format(Locale.US, peakLevel)
+                    onAttemptTimeline(display.joinToString(" · "))
+                }
                 fun record(stage: String) {
                     timeline += stage + " at " + elapsed()
-                    onAttemptTimeline((timeline + ("peak level " + "%.2f".format(Locale.US, peakLevel))).joinToString(" · "))
+                    publishTimeline()
                 }
                 fun finish() {
                     onLevelChanged(0f)
@@ -102,7 +109,7 @@ class SimpleSystemSpeechRecognizerPort(
                         val level = speechLevelFromRmsDb(rmsdB)
                         peakLevel = maxOf(peakLevel, level)
                         onLevelChanged(level)
-                        onAttemptTimeline((timeline + ("peak level " + "%.2f".format(Locale.US, peakLevel))).joinToString(" · "))
+                        publishTimeline()
                     }
                     override fun onBufferReceived(buffer: ByteArray?) = Unit
                     override fun onEndOfSpeech() {
@@ -157,7 +164,7 @@ class SimpleSystemSpeechRecognizerPort(
                                     consecutiveErrors = 0
                                     failure = null
                                     timeline += "fallback transcript received at " + elapsed()
-                                    onAttemptTimeline((timeline + ("peak level " + "%.2f".format(Locale.US, peakLevel))).joinToString(" · "))
+                                    publishTimeline()
                                     onListeningStatus("Transcript received · system speech dialog fallback")
                                     onResult(fallbackText)
                                 } else {
