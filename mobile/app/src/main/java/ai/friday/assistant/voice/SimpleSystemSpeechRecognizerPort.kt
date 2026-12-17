@@ -62,9 +62,11 @@ class SimpleSystemSpeechRecognizerPort(
             onResult(null)
             return
         }
-        onListeningStatus("Opening Android speech dialog · primary route")
-        onAttemptTimeline("primary route · Android speech dialog opened")
-        onFallbackRequested(locale) { dialogTranscript ->
+        main.post {
+            if (request != generation.get()) return@post
+            onListeningStatus("Opening Android speech dialog · primary route")
+            onAttemptTimeline("primary route · Android speech dialog opened")
+            onFallbackRequested(locale) { dialogTranscript ->
             if (request != generation.get()) return@onFallbackRequested
             if (!shouldStartInAppBackup(dialogTranscript)) {
                 failure = null
@@ -198,6 +200,7 @@ class SimpleSystemSpeechRecognizerPort(
                         onResult(null)
                     }
                 }
+            }
             }
         }
     }
