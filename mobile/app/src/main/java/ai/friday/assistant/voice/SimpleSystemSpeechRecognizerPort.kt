@@ -19,7 +19,8 @@ import java.util.concurrent.atomic.AtomicLong
  */
 class SimpleSystemSpeechRecognizerPort(
     context: Context,
-    private val onErrorReported: (code: Int, description: String) -> Unit = { _, _ -> }
+    private val onErrorReported: (code: Int, description: String) -> Unit = { _, _ -> },
+    private val onListeningStatus: (String) -> Unit = {}
 ) : SpeechRecognizerPort {
     private val appContext = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
@@ -62,11 +63,23 @@ class SimpleSystemSpeechRecognizerPort(
                     runCatching { active.destroy() }
                 }
                 active.setRecognitionListener(object : RecognitionListener {
-                    override fun onReadyForSpeech(params: android.os.Bundle?) = Unit
-                    override fun onBeginningOfSpeech() = Unit
+                    override fun onReadyForSpeech(params: android.os.Bundle?) {
+                        if (!completed && request == generation.get()) {
+                            onListeningStatus("Android speech service ready · speak now")
+                        }
+                    }
+                    override fun onBeginningOfSpeech() {
+                        if (!completed && request == generation.get()) {
+                            onListeningStatus("Speech detected · listening")
+                        }
+                    }
                     override fun onRmsChanged(rmsdB: Float) = Unit
                     override fun onBufferReceived(buffer: ByteArray?) = Unit
-                    override fun onEndOfSpeech() = Unit
+                    override fun onEndOfSpeech() {
+                        if (!completed && request == generation.get()) {
+                            onListeningStatus("Speech ended · processing")
+                        }
+                    }
                     override fun onEvent(eventType: Int, params: android.os.Bundle?) = Unit
 
                     override fun onPartialResults(partialResults: android.os.Bundle?) {
