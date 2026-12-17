@@ -2,7 +2,7 @@ diff --git a/aarch64/loader.s b/aarch64/loader.s
 index 0000000..0000000 100644
 --- a/aarch64/loader.s
 +++ b/aarch64/loader.s
-@@ -538,10 +538,63 @@
+@@ -538,10 +538,66 @@
           msub    x12, x17, x0, x12
  5:
 +        // On Linux, matrices already stored in the exact kernel layout can
@@ -51,6 +51,9 @@ index 0000000..0000000 100644
 +        sub     x6, x6, x1
 +        ldr     x8, [x9, #ME_BYTES]
 +        cmp     x6, x8
++        b.ne    .Lml_plan_anon
++        ldr     x8, [x9, #ME_DBYTES]
++        cmp     x8, x6                         // file and kernel layouts must be byte-identical
 +        b.ne    .Lml_plan_anon
 +.Lml_map_direct:
 +        mov     x16, #-1
