@@ -4,6 +4,13 @@ import android.content.Context
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.os.Build
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -20,13 +27,17 @@ import java.util.concurrent.atomic.AtomicLong
 class SimpleSystemSpeechRecognizerPort(
     context: Context,
     private val onErrorReported: (code: Int, description: String) -> Unit = { _, _ -> },
-    private val onListeningStatus: (String) -> Unit = {}
+    private val onListeningStatus: (String) -> Unit = {},
+    private val onLevelChanged: (Float) -> Unit = {},
+    private val onAttemptTimeline: (String) -> Unit = {},
+    private val onFallbackRequested: (Locale, (String?) -> Unit) -> Unit = { _, result -> result(null) }
 ) : SpeechRecognizerPort {
     private val appContext = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
     private val generation = AtomicLong(0)
     @Volatile private var recognizer: SpeechRecognizer? = null
     @Volatile private var failure: String? = null
+    private var consecutiveErrors = 0
 
     override val requiresExclusiveMicrophone: Boolean = true
     override fun lastFailureMessage(): String? = failure
@@ -57,7 +68,17 @@ class SimpleSystemSpeechRecognizerPort(
                 val active = SpeechRecognizer.createSpeechRecognizer(appContext)
                 recognizer = active
                 var completed = false
+                val attemptStartedAt = SystemClock.elapsedRealtime()
+                val timeline = mutableListOf<String>()
+                var peakLevel = 0f
+                fun elapsed(): String = "%.1f s".format(Locale.US,
+                    (SystemClock.elapsedRealtime() - attemptStartedAt).coerceAtLeast(0L) / 1000f)
+                fun record(stage: String) {
+                    timeline += stage + " at " + elapsed()
+                    onAttemptTimeline((timeline + ("peak level " + "%.2f".format(Locale.US, peakLevel))).joinToString(" · "))
+                }
                 fun finish() {
+                    onLevelChanged(0f)
                     if (recognizer === active) recognizer = null
                     runCatching { active.cancel() }
                     runCatching { active.destroy() }
@@ -65,18 +86,28 @@ class SimpleSystemSpeechRecognizerPort(
                 active.setRecognitionListener(object : RecognitionListener {
                     override fun onReadyForSpeech(params: android.os.Bundle?) {
                         if (!completed && request == generation.get()) {
+                            record("ready")
                             onListeningStatus("Android speech service ready · speak now")
+                            playReadyCue()
                         }
                     }
                     override fun onBeginningOfSpeech() {
                         if (!completed && request == generation.get()) {
+                            record("speech began")
                             onListeningStatus("Speech detected · listening")
                         }
                     }
-                    override fun onRmsChanged(rmsdB: Float) = Unit
+                    override fun onRmsChanged(rmsdB: Float) {
+                        if (completed || request != generation.get()) return
+                        val level = speechLevelFromRmsDb(rmsdB)
+                        peakLevel = maxOf(peakLevel, level)
+                        onLevelChanged(level)
+                        onAttemptTimeline((timeline + ("peak level " + "%.2f".format(Locale.US, peakLevel))).joinToString(" · "))
+                    }
                     override fun onBufferReceived(buffer: ByteArray?) = Unit
                     override fun onEndOfSpeech() {
                         if (!completed && request == generation.get()) {
+                            record("speech ended")
                             onListeningStatus("Speech ended · processing")
                         }
                     }
@@ -98,6 +129,10 @@ class SimpleSystemSpeechRecognizerPort(
                             ?.firstOrNull { it.isNotBlank() }
                         if (text.isNullOrBlank()) {
                             failure = "Android speech recognition returned an empty result."
+                            record("empty result")
+                        } else {
+                            consecutiveErrors = 0
+                            record("transcript received")
                         }
                         onPartial(null)
                         finish()
@@ -109,10 +144,31 @@ class SimpleSystemSpeechRecognizerPort(
                         completed = true
                         val description = speechErrorDescription(error)
                         failure = "SpeechRecognizer error $error ($description)"
+                        record("error " + error)
                         onErrorReported(error, description)
                         onPartial(null)
                         finish()
-                        onResult(null)
+                        if (++consecutiveErrors >= 2) {
+                            record("system dialog fallback requested")
+                            onListeningStatus("Android recognizer failed twice · opening system speech dialog")
+                            onFallbackRequested(locale) { fallbackText ->
+                                if (request != generation.get()) return@onFallbackRequested
+                                if (!fallbackText.isNullOrBlank()) {
+                                    consecutiveErrors = 0
+                                    failure = null
+                                    timeline += "fallback transcript received at " + elapsed()
+                                    onAttemptTimeline((timeline + ("peak level " + "%.2f".format(Locale.US, peakLevel))).joinToString(" · "))
+                                    onListeningStatus("Transcript received · system speech dialog fallback")
+                                    onResult(fallbackText)
+                                } else {
+                                    timeline += "fallback returned no transcript at " + elapsed()
+                                    onAttemptTimeline((timeline + ("peak level " + "%.2f".format(Locale.US, peakLevel))).joinToString(" · "))
+                                    onResult(null)
+                                }
+                            }
+                        } else {
+                            onResult(null)
+                        }
                     }
                 })
                 val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
@@ -123,6 +179,9 @@ class SimpleSystemSpeechRecognizerPort(
                     putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
                     // Explicitly permit the system recognizer to use network services.
                     putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
+                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2_000)
+                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2_000)
+                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 1_500)
                 }
                 active.startListening(intent)
             } catch (error: Throwable) {
@@ -145,7 +204,28 @@ class SimpleSystemSpeechRecognizerPort(
         }
     }
 
+    private fun playReadyCue() {
+        runCatching {
+            ToneGenerator(AudioManager.STREAM_NOTIFICATION, 55).also { tone ->
+                tone.startTone(ToneGenerator.TONE_PROP_ACK, 110)
+                main.postDelayed({ runCatching { tone.release() } }, 180)
+            }
+        }
+        runCatching {
+            val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                appContext.getSystemService(VibratorManager::class.java)?.defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                appContext.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            }
+            vibrator?.vibrate(VibrationEffect.createOneShot(35L, VibrationEffect.DEFAULT_AMPLITUDE))
+        }
+    }
+
     companion object {
+        fun speechLevelFromRmsDb(rmsdB: Float): Float =
+            ((rmsdB + 2f) / 14f).coerceIn(0f, 1f)
+
         fun speechErrorDescription(code: Int): String = when (code) {
             SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "network connection timed out"
             SpeechRecognizer.ERROR_NETWORK -> "network connection failed"
