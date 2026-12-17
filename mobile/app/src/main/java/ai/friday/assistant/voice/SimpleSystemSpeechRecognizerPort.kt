@@ -90,6 +90,29 @@ class SimpleSystemSpeechRecognizerPort(
                     runCatching { active.cancel() }
                     runCatching { active.destroy() }
                 }
+                fun finishWithFallbackOrNull() {
+                    if (shouldLaunchSystemDialogFallback(++consecutiveErrors)) {
+                        record("system dialog fallback requested")
+                        onListeningStatus("Android recognizer failed twice · opening system speech dialog")
+                        onFallbackRequested(locale) { fallbackText ->
+                            if (request != generation.get()) return@onFallbackRequested
+                            if (!fallbackText.isNullOrBlank()) {
+                                consecutiveErrors = 0
+                                failure = null
+                                timeline += "fallback transcript received at " + elapsed()
+                                publishTimeline()
+                                onListeningStatus("Transcript received · system speech dialog fallback")
+                                onResult(fallbackText)
+                            } else {
+                                timeline += "fallback returned no transcript at " + elapsed()
+                                publishTimeline()
+                                onResult(null)
+                            }
+                        }
+                    } else {
+                        onResult(null)
+                    }
+                }
                 active.setRecognitionListener(object : RecognitionListener {
                     override fun onReadyForSpeech(params: android.os.Bundle?) {
                         if (!completed && request == generation.get()) {
@@ -143,7 +166,7 @@ class SimpleSystemSpeechRecognizerPort(
                         }
                         onPartial(null)
                         finish()
-                        onResult(text)
+                        if (text.isNullOrBlank()) finishWithFallbackOrNull() else onResult(text)
                     }
 
                     override fun onError(error: Int) {
@@ -155,27 +178,7 @@ class SimpleSystemSpeechRecognizerPort(
                         onErrorReported(error, description)
                         onPartial(null)
                         finish()
-                        if (shouldLaunchSystemDialogFallback(++consecutiveErrors)) {
-                            record("system dialog fallback requested")
-                            onListeningStatus("Android recognizer failed twice · opening system speech dialog")
-                            onFallbackRequested(locale) { fallbackText ->
-                                if (request != generation.get()) return@onFallbackRequested
-                                if (!fallbackText.isNullOrBlank()) {
-                                    consecutiveErrors = 0
-                                    failure = null
-                                    timeline += "fallback transcript received at " + elapsed()
-                                    publishTimeline()
-                                    onListeningStatus("Transcript received · system speech dialog fallback")
-                                    onResult(fallbackText)
-                                } else {
-                                    timeline += "fallback returned no transcript at " + elapsed()
-                                    onAttemptTimeline((timeline + ("peak level " + "%.2f".format(Locale.US, peakLevel))).joinToString(" · "))
-                                    onResult(null)
-                                }
-                            }
-                        } else {
-                            onResult(null)
-                        }
+                        finishWithFallbackOrNull()
                     }
                 })
                 val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
