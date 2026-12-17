@@ -265,7 +265,6 @@ object GgufInspector {
         directTensors: List<TensorDescriptor>
     ): Long {
         if (architecture != "qwen3") return 0L
-        val byName = tensors.associateBy { it.name }
         val directByName = directTensors.associateBy { it.name }
         val fusedNames = linkedSetOf<String>()
         val mappedNames = linkedSetOf<String>()
