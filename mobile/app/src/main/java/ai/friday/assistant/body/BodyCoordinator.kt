@@ -339,7 +339,12 @@ class BodyCoordinator(
                     )
                 )
             },
-            onListeningStatus = { status -> SpeechBridge.updateStatus(status) }
+            onListeningStatus = { status -> SpeechBridge.updateStatus(status) },
+            onLevelChanged = { level -> SpeechBridge.updateInputLevel(level) },
+            onAttemptTimeline = { timeline -> SpeechBridge.updateListenTimeline(timeline) },
+            onFallbackRequested = { locale, result ->
+                if (!SpeechBridge.launchSystemSpeechDialog(locale, result)) result(null)
+            }
         )
         val advancedPort = HybridVoiceSpeechRecognizerPort(
             context = context,
@@ -701,6 +706,11 @@ class BodyCoordinator(
             return
         }
         listenTestActive = true
+        // Release every Friday-owned playback path before Android takes the microphone.
+        runCatching { TtsBridge.stopSpeaking() }
+        runCatching { tts?.interrupt() }
+        runCatching { FridayEngine.getVoiceOutputPath()?.interrupt() }
+        runCatching { FridayEngine.getStreamingTts().interrupt() }
         val locale = when (languageRouter.currentLanguage.value) {
             LanguageRouter.Language.EGYPTIAN_ARABIC -> java.util.Locale("ar", "EG")
             LanguageRouter.Language.ENGLISH -> java.util.Locale.US
@@ -712,6 +722,9 @@ class BodyCoordinator(
             else FridayMic.start(backgroundScope)
         }
         SpeechBridge.clearPartialTranscript()
+        SpeechBridge.updateInputLevel(0f)
+        SpeechBridge.updateListenTimeline("Attempt started · waiting for Android speech callbacks")
+        emitEvent(BodyEvent.SpeechStart)
         SpeechBridge.updateStatus(
             if (advancedLocalVoice) "Listen test active · speak now · " + locale.toLanguageTag()
             else "Connecting to Android speech service · " + locale.toLanguageTag()
@@ -744,13 +757,17 @@ class BodyCoordinator(
                             recoveryAction = ai.friday.assistant.failure.RecoveryAction.FALLBACK
                         )
                     )
-                    SpeechBridge.updateStatus("Listen test passed · transcript captured · fallback: " + fallbackWarning)
+                    SpeechBridge.updateStatus("Listen test passed · system recognizer fallback · " + fallbackWarning)
+                } else if (SpeechBridge.status.value.contains("system speech dialog fallback", ignoreCase = true)) {
+                    SpeechBridge.updateStatus("Listen test passed · system speech dialog fallback")
                 } else {
-                    SpeechBridge.updateStatus("Listen test passed · transcript captured · " + locale.toLanguageTag())
+                    SpeechBridge.updateStatus("Listen test passed · Android SpeechRecognizer · " + locale.toLanguageTag())
                 }
+                emitEvent(BodyEvent.SttResult(clean, 0.9f, locale.toLanguageTag()))
             } else {
                 val cause = recognizer.failureMessage ?: recognizer.status.takeIf { it.isNotBlank() } ?: "Speech recognition returned no transcript."
                 SpeechBridge.recordFailure(context, cause)
+                emitEvent(BodyEvent.SttResult("", 0f, locale.toLanguageTag()))
                 failureSurface.report(
                     ai.friday.assistant.failure.FailureReport(
                         subsystem = "STT_PLATFORM", operation = "listen_test",
