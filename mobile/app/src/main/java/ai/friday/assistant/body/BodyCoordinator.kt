@@ -673,7 +673,7 @@ class BodyCoordinator(
         }
     }
 
-    /** One-shot STT-only test. It never emits BodyEvent.SttResult or invokes cognition. */
+    /** One-shot end-to-end voice test: transcript enters cognition and the reply uses the normal TTS path. */
     fun listenTest() {
         val advancedLocalVoice = VoiceInputSettings.isAdvancedLocalEnabled(context)
         if (_state.value == BodyState.LISTENING || _state.value == BodyState.THINKING || _state.value == BodyState.SPEAKING) {
