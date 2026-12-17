@@ -86,6 +86,7 @@ import ai.friday.assistant.github.reporting.GitHubCredentialStore
 import ai.friday.assistant.github.reporting.ReaInvestigationCoordinator
 import ai.friday.assistant.github.reporting.FridayGitHubReportClient
 import ai.friday.assistant.ui.EngineAccess
+import ai.friday.assistant.SpeechBridge
 import ai.friday.assistant.voice.VoiceInputSettings
 import ai.friday.assistant.ui.theme.FridayColors
 import ai.friday.assistant.ui.theme.FridayType
@@ -133,6 +134,7 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val bodyCoordinator = EngineAccess.bodyCoordinator().value
+    val speechStatus by SpeechBridge.status.collectAsState()
     var advancedLocalVoice by remember(context) { mutableStateOf(VoiceInputSettings.isAdvancedLocalEnabled(context)) }
 
     val scope = rememberCoroutineScope()
@@ -1235,6 +1237,11 @@ fun SettingsScreen(
                 modifier = Modifier.testTag("friday_advanced_local_voice_toggle")
             )
         }
+        Text(
+            text = "Speech and TTS status: $speechStatus",
+            style = FridayType.Technical,
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).testTag("friday_voice_status")
+        )
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
