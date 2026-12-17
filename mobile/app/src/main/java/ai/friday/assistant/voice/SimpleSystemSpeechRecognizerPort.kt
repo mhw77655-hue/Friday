@@ -189,8 +189,8 @@ class SimpleSystemSpeechRecognizerPort(
                     putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
                     // Explicitly permit the system recognizer to use network services.
                     putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
-                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2_000)
-                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2_000)
+                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, COMPLETE_SILENCE_LENGTH_MS)
+                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, POSSIBLY_COMPLETE_SILENCE_LENGTH_MS)
                     putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 1_500)
                 }
                 active.startListening(intent)
@@ -233,6 +233,10 @@ class SimpleSystemSpeechRecognizerPort(
     }
 
     companion object {
+        // Allow normal conversational pauses instead of cutting users off after two seconds.
+        const val COMPLETE_SILENCE_LENGTH_MS = 5_000
+        const val POSSIBLY_COMPLETE_SILENCE_LENGTH_MS = 5_000
+
         fun speechLevelFromRmsDb(rmsdB: Float): Float =
             ((rmsdB + 2f) / 14f).coerceIn(0f, 1f)
 
