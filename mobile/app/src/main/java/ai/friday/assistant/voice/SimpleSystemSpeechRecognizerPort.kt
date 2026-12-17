@@ -155,7 +155,7 @@ class SimpleSystemSpeechRecognizerPort(
                         onErrorReported(error, description)
                         onPartial(null)
                         finish()
-                        if (++consecutiveErrors >= 2) {
+                        if (shouldLaunchSystemDialogFallback(++consecutiveErrors)) {
                             record("system dialog fallback requested")
                             onListeningStatus("Android recognizer failed twice · opening system speech dialog")
                             onFallbackRequested(locale) { fallbackText ->
@@ -232,6 +232,9 @@ class SimpleSystemSpeechRecognizerPort(
     companion object {
         fun speechLevelFromRmsDb(rmsdB: Float): Float =
             ((rmsdB + 2f) / 14f).coerceIn(0f, 1f)
+
+        fun shouldLaunchSystemDialogFallback(consecutiveFailures: Int): Boolean =
+            consecutiveFailures >= 2
 
         fun speechErrorDescription(code: Int): String = when (code) {
             SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "network connection timed out"
