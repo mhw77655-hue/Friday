@@ -45,7 +45,7 @@ internal fun modelWorkingSetEstimate(
     complete = profile.hasCompleteEstimate,
     // The Friday-patched worker maps direct-layout matrices read-only from the
     // verified GGUF. Converted Q8_0 matrices remain anonymous allocations.
-    fileBackedWeightBytes = profile.directWeightBytes
+    fileBackedWeightBytes = profile.fileBackedWeightBytes
 )
 
 /**
