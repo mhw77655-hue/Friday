@@ -219,8 +219,9 @@ class NanoSymbioticPolicy {
     }
 
     /**
-     * Admission for the pinned loader, which copies direct-format matrices
-     * into its resident model arena and converts unsupported formats to Q8_0.
+     * Admission for the pinned loader, which maps only verified contiguous
+     * direct-layout GGUF matrices and keeps converted or fragmented matrices
+     * in anonymous Q8_0 allocations.
      */
     fun admitModel(
         host: HostResourceState,
@@ -404,9 +405,9 @@ class NanoSymbioticPolicy {
             else -> "The model working set, runtime allowance and Android reserve exceed available RAM."
         }
         val detailedReason = if (allowed && estimateDescription == "GGUF resident") {
-            "$reason GGUF anonymous resident memory $residentWeightMb MB (direct $directWeightMb, file-backed $fileBackedWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); needs $requiredMb MB incl. $runtimeAllowanceMb MB runtime allowance and $reserveMb MB Android reserve, host has ${host.availableMemoryMb} MB. direct-layout tensors use read-only file-backed mapping."
+            "$reason GGUF anonymous resident memory $residentWeightMb MB (direct $directWeightMb, file-backed $fileBackedWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); needs $requiredMb MB incl. $runtimeAllowanceMb MB runtime allowance and $reserveMb MB Android reserve, host has ${host.availableMemoryMb} MB. eligible contiguous direct-layout tensors use read-only file-backed mapping; fragmented or repacked tensors remain resident."
         } else if (!allowed && estimateDescription == "GGUF resident") {
-            "$reason GGUF anonymous resident $residentWeightMb MB (direct $directWeightMb, file-backed $fileBackedWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); needs $requiredMb MB incl. $MODEL_LOAD_RUNTIME_OVERHEAD_MB MB worker allowance and $reserveMb MB Android reserve, host has ${host.availableMemoryMb} MB. direct-layout tensors are file-backed; converted tensors remain resident."
+            "$reason GGUF anonymous resident $residentWeightMb MB (direct $directWeightMb, file-backed $fileBackedWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); needs $requiredMb MB incl. $MODEL_LOAD_RUNTIME_OVERHEAD_MB MB worker allowance and $reserveMb MB Android reserve, host has ${host.availableMemoryMb} MB. only proven contiguous direct-layout tensors are file-backed; converted or fragmented tensors remain resident."
         } else reason
         return ModelAdmission(
             allowed = allowed,
