@@ -658,25 +658,30 @@ class BodyCoordinator(
 
     /** One-shot STT-only test. It never emits BodyEvent.SttResult or invokes cognition. */
     fun listenTest() {
+        val advancedLocalVoice = VoiceInputSettings.isAdvancedLocalEnabled(context)
         if (_state.value == BodyState.LISTENING || _state.value == BodyState.THINKING || _state.value == BodyState.SPEAKING) {
-            VoiceListenTrace.fail("listen_busy", "A conversation is already active; no listen attempt was started.")
-            VoiceListenTrace.finish(context, 0, "Conversation already active")
+            if (advancedLocalVoice) {
+                VoiceListenTrace.fail("listen_busy", "A conversation is already active; no listen attempt was started.")
+                VoiceListenTrace.finish(context, 0, "Conversation already active")
+            }
             SpeechBridge.updateStatus("Listen test unavailable while a conversation is active")
             return
         }
         val recognizer = speechRecognizer
         if (listenTestActive) {
-            VoiceListenTrace.cancel(context, "Owner cancelled the in-progress listen test.")
+            if (advancedLocalVoice) VoiceListenTrace.cancel(context, "Owner cancelled the in-progress listen test.")
             listenTestActive = false
             recognizer?.cancel()
-            if (VoiceInputSettings.isAdvancedLocalEnabled(context)) FridayMic.start(backgroundScope)
+            if (advancedLocalVoice) FridayMic.start(backgroundScope)
             SpeechBridge.updateStatus("Listen test cancelled")
             return
         }
         if (recognizer == null || !recognizer.isAvailable()) {
-            val cause = recognizer?.availabilityFailureMessage() ?: "No local or on-device speech recognizer is available."
-            VoiceListenTrace.fail("recognizer_unavailable", cause)
-            VoiceListenTrace.finish(context, 0, cause)
+            val cause = recognizer?.availabilityFailureMessage() ?: "No Android speech recognition service is available."
+            if (advancedLocalVoice) {
+                VoiceListenTrace.fail("recognizer_unavailable", cause)
+                VoiceListenTrace.finish(context, 0, cause)
+            }
             SpeechBridge.recordFailure(context, cause)
             failureSurface.report(
                 ai.friday.assistant.failure.FailureReport(
@@ -696,9 +701,9 @@ class BodyCoordinator(
             LanguageRouter.Language.EGYPTIAN_ARABIC -> java.util.Locale("ar", "EG")
             LanguageRouter.Language.ENGLISH -> java.util.Locale.US
         }
-        VoiceListenTrace.event("recognition.listen_test_started", "requiresExclusiveMicrophone=${recognizer.requiresExclusiveMicrophone}")
-        FridayMic.recordListenTraceSnapshot(context, "before_recognizer_handoff")
-        if (VoiceInputSettings.isAdvancedLocalEnabled(context)) {
+        if (advancedLocalVoice) {
+            VoiceListenTrace.event("recognition.listen_test_started", "requiresExclusiveMicrophone=${recognizer.requiresExclusiveMicrophone}")
+            FridayMic.recordListenTraceSnapshot(context, "before_recognizer_handoff")
             if (recognizer.requiresExclusiveMicrophone) FridayMic.stop()
             else FridayMic.start(backgroundScope)
         }
@@ -710,7 +715,9 @@ class BodyCoordinator(
         ) { text ->
             listenTestActive = false
             val clean = text?.trim().orEmpty()
-            VoiceListenTrace.event("recognition.final_callback", "transcriptPresent=${clean.isNotBlank()}; characters=${clean.length}; recognizerStatus=${recognizer.status}")
+            if (advancedLocalVoice) {
+                VoiceListenTrace.event("recognition.final_callback", "transcriptPresent=${clean.isNotBlank()}; characters=${clean.length}; recognizerStatus=${recognizer.status}")
+            }
             SpeechBridge.clearPartialTranscript()
             if (clean.isNotBlank()) {
                 SpeechBridge.recordResult(clean)
@@ -750,8 +757,8 @@ class BodyCoordinator(
                     )
                 )
             }
-            VoiceListenTrace.finish(context, clean.length, recognizer.failureMessage)
-            if (VoiceInputSettings.isAdvancedLocalEnabled(context)) FridayMic.start(backgroundScope)
+            if (advancedLocalVoice) VoiceListenTrace.finish(context, clean.length, recognizer.failureMessage)
+            if (advancedLocalVoice) FridayMic.start(backgroundScope)
         }
     }
 
