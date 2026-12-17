@@ -12,6 +12,23 @@ class SystemTtsDefaultSelectionTest {
     }
 
     @Test
+    fun `reply profile forces system TTS while preserving language and speech tuning`() {
+        val original = VoiceProfile(
+            id = "owner",
+            name = "Owner voice",
+            language = "ar-EG",
+            preferredProvider = "sherpa-arabic",
+            speechRate = 0.9f,
+            pitch = 1.1f
+        )
+        val selected = systemTtsReplyProfile(original)
+        assertEquals("system", selected.preferredProvider)
+        assertEquals("ar-EG", selected.language)
+        assertEquals(0.9f, selected.speechRate)
+        assertEquals(1.1f, selected.pitch)
+    }
+
+    @Test
     fun `explicit provider selection remains respected while stale Piper migrates`() {
         assertEquals("sherpa", defaultVoiceProviderForLanguage("en-US", "sherpa"))
         assertEquals("system", defaultVoiceProviderForLanguage("ar-EG", "piper"))
