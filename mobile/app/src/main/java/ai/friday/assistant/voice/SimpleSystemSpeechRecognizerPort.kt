@@ -66,7 +66,7 @@ class SimpleSystemSpeechRecognizerPort(
         onAttemptTimeline("primary route · Android speech dialog opened")
         onFallbackRequested(locale) { dialogTranscript ->
             if (request != generation.get()) return@onFallbackRequested
-            if (!dialogTranscript.isNullOrBlank()) {
+            if (!shouldStartInAppBackup(dialogTranscript)) {
                 failure = null
                 consecutiveErrors = 0
                 onAttemptTimeline("primary route · system dialog transcript received")
@@ -236,8 +236,8 @@ class SimpleSystemSpeechRecognizerPort(
         fun speechLevelFromRmsDb(rmsdB: Float): Float =
             ((rmsdB + 2f) / 14f).coerceIn(0f, 1f)
 
-        fun shouldLaunchSystemDialogFallback(consecutiveFailures: Int): Boolean =
-            consecutiveFailures >= 2
+        fun shouldStartInAppBackup(dialogTranscript: String?): Boolean =
+            dialogTranscript.isNullOrBlank()
 
         fun speechErrorDescription(code: Int): String = when (code) {
             SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "network connection timed out"
