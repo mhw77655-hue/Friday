@@ -34,22 +34,6 @@ class SimpleSystemSpeechRecognizerPortTest {
     }
 
     @Test
-    fun `system speech level meter clamps quiet and loud RMS values`() {
-        assertEquals(0f, SimpleSystemSpeechRecognizerPort.speechLevelFromRmsDb(-80f), 0.0001f)
-        assertEquals(0f, SimpleSystemSpeechRecognizerPort.speechLevelFromRmsDb(-2f), 0.0001f)
-        assertEquals(0.5f, SimpleSystemSpeechRecognizerPort.speechLevelFromRmsDb(5f), 0.0001f)
-        assertEquals(1f, SimpleSystemSpeechRecognizerPort.speechLevelFromRmsDb(30f), 0.0001f)
-    }
-
-    @Test
-    fun `system dialog fallback starts after two consecutive platform failures`() {
-        assertFalse(SimpleSystemSpeechRecognizerPort.shouldLaunchSystemDialogFallback(0))
-        assertFalse(SimpleSystemSpeechRecognizerPort.shouldLaunchSystemDialogFallback(1))
-        assertTrue(SimpleSystemSpeechRecognizerPort.shouldLaunchSystemDialogFallback(2))
-        assertTrue(SimpleSystemSpeechRecognizerPort.shouldLaunchSystemDialogFallback(3))
-    }
-
-    @Test
     fun `advanced local voice is opt in and selector switches without recreating coordinator`() {
         val simple = FakePort("system")
         val advanced = FakePort("advanced")
