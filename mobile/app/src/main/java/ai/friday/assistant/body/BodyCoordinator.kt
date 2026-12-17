@@ -603,6 +603,7 @@ class BodyCoordinator(
     }
 
     @Volatile private var listenTestActive = false
+    private val listenTestOwnsRecognizer = AtomicBoolean(false)
 
     /** Stop all Friday-owned speech playback before Android acquires the microphone. */
     private fun stopSpeechOutputBeforeListening() {
@@ -728,6 +729,8 @@ class BodyCoordinator(
         SpeechBridge.clearPartialTranscript()
         SpeechBridge.updateInputLevel(0f)
         SpeechBridge.updateListenTimeline("Attempt started · waiting for Android speech callbacks")
+        listenTestOwnsRecognizer.set(true)
+        emitEvent(BodyEvent.WakeDetected(1.0f))
         emitEvent(BodyEvent.SpeechStart)
         SpeechBridge.updateStatus(
             if (advancedLocalVoice) "Listen test active · speak now · " + locale.toLanguageTag()
@@ -945,10 +948,11 @@ class BodyCoordinator(
             }
             BodyState.LISTENING -> {
                 companionIntegration.onUserSubmitted()
-                // Push-to-talk / tap-to-trigger: route live speech through the
-                // platform recognizer. Self-endpointing; the result arrives via
-                // the SttResult event once recognized.
-                startPlatformRecognition()
+                // Listen test starts its own one-shot recognizer; do not start a
+                // second platform session from the generic state transition.
+                if (!listenTestOwnsRecognizer.compareAndSet(true, false)) {
+                    startPlatformRecognition()
+                }
             }
             BodyState.HEARING -> {
                 // Speech captured while a turn was in flight — with platform
