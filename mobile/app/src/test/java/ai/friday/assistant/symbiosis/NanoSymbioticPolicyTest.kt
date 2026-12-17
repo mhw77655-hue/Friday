@@ -361,7 +361,7 @@ class NanoSymbioticPolicyTest {
         val admission = policy.admitModel(host, workingSet, 4096, additionalReserveMb = 768L)
         assertTrue(admission.allowed)
         assertEquals(1024, admission.contextTokens)
-        assertTrue(admission.reason.contains("Matrix paging is not implemented"))
+        assertTrue(admission.reason.contains("GGUF anonymous resident memory"))
     }
 
     @Test
@@ -676,7 +676,7 @@ class NanoSymbioticPolicyTest {
         assertTrue(admission.allowed)
         assertEquals(205L, admission.fileBackedWeightMb)
         assertEquals(224L, admission.estimatedResidentWeightMb)
-        assertEquals(2_303L, admission.requiredMemoryMb)
+        assertEquals(2_334L, admission.requiredMemoryMb)
         assertEquals(1_536L, effectiveModelAdmissionReserveMb(0L, 0L, 0L, 7_397L, 432L))
         assertTrue(admission.reason.contains("file-backed 205"))
     }
