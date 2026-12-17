@@ -181,12 +181,7 @@ internal fun PresenceSurface(
         if (speechStatus.isNotBlank() && speechStatus != "idle") {
             Text(speechStatus, style = FridayType.Technical.copy(color = FridayColors.TextSecondary), modifier = Modifier.padding(top = 6.dp), textAlign = TextAlign.Center)
         }
-        if (speechStatus.startsWith("Connecting to Android") ||
-            speechStatus.startsWith("Android speech service") ||
-            speechStatus.startsWith("Speech detected") ||
-            speechStatus.startsWith("Listen test") ||
-            speechStatus.contains("speech dialog fallback", ignoreCase = true)
-        ) {
+        if (listenTimeline != "No listen attempt yet.") {
             Text("LIVE INPUT LEVEL", style = FridayType.Technical, modifier = Modifier.padding(top = 8.dp))
             LinearProgressIndicator(progress = inputLevel, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
             Text("LISTEN TIMELINE · $listenTimeline", style = FridayType.Technical, modifier = Modifier.fillMaxWidth().padding(top = 6.dp), textAlign = TextAlign.Center)
@@ -209,7 +204,12 @@ internal fun PresenceSurface(
                 }
                 TextButton(onClick = onListenTestClick) {
                     Text(
-                        if (speechStatus.startsWith("Listen test active")) "STOP LISTEN TEST" else "LISTEN TEST · VOICE TURN",
+                        if (speechStatus.startsWith("Connecting to Android") ||
+                            speechStatus.startsWith("Android speech service") ||
+                            speechStatus.startsWith("Speech detected") ||
+                            speechStatus.startsWith("Speech ended") ||
+                            speechStatus.contains("opening system speech dialog", ignoreCase = true)
+                        ) "STOP LISTEN TEST" else "LISTEN TEST · VOICE TURN",
                         style = FridayType.Label.copy(color = FridayColors.CoreIdle)
                     )
                 }
