@@ -140,7 +140,7 @@ class SimpleSystemSpeechRecognizerPort(
             SpeechRecognizer.ERROR_SERVER -> "recognition server failed"
             SpeechRecognizer.ERROR_CLIENT -> "recognizer client error"
             SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "no speech was heard before timeout"
-            SpeechRecognizer.ERROR_NO_MATCH -> "speech was heard but no words were recognized"
+            SpeechRecognizer.ERROR_NO_MATCH -> "no recognition result matched; this does not establish whether speech was detected"
             SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "recognizer is already busy"
             SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "microphone permission is missing"
             SpeechRecognizer.ERROR_TOO_MANY_REQUESTS -> "too many recognition requests"
