@@ -17,7 +17,7 @@ class SimpleSystemSpeechRecognizerPortTest {
             SpeechRecognizer.ERROR_SERVER to "recognition server failed",
             SpeechRecognizer.ERROR_CLIENT to "recognizer client error",
             SpeechRecognizer.ERROR_SPEECH_TIMEOUT to "no speech was heard before timeout",
-            SpeechRecognizer.ERROR_NO_MATCH to "speech was heard but no words were recognized",
+            SpeechRecognizer.ERROR_NO_MATCH to "no recognition result matched; this does not establish whether speech was detected",
             SpeechRecognizer.ERROR_RECOGNIZER_BUSY to "recognizer is already busy",
             SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS to "microphone permission is missing",
             SpeechRecognizer.ERROR_TOO_MANY_REQUESTS to "too many recognition requests",
