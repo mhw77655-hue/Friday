@@ -10,7 +10,8 @@ index 0000000..0000000 100644
 +        // receive anonymous storage and follow the existing conversion path.
 +        ldr     x16, [x21, #LD_MAP]
 +        cbz     x16, .Lml_plan_anon
-+        ldp     x16, x17, [x9, #ME_FMT]
++        ldr     x16, [x9, #ME_FMT]
++        ldr     x17, [x9, #ME_RP]
 +        orr     x16, x16, x17
 +        cbnz    x16, .Lml_plan_anon
 +        mov     x16, #-1
