@@ -734,7 +734,7 @@ class BodyCoordinator(
         emitEvent(BodyEvent.SpeechStart)
         SpeechBridge.updateStatus(
             if (advancedLocalVoice) "Listen test active · speak now · " + locale.toLanguageTag()
-            else "Connecting to Android speech service · " + locale.toLanguageTag()
+            else "Connecting to Android speech service · wait for tone + vibration · " + locale.toLanguageTag()
         )
         recognizer.recognize(
             locale = locale,
