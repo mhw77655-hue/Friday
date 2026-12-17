@@ -320,26 +320,27 @@ class BodyCoordinator(
         // and selected only when the owner enables Advanced local voice.
         val simplePort = SimpleSystemSpeechRecognizerPort(
             context = context,
-            onListeningStatus = { status -> SpeechBridge.updateStatus(status) }
-        ) { code, description ->
-            val message = "Speech recognition error $code: $description"
-            SpeechBridge.recordFailure(context, message)
-            SpeechBridge.updateStatus(message)
-            failureSurface.report(
-                ai.friday.assistant.failure.FailureReport(
-                    subsystem = "STT_PLATFORM",
-                    operation = "recognize",
-                    severity = ai.friday.assistant.failure.FailureSeverity.RECOVERABLE,
-                    category = ai.friday.assistant.failure.FailureCategory.STT,
-                    message = message,
-                    source = "SimpleSystemSpeechRecognizerPort",
-                    cause = "SpeechRecognizer.ERROR_$code",
-                    dependency = languageRouter.currentLanguage.value.code,
-                    recoverability = ai.friday.assistant.failure.Recoverability.RETRYABLE,
-                    recoveryAction = ai.friday.assistant.failure.RecoveryAction.RETRY
+            onErrorReported = { code, description ->
+                val message = "Speech recognition error $code: $description"
+                SpeechBridge.recordFailure(context, message)
+                SpeechBridge.updateStatus(message)
+                failureSurface.report(
+                    ai.friday.assistant.failure.FailureReport(
+                        subsystem = "STT_PLATFORM",
+                        operation = "recognize",
+                        severity = ai.friday.assistant.failure.FailureSeverity.RECOVERABLE,
+                        category = ai.friday.assistant.failure.FailureCategory.STT,
+                        message = message,
+                        source = "SimpleSystemSpeechRecognizerPort",
+                        cause = "SpeechRecognizer.ERROR_$code",
+                        dependency = languageRouter.currentLanguage.value.code,
+                        recoverability = ai.friday.assistant.failure.Recoverability.RETRYABLE,
+                        recoveryAction = ai.friday.assistant.failure.RecoveryAction.RETRY
+                    )
                 )
-            )
-        }
+            },
+            onListeningStatus = { status -> SpeechBridge.updateStatus(status) }
+        )
         val advancedPort = HybridVoiceSpeechRecognizerPort(
             context = context,
             scope = backgroundScope,
