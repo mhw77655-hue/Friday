@@ -152,6 +152,60 @@ class GgufInspectorTest {
         }
     }
 
+
+    @Test
+    fun mapsOnlyContiguousDirectQwen3TensorRuns() {
+        val file = File.createTempFile("friday-gguf-qwen3-map-", ".gguf")
+        try {
+            file.writeBytes(
+                tensorFixture(
+                    architecture = "qwen3",
+                    tensors = listOf(
+                        FixtureTensor("blk.0.attn_q.weight", 12, 0L, 576),
+                        FixtureTensor("blk.0.attn_k.weight", 12, 576L, 576),
+                        FixtureTensor("blk.0.attn_v.weight", 12, 1152L, 576),
+                        FixtureTensor("blk.0.ffn_gate.weight", 12, 1728L, 576),
+                        FixtureTensor("blk.0.ffn_up.weight", 12, 2304L, 576),
+                        FixtureTensor("blk.0.attn_output.weight", 12, 2880L, 576),
+                        FixtureTensor("blk.0.ffn_down.weight", 12, 3456L, 576)
+                    )
+                )
+            )
+            val profile = GgufInspector.inspect(file).runtimeMemoryProfile
+            assertTrue(profile.hasCompleteEstimate)
+            assertEquals(7L * 576L, profile.directWeightBytes)
+            assertEquals(7L * 576L, profile.fileBackedWeightBytes)
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun doesNotCountNoncontiguousFusedQkvAsFileBacked() {
+        val file = File.createTempFile("friday-gguf-qwen3-gap-", ".gguf")
+        try {
+            file.writeBytes(
+                tensorFixture(
+                    architecture = "qwen3",
+                    tensors = listOf(
+                        FixtureTensor("blk.0.attn_q.weight", 12, 0L, 576),
+                        FixtureTensor("blk.0.attn_k.weight", 12, 1152L, 576),
+                        FixtureTensor("blk.0.attn_v.weight", 12, 576L, 576),
+                        FixtureTensor("blk.0.ffn_gate.weight", 12, 1728L, 576),
+                        FixtureTensor("blk.0.ffn_up.weight", 12, 2304L, 576),
+                        FixtureTensor("blk.0.attn_output.weight", 12, 2880L, 576),
+                        FixtureTensor("blk.0.ffn_down.weight", 12, 3456L, 576)
+                    )
+                )
+            )
+            val profile = GgufInspector.inspect(file).runtimeMemoryProfile
+            assertEquals(7L * 576L, profile.directWeightBytes)
+            assertEquals(4L * 576L, profile.fileBackedWeightBytes)
+        } finally {
+            file.delete()
+        }
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectsMagicOnlyFakeFixture() {
         val file = File.createTempFile("friday-gguf-fake-", ".gguf")
