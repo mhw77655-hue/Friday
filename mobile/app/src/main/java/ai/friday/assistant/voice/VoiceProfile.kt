@@ -65,3 +65,7 @@ val DefaultFridayVoiceProfile = VoiceProfile(
     qualityPreference = VoiceQuality.HIGH,
     resourcePreference = ResourcePreference.BALANCED
 )
+
+/** Keep normal Friday replies on Android's system TTS provider. */
+internal fun systemTtsReplyProfile(profile: VoiceProfile): VoiceProfile =
+    profile.copy(preferredProvider = "system")
