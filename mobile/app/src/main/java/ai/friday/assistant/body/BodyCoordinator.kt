@@ -722,9 +722,9 @@ class BodyCoordinator(
         if (advancedLocalVoice) {
             VoiceListenTrace.event("recognition.listen_test_started", "requiresExclusiveMicrophone=${recognizer.requiresExclusiveMicrophone}")
             FridayMic.recordListenTraceSnapshot(context, "before_recognizer_handoff")
-            if (recognizer.requiresExclusiveMicrophone) FridayMic.stop()
-            else FridayMic.start(backgroundScope)
         }
+        if (recognizer.requiresExclusiveMicrophone) FridayMic.stop()
+        else if (advancedLocalVoice) FridayMic.start(backgroundScope)
         SpeechBridge.clearPartialTranscript()
         SpeechBridge.updateInputLevel(0f)
         SpeechBridge.updateListenTimeline("Attempt started · waiting for Android speech callbacks")
@@ -1035,10 +1035,8 @@ class BodyCoordinator(
 
         // The local habitat path consumes FridayMic's already captured utterance.
         // Only the Android on-device fallback needs to take the microphone lease itself.
-        if (VoiceInputSettings.isAdvancedLocalEnabled(context)) {
-            if (recognizer.requiresExclusiveMicrophone) FridayMic.stop()
-            else FridayMic.start(backgroundScope)
-        }
+        if (recognizer.requiresExclusiveMicrophone) FridayMic.stop()
+        else if (VoiceInputSettings.isAdvancedLocalEnabled(context)) FridayMic.start(backgroundScope)
 
         val locale = when (languageRouter.currentLanguage.value) {
             LanguageRouter.Language.EGYPTIAN_ARABIC -> java.util.Locale("ar", "EG")
