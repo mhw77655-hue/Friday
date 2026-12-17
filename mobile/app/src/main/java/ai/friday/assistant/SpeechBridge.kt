@@ -1,6 +1,10 @@
 package ai.friday.assistant
 
 import android.content.Context
+import android.content.Intent
+import android.speech.RecognizerIntent
+import android.app.Activity
+import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,6 +23,49 @@ object SpeechBridge {
 
     private val _failureMessage = MutableStateFlow("")
     val failureMessage: StateFlow<String> = _failureMessage.asStateFlow()
+
+    private val _inputLevel = MutableStateFlow(0f)
+    val inputLevel: StateFlow<Float> = _inputLevel.asStateFlow()
+
+    private val _listenTimeline = MutableStateFlow("No listen attempt yet.")
+    val listenTimeline: StateFlow<String> = _listenTimeline.asStateFlow()
+
+    @Volatile private var systemSpeechDialogLauncher: ((Intent) -> Unit)? = null
+    @Volatile private var pendingSystemSpeechResult: ((String?) -> Unit)? = null
+
+    fun updateInputLevel(level: Float) { _inputLevel.value = level.coerceIn(0f, 1f) }
+    fun updateListenTimeline(value: String) { _listenTimeline.value = value }
+
+    fun installSystemSpeechDialogLauncher(launcher: ((Intent) -> Unit)?) {
+        systemSpeechDialogLauncher = launcher
+    }
+
+    fun launchSystemSpeechDialog(locale: Locale, onResult: (String?) -> Unit): Boolean {
+        val launcher = systemSpeechDialogLauncher ?: return false
+        if (pendingSystemSpeechResult != null) return false
+        pendingSystemSpeechResult = onResult
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, locale.toLanguageTag())
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, locale.toLanguageTag())
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to Friday")
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+        }
+        return runCatching { launcher(intent); true }.getOrElse {
+            pendingSystemSpeechResult = null
+            false
+        }
+    }
+
+    fun completeSystemSpeechDialog(resultCode: Int, data: Intent?) {
+        val callback = pendingSystemSpeechResult
+        pendingSystemSpeechResult = null
+        val transcript = if (resultCode == Activity.RESULT_OK) {
+            data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull { it.isNotBlank() }
+        } else null
+        callback?.invoke(transcript)
+    }
 
     fun restoreFailure(context: Context) {
         _failureMessage.value = context.applicationContext.getSharedPreferences("friday_voice_diagnostics", Context.MODE_PRIVATE)
