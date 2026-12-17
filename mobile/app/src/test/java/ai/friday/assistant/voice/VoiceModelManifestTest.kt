@@ -24,7 +24,9 @@ class VoiceModelManifestTest {
     @Test fun defaultEnglishVoiceDoesNotSelectAnUnprovisionablePiperPack() {
         assertEquals("system", defaultVoiceProviderForLanguage("en"))
         assertEquals("system", defaultVoiceProviderForLanguage("en", "piper"))
-        assertEquals("sherpa-arabic", defaultVoiceProviderForLanguage("ar-EG", "system"))
+        // The simple voice path explicitly selects Android TTS for Arabic too.
+        assertEquals("system", defaultVoiceProviderForLanguage("ar-EG", "system"))
+        // Legacy callers asking for the neural provider retain the old migration.
         assertEquals("sherpa-arabic", defaultVoiceProviderForLanguage("ar-EG", "piper"))
         assertFalse(VoiceModelManifest.ALL.any { it.providerId == "piper" })
     }
