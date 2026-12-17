@@ -648,4 +648,65 @@ class NanoSymbioticPolicyTest {
         assertTrue(admission.requiredMemoryMb > host.availableMemoryMb)
     }
 
+
+    @Test
+    fun `verified file backed dense weights reduce anonymous load without weakening Android reserve`() {
+        val host = HostResourceState(
+            availableMemoryMb = 2_371,
+            cpuLoadPercent = 64.0,
+            thermalLevel = 0,
+            batteryPercent = 22,
+            isCharging = false,
+            availableStorageMb = 10_240,
+            totalMemoryMb = 7_397,
+            memoryThresholdMb = 432
+        )
+        val mib = 1024L * 1024L
+        val workingSet = ModelWorkingSetEstimate(
+            modelFileBytes = 396_704_416L,
+            directWeightBytes = 205L * mib,
+            convertedWeightBytes = 218L * mib,
+            auxiliaryBytes = 6L * mib,
+            complete = true,
+            fileBackedWeightBytes = 205L * mib
+        )
+
+        val admission = policy.admitModel(host, workingSet, requestedContextTokens = 4_096)
+
+        assertTrue(admission.allowed)
+        assertEquals(205L, admission.fileBackedWeightMb)
+        assertEquals(224L, admission.estimatedResidentWeightMb)
+        assertEquals(2_303L, admission.requiredMemoryMb)
+        assertEquals(1_536L, effectiveModelAdmissionReserveMb(0L, 0L, 0L, 7_397L, 432L))
+        assertTrue(admission.reason.contains("file-backed 205"))
+    }
+
+    @Test
+    fun `file backed admission remains fail closed when protected headroom is insufficient`() {
+        val host = HostResourceState(
+            availableMemoryMb = 2_302,
+            cpuLoadPercent = 64.0,
+            thermalLevel = 0,
+            batteryPercent = 22,
+            isCharging = false,
+            availableStorageMb = 10_240,
+            totalMemoryMb = 7_397,
+            memoryThresholdMb = 432
+        )
+        val mib = 1024L * 1024L
+        val workingSet = ModelWorkingSetEstimate(
+            modelFileBytes = 396_704_416L,
+            directWeightBytes = 205L * mib,
+            convertedWeightBytes = 218L * mib,
+            auxiliaryBytes = 6L * mib,
+            complete = true,
+            fileBackedWeightBytes = 205L * mib
+        )
+
+        val admission = policy.admitModel(host, workingSet, requestedContextTokens = 4_096)
+
+        assertFalse(admission.allowed)
+        assertEquals(2_303L, admission.requiredMemoryMb)
+        assertEquals(1_536L, effectiveModelAdmissionReserveMb(0L, 0L, 0L, 7_397L, 432L))
+    }
 }
