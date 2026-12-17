@@ -30,6 +30,13 @@ ACTUAL="$(git -C "$WORK" rev-parse HEAD)"
   exit 2
 }
 
+# Friday-only patch: demand-page direct-layout dense matrices from the verified
+# model file. Converted/interleaved tensors retain the pinned upstream copy path.
+PATCH_FILE="$ROOT/scripts/patches/llm.asm/0001-demand-page-direct-matrices.patch"
+test -s "$PATCH_FILE"
+git -C "$WORK" apply --check "$PATCH_FILE"
+git -C "$WORK" apply "$PATCH_FILE"
+
 # Keep a portable ARMv8.0 worker for devices without dotprod/LSE. It supports
 # models whose matrix formats can be converted to Q8_0; it deliberately rejects
 # Q4_K matrices, which require the optimized SDOT worker.
