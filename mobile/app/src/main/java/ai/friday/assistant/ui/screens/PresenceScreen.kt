@@ -209,7 +209,7 @@ internal fun PresenceSurface(
                 }
                 TextButton(onClick = onListenTestClick) {
                     Text(
-                        if (speechStatus.startsWith("Listen test active")) "STOP LISTEN TEST" else "LISTEN TEST · STT ONLY",
+                        if (speechStatus.startsWith("Listen test active")) "STOP LISTEN TEST" else "LISTEN TEST · VOICE TURN",
                         style = FridayType.Label.copy(color = FridayColors.CoreIdle)
                     )
                 }
