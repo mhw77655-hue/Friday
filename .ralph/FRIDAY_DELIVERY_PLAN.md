@@ -5285,3 +5285,8 @@ The dedicated Android Live Control v2 path is now proven end-to-end for authenti
 - PR-head Android/JVM, cloud contract and full build workflows are pending at this plan revision; do not claim them passed until the exact candidate reports success.
 - This repair does not claim Moonshine model activation. Its admission remains fail-closed until measured memory is sufficient. A smaller ASR model or a separately measured voice-specific budget requires a real peak-PSS/foreground-responsiveness benchmark before promotion.
 - Physical acceptance remains open: install a signed candidate, speak an actual English utterance and Egyptian Arabic utterance, verify transcript → cognition → reply → audible TTS, test interruption/return-to-idle, and capture per-process PSS and memory headroom. No release publication is authorized by this entry.
+
+
+## Active execution instruction
+
+The owner has established a standing continuation rule: whenever he says **continue**, resume implementation from live repository/device evidence and follow the execution order, engineering loop and completion standard in [CONTINUOUS_COMPLETION_DIRECTIVE.md](CONTINUOUS_COMPLETION_DIRECTIVE.md). This instruction governs execution discipline; it does not replace or reorder the objectives and acceptance criteria in this canonical plan. Keep this plan and the objective ledger synchronized with verified work.
