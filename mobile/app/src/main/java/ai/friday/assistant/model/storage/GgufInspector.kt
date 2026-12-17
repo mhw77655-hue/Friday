@@ -6,16 +6,18 @@ import java.nio.ByteOrder
 
 /**
  * Conservative resident-memory profile for the pinned AArch64 GGUF loader.
- * Direct-format Q8_0/Q4_K matrices are backed by the worker's read-only
- * whole-file mapping and are demand-paged by the Linux kernel. Formats without
- * a native matrix kernel are converted into anonymous Q8_0 allocations. The
- * admission profile keeps those mapped and converted byte classes separate.
+ * Direct-format Q8_0/Q4_K matrices can be backed by the worker's read-only
+ * whole-file mapping when their GGUF runs are contiguous and need no repack.
+ * Other direct matrices are conservatively charged as anonymous until mapped
+ * coverage is proven. Unsupported formats are converted into Q8_0 allocations.
  */
 data class GgufRuntimeMemoryProfile(
     val directWeightBytes: Long = 0L,
     val convertedWeightBytes: Long = 0L,
     val auxiliaryBytes: Long = 0L,
-    val unknownTensorCount: Int = 0
+    val unknownTensorCount: Int = 0,
+    /** Direct matrix bytes the pinned worker can map as one contiguous GGUF range. */
+    val fileBackedWeightBytes: Long = 0L
 ) {
     val hasCompleteEstimate: Boolean get() = unknownTensorCount == 0
 }
@@ -257,6 +259,68 @@ object GgufInspector {
         return Math.multiplyExact(Math.multiplyExact(rows, rowWidth / format.elements), format.bytes)
     }
 
+    private fun mappedDirectWeightBytes(
+        architecture: String,
+        tensors: List<TensorDescriptor>,
+        directTensors: List<TensorDescriptor>
+    ): Long {
+        if (architecture != "qwen3") return 0L
+        val byName = tensors.associateBy { it.name }
+        val directByName = directTensors.associateBy { it.name }
+        val fusedNames = linkedSetOf<String>()
+        val mappedNames = linkedSetOf<String>()
+
+        fun addContiguousGroup(names: List<String>) {
+            fusedNames += names
+            val group = names.map { directByName[it] ?: return }
+            if (group.map { it.type }.distinct().size != 1) return
+            val rowBytes = group.map { descriptor ->
+                val rows = descriptor.dimensions.getOrNull(1) ?: return
+                val bytes = descriptor.storageBytes ?: return
+                if (rows <= 0L || bytes % rows != 0L) return
+                bytes / rows
+            }
+            if (rowBytes.distinct().size != 1) return
+            for (index in 0 until group.lastIndex) {
+                val current = group[index]
+                val next = group[index + 1]
+                val currentBytes = current.storageBytes ?: return
+                if (Math.addExact(current.offset, currentBytes) != next.offset) return
+            }
+            group.forEach { mappedNames += it.name }
+        }
+
+        if (architecture == "qwen3") {
+            val layerNumbers = tensors.mapNotNull { descriptor ->
+                Regex("^blk\\.(\\d+)\\.attn_[qkv]\\.weight$")
+                    .matchEntire(descriptor.name)?.groupValues?.get(1)
+            }.toSet()
+            layerNumbers.forEach { layer ->
+                addContiguousGroup(listOf(
+                    "blk.$layer.attn_q.weight",
+                    "blk.$layer.attn_k.weight",
+                    "blk.$layer.attn_v.weight"
+                ))
+                addContiguousGroup(listOf(
+                    "blk.$layer.ffn_gate.weight",
+                    "blk.$layer.ffn_up.weight"
+                ))
+            }
+        }
+
+        // All remaining Qwen3 direct matrices are single-run entries in the
+        // pinned GGUF planner. The tied embedding is excluded because the
+        // loader may extend its resident rows beyond the tensor descriptor.
+        directTensors.forEach { descriptor ->
+            if (descriptor.name !in fusedNames && descriptor.name != "token_embd.weight") {
+                mappedNames += descriptor.name
+            }
+        }
+        return mappedNames.sumOf { name ->
+            directByName[name]?.storageBytes ?: 0L
+        }
+    }
+
     private fun buildRuntimeMemoryProfile(
         architecture: String,
         tensors: List<TensorDescriptor>,
@@ -284,6 +348,7 @@ object GgufInspector {
         var convertedBytes = 0L
         var auxiliaryBytes = headerAndTokenizerBytes.coerceAtLeast(0L)
         var unknown = 0
+        val directTensors = mutableListOf<TensorDescriptor>()
 
         tensors.forEach { tensor ->
             val storageBytes = tensor.storageBytes
@@ -326,8 +391,15 @@ object GgufInspector {
                 convertedBytes = Math.addExact(convertedBytes, q8Bytes)
             } else {
                 directBytes = Math.addExact(directBytes, storageBytes)
+                directTensors += tensor
             }
         }
+
+        // The native planner fuses Q/K/V and gate/up into multi-run matrices.
+        // The worker can map such a matrix only when every run is contiguous
+        // in file order and has the same row layout. Charge uncertain groups
+        // as anonymous rather than assuming the whole direct class is mapped.
+        val fileBackedBytes = mappedDirectWeightBytes(architecture, tensors, directTensors)
 
         // The pinned loader reserves up to LD_EMB_EXTRA (64) rows beyond
         // the vocabulary in the tied embedding matrix. Those rows overlap the
@@ -362,7 +434,8 @@ object GgufInspector {
             directWeightBytes = directBytes,
             convertedWeightBytes = convertedBytes,
             auxiliaryBytes = auxiliaryBytes,
-            unknownTensorCount = unknown
+            unknownTensorCount = unknown,
+            fileBackedWeightBytes = fileBackedBytes
         )
     }
 }
