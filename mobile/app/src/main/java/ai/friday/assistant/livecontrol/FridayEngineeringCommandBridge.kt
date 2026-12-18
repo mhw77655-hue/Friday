@@ -832,7 +832,9 @@ internal object FridayEngineeringCommandBridge {
                             convertedWeightBytes = memory.convertedWeightBytes,
                             auxiliaryBytes = memory.auxiliaryBytes,
                             complete = memory.hasCompleteEstimate,
-                            fileBackedWeightBytes = memory.fileBackedWeightBytes
+                            fileBackedWeightBytes = memory.fileBackedWeightBytes,
+                            contextBytesPerToken = memory.contextBytesPerToken
+                                ?: ai.friday.assistant.symbiosis.DEFAULT_CONTEXT_BYTES_PER_TOKEN
                         ),
                         requestedContextTokens = 512
                     )
@@ -907,7 +909,9 @@ internal object FridayEngineeringCommandBridge {
                                 convertedWeightBytes = profile.convertedWeightBytes,
                                 auxiliaryBytes = profile.auxiliaryBytes,
                                 complete = profile.hasCompleteEstimate,
-                                fileBackedWeightBytes = profile.fileBackedWeightBytes
+                                fileBackedWeightBytes = profile.fileBackedWeightBytes,
+                                contextBytesPerToken = profile.contextBytesPerToken
+                                    ?: ai.friday.assistant.symbiosis.DEFAULT_CONTEXT_BYTES_PER_TOKEN
                             ),
                             requestedContextTokens = 4096
                         )
@@ -974,6 +978,8 @@ internal object FridayEngineeringCommandBridge {
             .put("converted_q8_weight_mb", mib(profile.convertedWeightBytes))
             .put("auxiliary_mb", mib(profile.auxiliaryBytes))
             .put("estimated_resident_mb", mib(residentBytes))
+            .put("context_bytes_per_token", profile.contextBytesPerToken ?: JSONObject.NULL)
+            .put("estimated_context_memory_mb", admission?.estimatedContextMemoryMb ?: JSONObject.NULL)
             .put("resident_weights_already_loaded", admission?.residentWeightsAlreadyLoaded ?: false)
             .put("should_unload_resident_model", admission?.shouldUnloadResidentModel ?: false)
             .put("required_memory_semantics", if (admission?.residentWeightsAlreadyLoaded == true) {
