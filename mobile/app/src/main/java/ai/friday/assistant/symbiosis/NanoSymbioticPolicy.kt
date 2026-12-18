@@ -128,14 +128,17 @@ data class ModelWorkingSetEstimate(
     val complete: Boolean,
     /** Direct-layout tensor bytes backed by the verified read-only model mapping. */
     val fileBackedWeightBytes: Long = 0L,
-    /** Native K+V cache bytes per token, derived from the GGUF architecture metadata. */
-    val contextBytesPerToken: Long = DEFAULT_CONTEXT_BYTES_PER_TOKEN
+    /** Native K+V cache bytes per token, derived from GGUF architecture metadata. */
+    val contextBytesPerToken: Long? = null
 ) {
     init {
         require(modelFileBytes > 0L)
         require(directWeightBytes >= 0L && convertedWeightBytes >= 0L && auxiliaryBytes >= 0L)
         require(fileBackedWeightBytes in 0L..directWeightBytes)
-        require(contextBytesPerToken > 0L)
+        require(contextBytesPerToken == null || contextBytesPerToken > 0L)
+        require(!complete || contextBytesPerToken != null) {
+            "A complete GGUF working-set estimate must include native K/V cache geometry."
+        }
     }
 }
 
@@ -246,12 +249,12 @@ class NanoSymbioticPolicy {
         requestedContextTokens: Int,
         additionalReserveMb: Long = 0L
     ): ModelAdmission {
-        if (!workingSet.complete) {
+        if (!workingSet.complete || workingSet.contextBytesPerToken == null) {
             return ModelAdmission(
                 allowed = false,
                 contextTokens = 0,
                 requiredMemoryMb = Long.MAX_VALUE,
-                reason = "GGUF resident-memory profile is incomplete; refusing model load rather than guessing the conversion allocation size.",
+                reason = "GGUF resident-memory profile or native K/V cache geometry is incomplete; refusing model load rather than guessing allocations.",
                 plan = plan(host)
             )
         }
@@ -275,7 +278,7 @@ class NanoSymbioticPolicy {
             convertedWeightMb = convertedWeightMb,
             auxiliaryMemoryMb = auxiliaryMemoryMb,
             fileBackedWeightMb = ceil(workingSet.fileBackedWeightBytes.toDouble() / (1024.0 * 1024.0)).toLong(),
-            contextBytesPerToken = workingSet.contextBytesPerToken,
+            contextBytesPerToken = requireNotNull(workingSet.contextBytesPerToken),
             estimateDescription = "GGUF resident"
         )
     }
@@ -293,12 +296,12 @@ class NanoSymbioticPolicy {
         additionalReserveMb: Long = 0L
     ): ModelAdmission {
         val currentPlan = plan(host)
-        if (!workingSet.complete) {
+        if (!workingSet.complete || workingSet.contextBytesPerToken == null) {
             return ModelAdmission(
                 allowed = false,
                 contextTokens = 0,
                 requiredMemoryMb = Long.MAX_VALUE,
-                reason = "Loaded GGUF memory profile is incomplete; refusing another inference turn rather than guessing scratch requirements.",
+                reason = "Loaded GGUF memory profile or native K/V cache geometry is incomplete; refusing another inference turn rather than guessing scratch requirements.",
                 plan = currentPlan,
                 residentWeightsAlreadyLoaded = true
             )
@@ -335,7 +338,7 @@ class NanoSymbioticPolicy {
         // but do not charge the mapped weight range a second time.
         val reserveMb = max(512L, max(currentPlan.memoryReserveMb, additionalReserveMb.coerceAtLeast(0L)))
         fun required(context: Int): Long =
-            contextMemoryMb(context, workingSet.contextBytesPerToken) + 192L + reserveMb
+            contextMemoryMb(context, requireNotNull(workingSet.contextBytesPerToken)) + 192L + reserveMb
 
         val selectedContext = if (blockedReason == null) {
             contexts.firstOrNull { host.availableMemoryMb >= required(it) }
@@ -364,7 +367,7 @@ class NanoSymbioticPolicy {
             convertedWeightMb = convertedWeightMb,
             auxiliaryMemoryMb = auxiliaryMemoryMb,
             fileBackedWeightMb = ceil(workingSet.fileBackedWeightBytes.toDouble() / (1024.0 * 1024.0)).toLong(),
-            estimatedContextMemoryMb = contextMemoryMb(contextForEstimate, workingSet.contextBytesPerToken),
+            estimatedContextMemoryMb = contextMemoryMb(contextForEstimate, requireNotNull(workingSet.contextBytesPerToken)),
             contextBytesPerToken = workingSet.contextBytesPerToken,
             residentWeightsAlreadyLoaded = true,
             shouldUnloadResidentModel = blockedReason != null
