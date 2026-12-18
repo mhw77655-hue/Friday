@@ -130,3 +130,6 @@ Phase 1 is **inventory started, not complete**. Phase 2 is **partial**. Phase 3 
 - Phase 1 path/object enumeration is complete for the current snapshot, but content coverage remains partial and is explicitly recorded. Phase 2 and Phase 3 are risk-weighted/partial rather than a line-by-line audit of every package and test. Phase 4 ranking is evidence-backed but should be treated as provisional until the not-examined items are covered.
 
 - PR #524's latest run #50335828833 completed SUCCESS: six JVM shards, source audit, emulator instrumentation and debug APK packaging passed. The signing gate was skipped, so it produced no production-signed APK. The one instrumentation test checks only `FLAG_ALLOW_BACKUP=0`; no cloud/device-transfer extraction-rule test exists.
+
+- PR #525 source review was expanded at head 22df296: the CognitiveEngine selects memories on ANY token overlap and passes entire selected memory content to the tombstone store. This can erase/suppress unrelated memories; the specific locker-code test does not cover generic-token collisions. The branch's token floor (<4 chars ignored), broad remember un-tombstoning, non-atomic rewrite, silent corrupt-line skip, missing VectorStore and false completed result remain unresolved.
+- The PR #525 current run #50340952282 was still in progress; no acceptance result.
