@@ -155,7 +155,7 @@ internal object WorkerProcessTelemetryReader {
             .firstOrNull { childPid ->
                 val commandLine = readBounded(procRoot.resolve("$childPid/cmdline"))
                     ?: return@firstOrNull false
-                val argv0 = commandLine.substringBefore('\\u0000').takeIf { it.isNotBlank() }
+                val argv0 = commandLine.substringBefore('\u0000').takeIf { it.isNotBlank() }
                     ?: return@firstOrNull false
                 argv0 == expectedExecutablePath || File(argv0).name == expectedName
             }
