@@ -2,14 +2,17 @@
 """Compare Friday's first-token logits with a pinned llama.cpp mmap reference.
 
 CI runs this against both the deterministic synthetic Qwen3 fixture and the
-pinned real Qwen3 0.6B Q8_0 artifact. Both runtimes receive identical token IDs
-from one fixed chat prompt, tokenized by the worker.
+pinned real Qwen3 0.6B Q8_0 artifact. llama.cpp tokenizes one fixed chat prompt;
+the worker receives those exact token IDs so the logits comparison isolates
+inference rather than tokenizer differences.
 The acceptance metric is max absolute logit error / reference logit spread;
 top-1 must also agree whenever the reference has a clear lead.
 """
 import argparse
+import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -31,16 +34,20 @@ def main():
     import eval_quant
     # The worker is AArch64 while the CI reference executable runs on x86_64.
     eval_quant.RUN_PREFIX = ["qemu-aarch64", "-cpu", "max"]
-    # Tokenize one fixed chat prompt with the worker, then give identical token
-    # IDs to both runtimes. This avoids hiding a tokenizer mismatch in logits.
-    tokens = eval_quant.tokenize(str(args.worker), str(args.gguf), PROMPT)
+    # llama.cpp tokenizes the fixed prompt and emits the reference logits in
+    # one model load. The same token IDs are then passed to the worker.
+    with tempfile.NamedTemporaryFile(prefix="friday-golden-tokens-", delete=False) as token_file:
+        token_path = Path(token_file.name)
+    try:
+        reference_run = subprocess.run(
+            [str(args.llama_reference), str(args.gguf), PROMPT, str(token_path)],
+            check=True, capture_output=True,
+        )
+        tokens = [int(value) for value in token_path.read_text(encoding="ascii").split(",") if value]
+    finally:
+        token_path.unlink(missing_ok=True)
     if not tokens:
-        raise AssertionError("worker tokenizer returned an empty fixed prompt")
-
-    reference_run = subprocess.run(
-        [str(args.llama_reference), str(args.gguf), ",".join(map(str, tokens))],
-        check=True, capture_output=True,
-    )
+        raise AssertionError("llama.cpp tokenizer returned an empty fixed prompt")
     reference = np.frombuffer(reference_run.stdout, dtype="<f4").copy()
     if reference.size != 151936:
         raise AssertionError(
