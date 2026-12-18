@@ -11,6 +11,9 @@ import ai.friday.assistant.model.PointEmbeddingModelBackend
 import ai.friday.assistant.model.ModelGenerationOptions
 import ai.friday.assistant.model.ModelGenerationFinishReason
 import ai.friday.assistant.model.ModelGenerationFailure
+import ai.friday.assistant.model.ModelBackendWorkerTelemetry
+import ai.friday.assistant.model.WorkerProcessTelemetryReader
+import ai.friday.assistant.model.WorkerProcessTelemetrySnapshot
 import java.io.ByteArrayOutputStream
 import java.io.EOFException
 import java.io.File
@@ -52,7 +55,7 @@ class Aarch64AsmModelBackend(
     private val workerExecutable: File,
     private val startupTimeoutMs: Long = 90_000L,
     private val gracefulStopTimeoutMs: Long = 2_000L
-) : StreamingModelBackend, PointEmbeddingModelBackend {
+) : StreamingModelBackend, PointEmbeddingModelBackend, ModelBackendWorkerTelemetry {
 
     private data class GenerationSettings(
         val maxTokens: Int,
@@ -69,6 +72,19 @@ class Aarch64AsmModelBackend(
         val output: java.io.OutputStream,
         val ready: AsmWorkerProtocol.Ready,
         val settings: GenerationSettings,
+        val modelId: String,
+        val workerPid: Long?,
+        val loadDurationMs: Long,
+        val baselineMinorFaults: Long?,
+        val baselineMajorFaults: Long?,
+        var previousMinorFaults: Long? = baselineMinorFaults,
+        var previousMajorFaults: Long? = baselineMajorFaults,
+        var generationCount: Long = 0L,
+        var firstTokenLatencyMs: Long? = null,
+        var lastGenerationDurationMs: Long? = null,
+        var lastGeneratedTokens: Long? = null,
+        var minorFaultDeltaLastGeneration: Long? = null,
+        var majorFaultDeltaLastGeneration: Long? = null,
         val ioLock: java.util.concurrent.locks.ReentrantLock =
             java.util.concurrent.locks.ReentrantLock()
     )
@@ -76,6 +92,10 @@ class Aarch64AsmModelBackend(
     private val nextHandle = AtomicLong(0)
     private companion object { const val POINT_STOP_REASON = 7L }
     private val sessions = ConcurrentHashMap<ModelHandle, Session>()
+
+    @Volatile private var lastWorkerTelemetry: WorkerProcessTelemetrySnapshot? = null
+
+    override fun workerTelemetrySnapshot(): WorkerProcessTelemetrySnapshot? = lastWorkerTelemetry
 
     override suspend fun loadModel(config: ModelBackendConfig): ModelHandle =
         ai.friday.assistant.diagnostics.FridayRuntimeTrace.traceSuspend(
@@ -118,6 +138,7 @@ class Aarch64AsmModelBackend(
             require(workerExecutable.isFile && workerExecutable.canExecute()) {
                 "The packaged AArch64 worker is missing or not executable: ${workerExecutable.absolutePath}"
             }
+            val loadStartedAtNs = System.nanoTime()
             val process = ProcessBuilder(
                 workerExecutable.absolutePath,
                 "-m", modelPath.absolutePath,
@@ -127,6 +148,8 @@ class Aarch64AsmModelBackend(
             ).directory(modelPath.parentFile)
                 .redirectErrorStream(false)
                 .start()
+            val workerPid = runCatching { process.pid() }.getOrNull()
+            val initialProcSample = workerPid?.let(WorkerProcessTelemetryReader::read)
 
             val stderrTail = StringBuilder()
             Thread({
@@ -172,13 +195,20 @@ class Aarch64AsmModelBackend(
                     "Worker context ${ready.contextLength} is smaller than requested $contextLength."
                 }
                 val handle = ModelHandle(nextHandle.incrementAndGet(), config.modelId)
-                sessions[handle] = Session(
+                val session = Session(
                     process = process,
                     input = process.inputStream,
                     output = process.outputStream,
                     ready = ready,
-                    settings = settings
+                    settings = settings,
+                    modelId = config.modelId,
+                    workerPid = workerPid,
+                    loadDurationMs = elapsedMs(loadStartedAtNs),
+                    baselineMinorFaults = initialProcSample?.minorFaults,
+                    baselineMajorFaults = initialProcSample?.majorFaults
                 )
+                sessions[handle] = session
+                refreshWorkerTelemetry(session, workerActive = true)
                 handle
             } catch (timeout: TimeoutException) {
                 process.destroyForcibly()
@@ -292,6 +322,9 @@ class Aarch64AsmModelBackend(
                 session.output.flush()
             }
 
+            val generationStartedAtNs = System.nanoTime()
+            var firstTokenLatencyMs: Long? = null
+            var doneGeneratedTokens: Long? = null
             var finished = false
             var sequence = 0L
             var emittedChars = 0
@@ -320,6 +353,9 @@ class Aarch64AsmModelBackend(
                             val (_, bytes) = AsmWorkerProtocol.parseToken(frame.payload)
                             generated.write(bytes)
                             tokenFrames++
+                            if (firstTokenLatencyMs == null) {
+                                firstTokenLatencyMs = elapsedMs(generationStartedAtNs)
+                            }
                             val completeText = decodeUtf8(generated.toByteArray(), endOfInput = false)
                             if (completeText.length > emittedChars) {
                                 val delta = completeText.substring(emittedChars)
@@ -329,6 +365,7 @@ class Aarch64AsmModelBackend(
                         }
                         AsmWorkerProtocol.Type.DONE -> {
                             val done = AsmWorkerProtocol.parseDone(frame.payload)
+                            doneGeneratedTokens = done.generatedTokens
                             require(done.generatedTokens == tokenFrames.toLong()) {
                                 "Worker DONE token count ${done.generatedTokens} did not match $tokenFrames TOKEN frames."
                             }
@@ -387,6 +424,11 @@ class Aarch64AsmModelBackend(
                         sessions.remove(handle, session)
                     }
                 }
+                session.firstTokenLatencyMs = firstTokenLatencyMs
+                session.lastGenerationDurationMs = elapsedMs(generationStartedAtNs)
+                session.lastGeneratedTokens = doneGeneratedTokens ?: tokenFrames.toLong()
+                session.generationCount += 1L
+                refreshWorkerTelemetry(session, workerActive = session.process.isAlive, generationSample = true)
             }
         } finally {
             session.ioLock.unlock()
@@ -508,6 +550,55 @@ class Aarch64AsmModelBackend(
             }
         }
 
+    private fun refreshWorkerTelemetry(
+        session: Session,
+        workerActive: Boolean,
+        generationSample: Boolean = false
+    ) {
+        val sample = session.workerPid?.let(WorkerProcessTelemetryReader::read)
+        val minorFaults = sample?.minorFaults
+        val majorFaults = sample?.majorFaults
+        val minorDelta = if (minorFaults != null && session.previousMinorFaults != null) {
+            (minorFaults - session.previousMinorFaults!!).coerceAtLeast(0L)
+        } else null
+        val majorDelta = if (majorFaults != null && session.previousMajorFaults != null) {
+            (majorFaults - session.previousMajorFaults!!).coerceAtLeast(0L)
+        } else null
+        if (generationSample) {
+            session.minorFaultDeltaLastGeneration = minorDelta
+            session.majorFaultDeltaLastGeneration = majorDelta
+        }
+        if (minorFaults != null) session.previousMinorFaults = minorFaults
+        if (majorFaults != null) session.previousMajorFaults = majorFaults
+
+        lastWorkerTelemetry = WorkerProcessTelemetrySnapshot(
+            modelId = session.modelId,
+            workerActive = workerActive && session.process.isAlive,
+            sampledAtEpochMs = System.currentTimeMillis(),
+            loadDurationMs = session.loadDurationMs,
+            vmRssKb = sample?.vmRssKb,
+            vmHwmKb = sample?.vmHwmKb,
+            rssAnonKb = sample?.rssAnonKb,
+            rssFileKb = sample?.rssFileKb,
+            pssKb = sample?.pssKb,
+            minorFaults = minorFaults,
+            majorFaults = majorFaults,
+            minorFaultsSinceLoad = if (minorFaults != null && session.baselineMinorFaults != null) {
+                (minorFaults - session.baselineMinorFaults!!).coerceAtLeast(0L)
+            } else null,
+            majorFaultsSinceLoad = if (majorFaults != null && session.baselineMajorFaults != null) {
+                (majorFaults - session.baselineMajorFaults!!).coerceAtLeast(0L)
+            } else null,
+            minorFaultDeltaLastGeneration = session.minorFaultDeltaLastGeneration,
+            majorFaultDeltaLastGeneration = session.majorFaultDeltaLastGeneration,
+            firstTokenLatencyMs = session.firstTokenLatencyMs,
+            lastGenerationDurationMs = session.lastGenerationDurationMs,
+            lastGeneratedTokens = session.lastGeneratedTokens,
+            generationCount = session.generationCount,
+            procfsStatus = sample?.status ?: "unavailable"
+        )
+    }
+
     private fun decodeUtf8(bytes: ByteArray, endOfInput: Boolean): String {
         val decoder = Charsets.UTF_8.newDecoder()
             .onMalformedInput(CodingErrorAction.REPORT)
@@ -533,6 +624,7 @@ class Aarch64AsmModelBackend(
     private suspend fun unloadModelInternal(handle: ModelHandle) {
         val session = sessions.remove(handle) ?: return
         withContext(Dispatchers.IO) {
+            refreshWorkerTelemetry(session, workerActive = session.process.isAlive)
             runCatching { session.output.close() } // EOF asks the worker to close cleanly.
             if (!session.process.waitFor(gracefulStopTimeoutMs, TimeUnit.MILLISECONDS)) {
                 session.process.destroy()
@@ -540,16 +632,25 @@ class Aarch64AsmModelBackend(
                     session.process.destroyForcibly()
                 }
             }
+            lastWorkerTelemetry = lastWorkerTelemetry?.copy(
+                workerActive = false,
+                sampledAtEpochMs = System.currentTimeMillis()
+            )
         }
     }
 
     /** Kill every child worker when the isolated inference service is torn down. */
     fun closeAll() {
         sessions.values.forEach { session ->
+            runCatching { refreshWorkerTelemetry(session, workerActive = session.process.isAlive) }
             runCatching { session.output.close() }
             runCatching { session.process.destroyForcibly() }
         }
         sessions.clear()
+        lastWorkerTelemetry = lastWorkerTelemetry?.copy(
+            workerActive = false,
+            sampledAtEpochMs = System.currentTimeMillis()
+        )
     }
 
     override fun isLoaded(handle: ModelHandle): Boolean =
