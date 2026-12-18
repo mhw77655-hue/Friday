@@ -14,7 +14,8 @@ class NanoAwareWorkingSetEstimateTest {
             convertedWeightBytes = 256L * 1024L * 1024L,
             auxiliaryBytes = 16L * 1024L * 1024L,
             unknownTensorCount = 0,
-            fileBackedWeightBytes = 64L * 1024L * 1024L
+            fileBackedWeightBytes = 64L * 1024L * 1024L,
+            contextBytesPerToken = 229_376L
         )
 
         val estimate = modelWorkingSetEstimate(
@@ -27,6 +28,7 @@ class NanoAwareWorkingSetEstimateTest {
         assertEquals(profile.fileBackedWeightBytes, estimate.fileBackedWeightBytes)
         assertEquals(profile.convertedWeightBytes, estimate.convertedWeightBytes)
         assertEquals(profile.auxiliaryBytes, estimate.auxiliaryBytes)
+        assertEquals(229_376L, estimate.contextBytesPerToken)
         assertTrue(estimate.complete)
     }
 
