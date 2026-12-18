@@ -293,7 +293,7 @@ class ProcessIsolatedModelBackend(context: Context) : StreamingModelBackend, Mod
                 InferenceService.KEY_RUNTIME_ACTIVE_POINT_EMBEDDINGS, 0
             ),
             workerTelemetry = response.getBundle(InferenceService.KEY_RUNTIME_WORKER_TELEMETRY)
-                ?.let(WorkerProcessTelemetrySnapshot::fromBundle)
+                ?.let { WorkerProcessTelemetrySnapshot.fromBundle(it) }
         )
     }
 
