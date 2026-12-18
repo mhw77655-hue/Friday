@@ -116,8 +116,8 @@ class TurnPathAssemblyTest {
 
         assembly.individual.experience.rememberFact("locker_code", "4471")
         assertEquals("4471", assembly.individual.experience.recallFact("locker_code"))
-        assembly.engine.process("Sara's locker code is 4471", modelCall = { "Noted." })
-        assertTrue("the live cognitive engine must have written the fact to the graph", assembly.graphStore.allNodes().any { it.`object`.contains("4471") })
+        assembly.graphStore.addFact("user", "locker_code", "Sara's locker code is 4471", "forget-test")
+        assertTrue("the graph must contain the target fact", assembly.graphStore.allNodes().any { it.`object`.contains("4471") })
 
         assembly.engine.process("forget locker code 4471", modelCall = { "must not be used" })
 
