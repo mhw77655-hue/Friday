@@ -914,10 +914,10 @@ class CognitiveEngine(
      * FORGET-PROPAGATION: route an explicit forget/remember directive through
      * the real conversation path. Called after processInput (so the turn index
      * and working-memory snapshot exist) and before pronoun routing. Returns a
-     * finished DIRECT_REPLY turn when the utterance was a forget directive that
-     * resolved a memory; clears the tombstone for an explicit remember and falls
-     * through to normal routing; null when no directive is present, the
-     * forgetting engine is unwired, or the fragment matched no memory.
+     * finished DIRECT_REPLY turn for every explicit forget directive, whether
+     * its target is in the body store, graph store, or not yet indexed; clears the
+     * tombstone for an explicit remember and falls through to normal routing;
+     * null only when no directive is present or the forgetting engine is unwired.
      */
     private suspend fun handleMemoryDirective(
         userText: String,
