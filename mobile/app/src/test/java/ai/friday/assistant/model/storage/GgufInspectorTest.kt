@@ -280,7 +280,7 @@ class GgufInspectorTest {
         header.putInt(3)
         header.putLong(tensors.size.toLong())
         val contextMetadataCount = if (architecture == "qwen35") 4L else 3L
-        header.putLong(2L + contextMetadataCount + if (chatTemplate == null) 0L else 1L)
+        header.putLong(1L + contextMetadataCount + if (chatTemplate == null) 0L else 1L)
         putString(header, "general.architecture")
         header.putInt(8)
         putString(header, architecture)
