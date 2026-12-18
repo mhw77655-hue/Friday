@@ -41,12 +41,12 @@ class NanoAwareWorkingSetEstimateTest {
             unknownTensorCount = 0
         )
         assertFalse(profile.hasCompleteEstimate)
-        assertFalse(
-            modelWorkingSetEstimate(
-                fileBytes = 300L * 1024L * 1024L,
-                profile = profile
-            ).complete
+        val estimate = modelWorkingSetEstimate(
+            fileBytes = 300L * 1024L * 1024L,
+            profile = profile
         )
+        assertFalse(estimate.complete)
+        assertEquals(null, estimate.contextBytesPerToken)
     }
 
     @Test
@@ -62,5 +62,6 @@ class NanoAwareWorkingSetEstimateTest {
         )
 
         assertFalse(estimate.complete)
+        assertEquals(null, estimate.contextBytesPerToken)
     }
 }
