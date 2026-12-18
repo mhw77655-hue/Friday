@@ -155,6 +155,7 @@ object GgufInspector {
                 "qwen3.attention.head_count_kv",
                 "qwen3.attention.key_length",
                 "qwen35.block_count",
+                "qwen35.full_attention_interval",
                 "qwen35.attention.head_count_kv",
                 "qwen35.attention.key_length"
             )
@@ -481,6 +482,16 @@ object GgufInspector {
         val kvHeads = metadata["$prefix.attention.head_count_kv"] ?: return null
         val headDim = metadata["$prefix.attention.key_length"] ?: return null
         if (layers <= 0L || kvHeads <= 0L || headDim <= 0L) return null
-        return Math.multiplyExact(Math.multiplyExact(Math.multiplyExact(layers, kvHeads), headDim), 8L)
+        val fullAttentionLayers = if (architecture == "qwen3") {
+            layers
+        } else {
+            val interval = metadata["qwen35.full_attention_interval"] ?: return null
+            if (interval <= 0L) return null
+            Math.addExact(layers, interval - 1L) / interval
+        }
+        return Math.multiplyExact(
+            Math.multiplyExact(Math.multiplyExact(fullAttentionLayers, kvHeads), headDim),
+            8L
+        )
     }
 }
