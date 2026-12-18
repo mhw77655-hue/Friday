@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-TOKENS = [151644, 872, 198, 1104, 1105, 151645, 198, 151644, 77091, 198]
+PROMPT = "<|im_start|>user\\nHello Friday.<|im_end|>\\n<|im_start|>assistant\\n"
 TOLERANCE = 0.05
 
 
@@ -23,15 +23,21 @@ def main():
     parser.add_argument("--worker", type=Path, required=True)
     parser.add_argument("--llama-reference", type=Path, required=True)
     parser.add_argument("--eval-quant", type=Path, required=True)
+    parser.add_argument("--label", default="fixture.qwen3")
     args = parser.parse_args()
 
     sys.path.insert(0, str(args.eval_quant.parent))
     import eval_quant
     # The worker is AArch64 while the CI reference executable runs on x86_64.
     eval_quant.RUN_PREFIX = ["qemu-aarch64", "-cpu", "max"]
+    # Tokenize one fixed chat prompt with the worker, then give identical token
+    # IDs to both runtimes. This avoids hiding a tokenizer mismatch in logits.
+    tokens = eval_quant.tokenize(str(args.worker), str(args.gguf), PROMPT)
+    if not tokens:
+        raise AssertionError("worker tokenizer returned an empty fixed prompt")
 
     reference_run = subprocess.run(
-        [str(args.llama_reference), str(args.gguf), ",".join(map(str, TOKENS))],
+        [str(args.llama_reference), str(args.gguf), ",".join(map(str, tokens))],
         check=True, capture_output=True,
     )
     reference = np.frombuffer(reference_run.stdout, dtype="<f4").copy()
@@ -41,7 +47,7 @@ def main():
         )
 
     worker = eval_quant.asm_logits(
-        str(args.worker), str(args.gguf), TOKENS, 2, int(reference.size)
+        str(args.worker), str(args.gguf), tokens, 2, int(reference.size)
     )[-1]
     if worker.shape != reference.shape:
         raise AssertionError(f"worker logits shape {worker.shape} != llama.cpp {reference.shape}")
@@ -59,7 +65,7 @@ def main():
     clear_lead = float(ordered[-1] - ordered[-2]) > 2.0 * max_abs
 
     print(
-        "tensor=fixture.qwen3.first_token_logits "
+        f"tensor={args.label}.first_token_logits "
         f"llama_cpp_top1={reference_top} worker_top1={worker_top} "
         f"max_abs={max_abs:.9g} spread={spread:.9g} "
         f"relative_spread_error={relative:.9g} tolerance={TOLERANCE:.3f} "
@@ -74,7 +80,7 @@ def main():
             f"first-token top-1 differs despite clear reference lead: "
             f"llama.cpp={reference_top}, worker={worker_top}"
         )
-    print("PASS tensor=fixture.qwen3.first_token_logits reference=llama.cpp")
+    print(f"PASS tensor={args.label}.first_token_logits reference=llama.cpp")
 
 
 if __name__ == "__main__":
