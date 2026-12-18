@@ -138,7 +138,10 @@ if [[ "${FRIDAY_COMPARE_UPSTREAM_BASELINE:-false}" == "true" ]]; then
   fi
 fi
 
-for model in synth-q3-q4km.gguf synth-q7-pieces.gguf; do
+# The all-Q8_0 synth-g1 fixture exercises the exact byte-identical direct-map
+# path (including the whole-file mapping lifetime), not only Q4/Q7 conversion.
+# Keep the existing mixed-quant and Q7-tokenizer fixtures as regression gates.
+for model in synth-g1.gguf synth-q3-q4km.gguf synth-q7-pieces.gguf; do
   "$PYTHON" "$WORK/scripts/gguf_ref.py" \
     --gguf "$GGUF_FIXTURES/$model" \
     --bin "$FAST_DEST" \
@@ -146,6 +149,14 @@ for model in synth-q3-q4km.gguf synth-q7-pieces.gguf; do
     --threads 2 --act-quant --tol 0.05 --tight 1e-5 --min-tight 1 \
     --tokens 17 --tokens 42,7 --tokens 900,33,5
 done
+
+# Also exercise direct-mapped Q8_0 with the portable ARMv8.0 worker.
+"$PYTHON" "$WORK/scripts/gguf_ref.py" \
+  --gguf "$GGUF_FIXTURES/synth-g1.gguf" \
+  --bin "$PORTABLE_DEST" \
+  --run "qemu-aarch64 -cpu cortex-a72" \
+  --threads 2 --act-quant --tol 0.05 --tight 1e-5 --min-tight 1 \
+  --tokens 17 --tokens 42,7 --tokens 900,33,5
 
 # Also force the interleaved Q4 kernel once; this catches regressions hidden by
 # the default scalar Q4 path while keeping the reference and token set fixed.
