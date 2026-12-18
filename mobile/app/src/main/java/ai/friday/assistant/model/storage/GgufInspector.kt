@@ -161,8 +161,8 @@ object GgufInspector {
             repeat(metadataCount.toInt()) {
                 val key = readString()
                 val type = readU32()
-                when {
-                    key in contextMetadataKeys -> {
+                when (key) {
+                    in contextMetadataKeys -> {
                         require(type == 4L || type == 5L || type == 10L || type == 11L) {
                             "GGUF $key metadata must be an integer."
                         }
