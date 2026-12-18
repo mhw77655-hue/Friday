@@ -650,7 +650,7 @@ class NanoSymbioticPolicyTest {
 
 
     @Test
-    fun `verified file backed dense weights reduce anonymous load without weakening Android reserve`() {
+    fun `Q4 conversion path stays blocked when exact Qwen3 KV cache would consume protected headroom`() {
         val host = HostResourceState(
             availableMemoryMb = 2_371,
             cpuLoadPercent = 64.0,
@@ -668,17 +668,53 @@ class NanoSymbioticPolicyTest {
             convertedWeightBytes = 218L * mib,
             auxiliaryBytes = 6L * mib,
             complete = true,
-            fileBackedWeightBytes = 205L * mib
+            fileBackedWeightBytes = 205L * mib,
+            contextBytesPerToken = 229_376L
         )
 
         val admission = policy.admitModel(host, workingSet, requestedContextTokens = 4_096)
 
-        assertTrue(admission.allowed)
+        assertFalse(admission.allowed)
         assertEquals(205L, admission.fileBackedWeightMb)
         assertEquals(224L, admission.estimatedResidentWeightMb)
-        assertEquals(2_334L, admission.requiredMemoryMb)
+        assertEquals(112L, admission.estimatedContextMemoryMb)
+        assertEquals(2_384L, admission.requiredMemoryMb)
         assertEquals(1_536L, effectiveModelAdmissionReserveMb(0L, 0L, 0L, 7_397L, 432L))
         assertTrue(admission.reason.contains("file-backed 205"))
+    }
+
+    @Test
+    fun `Q8 direct mapped resident can fit at 512 tokens without weakening Android reserve`() {
+        val host = HostResourceState(
+            availableMemoryMb = 2_371,
+            cpuLoadPercent = 64.0,
+            thermalLevel = 0,
+            batteryPercent = 22,
+            isCharging = false,
+            availableStorageMb = 10_240,
+            totalMemoryMb = 7_397,
+            memoryThresholdMb = 432
+        )
+        val mib = 1024L * 1024L
+        val workingSet = ModelWorkingSetEstimate(
+            modelFileBytes = 639_446_688L,
+            directWeightBytes = 600L * mib,
+            convertedWeightBytes = 0L,
+            auxiliaryBytes = 12L * mib,
+            complete = true,
+            fileBackedWeightBytes = 600L * mib,
+            contextBytesPerToken = 229_376L
+        )
+
+        val admission = policy.admitModel(host, workingSet, requestedContextTokens = 512)
+
+        assertTrue(admission.allowed)
+        assertEquals(512, admission.contextTokens)
+        assertEquals(600L, admission.fileBackedWeightMb)
+        assertEquals(12L, admission.estimatedResidentWeightMb)
+        assertEquals(112L, admission.estimatedContextMemoryMb)
+        assertEquals(2_172L, admission.requiredMemoryMb)
+        assertEquals(1_536L, effectiveModelAdmissionReserveMb(0L, 0L, 0L, 7_397L, 432L))
     }
 
     @Test
@@ -706,7 +742,8 @@ class NanoSymbioticPolicyTest {
         val admission = policy.admitModel(host, workingSet, requestedContextTokens = 4_096)
 
         assertFalse(admission.allowed)
-        assertEquals(2_303L, admission.requiredMemoryMb)
+        assertEquals(112L, admission.estimatedContextMemoryMb)
+        assertEquals(2_384L, admission.requiredMemoryMb)
         assertEquals(1_536L, effectiveModelAdmissionReserveMb(0L, 0L, 0L, 7_397L, 432L))
     }
 }
