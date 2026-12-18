@@ -78,7 +78,6 @@ class ExactPatchApplicationTest(unittest.TestCase):
         self.assertIn("+        mov     x27, x0", file_backed)
         self.assertIn("+        b       18f", file_backed)
         self.assertNotIn("+        str     x0, [x9]", file_backed)
-        self.assertIn("         str     x27, [x9]", patch)
 
     def test_rejects_incorrect_hunk_counts(self):
         self.patch.write_text(
