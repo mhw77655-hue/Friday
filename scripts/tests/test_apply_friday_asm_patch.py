@@ -50,6 +50,20 @@ class ExactPatchApplicationTest(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "found 2"):
             apply_exact(self.root, self.patch)
 
+    def test_demand_page_patch_never_maps_q4k_without_conversion(self):
+        patch = (
+            Path(__file__).resolve().parents[1]
+            / "patches/llm.asm/0001-demand-page-direct-matrices.patch"
+        ).read_text(encoding="utf-8")
+        start = patch.index("+        ldr     x3, [x9, #ME_SEG + SEG_FMT]")
+        end = patch.index("+        ldr     x4, [x9, #ME_SEG + SEG_SRS]", start)
+        eligibility = patch[start:end]
+        self.assertIn("cmp     x17, #0", eligibility)
+        self.assertIn("b.ne    .Lml_plan_anon", eligibility)
+        self.assertIn("cmp     x3, #MF_GG_Q8_0", eligibility)
+        self.assertNotIn("MF_GG_Q4_K", eligibility)
+        self.assertIn("gg_q4k_rows permutes packed codes and scale metadata", patch)
+
     def test_rejects_incorrect_hunk_counts(self):
         self.patch.write_text(
             "--- a/aarch64/loader.s\n+++ b/aarch64/loader.s\n"
