@@ -101,10 +101,7 @@ class Aarch64AsmModelBackend(
             .filter { it.process.isAlive }
             .mapNotNull { it.telemetrySnapshot }
             .maxByOrNull { it.sampledAtEpochMs }
-        return activeSnapshot ?: lastWorkerTelemetry?.copy(
-            workerActive = false,
-            sampledAtEpochMs = System.currentTimeMillis()
-        )
+        return activeSnapshot ?: lastWorkerTelemetry?.copy(workerActive = false)
     }
 
     override suspend fun loadModel(config: ModelBackendConfig): ModelHandle =
@@ -644,10 +641,7 @@ class Aarch64AsmModelBackend(
                     session.process.destroyForcibly()
                 }
             }
-            lastWorkerTelemetry = lastWorkerTelemetry?.copy(
-                workerActive = false,
-                sampledAtEpochMs = System.currentTimeMillis()
-            )
+            lastWorkerTelemetry = lastWorkerTelemetry?.copy(workerActive = false)
         }
     }
 
@@ -659,10 +653,7 @@ class Aarch64AsmModelBackend(
             runCatching { session.process.destroyForcibly() }
         }
         sessions.clear()
-        lastWorkerTelemetry = lastWorkerTelemetry?.copy(
-            workerActive = false,
-            sampledAtEpochMs = System.currentTimeMillis()
-        )
+        lastWorkerTelemetry = lastWorkerTelemetry?.copy(workerActive = false)
     }
 
     override fun isLoaded(handle: ModelHandle): Boolean =
