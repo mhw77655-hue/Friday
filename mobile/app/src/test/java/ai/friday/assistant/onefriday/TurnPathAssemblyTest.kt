@@ -116,12 +116,15 @@ class TurnPathAssemblyTest {
 
         assembly.individual.experience.rememberFact("locker_code", "4471")
         assertEquals("4471", assembly.individual.experience.recallFact("locker_code"))
+        assembly.engine.process("Sara's locker code is 4471", modelCall = { "Noted." })
+        assertTrue("the live cognitive engine must have written the fact to the graph", assembly.graphStore.allNodes().any { it.`object`.contains("4471") })
 
         assembly.engine.process("forget locker code 4471", modelCall = { "must not be used" })
 
         assertNull("the persistent individual must no longer recall the forgotten fact", assembly.individual.experience.recallFact("locker_code"))
         assertEquals("all matching experience records must be removed", 0, assembly.individual.experience.experienceCount())
         assertTrue("the shared tombstone must suppress incidental re-learning", tombstones.matchesAny("the locker code is 4471"))
+        assertTrue("the live graph must no longer retain the forgotten value", assembly.graphStore.allNodes().none { it.`object`.contains("4471") })
         assembly.individual.experience.rememberFact("locker_code", "4471")
         assertNull("a later ordinary write must not restore forgotten content", assembly.individual.experience.recallFact("locker_code"))
         directory.deleteRecursively()
