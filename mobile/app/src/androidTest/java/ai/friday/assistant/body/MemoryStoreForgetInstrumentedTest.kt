@@ -8,7 +8,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.runBlocking
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -52,10 +51,8 @@ class MemoryStoreForgetInstrumentedTest {
                 restarted.awaitReady()
                 assertTrue("forgotten plaintext must not return after restart", restarted.queryMemories("4471", limit = 20).isEmpty())
             } finally {
-                restarted.close()
             }
         } finally {
-            store.close()
             root.deleteRecursively()
             scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
         }
