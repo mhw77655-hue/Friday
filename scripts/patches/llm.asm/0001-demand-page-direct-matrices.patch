@@ -11,6 +11,8 @@ index 0000000..0000000 100644
 +        ldr     x16, [x21, #LD_MAP]
 +        cbz     x16, .Lml_plan_anon
 +        ldr     x16, [x9, #ME_FMT]             // 1 = GGUF; 0 = native .asmbin
+        ldr     x17, [x9, #ME_TYPE]            // keep Q4_K on the verified copy path during isolation
+        cbnz    x17, .Lml_plan_anon
 +        cmp     x16, #1
 +        b.ne    .Lml_plan_anon
 +        ldr     x17, [x9, #ME_RP]               // zero means file layout needs no repack
