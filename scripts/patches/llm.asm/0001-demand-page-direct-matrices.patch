@@ -2,7 +2,7 @@ diff --git a/aarch64/loader.s b/aarch64/loader.s
 index 0000000..0000000 100644
 --- a/aarch64/loader.s
 +++ b/aarch64/loader.s
-@@ -540,10 +540,72 @@
+@@ -540,10 +540,74 @@
          msub    x12, x17, x0, x12
  5:
 +        // On Linux, matrices already stored in the exact kernel layout can
@@ -10,6 +10,8 @@ index 0000000..0000000 100644
 +        // receive anonymous storage and follow the existing conversion path.
 +        ldr     x16, [x21, #LD_MAP]
 +        cbz     x16, .Lml_plan_anon
++        ldr     x16, [x23, #HDR_LAYER_STRIDE] // only Qwen3 has the nonzero v3 stride
++        cbz     x16, .Lml_plan_anon             // Qwen3.5 remains on its existing conversion path
 +        ldr     x16, [x9, #ME_FMT]             // 1 = GGUF; 0 = native .asmbin
 +        cmp     x16, #1
 +        b.ne    .Lml_plan_anon
@@ -75,7 +77,7 @@ index 0000000..0000000 100644
          ldr     x0, [x9, #ME_THP]
          orr     x5, x5, x0
          add     x9, x9, #ME_SIZE
-@@ -652,11 +701,16 @@
+@@ -652,11 +703,16 @@
          ldr     x27, [x21, #LD_SMALL_BYTES]     // (the items' bytes so far)
          mov     x0, x27
          mov     x1, #0
@@ -92,7 +94,7 @@ index 0000000..0000000 100644
 +        mov     x0, #0
 +.Lml_store_weight_block:
          stp     x0, x25, [x21, #LD_WBLK]
-@@ -771,9 +825,11 @@
+@@ -771,9 +827,11 @@
  14:
          cbz     x26, 19f
 -        ldr     x27, [x21, #LD_WBLK]
@@ -105,7 +107,7 @@ index 0000000..0000000 100644
          ldr     x10, [x25, #ME_FMT]
          orr     x11, x9, x10
          cbnz    x11, 15f
-@@ -782,6 +838,15 @@
+@@ -782,6 +840,15 @@
          bl      ld_read
          cbnz    x0, .Lml_err_read
          b       18f
@@ -121,7 +123,7 @@ index 0000000..0000000 100644
  15:
          bl      ld_scratch
          cbz     x0, .Lml_err_mem
-@@ -1343,6 +1408,12 @@
+@@ -1343,6 +1410,12 @@
          mov     x19, x1
          ADDR    x9, ld_linux_fd
          str     x0, [x9]
@@ -134,7 +136,7 @@ index 0000000..0000000 100644
          mov     x0, #1
          bl      q8_load_policy
          ADDR    x0, ld_linux_ops
-@@ -1350,6 +1421,18 @@
+@@ -1350,6 +1423,18 @@
          ADDR    x2, ld_linux_map
          bl      model_load
          mov     x19, x0
@@ -153,7 +155,7 @@ index 0000000..0000000 100644
          mov     x0, #0
          bl      q8_load_policy
          mov     x0, x19
-@@ -1416,20 +1499,53 @@
+@@ -1416,20 +1501,53 @@
 -// map(x0 offset, x1 length) -> address of those file bytes, or 0. The mapping
 -// starts on a 64 KiB boundary of the file (a multiple of every page size).
 +// Map the complete model read-only once. Direct-layout matrices and large
@@ -226,7 +228,7 @@ index 0000000..0000000 100644
 +        ldp     x19, x20, [sp, #16]
 +        ldp     x29, x30, [sp], #32
 +        ret
-@@ -1451,5 +1567,11 @@
+@@ -1451,5 +1569,11 @@
  g_ld:
          .skip   LD_END
  ld_linux_fd:
