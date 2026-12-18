@@ -66,6 +66,20 @@ class ExactPatchApplicationTest(unittest.TestCase):
         self.assertIn("HDR_LAYER_STRIDE", patch)
         self.assertIn("cbz     x16, .Lml_plan_anon", patch)
 
+    def test_file_backed_matrix_uses_common_completion_with_mapped_pointer(self):
+        patch = (
+            Path(__file__).resolve().parents[1]
+            / "patches/llm.asm/0001-demand-page-direct-matrices.patch"
+        ).read_text(encoding="utf-8")
+        start = patch.index("+.Lml_matrix_file_backed:")
+        end = patch.index("+ 15:", start)
+        file_backed = patch[start:end]
+        self.assertIn("+        blr     x9", file_backed)
+        self.assertIn("+        mov     x27, x0", file_backed)
+        self.assertIn("+        b       18f", file_backed)
+        self.assertNotIn("+        str     x0, [x9]", file_backed)
+        self.assertIn("         str     x27, [x9]", patch)
+
     def test_rejects_incorrect_hunk_counts(self):
         self.patch.write_text(
             "--- a/aarch64/loader.s\n+++ b/aarch64/loader.s\n"

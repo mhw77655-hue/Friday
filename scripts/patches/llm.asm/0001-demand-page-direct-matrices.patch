@@ -107,7 +107,7 @@ index 0000000..0000000 100644
          ldr     x10, [x25, #ME_FMT]
          orr     x11, x9, x10
          cbnz    x11, 15f
-@@ -782,6 +840,15 @@
+@@ -782,6 +840,14 @@
          bl      ld_read
          cbnz    x0, .Lml_err_read
          b       18f
@@ -117,8 +117,7 @@ index 0000000..0000000 100644
 +        cbz     x9, .Lml_err_mem
 +        blr     x9
 +        cbz     x0, .Lml_err_mem
-+        ldr     x9, [x25, #ME_SLOT]
-+        str     x0, [x9]
++        mov     x27, x0                         // common completion stores ME_SLOT once
 +        b       18f
  15:
          bl      ld_scratch
