@@ -317,6 +317,7 @@ class Aarch64AsmModelBackend(
             val settings = session.settings.copy(
                 maxTokens = options.maxTokens ?: session.settings.maxTokens
             )
+            val generationStartedAtNs = System.nanoTime()
             val request = AsmWorkerProtocol.encodeGenerate(
                 prompt = prompt,
                 maxTokens = settings.maxTokens,
@@ -327,7 +328,6 @@ class Aarch64AsmModelBackend(
                 think = settings.think,
                 useChatTemplate = settings.useChatTemplate
             )
-            val generationStartedAtNs = System.nanoTime()
             synchronized(session.output) {
                 session.output.write(request)
                 session.output.flush()
