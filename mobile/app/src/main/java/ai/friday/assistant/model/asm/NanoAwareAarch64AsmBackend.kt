@@ -49,7 +49,6 @@ internal fun modelWorkingSetEstimate(
     // verified GGUF. Converted Q8_0 matrices remain anonymous allocations.
     fileBackedWeightBytes = profile.fileBackedWeightBytes,
     contextBytesPerToken = profile.contextBytesPerToken
-        ?: ai.friday.assistant.symbiosis.DEFAULT_CONTEXT_BYTES_PER_TOKEN
 )
 
 /**
