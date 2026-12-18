@@ -128,6 +128,11 @@ class TurnPathAssemblyTest {
         assertTrue("the live graph must no longer retain the forgotten value", assembly.graphStore.allNodes().none { it.`object`.contains("4471") })
         assembly.individual.experience.rememberFact("locker_code", "4471")
         assertNull("a later ordinary write must not restore forgotten content", assembly.individual.experience.recallFact("locker_code"))
+
+        assembly.individual.experience.rememberFact("favorite_color", "blue")
+        val broadForget = assembly.engine.process("forget all memories", modelCall = { "must not be used" })
+        assertTrue("broad forget must not claim an unverified full wipe", broadForget.responseText?.contains("not implemented") == true)
+        assertEquals("broad wipe remains explicitly incomplete rather than silently deleting only one subsystem", "blue", assembly.individual.experience.recallFact("favorite_color"))
         directory.deleteRecursively()
     }
 
