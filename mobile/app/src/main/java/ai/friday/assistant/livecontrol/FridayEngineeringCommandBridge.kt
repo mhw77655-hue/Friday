@@ -1034,7 +1034,7 @@ internal object FridayEngineeringCommandBridge {
         JSONObject()
             .put("model_id", snapshot.modelId)
             .put("worker_active", snapshot.workerActive)
-            .put("sampled_at_epoch_ms", snapshot.sampledAtEpochMs)
+            .put("sampled_at_elapsed_realtime_ms", snapshot.sampledAtElapsedRealtimeMs)
             .put("load_duration_ms", snapshot.loadDurationMs)
             .put("vm_rss_kb", snapshot.vmRssKb ?: JSONObject.NULL)
             .put("vm_hwm_kb", snapshot.vmHwmKb ?: JSONObject.NULL)
