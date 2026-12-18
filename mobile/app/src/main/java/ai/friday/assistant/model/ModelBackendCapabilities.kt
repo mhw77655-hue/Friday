@@ -99,7 +99,9 @@ data class ModelBackendRuntimeSnapshot(
     /** Local-only explanation for a degraded or unreachable inference process. */
     val unavailableReason: String? = null,
     /** Native POINT requests currently executing in the isolated inference process. */
-    val activePointEmbeddingCount: Int = 0
+    val activePointEmbeddingCount: Int = 0,
+    /** Real /proc measurements from the native worker child, when one is loaded. */
+    val workerTelemetry: WorkerProcessTelemetrySnapshot? = null
 ) {
     init {
         require(backendId.matches(Regex("[a-z][a-z0-9._-]{0,63}")))
