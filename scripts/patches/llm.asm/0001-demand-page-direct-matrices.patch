@@ -2,7 +2,7 @@ diff --git a/aarch64/loader.s b/aarch64/loader.s
 index 0000000..0000000 100644
 --- a/aarch64/loader.s
 +++ b/aarch64/loader.s
-@@ -540,10 +540,74 @@
+@@ -540,10 +540,78 @@
          msub    x12, x17, x0, x12
  5:
 +        // SAFETY HOLD: GGUF Q8_0 bytes are not the engine's gg_q8_rows layout.
