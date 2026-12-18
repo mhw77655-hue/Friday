@@ -430,7 +430,7 @@ class NanoSymbioticPolicyTest {
         val admission = policy.admitModel(host, workingSet, 1024)
         assertFalse(admission.allowed)
         assertEquals(Long.MAX_VALUE, admission.requiredMemoryMb)
-        assertTrue(admission.reason.contains("profile is incomplete"))
+        assertTrue(admission.reason.contains("K/V cache geometry is incomplete"))
     }
 
     @Test
