@@ -53,8 +53,9 @@ if [[ "${FRIDAY_COMPARE_UPSTREAM_BASELINE:-false}" == "true" ]]; then
   validate_worker "$BASELINE_FAST_BIN"
 fi
 
-# Friday-only patch: demand-page direct-layout dense matrices from the verified
-# model file. Converted/interleaved tensors retain the pinned upstream copy path.
+# Friday-only patch: demand-page Q8_0 matrices whose file and kernel layouts
+# are byte-identical. Q4_K still runs gg_q4k_rows: it permutes codes and scale
+# metadata despite equal byte counts, so mapping it directly corrupts logits.
 PATCH_FILE="$ROOT/scripts/patches/llm.asm/0001-demand-page-direct-matrices.patch"
 test -s "$PATCH_FILE"
 python3 "$ROOT/scripts/apply_friday_asm_patch.py" "$WORK" "$PATCH_FILE"
