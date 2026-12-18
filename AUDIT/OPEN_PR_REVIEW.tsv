@@ -1,0 +1,8 @@
+number	title	state	draft	commits	changed_files	mergeable	head_sha	note
+524	Security: keep private Friday state out of implicit Android backups	open	true	2	2	true	013133b7a7d2eecf9aefb0fd5d3c2eaa0e8d3a9d	Useful focused start: allowBackup=false + instrumentation flag test; incomplete without dataExtractionRules/device-transfer and legacy rules.
+523	Demand-paged dense weights / memory accounting	open	true	137	28	true	7183bf1abc61ec075f8e9576979275c10dae5d6e	5 commits behind current main; current CI #50336037781 fails in Q8 dequantizer; keep mapping disabled and do not merge.
+502	Replace stale Shizuku UserService before rebinding	open	false	13	36	false	ba29f593489f6c4af8a094ec0a280c9b556a3a02	Over-scoped 36-file change, non-mergeable; split Shizuku lifecycle from memory/embedding/plan work.
+277	Consume one-shot approval for exact action target	open	true	9	4	false	b3c7... 	Security-relevant but stale/non-mergeable; rebase and exact-head negative-control test.
+276	CI: test authority and failure evidence	open	true	7	7	false	2a41... 	Draft and non-mergeable; mutation/negative-control evidence still skipped in main CI.
+116	Zero-bill AI pool / Builder proposal	open	true	1	1	true	c9a... 	Stale proposal; conflicts with current no-cloud/no-account constraint and no configured resource.
+115	No-cost AI model pool / Builder proposal	open	true	1	1	true	c9b... 	Stale proposal; no implementation and conflicts with current product constraint.
