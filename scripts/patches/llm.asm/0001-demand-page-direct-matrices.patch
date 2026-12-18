@@ -19,10 +19,10 @@ index 0000000..0000000 100644
 +        cbnz    x17, .Lml_plan_anon
 +        ldr     x17, [x9, #ME_GMASK]            // grouped/interleaved rows need conversion
 +        cbnz    x17, .Lml_plan_anon
-+        ldr     x0, [x9, #ME_NSEG]              // one to four GGUF tensor runs
-+        cmp     x0, #1
++        ldr     x16, [x9, #ME_NSEG]             // one to four GGUF tensor runs
++        cmp     x16, #1
 +        b.lo    .Lml_plan_anon
-+        cmp     x0, #4
++        cmp     x16, #4
 +        b.hi    .Lml_plan_anon
 +        ldr     x1, [x9, #ME_OFF]
 +        ldr     x2, [x9, #ME_SEG + SEG_OFF]
@@ -36,11 +36,11 @@ index 0000000..0000000 100644
 +        cmp     x3, #MF_GG_Q8_0
 +        b.ne    .Lml_plan_anon
 +        ldr     x4, [x9, #ME_SEG + SEG_SRS]
-+        mov     x5, #0
++        mov     x17, #0                          // do not clobber x5: huge-page flag accumulator
 +        mov     x6, x1
 +.Lml_check_segment:
 +        add     x7, x9, #ME_SEG
-+        add     x7, x7, x5, lsl #5
++        add     x7, x7, x17, lsl #5
 +        ldr     x8, [x7, #SEG_OFF]
 +        cmp     x8, x6
 +        b.ne    .Lml_plan_anon
@@ -53,8 +53,8 @@ index 0000000..0000000 100644
 +        ldr     x8, [x7, #SEG_ROWS]
 +        cbz     x8, .Lml_plan_anon
 +        madd    x6, x8, x4, x6
-+        add     x5, x5, #1
-+        cmp     x5, x0
++        add     x17, x17, #1
++        cmp     x17, x16
 +        b.lo    .Lml_check_segment
 +        sub     x6, x6, x1
 +        ldr     x8, [x9, #ME_BYTES]

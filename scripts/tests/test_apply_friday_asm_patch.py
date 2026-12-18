@@ -78,6 +78,12 @@ class ExactPatchApplicationTest(unittest.TestCase):
         self.assertIn("+        mov     x27, x0", file_backed)
         self.assertIn("+        b       18f", file_backed)
         self.assertNotIn("+        str     x0, [x9]", file_backed)
+        # x5 is the loader's accumulated huge-page policy flag; segment
+        # validation must use scratch registers instead of clobbering it.
+        plan = patch[patch.index("+        ldr     x16, [x9, #ME_NSEG]"):patch.index("+.Lml_map_direct:")]
+        self.assertIn("+        mov     x17, #0", plan)
+        self.assertIn("+        cmp     x17, x16", plan)
+        self.assertNotIn("+        mov     x5, #0", plan)
 
     def test_rejects_incorrect_hunk_counts(self):
         self.patch.write_text(
