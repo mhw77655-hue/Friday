@@ -29,3 +29,19 @@ run_id	artifact_id	name	size_bytes	state	note
 50336037781	17243857872	friday-jvm-junit-4	46833	available	PR #523 shard 4
 50336037781	17243577905	friday-python-coverage	7438	available	PR #523 Python coverage
 50336037781	17243159203	friday-omniroute-android-runtime	368865007	available	PR #523 runtime package; expires 2026-12-21
+50335828833	17246936425	friday-failure-to-source-traces	1036325	available	PR #524 run; source trace
+50335828833	17246615675	unverified-debug-apk-candidate	268551626	available	PR #524 run; not signed production release
+50335828833	17246471746	friday-virtual-phone-evidence	11615496	available	PR #524 emulator evidence, not physical handset
+50335828833	17246178844	friday-verified-debug-test-apk	268552408	available	PR #524 debug test APK; signing gate skipped
+50335828833	17245425218	friday-whole-app-code-trace	1034475	available	PR #524 static trace
+50335828833	17245418869	friday-android-lint-report	67065	available	PR #524 lint
+50335828833	17245191200	friday-omniroute-android-runtime	368865174	available	PR #524 runtime package; expires 2026-12-21
+50335828833	17245065736	friday-jvm-junit-4	48047	available	PR #524 JVM shard 4
+50335828833	17244892166	friday-sentinel-capability-inventory	8832	available	PR #524 static capability inventory
+50335828833	17244726633	friday-jvm-junit-2	46748	available	PR #524 JVM shard 2
+50335828833	17244433467	friday-whole-repository-source-audit	122402	available	PR #524 static source audit
+50335828833	17244398389	friday-jvm-junit-5	48557	available	PR #524 JVM shard 5
+50335828833	17244323482	friday-python-coverage	7437	available	PR #524 Python coverage only
+50335828833	17244304422	friday-jvm-junit-1	46940	available	PR #524 JVM shard 1
+50335828833	17244169514	friday-jvm-junit-0	43886	available	PR #524 JVM shard 0
+50335828833	17243038953	friday-jvm-junit-3	45963	available	PR #524 JVM shard 3
