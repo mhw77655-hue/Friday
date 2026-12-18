@@ -153,7 +153,10 @@ class Aarch64AsmModelBackend(
             ).directory(modelPath.parentFile)
                 .redirectErrorStream(false)
                 .start()
-            val workerPid = runCatching { process.pid() }.getOrNull()
+            val workerPid = WorkerProcessTelemetryReader.findChildPid(
+                android.os.Process.myPid().toLong(),
+                workerExecutable.absolutePath
+            )
             val initialProcSample = workerPid?.let { WorkerProcessTelemetryReader.read(it) }
 
             val stderrTail = StringBuilder()
