@@ -834,7 +834,6 @@ internal object FridayEngineeringCommandBridge {
                             complete = memory.hasCompleteEstimate,
                             fileBackedWeightBytes = memory.fileBackedWeightBytes,
                             contextBytesPerToken = memory.contextBytesPerToken
-                                ?: ai.friday.assistant.symbiosis.DEFAULT_CONTEXT_BYTES_PER_TOKEN
                         ),
                         requestedContextTokens = 512
                     )
@@ -911,7 +910,6 @@ internal object FridayEngineeringCommandBridge {
                                 complete = profile.hasCompleteEstimate,
                                 fileBackedWeightBytes = profile.fileBackedWeightBytes,
                                 contextBytesPerToken = profile.contextBytesPerToken
-                                    ?: ai.friday.assistant.symbiosis.DEFAULT_CONTEXT_BYTES_PER_TOKEN
                             ),
                             requestedContextTokens = 4096
                         )
