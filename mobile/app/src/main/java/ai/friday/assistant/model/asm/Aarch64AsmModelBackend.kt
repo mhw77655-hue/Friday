@@ -85,6 +85,7 @@ class Aarch64AsmModelBackend(
         var lastGeneratedTokens: Long? = null,
         var minorFaultDeltaLastGeneration: Long? = null,
         var majorFaultDeltaLastGeneration: Long? = null,
+        var telemetrySnapshot: WorkerProcessTelemetrySnapshot? = null,
         val ioLock: java.util.concurrent.locks.ReentrantLock =
             java.util.concurrent.locks.ReentrantLock()
     )
@@ -96,9 +97,14 @@ class Aarch64AsmModelBackend(
     @Volatile private var lastWorkerTelemetry: WorkerProcessTelemetrySnapshot? = null
 
     override fun workerTelemetrySnapshot(): WorkerProcessTelemetrySnapshot? {
-        val snapshot = lastWorkerTelemetry ?: return null
-        val activeSession = sessions.values.firstOrNull()
-        return snapshot.copy(workerActive = activeSession?.process?.isAlive == true)
+        val activeSnapshot = sessions.values
+            .filter { it.process.isAlive }
+            .mapNotNull { it.telemetrySnapshot }
+            .maxByOrNull { it.sampledAtEpochMs }
+        return activeSnapshot ?: lastWorkerTelemetry?.copy(
+            workerActive = false,
+            sampledAtEpochMs = System.currentTimeMillis()
+        )
     }
 
     override suspend fun loadModel(config: ModelBackendConfig): ModelHandle =
@@ -575,7 +581,7 @@ class Aarch64AsmModelBackend(
         if (minorFaults != null) session.previousMinorFaults = minorFaults
         if (majorFaults != null) session.previousMajorFaults = majorFaults
 
-        lastWorkerTelemetry = WorkerProcessTelemetrySnapshot(
+        val snapshot = WorkerProcessTelemetrySnapshot(
             modelId = session.modelId,
             workerActive = workerActive && session.process.isAlive,
             sampledAtEpochMs = System.currentTimeMillis(),
@@ -601,6 +607,8 @@ class Aarch64AsmModelBackend(
             generationCount = session.generationCount,
             procfsStatus = sample?.status ?: "unavailable"
         )
+        session.telemetrySnapshot = snapshot
+        lastWorkerTelemetry = snapshot
     }
 
     private fun decodeUtf8(bytes: ByteArray, endOfInput: Boolean): String {
