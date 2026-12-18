@@ -2,7 +2,7 @@ diff --git a/aarch64/loader.s b/aarch64/loader.s
 index 0000000..0000000 100644
 --- a/aarch64/loader.s
 +++ b/aarch64/loader.s
-@@ -540,10 +540,66 @@
+@@ -540,10 +540,76 @@
          msub    x12, x17, x0, x12
  5:
 +        // On Linux, matrices already stored in the exact kernel layout can
@@ -11,8 +11,6 @@ index 0000000..0000000 100644
 +        ldr     x16, [x21, #LD_MAP]
 +        cbz     x16, .Lml_plan_anon
 +        ldr     x16, [x9, #ME_FMT]             // 1 = GGUF; 0 = native .asmbin
-        ldr     x17, [x9, #ME_TYPE]            // keep Q4_K on the verified copy path during isolation
-        cbnz    x17, .Lml_plan_anon
 +        cmp     x16, #1
 +        b.ne    .Lml_plan_anon
 +        ldr     x17, [x9, #ME_RP]               // zero means file layout needs no repack
@@ -29,6 +27,18 @@ index 0000000..0000000 100644
 +        cmp     x1, x2
 +        b.ne    .Lml_plan_anon
 +        ldr     x3, [x9, #ME_SEG + SEG_FMT]
++        ldr     x17, [x9, #ME_TYPE]            // engine format: Q8_0 or Q4_K
++        cmp     x17, #0
++        b.eq    .Lml_direct_q8
++        cmp     x17, #2
++        b.ne    .Lml_plan_anon
++        cmp     x3, #MF_GG_Q4_K
++        b.ne    .Lml_plan_anon
++        b       .Lml_direct_format_ok
++.Lml_direct_q8:
++        cmp     x3, #MF_GG_Q8_0
++        b.ne    .Lml_plan_anon
++.Lml_direct_format_ok:
 +        ldr     x4, [x9, #ME_SEG + SEG_SRS]
 +        mov     x5, #0
 +        mov     x6, x1
