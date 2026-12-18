@@ -267,6 +267,14 @@ class NanoSymbioticPolicyTest {
     }
 
     @Test
+    fun `Qwen3 06B context cache matches the native separate K and V allocations`() {
+        val qwen3BytesPerToken = 28L * 8L * 128L * 8L
+        assertEquals(229_376L, qwen3BytesPerToken)
+        assertEquals(112L, contextMemoryMb(512, qwen3BytesPerToken))
+        assertEquals(896L, contextMemoryMb(4_096, qwen3BytesPerToken))
+    }
+
+    @Test
     fun `model admission includes weights kv cache and Android reserve`() {
         val host = HostResourceState(
             availableMemoryMb = 4096,
@@ -559,7 +567,9 @@ class NanoSymbioticPolicyTest {
         val admission = policy.admitLoadedModelTurn(host, workingSet, 2048)
 
         assertTrue(admission.allowed)
-        assertEquals(2048, admission.contextTokens)
+        assertEquals(768, admission.contextTokens)
+        assertEquals(168L, admission.estimatedContextMemoryMb)
+        assertEquals(872L, admission.requiredMemoryMb)
         assertTrue(admission.residentWeightsAlreadyLoaded)
         assertFalse(admission.shouldUnloadResidentModel)
         assertEquals(1450L, admission.estimatedResidentWeightMb)
