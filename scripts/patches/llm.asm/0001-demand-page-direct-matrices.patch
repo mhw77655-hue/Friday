@@ -27,18 +27,11 @@ index 0000000..0000000 100644
 +        cmp     x1, x2
 +        b.ne    .Lml_plan_anon
 +        ldr     x3, [x9, #ME_SEG + SEG_FMT]
-+        ldr     x17, [x9, #ME_TYPE]            // engine format: Q8_0 or Q4_K
++        ldr     x17, [x9, #ME_TYPE]            // only Q8_0 is byte-identical in file and kernel layout
 +        cmp     x17, #0
-+        b.eq    .Lml_direct_q8
-+        cmp     x17, #2
 +        b.ne    .Lml_plan_anon
-+        cmp     x3, #MF_GG_Q4_K
-+        b.ne    .Lml_plan_anon
-+        b       .Lml_direct_format_ok
-+.Lml_direct_q8:
 +        cmp     x3, #MF_GG_Q8_0
 +        b.ne    .Lml_plan_anon
-+.Lml_direct_format_ok:
 +        ldr     x4, [x9, #ME_SEG + SEG_SRS]
 +        mov     x5, #0
 +        mov     x6, x1
