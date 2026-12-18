@@ -46,7 +46,7 @@ class ModelScreenInteractionInstrumentedTest {
             }
 
             compose.waitUntil(10_000) {
-                compose.onAllNodesWithText("Qwen3 0.6B Resident · Q4_K_M")
+                compose.onAllNodesWithText("Qwen3 0.6B Resident · Q8_0")
                     .fetchSemanticsNodes().isNotEmpty()
             }
 
@@ -58,8 +58,8 @@ class ModelScreenInteractionInstrumentedTest {
                 .performScrollTo()
                 .assertIsDisplayed()
             compose.onNodeWithTag("model-manager-list")
-                .performScrollToNode(hasText("Qwen3 0.6B Resident · Q4_K_M"))
-            compose.onNodeWithText("Qwen3 0.6B Resident · Q4_K_M")
+                .performScrollToNode(hasText("Qwen3 0.6B Resident · Q8_0"))
+            compose.onNodeWithText("Qwen3 0.6B Resident · Q8_0")
                 .assertIsDisplayed()
             // LazyColumn only composes off-screen items as they enter the viewport.
             // Scroll the list by its semantics instead of querying an item that
@@ -78,7 +78,7 @@ class ModelScreenInteractionInstrumentedTest {
 
             assertTrue(
                 "The local resident model remains explicitly catalogued even when its weights are not installed.",
-                compose.onAllNodesWithText("Qwen3 0.6B Resident · Q4_K_M")
+                compose.onAllNodesWithText("Qwen3 0.6B Resident · Q8_0")
                     .fetchSemanticsNodes().isNotEmpty()
             )
         } finally {
