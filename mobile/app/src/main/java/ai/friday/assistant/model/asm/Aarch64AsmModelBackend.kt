@@ -75,10 +75,8 @@ class Aarch64AsmModelBackend(
         val modelId: String,
         val workerPid: Long?,
         val loadDurationMs: Long,
-        val baselineMinorFaults: Long?,
-        val baselineMajorFaults: Long?,
-        var previousMinorFaults: Long? = baselineMinorFaults,
-        var previousMajorFaults: Long? = baselineMajorFaults,
+        var previousMinorFaults: Long? = null,
+        var previousMajorFaults: Long? = null,
         var generationCount: Long = 0L,
         var firstTokenLatencyMs: Long? = null,
         var lastGenerationDurationMs: Long? = null,
@@ -211,8 +209,8 @@ class Aarch64AsmModelBackend(
                     modelId = config.modelId,
                     workerPid = workerPid,
                     loadDurationMs = elapsedMs(loadStartedAtNs),
-                    baselineMinorFaults = initialProcSample?.minorFaults,
-                    baselineMajorFaults = initialProcSample?.majorFaults
+                    previousMinorFaults = initialProcSample?.minorFaults,
+                    previousMajorFaults = initialProcSample?.majorFaults
                 )
                 sessions[handle] = session
                 refreshWorkerTelemetry(session, workerActive = true)
@@ -590,12 +588,6 @@ class Aarch64AsmModelBackend(
             pssKb = sample?.pssKb,
             minorFaults = minorFaults,
             majorFaults = majorFaults,
-            minorFaultsSinceLoad = if (minorFaults != null && session.baselineMinorFaults != null) {
-                (minorFaults - session.baselineMinorFaults!!).coerceAtLeast(0L)
-            } else null,
-            majorFaultsSinceLoad = if (majorFaults != null && session.baselineMajorFaults != null) {
-                (majorFaults - session.baselineMajorFaults!!).coerceAtLeast(0L)
-            } else null,
             minorFaultDeltaLastGeneration = session.minorFaultDeltaLastGeneration,
             majorFaultDeltaLastGeneration = session.majorFaultDeltaLastGeneration,
             firstTokenLatencyMs = session.firstTokenLatencyMs,
