@@ -17,27 +17,27 @@ Continuous tracks from the plan: causal development, cognitive self-organization
 
 | Surface | Found | Examined | Not examined / partial |
 |---|---:|---:|---:|
-| Git branches | 521 | Metadata/status only | Commit ancestry/content and branch-specific work not individually reviewed |
-| Pull requests | 466 | Metadata/status only | Full diffs/reviews/comments not individually reviewed |
+| Git branches | 523 | Metadata/status only | Commit ancestry/content and branch-specific work not individually reviewed |
+| Pull requests | 468 | Metadata/status only | Full diffs/reviews/comments not individually reviewed |
 | Issues | 57 | Metadata/status only | Full discussions/linked artifacts not individually reviewed |
 | Releases | 89 | Metadata and asset metadata | APK contents, signatures and release notes not all inspected |
-| Recent Actions runs | 100 sampled of 10299 total | Run metadata; latest main run and latest release job examined | All other run logs/steps/artifacts not examined |
+| Recent Actions runs | 100 sampled of 10310 total | Run metadata; latest main run and latest release job examined | All other run logs/steps/artifacts not examined |
 | Workflows | 16 | All workflow files read for triggers, permissions, concurrency, jobs | Every step's semantics and every historical run not fully audited |
 | Git tree entries | 1800 | All paths enumerated | Most file contents not read |
 | Git blobs | 1470 | Paths and sizes enumerated | Most contents not read |
 | Git directories | 330 | Paths enumerated | Most component internals not read |
-| Android production Kotlin/Java | 635 files | Selected critical files only | Remaining source files not read |
-| Test/test-support files | 481 | Paths enumerated; selected memory tests inspected | Individual assertions and mutation sensitivity not reviewed |
+| Android production source path | 635 files (634 Kotlin + 1 Python) | Selected critical files only | Remaining source files not read |
+| Test/test-support files | 481 main-branch files; 488 rows including 7 PR-only tests | Paths enumerated; selected memory tests inspected | Individual assertions and mutation sensitivity not reviewed |
 | Android production package directories | 118 | Directory inventory | Per-package production reachability not fully verified |
 
 ### GitHub object state
-- Open PRs: 6; merged PRs: 302; closed unmerged PRs: 158.
+- Open PRs: 8; merged PRs: 302; closed unmerged PRs: 158.
 - Open issues: 46; closed issues: 11.
-- GitHub Actions reports 10299 total runs; last 100 sample conclusions: {"in_progress":1,"failure":8,"cancelled":84,"success":4,"skipped":3}.
-- Latest main CI: run 50224431535, success, 25m31s wall-clock; exact jobs and steps are in the audit notes.
+- GitHub Actions reports 10310 total runs; last 100 sample conclusions: {"in_progress":1,"failure":10,"cancelled":81,"success":5,"skipped":3}.
+- Latest main CI: run 50224431535, success, 25m31s wall-clock. Latest backup PR #524 run #50335828833 passed six JVM shards, source audit, emulator instrumentation and debug packaging, but signing was skipped. Latest forget PR #525 run #50340952282 is in progress.
 - Latest main signed candidate: workflow run 50227605518, success; 1.0.1520 / versionCode 2520; signed artifact retained, publication intentionally skipped. Artifact id 17196302398 (193,452,419 bytes). It is not a published GitHub Release.
 - Latest published GitHub Release observed: 1.0.1178, 2026-12-07; 89 releases total. There is a large gap between CI signed candidates and public releases.
-- Current PR #523 is OPEN + DRAFT. Do not merge. Branch head at inventory time: `eeec49c4b30beb93d3a853b98432a58a09289924`.
+- Current PR #523 is OPEN + DRAFT. Do not merge. Current branch head: `7183bf1abc61ec075f8e9576979275c10dae5d6e`; 137 commits / 28 files and 5 commits behind current main. Latest run #50336037781 fails in Q8 dequantization.
 
 ## Mainline CI workflow inventory
 
@@ -133,3 +133,14 @@ Phase 1 is **inventory started, not complete**. Phase 2 is **partial**. Phase 3 
 
 - PR #525 source review was expanded at head 22df296: the CognitiveEngine selects memories on ANY token overlap and passes entire selected memory content to the tombstone store. This can erase/suppress unrelated memories; the specific locker-code test does not cover generic-token collisions. The branch's token floor (<4 chars ignored), broad remember un-tombstoning, non-atomic rewrite, silent corrupt-line skip, missing VectorStore and false completed result remain unresolved.
 - The PR #525 current run #50340952282 was still in progress; no acceptance result.
+
+- Current repo metadata: size 210,557 KB (includes this audit branch); GitHub license metadata null and no LICENSE/COPYING/NOTICE file found in the main tree.
+- Main source tree counts: 1,800 entries (1,470 blobs / 330 directories); 118 Android production package directories; two Gradle modules; 16 workflow files. The path inventory records 20 files fully examined, 84 partially examined, 1,366 not content-reviewed, plus 330 directories enumerated.
+- Planning/architecture-adjacent inventory: 80 documents found; 14 full, 23 partial, 43 not content-reviewed. Objective definitions and exit criteria are in `AUDIT/OBJECTIVE_DEFINITION_OF_DONE.md`.
+- Test inventory: 481 main-branch test/support files (421 JVM, 51 Android instrumentation, 6 service, 3 research), plus 3 PR #523 tests, 3 PR #525 tests and 1 PR #524 test. Only selected assertions reviewed; no full mutation-sensitivity audit.
+- Main current route count is 15 in FridayNavHost; 9 routes have interaction tests and 6 remain read-only in the current screen acceptance matrix.
+- PR #524: 2 commits / 2 files, Draft, mergeable; run #50335828833 passed, but only FLAG_ALLOW_BACKUP is tested and no dataExtractionRules cover device transfer.
+- PR #525: 36 commits / 14 files, non-draft, mergeable; current head 22df29627157ef333dd0c0b7622e76e004f36c5d; run #50340446501 cancelled after head moved, latest #50340952282 in progress. Source review finds production forget unwired on main and serious any-token overblocking/atomicity/false-completion risks in the candidate.
+- PR #502: 13 commits / 37 files, non-mergeable and over-scoped. PR #277 and #276 remain draft/non-mergeable; #115/#116 are stale draft cloud-pool proposals.
+- Latest artifact sample: 16 main-CI artifacts, 1 signed-release candidate, 13 PR #523 artifacts, 16 PR #524 artifacts; PR #525 had no artifacts at audit time. The signed release candidate is 193,452,419 bytes; main debug test APK 268,719,064 bytes; OmniRoute runtime artifact about 368.9 MB. These are Actions artifact sizes, not exact installed APK sizes.
+- Generic root ZIPs: 74,928,787 bytes total; with the separate 476,111-byte forensic ZIP, all root ZIPs total 75,404,898 bytes. ZIP contents not examined. Eight root JSON reports had privacy metadata/common-secret-pattern scan only; no repository-wide secret scan.
