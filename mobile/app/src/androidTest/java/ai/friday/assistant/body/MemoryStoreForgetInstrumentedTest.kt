@@ -35,6 +35,7 @@ class MemoryStoreForgetInstrumentedTest {
 
             tombstones.tombstone("memory-locker-code", "Sara's locker code is 4471")
             val removed = store.purgeContaining("Sara's locker code is 4471")
+            store.awaitPersisted()
             assertTrue("all matching memory carriers are removed", removed >= 3)
             assertTrue(store.queryMemories("4471", limit = 20).isEmpty())
             assertNull(store.getFact("locker_code"))
@@ -53,8 +54,8 @@ class MemoryStoreForgetInstrumentedTest {
             } finally {
             }
         } finally {
-            root.deleteRecursively()
             scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
+            root.deleteRecursively()
         }
     }
 }
