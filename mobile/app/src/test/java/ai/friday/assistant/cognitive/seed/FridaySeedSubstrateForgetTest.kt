@@ -17,7 +17,7 @@ class FridaySeedSubstrateForgetTest {
         val tombstones = JsonlTombstoneStore(File(root, "forget-tombstones.jsonl"))
         try {
             val seed = FridaySeedSubstrate(journal, tombstoneStore = tombstones)
-            seed.rememberFact("locker_code", "4471")
+            assertTrue(seed.rememberFact("locker_code", "4471"))
             assertEquals("4471", seed.recallFact("locker_code"))
             assertTrue(seed.experienceCount() > 0)
 
