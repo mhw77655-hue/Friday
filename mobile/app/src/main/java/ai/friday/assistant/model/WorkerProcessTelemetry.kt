@@ -145,9 +145,10 @@ internal object WorkerProcessTelemetryReader {
         procRoot: File = File("/proc")
     ): Long? {
         if (parentPid <= 0L || expectedExecutablePath.isBlank()) return null
-        val taskDirectories = procRoot.resolve("$parentPid/task").listFiles()
-            ?.filter { it.isDirectory && it.name.toLongOrNull() != null }
-            ?: return null
+        val taskDirectories = runCatching {
+            procRoot.resolve("$parentPid/task").listFiles()
+                ?.filter { it.isDirectory && it.name.toLongOrNull() != null }
+        }.getOrNull() ?: return null
         val childPids = taskDirectories.asSequence()
             .flatMap { taskDirectory ->
                 (readBounded(taskDirectory.resolve("children")) ?: "")
