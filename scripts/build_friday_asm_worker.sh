@@ -127,14 +127,29 @@ if [[ "${FRIDAY_COMPARE_UPSTREAM_BASELINE:-false}" == "true" ]]; then
     --run "qemu-aarch64 -cpu max" \
     --threads 2 --act-quant --tol 0.05 --tight 1e-5 --min-tight 1 \
     --tokens 17 --tokens 42,7 --tokens 900,33,5 \
-    > "$WORK/gguf-ref-upstream-baseline.log" 2>&1
-  BASELINE_STATUS=$?
+    > "$WORK/gguf-ref-upstream-baseline-q4.log" 2>&1
+  BASELINE_Q4_STATUS=$?
   set -e
-  cat "$WORK/gguf-ref-upstream-baseline.log"
-  echo "UPSTREAM_BASELINE_STATUS=$BASELINE_STATUS"
-  if [[ "$BASELINE_STATUS" -ne 0 ]]; then
-    echo "Pinned upstream baseline failed the fixture; Friday's mmap patch is not yet implicated." >&2
-    exit "$BASELINE_STATUS"
+  cat "$WORK/gguf-ref-upstream-baseline-q4.log"
+  echo "UPSTREAM_Q4_BASELINE_STATUS=$BASELINE_Q4_STATUS"
+
+  echo "Running the same all-Q8_0 synth-g1 fixture on the pinned unpatched upstream worker."
+  set +e
+  "$PYTHON" "$WORK/scripts/gguf_ref.py" \
+    --gguf "$GGUF_FIXTURES/synth-g1.gguf" \
+    --bin "$BASELINE_FAST_BIN" \
+    --run "qemu-aarch64 -cpu max" \
+    --threads 2 --act-quant --tol 0.05 --tight 1e-5 --min-tight 1 \
+    --tokens 17 --tokens 42,7 --tokens 900,33,5 \
+    > "$WORK/gguf-ref-upstream-baseline-q8.log" 2>&1
+  BASELINE_Q8_STATUS=$?
+  set -e
+  cat "$WORK/gguf-ref-upstream-baseline-q8.log"
+  echo "UPSTREAM_Q8_BASELINE_STATUS=$BASELINE_Q8_STATUS"
+
+  if [[ "$BASELINE_Q4_STATUS" -ne 0 || "$BASELINE_Q8_STATUS" -ne 0 ]]; then
+    echo "Pinned unpatched baseline failed Q4 or all-Q8_0 fixture; Friday's mmap patch is not yet isolated." >&2
+    exit 1
   fi
 fi
 
