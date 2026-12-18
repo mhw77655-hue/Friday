@@ -3,6 +3,13 @@ package ai.friday.assistant.model
 import android.os.Bundle
 import java.io.File
 
+private fun Bundle.putNullableLong(key: String, value: Long?) {
+    putLong(key, value ?: -1L)
+}
+
+private fun Bundle.nullableLong(key: String): Long? =
+    getLong(key, -1L).takeIf { it >= 0L }
+
 /**
  * Bounded, privacy-safe measurements from Friday's isolated native worker.
  * Values are sampled from that worker's own /proc entries; unavailable values
@@ -86,13 +93,6 @@ data class WorkerProcessTelemetrySnapshot(
         private const val KEY_LAST_TOKENS = "last_generated_tokens"
         private const val KEY_GENERATION_COUNT = "generation_count"
         private const val KEY_PROCFS_STATUS = "procfs_status"
-
-        private fun Bundle.putNullableLong(key: String, value: Long?) {
-            putLong(key, value ?: -1L)
-        }
-
-        private fun Bundle.nullableLong(key: String): Long? =
-            getLong(key, -1L).takeIf { it >= 0L }
 
         fun fromBundle(bundle: Bundle): WorkerProcessTelemetrySnapshot? {
             val modelId = bundle.getString(KEY_MODEL_ID)?.takeIf { it.isNotBlank() } ?: return null
