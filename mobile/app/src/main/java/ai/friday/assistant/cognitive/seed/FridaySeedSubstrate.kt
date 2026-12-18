@@ -31,9 +31,13 @@ import kotlin.math.abs
  */
 class FridaySeedSubstrate(
     private val journal: File,
-    private val nowMs: () -> Long = { System.currentTimeMillis() },
-    private val tombstoneStore: TombstoneStore? = null
+    private val nowMs: () -> Long,
+    private val tombstoneStore: TombstoneStore?
 ) : ForgetPurgeable {
+    constructor(journal: File) : this(journal, { System.currentTimeMillis() }, null)
+
+    /** Preserve the original trailing-lambda clock constructor. */
+    constructor(journal: File, clock: () -> Long) : this(journal, clock, null)
     data class Experience(
         val id: Long,
         val timestampMs: Long,
