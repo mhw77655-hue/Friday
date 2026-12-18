@@ -149,8 +149,11 @@ class MemoryStore(
             tags = tags + "fact",
             relevance = 1.0f
         )
-        facts[key] = item
-        trimFacts()
+        synchronized(persistLock) {
+            if (isTombstoned("$key: $value")) return
+            facts[key] = item
+            trimFacts()
+        }
         persistAsync()
     }
 
@@ -160,17 +163,20 @@ class MemoryStore(
     /** Store an episodic memory (conversation episode). */
     fun storeEpisodic(content: String, tags: List<String> = emptyList(), relevance: Float = 0.8f) {
         if (isTombstoned(content)) return
-        val id = "ep_${idCounter.incrementAndGet()}"
-        val item = MemoryItem(
-            id = id,
-            type = MemoryType.EPISODIC,
-            content = content,
-            timestamp = System.currentTimeMillis(),
-            tags = tags + "episodic",
-            relevance = relevance
-        )
-        episodicMemories[id] = item
-        trimEpisodic()
+        synchronized(persistLock) {
+            if (isTombstoned(content)) return
+            val id = "ep_${idCounter.incrementAndGet()}"
+            val item = MemoryItem(
+                id = id,
+                type = MemoryType.EPISODIC,
+                content = content,
+                timestamp = System.currentTimeMillis(),
+                tags = tags + "episodic",
+                relevance = relevance
+            )
+            episodicMemories[id] = item
+            trimEpisodic()
+        }
         persistAsync()
     }
 
@@ -185,8 +191,11 @@ class MemoryStore(
             tags = listOf("preference", key),
             relevance = 1.0f
         )
-        preferences[key] = item
-        trimPreferences()
+        synchronized(persistLock) {
+            if (isTombstoned("$key: $value")) return
+            preferences[key] = item
+            trimPreferences()
+        }
         persistAsync()
     }
 
@@ -233,22 +242,24 @@ class MemoryStore(
         )
 
         scope.launch {
-            if (isTombstoned(userText) || isTombstoned(fridayText)) return@launch
-            synchronized(contextOrderLock) {
-                contextOrder.add(userItem.id)
-                contextOrder.add(fridayItem.id)
-                while (contextOrder.size > MAX_CONTEXT_TURNS * 2) {
-                    contextOrder.removeAt(0)
+            synchronized(persistLock) {
+                if (isTombstoned(userText) || isTombstoned(fridayText)) return@synchronized
+                synchronized(contextOrderLock) {
+                    contextOrder.add(userItem.id)
+                    contextOrder.add(fridayItem.id)
+                    while (contextOrder.size > MAX_CONTEXT_TURNS * 2) {
+                        contextOrder.removeAt(0)
+                    }
                 }
+                val current = conversationContext.value
+                val updated = current + userItem + fridayItem
+                val trimmed = if (updated.size > MAX_CONTEXT_TURNS * 2) {
+                    updated.drop(updated.size - MAX_CONTEXT_TURNS * 2)
+                } else {
+                    updated
+                }
+                conversationContext.value = trimmed
             }
-            val current = conversationContext.value
-            val updated = current + userItem + fridayItem
-            val trimmed = if (updated.size > MAX_CONTEXT_TURNS * 2) {
-                updated.drop(updated.size - MAX_CONTEXT_TURNS * 2)
-            } else {
-                updated
-            }
-            conversationContext.value = trimmed
         }
     }
 
