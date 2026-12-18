@@ -83,7 +83,7 @@ class Aarch64AsmModelBackend(
         var lastGeneratedTokens: Long? = null,
         var minorFaultDeltaLastGeneration: Long? = null,
         var majorFaultDeltaLastGeneration: Long? = null,
-        var telemetrySnapshot: WorkerProcessTelemetrySnapshot? = null,
+        @Volatile var telemetrySnapshot: WorkerProcessTelemetrySnapshot? = null,
         val ioLock: java.util.concurrent.locks.ReentrantLock =
             java.util.concurrent.locks.ReentrantLock()
     )
