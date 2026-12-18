@@ -53,7 +53,6 @@ object GgufInspector {
     private const val MAX_TENSORS = 2_000_000L
     private const val MAX_STRING_BYTES = 16L * 1024L * 1024L
     private const val MAX_ARRAY_ITEMS = 10_000_000L
-    private const val EMBEDDING_EXTRA_ROWS = 64L
 
     private data class TensorDescriptor(
         val name: String,
@@ -239,7 +238,6 @@ object GgufInspector {
                 architecture = architecture!!,
                 tensors = tensors,
                 headerAndTokenizerBytes = dataStart,
-                dataBytes = dataBytes,
                 contextBytesPerToken = contextBytesPerToken(architecture!!, contextMetadata)
             )
             return GgufInspection(
@@ -331,10 +329,11 @@ object GgufInspector {
         }
 
         // All remaining Qwen3 direct matrices are single-run entries in the
-        // pinned GGUF planner. The tied embedding is excluded because the
-        // loader may extend its resident rows beyond the tensor descriptor.
+        // pinned GGUF planner. This includes token_embd.weight: gg_plan uses
+        // gg_add_mat for GGUF and sets ME_XROWS=0. The legacy .asmbin-only
+        // embedding tail extension does not apply to this verified GGUF path.
         directTensors.forEach { descriptor ->
-            if (descriptor.type == 8L && descriptor.name !in fusedNames && descriptor.name != "token_embd.weight") {
+            if (descriptor.type == 8L && descriptor.name !in fusedNames) {
                 mappedNames += descriptor.name
             }
         }
@@ -347,7 +346,6 @@ object GgufInspector {
         architecture: String,
         tensors: List<TensorDescriptor>,
         headerAndTokenizerBytes: Long,
-        dataBytes: Long,
         contextBytesPerToken: Long?
     ): GgufRuntimeMemoryProfile {
         val byName = tensors.associateBy { it.name }
@@ -423,35 +421,6 @@ object GgufInspector {
         // in file order and has the same row layout. Charge uncertain groups
         // as anonymous rather than assuming the whole direct class is mapped.
         val fileBackedBytes = mappedDirectWeightBytes(architecture, tensors, directTensors)
-
-        // The pinned loader reserves up to LD_EMB_EXTRA (64) rows beyond
-        // the vocabulary in the tied embedding matrix. Those rows overlap the
-        // following file bytes but are copied into a separate resident matrix
-        // allocation, so they must be counted a second time.
-        val embedding = byName["token_embd.weight"]
-        if (embedding != null && embedding.storageBytes != null && embedding.dimensions.size == 2) {
-            val fileRowBytes = embedding.storageBytes / embedding.dimensions[1]
-            if (fileRowBytes > 0L) {
-                val rowsAvailableAfterOffset = (dataBytes - embedding.offset).coerceAtLeast(0L) / fileRowBytes
-                val extraRows = (rowsAvailableAfterOffset - embedding.dimensions[1])
-                    .coerceIn(0L, EMBEDDING_EXTRA_ROWS)
-                if (extraRows > 0L) {
-                    val rowWidth = embedding.dimensions.first()
-                    val convertsEmbeddingToQ8 = embedding.type in setOf(0L, 1L, 10L, 11L, 13L, 14L, 30L) ||
-                        (embedding.type == 12L && embedding.name in q4kToConvert)
-                    val extraBytes = if (convertsEmbeddingToQ8) {
-                        require(rowWidth % 32L == 0L) {
-                            "GGUF embedding row width cannot be represented by the AArch64 Q8_0 conversion path."
-                        }
-                        Math.multiplyExact(extraRows, Math.multiplyExact(rowWidth / 32L, 34L))
-                    } else {
-                        Math.multiplyExact(extraRows, fileRowBytes)
-                    }
-                    if (convertsEmbeddingToQ8) convertedBytes = Math.addExact(convertedBytes, extraBytes)
-                    else directBytes = Math.addExact(directBytes, extraBytes)
-                }
-            }
-        }
 
         return GgufRuntimeMemoryProfile(
             directWeightBytes = directBytes,

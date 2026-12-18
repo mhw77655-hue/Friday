@@ -110,12 +110,13 @@ class GgufInspectorTest {
             assertTrue(profile.hasCompleteEstimate)
             // Seven full-attention layers (28 / interval 4), with separate K and V buffers.
             assertEquals(57_344L, profile.contextBytesPerToken)
-            assertEquals(4112L, profile.directWeightBytes)
+            assertEquals(1664L, profile.directWeightBytes)
             // Mismatched Q4_K gate + Q5_K up + Q6_K down become three Q8_0 matrices.
             assertEquals(3L * 1088L, profile.convertedWeightBytes)
-            // Q8_0 embedding includes nine extra rows copied from following
-            // file bytes by the pinned loader's LD_EMB_EXTRA rule (capped at 64).
+            // GGUF uses gg_add_mat with ME_XROWS=0; legacy .asmbin embedding
+            // tail rows are not resident allocations in this path.
             assertFalse(GgufInspector.inspect(file).q4kEmbeddingUnsupported)
+            assertEquals(0L, profile.fileBackedWeightBytes)
             assertTrue(profile.auxiliaryBytes > 0L)
         } finally {
             file.delete()
@@ -178,6 +179,30 @@ class GgufInspectorTest {
             assertEquals(229_376L, profile.contextBytesPerToken)
             assertEquals(7L * 1088L, profile.directWeightBytes)
             assertEquals(7L * 1088L, profile.fileBackedWeightBytes)
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun mapsQ8TokenEmbeddingForQwen3GgufWithoutLegacyAsmbinTail() {
+        val file = File.createTempFile("friday-gguf-qwen3-embed-map-", ".gguf")
+        try {
+            file.writeBytes(
+                tensorFixture(
+                    architecture = "qwen3",
+                    tensors = listOf(
+                        FixtureTensor("token_embd.weight", 8, 0L, 1088),
+                        FixtureTensor("blk.0.attn_output.weight", 8, 1088L, 1088)
+                    )
+                )
+            )
+            val profile = GgufInspector.inspect(file).runtimeMemoryProfile
+            assertTrue(profile.hasCompleteEstimate)
+            // Both are standalone, byte-identical Q8_0 GGUF runs; the native
+            // gg_plan path maps the embedding without the legacy .asmbin tail.
+            assertEquals(2L * 1088L, profile.directWeightBytes)
+            assertEquals(2L * 1088L, profile.fileBackedWeightBytes)
         } finally {
             file.delete()
         }
