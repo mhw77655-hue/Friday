@@ -1,0 +1,1042 @@
+kind	id_or_name	state	status	title_or_head	base_or_comments	sha_or_labels
+branch	audit/approval-gate-shell-risk-precedence	found				
+branch	audit/bind-execution-to-approval-permits	found				
+branch	audit/bring-friday-to-life	found				
+branch	audit/ci-honest-red-compile	found				
+branch	audit/ci-honest-red-test	found				
+branch	audit/cloud-pool-rotate-after-total-failure	found				
+branch	audit/continuity-threshold	found				
+branch	audit/device-reporter-export	found				
+branch	audit/environment-policy-activation-integrity	found				
+branch	audit/fix-android-lint-correctness-errors	found				
+branch	audit/fix-cloud-provider-false-fallback	found				
+branch	audit/foundation-audit-jules-13117307978636447482	found				
+branch	audit/friday-developmental-seed	found				
+branch	audit/friday-device-report-repair	found				
+branch	audit/friday-embodiment-reporter	found				
+branch	audit/friday-evidence-validation	found				
+branch	audit/friday-evidence-validation-2	found				
+branch	audit/friday-fidelity-audit	found				
+branch	audit/friday-independent-life-core	found				
+branch	audit/friday-independent-life-core-clean	found				
+branch	audit/friday-offline-runtime	found				
+branch	audit/friday-reconstruction	found				
+branch	audit/friday-self-evolution-device-bridge	found				
+branch	audit/friday-source-rebuild	found				
+branch	audit/friday-trusted-publisher-dispatch-20261118	found				
+branch	audit/friday-unification	found				
+branch	audit/friday-video-jepa	found				
+branch	audit/full-app-android-lint-gate	found				
+branch	audit/ls-ollama-down-red	found				
+branch	audit/ls-wake-order-jules1-15815667853899805852	found				
+branch	audit/ls-wake-order-red	found				
+branch	audit/nano-liquid-symbiote-and-english-models	found				
+branch	audit/one-3-to-6	found				
+branch	audit/preserve-failed-update-health-evidence	found				
+branch	audit/proposal-publisher-actions-write-20261118	found				
+branch	audit/proposal-publisher-permissions-20261118	found				
+branch	audit/restore-build-workflow-and-emulator-20261118	found				
+branch	audit/route-only-healthy-organisms	found				
+branch	audit/screen-capture-false-success	found				
+branch	audit/settings-credential-feedback	found				
+branch	audit/task-write-path-confinement	found				
+branch	audit/task-write-path-confinement-v2	found				
+branch	audit/thursday-release-candidate	found				
+branch	audit/tts-readiness-jules-764305631079345897	found				
+branch	audit/video-experience-jepa-reflex	found				
+branch	audit/virtual-phone-system-readiness-20261118	found				
+branch	audit/vision-alignment-first-deliverable	found				
+branch	audit/whole-project-100x-20261218-full	found				
+branch	audit/whole-project-100x-20261218	found				
+branch	audit/whole-project-root-cause-plan-20261118	found				
+branch	audit/wire-model-recovery-controller	found				
+branch	build/autonomous-development-on-connect	found				
+branch	build/bring-friday-to-life	found				
+branch	build/friday-offline-runtime	found				
+branch	build/friday-offline-runtime-clean	found				
+branch	build/make-source-audit-opt-in	found				
+branch	build/model-free-outcome-learning	found				
+branch	build/nano-liquid-symbiote-and-english-models	found				
+branch	build/phone-only-acceptance-default	found				
+branch	build/require-real-self-repair-verification	found				
+branch	builder/remote-status-and-kick	found				
+branch	builder/remote-status-and-kick-v2	found				
+branch	builder/wake-objective-executor-on-consent	found				
+branch	clarify-friday-owned-autonomous-development	found				
+branch	cloud/device-intelligence-accelerator	found				
+branch	cloud/device-intelligence-telemetry	found				
+branch	cloud/device-intelligence-workflow-fix	found				
+branch	codex/read-only-engineering-observability	found				
+branch	codex/recovery-state-publication-order	found				
+branch	codex/runtime-service-inventory	found				
+branch	delivery/builder-runtime-readiness-integration	found				
+branch	design/friday-living-interface	found				
+branch	diag/cognitive-turn-memory-sampling	found				
+branch	diagnostics/expose-live-voice-readiness	found				
+branch	diagnostics/expose-live-voice-readiness-mainline	found				
+branch	docs/december-cognition-roadmap	found				
+branch	docs/finalize-settings-diagnostic-and-release-gate-2026-12-09	found				
+branch	docs/fix-github-publisher-permission-blocker	found				
+branch	docs/merge-year-end-outcome-and-major-update-learning	found				
+branch	docs/plan-post-merge-correction-20261211	found				
+branch	docs/rea-tool-identity-and-integration	found				
+branch	docs/record-nae-merge-and-reflection-gate	found				
+branch	docs/record-post-merge-ci-49202450410	found				
+branch	docs/sessions-acceptance-and-release-gate-2026-12-09	found				
+branch	docs/sync-packaged-delivery-plan	found				
+branch	docs/verified-1463-candidate-and-open-acceptance	found				
+branch	docs/2026-12-09-handset-evidence-reconciliation	found				
+branch	end-year-human-individual-2027-aligned	found				
+branch	engineering/2026-12-01-evidence-handoff	found				
+branch	evolution/wire-continuity-law-into-persona	found				
+branch	execution/master-file-architecture-2026-12-02	found				
+branch	feat/active-diagnostic-experiment-selection	found				
+branch	feat/adaptive-fabric-benchmark-harness	found				
+branch	feat/agent-task-channel-terminology	found				
+branch	feat/ai-council-connectors-memory-20261118	found				
+branch	feat/android-ai-provider-fabric-20261118	found				
+branch	feat/android-capability-provider-registration-20261118	found				
+branch	feat/android-capability-provider-registration-clean-20261118	found				
+branch	feat/android-capability-provider-registration-v2-20261118	found				
+branch	feat/antigem-report-builder-ingestion	found				
+branch	feat/automatic-crash-to-github-repair-20261118	found				
+branch	feat/automatic-signed-candidate-after-main-ci	found				
+branch	feat/autonomous-chatgpt-task-recovery	found				
+branch	feat/background-device-intelligence	found				
+branch	feat/builder-autonomous-repair-loop-20261118	found				
+branch	feat/builder-free-ovh-olala	found				
+branch	feat/builder-local-model-fallback-20261118	found				
+branch	feat/builder-profile-aware-instrumented-sandbox	found				
+branch	feat/candidate-sandbox-instrumented-contract	found				
+branch	feat/canta-exact-approval-binding-20261129	found				
+branch	feat/capability-execution-evidence-20261118	found				
+branch	feat/capability-execution-evidence-clean-20261118	found				
+branch	feat/capability-learning-foundation-20261118	found				
+branch	feat/chatgpt-main-turn-provider	found				
+branch	feat/closed-loop-rea-builder-repair	found				
+branch	feat/device-reporter-export	found				
+branch	feat/direct-friday-inspection-tunnel-20261129	found				
+branch	feat/direct-tunnel-mainline-20261129	found				
+branch	feat/direct-tunnel-task-inbox-20261129	found				
+branch	feat/edge0-android-host-compatibility-gate	found				
+branch	feat/edge0-model-asset-catalog-adapter	found				
+branch	feat/event-driven-development-inbox-20261118	found				
+branch	feat/exact-target-one-shot-approval-current-main	found				
+branch	feat/friday-agent-relay-app-integration	found				
+branch	feat/friday-bounded-task-ingress-20261129	found				
+branch	feat/friday-capability-discovery-mcp-20261129	found				
+branch	feat/friday-chatgpt-observability	found				
+branch	feat/friday-cloud-conversation-provider	found				
+branch	feat/friday-cloud-conversation-verified	found				
+branch	feat/friday-engineering-command-plane	found				
+branch	feat/friday-engineering-command-plane-final	found				
+branch	feat/friday-engineering-control-plane-v1	found				
+branch	feat/friday-evidence-guided-capability-selection	found				
+branch	feat/friday-github-task-relay	found				
+branch	feat/friday-legacy-command-transport	found				
+branch	feat/friday-legacy-command-transport-final	found				
+branch	feat/friday-live-control-bridge-v2	found				
+branch	feat/friday-live-control-direct-mcp	found				
+branch	feat/friday-lived-state-development-bridge	found				
+branch	feat/friday-living-memory-experience	found				
+branch	feat/friday-native-omniroute-management	found				
+branch	feat/friday-sentinel-continuous-reliability-audit	found				
+branch	feat/github-task-relay-integrated	found				
+branch	feat/glass-settings-chatgpt-connection	found				
+branch	feat/hybrid-amoled-presence	found				
+branch	feat/individual-continuity-20261118	found				
+branch	feat/inference-runtime-diagnostics	found				
+branch	feat/live-control-android-replacement	found				
+branch	feat/live-control-end-to-end-cleanup	found				
+branch	feat/live-inspection-inference-runtime	found				
+branch	feat/main-thread-liveness-watchdog	found				
+branch	feat/model-free-phone-skill-resolution	found				
+branch	feat/model-free-self-study-goals	found				
+branch	feat/model-memory-preflight	found				
+branch	feat/native-point-embeddings	found				
+branch	feat/native-point-embeddings-current-main	found				
+branch	feat/native-point-embeddings-current-main-2	found				
+branch	feat/native-point-embeddings-mainline	found				
+branch	feat/omniroute-embedded-runtime	found				
+branch	feat/omniroute-node-mobile-runtime	found				
+branch	feat/oracle-mcp-contract-20261201	found				
+branch	feat/ovh-free-builder-reviewed	found				
+branch	feat/ovh-free-builder-single	found				
+branch	feat/permanent-release-signing-20261118	found				
+branch	feat/phone-owned-self-build	found				
+branch	feat/phone-resident-builder-runtime-20261118	found				
+branch	feat/preflight-gguf-tensor-compatibility	found				
+branch	feat/private-chatgpt-task-worker	found				
+branch	feat/production-path-causal-learning-proof	found				
+branch	feat/promote-verified-capability-learning	found				
+branch	feat/provider-neutral-builder-cloud-resources	found				
+branch	feat/rea-evidence-repair-feedback	found				
+branch	feat/rea-mcp-android-investigation	found				
+branch	feat/release-signing-pipeline-20261118	found				
+branch	feat/relevance-ranked-character-evidence	found				
+branch	feat/reusable-instrumented-sandbox-contract	found				
+branch	feat/route-model-free-goals-to-repo	found				
+branch	feat/runtime-forensic-tracer	found				
+branch	feat/self-study-durable-development-handoff	found				
+branch	feat/sentinel-inventory-mainline-20261129	found				
+branch	feat/shizuku-accessibility-and-display-capture	found				
+branch	feat/shizuku-appops-audit	found				
+branch	feat/shizuku-capability-fabric-package-inventory	found				
+branch	feat/shizuku-client-rebind-recovery	found				
+branch	feat/shizuku-daemon-continuity-probe	found				
+branch	feat/shizuku-memory-pressure-governor	found				
+branch	feat/shizuku-package-inventory-capability	found				
+branch	feat/shizuku-package-manager-binder	found				
+branch	feat/shizuku-system-service-probe	found				
+branch	feat/source-grounded-character-reflection-gate	found				
+branch	feat/structured-operation-planning-20261118	found				
+branch	feat/system-load-adaptation	found				
+branch	feat/termux-shizuku-runtime-assimilation	found				
+branch	feat/trace-durable-turn-postconditions	found				
+branch	feat/upa-durable-evidence-trace	found				
+branch	feat/venom-adaptive-host-recovery	found				
+branch	feat/verified-bundle-model-activation	found				
+branch	feat/verified-model-bundle-manifest	found				
+branch	feat/verified-model-bundle-vault	found				
+branch	feat/versioned-inference-capabilities	found				
+branch	feat/virtual-phone-twin-emulator-20261118	found				
+branch	feat/voice-live-partial-transcription	found				
+branch	feat/voice-turn-lifecycle-evidence	found				
+branch	feat/voice-turn-lifecycle-mainline	found				
+branch	feat/voice-turn-lifecycle-production-wiring	found				
+branch	feat/vscreen-power-and-idle-lifecycle	found				
+branch	feature/friday-video-jepa	found				
+branch	feature/nano-liquid-symbiosis	found				
+branch	feature/simple-system-voice-default	found				
+branch	feature/video-experience-jepa-reflex	found				
+branch	fix/alerts-dismiss-action	found				
+branch	fix/allow-builder-commands-in-go-bridge	found				
+branch	fix/android-atd-emulator-budget-20261118	found				
+branch	fix/android-atd-emulator-budget-rebased-20261118	found				
+branch	fix/android-stale-engineering-inbox-recovery	found				
+branch	fix/androidtest-mockwebserver-https	found				
+branch	fix/antigem-builder-root-cause	found				
+branch	fix/antigem-forensic-remnants	found				
+branch	fix/antigem-residual-source-defects	found				
+branch	fix/approval-queue-atomic-expiry-20261129	found				
+branch	fix/atomic-nae-evidence-persistence	found				
+branch	fix/atomic-storage-replacement-20261118	found				
+branch	fix/audit-closed-types-as-observations	found				
+branch	fix/body-coordinator-serialized-lifecycle	found				
+branch	fix/body-memory-keyed-trimming-20261118	found				
+branch	fix/bound-voice-metrics-retention	found				
+branch	fix/build-only-sandbox-contract-path-20261211	found				
+branch	fix/builder-cloud-worker-observability-20261210	found				
+branch	fix/builder-defect-vs-infrastructure-classification	found				
+branch	fix/builder-event-driven-resource-wake	found				
+branch	fix/builder-fine-grained-token-ci-status-20261210	found				
+branch	fix/builder-followup-work-observability-20261211	found				
+branch	fix/builder-free-model-fallback-20261118	found				
+branch	fix/builder-github-only-remove-kilo-20261210	found				
+branch	fix/builder-requeue-next-parent-after-race	found				
+branch	fix/builder-resource-wait-retries	found				
+branch	fix/builder-sandbox-build-only-20261211	found				
+branch	fix/builder-work-output-diagnostics-20261211	found				
+branch	fix/candidate-sandbox-prepare-omniroute	found				
+branch	fix/candidate-sandbox-prepare-omniroute-mainline	found				
+branch	fix/chatgpt-mcp-auth-metadata	found				
+branch	fix/check-open-proposals-before-first-cycle	found				
+branch	fix/ci-ref-scoped-concurrency-contract-tests	found				
+branch	fix/cloud-owned-source-generation	found				
+branch	fix/code-trace-only-reproduced-test-failures	found				
+branch	fix/code-trace-stack-frame-deduplication	found				
+branch	fix/code-trace-stack-frame-deduplication-current-main	found				
+branch	fix/cognition-memory-retrieval-resilience	found				
+branch	fix/cognitive-event-test-snapshot-race	found				
+branch	fix/cognitive-operation-contract-20261118	found				
+branch	fix/compose-interaction-reliability-20261129	found				
+branch	fix/connect-failure-bus-to-recovery	found				
+branch	fix/conversation-provider-status-label	found				
+branch	fix/cpu-telemetry-validity	found				
+branch	fix/deferred-memory-reassessment	found				
+branch	fix/device-control-evidence-fail-closed	found				
+branch	fix/device-package-inventory-integrity	found				
+branch	fix/device-ui-controls-amoled-contrast	found				
+branch	fix/diagnostic-failure-cause-evidence	found				
+branch	fix/direct-tunnel-diagnostics	found				
+branch	fix/direct-tunnel-inspection-v2-mainline	found				
+branch	fix/direct-tunnel-inspection-v2	found				
+branch	fix/durable-turn-journal-ack	found				
+branch	fix/engineering-command-digest-canonicalization	found				
+branch	fix/engineering-manifest-v3-compat	found				
+branch	fix/engineering-queue-quarantine-and-telemetry	found				
+branch	fix/environment-custom-profile-activation	found				
+branch	fix/environment-policy-activation-mainline	found				
+branch	fix/environment-policy-and-screen-evidence	found				
+branch	fix/experience-record-id-entropy	found				
+branch	fix/extend-voice-turn-capture-window	found				
+branch	fix/fail-closed-environment-activation	found				
+branch	fix/forensic-f005-shell-output-reader	found				
+branch	fix/forensic-f005-shell-reader-io-cancellation	found				
+branch	fix/friday-embodiment-reporter	found				
+branch	fix/friday-live-control-cross-spawn-7.1.2	found				
+branch	fix/friday-mcp-oauth-offline-access	found				
+branch	fix/friday-tunnel-setup-friction	found				
+branch	fix/gguf-chat-template-preflight	found				
+branch	fix/github-only-model-provisioning	found				
+branch	fix/github-token-scope-diagnostics	found				
+branch	fix/goal-continuity-validation-20261118	found				
+branch	fix/goal-continuity-validation-clean-20261118	found				
+branch	fix/guard-unadmitted-neural-turns	found				
+branch	fix/harden-selfrepair-input-boundaries	found				
+branch	fix/health-reconciliation-after-device-ui	found				
+branch	fix/home-engine-vs-model-readiness	found				
+branch	fix/host-resource-telemetry-accuracy	found				
+branch	fix/identity-store-transactionality-20261118	found				
+branch	fix/imported-model-integrity-before-load	found				
+branch	fix/imported-model-inventory-reconciliation	found				
+branch	fix/imported-model-load-diagnostics	found				
+branch	fix/independent-selfrepair-evidence	found				
+branch	fix/individual-identity-first-run-race-20261118	found				
+branch	fix/inference-messenger-message-recycling	found				
+branch	fix/inference-resolved-model-identity-20261211	found				
+branch	fix/inference-runtime-diagnostics	found				
+branch	fix/inspection-v2-model-import-contract	found				
+branch	fix/jvm-memory-graph-forget-parity-20261129	found				
+branch	fix/keep-friday-alive-toggle-acceptance	found				
+branch	fix/keep-owner-enabled-inspection-live-in-background	found				
+branch	fix/legacy-tool-package-scan-bridge	found				
+branch	fix/listen-trace-mic-ownership-accessibility	found				
+branch	fix/listen-trace-prove-mic-audio	found				
+branch	fix/live-control-background-persistence	found				
+branch	fix/live-control-bounded-diagnostics-20261206	found				
+branch	fix/live-control-ledger-storage-root	found				
+branch	fix/live-control-settings-dp-import	found				
+branch	fix/live-inspection-renewable-consent-lease	found				
+branch	fix/live-inspection-snapshot-contract	found				
+branch	fix/live-inspection-v5-backward-compatible-point-count	found				
+branch	fix/live-inspection-v5-inference-capabilities	found				
+branch	fix/live-inspection-v5-point-embedding-contract	found				
+branch	fix/live-inspection-v5-voice-contract	found				
+branch	fix/local-builder-planning-without-github	found				
+branch	fix/local-inference-diagnostics	found				
+branch	fix/memory-consolidation-off-ui-thread	found				
+branch	fix/memory-dialogue-storage-isolation-20261118	found				
+branch	fix/memory-dialogue-storage-isolation-clean-20261118	found				
+branch	fix/model-free-intent-routing	found				
+branch	fix/model-free-self-study-evidence-thresholds	found				
+branch	fix/model-import-reentrant-vault-lock	found				
+branch	fix/model-manager-preset-status	found				
+branch	fix/model-manager-provider-guidance	found				
+branch	fix/model-manager-whole-page-scrolling	found				
+branch	fix/model-unavailable-reason-20261210	found				
+branch	fix/nae-model-admission-reserve-accounting	found				
+branch	fix/native-update-retain-failed-artifact	found				
+branch	fix/never-cancel-active-builds	found				
+branch	fix/never-present-cpu-fallback-as-measured	found				
+branch	fix/null-json-and-sourcepatch-parent-safety	found				
+branch	fix/offline-model-turn-routing	found				
+branch	fix/omniroute-builder-cloud-path	found				
+branch	fix/opencode-workspace-temp-20261118	found				
+branch	fix/ovh-402-not-quota	found				
+branch	fix/ovh-free-provider-marker-delegation	found				
+branch	fix/ovh-free-provider-marker-single	found				
+branch	fix/owner-consented-model-provisioning	found				
+branch	fix/package-inventory-schema-compat	found				
+branch	fix/paginate-device-command-channel	found				
+branch	fix/persist-curated-communication-preferences	found				
+branch	fix/presence-and-resident-inference	found				
+branch	fix/preserve-nano-resource-measurement-provenance	found				
+branch	fix/preserve-working-set-on-streamed-turns	found				
+branch	fix/proc-stat-read	found				
+branch	fix/publish-live-control-persistence-update	found				
+branch	fix/real-gguf-import-acceptance	found				
+branch	fix/release-apk-size-budget	found				
+branch	fix/release-apk-size-budget-current-main	found				
+branch	fix/remove-broken-video-experience-direction	found				
+branch	fix/resident-catalog-tier-activation	found				
+branch	fix/resident-model-self-test-20261211	found				
+branch	fix/resident-reclaim-raw-memory-pressure-2026-12-10	found				
+branch	fix/resumable-updater-downloads	found				
+branch	fix/retire-private-archive-instructions-20261118	found				
+branch	fix/seed-journal-bounds-and-transactionality-20261118	found				
+branch	fix/seed-journal-durability-clean-20261118	found				
+branch	fix/seed-learning-durable-commit-20261118	found				
+branch	fix/self-repair-aggregate-verification-evidence	found				
+branch	fix/self-repair-requires-independent-evidence	found				
+branch	fix/semantic-embedding-gap-diagnostics	found				
+branch	fix/sentinel-nightly-and-settings-fixture	found				
+branch	fix/serialize-ack-tts-preloads	found				
+branch	fix/serialize-body-events-and-inputs	found				
+branch	fix/session-manager-initialize-before-mutation	found				
+branch	fix/session-settings-regression-integration	found				
+branch	fix/sessions-detail-navigation	found				
+branch	fix/settings-io-boundaries	found				
+branch	fix/settings-manual-update-preserve-recovery	found				
+branch	fix/settings-runtime-toggle-instrumentation	found				
+branch	fix/shizuku-bind-off-main-thread	found				
+branch	fix/shizuku-binding-state-visibility	found				
+branch	fix/shizuku-cpu-fallback-20261211	found				
+branch	fix/shizuku-reap-orphaned-friday-user-services	found				
+branch	fix/shizuku-screenscape-verification	found				
+branch	fix/shizuku-stale-user-service-rebind	found				
+branch	fix/shizuku-stale-user-service-rebind-main	found				
+branch	fix/social-deviation-zscore-bounds	found				
+branch	fix/system-tts-init-and-rate-safety	found				
+branch	fix/task-inbox-detail-navigation	found				
+branch	fix/task-ingress-idempotency-20261129	found				
+branch	fix/trusted-publisher-validation	found				
+branch	fix/truthful-model-engineering-status	found				
+branch	fix/tts-interrupt-open-channel-loop	found				
+branch	fix/tunnel-emulator-gate	found				
+branch	fix/universal-gguf-import	found				
+branch	fix/update-preserve-failed-artifact-on-newer-release	found				
+branch	fix/update-timeout-progress-observability-20261129	found				
+branch	fix/updater-ambiguous-shizuku-commit-20261129	found				
+branch	fix/updater-notification-cleanup-20261129	found				
+branch	fix/voice-async-tts-fallback	found				
+branch	fix/voice-dialog-primary-inline-backup	found				
+branch	fix/voice-evidence-and-visible-failures	found				
+branch	fix/voice-listen-timeline-fallback	found				
+branch	fix/voice-locale-specific-stt-evidence	found				
+branch	fix/voice-natural-pause-tolerance	found				
+branch	fix/voice-output-failure-evidence	found				
+branch	fix/voice-output-playback-and-stt-fallback	found				
+branch	fix/voice-output-truthful-metadata	found				
+branch	fix/voice-preserve-all-local-fallback-warnings	found				
+branch	fix/voice-system-default-ci-regression	found				
+branch	fix/voice-turn-lifecycle-evidence-20261211	found				
+branch	fix/voice-vad-fallback-and-support-probe	found				
+branch	fix/whole-device-resource-semantics	found				
+branch	fix/workmanager-data-sync-contract-tests	found				
+branch	fmef/arm64-runtime-kernel-dispatch	found				
+branch	fmef/gguf-demand-paged-admission	found				
+branch	fmef/gguf-resident-rebase	found				
+branch	friday/independent-guardian-rollback	found				
+branch	friday/individual-experience-proof	found				
+branch	friday/permanent-release-signing	found				
+branch	friday/rea-device-capability	found				
+branch	friday/rea-system-foundation	found				
+branch	friday-host-bootstrap-runtime	found				
+branch	friday-native-ai-workforce-bridge	found				
+branch	friday-proposals/bootstrap-queue-20261118	found				
+branch	friday-proposals/ci-44096970175	found				
+branch	friday-proposals/ci-44788397051	found				
+branch	friday-proposals/ci-44792245121	found				
+branch	friday-proposals/ci-44810273981	found				
+branch	friday-proposals/ci-44817191472	found				
+branch	friday-proposals/ci-44838841019	found				
+branch	friday-proposals/ci-44848278556	found				
+branch	friday-proposals/ci-44848340882	found				
+branch	friday-proposals/phone-resident-builder-runtime-20261118	found				
+branch	friday-table-zero-bill-ai-pool	found				
+branch	frx/device-intelligence-installed-1.0.1178	found				
+branch	hardening/runtime-health-no-false-positives	found				
+branch	human-friday-core-network-boundary	found				
+branch	inference/report-live-backend-availability	found				
+branch	inference/report-live-backend-availability-v2	found				
+branch	integrate/private-chatgpt-worker-mainline-20261129	found				
+branch	integrate/shizuku-memory-mainline-20261129	found				
+branch	main	found				
+branch	milestone-2-grounded-character-state	found				
+branch	objective1-builder-ci-verification	found				
+branch	objective1-builder-mainline	found				
+branch	objective1-device-self-acceptance	found				
+branch	objective1-strengthening-20261123	found				
+branch	objective-1-ai-pool-builder-contract	found				
+branch	objective-1/chatgpt-plan-seat	found				
+branch	objective-1/chatgpt-plan-seat-final	found				
+branch	objective-1/github-device-reporting	found				
+branch	objective-1/post-ci-chatgpt-review	found				
+branch	objective-1/refresh-acceptance-record	found				
+branch	objective-1/self-repair-loop-contract	found				
+branch	objective-1/shizuku-background-installer	found				
+branch	objective-1/shizuku-next-alignment	found				
+branch	objective-1/sync-bundled-delivery-plan	found				
+branch	open-ended-invention-evolutionary-seed	found				
+branch	opt/incremental-memory-consolidation	found				
+branch	opt/incremental-memory-consolidation-main	found				
+branch	opt/incremental-memory-consolidation-v2	found				
+branch	perf/fast-android-sdk-cache-guard	found				
+branch	plan/agent-native-mechanisms-final-2026-12-01	found				
+branch	plan/agent-native-mechanisms-reviewed-2026-12-01	found				
+branch	plan/continuous-resilience-cognition-efficiency	found				
+branch	plan/current-main-cross-objective-requirements	found				
+branch	plan/integrate-agent-native-mechanisms-2026-12-01	found				
+branch	plan/live-diagnostic-feedback-loop	found				
+branch	plan/parallel-swarm-execution-model	found				
+branch	plan/self-constructing-brain-2026-12-04	found				
+branch	ralph/wip	found				
+branch	rebuild/friday-coherent-individual	found				
+branch	rebuild/friday-independent-life-core	found				
+branch	rebuild/friday-model-free-development	found				
+branch	rebuild/friday-unified-input	found				
+branch	refactor/personality-control-to-individual	found				
+branch	release/approve-live-control-ledger-recovery	found				
+branch	release/one-time-publish-queue-recovery	found				
+branch	release/universal-fabric-model-import-recovery	found				
+branch	repair/app-wide-alongside-end-year	found				
+branch	repair/forensic-audit-f01-f14	found				
+branch	repair/full-app-resilience-audit	found				
+branch	repair/full-app-resilience-audit-v2	found				
+branch	repair/full-app-resilience-audit-v3	found				
+branch	reports/cloud	found				
+branch	reports/phone	found				
+branch	security/live-control-cross-spawn-audit	found				
+branch	security/ralph-draft-only-isolated-worker-20261118	found				
+branch	security/remove-public-owner-archives-20261118	found				
+branch	security/remove-unused-actions-write-20261118	found				
+branch	spike/openai-secure-mcp-tunnel-android-20261129	found				
+branch	test/experience-learning-ablation-restart	found				
+branch	test/github-credential-settings-acceptance	found				
+branch	test/home-screen-build-repair-acceptance	found				
+branch	test/individual-goal-continuity-replay	found				
+branch	test/live-objective-ledger-repair-contract	found				
+branch	test/model-free-outcome-learning-persistence	found				
+branch	test/sessions-screen-persistence-acceptance	found				
+branch	test/settings-github-read-access-acceptance	found				
+branch	test/settings-runtime-toggle-visibility	found				
+branch	universal-adaptive-model-import-fix	found				
+branch	voice/fix-arabic-tts-provider-routing	found				
+branch	wip/one-3-to-6	found				
+branch	work/adaptive-resource-fabric-2026-12-02	found				
+branch	work/adaptive-vram-residency-budget-2026-12-02	found				
+branch	work/brain-demand-paged-dense-weights	found				
+branch	work/coupled-friday-seed	found				
+branch	work/friday-expert-fabric-metrics-2026-12-02	found				
+branch	work/friday-integrated-core-validation-2026-12-02	found				
+branch	work/friday-model-operational-learning-2026-12-02	found				
+branch	work/friday-model-operational-learning-rebased-2026-12-02	found				
+branch	work/friday-model-operational-learning-validation-2026-12-02	found				
+branch	work/friday-native-expert-fabric-2026-12-02	found				
+branch	work/friday-persistent-cuda-expert-cache-2026-12-02	found				
+branch	work/friday-persistent-cuda-expert-cache-rebased-2026-12-02	found				
+branch	work/friday-transformer-decode-core-2026-12-02	found				
+branch	work/offline-human-core-nano-integration-2026-12-02	found				
+branch	work/owner-pairing-page	found				
+branch	work/phone-first-offline-bootstrap	found				
+branch	work/strata-migration-after-operational-learning-2026-12-02	found				
+branch	work/strata-migration-mainline-2026-12-02	found				
+branch	work/unified-process-algorithm-2026-12-02	found				
+branch	work/upa-mainline-2026-12-03	found				
+branch	work/upa-validation-2026-12-02	found				
+branch	work/venom-durable-continuity-2026-12-02	found				
+branch	work/vision-alignment-first-deliverable	found				
+pull_request	523	open	draft	feat(inference): demand-page direct dense model weights	work/brain-demand-paged-dense-weights -> main	2e2ebf6d0c2e78f21e18fca9ebb6dc5e54e61645
+pull_request	522	closed	merged	Use Android speech dialog as primary voice input route	fix/voice-dialog-primary-inline-backup -> main	9dbb7616461d1b671d5c3bc2e338d8449d47040c
+pull_request	521	closed	closed_unmerged	Give voice recognition natural conversational pause tolerance	fix/voice-natural-pause-tolerance -> main	3f21e5f4eba97511c73b055e54c62e592de5eafc
+pull_request	520	closed	merged	fix(voice): make Listen test self-explaining and add system dialog fallback	fix/voice-listen-timeline-fallback -> main	3363fcc3c92ec1af60d7a66f7b8626d82726002c
+pull_request	519	closed	closed_unmerged	Verify Android system TTS defaults for English and Arabic	fix/voice-system-default-ci-regression -> main	e68ec0fbd3c783ae8f1fae1f2cc2d8a71b6720ab
+pull_request	518	closed	merged	Replace voice default with simple Android system speech	feature/simple-system-voice-default -> main	c31ed952159b00733faf4c2a20384a933e295e87
+pull_request	517	closed	merged	feat(voice): prove microphone audio path with Listen trace	fix/listen-trace-prove-mic-audio -> main	d77a164d683ff535f95f7cbc78c55cfe280b3121
+pull_request	516	closed	merged	fix(voice): restore VAD fallback and correct speech support diagnostics	fix/voice-vad-fallback-and-support-probe -> main	85703ab4d55a909b93fe69f4aa3002b11de24cf3
+pull_request	515	closed	merged	fix(live-control): accept current Android inference capabilities	fix/live-inspection-v5-inference-capabilities -> main	cc2ad2d63e3c340300db5127d90f2fb42d0f29fe
+pull_request	514	closed	merged	fix(live-control): align v5 inspection schema with voice diagnostics	fix/live-inspection-v5-voice-contract -> main	5cdacd88a0cdeff0d602577caaa652553aad122f
+pull_request	513	closed	merged	fix(voice): persist voice-habitat synthesis and playback failures	fix/voice-output-failure-evidence -> main	5959f23180893dbf7327dc96c0e40a181fae9be1
+pull_request	512	closed	merged	fix(voice): retain every local STT fallback failure	fix/voice-preserve-all-local-fallback-warnings -> main	7ad3e4fd876f73c3c7157488f28c930135023a8a
+pull_request	511	closed	merged	fix(voice): report real en-US and ar-EG on-device support	fix/voice-locale-specific-stt-evidence -> main	7db6640b1f852d127b91cd7da9d7f4bf840c3756
+pull_request	510	closed	merged	fix(voice): retry asynchronous Android TTS failures	fix/voice-async-tts-fallback -> main	df4f3b3347f8d59e95f30bcc70426c59057d4721
+pull_request	509	closed	merged	Fix voice input visibility and isolate system TTS test	fix/voice-evidence-and-visible-failures -> main	223809690ca1be17c9831bec73b606534dbc33d4
+pull_request	508	closed	merged	feat(vscreen): add scoped display wake lock and idle cleanup	feat/vscreen-power-and-idle-lifecycle -> main	ef9f5835ef35c4627630fde86bad80e92cd6cd51
+pull_request	507	closed	merged	fix(shizuku): replace stale UserService records before rebinding	fix/shizuku-stale-user-service-rebind-main -> main	947541017dfe53dc1ca298edfe6b97cac70ce394
+pull_request	506	closed	merged	feat(android): enable Friday accessibility through Shizuku	feat/shizuku-accessibility-and-display-capture -> main	a7b51d9e7c67d2e1ba439ddcd26401e3e2d24fa1
+pull_request	504	closed	merged	fix(live-control): preserve legacy v5 snapshot compatibility	fix/live-inspection-v5-backward-compatible-point-count -> main	7641aa58ef7edde11fed3b76d1019ada56cf2898
+pull_request	503	closed	merged	fix(live-control): align v5 inspection snapshot contract	fix/live-inspection-v5-point-embedding-contract -> main	eb81b0e2fd0dc24299649a1deb529fb12d05925b
+pull_request	502	open	closed_unmerged	fix(shizuku): replace stale UserService before rebinding	fix/shizuku-stale-user-service-rebind -> main	408145a18e256c4555094dc4743f1d1c3ec2036f
+pull_request	500	closed	merged	build: improve Friday packaging without blocking functional delivery	fix/release-apk-size-budget-current-main -> main	02d3ed1d075d0e4d9f44a7778447642db385c790
+pull_request	499	closed	merged	diag(cognition): sample memory around production turns	diag/cognitive-turn-memory-sampling -> main	09d6a832080d13ff282fe99034b9c6532ce125ac
+pull_request	498	closed	merged	fix(diagnostics): make failure-to-source traces trustworthy	fix/code-trace-stack-frame-deduplication-current-main -> main	c6e430fd1342ffa2c5e7a4d86fe0f972cdd79bf0
+pull_request	497	closed	merged	feat(memory): add native POINT embeddings from the warm local model	feat/native-point-embeddings-current-main-2 -> main	4adfb12622c653b8ece3be71f28da793e83b7955
+pull_request	496	closed	draft	feat(memory): add native POINT embeddings from the warm local model	feat/native-point-embeddings-current-main -> main	9d1ae70c80a2c0d4ede30f029e3ed39f1e0551bd
+pull_request	495	closed	merged	feat(voice): trace the production STT-to-reply lifecycle	feat/voice-turn-lifecycle-mainline -> main	18092c920e177280f3f5d871d083e8b3f375ff60
+pull_request	494	closed	merged	fix(ci): prepare embedded OmniRoute in current-main candidate sandbox	fix/candidate-sandbox-prepare-omniroute-mainline -> main	1ca3c13edb6dd0f4b2495c458b69f27a63edfe5c
+pull_request	493	closed	draft	feat(memory): add native POINT embeddings from the warm local model	feat/native-point-embeddings-mainline -> main	bcd17631adf9c3843d24a456f304505176bd66a0
+pull_request	492	closed	draft	feat(memory): add native POINT embeddings from the warm local model	feat/native-point-embeddings -> main	3630622f1f8b707dd1a8286933eb80df08f9e660
+pull_request	491	closed	closed_unmerged	fix(ci): prepare embedded OmniRoute runtime in candidate sandbox	fix/candidate-sandbox-prepare-omniroute -> main	235a427aeef670b23d870d391c9b507be896666d
+pull_request	490	closed	merged	feat(diagnostics): add bounded cross-process runtime forensic tracing	feat/runtime-forensic-tracer -> main	8554a15966ab81dad3b395ffcabf4e64f0dcb709
+pull_request	489	closed	closed_unmerged	fix(shizuku): recover orphaned Friday UserService processes	fix/shizuku-reap-orphaned-friday-user-services -> main	fa378c60d7229460a8284851b5ce09accf06e9d5
+pull_request	488	closed	closed_unmerged	fix(shizuku): contain interrupted shell output reader shutdown	fix/forensic-f005-shell-reader-io-cancellation -> main	05a3d434490aa08791550f99093587b41ea47233
+pull_request	486	closed	merged	fix(diagnostics): reconcile imported model inventory counts	fix/imported-model-inventory-reconciliation -> main	e9286e66e852b1d087ddedd47765e484ac82a5ad
+pull_request	485	closed	merged	fix(models): verify imported GGUF integrity before activation	fix/imported-model-integrity-before-load -> main	60896901d39ff0d49ecbca57c0ae62939a3af3f2
+pull_request	483	closed	merged	Repair Friday 1.0.1463 forensic defects and reconcile acceptance findings	fix/forensic-f005-shell-output-reader -> main	6eb37a1d913c0c4ae6b1765f33ec9ab4095c47b2
+pull_request	481	closed	merged	docs: record verified 1.0.1463 candidate and remaining acceptance gates	docs/verified-1463-candidate-and-open-acceptance -> main	8afe1e34707c5b10a0dc96da49ebcde7dbae4244
+pull_request	480	closed	merged	Report missing on-device semantic embedding capability	fix/semantic-embedding-gap-diagnostics -> main	11843c5075cfa59aad2684b9f73672202e54da0e
+pull_request	479	closed	merged	Fix remaining forensic diagnostics defects	fix/antigem-forensic-remnants -> main	54573e3665bf929ae80848546f5d5b2839c40870
+pull_request	478	closed	closed_unmerged	build: improve Friday packaging without blocking functional delivery	fix/release-apk-size-budget -> main	dd908eeb4aa5a34cdb301ed7cbddebd233668b89
+pull_request	477	closed	merged	docs: record successful post-merge CI verification	docs/record-post-merge-ci-49202450410 -> main	e948ca774c559fb784ab0a25060a9dc21da8eb14
+pull_request	476	closed	merged	Repair forensic audit findings: model diagnostics, process evidence and Live Control lifecycle	repair/forensic-audit-f01-f14 -> main	175d5b0f42f7d3a1d89a70d1ab0248c7343f1174
+pull_request	475	closed	draft	fix(builder): preserve failure evidence and mark fallback turns degraded	fix/antigem-builder-root-cause -> main	21537bc18f506e70c2fbb21b7a9d7ade6540aefb
+pull_request	473	closed	draft	feat(omniroute): embed Node 24 Android runtime foundation	feat/omniroute-node-mobile-runtime -> main	559e5578771e2f74e9ea7291e9882cf02695698c
+pull_request	472	closed	merged	Embed OmniRoute runtime inside Friday Android APK	feat/omniroute-embedded-runtime -> main	61404111223a2e24803d4c359e2bee693bbf8327
+pull_request	471	closed	merged	test(settings): stabilize first runtime toggle interaction	fix/settings-runtime-toggle-instrumentation -> main	e4ec65419be6ac04ec6781ff3979c530b3ac4eb4
+pull_request	470	closed	merged	feat(antigem): ingest redacted diagnostic reports into Builder	feat/antigem-report-builder-ingestion -> main	d05dad4de77a7ea6fbb3301d354b4d871b623cdd
+pull_request	468	closed	merged	Replace Builder local/free-tier dependencies with OmniRoute	fix/omniroute-builder-cloud-path -> main	fac6c38b50532463a045c70e7d14e5a723d80892
+pull_request	467	closed	merged	fix(cognition): repair unadmitted neural turns and resident model selection	fix/guard-unadmitted-neural-turns -> main	92af100273d6d4b19ce9d142b52332457e876d9c
+pull_request	466	closed	merged	fix(memory): keep cognition available when embeddings are offline	fix/cognition-memory-retrieval-resilience -> main	9d2a41328d69d2bdb86cd1b2e0b8f59465b5f5ca
+pull_request	464	closed	closed_unmerged	feat(voice): wire production turn lifecycle diagnostics	feat/voice-turn-lifecycle-production-wiring -> main	e6760e24bcc943874eb2ec63b136ec4df69fb24a
+pull_request	463	closed	merged	fix(builder): recover superseded objective queue wakeups	fix/builder-requeue-next-parent-after-race -> main	678fb15bc7c0570f9022a67b7697d3ac0a8e08c5
+pull_request	461	closed	merged	fix(builder): expose cloud decomposition work outcomes	fix/builder-work-output-diagnostics-20261211 -> main	02400a2081b1b6e43cf84bd1a5221411bb68d439
+pull_request	460	closed	merged	fix(inference): propagate resolved model identity across IPC	fix/inference-resolved-model-identity-20261211 -> main	c3c0a7d9943034913f6390cf26c5919b887b64e8
+pull_request	459	closed	merged	fix(runtime): align model admission and unblock Builder kicks	fix/nae-model-admission-reserve-accounting -> main	3e8caadefe180ccc8aebe624c2dde01957db4769
+pull_request	458	closed	merged	fix(ci): align build-only sandbox evidence path	fix/build-only-sandbox-contract-path-20261211 -> main	976e4839f751a0f9c753286239d02a705185def7
+pull_request	456	closed	merged	fix(builder): enforce build/lint-only candidate sandbox	fix/builder-sandbox-build-only-20261211 -> main	b32845b4f0a4cd9501fc61940e914077cab5e40c
+pull_request	455	closed	merged	docs(plan): correct Dec 11 post-merge delivery checkpoint	docs/plan-post-merge-correction-20261211 -> main	ebdfb48354aafcc0d546c99d8b5d87ebc6791588
+pull_request	454	closed	merged	Expose Builder follow-up execution in live status	fix/builder-followup-work-observability-20261211 -> main	0881df0db6e833671fea3194337d2abee280b086
+pull_request	453	closed	merged	Fix resident inference admission and verify offline generation	fix/resident-model-self-test-20261211 -> main	c2fcc396e8d8ba6a0fec75cefa10b27c1b700ace
+pull_request	452	closed	merged	Use fresh Shizuku CPU telemetry when app procfs is blocked	fix/shizuku-cpu-fallback-20261211 -> main	46e997369ba20283d782adf414eb65e9d7798386
+pull_request	450	closed	merged	Fix Builder cloud worker observability	fix/builder-cloud-worker-observability-20261210 -> main	8198f37262b33b538339d1b7716a346cfdc709c9
+pull_request	449	closed	merged	fix(model): stop reclaiming resident model for reserve-only pressure	fix/resident-reclaim-raw-memory-pressure-2026-12-10 -> main	c9a7adef129507c99280efd1aa1f3276df2eea1c
+pull_request	448	closed	merged	fix(builder): route public work to free inference safely	fix/ovh-402-not-quota -> main	99740d9c3f0cdd5b15833350253ff05ae0c350a9
+pull_request	447	closed	merged	fix(builder): repair free-provider marker delegation	fix/ovh-free-provider-marker-single -> main	0296a10bb681260b66529121ce1738985ac03bb1
+pull_request	446	closed	merged	feat(builder): add free OVH Olala inference for public tasks	feat/ovh-free-builder-reviewed -> main	1c43cdb37c6537ab8c20aaa03dfa242feb22e089
+pull_request	445	closed	closed_unmerged	feat(builder): add free OVH inference and reliable signed candidate path	feat/ovh-free-builder-single -> main	4f662a0975192c0b5ce9fed2d328854cd130c5b1
+pull_request	443	closed	merged	fix(model): activate resident GGUF catalog assets in the resident tier	fix/resident-catalog-tier-activation -> main	3dbfb3dc0af0068c1ba2c282b3c06dc1f5126415
+pull_request	442	closed	merged	docs(plan): synchronize packaged delivery plan with canonical roadmap	docs/sync-packaged-delivery-plan -> main	c59b353124cb7d9aee85c839f38f38f4324a3114
+pull_request	441	closed	merged	docs(plan): integrate Microbrain X and adaptive cognition into December delivery	docs/december-cognition-roadmap -> main	56f2d10a91d4ce163e3ef2035cd1e61bbb74e935
+pull_request	440	closed	merged	Fix host CPU and memory telemetry sampling	fix/host-resource-telemetry-accuracy -> main	0a78526d5bedcebb48b4f5878289a1a6b5d40ea8
+pull_request	439	closed	merged	[skip ci] Build: move full source audit off the release critical path	build/make-source-audit-opt-in -> main	601d178883a7d82f8390f278c0847b3ebd52660f
+pull_request	438	closed	merged	[skip ci] Build: make phone acceptance the default	build/phone-only-acceptance-default -> main	bf1b8e7a3742a77991a383810ed5ca5e2f482fe9
+pull_request	437	closed	merged	[skip ci] Builder: permit local planning without GitHub credentials	fix/local-builder-planning-without-github -> main	5636f7bb8b1fb2b3b3b79a60e18efe3efd1721b5
+pull_request	436	closed	merged	perf(ci): avoid reinstalling cached Android SDK components	perf/fast-android-sdk-cache-guard -> main	ac7445345d0796b86ee439e853f832e168479685
+pull_request	435	closed	draft	Fix misleading offline model admission failures	fix/model-unavailable-reason-20261210 -> main	4bff6927a3cac5cbf13702e16b57b5506cdf7113
+pull_request	434	closed	merged	Remove Kilo and make Builder GitHub-only	fix/builder-github-only-remove-kilo-20261210 -> main	efe8bf9a0315911da00e998821ac6691c49473d9
+pull_request	433	closed	merged	fix(builder): use Actions API for fine-grained GitHub tokens	fix/builder-fine-grained-token-ci-status-20261210 -> main	5d1b0a8c4a1037a8075ae3058f3032e75262b7a2
+pull_request	432	closed	merged	fix(environment): activate custom profiles from the Environment screen	fix/environment-custom-profile-activation -> main	e53e938f8b14a725d3a4ef58912a037c78f55ecb
+pull_request	431	closed	merged	Replace chat/session UI with Presence and restore local neural inference	fix/presence-and-resident-inference -> main	034c14a4336b6a2cf3471859361011e4bf0471e7
+pull_request	430	closed	closed_unmerged	fix(app): integrate session, settings, conversation, task and video repairs	fix/session-settings-regression-integration -> main	11b529cebed34f5c73a753855b1963f0738dfee5
+pull_request	429	closed	closed_unmerged	test(settings): stabilize keep-alive toggle visibility assertion	test/settings-runtime-toggle-visibility -> main	dbee17e44ec5cc1d393aefd66b4f95ab85b8277b
+pull_request	428	closed	closed_unmerged	fix(sessions): serialize startup loading and session mutations	fix/session-manager-initialize-before-mutation -> main	9cdc6c9b7cb0911d6772cc6d7d39f94ed1dc05cb
+pull_request	427	closed	closed_unmerged	fix(video): remove direction to hidden unfinished Video Experience	fix/remove-broken-video-experience-direction -> main	978d04e539494db373105ba8951c11d5dcd04af0
+pull_request	426	closed	closed_unmerged	fix(conversation): stop calling provider success verified	fix/conversation-provider-status-label -> main	83a6d37b3553c42c9812c09d3f38e71456ef6d3c
+pull_request	425	closed	merged	fix(home): distinguish engine readiness from neural model readiness	fix/home-engine-vs-model-readiness -> main	c2d33e2e41fc7be9c054a5357129ef85fde709e9
+pull_request	424	closed	merged	fix(github): clarify Builder token permission verification	fix/github-token-scope-diagnostics -> main	8fba1185f1d9250e3bea216859fef7cc4ad4821f
+pull_request	423	closed	closed_unmerged	feat(models): add owner-confirmed pinned resident model provisioning	fix/owner-consented-model-provisioning -> main	19fb042ba4421bbc23bd34793744cc260b9ed718
+pull_request	422	closed	merged	fix(model): preserve parsed working-set admission on streamed turns	fix/preserve-working-set-on-streamed-turns -> main	a33867d76b3758e12a5928e5ef407d7ecec0ae86
+pull_request	420	closed	merged	fix(nae): preserve measured CPU and thermal provenance	fix/preserve-nano-resource-measurement-provenance -> main	f14fa05efce08da5171187815775d0868da63567
+pull_request	419	closed	merged	docs(plan): finalize Sessions and Settings acceptance evidence	docs/finalize-settings-diagnostic-and-release-gate-2026-12-09 -> main	5e1ec6b1c7d6b497678b018573ac0966be3bc553
+pull_request	418	closed	closed_unmerged	docs(plan): record Sessions acceptance and current release gate	docs/sessions-acceptance-and-release-gate-2026-12-09 -> main	478c47bc3db7b097775c1f9ff6a0311ba1672c5a
+pull_request	417	closed	merged	test(settings): isolate Keep Friday alive toggle persistence failure	fix/keep-friday-alive-toggle-acceptance -> main	35f45fdca2527227d80b674f4accdb4662ddddcd
+pull_request	416	closed	merged	test(sessions): add direct screen persistence acceptance	test/sessions-screen-persistence-acceptance -> main	de889d28153e9cbf2b355965ea311b2b407e70d1
+pull_request	415	closed	merged	test(settings): cover GitHub repository read-access verification	test/settings-github-read-access-acceptance -> main	356f456182e70bc0827646e168470da577525135
+pull_request	414	closed	merged	fix(model): make the complete Model Manager page scrollable	fix/model-manager-whole-page-scrolling -> main	78de2612d5d988f091bc2d6cfe17c576960195c6
+pull_request	413	closed	merged	test(settings): verify GitHub credential entry and encrypted persistence	test/github-credential-settings-acceptance -> main	f24c223e82855a67350e4a16f92a3598fffaf549
+pull_request	412	closed	merged	test: align CI contract tests with ref-scoped concurrency	fix/ci-ref-scoped-concurrency-contract-tests -> main	2725691122feef6ddd553bd781cba11444928fd6
+pull_request	411	closed	merged	test: add Home navigation and BUILD/REPAIR acceptance coverage	test/home-screen-build-repair-acceptance -> main	3237ee6c834f5a8fbed592111b97777129f34344
+pull_request	410	closed	closed_unmerged	refactor: move response style control into Individual	refactor/personality-control-to-individual -> main	cb693960fd723c3890d5e0368ead6e0c08c056f2
+pull_request	409	closed	closed_unmerged	fix: preflight GGUF chat template compatibility	fix/gguf-chat-template-preflight -> main	c385bbe552def847469b41a52c067fcb51c6868e
+pull_request	408	closed	closed_unmerged	fix: make task inbox rows open real task details	fix/task-inbox-detail-navigation -> main	ef11bfa4d0276f8ba05562ab9c9b4183ce72fe25
+pull_request	407	closed	closed_unmerged	feat: make alert dismissal actionable	fix/alerts-dismiss-action -> main	19d88152d3ce7508953bbaba2a52f58d32eb1410
+pull_request	406	closed	merged	fix: clarify bundled model preset status	fix/model-manager-preset-status -> main	0cc2a82e361327019c918baf6684b84f1412da43
+pull_request	405	closed	merged	fix: make saved session rows open real history	fix/sessions-detail-navigation -> main	6e6c0306ced6cf0e9f261aa1853a545d7a4da42c
+pull_request	404	closed	closed_unmerged	docs: integrate whole-app repair into end-of-year delivery	repair/app-wide-alongside-end-year -> main	6fc5919e8b61e44534e342983e9e35ff3eef6ff9
+pull_request	402	closed	merged	fix: fail closed when environment activation is incomplete	fix/fail-closed-environment-activation -> main	c7e7ee20d11bdc1f190f1136f01deef9e4b85658
+pull_request	401	closed	merged	feat: make Friday Builder provider-neutral and no-cost	feat/provider-neutral-builder-cloud-resources -> main	46fa51f638e3e1c4d7747b823a9381d4284b1a1f
+pull_request	400	closed	merged	fix: report unknown CPU readings as unknown, not 100%	fix/never-present-cpu-fallback-as-measured -> main	77c2e200c8af09539fab35a77c21ff5a6b4b1cc0
+pull_request	399	closed	merged	docs: reconcile Dec 9 handset evidence with canonical delivery plan	docs/2026-12-09-handset-evidence-reconciliation -> main	9ab7c2267523e6dfe2fc6e8fb9a88c2bd3c6a946
+pull_request	398	closed	merged	Merge end-year delivery with major-update verification and learning gates	docs/merge-year-end-outcome-and-major-update-learning -> main	8cab48db4aaba214d090dcba4007ad8d91eb1510
+pull_request	397	closed	merged	Never cancel an active Friday build when newer work arrives	fix/never-cancel-active-builds -> main	4887bb20cda3c90de20d71f8e0b672098d843b76
+pull_request	395	closed	merged	Wake blocked Builder work from authorization events	fix/builder-event-driven-resource-wake -> main	2f8f8b3fbcf94d3a66707df4b5ca84cb9a615ed9
+pull_request	394	closed	merged	Keep Builder tasks resumable while execution resources are unavailable	fix/builder-resource-wait-retries -> main	b7d996cb05b5cf61d9c9f5a68d31afd9e7a522e4
+pull_request	392	closed	merged	fix: expose failure causes in live diagnostics	fix/diagnostic-failure-cause-evidence -> main	8bf95c0aabc56aa115042034035dbb8b59318386
+pull_request	390	closed	merged	fix: make CPU and memory diagnostics unambiguous	fix/whole-device-resource-semantics -> main	8ddf076709cbe6bc1b650f17d9c347ade7b06626
+pull_request	389	closed	draft	Keep source-code synthesis in Friday's cloud factory	fix/cloud-owned-source-generation -> main	525a041129c8d63bc7a376c9702b07cec31f5875
+pull_request	388	closed	merged	Connect Friday self-study to her durable development-request outbox	feat/self-study-durable-development-handoff -> main	51dbdc16d4a9962a151891a960fc96b6fdadcf3f
+pull_request	387	closed	merged	Make Venom host adaptation recoverable and resource-adaptive	feat/venom-adaptive-host-recovery -> main	7c6628b3a1b636027792ee7d11aa4366f1821f27
+pull_request	386	closed	draft	feat(app): put Friday's self-development controls on the phone	feat/phone-owned-self-build -> main	fd39dd2bc7ee111781f96766cc2e91d710e0f33c
+pull_request	384	closed	merged	fix(diagnostics): make Friday telemetry and capability reports truthful	fix/cpu-telemetry-validity -> main	72fa329f93b8fb8d1e94c14299b4f6bbd51111fd
+pull_request	383	closed	merged	feat(models): expose imported GGUF memory preflight	feat/model-memory-preflight -> main	6fa712a4b01ba24bf76201d6a0cb41d82564d277
+pull_request	382	closed	merged	fix(diagnostics): report actual local GGUF runtime readiness	fix/local-inference-diagnostics -> main	b242d38fa2b42e335b47d767d9cdc0ce7ee404bc
+pull_request	381	closed	merged	fix(model-manager): clarify native offline model activation	fix/model-manager-provider-guidance -> main	e9c36eea19b8d5dcfb243eb2e9b2078047cf93f8
+pull_request	380	closed	merged	fix(inference): preserve isolated runtime failure diagnostics	fix/inference-runtime-diagnostics -> main	8e0cea4274c38d22b13992a27308d0e8332e54f1
+pull_request	377	closed	merged	Route stale connector package scans through cloud workflow	fix/legacy-tool-package-scan-bridge -> main	44b0dfc59eb2dabb39c6fce13b903596612a9bd2
+pull_request	376	closed	merged	Patch Live Control dependency and enforce critical audit gate	security/live-control-cross-spawn-audit -> main	7b932028d1297701f2bbc5cb2daf56bf55889baa
+pull_request	375	closed	merged	Harden background package inventory persistence and paging	fix/device-package-inventory-integrity -> main	9580d77ac1c916caff1aec3a7bc71ee87cc643de
+pull_request	374	closed	merged	fix(live-control): use dedicated Android package scan operations	cloud/device-intelligence-workflow-fix -> main	937a3727643c9418580f77421fbfdcbdf812f70f
+pull_request	373	closed	merged	feat(live-control): combine package and resource intelligence	cloud/device-intelligence-telemetry -> main	4ddd8a761ed63581413ddd8c41bf024dd1336402
+pull_request	372	closed	merged	feat(live-control): cloud device-intelligence accelerator	cloud/device-intelligence-accelerator -> main	0633db5ea92494b374f975b77dc299154e70d3d4
+pull_request	371	closed	merged	fix(live-control): accept scoped engineering manifest v3 commands	fix/engineering-manifest-v3-compat -> main	617ddfea9174ff0a76945f53e6e0174dbeb0bb08
+pull_request	370	closed	merged	fix(live-control): bridge stale package inventory tool schema	fix/package-inventory-schema-compat -> main	f2c595e7b78e4349445c61aa95eb3d9597a78888
+pull_request	369	closed	merged	feat(device-intelligence): scan installed packages without foreground UI	feat/background-device-intelligence -> main	32dc063bcbe44953c8816ba26bcc0f9000bc229c
+pull_request	368	closed	merged	feat: add adaptive local inference admission and Device Intelligence	fmef/gguf-demand-paged-admission -> main	6036009591e2b18a223332f3fb851e2d16ec3d6f
+pull_request	367	closed	merged	perf(inference): dispatch optimized AArch64 worker by device capabilities	fmef/arm64-runtime-kernel-dispatch -> main	d6ddc0c1a426c4fb6203a9ac6dac0173e4df013e
+pull_request	366	closed	draft	feat: begin Device Intelligence & Recovery on installed source baseline	frx/device-intelligence-installed-1.0.1178 -> main	a359232bc715d84a8a7762ffff42086d6c05b8ae
+pull_request	365	closed	draft	Adapt Friday to whole-device resource pressure	feat/system-load-adaptation -> main	c6ed979621be2dcf86ab30a27969ef53de3ffaaa
+pull_request	364	closed	merged	Unblock Live Control diagnostics and isolate retired bridge storage	fix/live-control-bounded-diagnostics-20261206 -> main	6378231ca7d8b05a801d8917a9baa8e62a65d0f8
+pull_request	363	closed	merged	Approve the validated Live Control ledger recovery release	release/approve-live-control-ledger-recovery -> main	21935253e2b9a4475ffe9bd524eca6901e8a3965
+pull_request	362	closed	merged	Use the Live Control namespace for the engineering event ledger	fix/live-control-ledger-storage-root -> main	3cd85dd6104dc6d2a5fa1a7da570dfa0a30374d1
+pull_request	361	closed	merged	Expose engineering queue health in live inspection snapshots	fix/engineering-queue-quarantine-and-telemetry -> main	bfe44d880a98aaffeca5b4fa982661fe24606168
+pull_request	360	closed	merged	Publish the verified Android command-queue recovery update	release/one-time-publish-queue-recovery -> main	755d2c71153ae0e2488f33566e67b7ca679d518f
+pull_request	359	closed	merged	Recover stale Android engineering command inbox entries	fix/android-stale-engineering-inbox-recovery -> main	a11776b267d908c24f8da40f863c78f91d04282f
+pull_request	358	closed	merged	Complete Live Control transport replacement and remove legacy tunnel build	feat/live-control-end-to-end-cleanup -> main	ff83da9e9d65cb7489f295dcfe1af0c9ed700ab9
+pull_request	357	closed	draft	Superseded — dedicated Live Control transport is already on main	feat/live-control-android-replacement -> main	8f28b756c2d1c320a9c5f8e4da63632ce687bca3
+pull_request	356	closed	draft	Fix compile error in Live Control settings (missing dp import)	fix/live-control-settings-dp-import -> main	6d10723fb155982e8563381b485475a0a3e95e17
+pull_request	355	closed	closed_unmerged	Publish the verified Live Control background-persistence update	fix/publish-live-control-persistence-update -> main	925e70ddd6c2d73cfc37353768130563e8e791ef
+pull_request	354	closed	merged	Keep Live Control tunnel connected while Friday is backgrounded	fix/live-control-background-persistence -> main	a864d393b897986031def965e5087609772885ec
+pull_request	353	closed	merged	fix(mcp): request refresh-token scope for persistent ChatGPT connection	fix/friday-mcp-oauth-offline-access -> main	a1ffc8c444122c1cabcaf134447b0f8e357ef8ff
+pull_request	352	closed	closed_unmerged	fix: patch critical cross-spawn dependency in Live Control v2	fix/friday-live-control-cross-spawn-7.1.2 -> main	287578573c4cda0cd2ad3b6cbd5a50a53815f7cc
+pull_request	351	closed	merged	Replace Friday inspection relay backend with Live Control v2	feat/friday-live-control-bridge-v2 -> main	e75bf981e216d1de1edc7d2cf791f47f5e59079e
+pull_request	350	closed	merged	feat(release): automatically build signed candidates after main CI	feat/automatic-signed-candidate-after-main-ci -> main	395e7b6fcb162c54460da11192684c728995bfea
+pull_request	349	closed	merged	feat(inspection): expose isolated inference runtime truth	feat/live-inspection-inference-runtime -> main	c377d1be325fad1bd705578c8cdbe4c834698ee6
+pull_request	348	closed	merged	feat(models): activate trusted multi-file bundles through ModelManager	feat/verified-bundle-model-activation -> main	3d4c9610219c8206daeb7ce619e9c2980e2dbbd0
+pull_request	347	closed	merged	feat(fabric): add reproducible multi-architecture benchmark harness	feat/adaptive-fabric-benchmark-harness -> main	12ef5897ade6f0d9fd35f7f7d1b75c76def843fa
+pull_request	346	closed	merged	feat(models): add verified multi-file bundle vault	feat/verified-model-bundle-vault -> main	10ae733dc614c5afd6f19751f8c1d487a1241f15
+pull_request	345	closed	merged	feat(inference): expose isolated runtime diagnostics	feat/inference-runtime-diagnostics -> main	95edcc953db040e9e328e20c16a9aba430e3e5ca
+pull_request	344	closed	merged	feat(diagnostics): trace durable turn journal postconditions	feat/trace-durable-turn-postconditions -> main	9b312a64cf6cf1938b4c282a85c92ee210c56167
+pull_request	343	closed	merged	fix(social): retain curated communication preference summaries	fix/persist-curated-communication-preferences -> main	04cdcab4c38366a6152bee3c9c4ac6c75322c722
+pull_request	342	closed	merged	fix(voice): extend bounded local speech turns to 30 seconds	fix/extend-voice-turn-capture-window -> main	63b021d65cde9358cfe88d2933d267c4a303efc1
+pull_request	341	closed	merged	fix(voice): bound rolling diagnostic metrics retention	fix/bound-voice-metrics-retention -> main	963f5ebd19724ecda76ee4a2b3a765664aaae78b
+pull_request	340	closed	merged	fix(social): clamp deviation z scores symmetrically	fix/social-deviation-zscore-bounds -> main	e79a41a45c78d049edc0ce6b0d44fa7bbec0090a
+pull_request	339	closed	merged	fix(memory): use safe UUIDs for experience identifiers	fix/experience-record-id-entropy -> main	07d3de948a58e96f8bf826a12526fe1f1d180d71
+pull_request	338	closed	merged	fix(memory): rescore deferred experiences during consolidation	fix/deferred-memory-reassessment -> main	6ba5fb1aa51f65883550aac4e92c94aaa508ee5c
+pull_request	337	closed	merged	Make turn-journal persistence durable and backpressure explicit	fix/durable-turn-journal-ack -> main	180b57b4c663c71bab5728e5586c4e94df189588
+pull_request	336	closed	merged	Adapt Edge0 35B assets to Friday's verified model bundle vault	feat/edge0-model-asset-catalog-adapter -> main	285a6bb916881a5a52a71a0e8522b3728b7ecbba
+pull_request	335	closed	merged	Make parallel swarm execution the default delivery model	plan/parallel-swarm-execution-model -> main	a712e2f386a9529d88e078f737d1b41a6d337e61
+pull_request	334	closed	merged	Test persistent experience learning with an ablation control	test/experience-learning-ablation-restart -> main	29bc6a0ceb12cf490fb66ddc8fbb5f4eaf5d394e
+pull_request	333	closed	merged	Test WorkManager data-sync foreground service contract	fix/workmanager-data-sync-contract-tests -> main	8e1cf8578a8d0f877751e4ab906b6fa7388bf2f2
+pull_request	332	closed	merged	Add conservative Edge0 Android host compatibility gate	feat/edge0-android-host-compatibility-gate -> main	dddf3cb2ebff547ef07019b8df8fe9e12b957caa
+pull_request	331	closed	merged	Test idempotent individual goal continuity replay	test/individual-goal-continuity-replay -> main	492f5b0a24b0b48a9cc5ed3944d3c7e618416252
+pull_request	330	closed	merged	Add privacy-safe voice turn lifecycle evidence	feat/voice-turn-lifecycle-evidence -> main	131250de32d112a2abf71fc8bec3d4d9c3e2e85e
+pull_request	329	closed	merged	Add trusted multi-file model bundle manifest validation	feat/verified-model-bundle-manifest -> main	3b39349f407bbd6e053836a749169bb79643a473
+pull_request	328	closed	merged	Add versioned inference backend capabilities and stream event contract	feat/versioned-inference-capabilities -> main	c6c6a7ba65d90bec79eff0ef197ddd3494046b45
+pull_request	327	closed	merged	Fix concurrent iteration in CognitiveEngine event test	fix/cognitive-event-test-snapshot-race -> main	f57ba7cb42f6c0c91c8f32deca5cdff777fb15e9
+pull_request	323	closed	merged	Plan Friday's self-constructing brain and open-ended cognitive self-organisation	plan/self-constructing-brain-2026-12-04 -> main	abff10e3cb094dd547d7ad67820aaf8f6d786eb7
+pull_request	322	closed	merged	Preflight GGUF tensor compatibility before launching Friday's worker	feat/preflight-gguf-tensor-compatibility -> main	e99ba5796a9c532af215d445bcd50010d4e83c43
+pull_request	321	closed	merged	Fix v2 inspection model-import schema mismatch	fix/inspection-v2-model-import-contract -> main	0a8218ae8da0a06749f4180105ebaafcaf161ec5
+pull_request	320	closed	draft	Keep canonical and packaged delivery plan aligned with merged work	docs/record-nae-merge-and-reflection-gate -> main	76a47b0dd6de339192833b0fe270e442d355f243
+pull_request	319	closed	merged	Add source-grounded provisional reflection gate for Friday	feat/source-grounded-character-reflection-gate -> main	72e8288c08b520f957c3938bb03e36b541300307
+pull_request	318	closed	merged	Make Nano Adaptive Environment evidence snapshots crash-safe	fix/atomic-nae-evidence-persistence -> main	c43a22b16ddc83fc068e75e1c18f4330d833383b
+pull_request	317	closed	merged	Promote repeated verified capability outcomes into Friday's learning	feat/promote-verified-capability-learning -> main	2b3cb5b1194e56445ee5131fded23c880a9883b7
+pull_request	316	closed	merged	Retrieve Friday character evidence by relevance and recency	feat/relevance-ranked-character-evidence -> main	afac55f2e8ea3029c90da8a0e67f69ea583af833
+pull_request	315	closed	merged	Serialize acknowledgement TTS preloads to prevent Binder exhaustion	fix/serialize-ack-tts-preloads -> main	aceca1165ee2627bd4596b9232520c1f65ea2114
+pull_request	314	closed	merged	Add risk-aware parallel diagnostic experiment selection	feat/active-diagnostic-experiment-selection -> main	4e87f6b3349ed5ad00d226f9f897186485495e26
+pull_request	313	closed	merged	Persist UPA execution evidence across Friday sessions	feat/upa-durable-evidence-trace -> main	c6d168a4c69b9f0e0a50abe9021b4b90792abba5
+pull_request	312	closed	merged	Preserve exact GGUF load failures across isolated inference	fix/imported-model-load-diagnostics -> main	be0a50c26671632b1c726b8a81dea4b06b7b567c
+pull_request	311	closed	merged	Keep owner-enabled Friday inspection connected in background	fix/keep-owner-enabled-inspection-live-in-background -> main	b20601ea9620e5f4589ad37bac5c9edaa8ff8fa6
+pull_request	310	closed	merged	Start evidence-grounded Friday character development in the live turn path	milestone-2-grounded-character-state -> main	831c4005f861cf416622af17a14910c73aacd0e0
+pull_request	309	closed	merged	Keep owner-enabled live inspection connected while Friday is active	fix/live-inspection-renewable-consent-lease -> main	7cde3dec30c5fc44ba28f6c5454effc34446cdea
+pull_request	308	closed	merged	Align end-year plan with full human Friday and repair offline model activation	end-year-human-individual-2027-aligned -> main	96aa9252b63a5f0837b4f5e969ca80381511f440
+pull_request	307	closed	merged	P0: add model-neutral GGUF inspection and local import	fix/universal-gguf-import -> main	df674348adefa026b3d9baad2c89d0cdd04c12cf
+pull_request	306	closed	merged	P0: fix Android model import and unblock diagnostic handoff	fix/real-gguf-import-acceptance -> main	48e01f95365a8a2fc4bcbcbf8c858a629af81554
+pull_request	305	closed	merged	Route ordinary offline turns through available local models	fix/offline-model-turn-routing -> main	de9adc4afcfa1526f17f98e854ce5a990389c938
+pull_request	304	closed	merged	Align direct Android tunnel with privacy-bounded inspection v2	fix/direct-tunnel-inspection-v2-mainline -> main	0fda91228f32b33f4594f177e43acaeba377b2d1
+pull_request	303	closed	draft	Align direct Android tunnel with privacy-bounded inspection v2	fix/direct-tunnel-inspection-v2 -> main	fd6d7e88cd44181079143375bfa2db7b7e556d02
+pull_request	302	closed	draft	Align live inspection bridge with current privacy-bounded snapshot	fix/live-inspection-snapshot-contract -> main	9671139a9c849ec6901b734f3a04469b4551ef24
+pull_request	301	closed	draft	Fix model importer self-deadlock after SHA-256 verification	fix/model-import-reentrant-vault-lock -> main	96cb1683e0742df2bcf12e646ca3f1f964203733
+pull_request	300	closed	merged	Friday integrated update: model repair, universal fabric, live inspection and targeted fixes	universal-adaptive-model-import-fix -> main	c7acf4529fb52ab0d0d6f44f4ec554d546fbbe40
+pull_request	299	closed	closed_unmerged	Add live Friday diagnostic feedback loop to delivery plan	plan/live-diagnostic-feedback-loop -> main	1f732d00248e49483329428e87d945723c871905
+pull_request	298	closed	merged	Integrate Unified Process Algorithm into Friday's production turn path	work/upa-mainline-2026-12-03 -> main	ca5dc915da383b95564fd3f34ae875d65881db0c
+pull_request	297	closed	closed_unmerged	Integrate offline Human Friday core and Unified Process Algorithm	work/upa-validation-2026-12-02 -> main	ea08d1291f88234d1d00a383b307ea275b71fdd6
+pull_request	296	closed	closed_unmerged	Validate and harden the Unified Process Algorithm	work/upa-validation-2026-12-02 -> work/offline-human-core-nano-integration-2026-12-02	ff5d9a1fb269c05da3bfa388f92321180b99d565
+pull_request	295	closed	merged	Integrate the Unified Process Algorithm into Friday's human turn path	work/unified-process-algorithm-2026-12-02 -> work/offline-human-core-nano-integration-2026-12-02	07f8a2316300109b53a7b9461116989e3b5198c0
+pull_request	294	closed	closed_unmerged	Enforce offline human core and isolate machine-side Strata	work/offline-human-core-nano-integration-2026-12-02 -> main	5a0ebda1f42581b8b5df83a3c32cab92840a36a7
+pull_request	293	closed	merged	Adapt persistent CUDA expert residency to live VRAM pressure	work/adaptive-vram-residency-budget-2026-12-02 -> main	03664558968ef3668b1fb53f0f57ed8d28e48f75
+pull_request	292	closed	closed_unmerged	Move Friday inference to Strata and preserve the unified core	work/strata-migration-after-operational-learning-2026-12-02 -> main	4d1aae55a57798f2ed065a46b868fa7bb867fcdb
+pull_request	291	closed	closed_unmerged	Move Friday inference to Strata and preserve the unified core	work/strata-migration-mainline-2026-12-02 -> main	9e714b0ee7eb5ba62f193265a5e633cc2e07d719
+pull_request	290	closed	merged	Validate persistent model-operation learning and update retry-state fix	work/friday-model-operational-learning-validation-2026-12-02 -> main	7b8191de08d58815114b8fe69918a17c8873270a
+pull_request	289	closed	merged	Add persistent CUDA expert residency and accurate prefetch metrics	work/friday-persistent-cuda-expert-cache-rebased-2026-12-02 -> main	1417e181086b0bb386a84777f60fc50774e1a625
+pull_request	288	closed	closed_unmerged	Add persistent model-operation learning and model-free routing	work/friday-model-operational-learning-rebased-2026-12-02 -> main	7b8191de08d58815114b8fe69918a17c8873270a
+pull_request	287	closed	draft	Add persistent model-operation learning and model-free routing	work/friday-model-operational-learning-2026-12-02 -> main	61cba33a369f13c69a5510978bfed41ad8dfbb4c
+pull_request	286	closed	merged	Add Friday's reference transformer decoder core	work/friday-transformer-decode-core-2026-12-02 -> main	2387a7c5cad6be816c336fa8e4e4d620da9ce1e1
+pull_request	285	closed	draft	Improve expert paging metrics and persistent CUDA residency	work/friday-persistent-cuda-expert-cache-2026-12-02 -> main	9ae8cb4aed77f177859f3597e5832c6368494db7
+pull_request	284	closed	draft	Add bounded persistent CUDA expert residency	work/friday-persistent-cuda-expert-cache-2026-12-02 -> main	accff4bc8ec6281bdf54dffcf4228bda851aaad3
+pull_request	283	closed	draft	Make expert-prefetch metrics reflect successful reuse	work/friday-expert-fabric-metrics-2026-12-02 -> main	8e00bd8779a8a2ca47ac640516b33a3ac5446c08
+pull_request	282	closed	merged	Build Friday-native adaptive resource and expert runtime	work/friday-native-expert-fabric-2026-12-02 -> main	bb11f004987c35432f9b42116b96dd1831ae3299
+pull_request	281	closed	closed_unmerged	Validate Friday Strata core and human cognitive-emotional integration	work/friday-integrated-core-validation-2026-12-02 -> main	3521b8d7ddc2c72f75d4600f78151c8f57edd8a2
+pull_request	280	closed	closed_unmerged	Transform Friday app around Strata cloud inference and adaptive memory fabric	work/adaptive-resource-fabric-2026-12-02 -> main	f99c6175253f7288efee133d0ca6cfd28a2ff50c
+pull_request	279	closed	draft	Build the human Friday core without network-backed conversation	human-friday-core-network-boundary -> main	693a551c7231aa120d3c368fa575392ff5204280
+pull_request	278	closed	draft	fix: fail-closed environment activation and policy enforcement	fix/environment-policy-activation-mainline -> main	098b5bc951099a4cb97742bc2c68e660fdfb074d
+pull_request	277	open	draft	feat: add exact-target one-shot approval consumption	feat/exact-target-one-shot-approval-current-main -> main	411db6c92be0b740ee51666748560376a7d272da
+pull_request	276	open	draft	ci/test: harden Sentinel, Android, recovery and action evidence	fix/sentinel-nightly-and-settings-fixture -> main	4ac2405982e31f237a7cdfb35315e444242c1a8c
+pull_request	275	closed	merged	Connect Friday Hybrid cloud intelligence to live conversation	feat/friday-cloud-conversation-verified -> main	cb4015468c817f3d9ed33757b905f08a2fe2b32b
+pull_request	274	closed	draft	Connect cloud intelligence to Friday's live conversation	feat/friday-cloud-conversation-provider -> main	50d11a09f68c043d926a918df13f4d2c20f89569
+pull_request	273	closed	merged	Publish resolved failure state before recovery success events	codex/recovery-state-publication-order -> main	67f9e4165fad6e43905640f3d54912048b9ef41b
+pull_request	272	closed	merged	Expose owner-controlled runtime service state in engineering inventory	codex/runtime-service-inventory -> main	4052c4b19b0e515e543da97d0717368cb0e4fe9e
+pull_request	267	closed	merged	Unblock read-only engineering diagnostics without mutation approval	codex/read-only-engineering-observability -> main	a721a6cafc2e5f9b73ac7b76c7515570961fea52
+pull_request	265	closed	merged	Add manifest-bound MCP capability contract	feat/oracle-mcp-contract-20261201 -> main	2baf48538e262ec001739d2e8f9066232fe57c47
+pull_request	264	closed	merged	Allow Builder status and kick in typed MCP command bridge	fix/allow-builder-commands-in-go-bridge -> main	d256c74e9d6e06ee6edb7c6a357affa15eb0bfb8
+pull_request	263	closed	merged	Map six agent-native mechanisms into Friday's existing objectives	plan/agent-native-mechanisms-reviewed-2026-12-01 -> main	6c49033592c599372fa9bfc0897ced129c483a86
+pull_request	262	closed	closed_unmerged	Map six agent-native mechanisms into Friday's existing objectives	plan/agent-native-mechanisms-final-2026-12-01 -> main	f5d617b2ffad8772bac3261764b1671dae5a70f0
+pull_request	261	closed	closed_unmerged	Map six agent-native mechanisms into Friday's existing objectives	plan/integrate-agent-native-mechanisms-2026-12-01 -> main	f5d617b2ffad8772bac3261764b1671dae5a70f0
+pull_request	260	closed	merged	Integrate Builder control and live model/voice readiness	delivery/builder-runtime-readiness-integration -> main	16855ccc93ff1ba38442d53c99e418bf1d32e5e3
+pull_request	259	closed	closed_unmerged	Treat resident inference as unavailable when its isolated process dies	inference/report-live-backend-availability-v2 -> main	e18ae2c83fd604280fa21c1db9edbe7140bf93c2
+pull_request	258	closed	closed_unmerged	Expose Builder readiness and an owner-authorized queue trigger	builder/remote-status-and-kick-v2 -> main	2bde3d372cf794705bbbe4b74a48d2eb0940a287
+pull_request	257	closed	closed_unmerged	Expose Builder readiness and an owner-authorized queue trigger	builder/remote-status-and-kick -> main	2bde3d372cf794705bbbe4b74a48d2eb0940a287
+pull_request	256	closed	closed_unmerged	Treat resident inference as unavailable when its isolated process dies	inference/report-live-backend-availability -> main	e18ae2c83fd604280fa21c1db9edbe7140bf93c2
+pull_request	255	closed	closed_unmerged	Wake the Builder queue immediately after background authorization	builder/wake-objective-executor-on-consent -> main	45a72b768a743b212e4bc89a722cb54f1afb1c01
+pull_request	254	closed	closed_unmerged	Expose real voice and speech readiness in safe inspection snapshots	diagnostics/expose-live-voice-readiness-mainline -> main	634eae88e35696fae8b06658c6a527da8896cb63
+pull_request	253	closed	closed_unmerged	Expose real voice and speech readiness in safe inspection snapshots	diagnostics/expose-live-voice-readiness -> main	7a108e48998aac466217099597f97639cf399100
+pull_request	252	closed	closed_unmerged	Route Arabic speech to Friday's Arabic TTS provider	voice/fix-arabic-tts-provider-routing -> main	c20eb64a4e9576412b3157bc33b225aba9256fe1
+pull_request	251	closed	merged	Make identity development evidence-gated and restart-durable	evolution/wire-continuity-law-into-persona -> main	4a5caa38f081c9ecfe1b289957112a361bd0f606
+pull_request	250	closed	closed_unmerged	Record verified December 1 engineering baseline	engineering/2026-12-01-evidence-handoff -> main	f7fea2c3585a34fac90fbc1c95efbef6e4155924
+pull_request	249	closed	merged	Make Friday's engineering model status reflect real availability	fix/truthful-model-engineering-status -> main	02eba519210fe11505333cbbe9cd731e857c48d4
+pull_request	248	closed	merged	Make Friday's updater resume interrupted APK downloads	fix/resumable-updater-downloads -> main	b32cca1ec9dae43f5d505af5dd3a96833a697746
+pull_request	247	closed	merged	Fix cross-runtime Friday engineering command digest	fix/engineering-command-digest-canonicalization -> main	c306d2b75748bf86268731d17868ca32371d2241
+pull_request	246	closed	merged	Use existing Friday tools as a typed engineering command transport	feat/friday-legacy-command-transport-final -> main	9fc18bcb7d7d5bb470cbe8123488e90d1f994055
+pull_request	245	closed	closed_unmerged	Keep Friday engineering commands compatible with frozen MCP tool catalogues	feat/friday-legacy-command-transport -> main	9fc18bcb7d7d5bb470cbe8123488e90d1f994055
+pull_request	244	closed	merged	Add owner-authorized Friday engineering command plane	feat/friday-engineering-command-plane-final -> main	94ad6dba261eb4b9151327ad4b891164717f88c2
+pull_request	243	closed	closed_unmerged	Add owner-authorized Friday engineering command plane	feat/friday-engineering-command-plane -> main	91b7490c0ca6e7233d358c5f8950c9d967b99457
+pull_request	242	closed	merged	Expand Friday's direct MCP engineering inventory	feat/friday-engineering-control-plane-v1 -> main	c710f9ea7705bc491d4d16561145bd08ec533e63
+pull_request	241	closed	merged	Expose Friday diagnostics and capabilities through MCP	feat/friday-chatgpt-observability -> main	d4e1412e1d519d71f4370b1e0f8883b6e150f1ae
+pull_request	240	closed	merged	Make Friday tunnel setup simpler and retry-safe	fix/friday-tunnel-setup-friction -> main	780f4dcb917a28c3c8701ddd0adb3fd3dd2d64b7
+pull_request	239	closed	merged	Make the Android tunnel JNI smoke tests mandatory	fix/tunnel-emulator-gate -> main	ac6f14d95a85602c9b29f202680dc7bbcb441d71
+pull_request	238	closed	merged	Complete Friday's OpenAI tunnel identity, workspace association and diagnostics	fix/direct-tunnel-diagnostics -> main	b4d6df2404835d76a3c5b4942ae68bdac0b624ab
+pull_request	237	closed	closed_unmerged	Clear stale updater progress notifications on state transitions	fix/updater-notification-cleanup-20261129 -> main	1d080e2b59afbc7ffbbea44688e35f1d5eee3c56
+pull_request	236	closed	merged	Expose Friday's local task inbox through the direct ChatGPT tunnel	feat/direct-tunnel-task-inbox-20261129 -> main	26537865b099152fcec59f2240ac5ccc1aec2bcb
+pull_request	235	closed	merged	Make updater recovery truthful after ambiguous installer commits	fix/updater-ambiguous-shizuku-commit-20261129 -> main	2e4e32ee41f8f4202001f93c123a7e83216b5aa2
+pull_request	232	closed	merged	Redact forgotten plaintext from superseded memory graph history	fix/jvm-memory-graph-forget-parity-20261129 -> main	da5714193ae729a32b44db9fdaeb181c01abb9e2
+pull_request	231	closed	merged	Bring direct Android inspection tunnel onto current main with live updater evidence	feat/direct-tunnel-mainline-20261129 -> main	b52bc58b7e358d21aae942030c3de0f1ffeafa98
+pull_request	230	closed	merged	Add project-wide Sentinel capability and persistence inventory	feat/sentinel-inventory-mainline-20261129 -> main	ae8753a8adb2c8a24aca6a7b24641dfdc12fd7dc
+pull_request	229	closed	closed_unmerged	Connect Friday's Android diagnostics to a direct OpenAI MCP tunnel	feat/direct-friday-inspection-tunnel-20261129 -> main	d793a5aed7059fd046e6e6c35675bc64436de8b6
+pull_request	228	closed	merged	Fix Friday update timeout and expose live install progress	fix/update-timeout-progress-observability-20261129 -> main	aaa00c347c9c0cbf41c4d32710c201e9eb899351
+pull_request	227	closed	merged	Make ChatGPT task proposal retries idempotent	fix/task-ingress-idempotency-20261129 -> main	74b4c78dc0acc3192eda89257b0715c00e726836
+pull_request	226	closed	closed_unmerged	Make ChatGPT task proposal retries idempotent	feat/friday-bounded-task-ingress-20261129 -> main	17af146014205e8230e0372e935f52bcf67adfb9
+pull_request	225	closed	merged	Prototype Android-hosted OpenAI Secure MCP Tunnel	spike/openai-secure-mcp-tunnel-android-20261129 -> main	970fbaaecd8e9342d81fcf3fb542339d53632af3
+pull_request	224	closed	merged	Add bounded ChatGPT task ingress and local status tools	feat/friday-bounded-task-ingress-20261129 -> main	08a7ae4abcc40b3232a18e7c25df7c36ac3144b6
+pull_request	223	closed	merged	Expose Friday's validated capability manifest through MCP	feat/friday-capability-discovery-mcp-20261129 -> main	471fd5562a3e8178ee52a4d18217159176ae0880
+pull_request	222	closed	merged	Fix Compose interaction and conversation draft reliability	fix/compose-interaction-reliability-20261129 -> main	29373f4b3a05409c91f11e2eec5f4253c7378c7b
+pull_request	221	closed	merged	Make local approval decisions atomic and expiry-safe	fix/approval-queue-atomic-expiry-20261129 -> main	c4b07395b2fd53cfbabee491f07bd1efe9041bd3
+pull_request	220	closed	closed_unmerged	Integrate private ChatGPT task worker and encrypted result recovery	integrate/private-chatgpt-worker-mainline-20261129 -> main	bec71daa7fa9bd7d8fcd6f91727096c4d3e0f4f4
+pull_request	219	closed	closed_unmerged	Add exact-target one-shot approval consumption for Android package actions	feat/canta-exact-approval-binding-20261129 -> main	b51784286b41cdb4eb41ef69fda2768fa204bbe7
+pull_request	218	closed	merged	Integrate Shizuku memory-pressure telemetry on current mainline	integrate/shizuku-memory-mainline-20261129 -> main	51c60cbc7250f944744e8861a28b0803eb891a97
+pull_request	216	closed	draft	Feed Shizuku PSI and OOM telemetry into Friday's resource governor	feat/shizuku-memory-pressure-governor -> main	563fc0d58a8d795a70eb24f06f466766ab5409cb
+pull_request	215	closed	merged	Add a read-only per-package AppOps audit through Shizuku	feat/shizuku-appops-audit -> main	bb99e32a3b73129d3436a2d96512df86431e8650
+pull_request	214	closed	merged	Add Shizuku device-health and system-service discovery capabilities	feat/shizuku-package-inventory-capability -> main	5c2fa0106381dc83e0ca09bb7a5c024abd69b108
+pull_request	213	closed	merged	Recover Friday's Shizuku UserService binding without manual reconnect	feat/shizuku-client-rebind-recovery -> main	caeebf8c47d6e53a846b4e51c35183ee6eec8fe7
+pull_request	212	closed	merged	Use trusted HTTPS for Android MockWebServer instrumentation	fix/androidtest-mockwebserver-https -> main	4744f7098689f7448c477b29e67293a17534baa6
+pull_request	211	closed	merged	Prevent false-positive Shizuku screen-capture verification	fix/shizuku-screenscape-verification -> main	b86a25a192b1d3d57d934d897a148bcfb561f683
+pull_request	210	closed	merged	Query installed apps through Shizuku's direct Package Manager Binder	feat/shizuku-package-manager-binder -> main	2a4f3dd3dc01764a4dfd06212bb8f6af18d8a4c9
+pull_request	209	closed	draft	Add a verified Shizuku system-service Binder discovery probe	feat/shizuku-system-service-probe -> main	84a2938a84e7774bb78bfbd0c011a8719a9e57fd
+pull_request	207	closed	merged	Expand Shizuku into a verified local device capability	feat/shizuku-capability-fabric-package-inventory -> main	1e12ff24762b7b9fcc9e117c61f260c40df67bcf
+pull_request	206	closed	merged	Prove Friday's production-path experience transfer with ablation	feat/production-path-causal-learning-proof -> main	cc1c110e48d269943abe46c27da17dd54d4430eb
+pull_request	205	closed	merged	Make background Builder task recovery idempotent	feat/autonomous-chatgpt-task-recovery -> main	8ef7da97f722939a089bb7058b459fce2bd40d81
+pull_request	202	closed	merged	Harden ChatGPT MCP OAuth metadata and challenges	fix/chatgpt-mcp-auth-metadata -> main	c3cfded3d8db45beb36efb2d125a57b5ff878929
+pull_request	201	closed	merged	Add a private owner pairing-code page for live inspection	work/owner-pairing-page -> main	686314b2996dac4b1556dde719b28afb94520db1
+pull_request	199	closed	merged	Clarify Friday's agent task channel as task exchange, not chat	feat/agent-task-channel-terminology -> main	4d4037a89337433b7fb72af20dbe2dd9219544f0
+pull_request	198	closed	merged	Integrate Friday GitHub task relay and Android inbox	feat/github-task-relay-integrated -> main	a317912e1867e67e6c9d84854d89058b333bbcde
+pull_request	197	closed	closed_unmerged	Add owner-approved private ChatGPT task worker	feat/private-chatgpt-task-worker -> main	708cda9cec4f1b2da6d5f07b4ceffc519d08f3c1
+pull_request	196	closed	draft	Begin hybrid AMOLED presence visual upgrade	feat/hybrid-amoled-presence -> main	d8c351bf2356227c7601b06b3c32a451d9d858ad
+pull_request	195	closed	draft	Add Friday public GitHub collaboration controls and reply polling	feat/friday-agent-relay-app-integration -> feat/friday-github-task-relay	4818ac99f92cb87a2c578e02681105a47db8e054
+pull_request	194	closed	draft	Add durable GitHub task-thread transport for Friday agent collaboration	feat/friday-github-task-relay -> main	130c2ba482982529521d0c331915d341a03b5109
+pull_request	193	closed	merged	Fix recycled Messenger request race in isolated inference service	fix/inference-messenger-message-recycling -> main	b6e388c796d207cb896c2c21ae0cd9e3cb7080e7
+pull_request	185	closed	merged	Glass UI refresh, compact Settings, and verifiable ChatGPT connection	feat/glass-settings-chatgpt-connection -> main	61e0a8c4cd23c62443326ad248a4e9e027843252
+pull_request	183	closed	merged	Fix Friday's existing voice playback and speech recognition path	fix/voice-output-playback-and-stt-fallback -> main	03ce04c641295c1b20b8a58d0ab99a97a6ec66bc
+pull_request	182	closed	merged	Exercise the durable live candidate-to-repair ledger path	test/live-objective-ledger-repair-contract -> main	b4378542544bd80bf933d12e09935a5f0ab57aa0
+pull_request	181	closed	merged	Make the exact-candidate instrumented sandbox reusable and verifiable	feat/reusable-instrumented-sandbox-contract -> main	b0bca46912cd264bdb8dcafe72f2d012867ad872
+pull_request	180	closed	closed_unmerged	Exercise the reusable instrumented candidate sandbox on main	feat/candidate-sandbox-instrumented-contract -> main	e7d9914b3ea3c7be7207b000185f25d91fb8837c
+pull_request	179	closed	merged	Route failed emulator checks through an instrumented candidate sandbox	feat/builder-profile-aware-instrumented-sandbox -> main	91ff16f09537df4be68bf3f515f22ddf6c13bd83
+pull_request	178	closed	merged	Classify candidate failures before autonomous repair	fix/builder-defect-vs-infrastructure-classification -> main	2cf08430acc27e2c6560c1df19cc546820e3fe4b
+pull_request	177	closed	merged	Show live partial speech recognition in Friday conversation	feat/voice-live-partial-transcription -> main	f4f88d15bec900bbae17f6f1a97fe38d874ed9e5
+pull_request	176	closed	draft	Connect REA findings to failed-candidate repair diagnosis	feat/rea-evidence-repair-feedback -> main	5083b22d9d1b36770bbd1da7b8846fb79a5a7700
+pull_request	174	closed	closed_unmerged	Probe Shizuku daemon continuity across Friday force-stop	feat/shizuku-daemon-continuity-probe -> main	56586dc87ede7d7e8ae9271d7e596420c1b0ba18
+pull_request	173	closed	merged	Integrate REA, Shizuku continuity and autonomous candidate verification	feat/rea-mcp-android-investigation -> main	86efc597725afd7016db4549630b075f03804924
+pull_request	171	closed	merged	Correct Friday plan: integrate the Reverse Engineer Anything tool	docs/rea-tool-identity-and-integration -> main	f96622e9de9ddf43f1644a41dc27067a2fc3fe92
+pull_request	170	closed	closed_unmerged	Add native Shizuku daemon recovery supervisor to Friday	feat/termux-shizuku-runtime-assimilation -> main	875d71c3d58c56003b3d7a15174e5af974b60ad0
+pull_request	167	closed	closed_unmerged	feat: add Friday Sentinel continuous reliability audit	feat/friday-sentinel-continuous-reliability-audit -> main	1bca6a7b080294b6a6012a5771c0c3177b18d87c
+pull_request	166	closed	merged	fix(update): protect failed recovery APK in manual Settings updater	fix/settings-manual-update-preserve-recovery -> main	d559bc9c245efdd63e719c221cc277f636a2fee7
+pull_request	165	closed	merged	fix(update): preserve failed recovery APK when newer releases appear	fix/update-preserve-failed-artifact-on-newer-release -> main	b92e80921b8cd073b9a1577064de9c3625d991c4
+pull_request	164	closed	merged	Retain failed native-update APK for recovery	fix/native-update-retain-failed-artifact -> main	1476adf7e6f9b189bac944a613acbb509eba9eaa
+pull_request	163	closed	closed_unmerged	Fail closed on environment activation and screen-capture errors	fix/environment-policy-and-screen-evidence -> main	f080d1a976fb73904c4ebe55a9ba3e55fb1b7242
+pull_request	162	closed	merged	Fail closed on missing device-control verification evidence	fix/device-control-evidence-fail-closed -> main	d79bb7f05f22940f16073b7de0a82162b492a319
+pull_request	161	closed	merged	Prove Friday's production individual experience loop	friday/individual-experience-proof -> main	002acf8225dd3ef9290fbb4cd0b3773a74771a05
+pull_request	160	closed	merged	Add verified Android app-launch capability to Friday	friday/rea-device-capability -> main	0e90f57be870769009184568f7ad66e3e5863511
+pull_request	159	closed	merged	Integrate Friday resilience, recovery, and engineering operations	repair/full-app-resilience-audit-v3 -> main	e4a65f77813121b2b1004241f73d248e0fbd3fa0
+pull_request	158	closed	merged	Build Friday's universal REA and repair phone evidence gaps	friday/rea-system-foundation -> main	3025f7c3b2f9a7541a60e66a1c48ab76ce77a0bd
+pull_request	157	closed	closed_unmerged	Friday Local Station, autonomous project maintenance, and resilience repairs	repair/full-app-resilience-audit-v2 -> main	62ba455ad46177e433119000b2e3cd58ff773bdb
+pull_request	156	closed	draft	Keep Shizuku binding off the UI thread and expose connection progress	fix/shizuku-bind-off-main-thread -> main	fdf356454120f3ef96548e86a3a04eaf5e7eb96b
+pull_request	155	closed	closed_unmerged	Prevent main-thread bootstrap stalls and bound readiness waits	repair/full-app-resilience-audit -> main	678d21c71effc9bb48b3f4765641f6b4efc1a25f
+pull_request	154	closed	draft	Fix nullable JSON persistence and tighten self-repair path validation	fix/null-json-and-sourcepatch-parent-safety -> main	9345bca4b162d6ee5af444b6f37026ff055a5f90
+pull_request	153	closed	draft	Harden Android system TTS initialization and speech-rate handling	fix/system-tts-init-and-rate-safety -> main	c92a03f6ea641b37147fb6f5d77df0e3355d95b0
+pull_request	152	closed	draft	Fix TTS interrupt infinite loop on an open empty channel	fix/tts-interrupt-open-channel-loop -> main	8aea407ac1b9446af3818d0ff3f83c8ab7e26742
+pull_request	151	closed	merged	Avoid rescanning historical sessions during memory consolidation	opt/incremental-memory-consolidation-main -> main	41c4872f34ba842aa85887ecc2dd423baf528550
+pull_request	150	closed	draft	Detect and record Android UI freezes independently of Friday's engine scope	feat/main-thread-liveness-watchdog -> main	dafadf16b1508ebabfd69f22655d51fe935952bc
+pull_request	149	closed	draft	Avoid rescanning historical sessions during memory consolidation	opt/incremental-memory-consolidation-v2 -> main	7887ac51fba470d081f399d1adb7fcf39da3454d
+pull_request	148	closed	merged	Move Settings secure-store and staged-file work off the UI thread	fix/settings-io-boundaries -> main	d9f503a10654636a1b1a1ac18dd8597191e5bfc8
+pull_request	147	closed	merged	Make Shizuku binding state thread-safe for diagnostics controls	fix/shizuku-binding-state-visibility -> main	c99ad85859e5efac9240fc25d48e190f97121812
+pull_request	146	closed	merged	Keep memory consolidation off the UI thread and recover its idle loop	fix/memory-consolidation-off-ui-thread -> main	d82687ae40d4f7167c25c6a788e6a446102ea3f4
+pull_request	145	closed	draft	Connect every reported subsystem failure to independent recovery	fix/connect-failure-bus-to-recovery -> main	666e40826b0d7a533a72f415b4bb42b5dacbb15e
+pull_request	144	closed	merged	Add Friday's cross-objective resilience and adaptive computation requirements	plan/current-main-cross-objective-requirements -> main	62a7b751228cf97c7bcf79d7c060d1ac517516d6
+pull_request	143	closed	draft	Expand Friday's cross-objective resilience and adaptive intelligence plan	plan/continuous-resilience-cognition-efficiency -> main	ac42480401c46c95484f15fe7979945d90b819ad
+pull_request	142	closed	merged	Only advertise and route capabilities backed by ready healthy organisms	audit/route-only-healthy-organisms -> main	af47f76f7147f6d62903798375d094c737f231da
+pull_request	141	closed	merged	Wire model failures into Friday's recovery controller	audit/wire-model-recovery-controller -> main	c751ae0a797bddf62f4df7917999153a1af5717c
+pull_request	140	closed	merged	Fix Android Lint findings and strengthen native/runtime compatibility	audit/fix-android-lint-correctness-errors -> main	986e5bcc886f38dde8097a0b9578dda356ff1741
+pull_request	139	closed	closed_unmerged	Make environment activation truthful and enforce live safety policy	audit/environment-policy-activation-integrity -> main	8fc3638e6828974267ff7098589921fcd928bd88
+pull_request	138	closed	closed_unmerged	Stop screen-capture failures from counting as verified actions	audit/screen-capture-false-success -> main	814f1b0d0646de7dda2e73fc1c2223e3877a5c42
+pull_request	137	closed	merged	Keep cloud model pool rotation moving after total failure	audit/cloud-pool-rotate-after-total-failure -> main	930218efda442d6b8c2210cf7297c9bc4952a7bc
+pull_request	136	closed	closed_unmerged	Confine direct TaskExecutor file writes to private app storage	audit/task-write-path-confinement-v2 -> main	5e5cf2ec191b834ea2bbf19f40e83d11ac1c1c9a
+pull_request	135	closed	merged	Prevent shell execution capability from being downgraded by action verb	audit/approval-gate-shell-risk-precedence -> main	0221db719cc0e5bdd24634ffa4bc94ff3e6a1451
+pull_request	134	closed	closed_unmerged	Make Jev credential controls report failures instead of appearing inert	audit/settings-credential-feedback -> main	9a298b0b12995560ad750e41288f404492dbfc8a
+pull_request	133	closed	merged	Preserve failed update evidence for recovery	audit/preserve-failed-update-health-evidence -> main	e177f5ff874fbe9b7101c105236bbcc837254b6c
+pull_request	132	closed	merged	Prevent cloud model selection from silently falling back to heuristic	audit/fix-cloud-provider-false-fallback -> main	3f499d116a9061f98db822469595ab45a9b4c69c
+pull_request	131	closed	closed_unmerged	Add Android Lint to the full application audit gates	audit/full-app-android-lint-gate -> main	e719cd5405f06c448702f94eb52697a18efb5d49
+pull_request	130	closed	merged	Stop runtime discovery from reporting false healthy connections	hardening/runtime-health-no-false-positives -> main	ac47bd694978c52f00fc6b5a3dbd38cb16ee065f
+pull_request	129	closed	merged	Reconcile Friday engine health with active failure evidence	fix/health-reconciliation-after-device-ui -> main	9809ca26ea9c294241f307f5ea8671737a3f25d6
+pull_request	128	closed	closed_unmerged	Fix device controls and AMOLED button contrast	fix/device-ui-controls-amoled-contrast -> main	0d5ecb2dbcbfb6c1f1b77716430cbe8e7ac13d02
+pull_request	127	closed	closed_unmerged	Refresh Objective 1 acceptance records after merged implementation	objective-1/refresh-acceptance-record -> main	a39b5b21de533f2ebfac00cc5cc1c70f64064b23
+pull_request	126	closed	closed_unmerged	Keep the APK-bundled delivery plan byte-identical to canonical	objective-1/sync-bundled-delivery-plan -> main	d497f9f99986c7e87fa06c52de22417d66d91e06
+pull_request	125	closed	closed_unmerged	Use the consented ChatGPT Seat for independent post-CI Builder review	objective-1/post-ci-chatgpt-review -> main	1505e600fcec1511ca51c582df79b41e917aa233
+pull_request	124	closed	merged	Align Friday's setup and update channel with Shizuku-Next	objective-1/shizuku-next-alignment -> main	bb295e4e3e52f26b550052f0395109f26a4cf64f
+pull_request	123	closed	merged	Add direct ChatGPT plan Seat to Friday's Builder	objective-1/chatgpt-plan-seat-final -> main	bc9e84a6b2b87d2c258f9a6716364031bfb0f8f7
+pull_request	122	closed	closed_unmerged	Connect Friday to eligible ChatGPT plans through official SIWC	objective-1/chatgpt-plan-seat -> main	34b647c36ae8ec656fe0c9d594259d9a220d5edc
+pull_request	121	closed	merged	Add Shizuku-backed automatic background self-updates	objective-1/shizuku-background-installer -> main	68199052d0989007d50fdf21f294817c37c9226a
+pull_request	120	closed	draft	Specify Objective 1 installed-host update foundation	objective-1/self-repair-loop-contract -> main	f773f6a75f8d9d7fc9d1e5087ad8b69dff728694
+pull_request	119	closed	merged	Make physical-host acceptance self-running inside Friday	objective1-device-self-acceptance -> main	ab1f3ce5658e9efaaa156af6e32f365fa4be58bd
+pull_request	118	closed	merged	Deliver the installed Objective 1 Builder on current main	objective1-builder-mainline -> main	b022808334871d1320f9e8da2deb2670533c312c
+pull_request	117	closed	closed_unmerged	Verify corrected Objective 1 Builder on current source	objective1-builder-ci-verification -> main	ddb685cfc5a024944396a52ae63c4fc59d5be78c
+pull_request	116	open	draft	Specify Friday Table: local conductor and zero-bill AI council	friday-table-zero-bill-ai-pool -> main	5c062be0a7ecdbe7641b9def1db57313a2bbb964
+pull_request	115	open	draft	Define Objective 1 Builder and direct AI-pool acceptance	objective-1-ai-pool-builder-contract -> main	af54b1e474b55066edf36dae9aa53aa7557e62be
+pull_request	114	closed	draft	Define Friday's open-ended invention and evolutionary fabrication seed	open-ended-invention-evolutionary-seed -> main	c5eeed718a0ece32f2943e3042249f2a5c11b660
+pull_request	113	closed	draft	Integrate subscription-authenticated AI workers into Friday's objective planner	friday-native-ai-workforce-bridge -> friday-host-bootstrap-runtime	47ba7906dec048f7ba58c3118a57246e3754244d
+pull_request	112	closed	closed_unmerged	Build Friday's first-launch host study and self-evolving Builder seed	friday-host-bootstrap-runtime -> main	c7e4405726581077d49fbdcedb70cd187cc1d702
+pull_request	111	closed	closed_unmerged	Clarify Friday-owned autonomous development and AI worker pool	clarify-friday-owned-autonomous-development -> main	d4d4a23edfc908dbec0c71d1584e3ec9568b670e
+pull_request	110	closed	merged	Objective 1: phone-to-GitHub reporting and Shizuku acceptance	objective-1/github-device-reporting -> main	84689627b554b37f846a6785b0d3f77382bd7505
+pull_request	109	closed	merged	Add permanent-key signed APK release pipeline	friday/permanent-release-signing -> main	f0c053b7a8f1ae903d145e92e63e4d111e2f80fc
+pull_request	108	closed	draft	Friday development proposal: ci-44848340882	friday-proposals/ci-44848340882 -> main	cd1bcc5f41ac8d374003030c8f52928e19f36ef6
+pull_request	107	closed	draft	Friday development proposal: ci-44848278556	friday-proposals/ci-44848278556 -> main	c4ca80333a8bee06983dab0c7a3874e01b95d3ff
+pull_request	106	closed	draft	Friday development proposal: ci-44838841019	friday-proposals/ci-44838841019 -> main	c8762dd74e451bb85a7b7ec4621f4e4ce17950a0
+pull_request	105	closed	draft	Friday development proposal: ci-44817191472	friday-proposals/ci-44817191472 -> main	7b6b3d14507869ff9cbc5cf568a97cf91c7fa5ed
+pull_request	104	closed	draft	Friday development proposal: ci-44810273981	friday-proposals/ci-44810273981 -> main	340b34aa8439519da40c0a1ff473e4a870b541b2
+pull_request	103	closed	draft	Friday development proposal: ci-44792245121	friday-proposals/ci-44792245121 -> main	4da1d3321280c68ad1715a90f97009b250aecdc5
+pull_request	102	closed	draft	Friday development proposal: ci-44788397051	friday-proposals/ci-44788397051 -> main	461e80bd90c74e74c0e366946e8abd17e827afe4
+pull_request	101	closed	draft	chore(integration): fold trusted publisher and release work into Friday integration	audit/friday-trusted-publisher-dispatch-20261118 -> feat/friday-evidence-guided-capability-selection	74183216b264a2991a629fd0f7eac916f0bd9dbc
+pull_request	100	closed	draft	ci(android): reduce emulator resource pressure in CI	fix/android-atd-emulator-budget-rebased-20261118 -> audit/restore-build-workflow-and-emulator-20261118	0f8ee281530cbd0fa958cc2315e1d794453a5700
+pull_request	99	closed	draft	ci(android): reduce emulator resource pressure in CI	fix/android-atd-emulator-budget-20261118 -> audit/restore-build-workflow-and-emulator-20261118	6f5f24380351d728c939a455e2f90e7c9faad528
+pull_request	98	closed	draft	fix(builder): validate exact proposal commits before trusted promotion	audit/friday-trusted-publisher-dispatch-20261118 -> audit/restore-build-workflow-and-emulator-20261118	74183216b264a2991a629fd0f7eac916f0bd9dbc
+pull_request	97	closed	draft	feat(friday): integrate living UI, local builder, trusted publisher and learning	feat/friday-evidence-guided-capability-selection -> main	42cf7c9febfa0481e763755fc88b273c2c4f70a9
+pull_request	96	closed	draft	design(android): give Friday a distinct living identity and rebuilt app experience	design/friday-living-interface -> audit/restore-build-workflow-and-emulator-20261118	dcb9f64f43acd7b7685b945869e2f95f337d037e
+pull_request	95	closed	draft	feat(ai): wire native multi-provider advisers and shared phone context	feat/android-ai-provider-fabric-20261118 -> audit/restore-build-workflow-and-emulator-20261118	a84cfa81c5d4456143faf3f79d461569262f6799
+pull_request	94	closed	draft	docs(architecture): define Android AI council, connector hub and shared project memory	feat/ai-council-connectors-memory-20261118 -> main	b160b03a0f7a8a42f56798e28d3a70a0f1d84c3b
+pull_request	93	closed	merged	fix(ci): restore canonical build workflow and integrate emulator validation	audit/restore-build-workflow-and-emulator-20261118 -> main	56480df70c53420c38b453ecbef6efd5d1e2a4c7
+pull_request	92	closed	closed_unmerged	fix(builder): grant trusted publisher Actions permission for validation dispatch	audit/proposal-publisher-actions-write-20261118 -> audit/restore-build-workflow-and-emulator-20261118	3d8744e40025f78ab398174fd54268494b694fa8
+pull_request	91	closed	closed_unmerged	fix(builder): remove redundant workflow dispatch from trusted publisher	audit/proposal-publisher-permissions-20261118 -> main	e06f0a9a52ef2dd8869fddf68a052151299539b7
+pull_request	90	closed	draft	docs(audit): whole-project root-cause and dependency-ordered build plan	audit/whole-project-root-cause-plan-20261118 -> audit/restore-build-workflow-and-emulator-20261118	5455268e68680de32dc7b4d6f17bfccbd2cd9401
+pull_request	89	closed	closed_unmerged	feat(builder): make phone-resident self-development real and persistent	friday-proposals/phone-resident-builder-runtime-20261118 -> audit/restore-build-workflow-and-emulator-20261118	22cc03314d48b15fa02af4774d40bc3d0def65f9
+pull_request	88	closed	closed_unmerged	feat(builder): make phone-resident self-development real and persistent	feat/phone-resident-builder-runtime-20261118 -> main	397711a70d3f7e13fd4866f62d69fc5bd9098122
+pull_request	87	closed	closed_unmerged	Phone-resident Friday Builder: runtime growth and capability recovery	feat/phone-resident-builder-runtime-20261118 -> main	397711a70d3f7e13fd4866f62d69fc5bd9098122
+pull_request	86	closed	merged	feat(release): establish permanent signing and verified release publishing	feat/permanent-release-signing-20261118 -> main	ec5d34258b40a50f14d3338c243430fbf03cb4fb
+pull_request	85	closed	closed_unmerged	feat(release): establish permanent signing and CI-verified in-place update releases	feat/release-signing-pipeline-20261118 -> main	18b2b17965936a97e639a7bbd23879826f4133c6
+pull_request	84	closed	merged	fix(builder): fall back across free coding models instead of waiting 50 minutes	fix/builder-free-model-fallback-20261118 -> main	f01ba33673003ca659633b5f219f901e45526b3d
+pull_request	83	closed	closed_unmerged	feat(builder): repair failed proposals and safely promote verified changes	feat/builder-autonomous-repair-loop-20261118 -> main	04a96ddddd502ca0f8cdd5a9ead52ff823a03f1a
+pull_request	82	closed	closed_unmerged	test(android): run Friday inside a disposable virtual phone	feat/virtual-phone-twin-emulator-20261118 -> main	d144e841f843897aea9fb4a634c419c04e9d8ee8
+pull_request	81	closed	merged	security: remove stale private-archive instructions from Friday's development path	fix/retire-private-archive-instructions-20261118 -> main	8850197a826cd1ac7d5347a8d50e8133127ca5e9
+pull_request	80	closed	merged	feat(android): register verified media operations in Friday's live capability fabric	feat/android-capability-provider-registration-clean-20261118 -> main	285a806af0a3761080f0a4ac6c8e4295321b9a31
+pull_request	79	closed	closed_unmerged	security: remove private owner archives and give Builder its real mission	security/remove-public-owner-archives-20261118 -> main	3fd2809cce42aa2cee9ed8fa125036e2e7105dc9
+pull_request	71	closed	merged	feat(diagnostics): send app crashes to GitHub for autonomous repair	feat/automatic-crash-to-github-repair-20261118 -> main	f00716c5d43ce37a7a40fa54a1c67057c28cc734
+pull_request	70	closed	merged	fix(seed): commit learning experiences before updating individual state	fix/seed-learning-durable-commit-20261118 -> main	20cc02792ae9de8e517d91f7e9f0401e23f51ad1
+pull_request	69	closed	closed_unmerged	feat(android): register verified media operations in Friday's capability fabric	feat/android-capability-provider-registration-v2-20261118 -> main	0e8e0b591829fed647ea7f3a7c79db4507deef57
+pull_request	68	closed	merged	feat(cognition): establish structured executable planning contract	feat/structured-operation-planning-20261118 -> main	e2479e716bca955572bd697bd7e001803f26e4c4
+pull_request	67	closed	draft	fix(cognition): require executable operation IDs for capability dispatch	fix/cognitive-operation-contract-20261118 -> main	ea79e4cac6d9f0f5a26b169a0a4fe0ab181fc851
+pull_request	66	closed	merged	security(actions): remove unused publisher workflow permissions	security/remove-unused-actions-write-20261118 -> main	ae2820f5d4b193cc39f320b5b910813be16650ee
+pull_request	65	closed	merged	fix(memory): enforce fact and preference retention limits	fix/body-memory-keyed-trimming-20261118 -> main	46de87f1660769628c39094ddf9be86d484d20a4
+pull_request	64	closed	merged	fix(identity): validate goal continuity graphs before persistence	fix/goal-continuity-validation-clean-20261118 -> main	3452fdc53a8a791e8f49a379ac3327ebd85b523c
+pull_request	63	closed	merged	fix(identity): prevent concurrent first-launch identity divergence	fix/individual-identity-first-run-race-20261118 -> main	af93cc110da5c8a1e57a477e906f4a83dec73cfe
+pull_request	62	closed	merged	fix(storage): isolate body memory from internal dialogue history	fix/memory-dialogue-storage-isolation-clean-20261118 -> main	6a9909c3b42a0141e9f2bb2b81ca40d23ea24b04
+pull_request	61	closed	draft	fix(identity): validate goal continuity graphs before persistence	fix/goal-continuity-validation-20261118 -> main	c2145e0290e77263ef81153091e063be4a4a05b1
+pull_request	60	closed	merged	fix(storage): enforce atomic file replacement and shared locking	fix/atomic-storage-replacement-20261118 -> main	dd88d7be186db993730f3584e309ad968b37241f
+pull_request	59	closed	merged	security(ralph): isolate worker credentials and require draft PR promotion	security/ralph-draft-only-isolated-worker-20261118 -> main	cc6825d6dcc985d8f7fd567858c9406d9a566c44
+pull_request	58	closed	merged	fix(identity): make durable revisions transactional	fix/identity-store-transactionality-20261118 -> main	3cf46524914c62705911e2235d598a802d851a13
+pull_request	57	closed	draft	fix(storage): isolate body memory from internal dialogue history	fix/memory-dialogue-storage-isolation-20261118 -> main	ebe9fdec053630d97fc0df6a9267031f4f0c53c1
+pull_request	56	closed	merged	feat(capabilities): connect execution outcomes to durable learning	feat/capability-execution-evidence-clean-20261118 -> main	55c6b96432d8515230add5bd499621834512f2a8
+pull_request	55	closed	draft	feat(capabilities): connect execution outcomes to durable learning	feat/capability-execution-evidence-20261118 -> main	54a398c6493b97b063087e19cb41848fe271c0b4
+pull_request	54	closed	merged	feat(capabilities): add durable evidence-based capability learning foundation	feat/capability-learning-foundation-20261118 -> main	4a803d59a81afedab5f26d57581f5d48555c3705
+pull_request	53	closed	merged	feat(identity): preserve Friday's individual continuity across restarts	feat/individual-continuity-20261118 -> main	0893b3d684c77713b5e3f51a72d990c638997a73
+pull_request	52	closed	merged	Friday development proposal: bootstrap-queue-20261118	friday-proposals/bootstrap-queue-20261118 -> main	cb469f0caf7c2f1617f4ef365dce41d38591d1a2
+pull_request	51	closed	merged	feat(builder): execute durable inbox requests without manual dispatch	feat/event-driven-development-inbox-20261118 -> main	a627fcc7fee6ecb2161b46eeffc1396299503a70
+pull_request	50	closed	merged	fix(builder): keep OpenCode worker scratch files inside checkout	fix/opencode-workspace-temp-20261118 -> main	6fdeda1634cbd2966b11d00ce92a57e78a437111
+pull_request	49	closed	merged	feat: resolve supported phone actions without a model	feat/model-free-phone-skill-resolution -> main	b2e69fb0165935b7f359a3f45aaf0ab0b5fb1f76
+pull_request	48	closed	merged	fix: make trusted publisher retryable and expose the required GitHub setting	docs/fix-github-publisher-permission-blocker -> main	5640fabe08fa340788e998d4868787c29a8910bc
+pull_request	47	closed	merged	fix: prevent speculative model-free development goals	fix/model-free-self-study-evidence-thresholds -> main	e6232d90dbf20aea83c6b0facdf13965ae624253
+pull_request	46	closed	merged	feat: connect Friday's model-free goals to repository development	feat/route-model-free-goals-to-repo -> main	46a46235fd172c07b7161d6fc930c276fd7017d4
+pull_request	45	closed	merged	fix: stop counting every closed data type as a vision violation	fix/audit-closed-types-as-observations -> main	776e5d4708a97fbd06f12aae18bf027ee027fb3c
+pull_request	44	closed	merged	feat: let Friday form evidence-based development goals without a model	feat/model-free-self-study-goals -> main	18c6146cd14813675f739cbb77596aa9452a18f0
+pull_request	43	closed	merged	fix: use Friday's local intent when no model is loaded	fix/model-free-intent-routing -> main	f2cad1141ce223594d8dad5b3098bfe474143a62
+pull_request	42	closed	merged	fix: serialize body routing and own coordinator lifecycle	fix/body-coordinator-serialized-lifecycle -> main	a3a0829a13f05be6837dcdfc1cdbe24a80c59867
+pull_request	41	closed	merged	fix: require independent self-repair and complete evidence	fix/independent-selfrepair-evidence -> main	3987cc081f55daea7e4c55bcc9c29c3a5d2320df
+pull_request	40	closed	draft	fix: enforce evidence-based fitness and promotion gates	friday-proposals/ci-44096970175 -> main	7bae2988a5afa4fe48518212f64b808ba7937f34
+pull_request	39	closed	draft	fix: serialize body inputs and prevent silent event loss	fix/serialize-body-events-and-inputs -> main	adc33195c97a8fd8a6c0428df575a3827cba4b8d
+pull_request	38	closed	merged	fix: paginate GitHub device command comments	fix/paginate-device-command-channel -> main	d97de2c09e4cf53c8e5f58fd84814dab30b0fd0c
+pull_request	37	closed	merged	fix: prevent untrusted proposal code from running in publisher	fix/trusted-publisher-validation -> main	6edc49dd01c73104bacd9752874b6cb59cc64f35
+pull_request	36	closed	merged	fix: harden self-repair patch and test evidence boundaries	fix/harden-selfrepair-input-boundaries -> main	2ed68cbb58bba4d35cb7a21123a34ae1caf5ed57
+pull_request	35	closed	merged	fix: prevent duplicate autonomous cycles on fresh installs	fix/check-open-proposals-before-first-cycle -> main	f1a966078dea66049dd1245808d256c05daf9c91
+pull_request	34	closed	draft	fix: require complete self-repair verification evidence	fix/self-repair-aggregate-verification-evidence -> main	0a20c393606b44534f09be97c6732dfa779d48fc
+pull_request	33	closed	merged	test: verify model-free outcome learning survives restart	test/model-free-outcome-learning-persistence -> main	d9bb314fe6c8a7f153d22d92d4aa87d99e2dc8f0
+pull_request	32	closed	merged	fix: require real verification before evolution self-repair promotion	build/require-real-self-repair-verification -> main	aea5d9e1738aff3fb3a96eaddcf2291a4f30415f
+pull_request	31	closed	merged	fix: feed model-free outcomes into Friday's experience learning	build/model-free-outcome-learning -> main	0970f406114e087f3e4d92628656fd9feb6f9d99
+pull_request	30	closed	merged	Friday: start autonomous development when GitHub is connected	build/autonomous-development-on-connect -> main	dbdf703bd4bb6e69e7a49deb53bff923f56a2642
+pull_request	29	closed	merged	Friday: route typed and spoken input through one action path	rebuild/friday-unified-input -> main	8df6dce5bfc7daabd2876daf1d57fbf19060111e
+pull_request	28	closed	merged	Friday: unify individual identity and continuity behavior	rebuild/friday-coherent-individual -> main	40538d40c95bc5e3f98b437974718e46b3166128
+pull_request	27	closed	merged	Friday: direct self-development from content-free runtime evidence	feat/friday-lived-state-development-bridge -> main	31287e31d3b408027b896d883247eaaf54cbc301
+pull_request	26	closed	merged	Friday: consolidate the model-independent individual and phone development line	audit/friday-unification -> main	06c72522e085fdd5bf8e4a71e107e41b93edea94
+pull_request	25	closed	draft	Integrate phone runtime and autonomous development into the unified Friday line	audit/friday-self-evolution-device-bridge -> audit/friday-unification	954081f98f5cfeda82eb7a88a8b62f7bc5d7230c
+pull_request	23	closed	draft	Friday: owner-grounded vision + persistent runtime + autonomous evolution	audit/friday-self-evolution-device-bridge -> main	954081f98f5cfeda82eb7a88a8b62f7bc5d7230c
+pull_request	22	closed	draft	Build Friday's model-independent life substrate	audit/friday-independent-life-core-clean -> main	fdcdb44a32db0b98bdac030ff38a884a19a4b07b
+pull_request	21	closed	draft	Rebuild Friday around a model-independent life core	audit/friday-independent-life-core -> main	a07186b3e4afbdd2c07074bb3fc2fec217e9abb3
+pull_request	20	closed	draft	Rebuild Friday around a model-independent life core	rebuild/friday-independent-life-core -> main	a5d403bc035b9bd573917aaf35071c0396785407
+pull_request	19	closed	draft	Friday: repair device-reported startup, model-free memory and diagnostics	audit/friday-device-report-repair -> audit/thursday-release-candidate	d24f7ff2409cb9ca4cee5f0be9340218e10e9399
+pull_request	18	closed	draft	Friday: source-vision-aligned runtime and embodiment repair	audit/friday-embodiment-reporter -> audit/thursday-release-candidate	7fe72d22356da8e3626918877953c239cb88e043
+pull_request	17	closed	draft	Friday Thursday candidate: add constrained-phone model fallback	audit/thursday-release-candidate -> audit/friday-offline-runtime	694270ba7541fd9e5ab6782ad787514d6b70a0e9
+pull_request	16	closed	draft	feat: add TikTok video intake and JEPA development direction	audit/friday-video-jepa -> audit/friday-offline-runtime	e7d2f5024f0bfb57f411d0f5d0f8ef6e228bf05d
+pull_request	15	closed	draft	feat: add first nano-liquid symbiosis substrate	feature/nano-liquid-symbiosis -> main	f812fc4c7d96ae149268a63a7c3b5a65b54d75fe
+pull_request	14	closed	draft	Friday: Nano Liquid Symbiosis and lightweight English models	audit/nano-liquid-symbiote-and-english-models -> audit/friday-offline-runtime	1a1ea483461352236223e7a4008d8604deee662d
+pull_request	13	closed	draft	Friday: Nano Liquid Symbiosis and lightweight English models	build/nano-liquid-symbiote-and-english-models -> audit/friday-offline-runtime	8c41b1718328d589ba51a1cc0f3cb85fb6020313
+pull_request	12	closed	draft	Bring Friday's offline intelligence runtime into the Android app	audit/bring-friday-to-life -> audit/device-reporter-export	cc2f80f0a7b8dc4256c57ebecb36c101afe0e094
+pull_request	11	closed	draft	Friday: offline intelligence, nano-liquid symbiosis, video and predictive cognition	audit/friday-offline-runtime -> main	ee3b08a627e1899d4d834a04ee9d6f2956e7445b
+pull_request	10	closed	draft	Bring Friday's offline intelligence runtime into the Android app	build/bring-friday-to-life -> audit/device-reporter-export	67ecaf18d9548482251dbbf5ea69ade00f6cf54d
+pull_request	9	closed	draft	Add Friday's in-app offline model installation	build/friday-offline-runtime-clean -> main	844fe803540032b72ea100c879f1d8f6a60c786a
+pull_request	8	closed	draft	Build Friday's in-app offline model foundation	build/friday-offline-runtime -> main	c8b6f187e92f7a34f9d15b38779cebe1b28ac942
+pull_request	7	closed	draft	Draft: add on-device diagnostic reporter export	audit/device-reporter-export -> main	1c0f7b933c60394c4edc5dda30c0931e989cde9a
+pull_request	6	closed	draft	Draft: align Friday's build plan with the Vision; gate TTS cache on completion	audit/vision-alignment-first-deliverable -> main	6f00a43cfa286d8e9c452344ba31fd9b1b50f373
+pull_request	5	closed	merged	feat: TTS engine readiness gate and process single-owner pattern	audit/tts-readiness-jules-764305631079345897 -> main	b40f7d768ed14ca5b6105296cde0b15bcbfbb8fe
+pull_request	4	closed	merged	Foundation Architectural and Operational Audit	audit/foundation-audit-jules-13117307978636447482 -> main	6553994f390fcab0f4d9eecb21e85b59496fcca8
+pull_request	3	closed	merged	feat: LAUNCH-WAKE-ORDER - engine readiness gating and waking surface	audit/ls-wake-order-jules1-15815667853899805852 -> main	6be254ddf61b3d128096984d177a34ca98dceacd
+issue	505	open		Friday automated maintenance: build or test failure	2	
+issue	501	open		Enable memory-safe dense resident inference on constrained 7–8 GiB Android devices	3	
+issue	487	closed		Friday automated maintenance: build or test failure	3	
+issue	484	closed		Friday automated maintenance: build or test failure	0	
+issue	482	open		[Friday Task friday-maint-2463-20261214] Friday one-button maintenance 1.0.1463	7	
+issue	474	closed		Friday automated maintenance: build or test failure	3	
+issue	469	closed		Friday automated maintenance: build or test failure	1	
+issue	465	open		[Friday Task friday-maint-2410-20261212] Friday one-button maintenance 1.0.1410	0	
+issue	462	closed		Friday automated maintenance: build or test failure	1	
+issue	457	closed		Friday automated maintenance: build or test failure	1	
+issue	451	closed		Friday automated maintenance: build or test failure	0	
+issue	444	closed		Register zero-price OVH Olala as Builder inference resource	8	
+issue	421	open		CRITICAL: provision and activate a real resident neural model on the owner's phone	27	
+issue	403	open	bug;enhancement	Repair the entire Friday Android app alongside the active end-of-year delivery programme	90	
+issue	396	open	enhancement;architecture	Build Friday-owned persistent engineering workspace and host-neutral resource field	2	
+issue	393	open	bug	Reconcile imported-model inventory across live inspection and models.status	5	
+issue	391	open	enhancement	Replace fixed Builder routes with a liquid, provider-neutral resource field	7	
+issue	385	open	bug;enhancement	Establish a whole-app truth contract: no capability, runtime or progress claims without evidence	6	
+issue	379	open	enhancement;android	Build Device Health Sentinel: longitudinal resource attribution and security triage	0	
+issue	378	open	enhancement;security	Build continuous Android Device Health, Battery Attribution, and Threat Triage	1	
+issue	326	open		Evolve the inference backend contract for streaming, cancellation and runtime capabilities	8	
+issue	325	open		Add a verified multi-file model bundle vault for adaptive inference backends	4	
+issue	324	open		Integrate Friday's demand-paged expert fabric with a real sparse-model execution worker	14	
+issue	271	open		Verify and regression-test the WorkManager foreground-service crash	5	
+issue	270	open		Prove the complete voice-first turn on-device, including Egyptian Arabic	9	
+issue	269	open		Unify local and cloud intelligence in Friday's hybrid model fabric	2	
+issue	268	open		Make engineering command relay durable across Friday process death	2	
+issue	266	open		Start canonical objectives programme — seed acceptance, voice-first, Builder execution	18	
+issue	234	open		Make updater distinguish ambiguous Shizuku commit from a failed installed release	0	
+issue	233	open		Expose Friday's local task inbox through the direct ChatGPT tunnel	0	
+issue	217	open	enhancement	Build Friday's intelligent Canta-class Android app management and debloating	7	
+issue	208	open		Build the full verified Shizuku capability fabric for Friday	10	
+issue	204	open	enhancement	Build owner-triggered self-diagnosis and evidence handoff (no live surveillance)	5	
+issue	203	open		Build Friday's individual continuity and developmental loop in parallel with REA assimilation	13	
+issue	200	closed		Resolved duplicate CI incident: workflow lint rejected job-level hashFiles	0	
+issue	192	open		Research a Continuity-First Task Fabric for Friday ↔ ChatGPT ↔ Claude collaboration	0	
+issue	191	open		Integrate Anthropic Claude as Friday's task-scoped cloud worker	1	
+issue	190	open		Build Friday's update-without-reinstall evolution runtime	0	
+issue	189	open		Build Friday's local-memory / task-scoped Cloud AI bridge	3	
+issue	188	open		Build the read-only live-device bridge: Friday phone ↔ ChatGPT Cloud inspection	33	
+issue	187	open		Complete glass + AMOLED visual system across all Friday screens	1	
+issue	186	open		Integrate ChatGPT intelligence and capabilities into Friday's operation	23	
+issue	184	open	bug	Repair installed Friday 1.0.1054: typed/voice conversation and continuity	24	
+issue	175	open		Implement isolated GitHub Actions sandbox and activate Friday's self-repair loop	16	
+issue	172	open		Integrate upstream REA MCP and complete the first Shizuku/Termux capability investigation	7	
+issue	169	open	enhancement	Friday Intrinsic Immune System: autonomous diagnosis, cloud repair, recovery and cumulative evolution	7	
+issue	168	open	enhancement	Sentinel Phase 2: machine-readable capability inventory and continuity verification	4	
+issue	78	open		Equip Friday's Android body with the full practical capability surface and guided permissions	0	
+issue	77	open		Make runtime capability acquisition the default path for Friday's growth	1	
+issue	76	open		Remove private owner conversation archives from the public repository without losing vision provenance	1	
+issue	75	open		Establish permanent app signing identity before first production update	2	
+issue	74	open		Replace fixed development scorecards with evidence of real individual change	1	
+issue	73	open		Build vision-inspired autonomy and a private virtual phone twin for self-testing	8	
+issue	72	open		Complete autonomous self-healing: verified promotion, signed delivery and phone rollback	10	
+issue	24	closed		Friday automated maintenance: build or test failure	772	
+issue	2	open		Cloud builder stopped: no lane answered, even after waiting	1	
+issue	1	closed		Cloud builder stopped: no lane answered, even after waiting	1	
