@@ -362,7 +362,7 @@ mobile/app/src/test/java/ai/friday/assistant/model/storage/Aarch64GgufRuntimeCap
 mobile/app/src/test/java/ai/friday/assistant/model/storage/AtomicModelFilePromoterTest.kt	JVM_OR_FIXTURE	FOUND_NOT_ASSERTION_REVIEWED	Assertion semantics and mutation sensitivity not yet examined
 mobile/app/src/test/java/ai/friday/assistant/model/storage/Edge0AndroidHostCompatibilityTest.kt	JVM_OR_FIXTURE	FOUND_NOT_ASSERTION_REVIEWED	Assertion semantics and mutation sensitivity not yet examined
 mobile/app/src/test/java/ai/friday/assistant/model/storage/Edge0AssetCatalogAdapterTest.kt	JVM_OR_FIXTURE	FOUND_NOT_ASSERTION_REVIEWED	Assertion semantics and mutation sensitivity not yet examined
-mobile/app/src/test/java/ai/friday/assistant/model/storage/GgufInspectorTest.kt	JVM_OR_FIXTURE	FOUND_NOT_ASSERTION_REVIEWED	Assertion semantics and mutation sensitivity not yet examined
+mobile/app/src/test/java/ai/friday/assistant/model/storage/GgufInspectorTest.kt	JVM_OR_FIXTURE	PARTIAL_ASSERTION_REVIEWED	Selected memory accounting assertions read; full mutation sensitivity not tested.
 mobile/app/src/test/java/ai/friday/assistant/model/storage/ImportedModelVaultPathPolicyTest.kt	JVM_OR_FIXTURE	FOUND_NOT_ASSERTION_REVIEWED	Assertion semantics and mutation sensitivity not yet examined
 mobile/app/src/test/java/ai/friday/assistant/model/storage/ModelBundleDirectoryVerifierTest.kt	JVM_OR_FIXTURE	FOUND_NOT_ASSERTION_REVIEWED	Assertion semantics and mutation sensitivity not yet examined
 mobile/app/src/test/java/ai/friday/assistant/model/storage/ModelBundleManifestValidatorTest.kt	JVM_OR_FIXTURE	FOUND_NOT_ASSERTION_REVIEWED	Assertion semantics and mutation sensitivity not yet examined
@@ -480,3 +480,6 @@ services/friday-live-control-v2/test/device-intelligence-workflow.test.js	JVM_OR
 services/friday-live-control-v2/test/device-intelligence.test.js	JVM_OR_FIXTURE	FOUND_NOT_ASSERTION_REVIEWED	Assertion semantics and mutation sensitivity not yet examined
 services/friday-live-control-v2/test/engineering-command.test.js	JVM_OR_FIXTURE	FOUND_NOT_ASSERTION_REVIEWED	Assertion semantics and mutation sensitivity not yet examined
 services/friday-live-control-v2/test/security.test.js	JVM_OR_FIXTURE	FOUND_NOT_ASSERTION_REVIEWED	Assertion semantics and mutation sensitivity not yet examined
+scripts/tests/test_q8_layout.py	PYTHON_QEMU_BRANCH	FOUND_FAILED_TEST	Actual gg_q8_rows assembly bytes reached expected layout; dequantizer raised TypeError before value equality completed.
+scripts/tests/test_apply_friday_asm_patch.py	PYTHON_BRANCH	PARTIAL_ASSERTION_REVIEWED	Patch hunk/context and anonymous-allocation guard inspected; full mutation sensitivity not audited.
+scripts/tests/test_worker_script_continuations.py	PYTHON_BRANCH	FOUND_NOT_ASSERTION_REVIEWED	Added on PR #523 branch; not individually reviewed.
