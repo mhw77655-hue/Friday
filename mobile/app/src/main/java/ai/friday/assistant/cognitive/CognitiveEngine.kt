@@ -953,8 +953,14 @@ class CognitiveEngine(
                     "forget-fragment:${java.util.UUID.nameUUIDFromBytes(fragment.toByteArray(Charsets.UTF_8))}" to fragment
                 )
             }
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                resolvedTargets.forEach { (sourceId, content) -> forgetter.forget(sourceId, content) }
+            val forgetResults = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                resolvedTargets.map { (sourceId, content) -> forgetter.forget(sourceId, content) }
+            }
+            val forgetCompleted = forgetResults.isNotEmpty() && forgetResults.all { it.completed }
+            val responseText = if (forgetCompleted) {
+                "Okay — I've applied the forget request to Friday's stored memory."
+            } else {
+                "I couldn't apply that forget request because memory forgetting is disabled."
             }
             val turnIndex = cognitiveResult.turnIndex
             recordTurnTrace(
@@ -963,7 +969,7 @@ class CognitiveEngine(
                 decision = TurnDecision.DIRECT_REPLY,
                 retrievedMemoryIds = cognitiveResult.workingMemorySnapshot.map { it.sourceId },
                 promptSections = TurnTrace.buildPromptSections(userText, "", null),
-                outputText = null,
+                outputText = responseText,
                 generationPayload = null,
                 crossSessionMemories = emptyList(),
                 stageTimingsMs = traceTimings(embedMs, 0, 0, 0, 0),
@@ -971,7 +977,8 @@ class CognitiveEngine(
             )
             return CognitiveTurnResult(
                 cognitiveResult = cognitiveResult,
-                decision = TurnDecision.DIRECT_REPLY
+                decision = TurnDecision.DIRECT_REPLY,
+                responseText = responseText
             )
         }
 
