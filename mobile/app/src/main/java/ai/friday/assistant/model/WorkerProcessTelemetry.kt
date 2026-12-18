@@ -145,20 +145,26 @@ internal object WorkerProcessTelemetryReader {
         procRoot: File = File("/proc")
     ): Long? {
         if (parentPid <= 0L || expectedExecutablePath.isBlank()) return null
-        val childrenText = readBounded(
-            procRoot.resolve("$parentPid/task/$parentPid/children")
-        ) ?: return null
-        val expectedName = File(expectedExecutablePath).name
-        return childrenText.trim()
-            .split(Regex("\\s+"))
-            .mapNotNull { it.toLongOrNull() }
-            .firstOrNull { childPid ->
-                val commandLine = readBounded(procRoot.resolve("$childPid/cmdline"))
-                    ?: return@firstOrNull false
-                val argv0 = commandLine.substringBefore('\u0000').takeIf { it.isNotBlank() }
-                    ?: return@firstOrNull false
-                argv0 == expectedExecutablePath || File(argv0).name == expectedName
+        val taskDirectories = procRoot.resolve("$parentPid/task").listFiles()
+            ?.filter { it.isDirectory && it.name.toLongOrNull() != null }
+            ?: return null
+        val childPids = taskDirectories.asSequence()
+            .flatMap { taskDirectory ->
+                (readBounded(taskDirectory.resolve("children")) ?: "")
+                    .trim()
+                    .split(Regex("\\s+"))
+                    .asSequence()
+                    .mapNotNull { it.toLongOrNull() }
             }
+            .distinct()
+        val expectedName = File(expectedExecutablePath).name
+        return childPids.firstOrNull { childPid ->
+            val commandLine = readBounded(procRoot.resolve("$childPid/cmdline"))
+                ?: return@firstOrNull false
+            val argv0 = commandLine.substringBefore('\\u0000').takeIf { it.isNotBlank() }
+                ?: return@firstOrNull false
+            argv0 == expectedExecutablePath || File(argv0).name == expectedName
+        }
     }
 
     fun read(pid: Long): WorkerProcessProcSample {
