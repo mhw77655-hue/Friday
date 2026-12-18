@@ -128,11 +128,14 @@ if [[ "${FRIDAY_LLAMA_CPP_GOLDEN:-false}" == "true" ]]; then
   # Independent first-token golden: pinned llama.cpp, mmap enabled, CPU-only.
   # This is deliberately separate from the NumPy reference used by gguf_ref.py.
   LLAMA_CPP_PIN="e922afc6eaafefa3aafe1ef5a806643171b46841"
-LLAMA_CPP_SOURCE="$WORK/llama.cpp"
-if [[ ! -d "$LLAMA_CPP_SOURCE/.git" ]]; then
-  git clone --no-checkout https://github.com/ggml-org/llama.cpp.git "$LLAMA_CPP_SOURCE"
-fi
-git -C "$LLAMA_CPP_SOURCE" checkout --detach "$LLAMA_CPP_PIN"
+  LLAMA_CPP_SOURCE="$WORK/llama.cpp"
+  mkdir -p "$LLAMA_CPP_SOURCE"
+  if [[ ! -d "$LLAMA_CPP_SOURCE/.git" ]]; then
+    git -C "$LLAMA_CPP_SOURCE" init
+    git -C "$LLAMA_CPP_SOURCE" remote add origin https://github.com/ggml-org/llama.cpp.git
+  fi
+  git -C "$LLAMA_CPP_SOURCE" fetch --depth=1 origin "$LLAMA_CPP_PIN"
+  git -C "$LLAMA_CPP_SOURCE" checkout --detach FETCH_HEAD
 [[ "$(git -C "$LLAMA_CPP_SOURCE" rev-parse HEAD)" == "$LLAMA_CPP_PIN" ]] || {
   echo "llama.cpp reference pin mismatch" >&2
   exit 2
