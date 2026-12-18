@@ -64,6 +64,15 @@ internal fun effectiveModelAdmissionReserveMb(
     )
 }
 
+internal const val DEFAULT_CONTEXT_BYTES_PER_TOKEN = 229_376L
+private const val BYTES_PER_MIB = 1024L * 1024L
+
+internal fun contextMemoryMb(contextTokens: Int, bytesPerToken: Long): Long {
+    require(contextTokens >= 0 && bytesPerToken > 0L)
+    val bytes = Math.multiplyExact(contextTokens.toLong(), bytesPerToken)
+    return if (bytes == 0L) 0L else Math.addExact(bytes, BYTES_PER_MIB - 1L) / BYTES_PER_MIB
+}
+
 internal const val MODEL_LOAD_RUNTIME_OVERHEAD_MB = 512L
 /** Additional non-model process allowance for Sherpa/ONNX voice inference. */
 internal const val VOICE_MODEL_RUNTIME_OVERHEAD_MB = 192L
@@ -117,12 +126,15 @@ data class ModelWorkingSetEstimate(
     val auxiliaryBytes: Long,
     val complete: Boolean,
     /** Direct-layout tensor bytes backed by the verified read-only model mapping. */
-    val fileBackedWeightBytes: Long = 0L
+    val fileBackedWeightBytes: Long = 0L,
+    /** Native K+V cache bytes per token, derived from the GGUF architecture metadata. */
+    val contextBytesPerToken: Long = DEFAULT_CONTEXT_BYTES_PER_TOKEN
 ) {
     init {
         require(modelFileBytes > 0L)
         require(directWeightBytes >= 0L && convertedWeightBytes >= 0L && auxiliaryBytes >= 0L)
         require(fileBackedWeightBytes in 0L..directWeightBytes)
+        require(contextBytesPerToken > 0L)
     }
 }
 
@@ -138,6 +150,9 @@ data class ModelAdmission(
     val auxiliaryMemoryMb: Long = 0L,
     /** Read-only file-backed tensor bytes; reclaimable by the OS, not anonymous worker allocation. */
     val fileBackedWeightMb: Long = 0L,
+    /** Conservative K+V cache reservation for the selected context. */
+    val estimatedContextMemoryMb: Long = 0L,
+    val contextBytesPerToken: Long = 0L,
     /** True when this admission covers a turn using weights already resident in the worker. */
     val residentWeightsAlreadyLoaded: Boolean = false,
     /** Reclaim the resident worker only for genuine host-pressure blockers, not a small turn budget. */
@@ -214,6 +229,7 @@ class NanoSymbioticPolicy {
             directWeightMb = 0L,
             convertedWeightMb = 0L,
             auxiliaryMemoryMb = 0L,
+            contextBytesPerToken = DEFAULT_CONTEXT_BYTES_PER_TOKEN,
             estimateDescription = "conservative full-file"
         )
     }
@@ -258,6 +274,7 @@ class NanoSymbioticPolicy {
             convertedWeightMb = convertedWeightMb,
             auxiliaryMemoryMb = auxiliaryMemoryMb,
             fileBackedWeightMb = ceil(workingSet.fileBackedWeightBytes.toDouble() / (1024.0 * 1024.0)).toLong(),
+            contextBytesPerToken = workingSet.contextBytesPerToken,
             estimateDescription = "GGUF resident"
         )
     }
@@ -315,7 +332,8 @@ class NanoSymbioticPolicy {
         // Model weights are already resident; only incremental inference
         // scratch is charged here, not the full model-load OS reserve.
         val reserveMb = max(512L, max(currentPlan.memoryReserveMb, additionalReserveMb.coerceAtLeast(0L)))
-        fun required(context: Int): Long = ceil(context * 0.06).toLong() + 192L + reserveMb
+        fun required(context: Int): Long =
+            contextMemoryMb(context, workingSet.contextBytesPerToken) + 192L + reserveMb
 
         val selectedContext = if (blockedReason == null) {
             contexts.firstOrNull { host.availableMemoryMb >= required(it) }
@@ -343,6 +361,8 @@ class NanoSymbioticPolicy {
             convertedWeightMb = convertedWeightMb,
             auxiliaryMemoryMb = auxiliaryMemoryMb,
             fileBackedWeightMb = ceil(workingSet.fileBackedWeightBytes.toDouble() / (1024.0 * 1024.0)).toLong(),
+            estimatedContextMemoryMb = contextMemoryMb(selectedContext ?: 0, workingSet.contextBytesPerToken),
+            contextBytesPerToken = workingSet.contextBytesPerToken,
             residentWeightsAlreadyLoaded = true,
             shouldUnloadResidentModel = blockedReason != null
         )
@@ -359,6 +379,7 @@ class NanoSymbioticPolicy {
         convertedWeightMb: Long,
         auxiliaryMemoryMb: Long,
         fileBackedWeightMb: Long = 0L,
+        contextBytesPerToken: Long,
         estimateDescription: String
     ): ModelAdmission {
         val currentPlan = plan(host)
@@ -387,7 +408,7 @@ class NanoSymbioticPolicy {
         )
         val runtimeAllowanceMb = runtimeOverheadMb.coerceAtLeast(0L)
         fun required(context: Int): Long =
-            residentWeightMb + ceil(context * 0.06).toLong() + runtimeAllowanceMb + reserveMb
+            residentWeightMb + contextMemoryMb(context, contextBytesPerToken) + runtimeAllowanceMb + reserveMb
 
         val selectedContext = if (blockedReason == null) {
             contexts.firstOrNull { host.availableMemoryMb >= required(it) }
@@ -405,7 +426,7 @@ class NanoSymbioticPolicy {
             else -> "The model working set, runtime allowance and Android reserve exceed available RAM."
         }
         val detailedReason = if (allowed && estimateDescription == "GGUF resident") {
-            "$reason GGUF anonymous resident memory $residentWeightMb MB (direct $directWeightMb, file-backed $fileBackedWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); needs $requiredMb MB incl. $runtimeAllowanceMb MB runtime allowance and $reserveMb MB Android reserve, host has ${host.availableMemoryMb} MB. eligible contiguous direct-layout tensors use read-only file-backed mapping; fragmented or repacked tensors remain resident."
+            "$reason GGUF anonymous resident memory $residentWeightMb MB (direct $directWeightMb, file-backed $fileBackedWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); context cache ${contextMemoryMb($selectedContext ?: 0, contextBytesPerToken)} MB at $contextBytesPerToken bytes/token; needs $requiredMb MB incl. $runtimeAllowanceMb MB runtime allowance and $reserveMb MB Android reserve, host has ${host.availableMemoryMb} MB. eligible contiguous direct-layout tensors use read-only file-backed mapping; fragmented or repacked tensors remain resident."
         } else if (!allowed && estimateDescription == "GGUF resident") {
             "$reason GGUF anonymous resident $residentWeightMb MB (direct $directWeightMb, file-backed $fileBackedWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); needs $requiredMb MB incl. $MODEL_LOAD_RUNTIME_OVERHEAD_MB MB worker allowance and $reserveMb MB Android reserve, host has ${host.availableMemoryMb} MB. only proven contiguous direct-layout tensors are file-backed; converted or fragmented tensors remain resident."
         } else reason
@@ -419,7 +440,9 @@ class NanoSymbioticPolicy {
             directWeightMb = directWeightMb,
             convertedWeightMb = convertedWeightMb,
             auxiliaryMemoryMb = auxiliaryMemoryMb,
-            fileBackedWeightMb = fileBackedWeightMb
+            fileBackedWeightMb = fileBackedWeightMb,
+            estimatedContextMemoryMb = contextMemoryMb(selectedContext ?: 0, contextBytesPerToken),
+            contextBytesPerToken = contextBytesPerToken
         )
     }
 
