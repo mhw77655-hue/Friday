@@ -95,7 +95,11 @@ class Aarch64AsmModelBackend(
 
     @Volatile private var lastWorkerTelemetry: WorkerProcessTelemetrySnapshot? = null
 
-    override fun workerTelemetrySnapshot(): WorkerProcessTelemetrySnapshot? = lastWorkerTelemetry
+    override fun workerTelemetrySnapshot(): WorkerProcessTelemetrySnapshot? {
+        val snapshot = lastWorkerTelemetry ?: return null
+        val activeSession = sessions.values.firstOrNull()
+        return snapshot.copy(workerActive = activeSession?.process?.isAlive == true)
+    }
 
     override suspend fun loadModel(config: ModelBackendConfig): ModelHandle =
         ai.friday.assistant.diagnostics.FridayRuntimeTrace.traceSuspend(
@@ -317,12 +321,12 @@ class Aarch64AsmModelBackend(
                 think = settings.think,
                 useChatTemplate = settings.useChatTemplate
             )
+            val generationStartedAtNs = System.nanoTime()
             synchronized(session.output) {
                 session.output.write(request)
                 session.output.flush()
             }
 
-            val generationStartedAtNs = System.nanoTime()
             var firstTokenLatencyMs: Long? = null
             var doneGeneratedTokens: Long? = null
             var finished = false
