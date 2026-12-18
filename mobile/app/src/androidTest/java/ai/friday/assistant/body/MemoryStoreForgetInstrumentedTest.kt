@@ -47,12 +47,9 @@ class MemoryStoreForgetInstrumentedTest {
             store.awaitPersisted()
 
             val restarted = MemoryStore(isolated, scope)
-            try {
-                restarted.attachTombstoneStore(tombstones)
-                restarted.awaitReady()
-                assertTrue("forgotten plaintext must not return after restart", restarted.queryMemories("4471", limit = 20).isEmpty())
-            } finally {
-            }
+            restarted.attachTombstoneStore(tombstones)
+            restarted.awaitReady()
+            assertTrue("forgotten plaintext must not return after restart", restarted.queryMemories("4471", limit = 20).isEmpty())
         } finally {
             scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
             root.deleteRecursively()
