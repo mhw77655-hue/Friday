@@ -8,9 +8,9 @@ DEST_DIR="$ROOT/mobile/app/src/main/jniLibs/arm64-v8a"
 PORTABLE_DEST="$DEST_DIR/libfriday_asm_worker.so"
 FAST_DEST="$DEST_DIR/libfriday_asm_worker_fast.so"
 
-REQUIRED_TOOLS=(git make aarch64-linux-gnu-as aarch64-linux-gnu-ld readelf file)
+REQUIRED_TOOLS=(git make python3 aarch64-linux-gnu-as aarch64-linux-gnu-ld readelf file)
 if [[ "${FRIDAY_SKIP_WORKER_RUNTIME_TESTS:-false}" != "true" ]]; then
-  REQUIRED_TOOLS+=(qemu-aarch64 python3)
+  REQUIRED_TOOLS+=(qemu-aarch64)
 fi
 for tool in "${REQUIRED_TOOLS[@]}"; do
   command -v "$tool" >/dev/null || {
@@ -34,8 +34,8 @@ ACTUAL="$(git -C "$WORK" rev-parse HEAD)"
 # model file. Converted/interleaved tensors retain the pinned upstream copy path.
 PATCH_FILE="$ROOT/scripts/patches/llm.asm/0001-demand-page-direct-matrices.patch"
 test -s "$PATCH_FILE"
-git -C "$WORK" apply --check "$PATCH_FILE"
-git -C "$WORK" apply "$PATCH_FILE"
+python3 "$ROOT/scripts/apply_friday_asm_patch.py" "$WORK" "$PATCH_FILE"
+python3 "$ROOT/scripts/tests/test_apply_friday_asm_patch.py"
 
 # Keep a portable ARMv8.0 worker for devices without dotprod/LSE. It supports
 # models whose matrix formats can be converted to Q8_0; it deliberately rejects
