@@ -153,7 +153,7 @@ class Aarch64AsmModelBackend(
             ).directory(modelPath.parentFile)
                 .redirectErrorStream(false)
                 .start()
-            val workerPid = WorkerProcessTelemetryReader.findChildPid(
+            var workerPid = WorkerProcessTelemetryReader.findChildPid(
                 android.os.Process.myPid().toLong(),
                 workerExecutable.absolutePath
             )
@@ -203,6 +203,14 @@ class Aarch64AsmModelBackend(
                     "Worker context ${ready.contextLength} is smaller than requested $contextLength."
                 }
                 val handle = ModelHandle(nextHandle.incrementAndGet(), config.modelId)
+                if (workerPid == null) {
+                    workerPid = WorkerProcessTelemetryReader.findChildPid(
+                        android.os.Process.myPid().toLong(),
+                        workerExecutable.absolutePath
+                    )
+                }
+                val workerBaselineSample = initialProcSample
+                    ?: workerPid?.let { WorkerProcessTelemetryReader.read(it) }
                 val session = Session(
                     process = process,
                     input = process.inputStream,
@@ -212,8 +220,8 @@ class Aarch64AsmModelBackend(
                     modelId = config.modelId,
                     workerPid = workerPid,
                     loadDurationMs = elapsedMs(loadStartedAtNs),
-                    previousMinorFaults = initialProcSample?.minorFaults,
-                    previousMajorFaults = initialProcSample?.majorFaults
+                    previousMinorFaults = workerBaselineSample?.minorFaults,
+                    previousMajorFaults = workerBaselineSample?.majorFaults
                 )
                 sessions[handle] = session
                 refreshWorkerTelemetry(session, workerActive = true)
