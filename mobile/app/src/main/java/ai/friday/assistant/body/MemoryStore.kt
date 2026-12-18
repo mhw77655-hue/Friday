@@ -68,6 +68,10 @@ class MemoryStore(
     private val persistLock = Any()
     private val memoryLoaded = CompletableDeferred<Unit>()
     @Volatile private var tombstoneStore: TombstoneStore? = null
+    @Volatile private var tombstoneSweepPending: Boolean = false
+    private val persistenceStateLock = Any()
+    private var pendingPersistCount: Int = 0
+    private var persistIdle = CompletableDeferred<Unit>().also { it.complete(Unit) }
 
     private val fileStorage = FileStorage(context.filesDir)
     private val idCounter = AtomicLong(System.currentTimeMillis())
@@ -78,15 +82,27 @@ class MemoryStore(
 
     override fun attachTombstoneStore(store: TombstoneStore?) {
         tombstoneStore = store
+        tombstoneSweepPending = store != null
     }
 
     override suspend fun awaitReady() {
         memoryLoaded.await()
+        awaitPersisted()
+        if (!tombstoneSweepPending) return
         withContext(Dispatchers.IO) {
             synchronized(persistLock) {
-                if (purgeMatchingLocked(null) > 0) persistSnapshotLocked()
+                if (tombstoneSweepPending) {
+                    if (purgeMatchingLocked(null) > 0) persistSnapshotLocked()
+                    tombstoneSweepPending = false
+                }
             }
         }
+    }
+
+    suspend fun awaitPersisted() {
+        memoryLoaded.await()
+        val idle = synchronized(persistenceStateLock) { persistIdle }
+        idle.await()
     }
 
     override fun purgeContaining(needle: String): Int {
@@ -94,6 +110,7 @@ class MemoryStore(
         synchronized(persistLock) {
             val removed = purgeMatchingLocked(needle)
             if (removed > 0) persistSnapshotLocked()
+            tombstoneSweepPending = false
             return removed
         }
     }
@@ -332,6 +349,10 @@ class MemoryStore(
 
     /** Persist to disk asynchronously. */
     private fun persistAsync() {
+        synchronized(persistenceStateLock) {
+            pendingPersistCount++
+            if (pendingPersistCount == 1) persistIdle = CompletableDeferred()
+        }
         scope.launch(Dispatchers.IO) {
             try {
                 // Do not snapshot or write until the initial disk load/migration
@@ -357,6 +378,11 @@ class MemoryStore(
                         recoveryAction = ai.friday.assistant.failure.RecoveryAction.RETRY
                     )
                 )
+            } finally {
+                synchronized(persistenceStateLock) {
+                    pendingPersistCount--
+                    if (pendingPersistCount == 0) persistIdle.complete(Unit)
+                }
             }
         }
     }
