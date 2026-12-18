@@ -1043,8 +1043,6 @@ internal object FridayEngineeringCommandBridge {
             .put("pss_kb", snapshot.pssKb ?: JSONObject.NULL)
             .put("minor_faults", snapshot.minorFaults ?: JSONObject.NULL)
             .put("major_faults", snapshot.majorFaults ?: JSONObject.NULL)
-            .put("minor_faults_since_load", snapshot.minorFaultsSinceLoad ?: JSONObject.NULL)
-            .put("major_faults_since_load", snapshot.majorFaultsSinceLoad ?: JSONObject.NULL)
             .put("minor_fault_delta_last_generation", snapshot.minorFaultDeltaLastGeneration ?: JSONObject.NULL)
             .put("major_fault_delta_last_generation", snapshot.majorFaultDeltaLastGeneration ?: JSONObject.NULL)
             .put("first_token_latency_ms", snapshot.firstTokenLatencyMs ?: JSONObject.NULL)
