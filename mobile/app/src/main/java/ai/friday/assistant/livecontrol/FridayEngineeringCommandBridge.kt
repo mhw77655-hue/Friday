@@ -15,6 +15,8 @@ import ai.friday.assistant.ScreenBridge
 import ai.friday.assistant.memory.MemoryNode
 import ai.friday.assistant.env.ModelProviderType
 import ai.friday.assistant.model.ModelTier
+import ai.friday.assistant.model.ModelBackendRuntimeSnapshot
+import ai.friday.assistant.model.WorkerProcessTelemetrySnapshot
 import ai.friday.assistant.voice.VoiceTurnLifecycleDiagnostics
 import ai.friday.assistant.model.ModelAdmissionRejectedException
 import ai.friday.assistant.model.OrganRole
@@ -961,10 +963,15 @@ internal object FridayEngineeringCommandBridge {
             .put("reason", admission?.reason?.take(512) ?: JSONObject.NULL)
     }
 
-    private fun modelsStatus(context: Context, args: JSONObject): JSONObject {
+    private suspend fun modelsStatus(context: Context, args: JSONObject): JSONObject {
         requireOnlyKeys(args, emptySet())
         val manager = checkNotNull(FridayEngine.modelManager) { "model_manager_unavailable" }
         val resource = manager.currentResourceSnapshot()
+        val inferenceRuntime = try {
+            manager.runtimeDiagnosticsSnapshot()
+        } catch (_: Exception) {
+            null
+        }
         val systemAvailableMemoryMb = runCatching {
             val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
             android.app.ActivityManager.MemoryInfo().also(activityManager::getMemoryInfo)
@@ -999,6 +1006,7 @@ internal object FridayEngineeringCommandBridge {
             ))
             .put("catalog_models", catalogModelInventory(context))
             .put("imported_models", importedModelsInventory(context, JSONObject()))
+            .put("inference_runtime", inferenceRuntime?.let(::runtimeDiagnosticsJson) ?: JSONObject.NULL)
             .put("resource_admission", resourceAdmissionJson(resource, systemAvailableMemoryMb))
     }
 
@@ -1006,6 +1014,44 @@ internal object FridayEngineeringCommandBridge {
      * Keep raw host measurements separate from adaptive admission headroom.
      * CPU comes from aggregate /proc/stat, not Friday's process accounting.
      */
+    private fun runtimeDiagnosticsJson(snapshot: ModelBackendRuntimeSnapshot): JSONObject {
+        val worker = snapshot.workerTelemetry
+        return JSONObject()
+            .put("backend_id", snapshot.backendId)
+            .put("process_epoch", snapshot.processEpoch)
+            .put("state", snapshot.state.name)
+            .put("active_model_count", snapshot.activeModelCount)
+            .put("active_generation_count", snapshot.activeGenerationCount)
+            .put("active_point_embedding_count", snapshot.activePointEmbeddingCount)
+            .put("captured_at_epoch_ms", snapshot.capturedAtEpochMs)
+            .put("unavailable_reason", snapshot.unavailableReason ?: JSONObject.NULL)
+            .put("worker_telemetry", worker?.let(::workerTelemetryJson) ?: JSONObject.NULL)
+    }
+
+    private fun workerTelemetryJson(snapshot: WorkerProcessTelemetrySnapshot): JSONObject =
+        JSONObject()
+            .put("model_id", snapshot.modelId)
+            .put("worker_active", snapshot.workerActive)
+            .put("sampled_at_epoch_ms", snapshot.sampledAtEpochMs)
+            .put("load_duration_ms", snapshot.loadDurationMs)
+            .put("vm_rss_kb", snapshot.vmRssKb ?: JSONObject.NULL)
+            .put("vm_hwm_kb", snapshot.vmHwmKb ?: JSONObject.NULL)
+            .put("rss_anon_kb", snapshot.rssAnonKb ?: JSONObject.NULL)
+            .put("rss_file_kb", snapshot.rssFileKb ?: JSONObject.NULL)
+            .put("pss_kb", snapshot.pssKb ?: JSONObject.NULL)
+            .put("minor_faults", snapshot.minorFaults ?: JSONObject.NULL)
+            .put("major_faults", snapshot.majorFaults ?: JSONObject.NULL)
+            .put("minor_faults_since_load", snapshot.minorFaultsSinceLoad ?: JSONObject.NULL)
+            .put("major_faults_since_load", snapshot.majorFaultsSinceLoad ?: JSONObject.NULL)
+            .put("minor_fault_delta_last_generation", snapshot.minorFaultDeltaLastGeneration ?: JSONObject.NULL)
+            .put("major_fault_delta_last_generation", snapshot.majorFaultDeltaLastGeneration ?: JSONObject.NULL)
+            .put("first_token_latency_ms", snapshot.firstTokenLatencyMs ?: JSONObject.NULL)
+            .put("last_generation_duration_ms", snapshot.lastGenerationDurationMs ?: JSONObject.NULL)
+            .put("last_generated_tokens", snapshot.lastGeneratedTokens ?: JSONObject.NULL)
+            .put("generation_count", snapshot.generationCount)
+            .put("procfs_status", snapshot.procfsStatus)
+            .put("measurement_scope", "isolated_native_worker_process_not_android_app_process")
+
     internal fun resourceAdmissionJson(
         resource: ai.friday.assistant.model.ResourceSnapshot,
         systemAvailableMemoryMb: Long?
