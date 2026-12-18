@@ -368,7 +368,7 @@ class NanoSymbioticPolicy {
             auxiliaryMemoryMb = auxiliaryMemoryMb,
             fileBackedWeightMb = ceil(workingSet.fileBackedWeightBytes.toDouble() / (1024.0 * 1024.0)).toLong(),
             estimatedContextMemoryMb = contextMemoryMb(contextForEstimate, requireNotNull(workingSet.contextBytesPerToken)),
-            contextBytesPerToken = workingSet.contextBytesPerToken,
+            contextBytesPerToken = requireNotNull(workingSet.contextBytesPerToken),
             residentWeightsAlreadyLoaded = true,
             shouldUnloadResidentModel = blockedReason != null
         )
