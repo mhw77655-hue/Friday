@@ -23,7 +23,8 @@ class NanoSymbioticPolicyTest {
             directWeightBytes = 700L * 1024L * 1024L,
             convertedWeightBytes = 0L,
             auxiliaryBytes = 0L,
-            complete = true
+            complete = true,
+            contextBytesPerToken = 229_376L
         )
         val reserve = effectiveModelAdmissionReserveMb(
             adaptiveReserveMb = 192,
@@ -336,7 +337,8 @@ class NanoSymbioticPolicyTest {
             directWeightBytes = 900L * 1024L * 1024L,
             convertedWeightBytes = 450L * 1024L * 1024L,
             auxiliaryBytes = 100L * 1024L * 1024L,
-            complete = true
+            complete = true,
+            contextBytesPerToken = 229_376L
         )
         val admission = policy.admitModel(host, workingSet, 4096, additionalReserveMb = 768L)
         assertFalse(admission.allowed)
@@ -364,7 +366,8 @@ class NanoSymbioticPolicyTest {
             directWeightBytes = 900L * 1024L * 1024L,
             convertedWeightBytes = 450L * 1024L * 1024L,
             auxiliaryBytes = 100L * 1024L * 1024L,
-            complete = true
+            complete = true,
+            contextBytesPerToken = 229_376L
         )
         val admission = policy.admitModel(host, workingSet, 4096, additionalReserveMb = 768L)
         assertTrue(admission.allowed)
@@ -379,7 +382,8 @@ class NanoSymbioticPolicyTest {
             directWeightBytes = 396_704_416L,
             convertedWeightBytes = 0L,
             auxiliaryBytes = 0L,
-            complete = true
+            complete = true,
+            contextBytesPerToken = 229_376L
         )
 
         // DEVICE_EVIDENCE_LOG.md records ~1.86 GiB during model load and
@@ -558,7 +562,8 @@ class NanoSymbioticPolicyTest {
             directWeightBytes = 900L * 1024L * 1024L,
             convertedWeightBytes = 450L * 1024L * 1024L,
             auxiliaryBytes = 100L * 1024L * 1024L,
-            complete = true
+            complete = true,
+            contextBytesPerToken = 229_376L
         )
 
         val fullLoadAdmission = policy.admitModel(host, workingSet, 2048)
@@ -592,7 +597,8 @@ class NanoSymbioticPolicyTest {
             directWeightBytes = 900L * 1024L * 1024L,
             convertedWeightBytes = 450L * 1024L * 1024L,
             auxiliaryBytes = 100L * 1024L * 1024L,
-            complete = true
+            complete = true,
+            contextBytesPerToken = 229_376L
         )
 
         val admission = policy.admitLoadedModelTurn(host, workingSet, 2048)
@@ -619,7 +625,8 @@ class NanoSymbioticPolicyTest {
             directWeightBytes = 900L * 1024L * 1024L,
             convertedWeightBytes = 450L * 1024L * 1024L,
             auxiliaryBytes = 100L * 1024L * 1024L,
-            complete = true
+            complete = true,
+            contextBytesPerToken = 229_376L
         )
 
         val admission = policy.admitLoadedModelTurn(host, workingSet, 2048)
@@ -648,7 +655,8 @@ class NanoSymbioticPolicyTest {
             directWeightBytes = 900L * 1024L * 1024L,
             convertedWeightBytes = 450L * 1024L * 1024L,
             auxiliaryBytes = 100L * 1024L * 1024L,
-            complete = true
+            complete = true,
+            contextBytesPerToken = 229_376L
         )
 
         val admission = policy.admitLoadedModelTurn(host, workingSet, 2048)
@@ -746,7 +754,8 @@ class NanoSymbioticPolicyTest {
             convertedWeightBytes = 218L * mib,
             auxiliaryBytes = 6L * mib,
             complete = true,
-            fileBackedWeightBytes = 205L * mib
+            fileBackedWeightBytes = 205L * mib,
+            contextBytesPerToken = 229_376L
         )
 
         val admission = policy.admitModel(host, workingSet, requestedContextTokens = 4_096)
