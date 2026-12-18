@@ -72,7 +72,7 @@ class ExactPatchApplicationTest(unittest.TestCase):
             / "patches/llm.asm/0001-demand-page-direct-matrices.patch"
         ).read_text(encoding="utf-8")
         start = patch.index("+.Lml_matrix_file_backed:")
-        end = patch.index("+ 15:", start)
+        end = patch.index("\n 15:", start)
         file_backed = patch[start:end]
         self.assertIn("+        blr     x9", file_backed)
         self.assertIn("+        mov     x27, x0", file_backed)
