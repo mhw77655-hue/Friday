@@ -13,7 +13,7 @@ run_id	artifact_id	name	size_bytes	state	note
 50224431535	17194748725	friday-jvm-junit-3	46016	available	JVM shard 3
 50224431535	17194428760	friday-jvm-junit-2	46818	available	JVM shard 2
 50224431535	17194239524	friday-sentinel-capability-inventory	8832	available	Static capability inventory
-50224431535	17194209883	friday-whole-repository-source-audit	122258	available	Static source audit; 328 deviations / 603 observations at last documented baseline are triage signals, not confirmed defects
+50224431535	17194209883	friday-whole-repository-source-audit	122258	available	Static source audit; 328 deviations / 602 observations at last documented baseline are triage signals, not confirmed defects
 50224431535	17193379915	friday-jvm-junit-0	43888	available	JVM shard 0
 50227605518	17196302398	friday-signed-release-1520	193452419	available	Signed candidate 1.0.1520 / versionCode 2520; publication skipped
 50336037781	17245820672	friday-android-lint-report	65418	available	PR #523 latest run
