@@ -108,8 +108,8 @@ class GgufInspectorTest {
             file.writeBytes(qwen35MixedGguf())
             val profile = GgufInspector.inspect(file).runtimeMemoryProfile
             assertTrue(profile.hasCompleteEstimate)
-            // Conservative upper bound: all 28 layers counted as full attention.
-            assertEquals(229_376L, profile.contextBytesPerToken)
+            // Seven full-attention layers (28 / interval 4), with separate K and V buffers.
+            assertEquals(57_344L, profile.contextBytesPerToken)
             assertEquals(4112L, profile.directWeightBytes)
             // Mismatched Q4_K gate + Q5_K up + Q6_K down become three Q8_0 matrices.
             assertEquals(3L * 1088L, profile.convertedWeightBytes)
@@ -279,7 +279,8 @@ class GgufInspectorTest {
         header.put(byteArrayOf(0x47, 0x47, 0x55, 0x46))
         header.putInt(3)
         header.putLong(tensors.size.toLong())
-        header.putLong(if (chatTemplate == null) 4L else 5L)
+        val contextMetadataCount = if (architecture == "qwen35") 4L else 3L
+        header.putLong(2L + contextMetadataCount + if (chatTemplate == null) 0L else 1L)
         putString(header, "general.architecture")
         header.putInt(8)
         putString(header, architecture)
@@ -287,6 +288,11 @@ class GgufInspectorTest {
         putString(header, "$prefix.block_count")
         header.putInt(4)
         header.putInt(28)
+        if (architecture == "qwen35") {
+            putString(header, "qwen35.full_attention_interval")
+            header.putInt(4)
+            header.putInt(4)
+        }
         putString(header, "$prefix.attention.head_count_kv")
         header.putInt(4)
         header.putInt(8)
