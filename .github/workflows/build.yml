@@ -120,12 +120,39 @@ jobs:
         with:
           persist-credentials: false
 
+      # This runtime is a pure function of the pinned Node SDK, OmniRoute
+      # commit, NDK and Friday's patch scripts. Cache the final verified bundle,
+      # not mutable node_modules, so repeated brain/Android CI runs skip the
+      # multi-minute Node/Next standalone rebuild without trusting stale inputs.
+      - name: Restore exact pinned OmniRoute Android runtime
+        id: omniroute-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            friday-omniroute-android-runtime.zip
+            friday-omniroute-android-runtime.zip.sha256
+          key: friday-omniroute-runtime-${{ runner.os }}-node24.22.1-0-ndk27.3.13750724-omni-a4bb92e665c001956af30134db55e52e430dadb2-${{ hashFiles('scripts/prepare_omniroute_android.sh', 'scripts/patch_omniroute_android.py') }}
+
+      - name: Verify cached pinned OmniRoute runtime
+        if: steps.omniroute-cache.outputs.cache-hit == 'true'
+        run: |
+          set -euo pipefail
+          test -s friday-omniroute-android-runtime.zip
+          test -s friday-omniroute-android-runtime.zip.sha256
+          sha256sum --check friday-omniroute-android-runtime.zip.sha256
+          unzip -p friday-omniroute-android-runtime.zip mobile/app/src/main/assets/omniroute-runtime.zip > "$RUNNER_TEMP/omniroute-runtime.zip"
+          unzip -p "$RUNNER_TEMP/omniroute-runtime.zip" friday-runtime-manifest.json > "$RUNNER_TEMP/friday-runtime-manifest.json"
+          grep -F '"omniroute_commit": "a4bb92e665c001956af30134db55e52e430dadb2"' "$RUNNER_TEMP/friday-runtime-manifest.json"
+          grep -F '"node_android_sdk_sha256": "d6fd9f610fe5d81fede8f0d400c5a62723247725a19831835f15abf4f0604250"' "$RUNNER_TEMP/friday-runtime-manifest.json"
+
       - name: Set up Node.js build host
+        if: steps.omniroute-cache.outputs.cache-hit != 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 24.22.1
 
       - name: Install pinned Android NDK for Node shared runtime dependencies
+        if: steps.omniroute-cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           # GitHub's Ubuntu Android runner image already includes command-line
@@ -145,7 +172,11 @@ jobs:
           echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/27.3.13750724" >> "$GITHUB_ENV"
 
       - name: Prepare the embedded Android runtime
-        run: bash scripts/prepare_omniroute_android.sh
+        if: steps.omniroute-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          bash scripts/prepare_omniroute_android.sh
+          sha256sum friday-omniroute-android-runtime.zip > friday-omniroute-android-runtime.zip.sha256
 
       - name: Upload pinned Friday OmniRoute runtime
         uses: actions/upload-artifact@v4
