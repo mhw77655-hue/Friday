@@ -33,6 +33,23 @@ class NanoAwareWorkingSetEstimateTest {
     }
 
     @Test
+    fun missingContextGeometryMakesOtherwiseKnownTensorSizesIncomplete() {
+        val profile = GgufRuntimeMemoryProfile(
+            directWeightBytes = 128L * 1024L * 1024L,
+            convertedWeightBytes = 0L,
+            auxiliaryBytes = 0L,
+            unknownTensorCount = 0
+        )
+        assertFalse(profile.hasCompleteEstimate)
+        assertFalse(
+            modelWorkingSetEstimate(
+                fileBytes = 300L * 1024L * 1024L,
+                profile = profile
+            ).complete
+        )
+    }
+
+    @Test
     fun incompleteTensorProfileRemainsIneligibleForAdmission() {
         val estimate = modelWorkingSetEstimate(
             fileBytes = 300L * 1024L * 1024L,
