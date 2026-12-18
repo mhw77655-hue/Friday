@@ -57,7 +57,9 @@ class WorkerProcessTelemetryTest {
         val procRoot = Files.createTempDirectory("friday-proc-fixture").toFile()
         try {
             procRoot.resolve("100/task/100").mkdirs()
-            procRoot.resolve("100/task/100/children").writeText("201 202")
+            procRoot.resolve("100/task/100/children").writeText("201")
+            procRoot.resolve("100/task/101").mkdirs()
+            procRoot.resolve("100/task/101/children").writeText("202")
             procRoot.resolve("201").mkdirs()
             procRoot.resolve("201/cmdline").writeText("/system/bin/unrelated\u0000")
             procRoot.resolve("202").mkdirs()
