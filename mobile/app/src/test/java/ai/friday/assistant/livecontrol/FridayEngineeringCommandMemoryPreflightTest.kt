@@ -16,7 +16,8 @@ class FridayEngineeringCommandMemoryPreflightTest {
             directWeightBytes = 600L * 1024L * 1024L,
             convertedWeightBytes = 500L * 1024L * 1024L,
             auxiliaryBytes = 64L * 1024L * 1024L,
-            unknownTensorCount = 0
+            unknownTensorCount = 0,
+            fileBackedWeightBytes = 200L * 1024L * 1024L
         )
         val admission = ModelAdmission(
             allowed = false,
@@ -44,7 +45,9 @@ class FridayEngineeringCommandMemoryPreflightTest {
         assertEquals(600L, result.getLong("direct_weight_mb"))
         assertEquals(500L, result.getLong("converted_q8_weight_mb"))
         assertEquals(64L, result.getLong("auxiliary_mb"))
-        assertEquals(1164L, result.getLong("estimated_resident_mb"))
+        assertEquals(964L, result.getLong("estimated_resident_mb"))
+        assertEquals(200L, result.getLong("file_backed_weight_mb"))
+        assertEquals(964L, result.getLong("anonymous_resident_mb"))
         assertEquals(1800L, result.getLong("required_memory_mb"))
         assertEquals("CRITICAL", result.getString("mode"))
         assertFalse(result.getBoolean("allowed"))
