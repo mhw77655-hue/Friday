@@ -4,7 +4,7 @@ path	size_bytes	authority_or_role	review_status	note
 .ralph/FRIDAY_1_0_1475_PHYSICAL_ACCEPTANCE_2026-12-15.md	5878	Historical/adjacent specification; not automatically authoritative.	EXAMINED	Full content reviewed.
 .ralph/FRIDAY_BRAIN_OUTCOME_BRIEF.md	4474	Latest final brain workstream decision; binding for brain implementation.	EXAMINED	Full content reviewed.
 .ralph/FRIDAY_BUILD_PLAN.md	1532	Pointer/delegation to canonical plan; not a competing roadmap.	EXAMINED	Full content reviewed.
-.ralph/FRIDAY_DELIVERY_PLAN.md	744116	Canonical end-of-year delivery plan; sole active product roadmap.	PARTIAL	49 top-level sections; 43 numbered 48.25 sub-sections indexed; all section headings/openers sampled, active gates and tail read; full 5,298-line historical prose not line-by-line read.
+.ralph/FRIDAY_DELIVERY_PLAN.md	744116	Canonical end-of-year delivery plan; sole active product roadmap.	PARTIAL	49 top-level sections; 47 numbered 48.25 sub-sections indexed; all section headings/openers sampled, active gates and tail read; full 5,298-line historical prose not line-by-line read.
 .ralph/OWNER_WORDS.md	25189	Owner corrections/decisions; authority subordinate to latest dated correction and canonical plan.	PARTIAL	Headings and selected sections/lines reviewed; remaining prose not fully read.
 .ralph/REPO_FACTS.md	994	Historical/adjacent specification; not automatically authoritative.	EXAMINED	Full content reviewed.
 .ralph/VISION.md	28914	Owner-approved product vision and non-negotiable boundaries.	EXAMINED	Full content reviewed.
