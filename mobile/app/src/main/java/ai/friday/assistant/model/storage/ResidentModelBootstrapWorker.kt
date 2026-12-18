@@ -208,7 +208,7 @@ class ResidentModelBootstrapWorker(
     companion object {
         const val UNIQUE_WORK_NAME = "friday-resident-model-bootstrap"
         private const val PERIODIC_WORK_NAME = "friday-resident-model-bootstrap-periodic"
-        private const val RESIDENT_CONTEXT_TOKENS = 2048
+        private const val RESIDENT_CONTEXT_TOKENS = 512
         private const val RETRY_BACKOFF_MINUTES = 15L
 
         fun enqueue(context: Context) {
