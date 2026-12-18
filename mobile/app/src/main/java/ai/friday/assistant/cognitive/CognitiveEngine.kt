@@ -397,6 +397,8 @@ class CognitiveEngine(
         /** Skip model wake/admission when Friday runs her local cognition alone. */
         allowModelWake: Boolean = true
     ): CognitiveTurnResult {
+        // Finish durable memory loading and apply forget tombstones before retrieval.
+        memoryStore.awaitReady()
         // TURN-TRACE stage timing: the "embed" stage is the input-understanding
         // phase — intent inference + the representational context built by
         // processInput (including its working-memory retrieval).
@@ -917,7 +919,7 @@ class CognitiveEngine(
      * through to normal routing; null when no directive is present, the
      * forgetting engine is unwired, or the fragment matched no memory.
      */
-    private fun handleMemoryDirective(
+    private suspend fun handleMemoryDirective(
         userText: String,
         cognitiveResult: CognitiveResult,
         embedMs: Long
@@ -929,8 +931,13 @@ class CognitiveEngine(
             // fragment to the concrete memory id + content being forgotten.
             val target = memoryStore.queryMemories(userText, limit = 10)
                 .firstOrNull { it.content.contains(fragment, ignoreCase = true) }
-            if (target == null) return null
-            forgetter.forget(target.id, target.content)
+            // A graph-only or not-yet-indexed memory must still be tombstoned;
+            // absence from the legacy body store is not permission to ignore forget.
+            val content = target?.content ?: fragment
+            val sourceId = target?.id ?: "forget-fragment:${java.util.UUID.nameUUIDFromBytes(fragment.toByteArray(Charsets.UTF_8))}"
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                forgetter.forget(sourceId, content)
+            }
             val turnIndex = cognitiveResult.turnIndex
             recordTurnTrace(
                 turnIndex = turnIndex,
