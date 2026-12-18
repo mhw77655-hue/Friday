@@ -245,6 +245,15 @@ jobs:
             exit 1
           fi
 
+      - name: Verify APK-bundled brain brief matches canonical source
+        run: |
+          set -euo pipefail
+          if ! cmp -s .ralph/FRIDAY_BRAIN_OUTCOME_BRIEF.md mobile/app/src/main/assets/friday/FRIDAY_BRAIN_OUTCOME_BRIEF.md; then
+            echo "::error::The APK-bundled brain brief diverges from the canonical brain brief."
+            diff -u .ralph/FRIDAY_BRAIN_OUTCOME_BRIEF.md mobile/app/src/main/assets/friday/FRIDAY_BRAIN_OUTCOME_BRIEF.md || true
+            exit 1
+          fi
+
       - name: Set up Python for Android harness contract tests
         uses: actions/setup-python@v5
         with:
