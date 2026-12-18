@@ -930,11 +930,18 @@ class CognitiveEngine(
             // Search both memory authorities: the legacy body store and the
             // graph that owns current production write-back. A body-store hit
             // must not hide a separate graph node carrying the same forgotten fact.
+            val fragmentTokens = ai.friday.assistant.memory.provenance.TombstoneFingerprint.tokenSet(fragment)
+            fun carriesFragment(text: String): Boolean {
+                if (fragmentTokens.isEmpty()) return text.contains(fragment, ignoreCase = true)
+                return fragmentTokens.any {
+                    it in ai.friday.assistant.memory.provenance.TombstoneFingerprint.tokenSet(text)
+                }
+            }
             val memoryTarget = memoryStore.queryMemories(userText, limit = 20)
-                .firstOrNull { it.content.contains(fragment, ignoreCase = true) }
+                .firstOrNull { carriesFragment(it.content) }
             val graphTargets = graphStore?.allNodes().orEmpty().mapNotNull { node ->
                 val matchingField = listOf(node.subject, node.predicate, node.`object`)
-                    .firstOrNull { it.contains(fragment, ignoreCase = true) }
+                    .firstOrNull(::carriesFragment)
                 matchingField?.let { node.id to it }
             }.take(50)
             val targets = buildList {
