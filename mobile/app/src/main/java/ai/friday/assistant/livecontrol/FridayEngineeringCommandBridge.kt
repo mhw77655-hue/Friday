@@ -969,6 +969,8 @@ internal object FridayEngineeringCommandBridge {
         val resource = manager.currentResourceSnapshot()
         val inferenceRuntime = try {
             manager.runtimeDiagnosticsSnapshot()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             null
         }
