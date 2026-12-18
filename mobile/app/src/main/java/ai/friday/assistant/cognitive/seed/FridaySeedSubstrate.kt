@@ -204,8 +204,11 @@ class FridaySeedSubstrate(
         links.clear()
         previousFeatures = emptyMap()
         for (experience in experiences) {
-            associate(previousFeatures, experience.features)
-            associate(experience.features, experience.outcomes)
+            if (experience.outcomes.isEmpty()) {
+                associate(previousFeatures, experience.features)
+            } else {
+                associate(experience.features, experience.outcomes)
+            }
             previousFeatures = experience.features
         }
     }
