@@ -27,6 +27,8 @@ def main():
 
     sys.path.insert(0, str(args.eval_quant.parent))
     import eval_quant
+    # The worker is AArch64 while the CI reference executable runs on x86_64.
+    eval_quant.RUN_PREFIX = ["qemu-aarch64", "-cpu", "max"]
 
     reference_run = subprocess.run(
         [str(args.llama_reference), str(args.gguf), ",".join(map(str, TOKENS))],
