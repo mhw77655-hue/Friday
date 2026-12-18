@@ -36,8 +36,11 @@ class FridaySeedSubstrate(
 ) : ForgetPurgeable {
     constructor(journal: File) : this(journal, { System.currentTimeMillis() }, null)
 
-    /** Preserve the original trailing-lambda clock constructor. */
-    constructor(journal: File, clock: () -> Long) : this(journal, clock, null)
+    /** Preserve the original trailing-lambda and named clock constructors. */
+    constructor(journal: File, nowMs: () -> Long) : this(journal, nowMs, null)
+
+    constructor(journal: File, tombstoneStore: TombstoneStore?) :
+        this(journal, { System.currentTimeMillis() }, tombstoneStore)
     data class Experience(
         val id: Long,
         val timestampMs: Long,
