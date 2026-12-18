@@ -158,7 +158,7 @@ QWEN3_Q8_MODEL="$WORK/Qwen3-0.6B-Q8_0.gguf"
 curl --fail --location --retry 3 --retry-all-errors \
   "https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/$QWEN3_Q8_REVISION/Qwen3-0.6B-Q8_0.gguf" \
   --output "$QWEN3_Q8_MODEL"
-printf '%s  %s\\n' "$QWEN3_Q8_SHA256" "$QWEN3_Q8_MODEL" | sha256sum --check --status
+printf '%s  %s\n' "$QWEN3_Q8_SHA256" "$QWEN3_Q8_MODEL" | sha256sum --check --status
 "$PYTHON" "$ROOT/scripts/tests/test_llama_cpp_golden.py" \
   --gguf "$QWEN3_Q8_MODEL" \
   --worker "$FAST_DEST" \
