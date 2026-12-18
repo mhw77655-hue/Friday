@@ -115,7 +115,7 @@ Phase 1 is **inventory started, not complete**. Phase 2 is **partial**. Phase 3 
 
 ## Phase 4 live refresh — 2026-12-18
 
-- Live GitHub inventory refreshed: 523 branches; 468 PRs (8 open, 302 merged, 158 closed unmerged); 57 issues (46 open, 11 closed); 1,180 issue comments; 89 releases / 267 release assets; 10,307 Actions runs. Last 100 run states: 81 cancelled, 10 failed, 4 succeeded, 3 skipped, 2 in progress. Cancellations are not evidence of flaky tests.
+- Live GitHub inventory refreshed: 523 branches; 468 PRs (8 open, 302 merged, 158 closed unmerged); 57 issues (46 open, 11 closed); 1,180 issue comments; 89 releases / 267 release assets; 10,310 Actions runs. Last 100 run states: 81 cancelled, 10 failed, 5 succeeded, 3 skipped, 1 in progress. Cancellations are not evidence of flaky tests.
 - Open PR #525 was discovered after the initial inventory: production memory forget propagation, 36 commits / 14 files, non-draft, mergeable true; head advanced to 22df296. Run #50340446501 was cancelled after the head moved; latest run #50340952282 is in progress. Main production forget path is currently null/unwired. PR #525 is a candidate fix but has token-overlap, atomicity, fail-closed and completion-reporting risks; do not merge until corrected.
 - Open PR #524 is the small backup flag fix; still incomplete for Android device-transfer exclusions. PR #523 remains Draft and must not merge; latest run #50336037781 failed in the Q8 dequantization test. PR #502 remains non-mergeable and over-scoped.
 - Main CI #50224431535 succeeded in 25m31s. Signed candidate #50227605518 succeeded: 1.0.1520 / versionCode 2520, 193,452,419-byte Actions artifact; latest published GitHub Release is 1.0.1178. Release publication was intentionally withheld.
