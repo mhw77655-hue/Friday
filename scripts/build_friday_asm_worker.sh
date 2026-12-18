@@ -124,6 +124,27 @@ python3 "$ROOT/scripts/tests/test_worker_script_continuations.py"
   --linker aarch64-linux-gnu-ld \
   --qemu qemu-aarch64
 
+# Independent first-token golden: pinned llama.cpp, mmap enabled, CPU-only.
+# This is deliberately separate from the NumPy reference used by gguf_ref.py.
+LLAMA_CPP_PIN="e922afc6eaafefa3aafe1ef5a806643171b46841"
+LLAMA_CPP_SOURCE="$WORK/llama.cpp"
+if [[ ! -d "$LLAMA_CPP_SOURCE/.git" ]]; then
+  git clone --no-checkout https://github.com/ggml-org/llama.cpp.git "$LLAMA_CPP_SOURCE"
+fi
+git -C "$LLAMA_CPP_SOURCE" checkout --detach "$LLAMA_CPP_PIN"
+[[ "$(git -C "$LLAMA_CPP_SOURCE" rev-parse HEAD)" == "$LLAMA_CPP_PIN" ]] || {
+  echo "llama.cpp reference pin mismatch" >&2
+  exit 2
+}
+cmake -S "$ROOT/scripts/tests/llama_cpp_golden" -B "$WORK/llama-golden-build" \
+  -DLLAMA_CPP_SOURCE="$LLAMA_CPP_SOURCE"
+cmake --build "$WORK/llama-golden-build" --target friday_llama_golden --parallel 2
+"$PYTHON" "$ROOT/scripts/tests/test_llama_cpp_golden.py" \
+  --gguf "$GGUF_FIXTURES/synth-g1.gguf" \
+  --worker "$FAST_DEST" \
+  --llama-reference "$WORK/llama-golden-build/friday_llama_golden" \
+  --eval-quant "$WORK/scripts/eval_quant.py"
+
 if [[ "${FRIDAY_COMPARE_UPSTREAM_BASELINE:-false}" == "true" ]]; then
   echo "Running pinned unpatched upstream worker against the Q4_K_M GGUF reference fixture."
   set +e
