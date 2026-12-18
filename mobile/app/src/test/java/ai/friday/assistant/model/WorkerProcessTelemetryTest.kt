@@ -59,10 +59,10 @@ class WorkerProcessTelemetryTest {
             procRoot.resolve("100/task/100").mkdirs()
             procRoot.resolve("100/task/100/children").writeText("201 202")
             procRoot.resolve("201").mkdirs()
-            procRoot.resolve("201/cmdline").writeText("/system/bin/unrelated\\u0000")
+            procRoot.resolve("201/cmdline").writeText("/system/bin/unrelated\u0000")
             procRoot.resolve("202").mkdirs()
             procRoot.resolve("202/cmdline").writeText(
-                "/data/app/friday-asm-worker\\u0000--serve"
+                "/data/app/friday-asm-worker\u0000--serve"
             )
 
             val pid = WorkerProcessTelemetryReader.findChildPid(
