@@ -608,6 +608,9 @@ class Aarch64AsmModelBackend(
         lastWorkerTelemetry = snapshot
     }
 
+    private fun elapsedMs(startedAtNs: Long): Long =
+        ((System.nanoTime() - startedAtNs) / 1_000_000L).coerceAtLeast(0L)
+
     private fun decodeUtf8(bytes: ByteArray, endOfInput: Boolean): String {
         val decoder = Charsets.UTF_8.newDecoder()
             .onMalformedInput(CodingErrorAction.REPORT)
