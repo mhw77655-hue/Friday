@@ -410,12 +410,7 @@ class CognitiveEngine(
         // through the real propagation path BEFORE pronoun/clarification routing,
         // so a forget turn is never misrouted and never reaches the model bridge.
         val directiveResult = handleMemoryDirective(userText, cognitiveResult, embedMs)
-        if (directiveResult != null) {
-            val broadForget = Regex("(?i)\\b(forget|erase|delete)\\b.*\\b(all|everything|entire history|all memories)\\b")
-                .containsMatchIn(userText)
-            if (broadForget) expectationEngine?.clearPerson(ai.friday.assistant.identity.WorldModelService.USER_NODE_NAME)
-            return directiveResult
-        }
+        if (directiveResult != null) return directiveResult
 
         // If pronoun resolution is ambiguous, short-circuit with NEEDS_CLARIFICATION
         if (cognitiveResult.pronounResolution.ambiguous) {
@@ -924,6 +919,32 @@ class CognitiveEngine(
         cognitiveResult: CognitiveResult,
         embedMs: Long
     ): CognitiveTurnResult? {
+        val broadForget = Regex("(?i)\\b(forget|erase|delete)\\b.*\\b(all|everything|entire history|all memories)\\b")
+            .containsMatchIn(userText)
+        if (broadForget) {
+            // The current implementation can clear the personal expectation
+            // model, but does not yet provide a verified wipe across every
+            // persistent memory/index/trace carrier. Never claim a full erase.
+            expectationEngine?.clearPerson(ai.friday.assistant.identity.WorldModelService.USER_NODE_NAME)
+            val responseText = "I cleared the personal expectation model, but full deletion across all stored memory carriers is not implemented yet."
+            recordTurnTrace(
+                turnIndex = cognitiveResult.turnIndex,
+                inputText = userText,
+                decision = TurnDecision.DIRECT_REPLY,
+                retrievedMemoryIds = cognitiveResult.workingMemorySnapshot.map { it.sourceId },
+                promptSections = TurnTrace.buildPromptSections(userText, "", null),
+                outputText = responseText,
+                generationPayload = null,
+                crossSessionMemories = emptyList(),
+                stageTimingsMs = traceTimings(embedMs, 0, 0, 0, 0),
+                redactText = true
+            )
+            return CognitiveTurnResult(
+                cognitiveResult = cognitiveResult,
+                decision = TurnDecision.DIRECT_REPLY,
+                responseText = responseText
+            )
+        }
         val forgetter = memoryForgetter ?: return null
 
         ai.friday.assistant.memory.provenance.MemoryForgetter.forgetFragment(userText)?.let { fragment ->
