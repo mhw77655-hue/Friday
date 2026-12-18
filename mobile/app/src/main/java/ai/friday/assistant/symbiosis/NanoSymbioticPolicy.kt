@@ -65,6 +65,7 @@ internal fun effectiveModelAdmissionReserveMb(
 }
 
 internal const val DEFAULT_CONTEXT_BYTES_PER_TOKEN = 229_376L
+private const val LEGACY_CONTEXT_BYTES_PER_TOKEN = 62_915L
 private const val BYTES_PER_MIB = 1024L * 1024L
 
 internal fun contextMemoryMb(contextTokens: Int, bytesPerToken: Long): Long {
@@ -229,7 +230,7 @@ class NanoSymbioticPolicy {
             directWeightMb = 0L,
             convertedWeightMb = 0L,
             auxiliaryMemoryMb = 0L,
-            contextBytesPerToken = DEFAULT_CONTEXT_BYTES_PER_TOKEN,
+            contextBytesPerToken = LEGACY_CONTEXT_BYTES_PER_TOKEN,
             estimateDescription = "conservative full-file"
         )
     }
