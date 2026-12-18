@@ -6,12 +6,10 @@ import java.nio.ByteOrder
 
 /**
  * Conservative resident-memory profile for the pinned AArch64 GGUF loader.
- * Byte-identical Q8_0 matrices can be backed by the worker's read-only
- * whole-file mapping when their GGUF runs are contiguous. Q4_K is kept in the
- * direct-kernel memory class but must be copied/reordered by gg_q4k_rows; equal
- * byte counts do not make its file and kernel layouts interchangeable.
- * Other direct matrices are conservatively charged as anonymous until mapped
- * coverage is proven. Unsupported formats are converted into Q8_0 allocations.
+ * GGUF matrix payloads are conservatively charged as resident/anonymous.
+ * The GGUF Q8_0 block layout is not assumed to match the engine's converted
+ * row layout. File-backed weight bytes remain zero until a verified native
+ * layout conversion artifact and matching runtime path exist.
  */
 data class GgufRuntimeMemoryProfile(
     val directWeightBytes: Long = 0L,
@@ -283,63 +281,11 @@ object GgufInspector {
         tensors: List<TensorDescriptor>,
         directTensors: List<TensorDescriptor>
     ): Long {
-        if (architecture != "qwen3") return 0L
-        // The native patch maps Q8_0 only. Q4_K uses gg_q4k_rows to permute
-        // packed codes and scale metadata into the kernel's row layout.
-        val directByName = directTensors.filter { it.type == 8L }.associateBy { it.name }
-        val fusedNames = linkedSetOf<String>()
-        val mappedNames = linkedSetOf<String>()
-
-        fun addContiguousGroup(names: List<String>) {
-            fusedNames += names
-            val group = names.map { directByName[it] ?: return }
-            if (group.map { it.type }.distinct().size != 1) return
-            val rowBytes = group.map { descriptor ->
-                val rows = descriptor.dimensions.getOrNull(1) ?: return
-                val bytes = descriptor.storageBytes ?: return
-                if (rows <= 0L || bytes % rows != 0L) return
-                bytes / rows
-            }
-            if (rowBytes.distinct().size != 1) return
-            for (index in 0 until group.lastIndex) {
-                val current = group[index]
-                val next = group[index + 1]
-                val currentBytes = current.storageBytes ?: return
-                if (Math.addExact(current.offset, currentBytes) != next.offset) return
-            }
-            group.forEach { mappedNames += it.name }
-        }
-
-        if (architecture == "qwen3") {
-            val layerNumbers = tensors.mapNotNull { descriptor ->
-                Regex("^blk\\.(\\d+)\\.attn_[qkv]\\.weight$")
-                    .matchEntire(descriptor.name)?.groupValues?.get(1)
-            }.toSet()
-            layerNumbers.forEach { layer ->
-                addContiguousGroup(listOf(
-                    "blk.$layer.attn_q.weight",
-                    "blk.$layer.attn_k.weight",
-                    "blk.$layer.attn_v.weight"
-                ))
-                addContiguousGroup(listOf(
-                    "blk.$layer.ffn_gate.weight",
-                    "blk.$layer.ffn_up.weight"
-                ))
-            }
-        }
-
-        // All remaining Qwen3 direct matrices are single-run entries in the
-        // pinned GGUF planner. This includes token_embd.weight: gg_plan uses
-        // gg_add_mat for GGUF and sets ME_XROWS=0. The legacy .asmbin-only
-        // embedding tail extension does not apply to this verified GGUF path.
-        directTensors.forEach { descriptor ->
-            if (descriptor.type == 8L && descriptor.name !in fusedNames) {
-                mappedNames += descriptor.name
-            }
-        }
-        return mappedNames.sumOf { name ->
-            directByName[name]?.storageBytes ?: 0L
-        }
+        // No GGUF tensor is proven to have the engine's native serialized
+        // layout. In particular, GGUF Q8_0 must pass through gg_q8_rows.
+        // Returning zero deliberately over-counts anonymous memory rather
+        // than risking under-admission.
+        return 0L
     }
 
     private fun buildRuntimeMemoryProfile(

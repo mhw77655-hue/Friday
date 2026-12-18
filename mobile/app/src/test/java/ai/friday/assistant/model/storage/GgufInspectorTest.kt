@@ -157,7 +157,7 @@ class GgufInspectorTest {
 
 
     @Test
-    fun mapsOnlyContiguousQ8Qwen3TensorRuns() {
+    fun keepsContiguousQ8Qwen3TensorRunsAnonymousUntilNativeConversionIsVerified() {
         val file = File.createTempFile("friday-gguf-qwen3-map-", ".gguf")
         try {
             file.writeBytes(
@@ -178,14 +178,14 @@ class GgufInspectorTest {
             assertTrue(profile.hasCompleteEstimate)
             assertEquals(229_376L, profile.contextBytesPerToken)
             assertEquals(7L * 1088L, profile.directWeightBytes)
-            assertEquals(7L * 1088L, profile.fileBackedWeightBytes)
+            assertEquals(0L, profile.fileBackedWeightBytes)
         } finally {
             file.delete()
         }
     }
 
     @Test
-    fun mapsQ8TokenEmbeddingForQwen3GgufWithoutLegacyAsmbinTail() {
+    fun keepsQ8TokenEmbeddingAnonymousUntilNativeConversionIsVerified() {
         val file = File.createTempFile("friday-gguf-qwen3-embed-map-", ".gguf")
         try {
             file.writeBytes(
@@ -202,7 +202,7 @@ class GgufInspectorTest {
             // Both are standalone, byte-identical Q8_0 GGUF runs; the native
             // gg_plan path maps the embedding without the legacy .asmbin tail.
             assertEquals(2L * 1088L, profile.directWeightBytes)
-            assertEquals(2L * 1088L, profile.fileBackedWeightBytes)
+            assertEquals(0L, profile.fileBackedWeightBytes)
         } finally {
             file.delete()
         }

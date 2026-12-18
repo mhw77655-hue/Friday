@@ -66,6 +66,15 @@ class ExactPatchApplicationTest(unittest.TestCase):
         self.assertIn("HDR_LAYER_STRIDE", patch)
         self.assertIn("cbz     x16, .Lml_plan_anon", patch)
 
+    def test_gguf_direct_mapping_is_disabled_until_native_layout_conversion(self):
+        patch = (
+            Path(__file__).resolve().parents[1]
+            / "patches/llm.asm/0001-demand-page-direct-matrices.patch"
+        ).read_text(encoding="utf-8")
+        self.assertIn("SAFETY HOLD: GGUF Q8_0 bytes are not the engine's gg_q8_rows layout", patch)
+        self.assertIn("+        b       .Lml_plan_anon", patch)
+        self.assertIn("gg_q8_rows", patch)
+
     def test_file_backed_matrix_uses_common_completion_with_mapped_pointer(self):
         patch = (
             Path(__file__).resolve().parents[1]

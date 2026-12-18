@@ -5,6 +5,10 @@ index 0000000..0000000 100644
 @@ -540,10 +540,74 @@
          msub    x12, x17, x0, x12
  5:
++        // SAFETY HOLD: GGUF Q8_0 bytes are not the engine's gg_q8_rows layout.
++        // Keep every GGUF matrix anonymous until install-time conversion has
++        // produced and verified a native-layout artifact.
++        b       .Lml_plan_anon
 +        // On Linux, matrices already stored in the exact kernel layout can
 +        // remain read-only file-backed. Converted/repacked matrices still
 +        // receive anonymous storage and follow the existing conversion path.
