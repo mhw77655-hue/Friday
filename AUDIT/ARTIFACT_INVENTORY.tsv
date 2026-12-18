@@ -51,3 +51,10 @@ run_id	artifact_id	name	size_bytes	state	note
 50340952282	17245693542	friday-jvm-junit-5	50815	available	PR #525 current run; shard 5 FAILED
 50340952282	17245533787	friday-jvm-junit-0	47080	available	PR #525 current run; shard 0 FAILED
 50340952282	17245429520	friday-jvm-junit-1	47121	available	PR #525 current run; shard 1
+50340952282	17248410045	friday-sentinel-capability-inventory	8864	available	PR #525 current run; static capability inventory
+50340952282	17248042073	unverified-debug-apk-candidate	268565726	available	PR #525 debug APK candidate; not production-signed or phone-accepted
+50340952282	17247970876	friday-whole-repository-source-audit	122386	available	PR #525 static source audit
+50340952282	17247923928	friday-android-lint-report	65447	available	PR #525 Android lint
+50340952282	17247727363	friday-python-coverage	7438	available	PR #525 Python coverage only
+50340952282	17246519209	friday-omniroute-android-runtime	368864991	available	PR #525 embedded runtime package; expires 2026-12-21
+50340952282	17246079754	friday-whole-app-code-trace	1039777	available	PR #525 static code trace
