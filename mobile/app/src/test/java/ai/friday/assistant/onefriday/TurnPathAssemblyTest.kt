@@ -17,6 +17,7 @@ import ai.friday.assistant.latency.LatencyPipeline
 import ai.friday.assistant.model.AdmissionDecision
 import ai.friday.assistant.model.FakeModelBackend
 import ai.friday.assistant.memory.TestEmbeddingProvider
+import ai.friday.assistant.memory.provenance.JsonlTombstoneStore
 import ai.friday.assistant.model.ModelTier
 import ai.friday.assistant.model.OrganRole
 import ai.friday.assistant.model.OrganWakeRequest
@@ -31,6 +32,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
@@ -61,7 +63,8 @@ class TurnPathAssemblyTest {
             clock: () -> Long,
             directory: File? = null,
             languageModelAvailable: Boolean = true,
-            adaptiveLearningEnabled: Boolean = true
+            adaptiveLearningEnabled: Boolean = true,
+            tombstoneStore: ai.friday.assistant.memory.provenance.TombstoneStore? = null
         ): JvmPlatformPorts {
             storageDir = directory ?: compositionDir("assembly")
             backend = FakeModelBackend()
@@ -90,12 +93,39 @@ class TurnPathAssemblyTest {
                 failureSink = { },
                 failureSurface = FailureSurface(),
                 languageModelAvailable = { languageModelAvailable },
-                adaptiveLearning = adaptiveLearningEnabled
+                adaptiveLearning = adaptiveLearningEnabled,
+                localTombstones = tombstoneStore
             )
         }
     }
 
     // ── The root builds the whole turn path ──────────────────────────────────
+
+    @Test
+    fun `production turn path forgets persistent individual facts and blocks re-learning`() = runBlocking {
+        val directory = compositionDir("production-forget")
+        val tombstones = JsonlTombstoneStore(File(directory, "memory/forget_tombstones.jsonl"))
+        val assembly = TurnPathAssembly.assemble(
+            Fixture().ports(
+                { ResourceSnapshot.alwaysHealthy() },
+                { 1_000L },
+                directory = directory,
+                tombstoneStore = tombstones
+            )
+        )
+
+        assembly.individual.experience.rememberFact("locker_code", "4471")
+        assertEquals("4471", assembly.individual.experience.recallFact("locker_code"))
+
+        assembly.engine.process("forget locker code 4471", modelCall = { "must not be used" })
+
+        assertNull("the persistent individual must no longer recall the forgotten fact", assembly.individual.experience.recallFact("locker_code"))
+        assertEquals("all matching experience records must be removed", 0, assembly.individual.experience.experienceCount())
+        assertTrue("the shared tombstone must suppress incidental re-learning", tombstones.matchesAny("the locker code is 4471"))
+        assembly.individual.experience.rememberFact("locker_code", "4471")
+        assertNull("a later ordinary write must not restore forgotten content", assembly.individual.experience.recallFact("locker_code"))
+        directory.deleteRecursively()
+    }
 
     @Test
     fun `the composition root builds every turn-path organ from one adapter`() {
