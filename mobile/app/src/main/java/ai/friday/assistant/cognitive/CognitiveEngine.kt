@@ -940,7 +940,7 @@ class CognitiveEngine(
             val memoryTarget = memoryStore.queryMemories(userText, limit = 20)
                 .firstOrNull { carriesFragment(it.content) }
             val graphTargets = graphStore?.allNodes().orEmpty().mapNotNull { node ->
-                val matchingField = listOf(node.subject, node.predicate, node.`object`)
+                val matchingField = listOf(node.`object`, node.predicate, node.subject)
                     .firstOrNull(::carriesFragment)
                 matchingField?.let { node.id to it }
             }.take(50)
