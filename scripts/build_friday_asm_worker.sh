@@ -147,7 +147,24 @@ cmake --build "$WORK/llama-golden-build" --target friday_llama_golden --parallel
   --gguf "$GGUF_FIXTURES/synth-g1.gguf" \
   --worker "$FAST_DEST" \
   --llama-reference "$WORK/llama-golden-build/friday_llama_golden" \
-  --eval-quant "$WORK/scripts/eval_quant.py"
+  --eval-quant "$WORK/scripts/eval_quant.py" \
+  --label synthetic-qwen3
+
+# Pin and verify the actual resident model too; the synthetic fixture alone
+# cannot establish correctness for the production tokenizer/weight tensors.
+QWEN3_Q8_REVISION="23749fefcc72300e3a2ad315e1317431b06b590a"
+QWEN3_Q8_SHA256="9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031"
+QWEN3_Q8_MODEL="$WORK/Qwen3-0.6B-Q8_0.gguf"
+curl --fail --location --retry 3 --retry-all-errors \
+  "https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/$QWEN3_Q8_REVISION/Qwen3-0.6B-Q8_0.gguf" \
+  --output "$QWEN3_Q8_MODEL"
+printf '%s  %s\\n' "$QWEN3_Q8_SHA256" "$QWEN3_Q8_MODEL" | sha256sum --check --status
+"$PYTHON" "$ROOT/scripts/tests/test_llama_cpp_golden.py" \
+  --gguf "$QWEN3_Q8_MODEL" \
+  --worker "$FAST_DEST" \
+  --llama-reference "$WORK/llama-golden-build/friday_llama_golden" \
+  --eval-quant "$WORK/scripts/eval_quant.py" \
+  --label qwen3-0.6b-q8_0
 fi
 
 if [[ "${FRIDAY_COMPARE_UPSTREAM_BASELINE:-false}" == "true" ]]; then
