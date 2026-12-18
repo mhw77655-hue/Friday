@@ -820,6 +820,23 @@ internal object FridayEngineeringCommandBridge {
             OfflineModelCatalog.all.forEach { asset ->
                 val file = library.installedFile(asset)
                 val filePresent = file.isFile && file.canRead()
+                val verified = library.isInstalled(asset)
+                val profile = if (verified) {
+                    runCatching { GgufInspector.inspect(file).runtimeMemoryProfile }.getOrNull()
+                } else null
+                val admission = profile?.let { memory ->
+                    FridayEngine.nanoSymbiosis?.admitModel(
+                        ModelWorkingSetEstimate(
+                            modelFileBytes = file.length(),
+                            directWeightBytes = memory.directWeightBytes,
+                            convertedWeightBytes = memory.convertedWeightBytes,
+                            auxiliaryBytes = memory.auxiliaryBytes,
+                            complete = memory.hasCompleteEstimate,
+                            fileBackedWeightBytes = memory.fileBackedWeightBytes
+                        ),
+                        requestedContextTokens = 512
+                    )
+                }
                 put(JSONObject()
                     .put("id", asset.id)
                     .put("display_name", asset.displayName.take(160))
@@ -827,7 +844,10 @@ internal object FridayEngineeringCommandBridge {
                     .put("expected_minimum_bytes", asset.expectedMinimumBytes)
                     .put("file_present", filePresent)
                     .put("file_bytes", if (filePresent) file.length() else 0L)
-                    .put("verified_installed", library.isInstalled(asset))
+                    .put("verified_installed", verified)
+                    .put("memory_preflight", profile?.let {
+                        modelMemoryPreflightJson(it, admission, requestedContextTokens = 512)
+                    } ?: JSONObject().put("status", if (verified) "inspection_failed" else "not_installed"))
                     .put("sha256_prefix", asset.sha256?.take(12) ?: JSONObject.NULL)
                 )
             }
@@ -886,7 +906,8 @@ internal object FridayEngineeringCommandBridge {
                                 directWeightBytes = profile.directWeightBytes,
                                 convertedWeightBytes = profile.convertedWeightBytes,
                                 auxiliaryBytes = profile.auxiliaryBytes,
-                                complete = profile.hasCompleteEstimate
+                                complete = profile.hasCompleteEstimate,
+                                fileBackedWeightBytes = profile.fileBackedWeightBytes
                             ),
                             requestedContextTokens = 4096
                         )
@@ -929,9 +950,12 @@ internal object FridayEngineeringCommandBridge {
             bytes / (1024L * 1024L) + if (bytes % (1024L * 1024L) == 0L) 0L else 1L
 
         val residentBytes = runCatching {
-            Math.addExact(
-                Math.addExact(profile.directWeightBytes, profile.convertedWeightBytes),
-                profile.auxiliaryBytes
+            Math.subtractExact(
+                Math.addExact(
+                    Math.addExact(profile.directWeightBytes, profile.convertedWeightBytes),
+                    profile.auxiliaryBytes
+                ),
+                profile.fileBackedWeightBytes
             )
         }.getOrDefault(Long.MAX_VALUE)
         val status = when {
@@ -945,6 +969,8 @@ internal object FridayEngineeringCommandBridge {
             .put("complete", profile.hasCompleteEstimate)
             .put("unknown_tensor_count", profile.unknownTensorCount)
             .put("direct_weight_mb", mib(profile.directWeightBytes))
+            .put("file_backed_weight_mb", mib(profile.fileBackedWeightBytes))
+            .put("anonymous_resident_mb", mib(residentBytes))
             .put("converted_q8_weight_mb", mib(profile.convertedWeightBytes))
             .put("auxiliary_mb", mib(profile.auxiliaryBytes))
             .put("estimated_resident_mb", mib(residentBytes))
@@ -1365,12 +1391,12 @@ internal object FridayEngineeringCommandBridge {
         )
         val admission = FridayEngine.nanoSymbiosis?.admitLoadedModelTurn(
             workingSet,
-            requestedContextTokens = 2048
+            requestedContextTokens = 512
         )
         val preflight = modelMemoryPreflightJson(
             profile = profile,
             admission = admission,
-            requestedContextTokens = 2048
+            requestedContextTokens = 512
         )
         if (admission?.allowed != true) {
             return JSONObject()
