@@ -45,8 +45,9 @@ internal fun modelWorkingSetEstimate(
     convertedWeightBytes = profile.convertedWeightBytes,
     auxiliaryBytes = profile.auxiliaryBytes,
     complete = profile.hasCompleteEstimate,
-    // The Friday-patched worker maps direct-layout matrices read-only from the
-    // verified GGUF. Converted Q8_0 matrices remain anonymous allocations.
+    // No GGUF matrix is currently proven to be in native engine layout.
+    // The inspector therefore reports zero file-backed bytes until the
+    // install-time converter and SHA-256 verified artifact path are shipped.
     fileBackedWeightBytes = profile.fileBackedWeightBytes,
     contextBytesPerToken = profile.contextBytesPerToken
 )
