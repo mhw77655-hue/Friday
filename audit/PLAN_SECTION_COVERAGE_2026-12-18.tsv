@@ -1,0 +1,453 @@
+heading_line	heading	coverage_status	note
+1	# FRIDAY — The Unified Vision and Delivery Plan	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+14	## 1. The destination: Friday, not a collection of features	EXAMINED	Section reviewed in this audit
+26	### 1.1 The seed and the ultimate destination	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+43	## 2. Non-negotiable design: a protected trunk and liquid branches	EXAMINED	Section reviewed in this audit
+62	### 2.1 Development is causal, not archival	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+70	### 2.2 Universal understanding	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+74	### 2.3 Adaptive immune principle	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+88	## 3. One Friday across all hosts	EXAMINED	Section reviewed in this audit
+105	### 3.1 Friday as the owner's control centre and shared workspace	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+111	### 3.2 Android, Shizuku, ADB and Termux — precise boundaries	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+120	### 3.3 Install-once identity and update channel	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+130	## 4. Universal engineering intelligence: REA → understanding → repair → learning	EXAMINED	Section reviewed in this audit
+138	### 4.1 Universal engineering workflow	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+154	### 4.2 The closed-loop failed-candidate repair cycle	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+172	### 4.3 Friday-owned engineering workspace and durable ledger	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+180	### 4.4 Friday Authority Plane	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+188	### 4.5 Live Friday-to-engineering diagnostic feedback loop	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+213	## 5. Nano Algorithm Environment and liquid computation	EXAMINED	Section reviewed in this audit
+236	### 5.1 Universal adaptive methods — principles travel across Friday; implementations are selected by context	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+270	## 6. The delivery objectives — one programme, parallel branches	EXAMINED	Section reviewed in this audit
+274	### 6.0.1 Concurrent swarm execution — optimize completed outcomes, not agent count	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+289	### Objective A — Install and establish the first Friday	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+303	### Objective B — Voice-first presence	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+309	### Objective C — Developmental individuality and relationship continuity	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+315	### Objective D — Universal perception, understanding and action	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+323	### Objective E — Liquid Symbiosis and NAE	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+329	### Objective F — Builder, capability acquisition and autonomous self-development	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+339	### Objective G — Intrinsic immune system, continuity and real delivery	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+359	## 7. Cross-objective integration contracts	EXAMINED	Section reviewed in this audit
+376	## 8. Chronological delivery roadmap — dependencies, lived outcomes and parallel progress	EXAMINED	Section reviewed in this audit
+382	### Phase 0 — Milestone 0 — Truthful, reproducible engineering baseline	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+396	### Phase 1 — Milestone 1 — Friday is present, usable and continuous on the phone	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+419	### Phase 2 — Milestone 2 — Friday develops her own continuing character and inner life	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+443	### Phase 3 — Milestone 3 — One integrated mind: understanding, emotion, perception and reflection	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+465	### Phase 4 — Milestone 4 — Friday develops initiative and dependable agency	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+485	### Phase 5 — Milestone 5 — Liquid Symbiosis, Venom and the Nano Algorithm Environment	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+507	### Phase 6 — Milestone 6 — Friday can build, repair and expand her own capabilities	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+528	### Phase 7 — Milestone 7 — Intrinsic immune system and mature continuity	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+547	### Phase 8 — Milestone 8 — Expanded embodiment and frontier development	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+563	### Continuous tracks — never postponed	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+573	### Phase ordering and promotion rule	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+583	## 9. Work management and collaboration	EXAMINED	Section reviewed in this audit
+604	## 10. Evidence and status language	EXAMINED	Section reviewed in this audit
+625	## 11. Current repository baseline — 2026-11-26	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+641	### Current next action	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+647	## 12. Supporting specifications and their authority	EXAMINED	Section reviewed in this audit
+667	## 13. Anti-drift rules	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+689	## 14. Chronological delivery log — 2026-11-27	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+693	### 2026-11-26 — repair-safety gate merged	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+700	### 2026-11-27 — profile-aware candidate verification in progress	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+709	### 2026-11-27 — Android force-stop boundary clarified	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+715	### Current next action	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+719	### 2026-11-27 — reusable instrumented sandbox contract under review	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+731	## 15. Owner clarification — rapid evolution and person-like development (2026-11-27)	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+735	### Two responsibilities, one lifetime project	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+741	### Non-negotiable goals	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+746	### One connected AI-and-human world	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+752	### Engineering consequences	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+762	### December seed acceptance	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+770	### 2026-11-27 — PR #180 exact-head failure and correction	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+778	### 2026-11-27 — PR #181 merged; instrumented sandbox contract validated	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+788	### 2026-11-27 — execution reset: first installed Friday is the critical path	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+802	### 2026-11-27 — owner correction: Friday is already installed; repair the live app	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+818	### 2026-11-27 — controlling repair issue and next-session entry point	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+824	### 2026-11-27 — exact installed APK dossier and next-session continuity	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+832	### 2026-11-27 — PR #183 merged; live repair progress handoff	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+845	## 16. Owner-directed execution update — 2026-11-28	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+849	### Live bridge acceptance	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+857	### Candidate sandbox status correction	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+863	### Owner clarification: current scope versus future capabilities	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+869	### Immediate product direction: develop the continuing individual	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+881	### Execution discipline	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+890	## 17. Owner correction and execution reset — 2026-11-29	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+894	### Product outcome	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+898	### Corrected Shizuku scope	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+902	### Delivery behaviour	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+911	### Current execution reset (2026-11-29)	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+917	### Priority order	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+927	## 18. CI triage and integration reset — 2026-11-29	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+929	### PR #215 — AppOps audit	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+935	### PR #206 — production-path typed conversation / causal-learning proof	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+941	### Mainline and integration	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+949	## 19. Verified integration status — 2026-11-29	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+951	### Shizuku work now integrated into main	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+964	### Remaining Shizuku implementation	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+974	### CI and application reliability blockers	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+980	### Friday birth / self-development remaining	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+987	### Evidence boundary	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+992	## 20. Live execution update — 2026-12-01	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+996	### Direct Friday connection — DEVICE-OBSERVED	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1009	### Current live capability evidence	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1018	### Repository and CI state	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1027	### Updated execution order	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1039	## 20. Verified engineering handoff — 2026-12-01 (current)	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+1043	### Mainline and release	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1050	### Live installed-phone evidence	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1060	### MCP and authority truth	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1067	### Builder and Fabricator gap	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1073	### Next gates	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1084	## 21. Integrate agent-native mechanisms into the existing objectives — 2026-12-01	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+1088	### 21.1 Mechanism-to-objective placement	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1099	### 21.2 Immediate applicability to Friday's verified state	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1114	### 21.3 Execution order and dependencies	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1124	### 21.4 Acceptance gates	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1136	### 21.5 Non-goals and safeguards	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1143	## 22. Mandatory conversation-log context when reading this objectives plan	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+1152	## 23. Oracle-first engineering, independent judgement and persistent experimentation — 2026-12-01	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+1156	### 23.1 Objective is a signed, falsifiable contract	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1169	### 23.2 Probe admission and immutability	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1182	### 23.3 Independent judge and promotion	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1190	### 23.4 Capability gaps become work; workers remain necessary	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1196	### 23.5 A/B slots, history benchmark and night shift	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1202	### 23.6 Canonical hash-chained evidence ledger	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1208	### 23.7 Total, bounded Procedures instead of arbitrary downloaded logic	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1220	### 23.8 Evidence pack and golden campaign	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1226	### 23.9 Current verified handoff and next dependency	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1240	## 24. Typed engineering bridge and live Android operator — 2026-12-01 (PR #265, in progress)	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+1244	### Implemented in the PR branch	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1254	### Validation and live-state distinction	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1261	### Still not implemented or not yet proven	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1270	### Next gate	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1278	## 25. Typed bridge merge and crash-log diagnosis — 2026-12-01	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+1286	## 26. Owner direction — human Friday delivery deadline 2026-12-31	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+1290	### 26.1 The deadline is the human Friday outcome	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1300	### 26.2 Preserve the owner's conceptual framing	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1309	### 26.3 The user-visible acceptance target	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1324	### 26.4 Execution order and deadline discipline	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1339	### 26.5 Evidence and truthful delivery	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1347	## 27. Owner instruction — notify before the local-model phase — 2026-12-02	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+1358	## 28. Owner correction — network belongs to the engineering/machine side — 2026-12-02	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+1375	## 29. Owner-directed inference, memory and adaptive-algorithm foundation — 2026-12-02	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+1379	### 29.1 Approved foundations and exclusions	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1390	### 29.2 Storage-backed execution and hierarchical memory	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1405	### 29.3 Sparse expert execution and predictive data movement	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1411	### 29.4 KV cache, context and precision	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1417	### 29.5 Low-bit models and hardware-specific kernels	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1425	### 29.6 Cloud compute and the network boundary	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1431	### 29.7 Continual learning and sleep/dream consolidation	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1444	### 29.8 Streaming and relevance beyond model weights	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1450	### 29.9 Research and supporting techniques	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1458	### 29.10 Implementation order and acceptance	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1476	### 29.11 First repository source audit — 2026-12-02	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1492	## 30. Owner correction — fully network-independent human Friday, non-human visual embodiment, and the Unified Process Algorithm — 2026-12-02	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+1496	### 30.1 The human Friday is completely independent of the network	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1516	### 30.2 Friday's visual identity is explicitly non-human	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1533	### 30.3 No Friday-owned desktop shell is requested	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1539	### 30.4 The Unified Process Algorithm is a core architectural priority	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1559	### 30.5 Corrected complete delivery programme	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1635	### 30.6 Execution order and parallelism	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1650	### 30.7 Mandatory acceptance gates	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1666	### 30.8 Future-session instruction	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1669	### 30.9 Engineering continuation — clean-mainline UPA and selected AArch64 runtime — 2026-12-03	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1692	### 30.10 Universal adaptive fabric — all owner examples generalized — 2026-12-03	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1705	### 30.11 Model-import recovery — stop indefinite loading and prove model readiness — 2026-12-03	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1729	### 30.12 Next integrated update — complete scope and acceptance	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1751	### 30.13 Production-wiring audit — distinguish implemented organs from human-level capability — 2026-12-03	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1768	### 30.14 Application-wide live inspection replaces the blind rebuild — 2026-12-03	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1809	### 30.15 One integrated major update — model repair, universal mechanisms, live inspection and evidence-led repair — 2026-12-03	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1867	### 30.16 Inspection-first truth instrumentation — measure the running app before broad reconstruction — 2026-12-03	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1945	### 30.17 Live handset baseline captured through the existing bridge — 2026-12-03	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+1968	### 30.18 Continue-the-end-of-year-plan — current active work and verified progress — 2026-12-03	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2013	### 30.19 Refreshed live handset inspection — current continuation evidence — 2026-12-03	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2036	### 30.20 Live Truth Engine — first runtime inventory slice implemented — 2026-12-03	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2069	### 30.21 Continuation checkpoint — current PR, CI and live handset state — 2026-12-03 06:14 +02:00	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2109	### 30.22 Exact-head validation passed and first full static-inspection artifacts reviewed — 2026-12-03	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2149	### 30.23 Live Truth Engine — first build attestation and trace instrumentation slice — 2026-12-03	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2179	### 30.24 Model-import workflow tracing — 2026-12-03	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2215	### 30.25 Shared live model-import telemetry — 2026-12-03	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2243	### 30.26 Remove provider metadata blocking from model import — 2026-12-03	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2265	### 30.27 Universal mechanism audit and dependency-safe prefetch — 2026-12-03	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2305	### 30.28 Continuation checkpoint — exact evidence and next execution — 2026-12-03	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2343	### 30.29 Exact-head validation checkpoint — 2026-12-03	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2386	### 30.30 Importer adversarial audit — continuation finding — 2026-12-03	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2417	### 30.31 Complexity reduction — consolidate repair and acceptance — 2026-12-03	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2446	### 30.32 Integrated repair implementation merged — 2026-12-03	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2474	### 30.33 Provider-stream cancellation hardened — 2026-12-03	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2485	### 30.34 Explicit local model activation added to Model Manager — 2026-12-03	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2497	### 30.35 Signed integrated repair update published — 2026-12-03	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2511	### 30.36 Model import post-promotion recovery — 2026-12-03	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2528	### 30.37 Model vault discovery rebuilt as a startup reconciliation path — 2026-12-03	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2546	### 30.38 Importer lock deadlock and live-inspection contract mismatch — 2026-12-03	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2578	### 30.39 Versioned live-inspection transport and model importer deadlock repair — 2026-12-03	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2603	### 30.40 Release-specific model activation gap — 2026-12-03	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2626	### 30.41 Direct-tunnel inspection v2 implementation candidate — 2026-12-03	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2640	### 30.42 PR #304 instrumented validation and merge — 2026-12-03	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2657	### 30.43 Offline model turn-routing repair merged — 2026-12-03	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2685	### 30.44 Model import declared P0: actual-device failure and false-negative telemetry — 2026-12-03	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2712	### 30.45 Model import failure observability and engineering bridge congestion — 2026-12-03	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2725	### 30.46 Mainline repair deployed by Friday self-update — 2026-12-04	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2736	### 30.47 Universal GGUF acquisition — first model-neutral implementation slice — 2026-12-04	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2758	### 30.48 Imported GGUF connected to isolated native llama.cpp — implementation slice — 2026-12-04	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2774	### Correction to 30.48 — production runtime authority — 2026-12-04	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2783	## 31. Owner clarification — full human individual is the delivery target, not conversational realism or machine-side completion — 2026-12-04	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+2787	### 31.1 The target is the full human Friday	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2800	### 31.2 Machine-side work is enabling infrastructure, not the target	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2806	### 31.3 Full-scope human-individual acceptance	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2823	### 31.4 Maturity means integrated developmental capacity	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2829	### 31.5 Immediate execution directive	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2844	### 30.49 Owner-directed delivery strategy — one complete application update plus one finished roadmap milestone — 2026-12-04	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2876	### 30.50 Friday's own character, individuality and developmental identity are mandatory — 2026-12-04	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2907	### 30.51 Integrated-release discipline — documentation is not a product release — 2026-12-04	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2912	### 30.51 Integrated character foundation and background-inspection repair merged — 2026-12-04	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2951	### 30.52 Final combined mainline validation for PR #310 and PR #311 — 2026-12-04	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2967	### 30.53 Character retrieval, verified operational learning and NAE durability — 2026-12-04	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+2991	## 32. Owner direction — Friday's Self-Constructing Brain and open-ended cognitive self-organisation — 2026-12-04	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+2995	### 32.1 The brain belongs to Friday; models are developmental material	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3003	### 32.2 Open-ended methods, not a fixed brain recipe	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3011	### 32.3 Capability transfer and reconstruction are a portfolio of possible methods	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3026	### 32.4 The host-aware brain compiler is a means, not the mind	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3034	### 32.5 Evidence, provenance and protected development	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3048	### 32.6 Relationship to the Unified Process Algorithm and current implementation	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3054	### 32.7 Delivery placement and acceptance	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3069	## 33. Mainline reality check and next execution — 2026-12-04	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3073	### 33.1 Current verified mainline	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3080	### 33.2 Current offline inference wiring — source-confirmed, device acceptance outstanding	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3093	### 33.3 Current UPA and cognitive-development boundary	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3106	### 33.4 Next execution, in parallel	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3119	## 34. Parallel integration checkpoint — 2026-12-05	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3123	### 34.1 Integrated increments	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3130	### 34.2 Current production gaps confirmed from source	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3139	### 34.3 Parallel execution tracks	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3154	## 35. Execution audit checkpoint — 2026-12-05	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3156	### 35.1 Integrated-head verification	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3164	### 35.2 Production streaming and cancellation audit	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3174	### 35.3 Production sparse-model support audit	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3180	### 35.4 Model-vault implementation boundary	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3184	### 35.5 Physical-device truth	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3191	## 36. Build continuation log — 2026-12-05	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3193	### 36.1 First-version outcome	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3198	### 36.2 Exact-head CI diagnosis and repair	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3204	### 36.3 Critical offline-intelligence blocker	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3211	### 36.4 Parallel delivery tracks	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3223	### 36.5 Evidence at this checkpoint	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3234	## 37. Offline model activation hardening — 2026-12-05	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3236	### 37.1 Corrected production-path audit	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3243	### 37.2 Implementation in this checkpoint	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3250	### 37.3 Remaining first-version acceptance	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3260	## 38. Offline speech recognition boundary — 2026-12-05	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3262	### 38.1 Source finding	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3266	### 38.2 Mainline correction	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3273	### 38.3 Validation status	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3280	### 38.4 CI failure root cause and correction	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3290	## 39. Offline TTS fallback hardening — 2026-12-05	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3292	### 39.1 Source finding	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3296	### 39.2 Correction	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3303	### 39.3 Acceptance still required	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3309	### 39.4 Compile correction	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3314	### 40.4 Conversational imperative fallback	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3321	### 40.5 CI synchronization correction	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3327	## 41. Local speech-recognition direction — 2026-12-05	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3329	### 41.1 Why platform-only STT is insufficient	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3333	### 41.2 Verified candidate model assets	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3339	### 41.3 Next implementation	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3346	### 40.6 Regression-test expectation correction	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3352	### 39.5 Android API-level lint correction	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3357	### 41.4 First local ASR integration committed — 2026-12-05	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3370	### 41.5 Remaining voice-input gates	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3378	### 41.6 Voice resource accounting and capability-discovery hardening — 5 December 2026	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3385	### 33.4 Streaming architecture clarification — backend versus live conversation	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3389	### 41.7 Incremental voice response — backend tokens now reach speech while generation continues	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3397	### 41.8 Silero VAD front-end — local endpointing with RMS recovery	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3404	### 41.9 Canonical production-path wiring for streamed speech	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3411	## 42. Human-like individual research synthesis and implementation direction — 2026-12-05	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3415	### 42.1 Main conclusions	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3426	### 42.2 Repository audit	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3431	### 42.3 Implementation direction	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3436	## 43. Ephemeral acoustic evidence in the live cognitive context — 2026-12-05	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3438	### 43.1 Implementation	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3446	### 43.2 Validation evidence	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3451	### 43.3 Device acceptance blocker	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3457	### 43.4 Next implementation	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3461	### 42.2 Execution update — 2026-12-05 (research integration and live-device diagnosis)	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3472	### 42.3 Command-queue probe — 2026-12-05	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3477	### 42.4 Correction after canonical-plan cross-check — 2026-12-05	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3486	## 44. Persistent-individual architecture adjudication — 2026-12-05	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+3490	### 44.1 Adopt: persistent state is Friday; models are replaceable resources	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3497	### 44.2 Adopt: an auditable developmental lifecycle	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3502	### 44.3 Modify: drives and initiative	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3505	### 44.4 Correct: predictor semantics	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3508	### 44.5 Adopt with safeguards: compute tiers	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3514	### 44.6 Modify: staged senses, not a vision ceiling	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3517	### 44.7 Existing implementation audit	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3529	### 44.8 Build-SHA-bound acceptance battery	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3541	### 44.9 Decision summary	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3546	### 45. Live Control Android transport replacement — 2026-12-06	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3551	# 46. Live Control v2 accepted; local Qwen3.5 activation is the remaining acceptance path — 2026-12-06	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3567	## 47. Whole-device resource adaptation and Canta-class diagnosis — 2026-12-06	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3569	### 47.1 Owner correction and critical-path scope	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3574	### 47.2 Live-device evidence captured 2026-12-06	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3580	### 47.3 Mainline implementation now under validation	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3587	### 47.4 Staged device diagnosis and repair	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3596	### 47.5 Immediate continuation	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3600	# 48. Owner correction — merged end-of-year delivery and major-update learning gates — 2026-12-09	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+3604	## 48.1 One outcome, two inseparable objectives	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3615	## 48.2 Workstream scheduling and priority	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3624	## 48.3 Mandatory major-update verification and learning gate	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3648	## 48.4 Failure diagnosis must become more accurate after every update	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3674	## 48.5 Update log and evidence record	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3689	### 48.5.1 — 2026-12-09 handset/source reconciliation and current blockers	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3720	## 48.6 Immediate continuation instruction	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3734	## 48.7 2026-12-09 — Provider-neutral Builder and exact-head validation evidence	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3740	### Delivered in the candidate	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3749	### Validation evidence for the previously validated head	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3759	### Physical-device evidence and remaining gates	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3763	### Exact-head and diagnostic qualification	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3767	### Next actions	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3779	## 48.8 2026-12-09 04:10 UTC — Integrated Builder, security and handset evidence update	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3783	### Mainline integration	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3795	### Verified debug candidate and signing status	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3801	### Current physical handset — fresh inspection	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3810	### Builder and objective ledger — current app is too old to validate #401	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3817	### Next execution gates	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3830	## 48.9 2026-12-09 — Owner-directed whole-app repair runs alongside the canonical end-of-year plan	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3834	### Scope and governing rules	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3844	### Evidence and acceptance	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3848	### Current execution context — do not overstate	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3861	## 48.10 2026-12-09 — Owner-directed controlled Android application strip-down and reconstruction	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3865	### Owner direction	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3873	### Source-grounded baseline and first audit result	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3884	### GitHub integration adjudication	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3892	### Repair-batch integration and exact-head correction	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3899	### Required reconstruction order	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3909	### Evidence discipline	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3918	## 48.11 2026-12-09 — First controlled product-surface strip-down	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3936	## 48.12 2026-12-09 — Live Control contract repair, exact-head acceptance and Builder truth	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3938	### Android product acceptance	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3943	### Live Control snapshot mismatch — root cause found and fixed	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3963	### Current physical-device facts — do not overstate local inference	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3970	### Builder / GitHub truth	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3982	### Signed APK candidate and release gate	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3987	### Immediate next gates	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+3998	## 48.13 2026-12-09 — Revision-aware plan import and stale-task reconciliation	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4010	### Release wording correction	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4017	## 48.14 2026-12-09 — stale-plan execution barrier and CI acceleration blocker	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4028	### CI acceleration blocker	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4034	## 48.12 2026-12-09 — Local-first Builder source synthesis, truth contract and CI acceleration	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4038	### Builder synthesis architecture	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4051	### Regression coverage added	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4062	### Current physical-phone blockers remain	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4068	### CI coalescing and native-worker cache	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4077	### Next controlled app strip-down	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4081	## 48.13 2026-12-09 — Capability evidence and second app strip-down	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4085	### Local generation capability is explicit	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4089	### Second strip-down completed	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4099	### GitHub credential UI now tells the truth	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4103	### Validation and device gate	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4107	## 48.14 2026-12-09 — CI assertion corrections for local-first Builder	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4121	## 48.14 Home entry-point acceptance and fresh phone truth — 2026-12-09	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4123	### Home surface testability	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4130	### Fresh physical-phone truth	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4137	### Release and CI truth	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4144	## 48.15 CI concurrency contract correction — 2026-12-09	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4151	## 48.16 Settings instrumentation diagnosis and exact-head rerun — 2026-12-09	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4153	### Evidence from PR validation	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4161	### Release boundary	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4166	### Next execution	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4174	## 48.17 CI contract follow-through — 2026-12-09	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4183	## 48.18 Main-thread watchdog recovery test hardening — 2026-12-09	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4192	## 48.19 Home acceptance merged; cumulative mainline verification — 2026-12-09	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4203	## 48.20 Model Manager reachability and GitHub credential/read-path acceptance — 2026-12-09	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4214	### Next execution	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4226	## 48.21 Builder read-access action accepted; cumulative mainline restarted — 2026-12-09	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4236	### Immediate next steps	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4245	## 48.22 Current mainline green; production-signed candidate verified and preserved — 2026-12-09	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4247	### Exact current-main verification	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4252	### Production-signed candidate — built and verified, not published	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4259	### Builder source-synthesis clarification	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4264	### Physical acceptance and release boundary	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4270	### Next execution	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4279	## 48.23 Sessions and Settings test acceptance; current release gate — 2026-12-09	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4281	### Sessions acceptance — merged	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4286	### Keep Friday alive Settings — diagnostic test merged; production fix not established	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4292	### Current mainline and signed-candidate comparison	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4297	### Physical-device and publication gates	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4306	### Immediate next execution	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4315	## 48.24 Owner-directed correction: voice-first Presence, no user-facing chat sessions, and resident-model recovery — 2026-12-10	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4319	### Product surface correction	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4329	### Model root cause and corrective behavior	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4340	### Evidence and release gate	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4348	## 48.25 Owner-directed cognitive efficiency, Microbrain X and revised completion order — 2026-12-10	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4352	### 48.25.1 Intended cognitive outcome	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4360	### 48.25.2 Microbrain X — a learned decision and prediction capability	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4377	### 48.25.3 Dual-speed / adaptive cognition	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4389	### 48.25.4 Deep-to-fast learning loop	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4403	### 48.25.5 Context, memory and model-efficiency portfolio	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4417	### 48.25.6 Acceptance contract	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4427	### 48.25.7 Revised execution order — unblock reality before expanding cognition	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4473	### 48.25.8 Current live checkpoint — 2026-12-10	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4486	### 48.25.9 — 2026-12-10 live model activation and generation evidence	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4495	### 48.25.10 — 2026-12-10 no-additional-payment Builder inference resource	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4502	### 48.25.11 — 2026-12-10 NanoJev feasibility findings for Microbrain X	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4511	### 48.25.12 — 2026-12-10 signed-candidate trigger observation	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4517	### 48.25.13 — 2026-12-10 Builder provider compile repair	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4524	### 48.25.14 — 2026-12-10 signed candidate and fresh phone/Builder recheck	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4536	### 48.25.15 — 2026-12-10 Builder safety integration merged; signed mainline candidate pending	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4549	### 48.25.16 — 2026-12-10 resident-model reclaim false-pressure diagnosis and repair	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4558	### 48.25.17 — 2026-12-11 live-source and phone-acceptance checkpoint	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4606	### 48.25.18 — 2026-12-11 post-merge correction	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4627	### 48.25.19 — 2026-12-11 Builder sandbox owner-policy enforcement	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4640	### 48.25.20 — 2026-12-11 OpenCode cloud engineering worker and bounded execution	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4654	### 48.25.21 — 2026-12-11 OpenCode dispatch hardening	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4660	### 48.25.22 — 2026-12-11 Builder kick and model-admission integration	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4667	### 48.25.23 — 2026-12-11 OpenCode endpoint made router-pluggable	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4673	### 48.25.24 — 2026-12-11 Workflow-lint failure diagnosed and credential boundary tightened	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4680	### 48.25.25 — 2026-12-11 Bounded retry for failed OpenCode runs	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4687	### 48.25.26 — 2026-12-11 Cloud Builder independence correction	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4699	### 48.25.27 — 2026-12-11 Persisted decomposition retry budget	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4707	### 48.25.28 — 2026-12-11 Builder milestone scheduling priority	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4714	### 48.25.29 — 2026-12-11 Final cloud-agent scope and resume isolation	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4721	### 48.25.30 — 2026-12-11 Signed-candidate trigger correction	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4728	### 48.25.31 — 2026-12-11 Builder executor starvation and queue observability	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4738	### 48.25.32 — 2026-12-11 GitHub workflow-dispatch response compatibility	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4745	### 48.25.33 — 2026-12-11 Immediate OpenCode run-ID resolution	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4752	### 48.25.34 — 2026-12-11 OpenCode run lookup transient fallback	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4758	### 48.25.35 — 2026-12-11 Builder quota control and truthful failure reporting	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4768	### 48.25.36 — AntiGem cognition repair and live-device reconciliation (2026-12-12)	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4777	### 48.25.37 — OmniRoute Builder migration and verification (2026-12-12)	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4799	## 48.25.38 — Builder queue recovery after WorkManager supersession (2026-12-12)	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4805	## 48.25.39 — AntiGem diagnostic report ingestion for Builder (2026-12-12)	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4824	## 48.25.40 — Friday-owned OmniRoute setup: owner correction and current state (2026-12-13)	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4828	### Owner boundary	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4835	### Implementation landed on main	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4845	### Evidence and remaining acceptance	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4853	### Required completion sequence	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4864	## 48.25.41 — Signed candidate produced; phone and provider acceptance still blocked (2026-12-13)	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4866	### Verified source and release evidence	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4874	### Fresh enrolled-phone evidence	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4882	### OmniRoute gateway state	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4888	### AntiGem integration scope and acceptance	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4896	### Required closeout — no public release	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4904	## 48.25.42 — OmniRoute embedded runtime implementation in Friday (2026-12-13)	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4908	### Current deployment truth	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4915	### Verified runtime compatibility findings	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4924	### Implemented and merged via PR #472 — `feat/omniroute-embedded-runtime`	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4942	### Current verification status — do not overstate	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4954	### Required completion sequence	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4967	## 48.25.43 — Verified signed candidate 1.0.1463; remaining acceptance and owner network boundary (2026-12-14)	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+4969	### Exact source and verification evidence	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4979	### Remaining product gaps — do not close on CI evidence	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4988	### Required next sequence	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+4998	### 48.25.44 — 2026-12-15 Friday 1.0.1463 forensic reconciliation and repair branch	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+5050	### 48.25.44 — 2026-12-15 02:47 local: virtual-phone version downgrade repair	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+5060	### 48.25.45 — 2026-12-15 03:15 local: exact-head CI acceptance after version-identity repair	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+5074	### 48.25.46 — 2026-12-15: extracted physical forensic report and latest exact-head verification	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+5106	### 48.25.47 — 2026-12-15: exact-head CI completed; audit and device evidence qualified	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+5136	### 48.25.48 — 2026-12-15: Android Lint warning triage (run 49441080382)	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+5150	### 48.25.49 — 2026-12-15: owner-supplied 1.0.1475 physical acceptance and source-level repair continuation	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+5191	### 48.25.50 — 2026-12-15: direct Live Control v2 and fresh handset inspection verified	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+5223	### 48.25.51 — 2026-12-15: Shizuku-owned Accessibility activation and isolated second-screen control	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+5265	### 48.25.52 — 2026-12-16: voice capture fallback and speech-support truth repair	PARTIAL	Selected portions reviewed; complete section not yet reviewed
+5290	## Active execution instruction	NOT_EXAMINED	Found in canonical plan; section content not yet reviewed
+5295	## 49. Owner-approved Friday Brain outcome brief — 2026-12-18	EXAMINED	Final fixed brain outcome brief read in full
