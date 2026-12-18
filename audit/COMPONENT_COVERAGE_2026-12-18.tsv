@@ -1,0 +1,69 @@
+package_or_module	production_kotlin_files	coverage_status	purpose_or_evidence
+(root)	21	PARTIAL	Selected production paths inspected; complete package audit pending
+aiworkforce	8	NOT_EXAMINED	Discovered in source tree; not individually audited
+alerts	1	NOT_EXAMINED	Discovered in source tree; not individually audited
+anchor	1	NOT_EXAMINED	Discovered in source tree; not individually audited
+android	13	NOT_EXAMINED	Discovered in source tree; not individually audited
+approval	3	NOT_EXAMINED	Discovered in source tree; not individually audited
+approvals	1	NOT_EXAMINED	Discovered in source tree; not individually audited
+body	15	NOT_EXAMINED	Discovered in source tree; not individually audited
+bootstrap	18	PARTIAL	Selected production paths inspected; complete package audit pending
+builder	7	PARTIAL	Selected production paths inspected; complete package audit pending
+capability	4	NOT_EXAMINED	Discovered in source tree; not individually audited
+cloud	13	PARTIAL	Selected production paths inspected; complete package audit pending
+cognition	11	NOT_EXAMINED	Discovered in source tree; not individually audited
+cognitive	59	PARTIAL	Selected production paths inspected; complete package audit pending
+companioncore	29	NOT_EXAMINED	Discovered in source tree; not individually audited
+continuity	1	NOT_EXAMINED	Discovered in source tree; not individually audited
+diagnostics	16	PARTIAL	Selected production paths inspected; complete package audit pending
+emotion	2	NOT_EXAMINED	Discovered in source tree; not individually audited
+env	4	NOT_EXAMINED	Discovered in source tree; not individually audited
+evolution	7	NOT_EXAMINED	Discovered in source tree; not individually audited
+failure	11	NOT_EXAMINED	Discovered in source tree; not individually audited
+federation	2	NOT_EXAMINED	Discovered in source tree; not individually audited
+genome	5	NOT_EXAMINED	Discovered in source tree; not individually audited
+github	14	NOT_EXAMINED	Discovered in source tree; not individually audited
+humancore	53	NOT_EXAMINED	Discovered in source tree; not individually audited
+identity	16	PARTIAL	Selected production paths inspected; complete package audit pending
+inbox	1	NOT_EXAMINED	Discovered in source tree; not individually audited
+integration	5	PARTIAL	Selected production paths inspected; complete package audit pending
+language	2	NOT_EXAMINED	Discovered in source tree; not individually audited
+latency	6	PARTIAL	Selected production paths inspected; complete package audit pending
+livecontrol	13	PARTIAL	Selected production paths inspected; complete package audit pending
+memory	18	PARTIAL	Selected production paths inspected; complete package audit pending
+microsystem	3	NOT_EXAMINED	Discovered in source tree; not individually audited
+model	46	PARTIAL	Selected production paths inspected; complete package audit pending
+modelsim	2	NOT_EXAMINED	Discovered in source tree; not individually audited
+mutant	8	NOT_EXAMINED	Discovered in source tree; not individually audited
+mutation	6	NOT_EXAMINED	Discovered in source tree; not individually audited
+nervous	5	NOT_EXAMINED	Discovered in source tree; not individually audited
+onefriday	3	PARTIAL	Selected production paths inspected; complete package audit pending
+operations	1	NOT_EXAMINED	Discovered in source tree; not individually audited
+organism	2	NOT_EXAMINED	Discovered in source tree; not individually audited
+policy	1	NOT_EXAMINED	Discovered in source tree; not individually audited
+prediction	2	PARTIAL	Selected production paths inspected; complete package audit pending
+process	1	PARTIAL	Selected production paths inspected; complete package audit pending
+research	12	NOT_EXAMINED	Discovered in source tree; not individually audited
+resolution	2	NOT_EXAMINED	Discovered in source tree; not individually audited
+resource	1	NOT_EXAMINED	Discovered in source tree; not individually audited
+reverseengineering	1	NOT_EXAMINED	Discovered in source tree; not individually audited
+runtime	5	PARTIAL	Selected production paths inspected; complete package audit pending
+sandbox	3	PARTIAL	Selected production paths inspected; complete package audit pending
+selfreconfig	3	NOT_EXAMINED	Discovered in source tree; not individually audited
+selfrepair	4	NOT_EXAMINED	Discovered in source tree; not individually audited
+selfstudy	4	NOT_EXAMINED	Discovered in source tree; not individually audited
+session	1	NOT_EXAMINED	Discovered in source tree; not individually audited
+social	4	NOT_EXAMINED	Discovered in source tree; not individually audited
+symbiosis	14	PARTIAL	Selected production paths inspected; complete package audit pending
+threads	1	NOT_EXAMINED	Discovered in source tree; not individually audited
+trace	1	NOT_EXAMINED	Discovered in source tree; not individually audited
+tts	4	NOT_EXAMINED	Discovered in source tree; not individually audited
+turn	2	NOT_EXAMINED	Discovered in source tree; not individually audited
+ui	31	PARTIAL	Selected production paths inspected; complete package audit pending
+update	8	NOT_EXAMINED	Discovered in source tree; not individually audited
+vad	1	NOT_EXAMINED	Discovered in source tree; not individually audited
+validation	5	NOT_EXAMINED	Discovered in source tree; not individually audited
+vf	19	NOT_EXAMINED	Discovered in source tree; not individually audited
+video	1	NOT_EXAMINED	Discovered in source tree; not individually audited
+vision	1	PARTIAL	Selected production paths inspected; complete package audit pending
+voice	46	PARTIAL	Selected production paths inspected; complete package audit pending
