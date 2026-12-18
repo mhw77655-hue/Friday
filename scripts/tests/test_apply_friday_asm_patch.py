@@ -62,7 +62,7 @@ class ExactPatchApplicationTest(unittest.TestCase):
         self.assertIn("b.ne    .Lml_plan_anon", eligibility)
         self.assertIn("cmp     x3, #MF_GG_Q8_0", eligibility)
         self.assertNotIn("MF_GG_Q4_K", eligibility)
-        self.assertIn("gg_q4k_rows permutes packed codes and scale metadata", patch)
+        self.assertIn("gg_q4k_rows: it permutes packed codes and scale metadata", patch)
 
     def test_rejects_incorrect_hunk_counts(self):
         self.patch.write_text(
