@@ -98,7 +98,7 @@ class Aarch64AsmModelBackend(
         val activeSnapshot = sessions.values
             .filter { it.process.isAlive }
             .mapNotNull { it.telemetrySnapshot }
-            .maxByOrNull { it.sampledAtEpochMs }
+            .maxByOrNull { it.sampledAtElapsedRealtimeMs }
         return activeSnapshot ?: lastWorkerTelemetry?.copy(workerActive = false)
     }
 
@@ -590,7 +590,7 @@ class Aarch64AsmModelBackend(
         val snapshot = WorkerProcessTelemetrySnapshot(
             modelId = session.modelId,
             workerActive = workerActive && session.process.isAlive,
-            sampledAtEpochMs = System.currentTimeMillis(),
+            sampledAtElapsedRealtimeMs = android.os.SystemClock.elapsedRealtime(),
             loadDurationMs = session.loadDurationMs,
             vmRssKb = sample?.vmRssKb,
             vmHwmKb = sample?.vmHwmKb,
