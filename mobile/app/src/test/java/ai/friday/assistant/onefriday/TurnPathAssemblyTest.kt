@@ -119,7 +119,8 @@ class TurnPathAssemblyTest {
         assembly.graphStore.addFact("user", "locker_code", "Sara's locker code is 4471", "forget-test")
         assertTrue("the graph must contain the target fact", assembly.graphStore.allNodes().any { it.`object`.contains("4471") })
 
-        assembly.engine.process("forget locker code 4471", modelCall = { "must not be used" })
+        val forgetTurn = assembly.engine.process("forget locker code 4471", modelCall = { "must not be used" })
+        assertTrue("forget must produce a spoken confirmation", forgetTurn.responseText?.contains("forget request") == true)
 
         assertNull("the persistent individual must no longer recall the forgotten fact", assembly.individual.experience.recallFact("locker_code"))
         assertEquals("all matching experience records must be removed", 0, assembly.individual.experience.experienceCount())
