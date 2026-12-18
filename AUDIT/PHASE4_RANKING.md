@@ -28,7 +28,7 @@ Main currently has a real production wiring gap: `PlatformPorts.memoryForgetter(
 - `CognitiveEngine.carriesFragment` selects targets when ANY token overlaps, and it tombstones the entire selected memory content rather than only the requested fact. This can erase unrelated memories and suppress future unrelated learning. `ForgetResult.completed` is simply `!suppressed`; it does not prove every carrier was purged. Some derived artifact kinds increment the handled count without a dedicated sink, and the production composition does not pass a `VectorStore`.
 - Tests cover a specific “locker code” path and process restart, but no byte-scan across every carrier, short-token case, generic-token collision, corrupted tombstone file, crash during rewrite, partial carrier failure, or full Android `FridayEngine` end-to-end forget. The current test case does not expose the ANY-token collision.
 
-PR #525 run #50340446501 was cancelled after a new commit; latest run #50340952282 is in progress. No green CI result or installed build exists. Do not merge until matching/rehydration semantics are narrowed and failure-injection/byte-scan tests pass.
+PR #525 run #50340446501 was cancelled after a new commit; latest run #50340952282 is still in progress but JVM shards 0 and 5 have failed (4 tests): TurnPathAssemblyTest invalid JUnit return type; WallClockAllowlistTest reports FridaySeedSubstrate wall-clock reads 1→2; AdapterManifestTest AC1/AC2 state mismatches. No green CI result or installed build exists. Do not merge until matching/rehydration semantics are narrowed and failure-injection/byte-scan tests pass.
 
 ## Other confirmed high-signal discrepancies
 
