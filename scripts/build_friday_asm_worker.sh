@@ -119,9 +119,9 @@ GGUF_FIXTURES="$WORK/build-friday-gguf-fixtures"
 "$PYTHON" "$WORK/aarch64/tests/gen_gguf.py" --out "$GGUF_FIXTURES"
 python3 "$ROOT/scripts/tests/test_worker_script_continuations.py"
 "$PYTHON" "$ROOT/scripts/tests/test_q8_layout.py" \
-  --source "$WORK/aarch64/gguf.s" \\
-  --assembler aarch64-linux-gnu-as \\
-  --linker aarch64-linux-gnu-ld \\
+  --source "$WORK/aarch64/gguf.s" \
+  --assembler aarch64-linux-gnu-as \
+  --linker aarch64-linux-gnu-ld \
   --qemu qemu-aarch64
 
 if [[ "${FRIDAY_COMPARE_UPSTREAM_BASELINE:-false}" == "true" ]]; then
