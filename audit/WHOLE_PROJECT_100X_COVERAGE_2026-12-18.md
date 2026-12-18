@@ -4431,3 +4431,26 @@ Canonical plan size 742819 bytes / 5298 lines; 513 headings. All headings invent
 - `source-test-map.tsv` covers 635 production Kotlin files: 261 symbol-reference mappings, 231 filename mappings, 143 unmapped. `unmapped` means no candidate test found by the static matcher, not proof no tests exist. Test assertions and reachability remain unaudited.
 - Latest CI artifact `friday-whole-app-code-trace`: 1,258 source files, 238,211 source lines, 10,044 symbols, 22,620 lexical call edges, 11,449 ambiguous call sites, zero failure-frame occurrences because no failure log was supplied. The trace explicitly warns it is not compiler-resolved and is a navigation aid, not proof of call reachability or root cause.
 - These artifacts improve coverage but do not close the component audit: the source scanner excludes tests/resources/build files from its Kotlin vision pass; the trace is lexical and has many ambiguous edges.
+## Builder / Fabricator production-path audit
+- Exact production constructor edges in the whole-app trace: `ObjectiveExecutionWorker.doWork` constructs `ObjectiveBuilderCandidateExecutor`; `ObjectiveCloudDecompositionWorker.doWork` constructs `BuilderCloudTaskWorker`. Both are cloud-only OmniRoute routes. `ObjectiveExecutionWorker` explicitly returns success while leaving the parent task queued when no configured subscription route exists; child synthesis also waits for public-repository visibility and a nonempty OmniRoute resource list.
+- `ObjectiveBuilderCandidateExecutor` refuses local model fallback by design. `BuilderCloudTaskWorker` also requires OmniRoute before provider requests. Existing tests explicitly assert that a loaded resident model does not enable Builder when cloud resources are missing, and that local reasoning cannot replace cloud Builder.
+- `FabricatorEngine` is a generic injected orchestration core with no production backend. `FabricatorCapabilityBridge` is not wired from `FridayEngine`; `FridayEngine.fabricatorArtifactStore` is declared but no assignment/construction was found in its full 1,344-line source. The whole-app lexical trace has a unique `FabricatorEngine` constructor edge only from `FabricatorEngineTest`, and `FabricatorCapabilityBridge` constructor edges only from its tests. Therefore the local Fabricator is source/test-only, not the shipped Builder path.
+- A separate `.github/workflows/opencode-builder.yml` exists and runs OpenCode 2.5.1 on `ubuntu-latest` through an OVH free-model proxy. `GitHubDevelopmentRepositoryClient.dispatchOpenCodeBuilder` can enqueue a public task request, but the whole-app trace shows no production caller. This is a cloud model endpoint and does not satisfy the requested on-device-only constraint.
+- Live Builder status confirms `no_cloud_builder_resource_available`; the current production path cannot execute. This is an architectural constraint, not a transient UI bug. No local model should be wired as a fallback until a measured coding capability benchmark proves it can safely complete bounded tasks.
+
+## AntiGem / OmniRoute integration boundary
+- `AntiGemHandoff` only opens the `ai.antigem` app or sends explicit user text with `ACTION_SEND`; it does not start a hidden agent or provide a persistent bidirectional API.
+- `AntiGemDiagnosticReport` parses a versioned diagnostic report into a lossy allowlist; `AntiGemDiagnosticReportStore` stores only owner-shared sanitized evidence with a 24-hour freshness window. `ObjectiveBuilderCandidateExecutor` reads that evidence only when the task explicitly mentions AntiGem. This is a diagnostic handoff, not full AntiGem agent/runtime integration.
+- Friday embeds/supervises OmniRoute, but the Builder's current synthesis route is subscription-only. The separate provider-runtime status probe returned no active connection and no available external runtimes; that probe explicitly excludes the in-app inference backend.
+
+## Revised leverage ranking after production wiring inspection
+1. Builder architecture is cloud-only and unavailable under the zero-budget/on-device constraint; the local Fabricator is not production-wired.
+2. Voice outcome remains weak: 4 replies from 26 starts; 13 STT failures; Arabic/English locale probes pending; VAD failed.
+3. Brain memory/demand paging cannot be accepted until peak worker/PSS/page-cache accounting and RMX3472 physical acceptance exist.
+4. Installed app revision differs from main and published release; exact artifact provenance/update path is not reconciled.
+5. Objective ledger has no verified milestone exits; Builder parent tasks can remain queued indefinitely when no subscription resource exists.
+6. PR #523 test harness had a real double-backslash CLI defect; repaired and exact-head CI is pending.
+7. AntiGem is an explicit handoff plus sanitized diagnostic summary, not a complete live agent connection.
+8. 143/635 production Kotlin files have no candidate test file in the static source-test map; mapping is heuristic and needs manual reachability/assertion audit.
+9. CI cancellation volume may reflect intentional supersession; no flakiness claim until concurrency and cancellation causes are classified.
+10. Repo history/ZIP/binary licensing and provenance remain unaudited; no root licence declared.
