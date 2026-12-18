@@ -154,7 +154,7 @@ class Aarch64AsmModelBackend(
                 .redirectErrorStream(false)
                 .start()
             val workerPid = runCatching { process.pid() }.getOrNull()
-            val initialProcSample = workerPid?.let(WorkerProcessTelemetryReader::read)
+            val initialProcSample = workerPid?.let { WorkerProcessTelemetryReader.read(it) }
 
             val stderrTail = StringBuilder()
             Thread({
