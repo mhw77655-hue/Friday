@@ -53,7 +53,7 @@ class OfflineModelCatalogTest {
     }
 
     @Test fun modelIdsMatchOnlySupportedPathResolverAliases() {
-        val residentFile = "Qwen3-0.6B-Q4_K_M.gguf"
+        val residentFile = "Qwen3-0.6B-Q8_0.gguf"
         val reasoningFile = "Qwen3.5-2B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf"
         assertEquals(residentFile, ModelPathResolver.modelFileName(OfflineModelCatalog.resident.id))
         assertEquals(residentFile, ModelPathResolver.modelFileName("resident"))
