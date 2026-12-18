@@ -30,16 +30,27 @@ class FridayIndividual private constructor(
     /** Preserve the original constructor, including trailing-lambda clock injection. */
     constructor(
         directory: File,
-        nowMs: () -> Long = { System.currentTimeMillis() },
-        tombstoneStore: TombstoneStore? = null
+        nowMs: () -> Long = { System.currentTimeMillis() }
+    ) : this(directory, nowMs, true, null)
+
+    constructor(
+        directory: File,
+        nowMs: () -> Long,
+        tombstoneStore: TombstoneStore?
     ) : this(directory, nowMs, true, tombstoneStore)
 
     /** Controlled learning ablation used by the production-composition experiment. */
     constructor(
         directory: File,
         adaptiveLearningEnabled: Boolean,
-        nowMs: () -> Long = { System.currentTimeMillis() },
-        tombstoneStore: TombstoneStore? = null
+        nowMs: () -> Long = { System.currentTimeMillis() }
+    ) : this(directory, nowMs, adaptiveLearningEnabled, null)
+
+    constructor(
+        directory: File,
+        adaptiveLearningEnabled: Boolean,
+        nowMs: () -> Long,
+        tombstoneStore: TombstoneStore?
     ) : this(directory, nowMs, adaptiveLearningEnabled, tombstoneStore)
 
     data class Identity(
