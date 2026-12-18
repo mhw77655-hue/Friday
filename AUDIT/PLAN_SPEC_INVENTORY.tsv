@@ -1,5 +1,5 @@
 path	size_bytes	authority_or_role	review_status	note
-.ralph/CODE_TRACE.md	2774	Historical/adjacent specification; not automatically authoritative.	NOT_EXAMINED	Found in tree; content not reviewed.
+.ralph/CODE_TRACE.md	2774	Historical/adjacent specification; not automatically authoritative.	PARTIAL	Headings and key acceptance/status lines sampled; not full line-by-line review.
 .ralph/CONTINUOUS_COMPLETION_DIRECTIVE.md	4430	Execution directive; reconcile with later brain freeze.	EXAMINED	Full content reviewed.
 .ralph/FRIDAY_1_0_1475_PHYSICAL_ACCEPTANCE_2026-12-15.md	5878	Historical/adjacent specification; not automatically authoritative.	EXAMINED	Full content reviewed.
 .ralph/FRIDAY_BRAIN_OUTCOME_BRIEF.md	4474	Latest final brain workstream decision; binding for brain implementation.	EXAMINED	Full content reviewed.
@@ -9,23 +9,23 @@ path	size_bytes	authority_or_role	review_status	note
 .ralph/REPO_FACTS.md	994	Historical/adjacent specification; not automatically authoritative.	EXAMINED	Full content reviewed.
 .ralph/VISION.md	28914	Owner-approved product vision and non-negotiable boundaries.	EXAMINED	Full content reviewed.
 .ralph/archive/FRIDAY_DELIVERY_PLAN_pre_reform_2026-11-26.md	243577	Historical/adjacent specification; not automatically authoritative.	PARTIAL	Headings and selected sections/lines reviewed; remaining prose not fully read.
-.ralph/archive/prd_stage3_2026-11-20_superseded.json	101750	Historical/adjacent specification; not automatically authoritative.	NOT_EXAMINED	Found in tree; content not reviewed.
-.ralph/audit.py	90458	Historical/adjacent specification; not automatically authoritative.	NOT_EXAMINED	Found in tree; content not reviewed.
-.ralph/code_trace.py	15173	Historical/adjacent specification; not automatically authoritative.	NOT_EXAMINED	Found in tree; content not reviewed.
-.ralph/incidents/2026-07-28_voice_pipeline.md	6230	Historical/adjacent specification; not automatically authoritative.	NOT_EXAMINED	Found in tree; content not reviewed.
-.ralph/incidents/2026-10-18_closed_enum_assumed_name.md	6221	Historical/adjacent specification; not automatically authoritative.	NOT_EXAMINED	Found in tree; content not reviewed.
-.ralph/incidents/2026-11-10_tts_cold_start_readiness.md	3784	Historical/adjacent specification; not automatically authoritative.	NOT_EXAMINED	Found in tree; content not reviewed.
-.ralph/incidents/2026-11-15_tts_synthesis_completion.md	3073	Historical/adjacent specification; not automatically authoritative.	NOT_EXAMINED	Found in tree; content not reviewed.
-.ralph/incidents/INDEX.md	1247	Historical/adjacent specification; not automatically authoritative.	NOT_EXAMINED	Found in tree; content not reviewed.
-.ralph/incidents/LAUNCH-OLLAMA-DOWN.md	3172	Historical/adjacent specification; not automatically authoritative.	NOT_EXAMINED	Found in tree; content not reviewed.
-.ralph/incidents/LAUNCH-WAKE-ORDER.md	2150	Historical/adjacent specification; not automatically authoritative.	NOT_EXAMINED	Found in tree; content not reviewed.
-.ralph/incidents/TEMPLATE.md	1806	Historical/adjacent specification; not automatically authoritative.	NOT_EXAMINED	Found in tree; content not reviewed.
+.ralph/archive/prd_stage3_2026-11-20_superseded.json	101750	Historical/adjacent specification; not automatically authoritative.	PARTIAL	Headings and key acceptance/status lines sampled; not full line-by-line review.
+.ralph/audit.py	90458	Historical/adjacent specification; not automatically authoritative.	PARTIAL	Headings and key acceptance/status lines sampled; not full line-by-line review.
+.ralph/code_trace.py	15173	Historical/adjacent specification; not automatically authoritative.	PARTIAL	Headings and key acceptance/status lines sampled; not full line-by-line review.
+.ralph/incidents/2026-07-28_voice_pipeline.md	6230	Historical/adjacent specification; not automatically authoritative.	PARTIAL	Headings and key acceptance/status lines sampled; not full line-by-line review.
+.ralph/incidents/2026-10-18_closed_enum_assumed_name.md	6221	Historical/adjacent specification; not automatically authoritative.	PARTIAL	Headings and key acceptance/status lines sampled; not full line-by-line review.
+.ralph/incidents/2026-11-10_tts_cold_start_readiness.md	3784	Historical/adjacent specification; not automatically authoritative.	PARTIAL	Headings and key acceptance/status lines sampled; not full line-by-line review.
+.ralph/incidents/2026-11-15_tts_synthesis_completion.md	3073	Historical/adjacent specification; not automatically authoritative.	PARTIAL	Headings and key acceptance/status lines sampled; not full line-by-line review.
+.ralph/incidents/INDEX.md	1247	Historical/adjacent specification; not automatically authoritative.	PARTIAL	Headings and key acceptance/status lines sampled; not full line-by-line review.
+.ralph/incidents/LAUNCH-OLLAMA-DOWN.md	3172	Historical/adjacent specification; not automatically authoritative.	PARTIAL	Headings and key acceptance/status lines sampled; not full line-by-line review.
+.ralph/incidents/LAUNCH-WAKE-ORDER.md	2150	Historical/adjacent specification; not automatically authoritative.	PARTIAL	Headings and key acceptance/status lines sampled; not full line-by-line review.
+.ralph/incidents/TEMPLATE.md	1806	Historical/adjacent specification; not automatically authoritative.	PARTIAL	Headings and key acceptance/status lines sampled; not full line-by-line review.
 .ralph/model_backend_proof.md	4524	Historical/adjacent specification; not automatically authoritative.	EXAMINED	Full content reviewed.
-.ralph/owner_vision_check.sh	1089	Historical/adjacent specification; not automatically authoritative.	NOT_EXAMINED	Found in tree; content not reviewed.
-.ralph/vision_audit.sh	5366	Historical/adjacent specification; not automatically authoritative.	NOT_EXAMINED	Found in tree; content not reviewed.
+.ralph/owner_vision_check.sh	1089	Historical/adjacent specification; not automatically authoritative.	PARTIAL	Headings and key acceptance/status lines sampled; not full line-by-line review.
+.ralph/vision_audit.sh	5366	Historical/adjacent specification; not automatically authoritative.	PARTIAL	Headings and key acceptance/status lines sampled; not full line-by-line review.
 AGENTS.md	3960	Repository agent instructions; active operating rules.	EXAMINED	Full content reviewed.
-docs/CHATGPT_PLAN_SEAT.md	5115	Historical/adjacent specification; not automatically authoritative.	NOT_EXAMINED	Found in tree; content not reviewed.
-docs/ENGLISH_ON_DEVICE_MODELS_AND_NANO_LIQUID_SYMBIOSIS.md	9593	Historical/adjacent specification; not automatically authoritative.	NOT_EXAMINED	Found in tree; content not reviewed.
+docs/CHATGPT_PLAN_SEAT.md	5115	Historical/adjacent specification; not automatically authoritative.	PARTIAL	Headings and key acceptance/status lines sampled; not full line-by-line review.
+docs/ENGLISH_ON_DEVICE_MODELS_AND_NANO_LIQUID_SYMBIOSIS.md	9593	Historical/adjacent specification; not automatically authoritative.	PARTIAL	Headings and key acceptance/status lines sampled; not full line-by-line review.
 docs/FRIDAY_ADAPTIVE_MODEL_EXECUTION_FABRIC.md	76847	Historical/adjacent specification; not automatically authoritative.	PARTIAL	Headings and selected sections/lines reviewed; remaining prose not fully read.
 docs/FRIDAY_ANDROID_CAPABILITY_TRUTH_AUDIT.md	21916	Historical/adjacent specification; not automatically authoritative.	PARTIAL	Headings and selected sections/lines reviewed; remaining prose not fully read.
 docs/FRIDAY_ANDROID_SCREEN_ACCEPTANCE_MATRIX.md	6887	Current UI route acceptance matrix.	EXAMINED	Full content reviewed.
@@ -35,22 +35,22 @@ docs/FRIDAY_HOST_ADAPTATION_CONTROL_PLANE.md	19739	Historical/adjacent specifica
 docs/FRIDAY_LAYA_AND_ARCHITECTURE_RESEARCH_AUDIT.md	25920	Historical/adjacent specification; not automatically authoritative.	PARTIAL	Headings and selected sections/lines reviewed; remaining prose not fully read.
 docs/FRIDAY_LOCAL_STATION_AND_CLOUD_DEVELOPMENT_ARCHITECTURE.md	25479	Historical/adjacent specification; not automatically authoritative.	PARTIAL	Headings and selected sections/lines reviewed; remaining prose not fully read.
 docs/FRIDAY_REA_SYSTEM_ARCHITECTURE.md	29088	Historical/adjacent specification; not automatically authoritative.	PARTIAL	Headings and selected sections/lines reviewed; remaining prose not fully read.
-docs/FRIDAY_SELF_GOVERNANCE_AND_REPOSITORY_TRUTH.md	7596	Historical/adjacent specification; not automatically authoritative.	NOT_EXAMINED	Found in tree; content not reviewed.
-docs/FRIDAY_UNIVERSAL_ADAPTIVE_FABRIC.md	12616	Historical/adjacent specification; not automatically authoritative.	NOT_EXAMINED	Found in tree; content not reviewed.
+docs/FRIDAY_SELF_GOVERNANCE_AND_REPOSITORY_TRUTH.md	7596	Historical/adjacent specification; not automatically authoritative.	PARTIAL	Headings and key acceptance/status lines sampled; not full line-by-line review.
+docs/FRIDAY_UNIVERSAL_ADAPTIVE_FABRIC.md	12616	Historical/adjacent specification; not automatically authoritative.	PARTIAL	Headings and key acceptance/status lines sampled; not full line-by-line review.
 docs/FRIDAY_VISION_CONTRACT.md	11152	Truth/capability contract.	EXAMINED	Full content reviewed.
-docs/MODEL_FREE_DEVICE_LAB.md	6132	Historical/adjacent specification; not automatically authoritative.	NOT_EXAMINED	Found in tree; content not reviewed.
+docs/MODEL_FREE_DEVICE_LAB.md	6132	Historical/adjacent specification; not automatically authoritative.	PARTIAL	Headings and key acceptance/status lines sampled; not full line-by-line review.
 docs/OBJECTIVE_1_ADVERSARIAL_VALIDATION_PLAN.md	18351	Objective 1 acceptance/triage evidence; historical or subordinate.	PARTIAL	Headings and selected sections/lines reviewed; remaining prose not fully read.
 docs/OBJECTIVE_1_BUILDER_CANDIDATE.md	4553	Objective 1 acceptance/triage evidence; historical or subordinate.	PARTIAL	Headings and selected sections/lines reviewed; remaining prose not fully read.
 docs/OBJECTIVE_1_EXECUTION_RETROSPECTIVE.md	12003	Objective 1 acceptance/triage evidence; historical or subordinate.	PARTIAL	Headings and selected sections/lines reviewed; remaining prose not fully read.
 docs/OBJECTIVE_1_FOUNDATION_ACCEPTANCE.md	38229	Objective 1 acceptance/triage evidence; historical or subordinate.	PARTIAL	Headings and selected sections/lines reviewed; remaining prose not fully read.
 docs/OBJECTIVE_1_SOURCE_AUDIT_TRIAGE.md	6883	Objective 1 acceptance/triage evidence; historical or subordinate.	PARTIAL	Headings and selected sections/lines reviewed; remaining prose not fully read.
 docs/PHYSICAL_DEVICE_ACCEPTANCE_AND_SLEEP_WORKFLOW.md	6394	Historical/adjacent specification; not automatically authoritative.	EXAMINED	Full content reviewed.
-docs/REALME_9_PRO_5G_DEVICE_PROFILE.md	3838	Historical/adjacent specification; not automatically authoritative.	NOT_EXAMINED	Found in tree; content not reviewed.
+docs/REALME_9_PRO_5G_DEVICE_PROFILE.md	3838	Historical/adjacent specification; not automatically authoritative.	PARTIAL	Headings and key acceptance/status lines sampled; not full line-by-line review.
 docs/SHIZUKU_DEVICE_AGENCY.md	10118	Historical/adjacent specification; not automatically authoritative.	EXAMINED	Full content reviewed.
 docs/superpowers/plans/2026-12-01-friday-mcp-capability-contract.md	5449	Historical/adjacent specification; not automatically authoritative.	NOT_EXAMINED	Found in tree; content not reviewed.
 docs/superpowers/plans/2026-12-10-friday-december-completion.md	11417	Historical/adjacent specification; not automatically authoritative.	EXAMINED	Full content reviewed.
 docs/superpowers/plans/2026-12-10-resident-reclaim-raw-memory-pressure.md	5198	Historical/adjacent specification; not automatically authoritative.	NOT_EXAMINED	Found in tree; content not reviewed.
-mobile/app/src/main/assets/friday/FRIDAY_DELIVERY_PLAN.md	744116	Bundled app copy of canonical plan; verified byte-identical on main.	NOT_EXAMINED	Found in tree; content not reviewed.
+mobile/app/src/main/assets/friday/FRIDAY_DELIVERY_PLAN.md	744116	Bundled app copy of canonical plan; verified byte-identical on main.	EXAMINED	Verified byte-identical to canonical .ralph/FRIDAY_DELIVERY_PLAN.md; canonical plan content review status applies.
 vault/architecture/COMPANION_CORE_IMPLEMENTATION_PLAN.md	54826	Historical/adjacent specification; not automatically authoritative.	PARTIAL	Headings and selected sections/lines reviewed; remaining prose not fully read.
 vault/architecture/COMPANION_CORE_SPEC.md	82622	Historical/adjacent specification; not automatically authoritative.	PARTIAL	Headings and selected sections/lines reviewed; remaining prose not fully read.
 vault/architecture/JARVIS_BUILDER_BIBLE.md	6609	Historical/adjacent specification; not automatically authoritative.	NOT_EXAMINED	Found in tree; content not reviewed.
@@ -79,3 +79,6 @@ vault/reviews/HUMAN_CORE_AUDIT.md	34305	Historical/adjacent specification; not a
 vault/reviews/HUMAN_CORE_FIX_REPORT.md	17833	Historical/adjacent specification; not automatically authoritative.	NOT_EXAMINED	Found in tree; content not reviewed.
 vault/reviews/VISUAL_FOUNDATION_AUDIT.md	16791	Historical/adjacent specification; not automatically authoritative.	NOT_EXAMINED	Found in tree; content not reviewed.
 vault/reviews/VISUAL_FOUNDATION_FIX_REPORT.md	12665	Historical/adjacent specification; not automatically authoritative.	NOT_EXAMINED	Found in tree; content not reviewed.
+governance/repository_truth.json	4080	Active machine-readable authority registry; canonical precedence and evidence gates.	EXAMINED	Full JSON reviewed; registry makes VISION, OWNER_WORDS, DELIVERY_PLAN and AGENTS authoritative in that order.
+scripts/verify_repository_truth.py	6066	Deterministic authority/capability-evidence verifier.	EXAMINED	Full verifier reviewed; validates shape and listed source existence but does not enforce exact required precedence/roles or all policy fields.
+tools/friday-builder/test_repository_truth.py	5208	Tests for authority registry verifier.	PARTIAL	Full test file read; tests malformed shapes and capability evidence, but not exact real-registry authority precedence or source inventory completeness.
