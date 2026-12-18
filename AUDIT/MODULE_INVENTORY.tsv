@@ -1,0 +1,9 @@
+module	path	module_type	content_review	note
+app	mobile/app	Gradle Android application	PARTIAL	Production Android module; manifest, Gradle, composition root and selected source paths inspected.
+shizuku-hidden-api-stub	mobile/shizuku-hidden-api-stub	Gradle compile-time stub	PARTIAL	Compile-time API stub, not a standalone runtime.
+friday-live-control-v2	services/friday-live-control-v2	Node service	PARTIAL	Deployed on Railway; package and deployment metadata inspected, full server/security audit not complete.
+native-jni	mobile/app/src/main/cpp	C++/JNI submodule	PARTIAL	CMake and selected JNI/native paths inspected.
+aarch64-worker	scripts/patches/llm.asm; scripts/build_friday_asm_worker.sh	Assembly build subsystem	PARTIAL	Pinned llm.asm worker and QEMU test harness inspected; current PR Q8 test fails in Python dequantizer.
+CI	.github/workflows; scripts	Build/test/release automation	PARTIAL	16 workflow files inspected at structural level; all historical run semantics not audited.
+embedded-omniroute	mobile/app/src/main/assets; scripts/prepare_omniroute_android.sh	Embedded Node runtime	PARTIAL	CI package preparation inspected; device has four historical process-exit records.
+docs-and-vault	.ralph; docs; vault	Plans/specs/reviews	PARTIAL	80 plan/spec/architecture-adjacent documents inventoried; historical content not all reviewed.
