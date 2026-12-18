@@ -5290,3 +5290,8 @@ The dedicated Android Live Control v2 path is now proven end-to-end for authenti
 ## Active execution instruction
 
 The owner has established a standing continuation rule: whenever he says **continue**, resume implementation from live repository/device evidence and follow the execution order, engineering loop and completion standard in [CONTINUOUS_COMPLETION_DIRECTIVE.md](CONTINUOUS_COMPLETION_DIRECTIVE.md). This instruction governs execution discipline; it does not replace or reorder the objectives and acceptance criteria in this canonical plan. Keep this plan and the objective ledger synchronized with verified work.
+
+
+## 49. Owner-approved Friday Brain outcome brief — 2026-12-18
+
+The controlling brain implementation decision is recorded in [FRIDAY_BRAIN_OUTCOME_BRIEF.md](FRIDAY_BRAIN_OUTCOME_BRIEF.md). It fixes the seven-stage sequence, preserves the Android reserve and worker allowance, freezes voice changes during the brain phase, and defines physical-phone acceptance. This supersedes speculative brain architecture exploration for the current deliverable. Stage 1 remains the critical path: PR #523 and real RMX3472 demand-paging measurements. The installed 1.0.1516 / versionCode 2516 phone still reports SERVICE_READY with zero active models and HEURISTIC as the active provider; no neural generation is claimed.
