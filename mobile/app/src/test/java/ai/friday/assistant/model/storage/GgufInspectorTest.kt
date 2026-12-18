@@ -154,8 +154,61 @@ class GgufInspectorTest {
 
 
     @Test
-    fun mapsOnlyContiguousDirectQwen3TensorRuns() {
+    fun mapsOnlyContiguousQ8Qwen3TensorRuns() {
         val file = File.createTempFile("friday-gguf-qwen3-map-", ".gguf")
+        try {
+            file.writeBytes(
+                tensorFixture(
+                    architecture = "qwen3",
+                    tensors = listOf(
+                        FixtureTensor("blk.0.attn_q.weight", 8, 0L, 1088),
+                        FixtureTensor("blk.0.attn_k.weight", 8, 1088L, 1088),
+                        FixtureTensor("blk.0.attn_v.weight", 8, 2176L, 1088),
+                        FixtureTensor("blk.0.ffn_gate.weight", 8, 3264L, 1088),
+                        FixtureTensor("blk.0.ffn_up.weight", 8, 4352L, 1088),
+                        FixtureTensor("blk.0.attn_output.weight", 8, 5440L, 1088),
+                        FixtureTensor("blk.0.ffn_down.weight", 8, 6528L, 1088)
+                    )
+                )
+            )
+            val profile = GgufInspector.inspect(file).runtimeMemoryProfile
+            assertTrue(profile.hasCompleteEstimate)
+            assertEquals(7L * 1088L, profile.directWeightBytes)
+            assertEquals(7L * 1088L, profile.fileBackedWeightBytes)
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun doesNotCountNoncontiguousFusedQkvAsFileBacked() {
+        val file = File.createTempFile("friday-gguf-qwen3-gap-", ".gguf")
+        try {
+            file.writeBytes(
+                tensorFixture(
+                    architecture = "qwen3",
+                    tensors = listOf(
+                        FixtureTensor("blk.0.attn_q.weight", 8, 0L, 1088),
+                        FixtureTensor("blk.0.attn_k.weight", 8, 2176L, 1088),
+                        FixtureTensor("blk.0.attn_v.weight", 8, 1088L, 1088),
+                        FixtureTensor("blk.0.ffn_gate.weight", 8, 3264L, 1088),
+                        FixtureTensor("blk.0.ffn_up.weight", 8, 4352L, 1088),
+                        FixtureTensor("blk.0.attn_output.weight", 8, 5440L, 1088),
+                        FixtureTensor("blk.0.ffn_down.weight", 8, 6528L, 1088)
+                    )
+                )
+            )
+            val profile = GgufInspector.inspect(file).runtimeMemoryProfile
+            assertEquals(7L * 1088L, profile.directWeightBytes)
+            assertEquals(4L * 1088L, profile.fileBackedWeightBytes)
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun neverCountsQ4KAsFileBackedEvenWhenItsRunsAreContiguous() {
+        val file = File.createTempFile("friday-gguf-qwen3-q4k-", ".gguf")
         try {
             file.writeBytes(
                 tensorFixture(
@@ -172,35 +225,8 @@ class GgufInspectorTest {
                 )
             )
             val profile = GgufInspector.inspect(file).runtimeMemoryProfile
-            assertTrue(profile.hasCompleteEstimate)
             assertEquals(7L * 576L, profile.directWeightBytes)
-            assertEquals(7L * 576L, profile.fileBackedWeightBytes)
-        } finally {
-            file.delete()
-        }
-    }
-
-    @Test
-    fun doesNotCountNoncontiguousFusedQkvAsFileBacked() {
-        val file = File.createTempFile("friday-gguf-qwen3-gap-", ".gguf")
-        try {
-            file.writeBytes(
-                tensorFixture(
-                    architecture = "qwen3",
-                    tensors = listOf(
-                        FixtureTensor("blk.0.attn_q.weight", 12, 0L, 576),
-                        FixtureTensor("blk.0.attn_k.weight", 12, 1152L, 576),
-                        FixtureTensor("blk.0.attn_v.weight", 12, 576L, 576),
-                        FixtureTensor("blk.0.ffn_gate.weight", 12, 1728L, 576),
-                        FixtureTensor("blk.0.ffn_up.weight", 12, 2304L, 576),
-                        FixtureTensor("blk.0.attn_output.weight", 12, 2880L, 576),
-                        FixtureTensor("blk.0.ffn_down.weight", 12, 3456L, 576)
-                    )
-                )
-            )
-            val profile = GgufInspector.inspect(file).runtimeMemoryProfile
-            assertEquals(7L * 576L, profile.directWeightBytes)
-            assertEquals(4L * 576L, profile.fileBackedWeightBytes)
+            assertEquals(0L, profile.fileBackedWeightBytes)
         } finally {
             file.delete()
         }
