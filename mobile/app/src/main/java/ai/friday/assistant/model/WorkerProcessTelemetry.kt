@@ -18,7 +18,7 @@ private fun Bundle.nullableLong(key: String): Long? =
 data class WorkerProcessTelemetrySnapshot(
     val modelId: String,
     val workerActive: Boolean,
-    val sampledAtEpochMs: Long,
+    val sampledAtElapsedRealtimeMs: Long,
     val loadDurationMs: Long,
     val vmRssKb: Long? = null,
     val vmHwmKb: Long? = null,
@@ -37,7 +37,7 @@ data class WorkerProcessTelemetrySnapshot(
 ) {
     init {
         require(modelId.isNotBlank() && modelId.length <= 256)
-        require(sampledAtEpochMs >= 0L && loadDurationMs >= 0L && generationCount >= 0L)
+        require(sampledAtElapsedRealtimeMs >= 0L && loadDurationMs >= 0L && generationCount >= 0L)
         listOf(
             vmRssKb, vmHwmKb, rssAnonKb, rssFileKb, pssKb,
             minorFaults, majorFaults,
@@ -50,7 +50,7 @@ data class WorkerProcessTelemetrySnapshot(
     fun toBundle(): Bundle = Bundle().apply {
         putString(KEY_MODEL_ID, modelId)
         putBoolean(KEY_ACTIVE, workerActive)
-        putLong(KEY_SAMPLED_AT, sampledAtEpochMs)
+        putLong(KEY_SAMPLED_AT, sampledAtElapsedRealtimeMs)
         putLong(KEY_LOAD_DURATION, loadDurationMs)
         putNullableLong(KEY_VM_RSS, vmRssKb)
         putNullableLong(KEY_VM_HWM, vmHwmKb)
@@ -71,7 +71,7 @@ data class WorkerProcessTelemetrySnapshot(
     companion object {
         private const val KEY_MODEL_ID = "model_id"
         private const val KEY_ACTIVE = "worker_active"
-        private const val KEY_SAMPLED_AT = "sampled_at_epoch_ms"
+        private const val KEY_SAMPLED_AT = "sampled_at_elapsed_realtime_ms"
         private const val KEY_LOAD_DURATION = "load_duration_ms"
         private const val KEY_VM_RSS = "vm_rss_kb"
         private const val KEY_VM_HWM = "vm_hwm_kb"
@@ -94,7 +94,7 @@ data class WorkerProcessTelemetrySnapshot(
                 WorkerProcessTelemetrySnapshot(
                     modelId = modelId,
                     workerActive = bundle.getBoolean(KEY_ACTIVE, false),
-                    sampledAtEpochMs = bundle.getLong(KEY_SAMPLED_AT, 0L),
+                    sampledAtElapsedRealtimeMs = bundle.getLong(KEY_SAMPLED_AT, 0L),
                     loadDurationMs = bundle.getLong(KEY_LOAD_DURATION, 0L),
                     vmRssKb = bundle.nullableLong(KEY_VM_RSS),
                     vmHwmKb = bundle.nullableLong(KEY_VM_HWM),
