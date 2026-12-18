@@ -382,6 +382,8 @@ jobs:
           key: friday-llm-asm-${{ runner.os }}-2c81c44d-${{ hashFiles('scripts/build_friday_asm_worker.sh') }}
 
       - name: Build the pinned ARMv8.0 AArch64 offline inference worker
+        env:
+          FRIDAY_COMPARE_UPSTREAM_BASELINE: "true"
         run: |
           set -euo pipefail
           # The hosted Ubuntu image may include an unrelated Microsoft apt feed.
