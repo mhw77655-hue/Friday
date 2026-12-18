@@ -926,7 +926,7 @@ class CognitiveEngine(
             // model, but does not yet provide a verified wipe across every
             // persistent memory/index/trace carrier. Never claim a full erase.
             expectationEngine?.clearPerson(ai.friday.assistant.identity.WorldModelService.USER_NODE_NAME)
-            val responseText = "I cleared the personal expectation model, but full deletion across all stored memory carriers is not implemented yet."
+            val responseText = "I cannot confirm a full erase: this command only targets the personal expectation model; full deletion across all stored memory carriers is not implemented yet."
             recordTurnTrace(
                 turnIndex = cognitiveResult.turnIndex,
                 inputText = userText,
