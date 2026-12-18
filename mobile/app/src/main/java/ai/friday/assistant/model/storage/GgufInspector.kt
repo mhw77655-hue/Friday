@@ -6,8 +6,10 @@ import java.nio.ByteOrder
 
 /**
  * Conservative resident-memory profile for the pinned AArch64 GGUF loader.
- * Direct-format Q8_0/Q4_K matrices can be backed by the worker's read-only
- * whole-file mapping when their GGUF runs are contiguous and need no repack.
+ * Byte-identical Q8_0 matrices can be backed by the worker's read-only
+ * whole-file mapping when their GGUF runs are contiguous. Q4_K is kept in the
+ * direct-kernel memory class but must be copied/reordered by gg_q4k_rows; equal
+ * byte counts do not make its file and kernel layouts interchangeable.
  * Other direct matrices are conservatively charged as anonymous until mapped
  * coverage is proven. Unsupported formats are converted into Q8_0 allocations.
  */
@@ -265,7 +267,9 @@ object GgufInspector {
         directTensors: List<TensorDescriptor>
     ): Long {
         if (architecture != "qwen3") return 0L
-        val directByName = directTensors.associateBy { it.name }
+        // The native patch maps Q8_0 only. Q4_K uses gg_q4k_rows to permute
+        // packed codes and scale metadata into the kernel's row layout.
+        val directByName = directTensors.filter { it.type == 8L }.associateBy { it.name }
         val fusedNames = linkedSetOf<String>()
         val mappedNames = linkedSetOf<String>()
 
@@ -311,7 +315,7 @@ object GgufInspector {
         // pinned GGUF planner. The tied embedding is excluded because the
         // loader may extend its resident rows beyond the tensor descriptor.
         directTensors.forEach { descriptor ->
-            if (descriptor.name !in fusedNames && descriptor.name != "token_embd.weight") {
+            if (descriptor.type == 8L && descriptor.name !in fusedNames && descriptor.name != "token_embd.weight") {
                 mappedNames += descriptor.name
             }
         }
