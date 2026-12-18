@@ -117,7 +117,8 @@ python3 -m venv "$WORK/test-venv"
 PYTHON="$WORK/test-venv/bin/python"
 GGUF_FIXTURES="$WORK/build-friday-gguf-fixtures"
 "$PYTHON" "$WORK/aarch64/tests/gen_gguf.py" --out "$GGUF_FIXTURES"
-"$PYTHON" "$ROOT/scripts/tests/test_q8_layout.py" \\
+python3 "$ROOT/scripts/tests/test_worker_script_continuations.py"
+"$PYTHON" "$ROOT/scripts/tests/test_q8_layout.py" \
   --source "$WORK/aarch64/gguf.s" \\
   --assembler aarch64-linux-gnu-as \\
   --linker aarch64-linux-gnu-ld \\
