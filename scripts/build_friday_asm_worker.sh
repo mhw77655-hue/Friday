@@ -30,6 +30,29 @@ ACTUAL="$(git -C "$WORK" rev-parse HEAD)"
   exit 2
 }
 
+validate_worker() {
+  local binary="$1"
+  [[ -s "$binary" ]] || { echo "AArch64 worker build produced no binary: $binary" >&2; exit 1; }
+  file "$binary" | grep -q "ARM aarch64" || {
+    file "$binary" >&2
+    echo "Worker is not an AArch64 ELF: $binary" >&2
+    exit 1
+  }
+  readelf -h "$binary" | grep -q "Machine:.*AArch64" || {
+    echo "Worker ELF machine check failed: $binary" >&2
+    exit 1
+  }
+}
+
+# Differential diagnosis: build the pinned upstream worker before applying
+# Friday's patch. This isolates fixture/reference failures from mmap regressions.
+BASELINE_FAST_BIN="$WORK/build-upstream-baseline/a64/asm-llm"
+if [[ "${FRIDAY_COMPARE_UPSTREAM_BASELINE:-false}" == "true" ]]; then
+  make -C "$WORK" BUILD=build-upstream-baseline inference-a64 \
+    A64_PREFIX=aarch64-linux-gnu- A64_PORTABLE=0 A64_EXACT=0 Q8_VARIANT=rt
+  validate_worker "$BASELINE_FAST_BIN"
+fi
+
 # Friday-only patch: demand-page direct-layout dense matrices from the verified
 # model file. Converted/interleaved tensors retain the pinned upstream copy path.
 PATCH_FILE="$ROOT/scripts/patches/llm.asm/0001-demand-page-direct-matrices.patch"
@@ -50,20 +73,6 @@ PORTABLE_BIN="$WORK/build-portable/a64/asm-llm"
 make -C "$WORK" BUILD=build-fast inference-a64 \
   A64_PREFIX=aarch64-linux-gnu- A64_PORTABLE=0 A64_EXACT=0 Q8_VARIANT=rt
 FAST_BIN="$WORK/build-fast/a64/asm-llm"
-
-validate_worker() {
-  local binary="$1"
-  [[ -s "$binary" ]] || { echo "AArch64 worker build produced no binary: $binary" >&2; exit 1; }
-  file "$binary" | grep -q "ARM aarch64" || {
-    file "$binary" >&2
-    echo "Worker is not an AArch64 ELF: $binary" >&2
-    exit 1
-  }
-  readelf -h "$binary" | grep -q "Machine:.*AArch64" || {
-    echo "Worker ELF machine check failed: $binary" >&2
-    exit 1
-  }
-}
 
 validate_worker "$PORTABLE_BIN"
 validate_worker "$FAST_BIN"
@@ -107,6 +116,26 @@ python3 -m venv "$WORK/test-venv"
 PYTHON="$WORK/test-venv/bin/python"
 GGUF_FIXTURES="$WORK/build-friday-gguf-fixtures"
 "$PYTHON" "$WORK/aarch64/tests/gen_gguf.py" --out "$GGUF_FIXTURES"
+
+if [[ "${FRIDAY_COMPARE_UPSTREAM_BASELINE:-false}" == "true" ]]; then
+  echo "Running pinned unpatched upstream worker against the Q4_K_M GGUF reference fixture."
+  set +e
+  "$PYTHON" "$WORK/scripts/gguf_ref.py" \
+    --gguf "$GGUF_FIXTURES/synth-q3-q4km.gguf" \
+    --bin "$BASELINE_FAST_BIN" \
+    --run "qemu-aarch64 -cpu max" \
+    --threads 2 --act-quant --tol 0.05 --tight 1e-5 --min-tight 1 \
+    --tokens 17 --tokens 42,7 --tokens 900,33,5 \
+    > "$WORK/gguf-ref-upstream-baseline.log" 2>&1
+  BASELINE_STATUS=$?
+  set -e
+  cat "$WORK/gguf-ref-upstream-baseline.log"
+  echo "UPSTREAM_BASELINE_STATUS=$BASELINE_STATUS"
+  if [[ "$BASELINE_STATUS" -ne 0 ]]; then
+    echo "Pinned upstream baseline failed the fixture; Friday's mmap patch is not yet implicated." >&2
+    exit "$BASELINE_STATUS"
+  fi
+fi
 
 for model in synth-q3-q4km.gguf synth-q7-pieces.gguf; do
   "$PYTHON" "$WORK/scripts/gguf_ref.py" \
