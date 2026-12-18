@@ -1,0 +1,17 @@
+path	bytes	git_blob_sha	content_review
+.github/workflows/analyze-device-logs.yml	12740	76e2e41bf3144d97bb97c61e688e72591777d234	partially reviewed; triggers/jobs inspected
+.github/workflows/antigem-bridge-regression.yml	2437	60678ce240bcb4498935e828a6aec15e80ed2aae	partially reviewed; triggers/jobs inspected
+.github/workflows/build.yml	54424	62182b5142a2277950b9c27580cc51b40c16ab6d	partially reviewed; triggers/jobs inspected
+.github/workflows/candidate-sandbox-contract.yml	3557	fb138348c17ae77688a71cc7db37b59b6a593112	partially reviewed; triggers/jobs inspected
+.github/workflows/candidate-sandbox.yml	31555	803a1a9e61758d74aa30f002b7da12d033130291	partially reviewed; triggers/jobs inspected
+.github/workflows/device-report.yml	4828	59e2d316986e4ce1ad26e115df64b4c7cb79e526	partially reviewed; triggers/jobs inspected
+.github/workflows/extract-1463-forensic-report.yml	3724	d38155bb1875e13b9a72d1c969451f0d73bf87cd	partially reviewed; triggers/jobs inspected
+.github/workflows/formal.yml	965	065a4bf4e7aa309ec94707dc838b334747d87669	partially reviewed; triggers/jobs inspected
+.github/workflows/friday-identity-migration.yml	5829	91374d0b662ccfbb49ab7da2fd8078f51a6595c3	partially reviewed; triggers/jobs inspected
+.github/workflows/friday-live-control-v2.yml	969	98a16a8aefb7caa4ebb40fd33881f4a82b96c371	partially reviewed; triggers/jobs inspected
+.github/workflows/inspect-uploaded-screenshots.yml	4398	cf40523c4ca2c00e4fcd843ec0261fb2cf958060	partially reviewed; triggers/jobs inspected
+.github/workflows/opencode-builder.yml	27130	f69088ed9550fb0c1a5e1daab1008ae2ba5dea43	partially reviewed; triggers/jobs inspected
+.github/workflows/rea-assimilation-contract.yml	878	7ad626ff8dbdf6d523cd96dff7d3406fa336eac3	partially reviewed; triggers/jobs inspected
+.github/workflows/rea-investigation.yml	6809	e5935831c152b64aff2bc4b41888097c9da36d2b	partially reviewed; triggers/jobs inspected
+.github/workflows/rea-neomas-investigation.yml	2625	5841866bc119486dfd7c3c4de1fd4780132bc00d	partially reviewed; triggers/jobs inspected
+.github/workflows/release.yml	26386	bcc727eabfcc390ae07b3fc5d0f88c1f64bfa9e3	partially reviewed; triggers/jobs inspected
