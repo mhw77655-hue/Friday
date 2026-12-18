@@ -565,7 +565,7 @@ class NanoAwareAarch64AsmBackend(
         fun requestedContextTokens(config: ModelBackendConfig): Int =
             config.params["context_window"]?.toIntOrNull()?.coerceIn(512, 8192)
                 ?: when (config.tier) {
-                    ai.friday.assistant.model.ModelTier.RESIDENT -> 2048
+                    ai.friday.assistant.model.ModelTier.RESIDENT -> 512
                     ai.friday.assistant.model.ModelTier.ON_DEMAND_REASONING -> 4096
                     else -> {
                         val residentAlias =
@@ -574,7 +574,7 @@ class NanoAwareAarch64AsmBackend(
                                     config.modelId.equals("friday-resident:latest", ignoreCase = true) ||
                                         config.modelId.equals("resident", ignoreCase = true)
                                     ))
-                        if (residentAlias) 2048 else 4096
+                        if (residentAlias) 512 else 4096
                     }
                 }
     }
