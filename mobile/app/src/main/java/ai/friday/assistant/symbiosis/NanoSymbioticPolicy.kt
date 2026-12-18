@@ -330,8 +330,9 @@ class NanoSymbioticPolicy {
             min(baseContext, 768),
             512
         ).distinct().filter { it > 0 }.sortedDescending()
-        // Model weights are already resident; only incremental inference
-        // scratch is charged here, not the full model-load OS reserve.
+        // Model weights are already resident and reflected in MemAvailable.
+        // Reserve the architecture-derived K/V cache for this turn plus scratch,
+        // but do not charge the mapped weight range a second time.
         val reserveMb = max(512L, max(currentPlan.memoryReserveMb, additionalReserveMb.coerceAtLeast(0L)))
         fun required(context: Int): Long =
             contextMemoryMb(context, workingSet.contextBytesPerToken) + 192L + reserveMb
@@ -348,9 +349,9 @@ class NanoSymbioticPolicy {
             selectedContext != null && selectedContext < requestedContextTokens ->
                 "Admitted with a reduced incremental inference context of $selectedContext tokens."
             selectedContext != null ->
-                "Admitted incremental inference memory; resident model weights are already allocated."
+                "Admitted architecture-sized K/V cache and inference scratch; resident model weights are already allocated."
             else ->
-                "Incremental inference working memory plus Android reserve exceeds available RAM."
+                "Architecture-sized K/V cache and inference scratch plus Android reserve exceed available RAM."
         }
         return ModelAdmission(
             allowed = selectedContext != null,
