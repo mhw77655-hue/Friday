@@ -27,8 +27,6 @@ data class WorkerProcessTelemetrySnapshot(
     val pssKb: Long? = null,
     val minorFaults: Long? = null,
     val majorFaults: Long? = null,
-    val minorFaultsSinceLoad: Long? = null,
-    val majorFaultsSinceLoad: Long? = null,
     val minorFaultDeltaLastGeneration: Long? = null,
     val majorFaultDeltaLastGeneration: Long? = null,
     val firstTokenLatencyMs: Long? = null,
@@ -42,7 +40,7 @@ data class WorkerProcessTelemetrySnapshot(
         require(sampledAtEpochMs >= 0L && loadDurationMs >= 0L && generationCount >= 0L)
         listOf(
             vmRssKb, vmHwmKb, rssAnonKb, rssFileKb, pssKb,
-            minorFaults, majorFaults, minorFaultsSinceLoad, majorFaultsSinceLoad,
+            minorFaults, majorFaults,
             minorFaultDeltaLastGeneration, majorFaultDeltaLastGeneration,
             firstTokenLatencyMs, lastGenerationDurationMs, lastGeneratedTokens
         ).filterNotNull().forEach { require(it >= 0L) }
@@ -61,8 +59,6 @@ data class WorkerProcessTelemetrySnapshot(
         putNullableLong(KEY_PSS, pssKb)
         putNullableLong(KEY_MINOR_FAULTS, minorFaults)
         putNullableLong(KEY_MAJOR_FAULTS, majorFaults)
-        putNullableLong(KEY_MINOR_SINCE_LOAD, minorFaultsSinceLoad)
-        putNullableLong(KEY_MAJOR_SINCE_LOAD, majorFaultsSinceLoad)
         putNullableLong(KEY_MINOR_DELTA, minorFaultDeltaLastGeneration)
         putNullableLong(KEY_MAJOR_DELTA, majorFaultDeltaLastGeneration)
         putNullableLong(KEY_FIRST_TOKEN, firstTokenLatencyMs)
@@ -84,8 +80,6 @@ data class WorkerProcessTelemetrySnapshot(
         private const val KEY_PSS = "pss_kb"
         private const val KEY_MINOR_FAULTS = "minor_faults"
         private const val KEY_MAJOR_FAULTS = "major_faults"
-        private const val KEY_MINOR_SINCE_LOAD = "minor_faults_since_load"
-        private const val KEY_MAJOR_SINCE_LOAD = "major_faults_since_load"
         private const val KEY_MINOR_DELTA = "minor_fault_delta_last_generation"
         private const val KEY_MAJOR_DELTA = "major_fault_delta_last_generation"
         private const val KEY_FIRST_TOKEN = "first_token_latency_ms"
@@ -109,8 +103,6 @@ data class WorkerProcessTelemetrySnapshot(
                     pssKb = bundle.nullableLong(KEY_PSS),
                     minorFaults = bundle.nullableLong(KEY_MINOR_FAULTS),
                     majorFaults = bundle.nullableLong(KEY_MAJOR_FAULTS),
-                    minorFaultsSinceLoad = bundle.nullableLong(KEY_MINOR_SINCE_LOAD),
-                    majorFaultsSinceLoad = bundle.nullableLong(KEY_MAJOR_SINCE_LOAD),
                     minorFaultDeltaLastGeneration = bundle.nullableLong(KEY_MINOR_DELTA),
                     majorFaultDeltaLastGeneration = bundle.nullableLong(KEY_MAJOR_DELTA),
                     firstTokenLatencyMs = bundle.nullableLong(KEY_FIRST_TOKEN),
