@@ -579,7 +579,7 @@ class NanoSymbioticPolicyTest {
         assertFalse(admission.shouldUnloadResidentModel)
         assertEquals(1450L, admission.estimatedResidentWeightMb)
         assertTrue(admission.requiredMemoryMb < host.availableMemoryMb)
-        assertTrue(admission.reason.contains("resident model weights are already allocated"))
+        assertTrue(admission.reason.contains("reduced incremental inference context"))
     }
 
     @Test
