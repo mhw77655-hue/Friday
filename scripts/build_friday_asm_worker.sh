@@ -53,9 +53,9 @@ if [[ "${FRIDAY_COMPARE_UPSTREAM_BASELINE:-false}" == "true" ]]; then
   validate_worker "$BASELINE_FAST_BIN"
 fi
 
-# Friday-only patch: demand-page Q8_0 matrices whose file and kernel layouts
-# are byte-identical. Q4_K still runs gg_q4k_rows: it permutes codes and scale
-# metadata despite equal byte counts, so mapping it directly corrupts logits.
+# Friday-only patch currently retains the mmap infrastructure but disables
+# direct GGUF matrix mapping. gg_q8_rows converts each GGUF block sequence
+# (scale, 32 values) into engine rows (all values, then scales).
 PATCH_FILE="$ROOT/scripts/patches/llm.asm/0001-demand-page-direct-matrices.patch"
 test -s "$PATCH_FILE"
 python3 "$ROOT/scripts/apply_friday_asm_patch.py" "$WORK" "$PATCH_FILE"
@@ -117,6 +117,7 @@ python3 -m venv "$WORK/test-venv"
 PYTHON="$WORK/test-venv/bin/python"
 GGUF_FIXTURES="$WORK/build-friday-gguf-fixtures"
 "$PYTHON" "$WORK/aarch64/tests/gen_gguf.py" --out "$GGUF_FIXTURES"
+"$PYTHON" "$ROOT/scripts/tests/test_q8_layout.py"
 
 if [[ "${FRIDAY_COMPARE_UPSTREAM_BASELINE:-false}" == "true" ]]; then
   echo "Running pinned unpatched upstream worker against the Q4_K_M GGUF reference fixture."
@@ -153,9 +154,9 @@ if [[ "${FRIDAY_COMPARE_UPSTREAM_BASELINE:-false}" == "true" ]]; then
   fi
 fi
 
-# The all-Q8_0 synth-g1 fixture exercises the exact byte-identical direct-map
-# path (including the whole-file mapping lifetime), not only Q4/Q7 conversion.
-# Keep the existing mixed-quant and Q7-tokenizer fixtures as regression gates.
+# The all-Q8_0 synth-g1 fixture exercises the real gg_q8_rows conversion path
+# under QEMU and compares first-token/subsequent logits against the independent
+# NumPy reference. Keep mixed-quant and Q7-tokenizer fixtures as regression gates.
 for model in synth-g1.gguf synth-q3-q4km.gguf synth-q7-pieces.gguf; do
   "$PYTHON" "$WORK/scripts/gguf_ref.py" \
     --gguf "$GGUF_FIXTURES/$model" \
@@ -165,7 +166,7 @@ for model in synth-g1.gguf synth-q3-q4km.gguf synth-q7-pieces.gguf; do
     --tokens 17 --tokens 42,7 --tokens 900,33,5
 done
 
-# Also exercise direct-mapped Q8_0 with the portable ARMv8.0 worker.
+# Also exercise GGUF Q8_0 conversion with the portable ARMv8.0 worker.
 "$PYTHON" "$WORK/scripts/gguf_ref.py" \
   --gguf "$GGUF_FIXTURES/synth-g1.gguf" \
   --bin "$PORTABLE_DEST" \
