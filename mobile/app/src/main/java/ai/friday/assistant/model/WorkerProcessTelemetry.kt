@@ -139,6 +139,28 @@ internal data class WorkerProcessProcSample(
 internal object WorkerProcessTelemetryReader {
     private const val MAX_PROC_FILE_CHARS = 32 * 1024
 
+    fun findChildPid(
+        parentPid: Long,
+        expectedExecutablePath: String,
+        procRoot: File = File("/proc")
+    ): Long? {
+        if (parentPid <= 0L || expectedExecutablePath.isBlank()) return null
+        val childrenText = readBounded(
+            procRoot.resolve("$parentPid/task/$parentPid/children")
+        ) ?: return null
+        val expectedName = File(expectedExecutablePath).name
+        return childrenText.trim()
+            .split(Regex("\\s+"))
+            .mapNotNull { it.toLongOrNull() }
+            .firstOrNull { childPid ->
+                val commandLine = readBounded(procRoot.resolve("$childPid/cmdline"))
+                    ?: return@firstOrNull false
+                val argv0 = commandLine.substringBefore('\\u0000').takeIf { it.isNotBlank() }
+                    ?: return@firstOrNull false
+                argv0 == expectedExecutablePath || File(argv0).name == expectedName
+            }
+    }
+
     fun read(pid: Long): WorkerProcessProcSample {
         if (pid <= 0L) return unavailable()
         val root = File("/proc/$pid")
