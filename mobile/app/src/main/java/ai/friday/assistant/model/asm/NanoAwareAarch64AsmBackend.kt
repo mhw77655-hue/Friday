@@ -7,6 +7,8 @@ import ai.friday.assistant.model.ModelBackendCapabilities
 import ai.friday.assistant.model.GenerationEvent
 import ai.friday.assistant.model.StreamingModelBackend
 import ai.friday.assistant.model.PointEmbeddingModelBackend
+import ai.friday.assistant.model.ModelBackendWorkerTelemetry
+import ai.friday.assistant.model.WorkerProcessTelemetrySnapshot
 import ai.friday.assistant.model.ModelGenerationOptions
 import ai.friday.assistant.model.ModelGenerationFailure
 import ai.friday.assistant.model.ModelGenerationFinishReason
@@ -61,7 +63,7 @@ class NanoAwareAarch64AsmBackend(
     context: Context,
     workerExecutable: File,
     private val workerSupportsQ4K: Boolean = true
-) : StreamingModelBackend, PointEmbeddingModelBackend {
+) : StreamingModelBackend, PointEmbeddingModelBackend, ModelBackendWorkerTelemetry {
     private data class ActiveModel(
         val innerHandle: ModelHandle,
         val file: File,
@@ -377,6 +379,9 @@ class NanoAwareAarch64AsmBackend(
     }
 
     override fun capabilities(): ModelBackendCapabilities = worker.capabilities()
+
+    override fun workerTelemetrySnapshot(): WorkerProcessTelemetrySnapshot? =
+        worker.workerTelemetrySnapshot()
 
     /** Preserve Nano admission while exposing the worker's real token stream. */
     override fun generateStream(handle: ModelHandle, prompt: String): Flow<GenerationEvent> =
