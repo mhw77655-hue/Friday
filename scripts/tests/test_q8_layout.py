@@ -31,7 +31,7 @@ def dequant_gguf(row: bytes, blocks: int):
     for block in range(blocks):
         start = block * 34
         scale = struct.unpack_from("<e", row, start)[0]
-        values.extend(scale * struct.unpack_from("<32b", row, start + 2))
+        values.extend(scale * value for value in struct.unpack_from("<32b", row, start + 2))
     return values
 
 
@@ -40,7 +40,7 @@ def dequant_engine(row: bytes, blocks: int):
     value_bytes = blocks * 32
     for block in range(blocks):
         scale = struct.unpack_from("<e", row, value_bytes + block * 2)[0]
-        values.extend(scale * struct.unpack_from("<32b", row, block * 32))
+        values.extend(scale * value for value in struct.unpack_from("<32b", row, block * 32))
     return values
 
 
@@ -115,6 +115,15 @@ q8_output:
 
 
 class Q8LayoutRegressionTest(unittest.TestCase):
+    def test_dequantizers_expand_each_signed_quantized_value(self):
+        gguf = struct.pack("<e32b", 0.125, *range(-16, 16))
+        engine = gg_q8_rows_reference(gguf, 1)
+        expected = [0.125 * value for value in range(-16, 16)]
+        self.assertEqual(dequant_gguf(gguf, 1), expected)
+        self.assertEqual(dequant_engine(engine, 1), expected)
+        self.assertTrue(all(isinstance(value, float) for value in dequant_engine(engine, 1)))
+        print("PASS tensor=synthetic.q8_dequantizer scalar_expansion=exact")
+
     def test_reference_layout_preserves_dequantized_gguf_values(self):
         for block_count in (1, 2, 7):
             with self.subTest(tensor=f"synthetic.q8_{block_count}_blocks"):
