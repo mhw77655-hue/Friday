@@ -19,9 +19,11 @@ data class GgufRuntimeMemoryProfile(
     val auxiliaryBytes: Long = 0L,
     val unknownTensorCount: Int = 0,
     /** Direct matrix bytes the pinned worker can map as one contiguous GGUF range. */
-    val fileBackedWeightBytes: Long = 0L
+    val fileBackedWeightBytes: Long = 0L,
+    /** Native K+V cache bytes allocated per token by the pinned AArch64 engine. */
+    val contextBytesPerToken: Long? = null
 ) {
-    val hasCompleteEstimate: Boolean get() = unknownTensorCount == 0
+    val hasCompleteEstimate: Boolean get() = unknownTensorCount == 0 && contextBytesPerToken != null
 }
 
 /**
@@ -147,10 +149,25 @@ object GgufInspector {
             var chatTemplateFormat = "MISSING"
             var chatTemplateFnv1a64: String? = null
             var chatTemplateBytes: Long? = null
+            val contextMetadata = mutableMapOf<String, Long>()
+            val contextMetadataKeys = setOf(
+                "qwen3.block_count",
+                "qwen3.attention.head_count_kv",
+                "qwen3.attention.key_length",
+                "qwen35.block_count",
+                "qwen35.attention.head_count_kv",
+                "qwen35.attention.key_length"
+            )
             repeat(metadataCount.toInt()) {
                 val key = readString()
                 val type = readU32()
-                when (key) {
+                when {
+                    key in contextMetadataKeys -> {
+                        require(type == 4L || type == 5L || type == 10L || type == 11L) {
+                            "GGUF $key metadata must be an integer."
+                        }
+                        contextMetadata[key] = if (type == 4L || type == 5L) readU32() else readU64()
+                    }
                     "general.architecture", "general.name" -> {
                         require(type == 8L) { "GGUF $key metadata must be a string." }
                         val value = readString()
@@ -221,7 +238,8 @@ object GgufInspector {
                 architecture = architecture!!,
                 tensors = tensors,
                 headerAndTokenizerBytes = dataStart,
-                dataBytes = dataBytes
+                dataBytes = dataBytes,
+                contextBytesPerToken = contextBytesPerToken(architecture!!, contextMetadata)
             )
             return GgufInspection(
                 version = version,
@@ -328,7 +346,8 @@ object GgufInspector {
         architecture: String,
         tensors: List<TensorDescriptor>,
         headerAndTokenizerBytes: Long,
-        dataBytes: Long
+        dataBytes: Long,
+        contextBytesPerToken: Long?
     ): GgufRuntimeMemoryProfile {
         val byName = tensors.associateBy { it.name }
         val q4kToConvert = linkedSetOf<String>()
@@ -438,7 +457,30 @@ object GgufInspector {
             convertedWeightBytes = convertedBytes,
             auxiliaryBytes = auxiliaryBytes,
             unknownTensorCount = unknown,
-            fileBackedWeightBytes = fileBackedBytes
+            fileBackedWeightBytes = fileBackedBytes,
+            contextBytesPerToken = contextBytesPerToken
         )
+    }
+
+    /**
+     * The pinned worker allocates separate K and V caches, each as
+     * n_full_layers * context * kv_heads * head_dim * 4 bytes. Count all
+     * Qwen3.5 layers as full attention for a safe upper bound; Qwen3 uses
+     * every layer. Missing dimensions make the estimate incomplete.
+     */
+    private fun contextBytesPerToken(
+        architecture: String,
+        metadata: Map<String, Long>
+    ): Long? {
+        val prefix = when (architecture) {
+            "qwen3" -> "qwen3"
+            "qwen35" -> "qwen35"
+            else -> return null
+        }
+        val layers = metadata["$prefix.block_count"] ?: return null
+        val kvHeads = metadata["$prefix.attention.head_count_kv"] ?: return null
+        val headDim = metadata["$prefix.attention.key_length"] ?: return null
+        if (layers <= 0L || kvHeads <= 0L || headDim <= 0L) return null
+        return Math.multiplyExact(Math.multiplyExact(Math.multiplyExact(layers, kvHeads), headDim), 8L)
     }
 }
