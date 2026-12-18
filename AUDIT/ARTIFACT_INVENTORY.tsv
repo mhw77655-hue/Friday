@@ -45,3 +45,9 @@ run_id	artifact_id	name	size_bytes	state	note
 50335828833	17244304422	friday-jvm-junit-1	46940	available	PR #524 JVM shard 1
 50335828833	17244169514	friday-jvm-junit-0	43886	available	PR #524 JVM shard 0
 50335828833	17243038953	friday-jvm-junit-3	45963	available	PR #524 JVM shard 3
+50340952282	17247795145	friday-jvm-junit-4	46185	available	PR #525 current run; shard 4
+50340952282	17246987624	friday-jvm-junit-3	47510	available	PR #525 current run; shard 3
+50340952282	17246971379	friday-jvm-junit-2	45676	available	PR #525 current run; shard 2
+50340952282	17245693542	friday-jvm-junit-5	50815	available	PR #525 current run; shard 5 FAILED
+50340952282	17245533787	friday-jvm-junit-0	47080	available	PR #525 current run; shard 0 FAILED
+50340952282	17245429520	friday-jvm-junit-1	47121	available	PR #525 current run; shard 1
