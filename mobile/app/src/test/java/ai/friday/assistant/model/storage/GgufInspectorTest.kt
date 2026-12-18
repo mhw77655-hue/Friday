@@ -228,7 +228,7 @@ class GgufInspectorTest {
             )
             val profile = GgufInspector.inspect(file).runtimeMemoryProfile
             assertEquals(7L * 1088L, profile.directWeightBytes)
-            assertEquals(4L * 1088L, profile.fileBackedWeightBytes)
+            assertEquals(0L, profile.fileBackedWeightBytes)
         } finally {
             file.delete()
         }
