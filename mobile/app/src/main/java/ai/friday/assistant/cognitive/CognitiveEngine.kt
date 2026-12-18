@@ -927,16 +927,27 @@ class CognitiveEngine(
         val forgetter = memoryForgetter ?: return null
 
         ai.friday.assistant.memory.provenance.MemoryForgetter.forgetFragment(userText)?.let { fragment ->
-            // The REAL memory lookup: this engine's own memory store resolves the
-            // fragment to the concrete memory id + content being forgotten.
-            val target = memoryStore.queryMemories(userText, limit = 10)
+            // Search both memory authorities: the legacy body store and the
+            // graph that owns current production write-back. A body-store hit
+            // must not hide a separate graph node carrying the same forgotten fact.
+            val memoryTarget = memoryStore.queryMemories(userText, limit = 20)
                 .firstOrNull { it.content.contains(fragment, ignoreCase = true) }
-            // A graph-only or not-yet-indexed memory must still be tombstoned;
-            // absence from the legacy body store is not permission to ignore forget.
-            val content = target?.content ?: fragment
-            val sourceId = target?.id ?: "forget-fragment:${java.util.UUID.nameUUIDFromBytes(fragment.toByteArray(Charsets.UTF_8))}"
+            val graphTargets = graphStore?.allNodes().orEmpty().mapNotNull { node ->
+                val matchingField = listOf(node.subject, node.predicate, node.`object`)
+                    .firstOrNull { it.contains(fragment, ignoreCase = true) }
+                matchingField?.let { node.id to it }
+            }.take(50)
+            val targets = buildList {
+                memoryTarget?.let { add(it.id to it.content) }
+                addAll(graphTargets)
+            }.distinctBy { it.first }
+            val resolvedTargets = targets.ifEmpty {
+                listOf(
+                    "forget-fragment:${java.util.UUID.nameUUIDFromBytes(fragment.toByteArray(Charsets.UTF_8))}" to fragment
+                )
+            }
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                forgetter.forget(sourceId, content)
+                resolvedTargets.forEach { (sourceId, content) -> forgetter.forget(sourceId, content) }
             }
             val turnIndex = cognitiveResult.turnIndex
             recordTurnTrace(
