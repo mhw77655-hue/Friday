@@ -134,7 +134,7 @@ data class ModelWorkingSetEstimate(
     init {
         require(modelFileBytes > 0L)
         require(directWeightBytes >= 0L && convertedWeightBytes >= 0L && auxiliaryBytes >= 0L)
-        val totalWeightBytes = Math.addExact(
+        Math.addExact(
             Math.addExact(directWeightBytes, convertedWeightBytes),
             auxiliaryBytes
         )
