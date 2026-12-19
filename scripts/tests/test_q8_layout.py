@@ -63,6 +63,21 @@ def dequant_engine(row: bytes, blocks: int):
     return values
 
 
+def run_checked_command(command, operation: str):
+    """Run a tool while preserving diagnostics when its exit status is non-zero."""
+    result = subprocess.run(
+        command, check=False, capture_output=True, text=True
+    )
+    if result.returncode != 0:
+        raise AssertionError(
+            f"{operation} failed with exit code {result.returncode}. "
+            f"Command: {command!r}\\n"
+            f"stdout:\\n{result.stdout}\\n"
+            f"stderr:\\n{result.stderr}"
+        )
+    return result
+
+
 def run_actual_gg_q8_rows(source: Path, assembler: str, linker: str, qemu: str,
                           blocks: int, rows: int, input_bytes=None):
     text = source.read_text(encoding="utf-8")
