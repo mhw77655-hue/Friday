@@ -54,15 +54,15 @@ def run_actual_gg_q8_rows(source: Path, assembler: str, linker: str, qemu: str,
         raise AssertionError("pinned gguf.s does not contain a complete gg_q8_rows routine")
     routine = text[start:end]
     k = blocks * 32
-    source_rows = []
-    for row in range(rows):
-        packed = bytearray()
-        for block in range(blocks):
-            scale = 0.015625 * (1 + row * blocks + block)
-            quantized = [((i * 7 + block * 11 + row * 13) % 255) - 127 for i in range(32)]
-            packed.extend(struct.pack("<e32b", scale, *quantized))
-        source_rows.append(bytes(packed))
     if input_bytes is None:
+        source_rows = []
+        for row in range(rows):
+            packed = bytearray()
+            for block in range(blocks):
+                scale = 0.015625 * (1 + row * blocks + block)
+                quantized = [((i * 7 + block * 11 + row * 13) % 255) - 127 for i in range(32)]
+                packed.extend(struct.pack("<e32b", scale, *quantized))
+            source_rows.append(bytes(packed))
         input_bytes = b"".join(source_rows)
     if len(input_bytes) != rows * blocks * 34:
         raise ValueError("actual Q8_0 input bytes do not match row/block geometry")
