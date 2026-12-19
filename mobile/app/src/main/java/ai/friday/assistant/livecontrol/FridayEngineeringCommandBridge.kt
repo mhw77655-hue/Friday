@@ -983,7 +983,10 @@ internal object FridayEngineeringCommandBridge {
             .put("auxiliary_mb", mib(profile.auxiliaryBytes))
             .put("estimated_resident_mb", mib(residentBytes))
             .put("total_weight_working_set_mb", mib(totalWeightBytes))
-            .put("estimated_weight_working_set_mb", admission?.estimatedWeightWorkingSetMb ?: mib(totalWeightBytes))
+            .put(
+                "estimated_weight_working_set_mb",
+                admission?.estimatedWeightWorkingSetMb?.takeIf { it > 0L } ?: mib(totalWeightBytes)
+            )
             .put("context_bytes_per_token", profile.contextBytesPerToken ?: JSONObject.NULL)
             .put("estimated_context_memory_mb", admission?.estimatedContextMemoryMb ?: JSONObject.NULL)
             .put("resident_weights_already_loaded", admission?.residentWeightsAlreadyLoaded ?: false)
