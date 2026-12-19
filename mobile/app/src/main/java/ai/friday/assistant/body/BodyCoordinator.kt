@@ -146,9 +146,8 @@ class BodyCoordinator(
     private val phoneCommandOrchestrator by lazy {
         ai.friday.assistant.voice.PhoneCommandOrchestrator(
             decisionTool = {
-                phoneDecisionTool ?: ai.friday.assistant.voice.FridayPhoneDecisionTool { _, _, _ -> null }
+                phoneDecisionTool ?: ai.friday.assistant.voice.FridayPhoneDecisionTool()
             },
-            remoteConfigured = { ai.friday.assistant.policy.FridayLocalOnlyPolicy.remotePhoneDecisionEnabled },
             execute = { command ->
                 withContext(Dispatchers.Main.immediate) {
                     ai.friday.assistant.voice.PhoneCommandInterpreter.dispatch(command)
