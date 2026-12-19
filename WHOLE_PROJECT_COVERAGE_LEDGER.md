@@ -1018,3 +1018,32 @@ The main architecture mismatch is not merely that Builder lacks a free worker. T
 - `mobile/app/src/main/cpp/CMakeLists.txt` currently fails the build if the Node library or headers are absent; the release build therefore depends on this external Node/OmniRoute toolchain even though the user's requested AI runtime is on-device and the live Builder reports no cloud worker.
 - The server manifest says it binds to `127.0.0.1:20128`, stores under Friday's `noBackupFilesDir`, and uses an embedded JNI runtime. It is a loopback gateway to OmniRoute subscription providers, not a local model engine.
 - This build chain is the source of the 90.4 MiB `libnode.so` payload and must be removed or replaced if the zero-cloud policy is enforced. The local-only implementation must preserve the independent Silero VAD JNI target in CMake.
+
+
+## CI-generated full source/test/capability inventories — run #50440368012
+
+The workflow's whole-repository inventory and Kotlin vision audit completed successfully; artifacts were downloaded and inspected.
+
+### Source inventory / heuristic audit
+- 1,225 tracked code/config files inventoried; 220,623 lines.
+- 635 production Kotlin files passed through the whole-file vision audit.
+- 48 Python files syntax-compiled; 8 shell scripts syntax-checked.
+- Main audit JSON reports 338 heuristic deviations, 615 observations, 0 model calls. Deviation categories: 238 named-wire, 59 flat-threshold, 32 fixed-classification, 9 meaning-arbiter. These are rubric findings, not verified defects; many fixed enums and numeric limits are legitimate. Every item requires evidence before changing.
+- The audit's self-check reports 7 deviations and 6 observations. It is a static rubric tool, not a test of runtime behavior.
+
+### Test mapping
+- `source-test-map.tsv` maps 635 production Kotlin files: 261 by symbol-reference and 231 by filename (492 with at least one candidate test); **143 have no mapped test candidate**.
+- This is lexical mapping only. It does not prove the candidate test exercises the production path, asserts meaningful behavior, or can fail when the defect is present.
+- The main tree contains 469 test-source files, while the audit map is limited to 635 production Kotlin files. Per-test assertion and reachability review remains not examined for most files.
+
+### Whole-app code trace
+- 1,261 source files, 239,085 lines, 10,066 symbols, 11,215 unique lexical call edges, 11,467 ambiguous call sites.
+- No failure stack-frame trace was supplied to this artifact; its zero failure locations means **no logs were supplied**, not that runtime has no failures.
+- The trace explicitly warns it is a navigation aid, not proof of runtime reachability. It cannot resolve the dormant GlobalNervousSystem vs production UPA question by itself.
+
+### Sentinel static capability inventory
+- 635 production Kotlin files; 13 manifest permissions; 13 manifest components; 37 SharedPreferences; 0 DataStore; 0 Room; 2 SQLite databases; 115 app-private file path candidates; 10 WorkManager workers; 11 source-declared network hosts.
+- Every host/worker/resource in this artifact has `runtime_verified=false`; treat them as source-declared only.
+- The 11 hosts include Anthropic, OpenAI/auth, Typesafe/Jev, OVHcloud hosted inference, GitHub, Hugging Face, neomas.app and Railway. This confirms the external AI/cloud surface found in Settings and source. GitHub/Hugging Face delivery hosts are separable from cloud inference; Railway live-control is a separate control-plane dependency.
+- The 37 SharedPreferences include credential/consent stores for Anthropic, ChatGPT Plan Seat, OmniRoute, Jev, GitHub reporting and live control. Values were not read. Credential contents remain **NOT EXAMINED** for privacy.
+- Two SQLite databases are `galaxy_memory_graph.db` and `galaxy_memory_vectors.db`. The app-private file path list includes persistent identity/experience, memory provenance, model vault, task/approval, voice and OmniRoute runtime stores.
