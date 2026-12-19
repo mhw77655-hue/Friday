@@ -965,3 +965,16 @@ Source tree snapshot: `35e6cd8a079a2996505c9b3f8fe5bf12d2541542`; Git tree conta
 - Test-source file count includes Kotlin/Java/Python/shell test files under source test roots; it is a file inventory, not a count of individual test methods.
 - PR-only test files in PR #523/#524/#525 are not part of this main-tree snapshot; they are tracked separately in the PR audit sections.
 - Test methods, test assertions, mock/fake usage, and reachability still require a per-file review. CI pass/fail does not prove that a test could fail for the intended defect.
+
+
+## Repository size and binary footprint — main 35e6cd8
+
+- GitHub repository metadata: public, default branch `main`, reported repository size **209,210 KiB** (~204.3 MiB).
+- Complete main tree: 1,800 entries, 1,470 blobs, current working-tree blob bytes **183,817,065** (~175.3 MiB), 8 blobs larger than 1 MiB.
+- Largest current blobs:
+  - Sherpa ONNX Android AAR `local-repo/com/k2fsa/sherpa/onnx/sherpa-onnx-android/1.13.2/sherpa-onnx-android-1.13.2.aar`: 56,655,608 bytes (~54.03 MiB).
+  - `jniLibs/arm64-v8a/libonnxruntime.so`: 25,831,632 bytes (~24.63 MiB).
+  - Four root ZIPs `New Folder 2.zip`, `New Folder 1.zip`, `New folder.zip`, `New Folder 3.zip`: combined 74,676,569 bytes (~71.2 MiB). Their contents, licensing, origin and runtime necessity are **NOT EXAMINED**. They are suspiciously named and large; do not delete until contents and history are verified.
+  - Sherpa ONNX JNI/C API binaries: 4.41 MiB and 4.13 MiB, plus C++ API 0.40 MiB.
+- The 4 root ZIPs alone are ~40.6% of current tree blob bytes. The AAR and ONNX runtime are large but likely production dependencies; their exact license and duplicate status still need verification.
+- Current-tree size versus repository size suggests additional historical object storage, but exact git-history bloat/commit count has not been measured. No destructive cleanup performed.
