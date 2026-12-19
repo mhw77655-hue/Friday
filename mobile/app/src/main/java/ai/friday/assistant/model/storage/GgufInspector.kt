@@ -22,7 +22,7 @@ data class GgufRuntimeMemoryProfile(
     val contextBytesPerToken: Long? = null
 ) {
     init {
-        val totalWeightBytes = Math.addExact(
+        Math.addExact(
             Math.addExact(directWeightBytes, convertedWeightBytes),
             auxiliaryBytes
         )
