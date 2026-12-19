@@ -60,7 +60,7 @@ class ExactPatchApplicationTest(unittest.TestCase):
         eligibility = patch[start:end]
         self.assertIn("cmp     x17, #0", eligibility)
         self.assertIn("b.ne    .Lml_plan_anon", eligibility)
-        self.assertIn("cmp     x3, #MF_GG_Q8_0", eligibility)
+        self.assertIn("cmp     x3, #MF_ASMBIN", eligibility)
         self.assertNotIn("MF_GG_Q4_K", eligibility)
         self.assertIn("gg_q4k_rows: it permutes packed codes and scale metadata", patch)
         self.assertIn("HDR_LAYER_STRIDE", patch)
@@ -71,8 +71,11 @@ class ExactPatchApplicationTest(unittest.TestCase):
             Path(__file__).resolve().parents[1]
             / "patches/llm.asm/0001-demand-page-direct-matrices.patch"
         ).read_text(encoding="utf-8")
-        self.assertIn("SAFETY HOLD: GGUF Q8_0 bytes are not the engine's gg_q8_rows layout", patch)
-        self.assertIn("+        b       .Lml_plan_anon", patch)
+        self.assertIn("SAFETY HOLD: raw GGUF Q8_0 bytes are not the engine's gg_q8_rows layout", patch)
+        self.assertIn("+        cmp     x16, #1", patch)
+        self.assertIn("+        b.eq    .Lml_plan_anon", patch)
+        self.assertIn("+        cmp     x16, #0", patch)
+        self.assertIn("MF_ASMBIN", patch)
         self.assertIn("gg_q8_rows", patch)
 
     def test_file_backed_matrix_uses_common_completion_with_mapped_pointer(self):
