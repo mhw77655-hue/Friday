@@ -104,6 +104,15 @@ class FridayEngineeringCommandBridgeModelStatusTest {
         )
 
         assertEquals("admitted", json.getString("status"))
+        assertEquals(0L, json.getLong("file_backed_weight_mb"))
+        assertFalse(json.getBoolean("file_backed_layout_verified"))
+        assertEquals(
+            "no_verifier_backed_native_layout_proof_all_weight_bytes_are_anonymous",
+            json.getString("file_backed_accounting_semantics")
+        )
+        assertEquals(612L, json.getLong("anonymous_resident_mb"))
+        assertEquals(612L, json.getLong("estimated_resident_mb"))
+        assertEquals(612L, json.getLong("total_weight_working_set_mb"))
         assertEquals(229_376L, json.getLong("context_bytes_per_token"))
         assertEquals(112L, json.getLong("estimated_context_memory_mb"))
         assertEquals(2_772L, json.getLong("required_memory_mb"))
