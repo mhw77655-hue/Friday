@@ -322,3 +322,10 @@ These live facts establish the true first blocker: the phone currently answers t
 
 - OpenCV Zoo's YuNet directory says its files are MIT-licensed, and the overall Zoo repository is Apache-2.0. However, an open issue #320 (opened 2026-10-29, still open when checked 2026-12-19) explicitly asks whether the released pretrained weights are covered by MIT despite WIDER FACE's non-commercial licence; no maintainer answer was visible. Do not silently treat the model weights as cleared solely from the README. A model-license/provenance review is required before adopting YuNet.
 - The replacement for ML Kit therefore remains not selected. Evaluate a legally clear open-source on-device detector or explicitly disable the optional camera-presence feature until a compliant model is verified; do not replace one vendor dependency with another unverified model.
+
+
+### Device identity and inspection boundary
+
+- A fresh Live Status check confirms the phone is connected/enrolled, not revoked, snapshot fresh (27.8 seconds old), app versionName 1.0.1516, and installed source revision 8d4d127ff443ea2ead08c17008d1226f9a953bfb.
+- The current Live Control v2 allowlist does not expose package inventory scanning or an installed versionCode/APK certificate SHA operation. The capability manifest says physical_device_install_verified=false. Therefore versionCode, signing certificate and exact installed APK SHA are NOT EXAMINED/NOT VERIFIED through the current interface; do not infer them from versionName.
+- The allowed process-exit operation exposes five native-crash classifications but not raw tombstone/stack-trace files. Exact native crash causes remain NOT EXAMINED because no authorized raw-crash-log operation is available.
