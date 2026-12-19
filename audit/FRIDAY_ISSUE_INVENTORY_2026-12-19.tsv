@@ -1,0 +1,529 @@
+# Issue endpoint inventory (includes PR-linked issue records)
+Snapshot 2026-12-19
+Count 525
+number	state	title	created_at	updated_at	comments	labels	is_pull_request	url
+525	open	fix: wire production memory forget across all local carriers	2026-12-18T16:35:20Z	2026-12-19T03:51:22Z	0		true	https://github.com/mhw77655-hue/Friday/pull/525
+524	open	security: keep private Friday state out of implicit Android backups	2026-12-18T16:15:32Z	2026-12-19T03:40:47Z	0		true	https://github.com/mhw77655-hue/Friday/pull/524
+523	open	feat(inference): demand-page direct dense model weights	2026-12-17T21:31:04Z	2026-12-19T03:52:07Z	0		true	https://github.com/mhw77655-hue/Friday/pull/523
+522	closed	Use Android speech dialog as primary voice input route	2026-12-17T19:02:52Z	2026-12-17T19:33:35Z	0		true	https://github.com/mhw77655-hue/Friday/pull/522
+521	closed	Give voice recognition natural conversational pause tolerance	2026-12-17T18:57:14Z	2026-12-17T19:02:50Z	1		true	https://github.com/mhw77655-hue/Friday/pull/521
+520	closed	fix(voice): make Listen test self-explaining and add system dialog fallback	2026-12-17T16:43:17Z	2026-12-17T17:55:52Z	0		true	https://github.com/mhw77655-hue/Friday/pull/520
+519	closed	Verify Android system TTS defaults for English and Arabic	2026-12-17T02:16:26Z	2026-12-17T02:21:24Z	0		true	https://github.com/mhw77655-hue/Friday/pull/519
+518	closed	Replace voice default with simple Android system speech	2026-12-16T23:57:52Z	2026-12-17T00:33:13Z	0		true	https://github.com/mhw77655-hue/Friday/pull/518
+517	closed	feat(voice): prove microphone audio path with Listen trace	2026-12-16T19:53:13Z	2026-12-16T22:34:41Z	0		true	https://github.com/mhw77655-hue/Friday/pull/517
+516	closed	fix(voice): restore VAD fallback and correct speech support diagnostics	2026-12-16T16:52:00Z	2026-12-16T18:09:57Z	0		true	https://github.com/mhw77655-hue/Friday/pull/516
+515	closed	fix(live-control): accept current Android inference capabilities	2026-12-16T16:39:58Z	2026-12-16T16:40:23Z	0		true	https://github.com/mhw77655-hue/Friday/pull/515
+514	closed	fix(live-control): align v5 inspection schema with voice diagnostics	2026-12-16T16:35:35Z	2026-12-16T16:38:24Z	0		true	https://github.com/mhw77655-hue/Friday/pull/514
+513	closed	fix(voice): persist voice-habitat synthesis and playback failures	2026-12-16T06:00:50Z	2026-12-16T06:43:39Z	0		true	https://github.com/mhw77655-hue/Friday/pull/513
+512	closed	fix(voice): retain every local STT fallback failure	2026-12-16T05:54:43Z	2026-12-16T06:43:36Z	0		true	https://github.com/mhw77655-hue/Friday/pull/512
+511	closed	fix(voice): report real en-US and ar-EG on-device support	2026-12-16T05:53:02Z	2026-12-16T07:14:34Z	0		true	https://github.com/mhw77655-hue/Friday/pull/511
+510	closed	fix(voice): retry asynchronous Android TTS failures	2026-12-16T05:08:44Z	2026-12-16T06:43:32Z	0		true	https://github.com/mhw77655-hue/Friday/pull/510
+509	closed	Fix voice input visibility and isolate system TTS test	2026-12-16T03:45:20Z	2026-12-16T05:05:17Z	0		true	https://github.com/mhw77655-hue/Friday/pull/509
+508	closed	feat(vscreen): add scoped display wake lock and idle cleanup	2026-12-16T00:40:34Z	2026-12-16T01:27:09Z	0		true	https://github.com/mhw77655-hue/Friday/pull/508
+507	closed	fix(shizuku): replace stale UserService records before rebinding	2026-12-16T00:30:09Z	2026-12-16T00:56:21Z	0		true	https://github.com/mhw77655-hue/Friday/pull/507
+506	closed	feat(android): enable Friday accessibility through Shizuku	2026-12-15T21:01:42Z	2026-12-16T00:36:07Z	0		true	https://github.com/mhw77655-hue/Friday/pull/506
+505	open	Friday automated maintenance: build or test failure	2026-12-15T21:00:02Z	2026-12-19T03:34:36Z	2		false	https://github.com/mhw77655-hue/Friday/issues/505
+504	closed	fix(live-control): preserve legacy v5 snapshot compatibility	2026-12-15T20:45:27Z	2026-12-15T20:46:24Z	0		true	https://github.com/mhw77655-hue/Friday/pull/504
+503	closed	fix(live-control): align v5 inspection snapshot contract	2026-12-15T20:34:05Z	2026-12-15T20:43:02Z	2		true	https://github.com/mhw77655-hue/Friday/pull/503
+502	open	fix(shizuku): replace stale UserService before rebinding	2026-12-15T20:20:56Z	2026-12-15T20:26:31Z	0		true	https://github.com/mhw77655-hue/Friday/pull/502
+501	open	Enable memory-safe dense resident inference on constrained 7–8 GiB Android devices	2026-12-15T20:19:11Z	2026-12-19T02:13:06Z	3		false	https://github.com/mhw77655-hue/Friday/issues/501
+500	closed	build: improve Friday packaging without blocking functional delivery	2026-12-15T16:18:16Z	2026-12-15T20:24:03Z	0		true	https://github.com/mhw77655-hue/Friday/pull/500
+499	closed	diag(cognition): sample memory around production turns	2026-12-15T16:17:20Z	2026-12-15T20:23:59Z	0		true	https://github.com/mhw77655-hue/Friday/pull/499
+498	closed	fix(diagnostics): make failure-to-source traces trustworthy	2026-12-15T16:14:01Z	2026-12-15T20:23:56Z	0		true	https://github.com/mhw77655-hue/Friday/pull/498
+497	closed	feat(memory): add native POINT embeddings from the warm local model	2026-12-15T16:08:17Z	2026-12-15T20:24:07Z	0		true	https://github.com/mhw77655-hue/Friday/pull/497
+496	closed	feat(memory): add native POINT embeddings from the warm local model	2026-12-15T16:05:45Z	2026-12-15T16:08:27Z	0		true	https://github.com/mhw77655-hue/Friday/pull/496
+495	closed	feat(voice): trace the production STT-to-reply lifecycle	2026-12-15T12:24:11Z	2026-12-15T16:07:48Z	0		true	https://github.com/mhw77655-hue/Friday/pull/495
+494	closed	fix(ci): prepare embedded OmniRoute in current-main candidate sandbox	2026-12-15T12:18:39Z	2026-12-15T15:11:40Z	0		true	https://github.com/mhw77655-hue/Friday/pull/494
+493	closed	feat(memory): add native POINT embeddings from the warm local model	2026-12-15T05:48:52Z	2026-12-15T16:05:51Z	0		true	https://github.com/mhw77655-hue/Friday/pull/493
+492	closed	feat(memory): add native POINT embeddings from the warm local model	2026-12-15T05:32:43Z	2026-12-15T05:48:59Z	0		true	https://github.com/mhw77655-hue/Friday/pull/492
+491	closed	fix(ci): prepare embedded OmniRoute runtime in candidate sandbox	2026-12-15T05:06:24Z	2026-12-15T12:19:08Z	1		true	https://github.com/mhw77655-hue/Friday/pull/491
+490	closed	feat(diagnostics): add bounded cross-process runtime forensic tracing	2026-12-15T05:04:05Z	2026-12-15T05:43:09Z	0		true	https://github.com/mhw77655-hue/Friday/pull/490
+489	closed	fix(shizuku): recover orphaned Friday UserService processes	2026-12-15T04:37:07Z	2026-12-15T04:58:07Z	0		true	https://github.com/mhw77655-hue/Friday/pull/489
+488	closed	fix(shizuku): contain interrupted shell output reader shutdown	2026-12-15T04:35:26Z	2026-12-15T04:58:05Z	0		true	https://github.com/mhw77655-hue/Friday/pull/488
+487	closed	Friday automated maintenance: build or test failure	2026-12-15T04:16:49Z	2026-12-15T16:25:45Z	3		false	https://github.com/mhw77655-hue/Friday/issues/487
+486	closed	fix(diagnostics): reconcile imported model inventory counts	2026-12-15T03:18:02Z	2026-12-15T05:04:25Z	1		true	https://github.com/mhw77655-hue/Friday/pull/486
+485	closed	fix(models): verify imported GGUF integrity before activation	2026-12-15T02:44:45Z	2026-12-15T04:58:27Z	0		true	https://github.com/mhw77655-hue/Friday/pull/485
+484	closed	Friday automated maintenance: build or test failure	2026-12-15T00:35:20Z	2026-12-15T02:43:21Z	0		false	https://github.com/mhw77655-hue/Friday/issues/484
+483	closed	Repair Friday 1.0.1463 forensic defects and reconcile acceptance findings	2026-12-14T22:24:15Z	2026-12-15T04:57:59Z	0		true	https://github.com/mhw77655-hue/Friday/pull/483
+482	open	[Friday Task friday-maint-2463-20261214] Friday one-button maintenance 1.0.1463	2026-12-14T21:46:31Z	2026-12-15T20:25:52Z	7		false	https://github.com/mhw77655-hue/Friday/issues/482
+481	closed	docs: record verified 1.0.1463 candidate and remaining acceptance gates	2026-12-14T16:33:17Z	2026-12-14T23:39:02Z	0		true	https://github.com/mhw77655-hue/Friday/pull/481
+480	closed	Report missing on-device semantic embedding capability	2026-12-14T11:56:00Z	2026-12-14T14:26:00Z	0		true	https://github.com/mhw77655-hue/Friday/pull/480
+479	closed	Fix remaining forensic diagnostics defects	2026-12-14T06:17:55Z	2026-12-14T11:52:32Z	0		true	https://github.com/mhw77655-hue/Friday/pull/479
+478	closed	build: improve Friday packaging without blocking functional delivery	2026-12-14T04:48:27Z	2026-12-15T16:18:18Z	0		true	https://github.com/mhw77655-hue/Friday/pull/478
+477	closed	docs: record successful post-merge CI verification	2026-12-14T03:58:28Z	2026-12-14T03:59:36Z	0		true	https://github.com/mhw77655-hue/Friday/pull/477
+476	closed	Repair forensic audit findings: model diagnostics, process evidence and Live Control lifecycle	2026-12-13T22:14:42Z	2026-12-14T03:01:51Z	0		true	https://github.com/mhw77655-hue/Friday/pull/476
+475	closed	fix(builder): preserve failure evidence and mark fallback turns degraded	2026-12-13T20:49:53Z	2026-12-14T02:24:15Z	0		true	https://github.com/mhw77655-hue/Friday/pull/475
+474	closed	Friday automated maintenance: build or test failure	2026-12-13T03:34:24Z	2026-12-15T00:16:19Z	3		false	https://github.com/mhw77655-hue/Friday/issues/474
+473	closed	feat(omniroute): embed Node 24 Android runtime foundation	2026-12-13T03:31:48Z	2026-12-15T12:24:42Z	1		true	https://github.com/mhw77655-hue/Friday/pull/473
+472	closed	Embed OmniRoute runtime inside Friday Android APK	2026-12-13T03:15:24Z	2026-12-13T15:35:45Z	0		true	https://github.com/mhw77655-hue/Friday/pull/472
+471	closed	test(settings): stabilize first runtime toggle interaction	2026-12-12T23:44:14Z	2026-12-13T00:31:34Z	0		true	https://github.com/mhw77655-hue/Friday/pull/471
+470	closed	feat(antigem): ingest redacted diagnostic reports into Builder	2026-12-12T22:04:25Z	2026-12-12T22:22:05Z	0		true	https://github.com/mhw77655-hue/Friday/pull/470
+469	closed	Friday automated maintenance: build or test failure	2026-12-12T09:49:54Z	2026-12-13T01:51:20Z	1		false	https://github.com/mhw77655-hue/Friday/issues/469
+468	closed	Replace Builder local/free-tier dependencies with OmniRoute	2026-12-12T09:38:02Z	2026-12-12T16:54:15Z	0		true	https://github.com/mhw77655-hue/Friday/pull/468
+467	closed	fix(cognition): repair unadmitted neural turns and resident model selection	2026-12-12T08:53:17Z	2026-12-12T09:10:14Z	1		true	https://github.com/mhw77655-hue/Friday/pull/467
+466	closed	fix(memory): keep cognition available when embeddings are offline	2026-12-12T04:38:53Z	2026-12-12T06:36:34Z	0		true	https://github.com/mhw77655-hue/Friday/pull/466
+465	open	[Friday Task friday-maint-2410-20261212] Friday one-button maintenance 1.0.1410	2026-12-12T03:29:25Z	2026-12-12T03:29:25Z	0		false	https://github.com/mhw77655-hue/Friday/issues/465
+464	closed	feat(voice): wire production turn lifecycle diagnostics	2026-12-11T20:47:29Z	2026-12-15T12:24:25Z	1		true	https://github.com/mhw77655-hue/Friday/pull/464
+463	closed	fix(builder): recover superseded objective queue wakeups	2026-12-11T20:35:48Z	2026-12-12T21:56:34Z	1		true	https://github.com/mhw77655-hue/Friday/pull/463
+462	closed	Friday automated maintenance: build or test failure	2026-12-11T19:54:40Z	2026-12-12T07:44:27Z	1		false	https://github.com/mhw77655-hue/Friday/issues/462
+461	closed	fix(builder): expose cloud decomposition work outcomes	2026-12-11T19:52:09Z	2026-12-11T20:33:47Z	0		true	https://github.com/mhw77655-hue/Friday/pull/461
+460	closed	fix(inference): propagate resolved model identity across IPC	2026-12-11T19:44:04Z	2026-12-11T20:05:55Z	0		true	https://github.com/mhw77655-hue/Friday/pull/460
+459	closed	fix(runtime): align model admission and unblock Builder kicks	2026-12-11T00:49:09Z	2026-12-11T01:42:04Z	0		true	https://github.com/mhw77655-hue/Friday/pull/459
+458	closed	fix(ci): align build-only sandbox evidence path	2026-12-11T00:04:27Z	2026-12-11T00:11:16Z	0		true	https://github.com/mhw77655-hue/Friday/pull/458
+457	closed	Friday automated maintenance: build or test failure	2026-12-10T23:41:49Z	2026-12-11T19:45:50Z	1		false	https://github.com/mhw77655-hue/Friday/issues/457
+456	closed	fix(builder): enforce build/lint-only candidate sandbox	2026-12-10T23:41:07Z	2026-12-11T00:01:09Z	0		true	https://github.com/mhw77655-hue/Friday/pull/456
+455	closed	docs(plan): correct Dec 11 post-merge delivery checkpoint	2026-12-10T23:34:09Z	2026-12-10T23:34:21Z	0		true	https://github.com/mhw77655-hue/Friday/pull/455
+454	closed	Expose Builder follow-up execution in live status	2026-12-10T23:21:39Z	2026-12-10T23:27:15Z	0		true	https://github.com/mhw77655-hue/Friday/pull/454
+453	closed	Fix resident inference admission and verify offline generation	2026-12-10T23:13:17Z	2026-12-10T23:32:49Z	0		true	https://github.com/mhw77655-hue/Friday/pull/453
+452	closed	Use fresh Shizuku CPU telemetry when app procfs is blocked	2026-12-10T23:06:47Z	2026-12-10T23:13:33Z	0		true	https://github.com/mhw77655-hue/Friday/pull/452
+451	closed	Friday automated maintenance: build or test failure	2026-12-10T19:43:42Z	2026-12-10T23:30:21Z	0		false	https://github.com/mhw77655-hue/Friday/issues/451
+450	closed	Fix Builder cloud worker observability	2026-12-10T19:40:46Z	2026-12-10T23:09:00Z	0		true	https://github.com/mhw77655-hue/Friday/pull/450
+449	closed	fix(model): stop reclaiming resident model for reserve-only pressure	2026-12-10T18:45:55Z	2026-12-10T19:08:28Z	1		true	https://github.com/mhw77655-hue/Friday/pull/449
+448	closed	fix(builder): route public work to free inference safely	2026-12-10T17:57:24Z	2026-12-10T18:14:29Z	0		true	https://github.com/mhw77655-hue/Friday/pull/448
+447	closed	fix(builder): repair free-provider marker delegation	2026-12-10T17:24:21Z	2026-12-10T17:24:37Z	0		true	https://github.com/mhw77655-hue/Friday/pull/447
+446	closed	feat(builder): add free OVH Olala inference for public tasks	2026-12-10T17:18:26Z	2026-12-10T17:20:20Z	0		true	https://github.com/mhw77655-hue/Friday/pull/446
+445	closed	feat(builder): add free OVH inference and reliable signed candidate path	2026-12-10T17:17:18Z	2026-12-10T17:19:23Z	0		true	https://github.com/mhw77655-hue/Friday/pull/445
+444	closed	Register zero-price OVH Olala as Builder inference resource	2026-12-10T17:12:15Z	2026-12-13T01:51:15Z	8		false	https://github.com/mhw77655-hue/Friday/issues/444
+443	closed	fix(model): activate resident GGUF catalog assets in the resident tier	2026-12-10T17:01:13Z	2026-12-10T17:01:36Z	0		true	https://github.com/mhw77655-hue/Friday/pull/443
+442	closed	docs(plan): synchronize packaged delivery plan with canonical roadmap	2026-12-10T16:59:28Z	2026-12-10T16:59:40Z	0		true	https://github.com/mhw77655-hue/Friday/pull/442
+441	closed	docs(plan): integrate Microbrain X and adaptive cognition into December delivery	2026-12-10T16:54:32Z	2026-12-10T16:55:13Z	0		true	https://github.com/mhw77655-hue/Friday/pull/441
+440	closed	Fix host CPU and memory telemetry sampling	2026-12-10T14:55:46Z	2026-12-10T15:44:40Z	0		true	https://github.com/mhw77655-hue/Friday/pull/440
+439	closed	[skip ci] Build: move full source audit off the release critical path	2026-12-10T07:10:44Z	2026-12-10T07:11:46Z	0		true	https://github.com/mhw77655-hue/Friday/pull/439
+438	closed	[skip ci] Build: make phone acceptance the default	2026-12-10T07:04:44Z	2026-12-10T07:05:20Z	0		true	https://github.com/mhw77655-hue/Friday/pull/438
+437	closed	[skip ci] Builder: permit local planning without GitHub credentials	2026-12-10T07:02:29Z	2026-12-10T07:02:58Z	0		true	https://github.com/mhw77655-hue/Friday/pull/437
+436	closed	perf(ci): avoid reinstalling cached Android SDK components	2026-12-10T06:49:51Z	2026-12-10T06:50:04Z	0		true	https://github.com/mhw77655-hue/Friday/pull/436
+435	closed	Fix misleading offline model admission failures	2026-12-10T05:06:51Z	2026-12-10T05:11:31Z	0		true	https://github.com/mhw77655-hue/Friday/pull/435
+434	closed	Remove Kilo and make Builder GitHub-only	2026-12-10T04:53:56Z	2026-12-10T06:10:59Z	0		true	https://github.com/mhw77655-hue/Friday/pull/434
+433	closed	fix(builder): use Actions API for fine-grained GitHub tokens	2026-12-10T04:11:58Z	2026-12-10T04:43:40Z	0		true	https://github.com/mhw77655-hue/Friday/pull/433
+432	closed	fix(environment): activate custom profiles from the Environment screen	2026-12-10T02:49:45Z	2026-12-11T19:56:49Z	1		true	https://github.com/mhw77655-hue/Friday/pull/432
+431	closed	Replace chat/session UI with Presence and restore local neural inference	2026-12-10T01:11:27Z	2026-12-10T06:05:32Z	0		true	https://github.com/mhw77655-hue/Friday/pull/431
+430	closed	fix(app): integrate session, settings, conversation, task and video repairs	2026-12-10T00:21:39Z	2026-12-10T23:31:28Z	0		true	https://github.com/mhw77655-hue/Friday/pull/430
+429	closed	test(settings): stabilize keep-alive toggle visibility assertion	2026-12-10T00:18:57Z	2026-12-10T00:22:04Z	0		true	https://github.com/mhw77655-hue/Friday/pull/429
+428	closed	fix(sessions): serialize startup loading and session mutations	2026-12-10T00:13:25Z	2026-12-10T00:22:02Z	0		true	https://github.com/mhw77655-hue/Friday/pull/428
+427	closed	fix(video): remove direction to hidden unfinished Video Experience	2026-12-10T00:07:10Z	2026-12-10T00:22:52Z	1		true	https://github.com/mhw77655-hue/Friday/pull/427
+426	closed	fix(conversation): stop calling provider success verified	2026-12-09T23:58:17Z	2026-12-10T00:22:51Z	2		true	https://github.com/mhw77655-hue/Friday/pull/426
+425	closed	fix(home): distinguish engine readiness from neural model readiness	2026-12-09T23:51:14Z	2026-12-10T00:15:43Z	0		true	https://github.com/mhw77655-hue/Friday/pull/425
+424	closed	fix(github): clarify Builder token permission verification	2026-12-09T23:26:59Z	2026-12-09T23:55:43Z	0		true	https://github.com/mhw77655-hue/Friday/pull/424
+423	closed	feat(models): add owner-confirmed pinned resident model provisioning	2026-12-09T23:26:23Z	2026-12-10T23:31:33Z	5		true	https://github.com/mhw77655-hue/Friday/pull/423
+422	closed	fix(model): preserve parsed working-set admission on streamed turns	2026-12-09T22:38:24Z	2026-12-09T22:56:40Z	0		true	https://github.com/mhw77655-hue/Friday/pull/422
+421	open	CRITICAL: provision and activate a real resident neural model on the owner's phone	2026-12-09T22:38:08Z	2026-12-15T23:38:11Z	27		false	https://github.com/mhw77655-hue/Friday/issues/421
+420	closed	fix(nae): preserve measured CPU and thermal provenance	2026-12-09T21:25:29Z	2026-12-09T22:05:03Z	0		true	https://github.com/mhw77655-hue/Friday/pull/420
+419	closed	docs(plan): finalize Sessions and Settings acceptance evidence	2026-12-09T20:45:42Z	2026-12-09T21:18:31Z	0		true	https://github.com/mhw77655-hue/Friday/pull/419
+418	closed	docs(plan): record Sessions acceptance and current release gate	2026-12-09T20:39:31Z	2026-12-09T20:45:47Z	1		true	https://github.com/mhw77655-hue/Friday/pull/418
+417	closed	test(settings): isolate Keep Friday alive toggle persistence failure	2026-12-09T20:31:44Z	2026-12-09T20:44:50Z	0		true	https://github.com/mhw77655-hue/Friday/pull/417
+416	closed	test(sessions): add direct screen persistence acceptance	2026-12-09T19:41:55Z	2026-12-09T20:38:29Z	2		true	https://github.com/mhw77655-hue/Friday/pull/416
+415	closed	test(settings): cover GitHub repository read-access verification	2026-12-09T18:45:24Z	2026-12-09T19:00:34Z	0		true	https://github.com/mhw77655-hue/Friday/pull/415
+414	closed	fix(model): make the complete Model Manager page scrollable	2026-12-09T18:21:13Z	2026-12-09T18:59:26Z	0		true	https://github.com/mhw77655-hue/Friday/pull/414
+413	closed	test(settings): verify GitHub credential entry and encrypted persistence	2026-12-09T18:18:49Z	2026-12-09T18:43:12Z	0		true	https://github.com/mhw77655-hue/Friday/pull/413
+412	closed	test: align CI contract tests with ref-scoped concurrency	2026-12-09T16:11:10Z	2026-12-09T17:30:47Z	0		true	https://github.com/mhw77655-hue/Friday/pull/412
+411	closed	test: add Home navigation and BUILD/REPAIR acceptance coverage	2026-12-09T16:08:33Z	2026-12-09T18:17:01Z	0		true	https://github.com/mhw77655-hue/Friday/pull/411
+410	closed	refactor: move response style control into Individual	2026-12-09T05:57:01Z	2026-12-09T15:15:33Z	2		true	https://github.com/mhw77655-hue/Friday/pull/410
+409	closed	fix: preflight GGUF chat template compatibility	2026-12-09T05:44:01Z	2026-12-09T15:15:28Z	4		true	https://github.com/mhw77655-hue/Friday/pull/409
+408	closed	fix: make task inbox rows open real task details	2026-12-09T05:35:30Z	2026-12-09T15:15:23Z	3		true	https://github.com/mhw77655-hue/Friday/pull/408
+407	closed	feat: make alert dismissal actionable	2026-12-09T05:30:14Z	2026-12-09T15:15:18Z	3		true	https://github.com/mhw77655-hue/Friday/pull/407
+406	closed	fix: clarify bundled model preset status	2026-12-09T05:29:51Z	2026-12-09T07:04:59Z	0		true	https://github.com/mhw77655-hue/Friday/pull/406
+405	closed	fix: make saved session rows open real history	2026-12-09T05:29:20Z	2026-12-09T07:45:12Z	3		true	https://github.com/mhw77655-hue/Friday/pull/405
+404	closed	docs: integrate whole-app repair into end-of-year delivery	2026-12-09T05:26:26Z	2026-12-09T07:46:10Z	2		true	https://github.com/mhw77655-hue/Friday/pull/404
+403	open	Repair the entire Friday Android app alongside the active end-of-year delivery programme	2026-12-09T05:25:56Z	2026-12-10T23:35:01Z	90	bug,enhancement	false	https://github.com/mhw77655-hue/Friday/issues/403
+402	closed	fix: fail closed when environment activation is incomplete	2026-12-09T03:56:42Z	2026-12-09T04:10:07Z	0		true	https://github.com/mhw77655-hue/Friday/pull/402
+401	closed	feat: make Friday Builder provider-neutral and no-cost	2026-12-09T01:05:17Z	2026-12-09T03:50:52Z	0		true	https://github.com/mhw77655-hue/Friday/pull/401
+400	closed	fix: report unknown CPU readings as unknown, not 100%	2026-12-09T00:48:56Z	2026-12-09T01:07:38Z	0		true	https://github.com/mhw77655-hue/Friday/pull/400
+399	closed	docs: reconcile Dec 9 handset evidence with canonical delivery plan	2026-12-09T00:47:00Z	2026-12-09T01:05:42Z	0		true	https://github.com/mhw77655-hue/Friday/pull/399
+398	closed	Merge end-year delivery with major-update verification and learning gates	2026-12-08T23:48:56Z	2026-12-08T23:49:04Z	0		true	https://github.com/mhw77655-hue/Friday/pull/398
+397	closed	Never cancel an active Friday build when newer work arrives	2026-12-08T23:35:03Z	2026-12-09T00:42:24Z	0		true	https://github.com/mhw77655-hue/Friday/pull/397
+396	open	Build Friday-owned persistent engineering workspace and host-neutral resource field	2026-12-08T23:27:18Z	2026-12-14T14:42:05Z	2	enhancement,architecture	false	https://github.com/mhw77655-hue/Friday/issues/396
+395	closed	Wake blocked Builder work from authorization events	2026-12-08T23:26:24Z	2026-12-08T23:54:47Z	2		true	https://github.com/mhw77655-hue/Friday/pull/395
+394	closed	Keep Builder tasks resumable while execution resources are unavailable	2026-12-08T22:50:13Z	2026-12-08T23:24:13Z	0		true	https://github.com/mhw77655-hue/Friday/pull/394
+393	open	Reconcile imported-model inventory across live inspection and models.status	2026-12-08T22:11:09Z	2026-12-15T04:00:55Z	5	bug	false	https://github.com/mhw77655-hue/Friday/issues/393
+392	closed	fix: expose failure causes in live diagnostics	2026-12-08T21:33:34Z	2026-12-09T00:42:54Z	2		true	https://github.com/mhw77655-hue/Friday/pull/392
+391	open	Replace fixed Builder routes with a liquid, provider-neutral resource field	2026-12-08T21:29:52Z	2026-12-09T21:23:08Z	7	enhancement	false	https://github.com/mhw77655-hue/Friday/issues/391
+390	closed	fix: make CPU and memory diagnostics unambiguous	2026-12-08T21:28:50Z	2026-12-08T22:10:22Z	0		true	https://github.com/mhw77655-hue/Friday/pull/390
+389	closed	Keep source-code synthesis in Friday's cloud factory	2026-12-08T18:29:18Z	2026-12-08T21:18:56Z	0		true	https://github.com/mhw77655-hue/Friday/pull/389
+388	closed	Connect Friday self-study to her durable development-request outbox	2026-12-08T18:28:19Z	2026-12-08T21:19:42Z	0		true	https://github.com/mhw77655-hue/Friday/pull/388
+387	closed	Make Venom host adaptation recoverable and resource-adaptive	2026-12-08T17:53:39Z	2026-12-08T18:26:29Z	0		true	https://github.com/mhw77655-hue/Friday/pull/387
+386	closed	feat(app): put Friday's self-development controls on the phone	2026-12-08T15:26:47Z	2026-12-08T21:29:16Z	0		true	https://github.com/mhw77655-hue/Friday/pull/386
+385	open	Establish a whole-app truth contract: no capability, runtime or progress claims without evidence	2026-12-08T15:14:22Z	2026-12-15T00:16:39Z	6	bug,enhancement	false	https://github.com/mhw77655-hue/Friday/issues/385
+384	closed	fix(diagnostics): make Friday telemetry and capability reports truthful	2026-12-08T15:03:28Z	2026-12-08T21:26:48Z	0		true	https://github.com/mhw77655-hue/Friday/pull/384
+383	closed	feat(models): expose imported GGUF memory preflight	2026-12-08T14:39:34Z	2026-12-08T21:27:14Z	0		true	https://github.com/mhw77655-hue/Friday/pull/383
+382	closed	fix(diagnostics): report actual local GGUF runtime readiness	2026-12-08T14:01:09Z	2026-12-08T14:36:57Z	0		true	https://github.com/mhw77655-hue/Friday/pull/382
+381	closed	fix(model-manager): clarify native offline model activation	2026-12-08T13:59:59Z	2026-12-08T14:36:48Z	0		true	https://github.com/mhw77655-hue/Friday/pull/381
+380	closed	fix(inference): preserve isolated runtime failure diagnostics	2026-12-08T13:58:53Z	2026-12-08T14:36:38Z	0		true	https://github.com/mhw77655-hue/Friday/pull/380
+379	open	Build Device Health Sentinel: longitudinal resource attribution and security triage	2026-12-08T12:51:47Z	2026-12-08T12:51:47Z	0	enhancement,android	false	https://github.com/mhw77655-hue/Friday/issues/379
+378	open	Build continuous Android Device Health, Battery Attribution, and Threat Triage	2026-12-08T12:51:23Z	2026-12-08T12:58:11Z	1	enhancement,security	false	https://github.com/mhw77655-hue/Friday/issues/378
+377	closed	Route stale connector package scans through cloud workflow	2026-12-07T21:15:54Z	2026-12-07T21:17:11Z	0		true	https://github.com/mhw77655-hue/Friday/pull/377
+376	closed	Patch Live Control dependency and enforce critical audit gate	2026-12-07T21:12:40Z	2026-12-07T21:21:57Z	0		true	https://github.com/mhw77655-hue/Friday/pull/376
+375	closed	Harden background package inventory persistence and paging	2026-12-07T21:09:11Z	2026-12-08T12:54:59Z	0		true	https://github.com/mhw77655-hue/Friday/pull/375
+374	closed	fix(live-control): use dedicated Android package scan operations	2026-12-07T20:48:47Z	2026-12-07T20:57:43Z	0		true	https://github.com/mhw77655-hue/Friday/pull/374
+373	closed	feat(live-control): combine package and resource intelligence	2026-12-07T17:16:34Z	2026-12-07T17:17:09Z	0		true	https://github.com/mhw77655-hue/Friday/pull/373
+372	closed	feat(live-control): cloud device-intelligence accelerator	2026-12-07T17:11:49Z	2026-12-07T17:13:44Z	0		true	https://github.com/mhw77655-hue/Friday/pull/372
+371	closed	fix(live-control): accept scoped engineering manifest v3 commands	2026-12-07T16:21:39Z	2026-12-07T16:37:53Z	0		true	https://github.com/mhw77655-hue/Friday/pull/371
+370	closed	fix(live-control): bridge stale package inventory tool schema	2026-12-07T15:37:36Z	2026-12-07T16:18:44Z	0		true	https://github.com/mhw77655-hue/Friday/pull/370
+369	closed	feat(device-intelligence): scan installed packages without foreground UI	2026-12-07T06:26:23Z	2026-12-07T15:04:05Z	0		true	https://github.com/mhw77655-hue/Friday/pull/369
+368	closed	feat: add adaptive local inference admission and Device Intelligence	2026-12-07T04:24:47Z	2026-12-07T05:41:34Z	0		true	https://github.com/mhw77655-hue/Friday/pull/368
+367	closed	perf(inference): dispatch optimized AArch64 worker by device capabilities	2026-12-07T03:59:46Z	2026-12-07T04:40:48Z	0		true	https://github.com/mhw77655-hue/Friday/pull/367
+366	closed	feat: begin Device Intelligence & Recovery on installed source baseline	2026-12-07T03:06:38Z	2026-12-07T04:45:55Z	1		true	https://github.com/mhw77655-hue/Friday/pull/366
+365	closed	Adapt Friday to whole-device resource pressure	2026-12-06T21:02:39Z	2026-12-06T21:51:36Z	0		true	https://github.com/mhw77655-hue/Friday/pull/365
+364	closed	Unblock Live Control diagnostics and isolate retired bridge storage	2026-12-06T17:13:00Z	2026-12-06T17:21:37Z	0		true	https://github.com/mhw77655-hue/Friday/pull/364
+363	closed	Approve the validated Live Control ledger recovery release	2026-12-06T16:57:26Z	2026-12-06T17:00:14Z	0		true	https://github.com/mhw77655-hue/Friday/pull/363
+362	closed	Use the Live Control namespace for the engineering event ledger	2026-12-06T16:12:39Z	2026-12-06T16:55:52Z	0		true	https://github.com/mhw77655-hue/Friday/pull/362
+361	closed	Expose engineering queue health in live inspection snapshots	2026-12-06T12:06:17Z	2026-12-06T12:49:03Z	0		true	https://github.com/mhw77655-hue/Friday/pull/361
+360	closed	Publish the verified Android command-queue recovery update	2026-12-06T11:20:17Z	2026-12-06T11:20:36Z	0		true	https://github.com/mhw77655-hue/Friday/pull/360
+359	closed	Recover stale Android engineering command inbox entries	2026-12-06T10:44:30Z	2026-12-06T11:19:37Z	0		true	https://github.com/mhw77655-hue/Friday/pull/359
+358	closed	Complete Live Control transport replacement and remove legacy tunnel build	2026-12-06T04:01:47Z	2026-12-06T04:37:06Z	0		true	https://github.com/mhw77655-hue/Friday/pull/358
+357	closed	Superseded — dedicated Live Control transport is already on main	2026-12-06T03:41:15Z	2026-12-06T15:20:42Z	0		true	https://github.com/mhw77655-hue/Friday/pull/357
+356	closed	Fix compile error in Live Control settings (missing dp import)	2026-12-06T03:21:50Z	2026-12-09T00:48:14Z	0		true	https://github.com/mhw77655-hue/Friday/pull/356
+355	closed	Publish the verified Live Control background-persistence update	2026-12-06T02:54:53Z	2026-12-09T00:48:16Z	0		true	https://github.com/mhw77655-hue/Friday/pull/355
+354	closed	Keep Live Control tunnel connected while Friday is backgrounded	2026-12-06T02:38:49Z	2026-12-06T02:54:24Z	0		true	https://github.com/mhw77655-hue/Friday/pull/354
+353	closed	fix(mcp): request refresh-token scope for persistent ChatGPT connection	2026-12-06T02:02:46Z	2026-12-06T02:14:58Z	0		true	https://github.com/mhw77655-hue/Friday/pull/353
+352	closed	fix: patch critical cross-spawn dependency in Live Control v2	2026-12-06T01:11:23Z	2026-12-09T02:32:24Z	1		true	https://github.com/mhw77655-hue/Friday/pull/352
+351	closed	Replace Friday inspection relay backend with Live Control v2	2026-12-06T00:29:36Z	2026-12-06T01:06:57Z	0		true	https://github.com/mhw77655-hue/Friday/pull/351
+350	closed	feat(release): automatically build signed candidates after main CI	2026-12-05T23:06:50Z	2026-12-05T23:18:51Z	0		true	https://github.com/mhw77655-hue/Friday/pull/350
+349	closed	feat(inspection): expose isolated inference runtime truth	2026-12-05T22:29:13Z	2026-12-05T23:09:26Z	0		true	https://github.com/mhw77655-hue/Friday/pull/349
+348	closed	feat(models): activate trusted multi-file bundles through ModelManager	2026-12-05T21:38:50Z	2026-12-05T22:25:15Z	0		true	https://github.com/mhw77655-hue/Friday/pull/348
+347	closed	feat(fabric): add reproducible multi-architecture benchmark harness	2026-12-05T21:24:39Z	2026-12-05T22:11:26Z	0		true	https://github.com/mhw77655-hue/Friday/pull/347
+346	closed	feat(models): add verified multi-file bundle vault	2026-12-05T16:54:38Z	2026-12-05T21:37:19Z	0		true	https://github.com/mhw77655-hue/Friday/pull/346
+345	closed	feat(inference): expose isolated runtime diagnostics	2026-12-05T16:53:49Z	2026-12-05T21:23:38Z	0		true	https://github.com/mhw77655-hue/Friday/pull/345
+344	closed	feat(diagnostics): trace durable turn journal postconditions	2026-12-05T16:52:49Z	2026-12-05T22:25:07Z	0		true	https://github.com/mhw77655-hue/Friday/pull/344
+343	closed	fix(social): retain curated communication preference summaries	2026-12-05T16:24:10Z	2026-12-05T16:35:42Z	0		true	https://github.com/mhw77655-hue/Friday/pull/343
+342	closed	fix(voice): extend bounded local speech turns to 30 seconds	2026-12-05T16:23:23Z	2026-12-05T16:35:37Z	0		true	https://github.com/mhw77655-hue/Friday/pull/342
+341	closed	fix(voice): bound rolling diagnostic metrics retention	2026-12-05T15:52:20Z	2026-12-05T16:20:43Z	0		true	https://github.com/mhw77655-hue/Friday/pull/341
+340	closed	fix(social): clamp deviation z scores symmetrically	2026-12-05T15:51:37Z	2026-12-05T16:20:38Z	0		true	https://github.com/mhw77655-hue/Friday/pull/340
+339	closed	fix(memory): use safe UUIDs for experience identifiers	2026-12-05T15:50:58Z	2026-12-05T16:20:32Z	0		true	https://github.com/mhw77655-hue/Friday/pull/339
+338	closed	fix(memory): rescore deferred experiences during consolidation	2026-12-05T15:49:44Z	2026-12-05T16:20:27Z	0		true	https://github.com/mhw77655-hue/Friday/pull/338
+337	closed	Make turn-journal persistence durable and backpressure explicit	2026-12-05T14:53:35Z	2026-12-05T15:15:31Z	0		true	https://github.com/mhw77655-hue/Friday/pull/337
+336	closed	Adapt Edge0 35B assets to Friday's verified model bundle vault	2026-12-05T00:51:51Z	2026-12-05T01:27:14Z	0		true	https://github.com/mhw77655-hue/Friday/pull/336
+335	closed	Make parallel swarm execution the default delivery model	2026-12-04T23:49:55Z	2026-12-05T00:32:05Z	0		true	https://github.com/mhw77655-hue/Friday/pull/335
+334	closed	Test persistent experience learning with an ablation control	2026-12-04T23:48:10Z	2026-12-05T00:32:01Z	0		true	https://github.com/mhw77655-hue/Friday/pull/334
+333	closed	Test WorkManager data-sync foreground service contract	2026-12-04T23:47:32Z	2026-12-05T00:49:02Z	0		true	https://github.com/mhw77655-hue/Friday/pull/333
+332	closed	Add conservative Edge0 Android host compatibility gate	2026-12-04T23:25:38Z	2026-12-05T01:27:19Z	0		true	https://github.com/mhw77655-hue/Friday/pull/332
+331	closed	Test idempotent individual goal continuity replay	2026-12-04T23:25:03Z	2026-12-04T23:50:50Z	0		true	https://github.com/mhw77655-hue/Friday/pull/331
+330	closed	Add privacy-safe voice turn lifecycle evidence	2026-12-04T23:25:01Z	2026-12-05T00:31:57Z	0		true	https://github.com/mhw77655-hue/Friday/pull/330
+329	closed	Add trusted multi-file model bundle manifest validation	2026-12-04T23:19:35Z	2026-12-05T00:32:19Z	1		true	https://github.com/mhw77655-hue/Friday/pull/329
+328	closed	Add versioned inference backend capabilities and stream event contract	2026-12-04T23:07:26Z	2026-12-04T23:18:57Z	0		true	https://github.com/mhw77655-hue/Friday/pull/328
+327	closed	Fix concurrent iteration in CognitiveEngine event test	2026-12-04T21:14:49Z	2026-12-04T21:44:46Z	0		true	https://github.com/mhw77655-hue/Friday/pull/327
+326	open	Evolve the inference backend contract for streaming, cancellation and runtime capabilities	2026-12-04T20:53:45Z	2026-12-05T03:21:13Z	8		false	https://github.com/mhw77655-hue/Friday/issues/326
+325	open	Add a verified multi-file model bundle vault for adaptive inference backends	2026-12-04T20:51:39Z	2026-12-05T02:00:14Z	4		false	https://github.com/mhw77655-hue/Friday/issues/325
+324	open	Integrate Friday's demand-paged expert fabric with a real sparse-model execution worker	2026-12-04T16:51:19Z	2026-12-05T02:14:31Z	14		false	https://github.com/mhw77655-hue/Friday/issues/324
+323	closed	Plan Friday's self-constructing brain and open-ended cognitive self-organisation	2026-12-04T16:49:45Z	2026-12-04T21:44:42Z	0		true	https://github.com/mhw77655-hue/Friday/pull/323
+322	closed	Preflight GGUF tensor compatibility before launching Friday's worker	2026-12-04T15:32:28Z	2026-12-04T16:23:49Z	0		true	https://github.com/mhw77655-hue/Friday/pull/322
+321	closed	Fix v2 inspection model-import schema mismatch	2026-12-04T15:23:57Z	2026-12-04T15:49:31Z	0		true	https://github.com/mhw77655-hue/Friday/pull/321
+320	closed	Keep canonical and packaged delivery plan aligned with merged work	2026-12-04T15:16:51Z	2026-12-04T16:23:56Z	0		true	https://github.com/mhw77655-hue/Friday/pull/320
+319	closed	Add source-grounded provisional reflection gate for Friday	2026-12-04T15:15:40Z	2026-12-04T15:49:27Z	0		true	https://github.com/mhw77655-hue/Friday/pull/319
+318	closed	Make Nano Adaptive Environment evidence snapshots crash-safe	2026-12-04T15:01:59Z	2026-12-04T15:13:49Z	0		true	https://github.com/mhw77655-hue/Friday/pull/318
+317	closed	Promote repeated verified capability outcomes into Friday's learning	2026-12-04T14:40:17Z	2026-12-04T14:59:51Z	0		true	https://github.com/mhw77655-hue/Friday/pull/317
+316	closed	Retrieve Friday character evidence by relevance and recency	2026-12-04T13:56:58Z	2026-12-04T14:59:36Z	0		true	https://github.com/mhw77655-hue/Friday/pull/316
+315	closed	Serialize acknowledgement TTS preloads to prevent Binder exhaustion	2026-12-04T07:09:54Z	2026-12-04T13:56:03Z	0		true	https://github.com/mhw77655-hue/Friday/pull/315
+314	closed	Add risk-aware parallel diagnostic experiment selection	2026-12-04T05:50:28Z	2026-12-04T06:43:53Z	0		true	https://github.com/mhw77655-hue/Friday/pull/314
+313	closed	Persist UPA execution evidence across Friday sessions	2026-12-04T05:50:07Z	2026-12-04T06:43:45Z	0		true	https://github.com/mhw77655-hue/Friday/pull/313
+312	closed	Preserve exact GGUF load failures across isolated inference	2026-12-04T05:42:30Z	2026-12-04T06:43:36Z	0		true	https://github.com/mhw77655-hue/Friday/pull/312
+311	closed	Keep owner-enabled Friday inspection connected in background	2026-12-04T04:36:12Z	2026-12-04T04:51:50Z	0		true	https://github.com/mhw77655-hue/Friday/pull/311
+310	closed	Start evidence-grounded Friday character development in the live turn path	2026-12-04T03:52:51Z	2026-12-04T04:51:25Z	0		true	https://github.com/mhw77655-hue/Friday/pull/310
+309	closed	Keep owner-enabled live inspection connected while Friday is active	2026-12-04T02:31:07Z	2026-12-04T03:11:01Z	0		true	https://github.com/mhw77655-hue/Friday/pull/309
+308	closed	Align end-year plan with full human Friday and repair offline model activation	2026-12-04T00:58:38Z	2026-12-04T03:25:50Z	0		true	https://github.com/mhw77655-hue/Friday/pull/308
+307	closed	P0: add model-neutral GGUF inspection and local import	2026-12-03T23:46:50Z	2026-12-04T00:38:04Z	0		true	https://github.com/mhw77655-hue/Friday/pull/307
+306	closed	P0: fix Android model import and unblock diagnostic handoff	2026-12-03T19:59:18Z	2026-12-03T22:30:08Z	0		true	https://github.com/mhw77655-hue/Friday/pull/306
+305	closed	Route ordinary offline turns through available local models	2026-12-03T15:28:41Z	2026-12-03T16:36:04Z	0		true	https://github.com/mhw77655-hue/Friday/pull/305
+304	closed	Align direct Android tunnel with privacy-bounded inspection v2	2026-12-03T14:22:15Z	2026-12-03T14:58:26Z	0		true	https://github.com/mhw77655-hue/Friday/pull/304
+303	closed	Align direct Android tunnel with privacy-bounded inspection v2	2026-12-03T14:21:00Z	2026-12-03T14:22:11Z	0		true	https://github.com/mhw77655-hue/Friday/pull/303
+302	closed	Align live inspection bridge with current privacy-bounded snapshot	2026-12-03T14:19:20Z	2026-12-03T14:19:55Z	0		true	https://github.com/mhw77655-hue/Friday/pull/302
+301	closed	Fix model importer self-deadlock after SHA-256 verification	2026-12-03T14:16:29Z	2026-12-03T14:16:47Z	0		true	https://github.com/mhw77655-hue/Friday/pull/301
+300	closed	Friday integrated update: model repair, universal fabric, live inspection and targeted fixes	2026-12-03T03:02:40Z	2026-12-03T07:22:28Z	0		true	https://github.com/mhw77655-hue/Friday/pull/300
+299	closed	Add live Friday diagnostic feedback loop to delivery plan	2026-12-03T02:20:42Z	2026-12-03T06:33:02Z	0		true	https://github.com/mhw77655-hue/Friday/pull/299
+298	closed	Integrate Unified Process Algorithm into Friday's production turn path	2026-12-02T22:16:51Z	2026-12-03T01:04:09Z	0		true	https://github.com/mhw77655-hue/Friday/pull/298
+297	closed	Integrate offline Human Friday core and Unified Process Algorithm	2026-12-02T20:59:57Z	2026-12-09T03:05:54Z	6		true	https://github.com/mhw77655-hue/Friday/pull/297
+296	closed	Validate and harden the Unified Process Algorithm	2026-12-02T20:53:38Z	2026-12-02T20:59:54Z	0		true	https://github.com/mhw77655-hue/Friday/pull/296
+295	closed	Integrate the Unified Process Algorithm into Friday's human turn path	2026-12-02T20:49:56Z	2026-12-02T20:50:19Z	0		true	https://github.com/mhw77655-hue/Friday/pull/295
+294	closed	Enforce offline human core and isolate machine-side Strata	2026-12-02T18:57:35Z	2026-12-09T03:05:51Z	1		true	https://github.com/mhw77655-hue/Friday/pull/294
+293	closed	Adapt persistent CUDA expert residency to live VRAM pressure	2026-12-02T17:43:43Z	2026-12-02T20:01:59Z	0		true	https://github.com/mhw77655-hue/Friday/pull/293
+292	closed	Move Friday inference to Strata and preserve the unified core	2026-12-02T17:34:43Z	2026-12-09T03:05:47Z	1		true	https://github.com/mhw77655-hue/Friday/pull/292
+291	closed	Move Friday inference to Strata and preserve the unified core	2026-12-02T16:55:52Z	2026-12-02T17:57:23Z	0		true	https://github.com/mhw77655-hue/Friday/pull/291
+290	closed	Validate persistent model-operation learning and update retry-state fix	2026-12-02T16:52:43Z	2026-12-02T17:33:48Z	0		true	https://github.com/mhw77655-hue/Friday/pull/290
+289	closed	Add persistent CUDA expert residency and accurate prefetch metrics	2026-12-02T14:21:03Z	2026-12-02T15:23:56Z	0		true	https://github.com/mhw77655-hue/Friday/pull/289
+288	closed	Add persistent model-operation learning and model-free routing	2026-12-02T14:19:44Z	2026-12-02T16:56:29Z	0		true	https://github.com/mhw77655-hue/Friday/pull/288
+287	closed	Add persistent model-operation learning and model-free routing	2026-12-02T14:12:46Z	2026-12-02T14:19:53Z	0		true	https://github.com/mhw77655-hue/Friday/pull/287
+286	closed	Add Friday's reference transformer decoder core	2026-12-02T13:34:18Z	2026-12-02T14:18:13Z	0		true	https://github.com/mhw77655-hue/Friday/pull/286
+285	closed	Improve expert paging metrics and persistent CUDA residency	2026-12-02T13:30:36Z	2026-12-02T14:21:08Z	0		true	https://github.com/mhw77655-hue/Friday/pull/285
+284	closed	Add bounded persistent CUDA expert residency	2026-12-02T13:29:30Z	2026-12-02T13:30:32Z	0		true	https://github.com/mhw77655-hue/Friday/pull/284
+283	closed	Make expert-prefetch metrics reflect successful reuse	2026-12-02T13:25:13Z	2026-12-02T13:30:34Z	0		true	https://github.com/mhw77655-hue/Friday/pull/283
+282	closed	Build Friday-native adaptive resource and expert runtime	2026-12-02T04:24:04Z	2026-12-02T13:24:38Z	0		true	https://github.com/mhw77655-hue/Friday/pull/282
+281	closed	Validate Friday Strata core and human cognitive-emotional integration	2026-12-02T03:13:48Z	2026-12-02T03:29:23Z	0		true	https://github.com/mhw77655-hue/Friday/pull/281
+280	closed	Transform Friday app around Strata cloud inference and adaptive memory fabric	2026-12-02T02:32:11Z	2026-12-02T16:56:26Z	0		true	https://github.com/mhw77655-hue/Friday/pull/280
+279	closed	Build the human Friday core without network-backed conversation	2026-12-02T00:38:40Z	2026-12-09T03:07:03Z	1		true	https://github.com/mhw77655-hue/Friday/pull/279
+278	closed	fix: fail-closed environment activation and policy enforcement	2026-12-02T00:05:04Z	2026-12-09T04:10:28Z	0		true	https://github.com/mhw77655-hue/Friday/pull/278
+277	open	feat: add exact-target one-shot approval consumption	2026-12-02T00:02:05Z	2026-12-02T00:06:31Z	0		true	https://github.com/mhw77655-hue/Friday/pull/277
+276	open	ci/test: harden Sentinel, Android, recovery and action evidence	2026-12-02T00:00:03Z	2026-12-02T00:05:49Z	0		true	https://github.com/mhw77655-hue/Friday/pull/276
+275	closed	Connect Friday Hybrid cloud intelligence to live conversation	2026-12-01T22:42:21Z	2026-12-02T00:07:20Z	0		true	https://github.com/mhw77655-hue/Friday/pull/275
+274	closed	Connect cloud intelligence to Friday's live conversation	2026-12-01T22:38:28Z	2026-12-01T22:43:09Z	0		true	https://github.com/mhw77655-hue/Friday/pull/274
+273	closed	Publish resolved failure state before recovery success events	2026-12-01T21:25:46Z	2026-12-01T21:45:15Z	0		true	https://github.com/mhw77655-hue/Friday/pull/273
+272	closed	Expose owner-controlled runtime service state in engineering inventory	2026-12-01T21:19:50Z	2026-12-01T21:45:25Z	0		true	https://github.com/mhw77655-hue/Friday/pull/272
+271	open	Verify and regression-test the WorkManager foreground-service crash	2026-12-01T21:18:10Z	2026-12-05T00:50:40Z	5		false	https://github.com/mhw77655-hue/Friday/issues/271
+270	open	Prove the complete voice-first turn on-device, including Egyptian Arabic	2026-12-01T21:11:58Z	2026-12-17T06:39:51Z	9		false	https://github.com/mhw77655-hue/Friday/issues/270
+269	open	Unify local and cloud intelligence in Friday's hybrid model fabric	2026-12-01T21:11:34Z	2026-12-01T21:48:26Z	2		false	https://github.com/mhw77655-hue/Friday/issues/269
+268	open	Make engineering command relay durable across Friday process death	2026-12-01T21:11:25Z	2026-12-01T21:20:03Z	2		false	https://github.com/mhw77655-hue/Friday/issues/268
+267	closed	Unblock read-only engineering diagnostics without mutation approval	2026-12-01T21:10:34Z	2026-12-01T22:01:26Z	0		true	https://github.com/mhw77655-hue/Friday/pull/267
+266	open	Start canonical objectives programme — seed acceptance, voice-first, Builder execution	2026-12-01T20:45:25Z	2026-12-11T20:50:07Z	18		false	https://github.com/mhw77655-hue/Friday/issues/266
+265	closed	Add manifest-bound MCP capability contract	2026-12-01T15:22:18Z	2026-12-01T18:19:47Z	0		true	https://github.com/mhw77655-hue/Friday/pull/265
+264	closed	Allow Builder status and kick in typed MCP command bridge	2026-12-01T14:15:23Z	2026-12-01T14:28:05Z	0		true	https://github.com/mhw77655-hue/Friday/pull/264
+263	closed	Map six agent-native mechanisms into Friday's existing objectives	2026-12-01T14:13:38Z	2026-12-01T15:27:21Z	3		true	https://github.com/mhw77655-hue/Friday/pull/263
+262	closed	Map six agent-native mechanisms into Friday's existing objectives	2026-12-01T14:13:11Z	2026-12-01T14:13:40Z	0		true	https://github.com/mhw77655-hue/Friday/pull/262
+261	closed	Map six agent-native mechanisms into Friday's existing objectives	2026-12-01T14:10:52Z	2026-12-01T14:13:13Z	2		true	https://github.com/mhw77655-hue/Friday/pull/261
+260	closed	Integrate Builder control and live model/voice readiness	2026-12-01T12:55:51Z	2026-12-01T13:27:14Z	0		true	https://github.com/mhw77655-hue/Friday/pull/260
+259	closed	Treat resident inference as unavailable when its isolated process dies	2026-12-01T12:50:28Z	2026-12-01T12:56:04Z	0		true	https://github.com/mhw77655-hue/Friday/pull/259
+258	closed	Expose Builder readiness and an owner-authorized queue trigger	2026-12-01T12:47:47Z	2026-12-01T12:56:02Z	0		true	https://github.com/mhw77655-hue/Friday/pull/258
+257	closed	Expose Builder readiness and an owner-authorized queue trigger	2026-12-01T12:41:50Z	2026-12-01T12:47:42Z	0		true	https://github.com/mhw77655-hue/Friday/pull/257
+256	closed	Treat resident inference as unavailable when its isolated process dies	2026-12-01T12:31:36Z	2026-12-01T12:50:37Z	0		true	https://github.com/mhw77655-hue/Friday/pull/256
+255	closed	Wake the Builder queue immediately after background authorization	2026-12-01T12:26:58Z	2026-12-01T12:55:59Z	0		true	https://github.com/mhw77655-hue/Friday/pull/255
+254	closed	Expose real voice and speech readiness in safe inspection snapshots	2026-12-01T12:24:34Z	2026-12-01T12:33:34Z	0		true	https://github.com/mhw77655-hue/Friday/pull/254
+253	closed	Expose real voice and speech readiness in safe inspection snapshots	2026-12-01T05:08:20Z	2026-12-01T12:27:47Z	0		true	https://github.com/mhw77655-hue/Friday/pull/253
+252	closed	Route Arabic speech to Friday's Arabic TTS provider	2026-12-01T04:59:34Z	2026-12-01T12:32:22Z	0		true	https://github.com/mhw77655-hue/Friday/pull/252
+251	closed	Make identity development evidence-gated and restart-durable	2026-12-01T04:16:13Z	2026-12-01T12:25:11Z	0		true	https://github.com/mhw77655-hue/Friday/pull/251
+250	closed	Record verified December 1 engineering baseline	2026-12-01T04:07:07Z	2026-12-01T12:59:23Z	0		true	https://github.com/mhw77655-hue/Friday/pull/250
+249	closed	Make Friday's engineering model status reflect real availability	2026-12-01T03:33:47Z	2026-12-01T04:02:59Z	0		true	https://github.com/mhw77655-hue/Friday/pull/249
+248	closed	Make Friday's updater resume interrupted APK downloads	2026-12-01T03:31:06Z	2026-12-01T04:55:16Z	0		true	https://github.com/mhw77655-hue/Friday/pull/248
+247	closed	Fix cross-runtime Friday engineering command digest	2026-12-01T01:41:34Z	2026-12-01T02:38:00Z	0		true	https://github.com/mhw77655-hue/Friday/pull/247
+246	closed	Use existing Friday tools as a typed engineering command transport	2026-12-01T00:04:53Z	2026-12-01T00:15:00Z	0		true	https://github.com/mhw77655-hue/Friday/pull/246
+245	closed	Keep Friday engineering commands compatible with frozen MCP tool catalogues	2026-12-01T00:02:49Z	2026-12-01T00:04:57Z	0		true	https://github.com/mhw77655-hue/Friday/pull/245
+244	closed	Add owner-authorized Friday engineering command plane	2026-11-30T23:58:21Z	2026-11-30T23:59:12Z	0		true	https://github.com/mhw77655-hue/Friday/pull/244
+243	closed	Add owner-authorized Friday engineering command plane	2026-11-30T23:28:41Z	2026-11-30T23:58:24Z	0		true	https://github.com/mhw77655-hue/Friday/pull/243
+242	closed	Expand Friday's direct MCP engineering inventory	2026-11-30T23:08:10Z	2026-11-30T23:24:45Z	0		true	https://github.com/mhw77655-hue/Friday/pull/242
+241	closed	Expose Friday diagnostics and capabilities through MCP	2026-11-30T21:15:50Z	2026-11-30T22:15:22Z	0		true	https://github.com/mhw77655-hue/Friday/pull/241
+240	closed	Make Friday tunnel setup simpler and retry-safe	2026-11-30T19:42:11Z	2026-11-30T20:10:40Z	0		true	https://github.com/mhw77655-hue/Friday/pull/240
+239	closed	Make the Android tunnel JNI smoke tests mandatory	2026-11-30T18:47:08Z	2026-11-30T19:08:44Z	0		true	https://github.com/mhw77655-hue/Friday/pull/239
+238	closed	Complete Friday's OpenAI tunnel identity, workspace association and diagnostics	2026-11-30T14:57:47Z	2026-11-30T16:16:09Z	0		true	https://github.com/mhw77655-hue/Friday/pull/238
+237	closed	Clear stale updater progress notifications on state transitions	2026-11-29T15:36:39Z	2026-12-01T13:00:50Z	0		true	https://github.com/mhw77655-hue/Friday/pull/237
+236	closed	Expose Friday's local task inbox through the direct ChatGPT tunnel	2026-11-29T15:14:13Z	2026-11-30T12:55:22Z	0		true	https://github.com/mhw77655-hue/Friday/pull/236
+235	closed	Make updater recovery truthful after ambiguous installer commits	2026-11-29T13:19:52Z	2026-11-29T15:16:20Z	0		true	https://github.com/mhw77655-hue/Friday/pull/235
+234	open	Make updater distinguish ambiguous Shizuku commit from a failed installed release	2026-11-29T13:15:28Z	2026-11-29T13:15:28Z	0		false	https://github.com/mhw77655-hue/Friday/issues/234
+233	open	Expose Friday's local task inbox through the direct ChatGPT tunnel	2026-11-29T13:10:32Z	2026-11-29T15:21:22Z	0		false	https://github.com/mhw77655-hue/Friday/issues/233
+232	closed	Redact forgotten plaintext from superseded memory graph history	2026-11-29T13:05:27Z	2026-11-29T13:21:12Z	0		true	https://github.com/mhw77655-hue/Friday/pull/232
+231	closed	Bring direct Android inspection tunnel onto current main with live updater evidence	2026-11-29T12:54:17Z	2026-11-29T15:04:50Z	0		true	https://github.com/mhw77655-hue/Friday/pull/231
+230	closed	Add project-wide Sentinel capability and persistence inventory	2026-11-29T12:37:14Z	2026-11-29T15:03:50Z	0		true	https://github.com/mhw77655-hue/Friday/pull/230
+229	closed	Connect Friday's Android diagnostics to a direct OpenAI MCP tunnel	2026-11-29T11:46:34Z	2026-12-01T02:14:18Z	2		true	https://github.com/mhw77655-hue/Friday/pull/229
+228	closed	Fix Friday update timeout and expose live install progress	2026-11-29T11:39:13Z	2026-11-29T12:35:52Z	3		true	https://github.com/mhw77655-hue/Friday/pull/228
+227	closed	Make ChatGPT task proposal retries idempotent	2026-11-29T11:08:14Z	2026-11-29T11:41:22Z	2		true	https://github.com/mhw77655-hue/Friday/pull/227
+226	closed	Make ChatGPT task proposal retries idempotent	2026-11-29T11:07:38Z	2026-11-29T11:07:51Z	1		true	https://github.com/mhw77655-hue/Friday/pull/226
+225	closed	Prototype Android-hosted OpenAI Secure MCP Tunnel	2026-11-29T10:59:12Z	2026-11-29T11:41:30Z	5		true	https://github.com/mhw77655-hue/Friday/pull/225
+224	closed	Add bounded ChatGPT task ingress and local status tools	2026-11-29T10:51:23Z	2026-11-29T11:04:21Z	0		true	https://github.com/mhw77655-hue/Friday/pull/224
+223	closed	Expose Friday's validated capability manifest through MCP	2026-11-29T03:38:12Z	2026-11-29T10:47:11Z	1		true	https://github.com/mhw77655-hue/Friday/pull/223
+222	closed	Fix Compose interaction and conversation draft reliability	2026-11-29T03:21:29Z	2026-11-29T10:47:07Z	2		true	https://github.com/mhw77655-hue/Friday/pull/222
+221	closed	Make local approval decisions atomic and expiry-safe	2026-11-29T03:14:48Z	2026-12-02T00:00:58Z	0		true	https://github.com/mhw77655-hue/Friday/pull/221
+220	closed	Integrate private ChatGPT task worker and encrypted result recovery	2026-11-28T23:12:58Z	2026-11-28T23:13:37Z	1		true	https://github.com/mhw77655-hue/Friday/pull/220
+219	closed	Add exact-target one-shot approval consumption for Android package actions	2026-11-28T23:10:19Z	2026-12-02T00:02:10Z	4		true	https://github.com/mhw77655-hue/Friday/pull/219
+218	closed	Integrate Shizuku memory-pressure telemetry on current mainline	2026-11-28T23:06:09Z	2026-11-29T02:15:08Z	0		true	https://github.com/mhw77655-hue/Friday/pull/218
+217	open	Build Friday's intelligent Canta-class Android app management and debloating	2026-11-28T21:59:45Z	2026-12-05T02:00:48Z	7	enhancement	false	https://github.com/mhw77655-hue/Friday/issues/217
+216	closed	Feed Shizuku PSI and OOM telemetry into Friday's resource governor	2026-11-28T21:23:08Z	2026-11-28T23:07:47Z	1		true	https://github.com/mhw77655-hue/Friday/pull/216
+215	closed	Add a read-only per-package AppOps audit through Shizuku	2026-11-28T21:17:03Z	2026-11-28T23:02:46Z	0		true	https://github.com/mhw77655-hue/Friday/pull/215
+214	closed	Add Shizuku device-health and system-service discovery capabilities	2026-11-28T21:09:39Z	2026-11-28T22:27:05Z	0		true	https://github.com/mhw77655-hue/Friday/pull/214
+213	closed	Recover Friday's Shizuku UserService binding without manual reconnect	2026-11-28T21:06:27Z	2026-11-28T22:27:51Z	0		true	https://github.com/mhw77655-hue/Friday/pull/213
+212	closed	Use trusted HTTPS for Android MockWebServer instrumentation	2026-11-28T21:03:53Z	2026-11-28T21:17:33Z	0		true	https://github.com/mhw77655-hue/Friday/pull/212
+211	closed	Prevent false-positive Shizuku screen-capture verification	2026-11-28T20:54:29Z	2026-11-28T22:27:36Z	0		true	https://github.com/mhw77655-hue/Friday/pull/211
+210	closed	Query installed apps through Shizuku's direct Package Manager Binder	2026-11-28T20:49:41Z	2026-11-28T22:26:42Z	0		true	https://github.com/mhw77655-hue/Friday/pull/210
+209	closed	Add a verified Shizuku system-service Binder discovery probe	2026-11-28T20:45:40Z	2026-11-28T22:26:23Z	1		true	https://github.com/mhw77655-hue/Friday/pull/209
+208	open	Build the full verified Shizuku capability fabric for Friday	2026-11-28T20:25:11Z	2026-11-28T23:15:50Z	10		false	https://github.com/mhw77655-hue/Friday/issues/208
+207	closed	Expand Shizuku into a verified local device capability	2026-11-28T20:24:20Z	2026-11-28T22:25:10Z	0		true	https://github.com/mhw77655-hue/Friday/pull/207
+206	closed	Prove Friday's production-path experience transfer with ablation	2026-11-28T20:13:47Z	2026-11-29T02:15:21Z	1		true	https://github.com/mhw77655-hue/Friday/pull/206
+205	closed	Make background Builder task recovery idempotent	2026-11-28T19:55:08Z	2026-11-28T23:06:19Z	1		true	https://github.com/mhw77655-hue/Friday/pull/205
+204	open	Build owner-triggered self-diagnosis and evidence handoff (no live surveillance)	2026-11-28T19:06:06Z	2026-11-28T19:55:25Z	5	enhancement	false	https://github.com/mhw77655-hue/Friday/issues/204
+203	open	Build Friday's individual continuity and developmental loop in parallel with REA assimilation	2026-11-28T06:24:07Z	2026-12-05T03:21:15Z	13		false	https://github.com/mhw77655-hue/Friday/issues/203
+202	closed	Harden ChatGPT MCP OAuth metadata and challenges	2026-11-28T04:07:41Z	2026-11-28T04:10:47Z	0		true	https://github.com/mhw77655-hue/Friday/pull/202
+201	closed	Add a private owner pairing-code page for live inspection	2026-11-28T03:39:45Z	2026-11-28T03:49:55Z	1		true	https://github.com/mhw77655-hue/Friday/pull/201
+200	closed	Resolved duplicate CI incident: workflow lint rejected job-level hashFiles	2026-11-28T03:14:37Z	2026-11-28T03:32:52Z	0		false	https://github.com/mhw77655-hue/Friday/issues/200
+199	closed	Clarify Friday's agent task channel as task exchange, not chat	2026-11-28T00:39:32Z	2026-11-28T00:51:39Z	0		true	https://github.com/mhw77655-hue/Friday/pull/199
+198	closed	Integrate Friday GitHub task relay and Android inbox	2026-11-27T22:46:48Z	2026-11-28T00:37:03Z	0		true	https://github.com/mhw77655-hue/Friday/pull/198
+197	closed	Add owner-approved private ChatGPT task worker	2026-11-27T22:45:35Z	2026-11-28T23:13:35Z	1		true	https://github.com/mhw77655-hue/Friday/pull/197
+196	closed	Begin hybrid AMOLED presence visual upgrade	2026-11-27T22:31:54Z	2026-11-29T10:55:22Z	1		true	https://github.com/mhw77655-hue/Friday/pull/196
+195	closed	Add Friday public GitHub collaboration controls and reply polling	2026-11-27T21:07:42Z	2026-11-29T03:37:09Z	1		true	https://github.com/mhw77655-hue/Friday/pull/195
+194	closed	Add durable GitHub task-thread transport for Friday agent collaboration	2026-11-27T20:35:49Z	2026-11-29T03:37:08Z	1		true	https://github.com/mhw77655-hue/Friday/pull/194
+193	closed	Fix recycled Messenger request race in isolated inference service	2026-11-27T20:31:40Z	2026-11-27T20:57:26Z	0		true	https://github.com/mhw77655-hue/Friday/pull/193
+192	open	Research a Continuity-First Task Fabric for Friday ↔ ChatGPT ↔ Claude collaboration	2026-11-27T20:07:46Z	2026-11-27T20:07:46Z	0		false	https://github.com/mhw77655-hue/Friday/issues/192
+191	open	Integrate Anthropic Claude as Friday's task-scoped cloud worker	2026-11-27T19:59:15Z	2026-11-28T18:33:57Z	1		false	https://github.com/mhw77655-hue/Friday/issues/191
+190	open	Build Friday's update-without-reinstall evolution runtime	2026-11-27T19:56:12Z	2026-11-27T19:56:12Z	0		false	https://github.com/mhw77655-hue/Friday/issues/190
+189	open	Build Friday's local-memory / task-scoped Cloud AI bridge	2026-11-27T19:56:10Z	2026-11-28T18:35:03Z	3		false	https://github.com/mhw77655-hue/Friday/issues/189
+188	open	Build the read-only live-device bridge: Friday phone ↔ ChatGPT Cloud inspection	2026-11-27T19:41:57Z	2026-12-14T14:42:49Z	33		false	https://github.com/mhw77655-hue/Friday/issues/188
+187	open	Complete glass + AMOLED visual system across all Friday screens	2026-11-27T19:35:59Z	2026-11-29T10:59:26Z	1		false	https://github.com/mhw77655-hue/Friday/issues/187
+186	open	Integrate ChatGPT intelligence and capabilities into Friday's operation	2026-11-27T19:31:07Z	2026-12-15T20:47:59Z	23		false	https://github.com/mhw77655-hue/Friday/issues/186
+185	closed	Glass UI refresh, compact Settings, and verifiable ChatGPT connection	2026-11-27T19:25:39Z	2026-11-27T20:42:36Z	2		true	https://github.com/mhw77655-hue/Friday/pull/185
+184	open	Repair installed Friday 1.0.1054: typed/voice conversation and continuity	2026-11-27T17:25:45Z	2026-12-05T23:19:45Z	24	bug	false	https://github.com/mhw77655-hue/Friday/issues/184
+183	closed	Fix Friday's existing voice playback and speech recognition path	2026-11-27T17:08:49Z	2026-11-27T17:30:39Z	4		true	https://github.com/mhw77655-hue/Friday/pull/183
+182	closed	Exercise the durable live candidate-to-repair ledger path	2026-11-27T16:03:53Z	2026-11-27T16:57:17Z	3		true	https://github.com/mhw77655-hue/Friday/pull/182
+181	closed	Make the exact-candidate instrumented sandbox reusable and verifiable	2026-11-27T14:35:14Z	2026-11-27T16:00:28Z	1		true	https://github.com/mhw77655-hue/Friday/pull/181
+180	closed	Exercise the reusable instrumented candidate sandbox on main	2026-11-26T23:12:49Z	2026-11-28T05:55:21Z	2		true	https://github.com/mhw77655-hue/Friday/pull/180
+179	closed	Route failed emulator checks through an instrumented candidate sandbox	2026-11-26T22:51:13Z	2026-11-26T23:09:09Z	0		true	https://github.com/mhw77655-hue/Friday/pull/179
+178	closed	Classify candidate failures before autonomous repair	2026-11-26T17:21:23Z	2026-11-26T22:47:50Z	0		true	https://github.com/mhw77655-hue/Friday/pull/178
+177	closed	Show live partial speech recognition in Friday conversation	2026-11-26T17:13:33Z	2026-11-26T17:27:06Z	0		true	https://github.com/mhw77655-hue/Friday/pull/177
+176	closed	Connect REA findings to failed-candidate repair diagnosis	2026-11-26T08:27:36Z	2026-11-26T17:22:36Z	2		true	https://github.com/mhw77655-hue/Friday/pull/176
+175	open	Implement isolated GitHub Actions sandbox and activate Friday's self-repair loop	2026-11-26T07:27:20Z	2026-12-05T02:00:49Z	16		false	https://github.com/mhw77655-hue/Friday/issues/175
+174	closed	Probe Shizuku daemon continuity across Friday force-stop	2026-11-26T07:21:09Z	2026-11-26T07:33:28Z	0		true	https://github.com/mhw77655-hue/Friday/pull/174
+173	closed	Integrate REA, Shizuku continuity and autonomous candidate verification	2026-11-26T07:03:47Z	2026-11-26T17:07:03Z	3		true	https://github.com/mhw77655-hue/Friday/pull/173
+172	open	Integrate upstream REA MCP and complete the first Shizuku/Termux capability investigation	2026-11-26T06:50:32Z	2026-11-26T23:09:48Z	7		false	https://github.com/mhw77655-hue/Friday/issues/172
+171	closed	Correct Friday plan: integrate the Reverse Engineer Anything tool	2026-11-26T06:36:58Z	2026-11-26T07:01:52Z	0		true	https://github.com/mhw77655-hue/Friday/pull/171
+170	closed	Add native Shizuku daemon recovery supervisor to Friday	2026-11-26T06:25:06Z	2026-11-26T06:49:43Z	0		true	https://github.com/mhw77655-hue/Friday/pull/170
+169	open	Friday Intrinsic Immune System: autonomous diagnosis, cloud repair, recovery and cumulative evolution	2026-11-26T05:37:30Z	2026-11-29T13:20:18Z	7	enhancement	false	https://github.com/mhw77655-hue/Friday/issues/169
+168	open	Sentinel Phase 2: machine-readable capability inventory and continuity verification	2026-11-26T05:03:54Z	2026-11-26T06:17:36Z	4	enhancement	false	https://github.com/mhw77655-hue/Friday/issues/168
+167	closed	feat: add Friday Sentinel continuous reliability audit	2026-11-26T05:03:16Z	2026-12-02T00:00:22Z	2		true	https://github.com/mhw77655-hue/Friday/pull/167
+166	closed	fix(update): protect failed recovery APK in manual Settings updater	2026-11-26T04:34:15Z	2026-11-26T05:02:39Z	0		true	https://github.com/mhw77655-hue/Friday/pull/166
+165	closed	fix(update): preserve failed recovery APK when newer releases appear	2026-11-26T04:18:33Z	2026-11-26T04:33:46Z	0		true	https://github.com/mhw77655-hue/Friday/pull/165
+164	closed	Retain failed native-update APK for recovery	2026-11-26T00:37:45Z	2026-11-26T04:16:51Z	2		true	https://github.com/mhw77655-hue/Friday/pull/164
+163	closed	Fail closed on environment activation and screen-capture errors	2026-11-25T23:49:45Z	2026-11-28T03:34:16Z	1		true	https://github.com/mhw77655-hue/Friday/pull/163
+162	closed	Fail closed on missing device-control verification evidence	2026-11-25T23:22:53Z	2026-11-25T23:40:50Z	0		true	https://github.com/mhw77655-hue/Friday/pull/162
+161	closed	Prove Friday's production individual experience loop	2026-11-25T08:15:31Z	2026-11-25T23:27:36Z	0		true	https://github.com/mhw77655-hue/Friday/pull/161
+160	closed	Add verified Android app-launch capability to Friday	2026-11-25T08:07:21Z	2026-11-25T23:26:25Z	0		true	https://github.com/mhw77655-hue/Friday/pull/160
+159	closed	Integrate Friday resilience, recovery, and engineering operations	2026-11-25T07:58:30Z	2026-11-25T23:15:01Z	0		true	https://github.com/mhw77655-hue/Friday/pull/159
+158	closed	Build Friday's universal REA and repair phone evidence gaps	2026-11-25T03:44:44Z	2026-11-25T07:56:56Z	0		true	https://github.com/mhw77655-hue/Friday/pull/158
+157	closed	Friday Local Station, autonomous project maintenance, and resilience repairs	2026-11-24T16:25:36Z	2026-11-25T08:01:15Z	0		true	https://github.com/mhw77655-hue/Friday/pull/157
+156	closed	Keep Shizuku binding off the UI thread and expose connection progress	2026-11-24T13:57:31Z	2026-11-25T23:51:10Z	0		true	https://github.com/mhw77655-hue/Friday/pull/156
+155	closed	Prevent main-thread bootstrap stalls and bound readiness waits	2026-11-24T13:56:47Z	2026-11-24T16:25:48Z	0		true	https://github.com/mhw77655-hue/Friday/pull/155
+154	closed	Fix nullable JSON persistence and tighten self-repair path validation	2026-11-24T13:50:46Z	2026-11-25T23:51:13Z	0		true	https://github.com/mhw77655-hue/Friday/pull/154
+153	closed	Harden Android system TTS initialization and speech-rate handling	2026-11-24T13:46:15Z	2026-11-25T23:51:16Z	0		true	https://github.com/mhw77655-hue/Friday/pull/153
+152	closed	Fix TTS interrupt infinite loop on an open empty channel	2026-11-24T13:44:14Z	2026-11-25T23:51:20Z	0		true	https://github.com/mhw77655-hue/Friday/pull/152
+151	closed	Avoid rescanning historical sessions during memory consolidation	2026-11-24T13:32:59Z	2026-11-24T13:51:44Z	0		true	https://github.com/mhw77655-hue/Friday/pull/151
+150	closed	Detect and record Android UI freezes independently of Friday's engine scope	2026-11-24T13:31:17Z	2026-11-25T23:51:23Z	0		true	https://github.com/mhw77655-hue/Friday/pull/150
+149	closed	Avoid rescanning historical sessions during memory consolidation	2026-11-24T13:23:38Z	2026-11-24T13:33:06Z	0		true	https://github.com/mhw77655-hue/Friday/pull/149
+148	closed	Move Settings secure-store and staged-file work off the UI thread	2026-11-24T13:21:45Z	2026-11-24T13:47:16Z	0		true	https://github.com/mhw77655-hue/Friday/pull/148
+147	closed	Make Shizuku binding state thread-safe for diagnostics controls	2026-11-24T13:20:07Z	2026-11-24T13:43:21Z	0		true	https://github.com/mhw77655-hue/Friday/pull/147
+146	closed	Keep memory consolidation off the UI thread and recover its idle loop	2026-11-24T13:16:46Z	2026-11-24T13:32:10Z	0		true	https://github.com/mhw77655-hue/Friday/pull/146
+145	closed	Connect every reported subsystem failure to independent recovery	2026-11-24T13:15:41Z	2026-12-02T00:00:25Z	1		true	https://github.com/mhw77655-hue/Friday/pull/145
+144	closed	Add Friday's cross-objective resilience and adaptive computation requirements	2026-11-24T13:12:07Z	2026-11-24T13:30:00Z	0		true	https://github.com/mhw77655-hue/Friday/pull/144
+143	closed	Expand Friday's cross-objective resilience and adaptive intelligence plan	2026-11-24T12:51:14Z	2026-11-24T13:18:58Z	0		true	https://github.com/mhw77655-hue/Friday/pull/143
+142	closed	Only advertise and route capabilities backed by ready healthy organisms	2026-11-23T23:29:35Z	2026-11-24T13:11:52Z	0		true	https://github.com/mhw77655-hue/Friday/pull/142
+141	closed	Wire model failures into Friday's recovery controller	2026-11-23T23:22:09Z	2026-11-24T13:11:46Z	0		true	https://github.com/mhw77655-hue/Friday/pull/141
+140	closed	Fix Android Lint findings and strengthen native/runtime compatibility	2026-11-23T23:13:54Z	2026-11-24T12:51:50Z	0		true	https://github.com/mhw77655-hue/Friday/pull/140
+139	closed	Make environment activation truthful and enforce live safety policy	2026-11-23T23:11:08Z	2026-12-02T00:05:10Z	1		true	https://github.com/mhw77655-hue/Friday/pull/139
+138	closed	Stop screen-capture failures from counting as verified actions	2026-11-23T23:09:03Z	2026-12-02T00:05:57Z	1		true	https://github.com/mhw77655-hue/Friday/pull/138
+137	closed	Keep cloud model pool rotation moving after total failure	2026-11-23T23:08:13Z	2026-11-23T23:32:12Z	0		true	https://github.com/mhw77655-hue/Friday/pull/137
+136	closed	Confine direct TaskExecutor file writes to private app storage	2026-11-23T23:07:07Z	2026-12-02T00:06:00Z	1		true	https://github.com/mhw77655-hue/Friday/pull/136
+135	closed	Prevent shell execution capability from being downgraded by action verb	2026-11-23T23:05:58Z	2026-11-23T23:22:51Z	0		true	https://github.com/mhw77655-hue/Friday/pull/135
+134	closed	Make Jev credential controls report failures instead of appearing inert	2026-11-23T23:04:58Z	2026-12-02T00:06:04Z	1		true	https://github.com/mhw77655-hue/Friday/pull/134
+133	closed	Preserve failed update evidence for recovery	2026-11-23T23:04:14Z	2026-11-23T23:22:45Z	0		true	https://github.com/mhw77655-hue/Friday/pull/133
+132	closed	Prevent cloud model selection from silently falling back to heuristic	2026-11-23T23:03:06Z	2026-11-23T23:19:52Z	0		true	https://github.com/mhw77655-hue/Friday/pull/132
+131	closed	Add Android Lint to the full application audit gates	2026-11-23T23:02:30Z	2026-11-23T23:14:07Z	0		true	https://github.com/mhw77655-hue/Friday/pull/131
+130	closed	Stop runtime discovery from reporting false healthy connections	2026-11-23T22:48:42Z	2026-11-23T23:22:33Z	0		true	https://github.com/mhw77655-hue/Friday/pull/130
+129	closed	Reconcile Friday engine health with active failure evidence	2026-11-23T18:57:53Z	2026-11-23T22:47:53Z	0		true	https://github.com/mhw77655-hue/Friday/pull/129
+128	closed	Fix device controls and AMOLED button contrast	2026-11-23T18:52:01Z	2026-11-23T18:58:08Z	0		true	https://github.com/mhw77655-hue/Friday/pull/128
+127	closed	Refresh Objective 1 acceptance records after merged implementation	2026-11-23T18:09:23Z	2026-12-01T13:11:33Z	0		true	https://github.com/mhw77655-hue/Friday/pull/127
+126	closed	Keep the APK-bundled delivery plan byte-identical to canonical	2026-11-23T18:05:05Z	2026-11-27T16:26:33Z	4		true	https://github.com/mhw77655-hue/Friday/pull/126
+125	closed	Use the consented ChatGPT Seat for independent post-CI Builder review	2026-11-23T18:04:06Z	2026-12-01T13:08:40Z	0		true	https://github.com/mhw77655-hue/Friday/pull/125
+124	closed	Align Friday's setup and update channel with Shizuku-Next	2026-11-23T16:58:44Z	2026-11-23T18:02:27Z	0		true	https://github.com/mhw77655-hue/Friday/pull/124
+123	closed	Add direct ChatGPT plan Seat to Friday's Builder	2026-11-23T16:40:54Z	2026-11-23T18:02:23Z	0		true	https://github.com/mhw77655-hue/Friday/pull/123
+122	closed	Connect Friday to eligible ChatGPT plans through official SIWC	2026-11-23T16:32:27Z	2026-11-23T16:41:14Z	0		true	https://github.com/mhw77655-hue/Friday/pull/122
+121	closed	Add Shizuku-backed automatic background self-updates	2026-11-23T16:23:41Z	2026-11-23T16:39:22Z	0		true	https://github.com/mhw77655-hue/Friday/pull/121
+120	closed	Specify Objective 1 installed-host update foundation	2026-11-23T15:34:58Z	2026-11-23T16:41:47Z	0		true	https://github.com/mhw77655-hue/Friday/pull/120
+119	closed	Make physical-host acceptance self-running inside Friday	2026-11-23T14:58:55Z	2026-11-23T16:20:06Z	0		true	https://github.com/mhw77655-hue/Friday/pull/119
+118	closed	Deliver the installed Objective 1 Builder on current main	2026-11-22T23:48:55Z	2026-11-23T14:32:40Z	0		true	https://github.com/mhw77655-hue/Friday/pull/118
+117	closed	Verify corrected Objective 1 Builder on current source	2026-11-22T23:38:57Z	2026-11-22T23:39:44Z	0		true	https://github.com/mhw77655-hue/Friday/pull/117
+116	open	Specify Friday Table: local conductor and zero-bill AI council	2026-11-22T22:57:09Z	2026-11-22T22:57:09Z	0		true	https://github.com/mhw77655-hue/Friday/pull/116
+115	open	Define Objective 1 Builder and direct AI-pool acceptance	2026-11-22T22:38:32Z	2026-11-22T22:38:32Z	0		true	https://github.com/mhw77655-hue/Friday/pull/115
+114	closed	Define Friday's open-ended invention and evolutionary fabrication seed	2026-11-22T22:09:21Z	2026-12-01T13:10:39Z	0		true	https://github.com/mhw77655-hue/Friday/pull/114
+113	closed	Integrate subscription-authenticated AI workers into Friday's objective planner	2026-11-22T17:20:16Z	2026-11-22T22:25:20Z	0		true	https://github.com/mhw77655-hue/Friday/pull/113
+112	closed	Build Friday's first-launch host study and self-evolving Builder seed	2026-11-22T15:24:42Z	2026-11-22T23:49:12Z	0		true	https://github.com/mhw77655-hue/Friday/pull/112
+111	closed	Clarify Friday-owned autonomous development and AI worker pool	2026-11-22T15:02:26Z	2026-12-01T13:10:10Z	0		true	https://github.com/mhw77655-hue/Friday/pull/111
+110	closed	Objective 1: phone-to-GitHub reporting and Shizuku acceptance	2026-11-22T12:35:16Z	2026-11-22T14:06:36Z	0		true	https://github.com/mhw77655-hue/Friday/pull/110
+109	closed	Add permanent-key signed APK release pipeline	2026-11-22T06:21:36Z	2026-11-22T06:26:25Z	0		true	https://github.com/mhw77655-hue/Friday/pull/109
+108	closed	Friday development proposal: ci-44848340882	2026-11-21T01:29:54Z	2026-11-21T15:04:24Z	0		true	https://github.com/mhw77655-hue/Friday/pull/108
+107	closed	Friday development proposal: ci-44848278556	2026-11-21T01:22:40Z	2026-11-21T15:04:22Z	0		true	https://github.com/mhw77655-hue/Friday/pull/107
+106	closed	Friday development proposal: ci-44838841019	2026-11-20T23:48:48Z	2026-11-21T15:04:20Z	0		true	https://github.com/mhw77655-hue/Friday/pull/106
+105	closed	Friday development proposal: ci-44817191472	2026-11-20T21:11:01Z	2026-11-21T15:04:19Z	0		true	https://github.com/mhw77655-hue/Friday/pull/105
+104	closed	Friday development proposal: ci-44810273981	2026-11-20T20:32:07Z	2026-11-21T15:04:17Z	0		true	https://github.com/mhw77655-hue/Friday/pull/104
+103	closed	Friday development proposal: ci-44792245121	2026-11-20T18:36:58Z	2026-11-21T15:04:15Z	0		true	https://github.com/mhw77655-hue/Friday/pull/103
+102	closed	Friday development proposal: ci-44788397051	2026-11-20T18:12:16Z	2026-11-21T15:04:14Z	0		true	https://github.com/mhw77655-hue/Friday/pull/102
+101	closed	chore(integration): fold trusted publisher and release work into Friday integration	2026-11-18T22:36:45Z	2026-11-18T22:37:29Z	0		true	https://github.com/mhw77655-hue/Friday/pull/101
+100	closed	ci(android): reduce emulator resource pressure in CI	2026-11-18T21:45:10Z	2026-11-18T22:32:07Z	0		true	https://github.com/mhw77655-hue/Friday/pull/100
+99	closed	ci(android): reduce emulator resource pressure in CI	2026-11-18T21:44:04Z	2026-11-18T21:45:14Z	0		true	https://github.com/mhw77655-hue/Friday/pull/99
+98	closed	fix(builder): validate exact proposal commits before trusted promotion	2026-11-18T17:02:26Z	2026-11-18T22:37:31Z	0		true	https://github.com/mhw77655-hue/Friday/pull/98
+97	closed	feat(friday): integrate living UI, local builder, trusted publisher and learning	2026-11-18T16:47:48Z	2026-11-21T15:04:12Z	0		true	https://github.com/mhw77655-hue/Friday/pull/97
+96	closed	design(android): give Friday a distinct living identity and rebuilt app experience	2026-11-18T14:53:17Z	2026-11-18T22:37:35Z	0		true	https://github.com/mhw77655-hue/Friday/pull/96
+95	closed	feat(ai): wire native multi-provider advisers and shared phone context	2026-11-18T13:36:42Z	2026-11-18T22:37:33Z	1		true	https://github.com/mhw77655-hue/Friday/pull/95
+94	closed	docs(architecture): define Android AI council, connector hub and shared project memory	2026-11-18T13:28:44Z	2026-11-18T13:54:17Z	0		true	https://github.com/mhw77655-hue/Friday/pull/94
+93	closed	fix(ci): restore canonical build workflow and integrate emulator validation	2026-11-18T13:24:47Z	2026-11-18T23:27:22Z	7		true	https://github.com/mhw77655-hue/Friday/pull/93
+92	closed	fix(builder): grant trusted publisher Actions permission for validation dispatch	2026-11-18T13:20:00Z	2026-11-18T22:37:41Z	0		true	https://github.com/mhw77655-hue/Friday/pull/92
+91	closed	fix(builder): remove redundant workflow dispatch from trusted publisher	2026-11-18T13:17:27Z	2026-11-18T13:19:34Z	1		true	https://github.com/mhw77655-hue/Friday/pull/91
+90	closed	docs(audit): whole-project root-cause and dependency-ordered build plan	2026-11-18T13:09:05Z	2026-11-18T22:38:11Z	0		true	https://github.com/mhw77655-hue/Friday/pull/90
+89	closed	feat(builder): make phone-resident self-development real and persistent	2026-11-18T12:27:14Z	2026-11-18T22:37:39Z	3		true	https://github.com/mhw77655-hue/Friday/pull/89
+88	closed	feat(builder): make phone-resident self-development real and persistent	2026-11-18T12:26:25Z	2026-11-18T12:27:12Z	0		true	https://github.com/mhw77655-hue/Friday/pull/88
+87	closed	Phone-resident Friday Builder: runtime growth and capability recovery	2026-11-18T12:05:37Z	2026-11-18T12:26:23Z	0		true	https://github.com/mhw77655-hue/Friday/pull/87
+86	closed	feat(release): establish permanent signing and verified release publishing	2026-11-18T11:51:46Z	2026-11-18T13:25:34Z	1		true	https://github.com/mhw77655-hue/Friday/pull/86
+85	closed	feat(release): establish permanent signing and CI-verified in-place update releases	2026-11-18T11:50:22Z	2026-11-18T12:18:54Z	0		true	https://github.com/mhw77655-hue/Friday/pull/85
+84	closed	fix(builder): fall back across free coding models instead of waiting 50 minutes	2026-11-18T11:43:52Z	2026-11-18T11:50:49Z	0		true	https://github.com/mhw77655-hue/Friday/pull/84
+83	closed	feat(builder): repair failed proposals and safely promote verified changes	2026-11-18T11:29:59Z	2026-11-18T22:37:43Z	3		true	https://github.com/mhw77655-hue/Friday/pull/83
+82	closed	test(android): run Friday inside a disposable virtual phone	2026-11-18T11:19:59Z	2026-11-18T22:37:45Z	3		true	https://github.com/mhw77655-hue/Friday/pull/82
+81	closed	security: remove stale private-archive instructions from Friday's development path	2026-11-18T11:17:48Z	2026-11-18T11:22:53Z	0		true	https://github.com/mhw77655-hue/Friday/pull/81
+80	closed	feat(android): register verified media operations in Friday's live capability fabric	2026-11-18T11:15:43Z	2026-11-18T11:22:03Z	0		true	https://github.com/mhw77655-hue/Friday/pull/80
+79	closed	security: remove private owner archives and give Builder its real mission	2026-11-18T11:01:12Z	2026-11-18T11:02:38Z	0		true	https://github.com/mhw77655-hue/Friday/pull/79
+78	open	Equip Friday's Android body with the full practical capability surface and guided permissions	2026-11-18T11:01:01Z	2026-11-18T11:33:34Z	0		false	https://github.com/mhw77655-hue/Friday/issues/78
+77	open	Make runtime capability acquisition the default path for Friday's growth	2026-11-18T10:46:07Z	2026-11-18T12:15:03Z	1		false	https://github.com/mhw77655-hue/Friday/issues/77
+76	open	Remove private owner conversation archives from the public repository without losing vision provenance	2026-11-18T10:46:00Z	2026-11-28T03:05:02Z	1		false	https://github.com/mhw77655-hue/Friday/issues/76
+75	open	Establish permanent app signing identity before first production update	2026-11-18T10:45:58Z	2026-11-26T00:38:00Z	2		false	https://github.com/mhw77655-hue/Friday/issues/75
+74	open	Replace fixed development scorecards with evidence of real individual change	2026-11-18T10:45:44Z	2026-11-28T06:56:53Z	1		false	https://github.com/mhw77655-hue/Friday/issues/74
+73	open	Build vision-inspired autonomy and a private virtual phone twin for self-testing	2026-11-18T10:34:00Z	2026-11-20T18:23:26Z	8		false	https://github.com/mhw77655-hue/Friday/issues/73
+72	open	Complete autonomous self-healing: verified promotion, signed delivery and phone rollback	2026-11-18T10:26:24Z	2026-11-26T04:44:50Z	10		false	https://github.com/mhw77655-hue/Friday/issues/72
+71	closed	feat(diagnostics): send app crashes to GitHub for autonomous repair	2026-11-18T10:25:19Z	2026-11-18T11:18:29Z	0		true	https://github.com/mhw77655-hue/Friday/pull/71
+70	closed	fix(seed): commit learning experiences before updating individual state	2026-11-18T02:41:29Z	2026-11-18T11:11:55Z	0		true	https://github.com/mhw77655-hue/Friday/pull/70
+69	closed	feat(android): register verified media operations in Friday's capability fabric	2026-11-18T02:25:24Z	2026-11-18T11:15:50Z	0		true	https://github.com/mhw77655-hue/Friday/pull/69
+68	closed	feat(cognition): establish structured executable planning contract	2026-11-18T02:13:29Z	2026-11-18T11:12:12Z	0		true	https://github.com/mhw77655-hue/Friday/pull/68
+67	closed	fix(cognition): require executable operation IDs for capability dispatch	2026-11-18T01:57:26Z	2026-11-18T02:09:02Z	0		true	https://github.com/mhw77655-hue/Friday/pull/67
+66	closed	security(actions): remove unused publisher workflow permissions	2026-11-18T01:54:49Z	2026-11-18T02:08:15Z	0		true	https://github.com/mhw77655-hue/Friday/pull/66
+65	closed	fix(memory): enforce fact and preference retention limits	2026-11-18T01:54:23Z	2026-11-18T01:58:59Z	0		true	https://github.com/mhw77655-hue/Friday/pull/65
+64	closed	fix(identity): validate goal continuity graphs before persistence	2026-11-18T01:30:20Z	2026-11-18T01:52:43Z	0		true	https://github.com/mhw77655-hue/Friday/pull/64
+63	closed	fix(identity): prevent concurrent first-launch identity divergence	2026-11-18T01:20:19Z	2026-11-18T01:29:05Z	0		true	https://github.com/mhw77655-hue/Friday/pull/63
+62	closed	fix(storage): isolate body memory from internal dialogue history	2026-11-18T01:19:24Z	2026-11-18T01:52:30Z	0		true	https://github.com/mhw77655-hue/Friday/pull/62
+61	closed	fix(identity): validate goal continuity graphs before persistence	2026-11-18T01:16:32Z	2026-11-18T01:30:24Z	0		true	https://github.com/mhw77655-hue/Friday/pull/61
+60	closed	fix(storage): enforce atomic file replacement and shared locking	2026-11-18T01:15:12Z	2026-11-18T01:21:24Z	0		true	https://github.com/mhw77655-hue/Friday/pull/60
+59	closed	security(ralph): isolate worker credentials and require draft PR promotion	2026-11-18T01:10:04Z	2026-11-18T01:23:56Z	0		true	https://github.com/mhw77655-hue/Friday/pull/59
+58	closed	fix(identity): make durable revisions transactional	2026-11-18T01:08:35Z	2026-11-18T01:13:51Z	0		true	https://github.com/mhw77655-hue/Friday/pull/58
+57	closed	fix(storage): isolate body memory from internal dialogue history	2026-11-18T01:06:59Z	2026-11-18T01:19:28Z	0		true	https://github.com/mhw77655-hue/Friday/pull/57
+56	closed	feat(capabilities): connect execution outcomes to durable learning	2026-11-18T01:05:14Z	2026-11-18T01:58:38Z	0		true	https://github.com/mhw77655-hue/Friday/pull/56
+55	closed	feat(capabilities): connect execution outcomes to durable learning	2026-11-18T00:59:00Z	2026-11-18T01:05:17Z	0		true	https://github.com/mhw77655-hue/Friday/pull/55
+54	closed	feat(capabilities): add durable evidence-based capability learning foundation	2026-11-18T00:49:49Z	2026-11-18T01:04:48Z	0		true	https://github.com/mhw77655-hue/Friday/pull/54
+53	closed	feat(identity): preserve Friday's individual continuity across restarts	2026-11-17T23:49:46Z	2026-11-18T00:49:20Z	0		true	https://github.com/mhw77655-hue/Friday/pull/53
+52	closed	Friday development proposal: bootstrap-queue-20261118	2026-11-17T23:31:25Z	2026-11-17T23:53:08Z	0		true	https://github.com/mhw77655-hue/Friday/pull/52
+51	closed	feat(builder): execute durable inbox requests without manual dispatch	2026-11-17T22:58:33Z	2026-11-17T23:20:03Z	0		true	https://github.com/mhw77655-hue/Friday/pull/51
+50	closed	fix(builder): keep OpenCode worker scratch files inside checkout	2026-11-17T22:47:56Z	2026-11-17T22:56:50Z	0		true	https://github.com/mhw77655-hue/Friday/pull/50
+49	closed	feat: resolve supported phone actions without a model	2026-11-17T17:09:40Z	2026-11-18T11:34:46Z	0		true	https://github.com/mhw77655-hue/Friday/pull/49
+48	closed	fix: make trusted publisher retryable and expose the required GitHub setting	2026-11-17T16:59:36Z	2026-11-17T17:04:38Z	0		true	https://github.com/mhw77655-hue/Friday/pull/48
+47	closed	fix: prevent speculative model-free development goals	2026-11-17T16:57:35Z	2026-11-17T17:28:39Z	0		true	https://github.com/mhw77655-hue/Friday/pull/47
+46	closed	feat: connect Friday's model-free goals to repository development	2026-11-17T16:43:56Z	2026-11-17T16:52:55Z	0		true	https://github.com/mhw77655-hue/Friday/pull/46
+45	closed	fix: stop counting every closed data type as a vision violation	2026-11-17T16:39:55Z	2026-11-17T16:47:02Z	0		true	https://github.com/mhw77655-hue/Friday/pull/45
+44	closed	feat: let Friday form evidence-based development goals without a model	2026-11-17T16:37:39Z	2026-11-17T16:42:59Z	0		true	https://github.com/mhw77655-hue/Friday/pull/44
+43	closed	fix: use Friday's local intent when no model is loaded	2026-11-17T15:32:55Z	2026-11-17T16:36:07Z	0		true	https://github.com/mhw77655-hue/Friday/pull/43
+42	closed	fix: serialize body routing and own coordinator lifecycle	2026-11-17T15:22:59Z	2026-11-17T16:35:55Z	0		true	https://github.com/mhw77655-hue/Friday/pull/42
+41	closed	fix: require independent self-repair and complete evidence	2026-11-17T15:15:12Z	2026-11-17T16:34:54Z	0		true	https://github.com/mhw77655-hue/Friday/pull/41
+40	closed	fix: enforce evidence-based fitness and promotion gates	2026-11-17T15:07:48Z	2026-11-17T15:20:18Z	0		true	https://github.com/mhw77655-hue/Friday/pull/40
+39	closed	fix: serialize body inputs and prevent silent event loss	2026-11-17T13:43:37Z	2026-11-17T15:42:57Z	0		true	https://github.com/mhw77655-hue/Friday/pull/39
+38	closed	fix: paginate GitHub device command comments	2026-11-17T13:34:01Z	2026-11-17T13:44:36Z	0		true	https://github.com/mhw77655-hue/Friday/pull/38
+37	closed	fix: prevent untrusted proposal code from running in publisher	2026-11-17T13:31:18Z	2026-11-17T13:41:52Z	0		true	https://github.com/mhw77655-hue/Friday/pull/37
+36	closed	fix: harden self-repair patch and test evidence boundaries	2026-11-17T13:27:22Z	2026-11-17T13:44:02Z	0		true	https://github.com/mhw77655-hue/Friday/pull/36
+35	closed	fix: prevent duplicate autonomous cycles on fresh installs	2026-11-17T12:59:55Z	2026-11-17T13:46:25Z	0		true	https://github.com/mhw77655-hue/Friday/pull/35
+34	closed	fix: require complete self-repair verification evidence	2026-11-17T12:58:44Z	2026-11-17T15:20:13Z	0		true	https://github.com/mhw77655-hue/Friday/pull/34
+33	closed	test: verify model-free outcome learning survives restart	2026-11-17T12:50:39Z	2026-11-17T12:56:59Z	0		true	https://github.com/mhw77655-hue/Friday/pull/33
+32	closed	fix: require real verification before evolution self-repair promotion	2026-11-17T12:44:37Z	2026-11-17T12:58:06Z	0		true	https://github.com/mhw77655-hue/Friday/pull/32
+31	closed	fix: feed model-free outcomes into Friday's experience learning	2026-11-17T12:39:58Z	2026-11-17T12:44:54Z	0		true	https://github.com/mhw77655-hue/Friday/pull/31
+30	closed	Friday: start autonomous development when GitHub is connected	2026-11-17T12:19:01Z	2026-11-17T12:27:39Z	0		true	https://github.com/mhw77655-hue/Friday/pull/30
+29	closed	Friday: route typed and spoken input through one action path	2026-11-17T12:19:00Z	2026-11-17T12:24:16Z	0		true	https://github.com/mhw77655-hue/Friday/pull/29
+28	closed	Friday: unify individual identity and continuity behavior	2026-11-17T11:55:38Z	2026-11-17T12:27:22Z	0		true	https://github.com/mhw77655-hue/Friday/pull/28
+27	closed	Friday: direct self-development from content-free runtime evidence	2026-11-17T01:09:47Z	2026-11-17T11:53:51Z	0		true	https://github.com/mhw77655-hue/Friday/pull/27
+26	closed	Friday: consolidate the model-independent individual and phone development line	2026-11-17T00:50:42Z	2026-11-17T01:01:48Z	0		true	https://github.com/mhw77655-hue/Friday/pull/26
+25	closed	Integrate phone runtime and autonomous development into the unified Friday line	2026-11-16T23:52:58Z	2026-11-16T23:55:35Z	0		true	https://github.com/mhw77655-hue/Friday/pull/25
+24	closed	Friday automated maintenance: build or test failure	2026-11-16T21:47:03Z	2026-12-10T18:54:40Z	772		false	https://github.com/mhw77655-hue/Friday/issues/24
+23	closed	Friday: owner-grounded vision + persistent runtime + autonomous evolution	2026-11-16T21:38:53Z	2026-11-17T01:00:35Z	3		true	https://github.com/mhw77655-hue/Friday/pull/23
+22	closed	Build Friday's model-independent life substrate	2026-11-16T21:28:23Z	2026-11-16T21:47:51Z	1		true	https://github.com/mhw77655-hue/Friday/pull/22
+21	closed	Rebuild Friday around a model-independent life core	2026-11-16T21:27:39Z	2026-11-16T21:28:41Z	0		true	https://github.com/mhw77655-hue/Friday/pull/21
+20	closed	Rebuild Friday around a model-independent life core	2026-11-16T21:27:04Z	2026-11-16T21:28:38Z	0		true	https://github.com/mhw77655-hue/Friday/pull/20
+19	closed	Friday: repair device-reported startup, model-free memory and diagnostics	2026-11-16T16:09:23Z	2026-11-17T01:01:11Z	0		true	https://github.com/mhw77655-hue/Friday/pull/19
+18	closed	Friday: source-vision-aligned runtime and embodiment repair	2026-11-16T06:59:33Z	2026-11-17T01:01:08Z	0		true	https://github.com/mhw77655-hue/Friday/pull/18
+17	closed	Friday Thursday candidate: add constrained-phone model fallback	2026-11-16T01:38:29Z	2026-11-17T01:01:04Z	0		true	https://github.com/mhw77655-hue/Friday/pull/17
+16	closed	feat: add TikTok video intake and JEPA development direction	2026-11-15T10:41:53Z	2026-11-17T11:59:42Z	0		true	https://github.com/mhw77655-hue/Friday/pull/16
+15	closed	feat: add first nano-liquid symbiosis substrate	2026-11-15T10:05:45Z	2026-11-15T10:39:30Z	0		true	https://github.com/mhw77655-hue/Friday/pull/15
+14	closed	Friday: Nano Liquid Symbiosis and lightweight English models	2026-11-15T09:52:33Z	2026-11-17T01:01:25Z	0		true	https://github.com/mhw77655-hue/Friday/pull/14
+13	closed	Friday: Nano Liquid Symbiosis and lightweight English models	2026-11-15T09:51:33Z	2026-11-15T09:52:31Z	0		true	https://github.com/mhw77655-hue/Friday/pull/13
+12	closed	Bring Friday's offline intelligence runtime into the Android app	2026-11-15T08:59:34Z	2026-11-17T01:01:01Z	0		true	https://github.com/mhw77655-hue/Friday/pull/12
+11	closed	Friday: offline intelligence, nano-liquid symbiosis, video and predictive cognition	2026-11-15T08:59:13Z	2026-11-17T01:00:34Z	4		true	https://github.com/mhw77655-hue/Friday/pull/11
+10	closed	Bring Friday's offline intelligence runtime into the Android app	2026-11-15T08:59:02Z	2026-11-15T08:59:31Z	0		true	https://github.com/mhw77655-hue/Friday/pull/10
+9	closed	Add Friday's in-app offline model installation	2026-11-15T08:58:52Z	2026-11-15T08:59:14Z	0		true	https://github.com/mhw77655-hue/Friday/pull/9
+8	closed	Build Friday's in-app offline model foundation	2026-11-15T08:58:23Z	2026-11-15T08:58:47Z	0		true	https://github.com/mhw77655-hue/Friday/pull/8
+7	closed	Draft: add on-device diagnostic reporter export	2026-11-15T01:13:05Z	2026-11-17T01:00:56Z	0		true	https://github.com/mhw77655-hue/Friday/pull/7
+6	closed	Draft: align Friday's build plan with the Vision; gate TTS cache on completion	2026-11-15T00:11:48Z	2026-11-17T01:00:53Z	0		true	https://github.com/mhw77655-hue/Friday/pull/6
+5	closed	feat: TTS engine readiness gate and process single-owner pattern	2026-11-11T14:30:49Z	2026-11-11T21:26:44Z	1		true	https://github.com/mhw77655-hue/Friday/pull/5
+4	closed	Foundation Architectural and Operational Audit	2026-11-11T14:16:40Z	2026-11-11T21:26:32Z	1		true	https://github.com/mhw77655-hue/Friday/pull/4
+3	closed	feat: LAUNCH-WAKE-ORDER - engine readiness gating and waking surface	2026-11-10T03:43:43Z	2026-11-10T04:56:00Z	1		true	https://github.com/mhw77655-hue/Friday/pull/3
+2	open	Cloud builder stopped: no lane answered, even after waiting	2026-11-04T02:49:55Z	2026-11-28T03:34:27Z	1		false	https://github.com/mhw77655-hue/Friday/issues/2
+1	closed	Cloud builder stopped: no lane answered, even after waiting	2026-11-01T20:06:08Z	2026-11-28T03:06:14Z	1		false	https://github.com/mhw77655-hue/Friday/issues/1
