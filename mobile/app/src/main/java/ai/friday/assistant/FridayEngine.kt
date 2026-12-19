@@ -748,7 +748,7 @@ object FridayEngine {
             // Phone-action decisions stay on-device. The local policy allows
             // only its explicit low-risk allowlist and requires owner confirmation
             // for consequential actions; no remote judge is consulted.
-            val phoneDecisionTool = ai.friday.assistant.voice.FridayPhoneDecisionTool { _, _, _ -> null }
+            val phoneDecisionTool = ai.friday.assistant.voice.FridayPhoneDecisionTool()
             FridayEngine.phoneDecisionTool = phoneDecisionTool
 
             val bodyCoordinator = BodyCoordinator(
