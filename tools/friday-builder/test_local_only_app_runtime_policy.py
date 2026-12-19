@@ -83,14 +83,17 @@ class LocalOnlyAppRuntimePolicyTest(unittest.TestCase):
             self.assertNotIn(forbidden, worker)
 
         ledger = self.read("mobile/app/src/main/java/ai/friday/assistant/bootstrap/plan/ObjectiveExecutionLedgerStore.kt")
-        self.assertIn('.put("requires_owner_approval", true)', ledger)
+        self.assertIn("FridayLocalOnlyPolicy.builderRequiresOwnerApproval", ledger)
         self.assertIn("nextOwnerApprovalTask()", ledger)
         self.assertIn("WORK_BREAKDOWN_READY_AWAITING_OWNER_APPROVAL", ledger)
 
         decomposer = self.read("mobile/app/src/main/java/ai/friday/assistant/bootstrap/plan/ObjectiveTaskDecomposer.kt")
         self.assertIn("parseModelResponse", decomposer)
-        self.assertIn('put("requires_owner_approval", true)', decomposer)
+        self.assertIn("FridayLocalOnlyPolicy.builderRequiresOwnerApproval", decomposer)
         self.assertNotIn("OmniRoute", decomposer)
+
+        policy = self.read("mobile/app/src/main/java/ai/friday/assistant/policy/FridayLocalOnlyPolicy.kt")
+        self.assertIn("const val builderRequiresOwnerApproval: Boolean = true", policy)
 
         retired_workers = (
             "mobile/app/src/main/java/ai/friday/assistant/bootstrap/plan/BuilderCloudTaskWorker.kt",
