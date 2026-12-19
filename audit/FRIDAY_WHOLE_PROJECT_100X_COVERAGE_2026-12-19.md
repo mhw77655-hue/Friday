@@ -68,3 +68,61 @@ Pending: objective-by-objective done criteria; production-entrypoint reachabilit
 - Never equate source presence, a passing unit test, emulator success, CI success or a release artifact with physical product acceptance.
 - Distinguish verified, CI-only, source-only, stub/fake, and not examined.
 - Keep the final consolidated Phase 4 report separate from this working ledger.
+
+
+## Expanded inventory and live handset evidence (2026-12-19)
+
+A complete recursive tree export is committed on this audit branch at `audit/FRIDAY_REPOSITORY_TREE_2026-12-19.tsv`: all 1,800 tree entries (1,470 blobs and 330 tree/directory entries), with type, mode, size, blob/tree SHA and exact path. It is a path inventory, not a content audit of every blob.
+
+Repository enumeration:
+- Branches: 524 total, from six API pages (100 + 100 + 100 + 100 + 100 + 24); no seventh-page branches.
+- Pull requests: 468 total, from five API pages (100 + 100 + 100 + 100 + 68); 8 open, including #523, #524, #525 and #502.
+- Issues endpoint: 525 records across six pages (100 + 100 + 100 + 100 + 100 + 25); this endpoint includes PR-linked issue records. Repository metadata reports 54 open issues/PRs total, of which 8 are open PRs.
+- Actions: 10,346 workflow runs reported. Sixteen workflow YAMLs found. Only the latest 25 run records and selected PR runs have been inspected; all historical run details are not examined.
+- Latest release page returned two published release records; latest observed is 1.0.1178 (2026-12-07), APK asset 54,902,194 bytes. Full release pagination is pending.
+- Recursive source audit job on PR #523 reports 1,225 tracked code/config files inventoried, 635 production Kotlin files passed through whole-file vision audit, 48 Python files syntax-compiled, 16 shell scripts syntax-checked, 338 deviations and 615 observations in the Kotlin audit, plus 7 deviations and 6 observations in its own self-audit. These are static heuristic deviations/observations, not confirmed defects. The job explicitly warns that candidate mapping is not execution coverage.
+
+### Fresh connected-phone snapshot
+
+Live inspection and allowlisted read-only commands succeeded. This supersedes the older 2026-12-15 physical acceptance snapshot for current state, while not replacing owner-performed physical interaction testing.
+
+- Device app: Friday 1.0.1516, versionCode 2516, Android API 34; source revision `8d4d127ff443ea2ead08c17008d1226f9a953bfb`.
+- Main is `35e6cd8a079a2996505c9b3f8fe5bf12d2541542`; installed revision is an ancestor and main is 5 commits ahead. The five changes are documentation/release-workflow only (brain brief, packaged brain brief, canonical plan, packaged plan, release workflow); no Android application source file changed in those five commits.
+- Device snapshot: network/battery/Shizuku/microphone permission/speech recognition/voice runtime report READY; model runtime DEGRADED. Native inference library present; inference service READY, backend `aarch64.asm.nano`, but zero active models and zero active generations. Model provider is HEURISTIC fallback, not neural generation.
+- Model status: Qwen3 0.6B file is present (396,704,416 bytes; catalogue checksum verified in model status) but admission blocked. Required working set 2,507 MiB vs host 2,411 MiB available at the time of preflight; 512 MiB worker allowance and 1,536 MiB Android reserve are included. Qwen3.5 2B requires 3,526 MiB and is also blocked. Effective NAE admission headroom 363 MiB; Android ActivityManager available memory 2,741 MiB; total RAM 7,397 MiB. Battery 18%, not charging; thermal level 0; recent OOM kills 0; PSI unavailable.
+- Imported models: 2 private-vault files, size-matched but not checksum-verified; one catalogue model file verified. Snapshot reports 3 installed GGUF by catalogue-plus-imported path/size semantics, not 3 loaded models.
+- Voice: voice host BOUND and state READY, ping 3 ms, restart count 0. 115 retained voice lifecycle events; 13 STT failures; last failure code PLATFORM_RECOGNIZER_ERROR; 8 EMPTY_RECOGNITION_RESULT; 5 FINAL_TRANSCRIPT_RECEIVED; 4 TURN_ACCEPTED; 4 REPLY_DELIVERED; 7 TTS_COMPLETED; 28 TURN_CANCELLED. The returned recent events are English `en-US`; en-US and ar-EG platform support probes returned CHECK_ERROR. Offline sherpa recognizer is declared for Arabic/English; the Arabic model is not shown as present, while Moonshine English is present. Egyptian Arabic quality remains unverified.
+- Diagnostics: 15 failure count in snapshot; 10 crash records; process-exit query returned 5 NATIVE_CRASH records (one `:voice`, four `:omniroute`); none was classified as low-memory kill. Recent classified failure query returned one ModelManager load failure with RESOURCE_EXHAUSTION. Raw crash details are not available through the allowlisted operations used here.
+- Shizuku: READY; helper scan observed one helper process, zero init-parented stale candidates, no termination requested or verified.
+- Objective ledger on device: 7 objectives; A–E UNASSESSED, F and G REASSESSMENT_REQUIRED; execution state OBJECTIVE_ASSESSMENTS_QUEUED_AWAITING_DECOMPOSITION. All nine milestones show REASSESSMENT_REQUIRED with zero evidence references and no last-verified timestamp. 67 tasks exist; many objective assessment tasks are stale or blocked after six decomposition attempts due to free Builder resource rate limiting. This is direct evidence that the objective ledger is not currently driving successful decomposition/execution.
+- Builder: BLOCKED. No no-additional-payment cloud Builder resources are registered; planning_ready=false, execution_ready=false, cloud_execution_authorized=false, local_execution_authorized=false, no local investigation/source synthesis, worker_active=false. WorkManager has a periodic task ENQUEUED, which is not evidence of execution. Blocker: no_cloud_builder_resource_available. GitHub repository credential is configured.
+- Runtime graph: 50 nodes and 87 edges, all 50 nodes merely DECLARED_IN_SYSTEM_GRAPH and all 50 runtime_availability=NOT_MEASURED. Fabricator is the one PLANNED node. The graph is therefore a declaration/topology, not a verified health map.
+
+### Selected CI failure evidence
+
+- PR #523 latest observed run #50436583124, run 7422, duration 1,097 seconds, failed. Six JVM shards passed; source inventory/audit passed; disposable Android instrumented twin passed; Android lint passed. The debug-apk job failed in `Build the pinned ARMv8.0 AArch64 offline inference worker`; downstream APK build/package, mutation proof and release-variant steps were skipped.
+- The worker script's real-model Q8 test failed at `scripts/tests/test_q8_layout.py:113` while invoking `aarch64-linux-gnu-as` on a generated harness. The exception is `CalledProcessError`; the test uses `capture_output=True` but does not include stderr in the raised diagnostic, so the assembler's actual rejection reason is hidden. Synthetic Q8 layout tests and the pinned assembly Q8 row test passed; the real-model tensor test did not. This is a test-diagnostic gap and a real-model Q8 gate failure; do not infer the assembler's underlying cause without its stderr.
+- PR #525 latest observed run #50340952282, duration 1,675 seconds, failed. Two JVM shards each had two test failures; the disposable Android phone twin had a tombstone-file FileNotFoundException in `MemoryStoreForgetInstrumentedTest`, plus runner/KVM/ADB issues and a separate voice-substrate demo crash. The JVM failures included `TurnPathAssemblyTest` initialization error, `WallClockAllowlistTest` assertion failure, and two `AdapterManifestTest` assertions. The PR is open and must not be treated as verified or merge-ready.
+- PR #523 remains draft/unmerged; do not merge while accounting under-counts or any required gate fails. Its body contains stale head/run references; current GitHub PR metadata and Actions run metadata are authoritative.
+
+## Objective completion meaning and current evidence assessment
+
+- A — Install/establish first Friday: complete only with production-signed installation on the actual handset, working typed interaction and actual local inference if claimed, essential offline state, continuity through restart/update, and canonical plan/task resumption. Current app is installed and identity is known, but neural inference is HEURISTIC-only and device revision is five commits behind main; not complete.
+- B — Voice-first presence: complete only with actual microphone → recognition → cognition → audible reply, streaming/turn-taking/interruption/cancellation, and owner-evaluated Egyptian Arabic/mixed-language quality. Some English voice lifecycle events reached final transcript, accepted turn, reply and TTS; repeated empty STT and platform errors remain, Arabic probe CHECK_ERROR; not complete.
+- C — Developmental individuality/relationship continuity: complete only when experience produces persistent internal change that alters later behaviour in held-out contexts after restart and replay-blocked/mechanism-off controls. Source and memory components exist; live objective remains UNASSESSED; no current acceptance evidence proves causal development; not complete.
+- D — Universal perception/understanding/action: complete only when real contextual needs select declared affordances, pass authorization, execute, verify postconditions, and learn from outcomes across supported sensors/actions. Source declarations and Shizuku are present; graph nodes are not runtime-measured and live capability manifest marks some operations unsupported/unverified; not complete.
+- E — Liquid Symbiosis/NAE: complete only when adaptive methods measurably improve end-to-end quality/resource outcomes across materially different domains, reject inapplicable methods and preserve rollback/provenance. NAE currently enforces safe admission but blocks models; no demonstrated quality-preserving improvement is proven; not complete.
+- F — Builder/capability acquisition/self-development: complete only when installed Friday performs a bounded end-to-end engineering cycle (inspect → research → isolated candidate → build/test → independent verification → authorized integration) and resumes durably. Live Builder is BLOCKED with no eligible cloud resource and no local source synthesis/execution; not complete.
+- G — Immune system/continuity/delivery: complete only with independent recovery domains, state preservation, authorized repair, independent postcondition verification, rollback and real signed delivery/physical continuity. Signing exists in source and historical release artifacts exist, but recovery/physical continuity are not fully verified; current live graph is unmeasured; not complete.
+
+## Remaining not-examined scope (explicit)
+
+- Full comment/review discussion histories for all 468 PRs and all 525 issue/PR endpoint records.
+- Per-run job logs, durations, artifacts and flaky/skipped-step analysis across all 10,346 Actions runs; only latest 25 and selected failures were examined.
+- Full release/tag/artifact pagination and full artifact enumeration across every workflow run.
+- Per-file semantic review of all 1,470 blobs and every one of the 330 tree entries; the full path inventory is recorded, and the PR #523 CI static audit scanned 1,225 code/config files plus 635 production Kotlin files, but static heuristic audit is not semantic verification of every component.
+- Every individual test assertion and mutation sensitivity; the 482 count is a filename/path heuristic, not an exact test count.
+- Complete Gradle resolved dependency/license/SBOM review and every third-party license; only key Gradle files and the llm.asm MIT license were read. ML Kit face-detection dependency is present and needs explicit license/zero-vendor-policy review.
+- Git object database/packfile history bloat and complete dependency graph size.
+- Full external repository/service dependency and reachability audit.
+- Raw device crash logs, per-process detailed telemetry history, private memory contents, and full objective task ledger details beyond the allowlisted status snapshot. Private data and secrets were intentionally not requested.
