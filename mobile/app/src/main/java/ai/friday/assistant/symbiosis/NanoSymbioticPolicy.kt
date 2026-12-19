@@ -128,8 +128,6 @@ data class ModelWorkingSetEstimate(
     val complete: Boolean,
     /** Tensor bytes whose native layout is verified for read-only mapping; still charged during initial admission. */
     val fileBackedWeightBytes: Long = 0L,
-    /** True only for an integrity-verified artifact whose tensor payload is in native engine layout. */
-    val fileBackedLayoutVerified: Boolean = false,
     /** Native K+V cache bytes per token, derived from GGUF architecture metadata. */
     val contextBytesPerToken: Long? = null
 ) {
@@ -140,9 +138,8 @@ data class ModelWorkingSetEstimate(
             Math.addExact(directWeightBytes, convertedWeightBytes),
             auxiliaryBytes
         )
-        require(fileBackedWeightBytes in 0L..totalWeightBytes)
-        require(fileBackedWeightBytes == 0L || fileBackedLayoutVerified) {
-            "GGUF tensor bytes cannot be classified as file-backed without verified native engine layout."
+        require(fileBackedWeightBytes == 0L) {
+            "No verified native-layout artifact proof is available; all model weights must be charged as anonymous."
         }
         require(contextBytesPerToken == null || contextBytesPerToken > 0L)
         require(!complete || contextBytesPerToken != null) {
@@ -275,9 +272,8 @@ class NanoSymbioticPolicy {
             Math.addExact(workingSet.directWeightBytes, workingSet.convertedWeightBytes),
             workingSet.auxiliaryBytes
         )
-        // Only a verified native-layout artifact may contribute file-backed
-        // bytes. Those pages are reclaimable by the OS; all anonymous weights
-        // remain in the admission budget and the full split stays observable.
+        // No native-layout proof type is available yet, so fileBackedWeightBytes
+        // is required to be zero and every weight byte remains in the budget.
         val anonymousWeightBytes = Math.subtractExact(allWeightBytes, workingSet.fileBackedWeightBytes)
         val residentWeightMb = ceil(anonymousWeightBytes.toDouble() / (1024.0 * 1024.0)).toLong()
         val weightWorkingSetMb = ceil(allWeightBytes.toDouble() / (1024.0 * 1024.0)).toLong()
