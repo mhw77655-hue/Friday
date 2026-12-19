@@ -121,3 +121,37 @@ Connection status: connected, enrolled, not revoked; snapshot fresh. Installed a
 The primary product blocker is now precisely bounded: the phone has the native inference service and three model files, but the active provider is still HEURISTIC because the safe model admission gate blocks the 0.6B model by 96 MiB and the 2B model by 1,115 MiB. This is a measurable capacity/admission gap, not a missing model download. Do not weaken the 1,536 MiB Android reserve or 512 MiB worker allowance. The next viable improvement must reduce actual model working set through verified conversion/layout/demand paging, or demonstrate a safe host-memory change, then re-measure on the same handset.
 
 Builder is a separate systemic blocker: current runtime has neither a free cloud worker nor a local synthesis path, while objective assessments have become stale and decomposition retries are exhausted. A zero-budget/on-device implementation path is required; the current Builder readiness contract does not satisfy it.
+
+
+## Additional production-wiring and cross-cutting findings — 2026-12-19
+
+### Live system graph is registration, not runtime proof
+- `system.graph` returns `evidence_type=architecture_registration`, `runtime_availability_verified=false`, 62 declared nodes, 91 edges; the response truncates nodes at 50.
+- All 50 returned nodes have `registration_state=DECLARED_IN_SYSTEM_GRAPH` and `runtime_availability=NOT_MEASURED`. This graph cannot be used as proof that every component is instantiated, reachable or healthy.
+- The real composition path inspected is `FridayEngine.init → TurnPathAssembly.assemble → LatencyPipeline`; it constructs a single ModelManager, ResourceGovernor, CognitiveEngine, memory substrate, and `UnifiedProcessAlgorithm`. The UPA is passed into the production LatencyPipeline.
+- `GlobalNervousSystem.kt` exists, but neither `FridayEngine.kt` nor `TurnPathAssembly.kt` references or constructs it; the system graph does not list it among the returned nodes. Therefore it is **not evidenced as part of the active production turn path**. Treat it as source-only/dormant until a full reference/instantiation trace proves otherwise. Do not silently replace UPA; the canonical design says extend both.
+- This exposes duplicate/parallel coordination authorities: the production turn uses UPA + CapabilityFabric/DeterministicCapabilityRouter; the separate GlobalNervousSystem owns another CapabilityRouter/OrganismCoordinator/registry. Their integration and authority boundary are not proven.
+
+### Model/brain and memory coupling
+- `TurnPathAssembly` builds a persistent app-private `FridayIndividual` (identity, experience substrate, character evidence ledger and reflection gate) independent of ModelManager. It also builds SQLite-backed MemoryGraphStore, BlendedMemoryRetriever, identity/world/emotion/social/continuity stack and a single CognitiveEngine.
+- `ActiveModelPointEmbeddingProvider` obtains embeddings from the already-loaded model's native POINT operation. If no compatible model is warm, it throws a typed `EmbeddingUnavailableException`; `BlendedMemoryRetriever` falls back to lexical retrieval and rate-limits failed embedding probes. Thus persistent memory can remain available without a neural model, but semantic embedding recall is degraded/disabled until a model is active.
+- The app composition root creates `UniversalResearchEngine` with a CloudModelRouter and `InMemoryMechanismsStore`; this is demand-driven and not evidence of a zero-cloud offline Builder/research worker. Its mechanism store is not durable across process death.
+- The source indexes Kokoro TTS and Moonshine v2 Arabic/English STT capabilities into capability memory. The live phone inventory, however, reports no Kokoro/Silero TTS model files and no Arabic Moonshine model files (English Moonshine is present; Android system TTS exists). This declared-vs-installed capability mismatch needs an availability gate before the router advertises these as ready.
+
+### Builder and objective decomposition
+- Live Builder state is BLOCKED: zero free cloud workers, no local execution authorization, local investigation unavailable, local source synthesis disabled, and no resident/reasoning/local model available. GitHub repository credential is configured, but this does not provide an on-device Builder execution engine.
+- Objective state has 67 tasks; all seven objectives are UNASSESSED or REASSESSMENT_REQUIRED; nine phases are REASSESSMENT_REQUIRED; evidence references and last-verified timestamps are absent.
+- A-task dependency state is `NOT_EXTRACTED_FROM_CANONICAL_PLAN`; B/C/D/E assessments are blocked after six decomposition attempts by no-additional-payment Builder rate limits. The current plan hash has changed since prior decomposition. This is a systemic execution/control-plane blocker, not just a model issue.
+
+### PR #523 implementation boundary
+- The PR's catalog switches the resident model from the phone's current Q4_K_M artifact (396,704,416 bytes) to Q8_0 (639,446,688 bytes). The Q8_0 model is larger on disk.
+- The assembly patch rejects direct mmap of raw GGUF (`ME_FMT=1)); it maps only native `.asmbin` rows (`ME_FMT=0`) with verified row layout. The CI worker script uses the upstream Python `gguf_to_asmbin.py` as a format oracle and tests a generated .asmbin, but this is build-time/CI-only.
+- `UniversalGgufImporter` in the app imports/verifies the GGUF file; the production `NanoAwareAarch64AsmBackend` passes that GGUF to the worker. No app-private streaming GGUF→native .asmbin conversion, native artifact SHA-256 verification, or runtime native-artifact selection is present in the inspected app path. The PR body itself acknowledges these remain unimplemented.
+- Consequently, the current PR is a safety/format-validation stage, not yet a shipped demand-paging memory reduction. Until the app path creates and verifies .asmbin, raw GGUF matrix weights remain anonymous/converted in the worker; no physical RAM savings may be claimed. The 639 MB Q8 catalog switch may increase the anonymous working set relative to the current Q4 phone model until conversion is wired.
+- Memory safety check: current `GgufInspector` sets `fileBackedWeightBytes=0` for raw GGUF, and `ModelWorkingSetEstimate` rejects any nonzero raw-GGUF file-backed weight bytes. This is conservative and must remain. The actual undercount question still requires full tensor-layout and runtime peak-RSS verification; do not merge based solely on static checks.
+
+### Newly examined production paths
+- `FridayEngine.init`: constructs `ProcessIsolatedModelBackend`, one failure surface/recovery controller/ImmuneSystem, local durable turn trace and provenance stores, `NanoSymbioticController`, and `TurnPathAssembly`; it installs the resulting LatencyPipeline into LatencyLayer.
+- `TurnPathAssembly`: constructs `FridayIndividual`, `MemoryGraphStore`, `BlendedMemoryRetriever`, identity/emotion/social/continuity and capability layers, one ModelManager/ResourceGovernor/CognitiveEngine, UPA and LatencyPipeline.
+- `UnifiedProcessAlgorithm` is production-wired; `GlobalNervousSystem` remains unproven/dormant in that path.
+- `FridayIndividual` persists identity, experiences and evidence-backed character changes under app-private `filesDir/friday`; this is a real model-independent continuity substrate, not a neural model.
