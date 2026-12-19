@@ -1010,3 +1010,11 @@ The current user directive permits open-source/on-device runtime and GitHub CI d
 
 ### Assessment
 The main architecture mismatch is not merely that Builder lacks a free worker. The app still ships cloud subscription-provider UI and a 90 MiB Node gateway while the user's current hard constraint requires local/open-source/on-device AI. The live Builder is blocked and no provider is connected, so these paths add size and crash surface without delivering the requested local capability. A separate, test-first local-only enforcement/removal stage is warranted. Do not remove credentials or attempt remote revocation without explicit owner consent; first disable all runtime calls and provider UI, then remove dead packaged runtimes after production-reachability and CI proof.
+
+
+### Embedded Node/OmniRoute build-chain detail
+- `scripts/prepare_omniroute_android.sh` downloads pinned Node.js Mobile Android SDK `v24.22.1-0` from `fogtape/nodejs-mobile` (SHA-256 pinned), clones `cheaper-inference/OmniRoute` ref `release/v3.8.55` at commit `a4bb92e665c001956af30134db55e52e430dadb2`, installs a pinned npm graph, builds a minimal standalone Next.js server, and packages it as `mobile/app/src/main/assets/omniroute-runtime.zip`.
+- It copies `libnode.so` for arm64-v8a and x86_64 into `jniLibs`, and CMake builds `libfriday_omniroute_runtime.so` from `omniroute_node_jni.cpp`.
+- `mobile/app/src/main/cpp/CMakeLists.txt` currently fails the build if the Node library or headers are absent; the release build therefore depends on this external Node/OmniRoute toolchain even though the user's requested AI runtime is on-device and the live Builder reports no cloud worker.
+- The server manifest says it binds to `127.0.0.1:20128`, stores under Friday's `noBackupFilesDir`, and uses an embedded JNI runtime. It is a loopback gateway to OmniRoute subscription providers, not a local model engine.
+- This build chain is the source of the 90.4 MiB `libnode.so` payload and must be removed or replaced if the zero-cloud policy is enforced. The local-only implementation must preserve the independent Silero VAD JNI target in CMake.
