@@ -10,6 +10,11 @@ import java.io.EOFException
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.nio.file.AtomicMoveNotSupportedException
+import ai.friday.assistant.memory.provenance.ForgetPurgeable
+import ai.friday.assistant.memory.provenance.TombstoneStore
 import java.util.LinkedHashMap
 import kotlin.math.abs
 
@@ -26,8 +31,14 @@ import kotlin.math.abs
  */
 class FridaySeedSubstrate(
     private val journal: File,
-    private val nowMs: () -> Long = { System.currentTimeMillis() }
-) {
+    private val nowMs: () -> Long,
+    private val tombstoneStore: TombstoneStore?
+) : ForgetPurgeable {
+    constructor(journal: File) : this(journal, { System.currentTimeMillis() }, null)
+
+    /** Preserve the original trailing-lambda and named clock constructors. */
+    constructor(journal: File, nowMs: () -> Long) : this(journal, nowMs, null)
+
     data class Experience(
         val id: Long,
         val timestampMs: Long,
@@ -74,6 +85,7 @@ class FridaySeedSubstrate(
     @Synchronized
     fun observe(features: Map<String, Double>): LearningReceipt {
         val clean = cleanFeatures(features)
+        if (isTombstoned(clean.keys.joinToString(" "))) return LearningReceipt(nextId, 0, 0)
         // Commit the durable record before mutating the in-memory learning model.
         // If storage fails, no association or sequence number may advance.
         val experience = Experience(nextId, nowMs(), clean, emptyMap())
@@ -121,6 +133,9 @@ class FridaySeedSubstrate(
     ): LearningReceipt {
         val cleanContext = cleanFeatures(context)
         val cleanTargets = cleanFeatures(targets)
+        if (isTombstoned((cleanContext.keys + cleanTargets.keys).joinToString(" "))) {
+            return LearningReceipt(nextId, 0, 0)
+        }
         // Persist first: a failed append must not teach Friday an association
         // that will disappear after restart.
         val experience = Experience(nextId, nowMs(), cleanContext, cleanTargets)
@@ -174,6 +189,36 @@ class FridaySeedSubstrate(
     fun experienceCount(): Int = experiences.size
 
     @Synchronized
+    override fun purgeContaining(needle: String): Int {
+        val before = experiences.size
+        val retained = experiences.filterNot { experience ->
+            val text = (experience.features.keys + experience.outcomes.keys).joinToString(" ")
+            (!needle.isBlank() && text.contains(needle, ignoreCase = true)) || isTombstoned(text)
+        }
+        if (retained.size == before) return 0
+        rewriteJournal(retained)
+        experiences.clear()
+        experiences.addAll(retained)
+        rebuildAssociations()
+        return before - retained.size
+    }
+
+    private fun isTombstoned(text: String): Boolean = tombstoneStore?.matchesAny(text) == true
+
+    private fun rebuildAssociations() {
+        links.clear()
+        previousFeatures = emptyMap()
+        for (experience in experiences) {
+            if (experience.outcomes.isEmpty()) {
+                associate(previousFeatures, experience.features)
+            } else {
+                associate(experience.features, experience.outcomes)
+            }
+            previousFeatures = experience.features
+        }
+    }
+
+    @Synchronized
     fun associationCount(): Int = links.size
 
     /**
@@ -187,7 +232,7 @@ class FridaySeedSubstrate(
         val valuePrefix = "fact-value:$safeKey:"
         val safeValue = value.trim().replace(Regex("\\s+"), " ")
             .take((MAX_KEY_LENGTH - valuePrefix.length).coerceAtLeast(0))
-        if (safeValue.isBlank()) return false
+        if (safeValue.isBlank() || isTombstoned("$safeKey $safeValue")) return false
         observeOutcome(
             context = mapOf("fact:$safeKey" to 1.0),
             outcome = mapOf("$valuePrefix$safeValue" to 1.0)
@@ -201,10 +246,11 @@ class FridaySeedSubstrate(
         val safeKey = normalizeFactKey(key)
         if (safeKey.isBlank()) return null
         val prefix = "fact-value:$safeKey:"
-        return experiences.asReversed().firstNotNullOfOrNull { experience ->
+        val value = experiences.asReversed().firstNotNullOfOrNull { experience ->
             if ("fact:$safeKey" !in experience.features) null
             else experience.outcomes.keys.firstOrNull { it.startsWith(prefix) }?.removePrefix(prefix)
         }
+        return value?.takeUnless { isTombstoned("$safeKey $it") }
     }
 
     private fun normalizeFactKey(key: String): String =
@@ -235,6 +281,29 @@ class FridaySeedSubstrate(
             .take(MAX_FEATURES)
             .associate { it.key.trim() to it.value.coerceIn(-1.0, 1.0) }
             .filterValues { abs(it) >= MIN_SIGNAL }
+
+    private fun rewriteJournal(records: List<Experience>) {
+        journal.parentFile?.mkdirs()
+        val temp = File(journal.absolutePath + ".forget.tmp")
+        FileOutputStream(temp, false).use { raw ->
+            DataOutputStream(BufferedOutputStream(raw)).use { output ->
+                output.writeInt(MAGIC)
+                output.writeInt(VERSION)
+                records.forEach { experience ->
+                    val bytes = encode(experience)
+                    output.writeInt(bytes.size)
+                    output.write(bytes)
+                }
+                output.flush()
+                raw.fd.sync()
+            }
+        }
+        try {
+            Files.move(temp.toPath(), journal.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        } catch (_: AtomicMoveNotSupportedException) {
+            Files.move(temp.toPath(), journal.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }
+    }
 
     private fun append(experience: Experience) {
         journal.parentFile?.mkdirs()
@@ -335,6 +404,8 @@ class FridaySeedSubstrate(
         if (validLength >= HEADER_BYTES && journal.length() > validLength) {
             runCatching { java.io.RandomAccessFile(journal, "rw").use { it.setLength(validLength) } }
         }
+        // Apply persisted forget tombstones before this substrate can be queried.
+        purgeContaining("")
     }
 
     private fun trimInMemory() {

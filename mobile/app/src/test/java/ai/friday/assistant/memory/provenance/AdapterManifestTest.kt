@@ -97,8 +97,8 @@ class AdapterManifestTest {
      * controls, so a forget turn resolves a concrete id the way the engine's own
      * lookup does (first memory whose content contains the forget fragment).
      */
-    private fun memoryStoreWithAllSources(): MemoryStorePort = object : MemoryStorePort {
-        override fun queryMemories(query: String, limit: Int): List<MemoryItem> = SOURCES.map { (id, content) ->
+    private fun memoryStoreWithAllSources(sources: List<Pair<String, String>> = SOURCES): MemoryStorePort = object : MemoryStorePort {
+        override fun queryMemories(query: String, limit: Int): List<MemoryItem> = sources.map { (id, content) ->
             MemoryItem(
                 id = id,
                 type = MemoryType.FACT,
@@ -129,7 +129,10 @@ class AdapterManifestTest {
         val server: JvmCompositionHarness
     )
 
-    private fun fixture(registerAdapters: Boolean = true): Fixture {
+    private fun fixture(
+        registerAdapters: Boolean = true,
+        sources: List<Pair<String, String>> = SOURCES
+    ): Fixture {
         val dir = tempDir()
         val ledger = JsonlProvenanceLedger(File(dir, "provenance.jsonl"))
         val tombstones = JsonlTombstoneStore(File(dir, "tombstones.jsonl"))
@@ -152,11 +155,43 @@ class AdapterManifestTest {
         val server = JvmCompositionHarness(
             port = 0,
             backendOverride = FakeModelBackend(),
-            memoryStoreOverride = memoryStoreWithAllSources(),
+            memoryStoreOverride = memoryStoreWithAllSources(sources),
             graphStoreOverride = graph,
             memoryForgetter = forgetter
         ).also { servers.add(it) }
         return Fixture(dir, ledger, tombstones, manifest, graph, forgetter, server)
+    }
+
+    @Test
+    fun `ambiguous short forget fragment does not select the first matching memory`() = runBlocking {
+        val f = fixture()
+
+        // "code" appears in several unrelated memories. The first list item
+        // must not win merely because it shares one common token.
+        recordingPipeline(f.server).onUserInput("forget code")
+
+        assertEquals(AdapterState.ACTIVE, f.manifest.state(ADAPTER_A))
+        assertEquals(AdapterState.ACTIVE, f.manifest.state(ADAPTER_B))
+        assertFalse(f.tombstones.isTombstoned("M1"))
+        assertFalse(f.tombstones.isTombstoned("M3"))
+        assertEquals(0L, f.tombstones.count())
+    }
+
+    @Test
+    fun `negation variants with the same searchable tokens remain ambiguous`() = runBlocking {
+        val f = fixture(
+            registerAdapters = false,
+            sources = listOf(
+                "N1" to "The access code is 1234",
+                "N2" to "The access code is not 1234"
+            )
+        )
+
+        recordingPipeline(f.server).onUserInput("forget the access code is 1234")
+
+        assertFalse(f.tombstones.isTombstoned("N1"))
+        assertFalse(f.tombstones.isTombstoned("N2"))
+        assertEquals(0L, f.tombstones.count())
     }
 
     // ── AC1 ───────────────────────────────────────────────────────────────────

@@ -41,6 +41,8 @@ import ai.friday.assistant.latency.LatencyPipeline
 import ai.friday.assistant.memory.BlendedMemoryRetriever
 import ai.friday.assistant.memory.EmbeddingProvider
 import ai.friday.assistant.memory.MemoryGraphStore
+import ai.friday.assistant.memory.provenance.ForgetPurgeable
+import ai.friday.assistant.memory.provenance.MemoryForgetter
 import ai.friday.assistant.memory.MemoryImportanceScorer
 import ai.friday.assistant.memory.SignalSplitScorer
 import ai.friday.assistant.prediction.ExpectationStateEngine
@@ -241,10 +243,12 @@ class TurnPathAssembly private constructor(
             // This local experience substrate belongs to the app, not to any
             // model backend. It remains available when all optional models are
             // absent and persists under app-private storage across restarts.
+            val tombstoneStore = ports.tombstoneStore()
             val individual = FridayIndividual(
                 directory = ports.storageDir.resolve("friday"),
                 nowMs = { ports.nowMs() },
-                adaptiveLearningEnabled = ports.adaptiveLearningEnabled()
+                adaptiveLearningEnabled = ports.adaptiveLearningEnabled(),
+                tombstoneStore = tombstoneStore
             )
             val modelFreeMind = individual.expression
 
@@ -443,6 +447,17 @@ class TurnPathAssembly private constructor(
 
             // ── The cognitive engine: the one route a turn takes ───────────────
             val memoryStore = stores.memoryStore()
+            memoryStore.attachTombstoneStore(tombstoneStore)
+            val memoryForgetter = tombstoneStore?.let { tombstones ->
+                MemoryForgetter(
+                    tombstoneStore = tombstones,
+                    ledger = stores.provenanceLedger(),
+                    traceStore = stores.turnTraceStore(),
+                    graphStore = graphStore,
+                    purgeables = listOf<ForgetPurgeable>(memoryStore, individual.experience),
+                    adapterManifest = stores.adapterManifest()
+                )
+            } ?: ports.memoryForgetter()
             val engine = CognitiveEngine(
                 scope = ports.modelScope(),
                 memoryStore = memoryStore,
@@ -478,7 +493,7 @@ class TurnPathAssembly private constructor(
                 turnTraceStore = stores.turnTraceStore(),
                 threadTracker = stores.threadTracker(),
                 provenanceLedger = stores.provenanceLedger(),
-                memoryForgetter = ports.memoryForgetter(),
+                memoryForgetter = memoryForgetter,
                 signalScorer = signalScorer,
                 workspace = workspace,
                 expectationEngine = expectationEngine,
