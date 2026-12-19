@@ -5290,3 +5290,26 @@ The dedicated Android Live Control v2 path is now proven end-to-end for authenti
 ## Active execution instruction
 
 The owner has established a standing continuation rule: whenever he says **continue**, resume implementation from live repository/device evidence and follow the execution order, engineering loop and completion standard in [CONTINUOUS_COMPLETION_DIRECTIVE.md](CONTINUOUS_COMPLETION_DIRECTIVE.md). This instruction governs execution discipline; it does not replace or reorder the objectives and acceptance criteria in this canonical plan. Keep this plan and the objective ledger synchronized with verified work.
+
+## 49. Owner-approved Friday Brain outcome brief and Stage 1 execution gate — 2026-12-18/19
+
+The controlling implementation decision is [FRIDAY_BRAIN_OUTCOME_BRIEF.md](FRIDAY_BRAIN_OUTCOME_BRIEF.md), mirrored byte-identically in Android assets. Its seven brain stages are the brain-workstream ledger; do not confuse them with the product-wide seven objectives and nine phases.
+
+### Stage 1 — first real neural response
+
+- Raw GGUF Q8_0 direct mapping is rejected. GGUF block bytes differ from the engine's `gg_q8_rows` native row layout. Only a verified native-layout `.asmbin` artifact may be read-only mmap'd.
+- The memory admission path currently charges all raw GGUF weight bytes anonymously and rejects every nonzero file-backed weight estimate until a verifier-backed native artifact path is implemented. Preserve the 1,536 MiB Android reserve and 512 MiB worker allowance.
+- Converter/layout and llama.cpp golden test programs are present in the worker CI path. Their presence is not a passing result. Run #50416004477 failed on an older commit; run #50410970329 did not establish a real Qwen3 0.6B golden token. No current-head workflow run or current-head pass is recorded as of this plan revision.
+- The upstream Python converter demonstrates the engine's `.asmbin` format in QEMU, but Android's pinned-model and local-import installation pipelines still promote GGUF files. Bounded-RAM Kotlin GGUF-to-native conversion, app-private `.asmbin` promotion, output SHA-256 verification, and runtime selection are not complete.
+- After conversion integration, run the converter, layout-rejection and real-model llama.cpp golden gates. If the custom worker cannot produce a correct, non-NaN, golden-matching token within three CI runs, use pinned open-source llama.cpp with mmap behind the same inference interface.
+- Physical RMX3472 acceptance remains open. No real worker RssAnon/RssFile, peak RSS/PSS or physical KV measurements have been captured for a loaded neural model. Architecture-derived Qwen3 FP32 KV sizes are 112 MiB / 224 MiB / 448 MiB at 512 / 1,024 / 2,048 context respectively; these are calculations, not phone measurements. Keep the 512-token default and existing memory allowances until telemetry supports a change.
+- The installed phone evidence remains Friday 1.0.1516 / versionCode 2516, with no resident neural model and HEURISTIC as the active provider. Do not describe a worker/QEMU test as an Android neural response.
+
+### Verification and release rule
+
+PR #523 remains Draft and unmerged. A build is not approved for installation until the exact candidate passes the current-head CI gates, produces a non-NaN real-model QEMU token matching pinned llama.cpp, and is then exercised on the physical phone. No reserve reduction, file-backed accounting credit, release publication or neural-completion claim is authorized by this entry.
+
+### Builder resource boundary
+
+The current phone Builder status reports no configured execution resource. A public GitHub Actions Linux runner can provide free ephemeral compute for an open-source model executed locally inside a workflow, but it is not an always-on endpoint and does not automatically connect to Friday. A workflow-backed Builder worker and task/result transport are still required. Do not substitute the existing vendor-hosted OmniRoute route for the zero-budget, no-cloud-API requirement.
+

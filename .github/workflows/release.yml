@@ -132,6 +132,16 @@ jobs:
             exit 1
           fi
 
+      - name: Verify APK-bundled brain brief matches canonical source
+        if: steps.signing.outputs.configured == 'true'
+        run: |
+          set -euo pipefail
+          if ! cmp -s .ralph/FRIDAY_BRAIN_OUTCOME_BRIEF.md mobile/app/src/main/assets/friday/FRIDAY_BRAIN_OUTCOME_BRIEF.md; then
+            echo "::error::Refusing signed release: APK-bundled brain brief diverges from canonical source."
+            diff -u .ralph/FRIDAY_BRAIN_OUTCOME_BRIEF.md mobile/app/src/main/assets/friday/FRIDAY_BRAIN_OUTCOME_BRIEF.md || true
+            exit 1
+          fi
+
       - name: Ensure no Android product changes landed after this CI build
         id: freshness
         if: steps.signing.outputs.configured == 'true'
