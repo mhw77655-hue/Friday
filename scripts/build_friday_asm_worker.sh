@@ -24,6 +24,15 @@ if [[ ! -d "$WORK/.git" ]]; then
   git clone --no-checkout https://github.com/jpr5/llm.asm.git "$WORK"
 fi
 git -C "$WORK" checkout --detach "$PIN"
+# The worker source tree is cached between CI runs. checkout to the same
+# detached commit does not discard a prior run's patched loader.s; reset all
+# tracked files before applying the exact-context patch again. Ignored build
+# directories remain available as incremental caches.
+git -C "$WORK" reset --hard "$PIN"
+git -C "$WORK" diff --quiet -- aarch64/loader.s || {
+  echo "Pinned llm.asm loader.s is dirty after reset; refusing to patch" >&2
+  exit 2
+}
 ACTUAL="$(git -C "$WORK" rev-parse HEAD)"
 [[ "$ACTUAL" == "$PIN" ]] || {
   echo "llm.asm source pin mismatch: expected $PIN, got $ACTUAL" >&2
