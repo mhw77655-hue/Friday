@@ -291,7 +291,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
                 .put("evidence_needed", item.getJSONArray("evidence_needed"))
                 .put("risk", item.getString("risk"))
                 .put("reversible", item.getBoolean("reversible"))
-                .put("requires_owner_approval", item.getBoolean("requires_owner_approval"))
+                .put("requires_owner_approval", true)
                 .put("status", "QUEUED")
                 .put("executor", PUBLIC_CLOUD_BUILDER_EXECUTOR)
                 .put("requires_repository_access", true)
