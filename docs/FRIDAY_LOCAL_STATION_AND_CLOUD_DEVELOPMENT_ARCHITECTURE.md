@@ -225,3 +225,5 @@ Each result must include device build/API, app version/commit, Shizuku UID, opti
 8. Run the full physical-device failure matrix and convert every failure into an immune regression test.
 
 No feature is marked implemented or device-verified until its exact code path and test evidence exist.
+
+> **Current owner-policy override (2026-12-19):** this document's cloud development/control-plane portions are not active implementation authority where they conflict with .ralph/FRIDAY_DELIVERY_PLAN.md §50. Friday's reasoning, model use, memory, learning and Builder must be open-source and on-device; no hosted AI inference, cloud worker or provider account is permitted. GitHub Actions is retained only for source control, review, CI build/test and signed artifact delivery. The phone must not upload private conversation, memory or raw sensor data. Treat LS-1 through LS-8 cloud-station delivery as future/unapproved work under the current constraint, not as an active dependency.
