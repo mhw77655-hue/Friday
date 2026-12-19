@@ -4,28 +4,39 @@ from pathlib import Path
 import unittest
 
 
-SCRIPT = Path(__file__).resolve().parents[1] / "build_friday_asm_worker.sh"
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "build_friday_asm_worker.sh"
 
 
 class WorkerScriptContinuationTest(unittest.TestCase):
-    def test_every_q8_layout_invocation_and_option_uses_one_continuation(self):
+    def test_every_q8_layout_invocation_continues_all_arguments_safely(self):
         lines = SCRIPT.read_text(encoding="utf-8").splitlines()
-        matches = [i for i, line in enumerate(lines) if "scripts/tests/test_q8_layout.py" in line]
-        self.assertGreaterEqual(matches.__len__(), 1, "expected at least one Q8 layout harness invocation")
-        for start in matches:
+        starts = [
+            index
+            for index, line in enumerate(lines)
+            if "scripts/tests/test_q8_layout.py" in line
+        ]
+        self.assertGreaterEqual(len(starts), 1, "expected at least one Q8 layout harness invocation")
+
+        for start in starts:
             with self.subTest(line=start + 1):
-                command = lines[start:start + 4]
-                self.assertEqual(len(command), 4, "expected Q8 harness plus three option lines")
-                self.assertIn("scripts/tests/test_q8_layout.py", command[0])
-                self.assertTrue(command[1].lstrip().startswith("--source"))
-                self.assertTrue(command[2].lstrip().startswith("--assembler"))
-                self.assertTrue(command[3].lstrip().startswith("--linker"))
+                command = [lines[start]]
+                while command[-1].rstrip().endswith("\\"):
+                    next_line = start + len(command)
+                    self.assertLess(next_line, len(lines), "continued Q8 command is truncated")
+                    command.append(lines[next_line])
+
+                joined = "\n".join(command)
+                for option in ("--source", "--assembler", "--linker", "--qemu"):
+                    self.assertIn(option, joined, f"Q8 invocation at line {start + 1} omits {option}")
+
                 for offset, line in enumerate(command):
-                    trailing_backslashes = len(line) - len(line.rstrip("\\\\"))
+                    trailing = len(line) - len(line.rstrip("\\"))
+                    expected = 0 if offset == len(command) - 1 else 1
                     self.assertEqual(
-                        trailing_backslashes,
-                        1,
-                        f"Q8 harness command line {start + offset + 1} must end in exactly one shell continuation backslash",
+                        trailing,
+                        expected,
+                        f"Q8 command line {start + offset + 1} must have "
+                        f"{expected} trailing continuation backslash(es)",
                     )
 
 
