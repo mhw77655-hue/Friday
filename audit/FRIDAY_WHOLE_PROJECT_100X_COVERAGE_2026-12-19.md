@@ -219,3 +219,16 @@ All eight open PRs were enumerated with their changed-file paths and head/base m
 - **#115** — Objective 1 AI-pool/Builder contract. Draft, last updated 2026-11-22; documentation only. It explicitly requires a ChatGPT plan-backed cloud connection and describes optional provider routes. This conflicts with the current zero-cloud constraint and is not evidence of a working Builder. Do not merge as current acceptance criteria.
 
 The open PR set contains several stale branches based on older commits. The immediate integration order should be security and memory fixes that pass exact-head CI, followed by careful rebase/reconciliation of the Shizuku, approval and Sentinel work. No open PR should be merged solely because an earlier head had a green run.
+
+
+## Complete metadata inventories committed
+
+The following TSV inventories now enumerate every record returned by the repository's paginated GitHub endpoints:
+- [All 524 branches](FRIDAY_BRANCH_INVENTORY_2026-12-19.tsv) — name, current commit SHA and protection flag.
+- [All 468 pull requests](FRIDAY_PULL_REQUEST_INVENTORY_2026-12-19.tsv) — state, draft, title, head/base refs and SHAs, timestamps, merge state, comment counts, commit/file counts and URL.
+- [All 525 issue-endpoint records](FRIDAY_ISSUE_INVENTORY_2026-12-19.tsv) — includes PR-linked issue records, with labels, state, timestamps, comment counts and URL.
+- [All 89 published releases and 267 release assets](FRIDAY_RELEASE_INVENTORY_2026-12-19.tsv) — tag, title, draft/prerelease status, dates and every asset name/size.
+
+Correction to the earlier initial inventory: the first limited release response did not represent the full release history. Full pagination found 89 releases and 267 assets. The latest published release remains `friday-v1.0.1178`, published 2026-12-07, with `app-release.apk` size 54,902,194 bytes, metadata JSON and SHA file.
+
+The metadata inventories enumerate records; they do not claim every historical comment body, every workflow artifact ZIP, or every historical job log has been semantically examined. Those remain explicitly not examined.
