@@ -269,3 +269,32 @@ High-impact observations:
 - Live handset snapshot: English Moonshine pack is present; Arabic model is absent. Platform recognizer support probes for en-US and ar-EG returned CHECK_ERROR. Voice event counters show 13 STT failures, 8 empty results, 5 final transcripts, 4 accepted turns, 4 replies delivered and 7 TTS completions.
 - Result: the local Arabic recognition path is declared but cannot run because its model is absent; fallback to Android on-device SpeechRecognizer is not reliable on this handset. Egyptian Arabic end-to-end acceptance is not met.
 - A safe fix needs an explicit, owner-initiated model provisioning flow into the app-private vault with archive SHA-256 verification, path-safe extraction, required-file/license checks and memory admission. Do not download during a conversation or lower the 512 MiB budget without measured peak-RSS evidence. Model quality must be tested on Egyptian dialect samples, not inferred from the model label.
+
+
+## Fresh handset and objective-ledger verification (2026-12-19)
+
+Read-only operations were re-run against the connected handset, source revision `8d4d127ff443ea2ead08c17008d1226f9a953bfb`.
+
+### Model admission
+
+- Active provider is `HEURISTIC`; this is explicitly a deterministic fallback, not neural generation. No in-app resident, reasoning, voice or vision model handle is loaded.
+- Catalog Qwen3 0.6B GGUF is present and size-verified (396,704,416 bytes), but its preflight is BLOCKED: estimated resident 428 MiB; required working set 2,507 MiB including 512 MiB worker allowance and 1,536 MiB Android reserve; preflight host memory 2,387 MiB. The current effective admission headroom is 339 MiB. No load was attempted.
+- Imported Qwen3.5 2B file is present and size-matched but not checksum-verified. Its estimated resident working set is 1,447 MiB and required memory 3,526 MiB; it is also BLOCKED. The imported registry reports size matching, not SHA-256 verification.
+- Current device sample: total RAM 7,397 MiB; system available 2,574 MiB in the resource-admission sample; CPU 13.66%; thermal level 0; battery 22% and charging; recent OOM kills 0. A second model-preflight sample reported host available 2,387 MiB, so memory readings vary by sampling time; neither sample admits the 0.6B model under the current 339 MiB effective headroom.
+- The previous mainline candidate build did not load a neural model. No neural response is claimed.
+
+### Runtime failures and process exits
+
+- `diagnostics.failures`: one recent classified ModelManager load failure, category MODEL, cause RESOURCE_EXHAUSTION, recoverable/retryable. This is consistent with the preflight block; it is not evidence of an actual OOM.
+- `diagnostics.process_exits`: five recorded Friday-process exits, all classified NATIVE_CRASH: one `:voice` process and four `:omniroute` process exits. No low-memory-kill classification was reported. Stack traces were not exposed by the allowed process-exit operation; exact native crash causes remain not examined.
+- Current live telemetry: Friday process PSS 51 MiB; system available memory 2,191 MiB in the diagnostics sample; helper process count 1; no parented-init helper candidates; no helper termination requested or verified.
+
+### Objective ledger
+
+- Live ledger schema v1 contains 7 objectives, 9 phases and 67 tasks; plan hash `743ffed25c15e9d9c1c9a2567e8af9edf35a31bd7cbdceb0e25220a6db1576d4`; source revision `8d4d127...`.
+- Objectives A–E are UNASSESSED; F and G require reassessment. All nine phase-assessment tasks for Objective A are STALE_PLAN_CHANGED. Objectives B–E each have a parent assessment task BLOCKED after six decomposition attempts, with the last error saying free Builder resources are rate-limited. Objectives F and G have stale assessment tasks. The task queue has six queued parents, zero bounded/queued/eligible child tasks, and zero extracted dependencies.
+- The status operation exposes only a truncated sample of the 67 tasks; the other task records are not individually enumerable through the current live-control allowlist. The separate local task inbox exposes five historical chatgpt-cloud proposal-review entries (one FAILED, four COMPLETED); background consent and ChatGPT plan connection are both false.
+- Builder is BLOCKED: no cloud resource registered, no local model available, no local source synthesis, no local execution authorization, no worker active. A periodic WorkManager item is ENQUEUED, which is not evidence of execution.
+- System graph has 50 nodes and 87 edges, but all 50 nodes report runtime availability NOT_MEASURED. It is currently a static declaration graph, not a functioning measured nervous system or scheduler.
+
+These live facts establish the true first blocker: the phone currently answers through a heuristic fallback because no neural model can be admitted under the measured memory policy. Fixing demand-paged inference and correct memory accounting is the highest-leverage brain-stage work. Do not lower reserves or attempt a model load without new measured evidence.
