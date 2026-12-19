@@ -276,21 +276,10 @@ class AndroidPlatformPorts(
         WarmupEngine.prime()
     }
 
-    override fun cloudProviders(): List<CloudProvider> {
-        // Every external reasoning request uses Friday's own OmniRoute runtime.
-        // Direct provider API keys and independent cloud gateways are not part
-        // of this route; OmniRoute enforces provider subscription/quota policy.
-        return listOf(ai.friday.assistant.cloud.OmniRouteCloudProvider(
-            ai.friday.assistant.cloud.OmniRouteCredentialStore(context),
-            runtimeReady = {
-                ai.friday.assistant.runtime.OmniRouteRuntimeService.isReady(context)
-            }
-        ))
-    }
+    override fun cloudProviders(): List<CloudProvider> = emptyList()
 
-    /** Friday's machine-side Builder uses the same embedded, subscription-only OmniRoute runtime. */
     override fun builderCloudProviders(): List<ai.friday.assistant.cloud.NoAdditionalPaymentCloudProvider> =
-        ai.friday.assistant.cloud.BuilderCloudProviderPolicy.configuredProviders(context)
+        emptyList()
 
     override fun hasLanguageModel(modelManager: ai.friday.assistant.model.ModelManager): Boolean =
         // Human-Friday conversation uses the isolated local inference backend.
