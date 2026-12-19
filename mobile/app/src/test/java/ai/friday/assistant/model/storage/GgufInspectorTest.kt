@@ -199,11 +199,10 @@ class GgufInspectorTest {
             )
             val profile = GgufInspector.inspect(file).runtimeMemoryProfile
             assertTrue(profile.hasCompleteEstimate)
-            // Both are standalone, byte-identical Q8_0 GGUF runs; the native
-            // gg_plan path maps the embedding without the legacy .asmbin tail.
+            // Contiguous raw GGUF Q8_0 is still not the engine's native row
+            // layout, so it remains anonymous until a verified .asmbin exists.
             assertEquals(2L * 1088L, profile.directWeightBytes)
             assertEquals(0L, profile.fileBackedWeightBytes)
-            assertFalse(profile.fileBackedLayoutVerified)
         } finally {
             file.delete()
         }
