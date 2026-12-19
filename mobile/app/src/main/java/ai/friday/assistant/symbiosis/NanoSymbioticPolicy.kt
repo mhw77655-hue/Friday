@@ -157,7 +157,10 @@ data class ModelAdmission(
     val requiredMemoryMb: Long,
     val reason: String,
     val plan: SymbioticPlan,
+    /** Anonymous portion of the model weights; mapped pages are reported separately. */
     val estimatedResidentWeightMb: Long = 0L,
+    /** Full initial-load weight budget, including every file-backed tensor page. */
+    val estimatedWeightWorkingSetMb: Long = 0L,
     val directWeightMb: Long = 0L,
     val convertedWeightMb: Long = 0L,
     val auxiliaryMemoryMb: Long = 0L,
