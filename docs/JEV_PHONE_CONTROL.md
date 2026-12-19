@@ -1,3 +1,5 @@
+> **Historical / superseded — 2026-12-19.** This document records an earlier TypeSafe Jev integration proposal. The remote Jev client, API-key store and settings UI have been removed. Friday's phone-action decision organ is now local-only: allowlisted reversible low-risk actions may execute; consequential, ambiguous or private-data actions require explicit owner confirmation. Do not call `api.typesafe.ai` from the shipped app. Current authority: `.ralph/FRIDAY_DELIVERY_PLAN.md` §50.5–50.6 and `FridayLocalOnlyPolicy`.
+
 # Jev-backed voice control
 
 Friday uses TypeSafe Jev as a bounded decision organ, not as the conversational brain and not as the Android executor.

@@ -291,9 +291,9 @@ class ObjectiveExecutionLedgerStore(context: Context) {
                 .put("evidence_needed", item.getJSONArray("evidence_needed"))
                 .put("risk", item.getString("risk"))
                 .put("reversible", item.getBoolean("reversible"))
-                .put("requires_owner_approval", item.getBoolean("requires_owner_approval"))
+                .put("requires_owner_approval", ai.friday.assistant.policy.FridayLocalOnlyPolicy.builderRequiresOwnerApproval)
                 .put("status", "QUEUED")
-                .put("executor", PUBLIC_CLOUD_BUILDER_EXECUTOR)
+                .put("executor", LOCAL_BUILDER_EXECUTOR)
                 .put("requires_repository_access", true)
                 .put("dependencies", childDependencies)
                 .put("dependency_state", item.optString("dependency_state", "UNRESOLVED"))
@@ -333,6 +333,19 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         }
         val selected = if (preferredObjectiveId == null) eligible.firstOrNull()
         else eligible.firstOrNull { it.optString("objective_id") == preferredObjectiveId }
+        return selected?.let { JSONObject(it.toString()) }
+    }
+
+    @Synchronized
+    fun nextOwnerApprovalTask(): JSONObject? {
+        val tasks = snapshot()?.optJSONArray("tasks") ?: return null
+        val selected = (0 until tasks.length()).mapNotNull { index ->
+            tasks.optJSONObject(index)?.takeIf { task ->
+                task.optString("task_type") == "BOUNDED_DEVELOPMENT_STEP" &&
+                    task.optString("status") == "QUEUED" &&
+                    task.optBoolean("requires_owner_approval", true)
+            }
+        }.firstOrNull()
         return selected?.let { JSONObject(it.toString()) }
     }
 
@@ -825,7 +838,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
     companion object {
         private val TERMINAL_TASK_STATES = setOf("ACCEPTED", "REJECTED", "CANCELLED", "STALE_PLAN_CHANGED", "DECOMPOSED")
         private val PARENT_TASK_TYPES = setOf("PHASE_EVIDENCE_ASSESSMENT", "OBJECTIVE_SCOPE_ASSESSMENT")
-        internal const val PUBLIC_CLOUD_BUILDER_EXECUTOR = "CLOUD_OMNIROUTE"
+        internal const val LOCAL_BUILDER_EXECUTOR = "LOCAL_MODEL_REQUIRED"
         internal const val MAX_AUTOMATIC_BUILDER_ATTEMPTS = 3
         internal const val MAX_AUTOMATIC_DECOMPOSITION_ATTEMPTS = 6
         internal const val MAX_REMOTE_AGENT_POLL_ATTEMPTS = 40
@@ -860,8 +873,10 @@ internal fun deriveObjectiveExecutionState(tasks: JSONArray): String {
             "OBJECTIVE_ASSESSMENTS_QUEUED_AWAITING_DECOMPOSITION"
         parents.any { it.optString("status") == "BLOCKED" } ->
             "OBJECTIVE_DECOMPOSITION_BLOCKED"
+        children.any { it.optString("status") == "QUEUED" && it.optBoolean("requires_owner_approval", true) } ->
+            "WORK_BREAKDOWN_READY_AWAITING_OWNER_APPROVAL"
         children.any { it.optString("status") == "QUEUED" } ->
-            "WORK_BREAKDOWN_READY_CLOUD_BUILDER"
+            "WORK_BREAKDOWN_READY_LOCAL_BUILDER"
         children.any { it.optString("status") == "BLOCKED" } ->
             "BUILDER_CHILD_EXECUTION_BLOCKED"
         else -> "ALL_OBJECTIVES_DECOMPOSED_AWAITING_EXECUTOR"

@@ -30,14 +30,14 @@ class ObjectiveExecutionLedgerStoreTest {
             .put(org.json.JSONObject()
                 .put("task_type", "BOUNDED_DEVELOPMENT_STEP")
                 .put("status", "QUEUED"))
-        assertEquals("WORK_BREAKDOWN_READY_CLOUD_BUILDER", deriveObjectiveExecutionState(tasks))
+        assertEquals("WORK_BREAKDOWN_READY_AWAITING_OWNER_APPROVAL", deriveObjectiveExecutionState(tasks))
         tasks.getJSONObject(1).put("status", "EXECUTING")
         assertEquals("BUILDER_CHILD_EXECUTION_IN_PROGRESS", deriveObjectiveExecutionState(tasks))
     }
 
     @Test
-    fun publicCloudDecompositionNeverLabelsChildrenAsLocalBuilder() {
-        assertEquals("CLOUD_OMNIROUTE", ObjectiveExecutionLedgerStore.PUBLIC_CLOUD_BUILDER_EXECUTOR)
+    fun decompositionRequiresLocalModelAndCannotUseCloudExecutor() {
+        assertEquals("LOCAL_MODEL_REQUIRED", ObjectiveExecutionLedgerStore.LOCAL_BUILDER_EXECUTOR)
     }
 
     @Test

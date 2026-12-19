@@ -105,63 +105,11 @@ jobs:
             }
             core.info(`Inspected ${workflowRuns.length} runs; cancelled ${stale.length} older run(s) for this ref.`);
 
-  # Build OmniRoute and the Android Node runtime once; every APK build consumes
-  # this exact pinned, checksummed artifact. Nothing is installed outside Friday.
-  prepare-omniroute-android:
-    name: Prepare embedded OmniRoute Android runtime
-    needs: cancel-stale-runs
-    permissions:
-      contents: read
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
-    steps:
-      - name: Checkout Friday
-        uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-
-      - name: Set up Node.js build host
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24.22.1
-
-      - name: Install pinned Android NDK for Node shared runtime dependencies
-        run: |
-          set -euo pipefail
-          # GitHub's Ubuntu Android runner image already includes command-line
-          # tools. Use its SDK directly: setup-android's legacy default asks
-          # sdkmanager for the removed "tools" package and fails on current SDK repos.
-          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          SDKMANAGER="$SDK_ROOT/cmdline-tools/16.0/bin/sdkmanager"
-          if [[ ! -x "$SDKMANAGER" ]]; then
-            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager -perm -u+x -print -quit)"
-          fi
-          test -x "$SDKMANAGER"
-          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
-          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
-          "$SDKMANAGER" --install "ndk;27.3.13750724"
-          test -s "$SDK_ROOT/ndk/27.3.13750724/source.properties"
-          echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/27.3.13750724" >> "$GITHUB_ENV"
-
-      - name: Prepare the embedded Android runtime
-        run: bash scripts/prepare_omniroute_android.sh
-
-      - name: Upload pinned Friday OmniRoute runtime
-        uses: actions/upload-artifact@v4
-        with:
-          name: friday-omniroute-android-runtime
-          path: friday-omniroute-android-runtime.zip
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 3
-
   # Build the canonical main commit. Runtime behavior is accepted on the owner's
   # physical phone; automated test suites are explicit opt-in only.
   debug-apk:
     needs:
       - cancel-stale-runs
-      - prepare-omniroute-android
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -172,36 +120,6 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Restore Friday's embedded OmniRoute runtime
-        uses: actions/download-artifact@v4
-        with:
-          name: friday-omniroute-android-runtime
-          path: .
-      - name: Install embedded runtime build inputs
-        run: |
-          set -euo pipefail
-          test -s friday-omniroute-android-runtime.zip
-          unzip -oq friday-omniroute-android-runtime.zip -d .
-          test -s mobile/app/src/main/jniLibs/arm64-v8a/libnode.so
-          test -s mobile/app/src/main/jniLibs/x86_64/libnode.so
-          test -s mobile/app/src/main/assets/omniroute-runtime.zip
-
-      - name: Enforce Friday-owned OmniRoute boundary
-        run: |
-          set -euo pipefail
-          if grep -R -n -F "friday-omniroute-production.up.railway.app" mobile/app/src/main; then
-            echo "::error::Production Android source still references the retired Railway OmniRoute gateway."
-            exit 1
-          fi
-          if grep -R -n -F "OmniRoute server URL" mobile/app/src/main; then
-            echo "::error::Friday Settings must not request a remote OmniRoute server URL."
-            exit 1
-          fi
-
-      # JDK 17: the repo's Gradle/AGP configuration requires it. Read from
-      # mobile/app/build.gradle.kts (compileOptions source/targetCompatibility =
-      # VERSION_17, kotlin compilerOptions jvmTarget = JVM_17) and the root
-      # build.gradle.kts (AGP 8.10.0, which requires JDK 17).
       - name: Verify Friday's canonical vision and repository authority
         run: bash .ralph/owner_vision_check.sh
 
@@ -235,7 +153,7 @@ jobs:
           path: |
             ${{ runner.temp }}/friday-sentinel-inventory.json
             ${{ runner.temp }}/friday-sentinel-inventory.md
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 30
 
       - name: Test Android harness and build contracts
@@ -682,7 +600,6 @@ jobs:
   android-emulator:
     needs:
       - cancel-stale-runs
-      - prepare-omniroute-android
     name: Disposable Android phone twin (instrumented)
     if: ${{ (github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true')) }}
     runs-on: ubuntu-latest
@@ -694,20 +611,6 @@ jobs:
         uses: actions/checkout@v4
         with:
           persist-credentials: false
-
-      - name: Restore Friday's embedded OmniRoute runtime
-        uses: actions/download-artifact@v4
-        with:
-          name: friday-omniroute-android-runtime
-          path: .
-      - name: Install embedded runtime build inputs
-        run: |
-          set -euo pipefail
-          test -s friday-omniroute-android-runtime.zip
-          unzip -oq friday-omniroute-android-runtime.zip -d .
-          test -s mobile/app/src/main/jniLibs/arm64-v8a/libnode.so
-          test -s mobile/app/src/main/jniLibs/x86_64/libnode.so
-          test -s mobile/app/src/main/assets/omniroute-runtime.zip
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4

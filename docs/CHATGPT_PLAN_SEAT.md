@@ -1,3 +1,5 @@
+> **Historical / superseded — 2026-12-19.** This document records an earlier proposal only. The current owner constraint is zero-budget and local-only: no ChatGPT plan-seat accounts, OpenAI hosted inference, vendor accounts or cloud AI APIs. The account flow, provider, task worker and settings UI have been removed from the shipped app. Do not re-enable this design without a new explicit owner decision and a complete privacy/security review. Current authority: `.ralph/FRIDAY_DELIVERY_PLAN.md` §50.5–50.6 and `FridayLocalOnlyPolicy`.
+
 # Friday ChatGPT plan Seat
 
 ## Purpose

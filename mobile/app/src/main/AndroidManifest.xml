@@ -70,19 +70,6 @@
             android:excludeFromRecents="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
-        <!-- OmniRoute runs wholly inside this APK in its own Android process.
-             The process boundary is also the Node event-loop shutdown boundary. -->
-        <service
-            android:name=".runtime.OmniRouteRuntimeService"
-            android:process=":omniroute"
-            android:exported="false"
-            android:stopWithTask="false"
-            android:foregroundServiceType="specialUse">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Friday-owned embedded OmniRoute inference server and provider management runtime." />
-        </service>
-
         <service
             android:name=".runtime.FridayRuntimeService"
             android:exported="false"
