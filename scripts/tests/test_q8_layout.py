@@ -17,8 +17,10 @@ from unittest.mock import patch
 
 def run_checked(command, **kwargs):
     """Run a tool while preserving its captured diagnostics on failure."""
+    kwargs.setdefault("capture_output", True)
+    kwargs.setdefault("text", True)
     try:
-        return subprocess.run(command, check=True, capture_output=True, text=True, **kwargs)
+        return subprocess.run(command, check=True, **kwargs)
     except subprocess.CalledProcessError as error:
         rendered = " ".join(str(part) for part in error.cmd)
         raise AssertionError(
@@ -126,7 +128,7 @@ q8_output:
         asm.write_text(harness, encoding="utf-8")
         run_checked([assembler, "-o", str(obj), str(asm)])
         run_checked([linker, "-static", "-o", str(binary), str(obj)])
-        result = run_checked([qemu, str(binary)], timeout=20)
+        result = run_checked([qemu, str(binary)], timeout=20, text=False)
         if len(result.stdout) != output_size:
             raise AssertionError(f"gg_q8_rows emitted {len(result.stdout)} bytes, expected {output_size}")
         return input_bytes, result.stdout
