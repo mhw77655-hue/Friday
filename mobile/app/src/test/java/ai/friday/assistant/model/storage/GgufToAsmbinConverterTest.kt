@@ -64,7 +64,7 @@ class GgufToAsmbinConverterTest {
             val tensorSpecs = linkedMapOf<String, Pair<List<Long>, Long>>()
             fun q8(name: String, columns: Int, rows: Int) {
                 tensorSpecs[name] = listOf(columns.toLong(), rows.toLong()) to
-                    (rows.toLong() * (columns / 32L) * 34L)
+                    (rows.toLong() * (columns.toLong() / 32L) * 34L)
             }
             fun f32(name: String, count: Int) {
                 tensorSpecs[name] = listOf(count.toLong()) to count.toLong() * 4L
