@@ -790,6 +790,11 @@ internal object FridayEngineeringCommandBridge {
                 }
             })
             .put("task_count", tasks.length())
+            .put("task_history_count", ledger.optJSONArray("task_history")?.length() ?: 0)
+            .put("archived_task_count", ledger.optInt(
+                "archived_task_count",
+                ledger.optJSONArray("task_history")?.length() ?: 0
+            ))
             .put("builder_task_queue", summarizeBuilderTaskQueue(tasks))
             .put("tasks", JSONArray().apply {
                 for (index in 0 until minOf(tasks.length(), 20)) {
