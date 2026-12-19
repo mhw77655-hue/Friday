@@ -745,7 +745,7 @@ class NanoSymbioticPolicyTest {
         val admission = policy.admitModel(host, workingSet, requestedContextTokens = 512)
 
         assertFalse(admission.allowed)
-        assertEquals(512, admission.contextTokens)
+        assertEquals(0, admission.contextTokens) // denied admission must not advertise a usable context
         assertEquals(0L, admission.fileBackedWeightMb)
         assertEquals(612L, admission.estimatedResidentWeightMb)
         assertEquals(612L, admission.estimatedWeightWorkingSetMb)
