@@ -316,3 +316,9 @@ These live facts establish the true first blocker: the phone currently answers t
 - The successful #523 debug job downloaded the pinned Qwen3 GGUF from Hugging Face in CI, verified its SHA-256, ran the upstream llm.asm gguf_to_asmbin.py converter in the temporary checkout, wrote a 643,469,504-byte .asmbin, and compared the resulting worker logits with pinned llama.cpp. The exact-head test passed for 197 Q8_0 tensors and 394 sampled rows.
 - The build script itself explicitly states: 'the Android install-time streaming converter must later produce the same layout before this path is enabled on-device.' This is direct evidence that the tested converter is CI-only and the on-device conversion/integration is future work.
 - Therefore the Q8 layout test is now verified on CI, but the production app still cannot use the native .asmbin path. The PR must add and test the Android streaming converter, verified artifact marker/manifest, app-private vault promotion, resolver selection, and memory admission for mapped pages before it can claim demand-paged inference.
+
+
+### Candidate open-source face detector is not yet cleared
+
+- OpenCV Zoo's YuNet directory says its files are MIT-licensed, and the overall Zoo repository is Apache-2.0. However, an open issue #320 (opened 2026-10-29, still open when checked 2026-12-19) explicitly asks whether the released pretrained weights are covered by MIT despite WIDER FACE's non-commercial licence; no maintainer answer was visible. Do not silently treat the model weights as cleared solely from the README. A model-license/provenance review is required before adopting YuNet.
+- The replacement for ML Kit therefore remains not selected. Evaluate a legally clear open-source on-device detector or explicitly disable the optional camera-presence feature until a compliant model is verified; do not replace one vendor dependency with another unverified model.
