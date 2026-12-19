@@ -45,25 +45,22 @@ class ModelScreenInteractionInstrumentedTest {
                 }
             }
 
-            compose.waitUntil(10_000) {
-                compose.onAllNodesWithText("Qwen3 0.6B Resident · Q8_0")
-                    .fetchSemanticsNodes().isNotEmpty()
-            }
+            // The catalog lives below the first LazyColumn items. Off-screen
+            // descendants are not composed until the list scrolls to them, so
+            // waiting for their text before scrolling can never succeed.
+            compose.onNodeWithTag("model-manager-list")
+                .performScrollToNode(hasText("Qwen3 0.6B Resident · Q8_0"))
+            compose.onNodeWithText("Qwen3 0.6B Resident · Q8_0")
+                .assertIsDisplayed()
 
+            compose.onNodeWithTag("model-manager-list")
+                .performScrollToNode(hasText("Heuristic fallback is active. No neural model is loaded."))
             compose.onNodeWithText("Heuristic fallback is active. No neural model is loaded.")
-                .performScrollTo()
                 .assertIsDisplayed()
 
             compose.onNodeWithText("Import any GGUF model")
                 .performScrollTo()
                 .assertIsDisplayed()
-            compose.onNodeWithTag("model-manager-list")
-                .performScrollToNode(hasText("Qwen3 0.6B Resident · Q8_0"))
-            compose.onNodeWithText("Qwen3 0.6B Resident · Q8_0")
-                .assertIsDisplayed()
-            // LazyColumn only composes off-screen items as they enter the viewport.
-            // Scroll the list by its semantics instead of querying an item that
-            // has not been composed yet.
             compose.onNodeWithTag("model-manager-list")
                 .performScrollToNode(hasText("Available Providers"))
             compose.onNodeWithText("Available Providers")
