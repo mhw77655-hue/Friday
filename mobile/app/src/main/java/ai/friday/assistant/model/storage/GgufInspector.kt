@@ -407,18 +407,6 @@ object GgufInspector {
         return Math.multiplyExact(Math.multiplyExact(rows, rowWidth / format.elements), format.bytes)
     }
 
-    private fun mappedDirectWeightBytes(
-        architecture: String,
-        tensors: List<GgufTensorDescriptor>,
-        directTensors: List<GgufTensorDescriptor>
-    ): Long {
-        // No GGUF tensor is proven to have the engine's native serialized
-        // layout. In particular, GGUF Q8_0 must pass through gg_q8_rows.
-        // Returning zero deliberately over-counts anonymous memory rather
-        // than risking under-admission.
-        return 0L
-    }
-
     private fun buildRuntimeMemoryProfile(
         architecture: String,
         tensors: List<GgufTensorDescriptor>,
@@ -446,7 +434,6 @@ object GgufInspector {
         var convertedBytes = 0L
         var auxiliaryBytes = headerAndTokenizerBytes.coerceAtLeast(0L)
         var unknown = 0
-        val directTensors = mutableListOf<GgufTensorDescriptor>()
 
         tensors.forEach { tensor ->
             val storageBytes = tensor.storageBytes
@@ -489,15 +476,13 @@ object GgufInspector {
                 convertedBytes = Math.addExact(convertedBytes, q8Bytes)
             } else {
                 directBytes = Math.addExact(directBytes, storageBytes)
-                directTensors += tensor
             }
         }
 
-        // The native planner fuses Q/K/V and gate/up into multi-run matrices.
-        // The worker can map such a matrix only when every run is contiguous
-        // in file order and has the same row layout. Charge uncertain groups
-        // as anonymous rather than assuming the whole direct class is mapped.
-        val fileBackedBytes = mappedDirectWeightBytes(architecture, tensors, directTensors)
+        // Raw GGUF tensors are never counted as file-backed. Q8_0's block
+        // serialization differs from gg_q8_rows; other formats likewise need
+        // an explicit verifier-backed native artifact before mmap accounting.
+        val fileBackedBytes = 0L
 
         return GgufRuntimeMemoryProfile(
             directWeightBytes = directBytes,
