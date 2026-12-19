@@ -245,3 +245,10 @@ High-impact observations:
 - `release.yml` has an explicit `publish_release` input defaulting false. Run #50227605518 was triggered by workflow_run after a main push, so publication was intentionally withheld; the signed APK was retained as an artifact. The earlier wording about an unselected publisher credential should not be read as a missing credential diagnosis.
 - `opencode-builder.yml` is a 557-line cloud coding-agent workflow triggered by a push to `builder-requests/*.json` or manual dispatch. It installs OpenCode CLI and starts `tools/friday-builder/ovh_paced_proxy.py` with a default external OVH inference endpoint (`https://oai.endpoints.kepler.ai.cloud.ovh.net/v1`, model `Olala-v1.0-mini-7A1B`). This is a real cloud AI API route, not on-device inference. It conflicts with the owner's strict no-cloud-API constraint even though the live Builder currently reports no configured resource and is BLOCKED. This workflow must be disabled/replaced with a local-only Builder path before any task data can be sent to it.
 - The mainline signed-release workflow is correctly gated against stale commits and keeps a production-signed candidate artifact even when publication is not requested. The release artifact is installable; it is not automatically published or installed.
+
+
+### PR #524: Android instrumentation compile failure diagnosed
+
+- Run #50438969670 passed all six JVM shards and source audit but failed before instrumented execution at `PrivateVaultBackupPolicyTest.kt`: `ApplicationInfo.dataExtractionRules` and `ApplicationInfo.fullBackupContent` are not exposed in the Android SDK's public ApplicationInfo API.
+- Reworked the instrumentation test to resolve the packaged XML resources by name using `Resources.getIdentifier`, then parse and verify the exclusions. The manifest still explicitly binds both resources and disables platform auto-backup.
+- Fix commit: `f64ae5b76f44f8a840e27d763e72d82f7e32e7d4`. A new exact-head run is pending. The earlier run is failed; the security fix is not verified yet.
