@@ -365,6 +365,9 @@ jobs:
             exit 1
           fi
 
+      - name: Enforce open-source local-only dependency policy
+        run: python3 scripts/tests/test_local_only_dependency_policy.py
+
       - name: Make gradlew executable
         run: chmod +x gradlew
 
