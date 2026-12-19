@@ -6,7 +6,7 @@ import org.junit.Test
 
 class ObjectiveTaskDecomposerTest {
     @Test
-    fun cloudResponseUsesTheBoundedDecompositionValidator() {
+    fun localModelResponseUsesTheBoundedDecompositionValidatorAndCannotSelfApprove() {
         val response = """{
             "work_items": [{
                 "id": "inspect-plan",
@@ -20,13 +20,14 @@ class ObjectiveTaskDecomposerTest {
                 "dependency_state": "UNRESOLVED"
             }]
         }"""
-        val result = ObjectiveTaskDecomposer.parseCloudResponse(response, "omniroute:auto/subscription")
-        assertEquals("omniroute:auto/subscription", result.modelId)
+        val result = ObjectiveTaskDecomposer.parseModelResponse(response, "local-qwen3")
+        assertEquals("local-qwen3", result.modelId)
         assertEquals(1, result.items.length())
+        assertTrue(result.items.getJSONObject(0).getBoolean("requires_owner_approval"))
     }
 
     @Test
-    fun cloudResponseCannotBypassOwnerApprovalRiskValidation() {
+    fun localModelResponseCannotBypassOwnerApprovalRiskValidation() {
         val response = """{
             "work_items": [{
                 "id": "privileged-action",
@@ -41,18 +42,18 @@ class ObjectiveTaskDecomposerTest {
             }]
         }"""
         val failure = runCatching {
-            ObjectiveTaskDecomposer.parseCloudResponse(response, "omniroute:auto/subscription")
+            ObjectiveTaskDecomposer.parseModelResponse(response, "local-qwen3")
         }.exceptionOrNull()
         assertTrue(failure is IllegalArgumentException)
     }
 
     @Test
-    fun malformedOrMissingWorkItemsAreRejected() {
+    fun malformedOrMissingLocalModelWorkItemsAreRejected() {
         val malformed = runCatching {
-            ObjectiveTaskDecomposer.parseCloudResponse("not-json", "omniroute:auto/subscription")
+            ObjectiveTaskDecomposer.parseModelResponse("not-json", "local-qwen3")
         }.exceptionOrNull()
         val missingItems = runCatching {
-            ObjectiveTaskDecomposer.parseCloudResponse("{}", "omniroute:auto/subscription")
+            ObjectiveTaskDecomposer.parseModelResponse("{}", "local-qwen3")
         }.exceptionOrNull()
         assertTrue(malformed is IllegalArgumentException)
         assertTrue(missingItems is IllegalArgumentException)
