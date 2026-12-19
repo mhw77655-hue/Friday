@@ -15,6 +15,7 @@ class NanoAwareWorkingSetEstimateTest {
             auxiliaryBytes = 16L * 1024L * 1024L,
             unknownTensorCount = 0,
             fileBackedWeightBytes = 64L * 1024L * 1024L,
+            fileBackedLayoutVerified = true,
             contextBytesPerToken = 229_376L
         )
 
