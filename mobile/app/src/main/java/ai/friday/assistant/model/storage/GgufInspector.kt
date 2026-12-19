@@ -55,6 +55,7 @@ data class GgufTensorDescriptor(
 data class GgufNativeConversionSource(
     val version: Int,
     val architecture: String,
+    val littleEndian: Boolean,
     val alignment: Long,
     val dataStart: Long,
     val fileBytes: Long,
@@ -358,6 +359,7 @@ object GgufInspector {
                 GgufNativeConversionSource(
                     version = version,
                     architecture = architecture!!,
+                    littleEndian = byteOrder == ByteOrder.LITTLE_ENDIAN,
                     alignment = alignment,
                     dataStart = dataStart,
                     fileBytes = input.length(),
