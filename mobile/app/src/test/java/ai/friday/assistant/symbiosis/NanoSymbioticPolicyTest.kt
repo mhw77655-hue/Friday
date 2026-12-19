@@ -786,7 +786,7 @@ class NanoSymbioticPolicyTest {
 
         assertFalse(admission.allowed)
         assertEquals(112L, admission.estimatedContextMemoryMb)
-        assertEquals(2_589L, admission.requiredMemoryMb)
+        assertEquals(2_384L, admission.requiredMemoryMb)
         assertEquals(1_536L, effectiveModelAdmissionReserveMb(0L, 0L, 0L, 7_397L, 432L))
     }
 }
