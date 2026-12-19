@@ -2853,3 +2853,14 @@ Fresh read-only `objectives.status` from the connected phone:
 - The production orchestrator is currently `UnifiedProcessAlgorithm` plus the latency/capability pipeline. The controlling brain brief says extend the existing `GlobalNervousSystem` and `UnifiedProcessAlgorithm` rather than replacing them; that integration remains incomplete.
 - The connected phone reports the active model provider as `HEURISTIC`, no loaded model, and no neural token generation. Thus production currently exercises the model-free/heuristic path, not the intended first neural response.
 - The current design has moved beyond a single prompt wrapper, but it is not yet the model-agnostic, Friday-owned cognitive system described in the outcome brief. The next architecture work must make Friday's need/state decide when and how to call models, rather than letting the model be the default source of all behavior.
+
+
+## Verified PR #523 Q8 harness stage — run #50440368012 (2026-12-19)
+
+- The exact assembler failure was fixed in branch commit `6e035798f2807ada604e597c5675c99ecc671faf`: generated `ldr x2, =#<output_size>` became `ldr x2, =<output_size>` so GNU AArch64 GAS emits a literal-pool load for the large output size.
+- Before: run #50439155988 failed at `q8_test.s:13` with `immediate cannot be moved by a single instruction`.
+- After: run #50440368012 completed **successfully**. All six JVM shards passed; debug APK build passed; aggregate JVM evidence passed; disposable Android emulator instrumentation passed **127 tests, 1 skipped, 0 failed**; native worker test reported `worker_test: all groups passed (7.4s)`.
+- The AArch64 worker-launch instrumentation test was skipped on the x86_64 emulator (architecture mismatch); this is not physical-device acceptance. No real phone model was loaded and no neural tokens were generated.
+- The failure-to-source trace artifact recorded 46 stack-frame occurrences, but these resolved to Android Binder/Parcel stubs plus the expected simulated VoiceService crash. The trace explicitly says it is navigation evidence, not root-cause proof. No new product failure was established by that trace.
+- The run packaged only an **unverified debug candidate** and test evidence. Mainline signing gate was skipped for this PR branch; no installable signed build was produced from this PR.
+- This verifies the Q8 worker/harness stage only. It does **not** validate raw GGUF direct mapping, install-time conversion, file-backed memory accounting, physical RMX3472 loading, reserve preservation, OOM/ANR behavior, or five-turn continuity. PR #523 remains Draft and must not be merged while the accounting under-count remains.
