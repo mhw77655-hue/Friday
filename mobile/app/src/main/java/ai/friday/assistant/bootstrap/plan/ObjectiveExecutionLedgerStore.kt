@@ -6,6 +6,50 @@ import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
 
+internal data class ObjectiveTaskArchiveResult(
+    val activeTasks: JSONArray,
+    val taskHistory: JSONArray,
+    val newlyArchivedCount: Int
+)
+
+/**
+ * Remove plan-stale packets from the active queue without deleting their
+ * checkpoints or failure evidence. Archived task IDs are unique across passes.
+ */
+internal fun archiveStalePlanTasks(
+    tasks: JSONArray,
+    existingHistory: JSONArray,
+    archivedAtEpochMs: Long
+): ObjectiveTaskArchiveResult {
+    val history = JSONArray()
+    val archivedIds = mutableSetOf<String>()
+    for (index in 0 until existingHistory.length()) {
+        val old = existingHistory.optJSONObject(index) ?: continue
+        val copy = JSONObject(old.toString())
+        history.put(copy)
+        copy.optString("task_id").takeIf { it.isNotBlank() }?.let(archivedIds::add)
+    }
+
+    val active = JSONArray()
+    var newlyArchived = 0
+    for (index in 0 until tasks.length()) {
+        val task = tasks.optJSONObject(index) ?: continue
+        if (task.optString("status") != "STALE_PLAN_CHANGED") {
+            active.put(JSONObject(task.toString()))
+            continue
+        }
+        val copy = JSONObject(task.toString())
+            .put("archived_at_epoch_ms", archivedAtEpochMs)
+            .put("archive_reason", "STALE_PLAN_CHANGED")
+        val taskId = copy.optString("task_id")
+        if (taskId.isBlank() || archivedIds.add(taskId)) {
+            history.put(copy)
+            newlyArchived++
+        }
+    }
+    return ObjectiveTaskArchiveResult(active, history, newlyArchived)
+}
+
 /**
  * Durable execution ledger independent of plan-sync metadata.
  *
@@ -97,6 +141,8 @@ class ObjectiveExecutionLedgerStore(context: Context) {
             .put("phase_count", phases.size)
             .put("phases", nextPhases)
             .put("tasks", previous?.optJSONArray("tasks") ?: JSONArray())
+            .put("task_history", previous?.optJSONArray("task_history") ?: JSONArray())
+            .put("archived_task_count", previous?.optJSONArray("task_history")?.length() ?: 0)
             .put("active_task_id", previous?.opt("active_task_id") ?: JSONObject.NULL)
             .put("execution_state", "PLAN_RECONCILED_TASKS_REQUIRE_REAL_EVIDENCE")
         writeAtomically(ledgerFile, ledger.toString(2))
@@ -226,9 +272,23 @@ class ObjectiveExecutionLedgerStore(context: Context) {
             // assessment forever, starving child execution and burning quota.
             activeObjectiveHashes += "$objectiveId:$hash"
         }
-        ledger.put("tasks", tasks)
+        val archive = archiveStalePlanTasks(
+            tasks = tasks,
+            existingHistory = ledger.optJSONArray("task_history") ?: JSONArray(),
+            archivedAtEpochMs = System.currentTimeMillis()
+        )
+        val activeTaskId = ledger.optString("active_task_id")
+            .takeIf { it.isNotBlank() && it != "null" }
+        val activeTaskIdStillPresent = activeTaskId != null &&
+            (0 until archive.activeTasks.length()).any { index ->
+                archive.activeTasks.optJSONObject(index)?.optString("task_id") == activeTaskId
+            }
+        ledger.put("tasks", archive.activeTasks)
+            .put("task_history", archive.taskHistory)
+            .put("archived_task_count", archive.taskHistory.length())
+            .put("active_task_id", if (activeTaskIdStillPresent) activeTaskId else JSONObject.NULL)
             .put("updated_at_epoch_ms", System.currentTimeMillis())
-            .put("execution_state", deriveObjectiveExecutionState(tasks))
+            .put("execution_state", deriveObjectiveExecutionState(archive.activeTasks))
         writeAtomically(ledgerFile, ledger.toString(2))
         return ledger
     }
