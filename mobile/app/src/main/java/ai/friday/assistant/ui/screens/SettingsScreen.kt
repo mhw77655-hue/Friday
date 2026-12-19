@@ -107,10 +107,6 @@ private data class RuntimeSnapshot(
 )
 
 private data class SettingsSnapshot(
-    val chatGptConnected: Boolean,
-    val chatGptSignedIn: Boolean,
-    val chatGptBackgroundConsent: Boolean,
-    val chatGptAccountLabel: String,
     val updateStatus: String,
     val stagedUpdate: FridayUpdateClient.Result.Staged?,
     val actionTraceCount: Int,
@@ -142,94 +138,8 @@ fun SettingsScreen(
     var advancedLocalVoice by remember(context) { mutableStateOf(VoiceInputSettings.isAdvancedLocalEnabled(context)) }
 
     val scope = rememberCoroutineScope()
-    val chatGptAuth = remember(context) { ChatGPTPlanAuth(context) }
-    val chatGptConsentStore = remember(context) { ChatGPTPlanBackgroundConsentStore(context) }
-    var chatGptConnected by remember { mutableStateOf(false) }
-    var chatGptSignedIn by remember { mutableStateOf(false) }
-    var chatGptBackgroundConsent by remember { mutableStateOf(false) }
-    var chatGptConsentSaving by remember { mutableStateOf(false) }
-    var chatGptAccountLabel by remember { mutableStateOf("") }
-    var chatGptStatus by remember { mutableStateOf("Checking OpenAI external reasoning resource…") }
-    var chatGptBusy by remember { mutableStateOf(false) }
-    var chatGptTestBusy by remember { mutableStateOf(false) }
-    val omniRouteStore = remember(context) { OmniRouteCredentialStore(context) }
-    val omniRouteManager = remember(context) { OmniRouteManagementClient() }
-    var omniRouteMfaCode by remember { mutableStateOf("") }
-    var omniRouteMfaRequired by remember { mutableStateOf(false) }
-    var omniRouteDashboardCookies by remember { mutableStateOf(emptyList<String>()) }
-    var omniRouteProviderSetupOpen by remember { mutableStateOf(false) }
-    var omniRouteWebViewContainer by remember { mutableStateOf<OmniRouteEmbeddedBrowser?>(null) }
-    var omniRouteConnected by remember { mutableStateOf(omniRouteStore.isConfigured()) }
-    var omniRouteBusy by remember { mutableStateOf(false) }
-    var omniRouteTesting by remember { mutableStateOf(false) }
-    var omniRouteStatus by remember { mutableStateOf(if (omniRouteStore.isConfigured()) "Friday's inference key is encrypted locally. Sign in to manage subscription providers." else "Builder is waiting for Friday’s embedded OmniRoute runtime.") }
-    var omniRouteExpanded by remember { mutableStateOf(true) }
-
-    DisposableEffect(omniRouteManager) {
-        onDispose {
-            omniRouteManager.clearSession()
-            CookieManager.getInstance().removeAllCookies {
-                CookieManager.getInstance().flush()
-            }
-        }
-    }
-
-    DisposableEffect(omniRouteWebViewContainer) {
-        val browser = omniRouteWebViewContainer
-        onDispose { browser?.dispose() }
-    }
-
-    suspend fun finishOmniRouteSignIn() {
-        if (!omniRouteConnected) {
-            val provisioned = withContext(Dispatchers.IO) {
-                omniRouteManager.createBuilderInferenceKey()
-            }
-            if (provisioned.isFailure) {
-                omniRouteStatus = provisioned.exceptionOrNull()?.message ?: "Friday's inference key could not be created."
-                omniRouteManager.clearSession()
-                return
-            }
-            val generated = provisioned.getOrThrow()
-            val saved = withContext(Dispatchers.IO) {
-                runCatching { omniRouteStore.save(OmniRouteCredentialStore.DEFAULT_BASE_URL, generated.secret, generated.id) }
-            }
-            if (saved.isFailure) {
-                withContext(Dispatchers.IO) {
-                    omniRouteManager.revokeBuilderInferenceKey(generated.id)
-                    omniRouteManager.clearSession()
-                }
-                omniRouteStatus = saved.exceptionOrNull()?.message ?: "Friday's inference key could not be stored securely."
-                return
-            }
-            omniRouteConnected = true
-            withContext(Dispatchers.IO) {
-                runCatching {
-                    ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker.wakeAfterResourceChange(context)
-                }
-            }
-        }
-        val cookies = withContext(Dispatchers.IO) { omniRouteManager.webViewCookies() }
-        if (cookies.none { it.startsWith("auth_token=") }) {
-            omniRouteStatus = "OmniRoute signed in, but its dashboard session could not be transferred into Friday's secure setup view."
-            omniRouteManager.clearSession()
-            return
-        }
-        omniRouteDashboardCookies = cookies
-        omniRouteProviderSetupOpen = true
-        omniRouteStatus = "Friday is signed in to OmniRoute. Connect an eligible subscription provider in the embedded setup below, then test the subscription route."
-    }
-    val anthropicKeyStore = remember(context) { AnthropicApiKeyStore(context) }
-    val anthropicPrefs = remember(context) { context.getSharedPreferences("friday_anthropic_secure", Context.MODE_PRIVATE) }
-    var anthropicKey by remember { mutableStateOf("") }
-    var anthropicConfigured by remember { mutableStateOf(anthropicKeyStore.readApiKey() != null) }
-    var anthropicModel by remember { mutableStateOf(anthropicPrefs.getString("model_id", "claude-sonnet-5")?.takeUnless { it == "claude-opus-5-5" } ?: "claude-sonnet-5") }
-    var anthropicStatus by remember { mutableStateOf("Claude API is not connected.") }
-    var anthropicBusy by remember { mutableStateOf(false) }
-    var anthropicTesting by remember { mutableStateOf(false) }
-    var anthropicExpanded by remember { mutableStateOf(true) }
     var updatesExpanded by remember { mutableStateOf(false) }
     var liveControlExpanded by remember { mutableStateOf(false) }
-    var chatGptExpanded by remember { mutableStateOf(true) }
     var personalExpanded by remember { mutableStateOf(false) }
     var deviceExpanded by remember { mutableStateOf(false) }
     var runtimeExpanded by remember { mutableStateOf(false) }
@@ -279,10 +189,6 @@ fun SettingsScreen(
     LaunchedEffect(resumeSignal) {
         val settingsSnapshot = withContext(Dispatchers.IO) {
             SettingsSnapshot(
-                chatGptConnected = chatGptAuth.isConnected(),
-                chatGptSignedIn = chatGptAuth.isSignedIn(),
-                chatGptBackgroundConsent = chatGptConsentStore.isEnabled(),
-                chatGptAccountLabel = chatGptAuth.accountLabel(),
                 updateStatus = updateStateStore.lastStatus(),
                 stagedUpdate = updateStateStore.loadStaged(),
                 // Settings must never wait on the journal's disk executor just to paint a count.
@@ -293,15 +199,6 @@ fun SettingsScreen(
         // Do not let a slow first-load snapshot overwrite a newer result from
         // an explicit Save/Remove action performed while that snapshot ran.
 
-        chatGptConnected = settingsSnapshot.chatGptConnected
-        chatGptSignedIn = settingsSnapshot.chatGptSignedIn
-        chatGptBackgroundConsent = settingsSnapshot.chatGptBackgroundConsent
-        chatGptAccountLabel = settingsSnapshot.chatGptAccountLabel
-        chatGptStatus = when {
-            settingsSnapshot.chatGptConnected -> "OpenAI external reasoning is authorized."
-            settingsSnapshot.chatGptSignedIn -> "Signed in to ChatGPT, but external reasoning access is not enabled."
-            else -> "OpenAI external reasoning is not connected."
-        }
         updateStatus = settingsSnapshot.updateStatus
         stagedUpdate = settingsSnapshot.stagedUpdate
         actionTraceCount = settingsSnapshot.actionTraceCount
@@ -762,7 +659,7 @@ fun SettingsScreen(
         ) {
             FridayLiveControlSettingsSection(context)
         }
-        SettingsGroup("Voice and device decisions", "Speech status and optional Jev decision support", personalExpanded, { personalExpanded = !personalExpanded }) {
+        SettingsGroup("Voice and device decisions", "Speech status and local device decisions", personalExpanded, { personalExpanded = !personalExpanded }) {
         SectionLabel("VOICE")
         Text(
             text = "Voice input uses Android's system speech recognizer by default. Partial words appear while you speak; the final transcript enters Friday's normal cognition and reply flow.",
