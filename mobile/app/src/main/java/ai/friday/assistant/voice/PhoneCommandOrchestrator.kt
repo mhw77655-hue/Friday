@@ -9,7 +9,6 @@ package ai.friday.assistant.voice
  */
 class PhoneCommandOrchestrator(
     private val decisionTool: () -> FridayPhoneDecisionTool?,
-    private val remoteConfigured: () -> Boolean,
     private val execute: suspend (PhoneControlCommand) -> PhoneControlResult,
     private val nowMs: () -> Long = { System.currentTimeMillis() },
     private val confirmationWindowMs: Long = 15_000L
@@ -57,7 +56,7 @@ class PhoneCommandOrchestrator(
         }
     }
 
-    /** Execute a plan produced by Friday's own model through the same Jev/policy/Android path. */
+    /** Execute a plan produced by Friday's own model through the same local-policy/Android path. */
     suspend fun handlePlanned(utterance: String, command: PhoneControlCommand): Outcome? {
         val acquired = synchronized(lock) {
             if (inFlight || pending != null) false else {
@@ -149,11 +148,7 @@ class PhoneCommandOrchestrator(
         }
         val decisionStartedAt = System.nanoTime()
         val decision = try {
-            tool.judge(
-                utterance = utterance,
-                command = command,
-                remoteConfigured = remoteConfigured()
-            )
+            tool.judge(command = command)
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (_: Exception) {
