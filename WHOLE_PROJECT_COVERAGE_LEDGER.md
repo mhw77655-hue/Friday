@@ -53,8 +53,8 @@ Status definitions: **FOUND** = enumerated/located; **EXAMINED** = contents/resu
 | `.ralph` files | 14+ | 7 key docs inspected/outlined | Full audit scripts, archive, incidents and remaining docs |
 | Canonical delivery plan | 1 | 1 (all section headings; §6 objectives and §§1–4, §49 reviewed) | Not every historical subsection's full prose reconciled yet; plan is ~743 KB |
 | Objective definitions | 7 | 7 | Detailed objective implementation mapping pending |
-| GitHub branches | 100 returned on first page | 1 (page sampled) | Cursor indicates further pages; all branch heads/ages not enumerated |
-| Pull requests | 8 open surfaced; 100 closed results capped | PR #523 inspected; open list summarized | All PRs beyond caps, every closed PR and all comment/review threads |
+| GitHub branches | 525 across 7 cursor pages; all branch names enumerated | names/count examined | branch heads, commit ages, merged/abandoned state and reachability not individually examined |
+| Pull requests | 8 open; 100 closed results returned (search cap) | PR #523 details/diff/comments/reviews inspected; all 8 open titles/statuses enumerated | every other open/closed PR body/diff/comments/reviews; closed PRs beyond first 100 |
 | Issues | 100 open/closed search caps | Recent open issue list summarized; #24 not fully reviewed | All issue bodies/comments and older pages |
 | Releases | 30 requested | Latest returned release record sampled | Full release pagination, asset verification and latest signed candidate reconciliation |
 | Actions workflows | 16 found | build.yml inspected in part | Remaining workflow contents/triggers/permissions |
@@ -155,3 +155,11 @@ Builder is a separate systemic blocker: current runtime has neither a free cloud
 - `TurnPathAssembly`: constructs `FridayIndividual`, `MemoryGraphStore`, `BlendedMemoryRetriever`, identity/emotion/social/continuity and capability layers, one ModelManager/ResourceGovernor/CognitiveEngine, UPA and LatencyPipeline.
 - `UnifiedProcessAlgorithm` is production-wired; `GlobalNervousSystem` remains unproven/dormant in that path.
 - `FridayIndividual` persists identity, experiences and evidence-backed character changes under app-private `filesDir/friday`; this is a real model-independent continuity substrate, not a neural model.
+
+
+## Full branch/PR enumeration update
+
+- Branch search completed all cursor pages: **525 branches** enumerated over 7 pages, including `main`, current `work/brain-demand-paged-dense-weights`, 50+ audit/repair/feature/plan branches and the new dedicated audit branch. All names are known; branch tips, commit ages, PR linkage, merge status and stale/orphan status remain unexamined one-by-one. Do not bulk-delete.
+- Open PR search returned exactly **8** open PRs. PR #523 is the demand-paged model candidate; the other seven cover Android backup privacy, memory-forget propagation, Shizuku rebinding, one-shot approvals, Sentinel/Android/recovery tests, Friday Table and Builder acceptance.
+- Closed PR search returned 100 entries (search cap); complete closed history and review/comment threads remain unexamined. PR #523 has no top-level comments, no reviews and no inline review comments at the time checked.
+- Actions repository metadata reports **10,346 total workflow runs**; full historical pagination is still not completed. Recent-run window and relevant PR runs have been inspected.
