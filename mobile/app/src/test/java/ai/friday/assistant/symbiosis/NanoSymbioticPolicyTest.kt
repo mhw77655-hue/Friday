@@ -372,7 +372,7 @@ class NanoSymbioticPolicyTest {
         val admission = policy.admitModel(host, workingSet, 4096, additionalReserveMb = 768L)
         assertTrue(admission.allowed)
         assertEquals(1024, admission.contextTokens)
-        assertTrue(admission.reason.contains("GGUF weight working set"))
+        assertTrue(admission.reason.contains("GGUF anonymous weight budget"))
     }
 
     @Test
@@ -717,13 +717,13 @@ class NanoSymbioticPolicyTest {
         assertEquals(224L, admission.estimatedResidentWeightMb)
         assertEquals(429L, admission.estimatedWeightWorkingSetMb)
         assertEquals(112L, admission.estimatedContextMemoryMb)
-        assertEquals(2_589L, admission.requiredMemoryMb)
+        assertEquals(2_384L, admission.requiredMemoryMb)
         assertEquals(1_536L, effectiveModelAdmissionReserveMb(0L, 0L, 0L, 7_397L, 432L))
         assertTrue(admission.reason.contains("file-backed 205"))
     }
 
     @Test
-    fun `Q8 mapped weights are still charged during initial load`() {
+    fun `verified native-layout Q8 weights use reclaimable file-backed admission`() {
         val host = HostResourceState(
             availableMemoryMb = 2_371,
             cpuLoadPercent = 64.0,
@@ -748,13 +748,13 @@ class NanoSymbioticPolicyTest {
 
         val admission = policy.admitModel(host, workingSet, requestedContextTokens = 512)
 
-        assertFalse(admission.allowed)
-        assertEquals(0, admission.contextTokens)
+        assertTrue(admission.allowed)
+        assertEquals(512, admission.contextTokens)
         assertEquals(600L, admission.fileBackedWeightMb)
         assertEquals(12L, admission.estimatedResidentWeightMb)
         assertEquals(612L, admission.estimatedWeightWorkingSetMb)
         assertEquals(112L, admission.estimatedContextMemoryMb)
-        assertEquals(2_772L, admission.requiredMemoryMb)
+        assertEquals(2_172L, admission.requiredMemoryMb)
         assertEquals(1_536L, effectiveModelAdmissionReserveMb(0L, 0L, 0L, 7_397L, 432L))
     }
 
