@@ -17,8 +17,6 @@ class FridayEngineeringCommandMemoryPreflightTest {
             convertedWeightBytes = 500L * 1024L * 1024L,
             auxiliaryBytes = 64L * 1024L * 1024L,
             unknownTensorCount = 0,
-            fileBackedWeightBytes = 200L * 1024L * 1024L,
-            fileBackedLayoutVerified = true,
             contextBytesPerToken = 229_376L
         )
         val admission = ModelAdmission(
@@ -34,7 +32,7 @@ class FridayEngineeringCommandMemoryPreflightTest {
                 memoryReserveMb = 512L,
                 reason = "Protecting phone responsiveness."
             ),
-            estimatedResidentWeightMb = 964L,
+            estimatedResidentWeightMb = 1164L,
             estimatedWeightWorkingSetMb = 1164L,
             directWeightMb = 600L,
             convertedWeightMb = 500L,
@@ -50,14 +48,14 @@ class FridayEngineeringCommandMemoryPreflightTest {
         assertEquals(600L, result.getLong("direct_weight_mb"))
         assertEquals(500L, result.getLong("converted_q8_weight_mb"))
         assertEquals(64L, result.getLong("auxiliary_mb"))
-        assertEquals(964L, result.getLong("estimated_resident_mb"))
-        assertEquals(200L, result.getLong("file_backed_weight_mb"))
-        assertTrue(result.getBoolean("file_backed_layout_verified"))
-        assertEquals("integrity_verified_native_layout_reclaimable_mapping", result.getString("file_backed_accounting_semantics"))
-        assertEquals(964L, result.getLong("anonymous_resident_mb"))
+        assertEquals(1164L, result.getLong("estimated_resident_mb"))
+        assertEquals(0L, result.getLong("file_backed_weight_mb"))
+        assertFalse(result.getBoolean("file_backed_layout_verified"))
+        assertEquals("no_verifier_backed_native_layout_proof_all_weight_bytes_are_anonymous", result.getString("file_backed_accounting_semantics"))
+        assertEquals(1164L, result.getLong("anonymous_resident_mb"))
         assertEquals(1164L, result.getLong("total_weight_working_set_mb"))
         assertEquals(1164L, result.getLong("estimated_weight_working_set_mb"))
-        assertEquals("anonymous_weights_plus_verified_reclaimable_file_backed_mapping_context_worker_and_android_reserve", result.getString("required_memory_semantics"))
+        assertEquals("full_anonymous_model_load_working_set_context_worker_and_android_reserve", result.getString("required_memory_semantics"))
         assertEquals(229_376L, result.getLong("context_bytes_per_token"))
         assertEquals(112L, result.getLong("estimated_context_memory_mb"))
         assertEquals(1800L, result.getLong("required_memory_mb"))
