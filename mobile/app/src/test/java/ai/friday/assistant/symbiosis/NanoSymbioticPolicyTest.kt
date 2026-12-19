@@ -372,7 +372,7 @@ class NanoSymbioticPolicyTest {
         val admission = policy.admitModel(host, workingSet, 4096, additionalReserveMb = 768L)
         assertTrue(admission.allowed)
         assertEquals(1024, admission.contextTokens)
-        assertTrue(admission.reason.contains("GGUF anonymous resident memory"))
+        assertTrue(admission.reason.contains("GGUF weight working set"))
     }
 
     @Test
