@@ -2818,3 +2818,27 @@ For every PR, metadata is inventoried below. Comment/review bodies are not all r
 - `friday-sentinel-capability-inventory`: ~8 KiB.
 - `friday-python-coverage`: ~7 KiB.
 - The build job itself has passed; the disposable Android emulator job was still in progress when this inventory was captured. Artifact retention and duplicate packaging are major CI storage/size costs.
+
+
+## Live objective ledger and Builder state — 2026-12-19
+
+Fresh read-only `objectives.status` from the connected phone:
+- `objective_count=7`; `phase_count=9`; `task_count=67`.
+- Objectives A–E are `UNASSESSED`; F and G are `REASSESSMENT_REQUIRED`.
+- All nine phases are `REASSESSMENT_REQUIRED` after the plan hash changed.
+- Execution state: `OBJECTIVE_ASSESSMENTS_QUEUED_AWAITING_DECOMPOSITION`.
+- Six parent assessment tasks are queued; no eligible child tasks exist.
+- The first parent task has `STALE_PLAN_CHANGED`; the remaining A–E tasks have repeated `BUILDER_RATE_LIMITED` blocks. `resume_requires_owner_action=true`.
+- Builder status from the connected phone: no local execution authorization, no local source synthesis, no cloud resources/free workers, and no active build. The prior attempt was rate-limited. No Builder task was kicked during this audit.
+- A separate `tasks.list` read returns the Task Inbox (5 tasks, 4 completed, 1 failed); it is **not** the 67-entry objective execution ledger and must not be conflated with it.
+- The objective ledger's complete 67 task records are not exposed in the current `objectives.status` response (it truncates after 18). The remainder are **NOT EXAMINED**. No task was changed.
+
+### Objective completion meanings, reconciled from the canonical delivery plan and controlling brain brief
+- **A — First installed individual:** Friday is installed, signed, offline-capable and durable on the phone; her identity, private memory and local inference survive same-signature updates; the first real neural response is verified on-device, not inferred from a green build.
+- **B — Voice presence:** complete speech input → understanding → response → speech output on the phone, including interruption/turn-taking and the required language quality; no network fallback is mistaken for offline voice.
+- **C — Individual development:** a persistent individual with causal experience, autobiographical/semantic memory, relationship continuity, corrections and measurable learning; not merely a persona prompt or a transcript store.
+- **D — Universal perception/action:** safely perceive and understand relevant phone/user context, choose authorized capabilities, execute actions and verify outcomes; no fake success or unverified system control.
+- **E — Nano/Liquid Symbiosis:** adaptive, resource-aware cognition that routes work among memory, algorithms and replaceable local models, preserves battery/RAM, and demonstrates measured improvement on the actual host.
+- **F — Builder/self-development:** inspect the live repository, understand dependencies, plan, implement, test, repair, review and deliver installable builds through GitHub CI with provenance and rollback; no unverified remote worker or local shell execution.
+- **G — Immune/recovery system:** detect faults, isolate them, preserve identity/memory, recover safely, verify repair and learn from failure without corrupting the individual.
+- Across all objectives, the canonical brain brief makes the model a replaceable computational resource that Friday reaches through her own orchestration/nervous system. Model size or token throughput is not the success criterion.
