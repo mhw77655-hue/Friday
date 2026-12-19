@@ -165,8 +165,8 @@ internal object GgufToAsmbinConverter {
             check(size >= HEADER_BYTES && size % 64L == 0L) {
                 "Native artifact size/alignment verification failed."
             }
-            if (destination.exists()) require(destination.delete()) {
-                "Could not replace the previous native artifact."
+            require(!destination.exists()) {
+                "Native artifact destination already exists; use a new immutable artifact name."
             }
             check(temp.renameTo(destination)) {
                 "Could not atomically promote the verified native artifact."
@@ -407,7 +407,7 @@ internal object GgufToAsmbinConverter {
             }
         }
         output.seek(hashEnd)
-        writeZeroes(output, blobSize - (output.filePointer - (hashEnd - HASH_SIZE.toLong() * HASH_ENTRY_BYTES)))
+        writeZeroes(output, blobSize - hashEnd)
     }
 
     private fun byteToUnicode(): Map<Int, Int> {
