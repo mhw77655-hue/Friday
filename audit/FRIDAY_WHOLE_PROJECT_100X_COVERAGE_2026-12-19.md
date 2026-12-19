@@ -232,3 +232,16 @@ The following TSV inventories now enumerate every record returned by the reposit
 Correction to the earlier initial inventory: the first limited release response did not represent the full release history. Full pagination found 89 releases and 267 assets. The latest published release remains `friday-v1.0.1178`, published 2026-12-07, with `app-release.apk` size 54,902,194 bytes, metadata JSON and SHA file.
 
 The metadata inventories enumerate records; they do not claim every historical comment body, every workflow artifact ZIP, or every historical job log has been semantically examined. Those remain explicitly not examined.
+
+
+## CI workflow inventory and zero-cloud conflict
+
+All 16 workflow YAMLs have been fetched and their jobs/trigger/permission indicators summarized in:
+- `audit/FRIDAY_WORKFLOW_INVENTORY_PART1_2026-12-19.md`
+- `audit/FRIDAY_WORKFLOW_INVENTORY_PART2_2026-12-19.md`
+
+High-impact observations:
+- `build.yml` is 1,180 lines and defines 10 jobs, including six JVM shards, whole-repository source audit, Android emulator, debug APK, candidate packaging and mainline release gate. This is a substantial CI graph; optimize selectively without removing required physical/product evidence.
+- `release.yml` has an explicit `publish_release` input defaulting false. Run #50227605518 was triggered by workflow_run after a main push, so publication was intentionally withheld; the signed APK was retained as an artifact. The earlier wording about an unselected publisher credential should not be read as a missing credential diagnosis.
+- `opencode-builder.yml` is a 557-line cloud coding-agent workflow triggered by a push to `builder-requests/*.json` or manual dispatch. It installs OpenCode CLI and starts `tools/friday-builder/ovh_paced_proxy.py` with a default external OVH inference endpoint (`https://oai.endpoints.kepler.ai.cloud.ovh.net/v1`, model `Olala-v1.0-mini-7A1B`). This is a real cloud AI API route, not on-device inference. It conflicts with the owner's strict no-cloud-API constraint even though the live Builder currently reports no configured resource and is BLOCKED. This workflow must be disabled/replaced with a local-only Builder path before any task data can be sent to it.
+- The mainline signed-release workflow is correctly gated against stale commits and keeps a production-signed candidate artifact even when publication is not requested. The release artifact is installable; it is not automatically published or installed.
