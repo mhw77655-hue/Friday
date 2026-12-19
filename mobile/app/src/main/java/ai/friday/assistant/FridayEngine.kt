@@ -745,14 +745,10 @@ object FridayEngine {
             memoryConsolidationLoop.startIdleLoop()
             FridayEngine.memoryConsolidationLoop = memoryConsolidationLoop
 
-            val jevDecisionClient = ai.friday.assistant.voice.JevDecisionClient(
-                ai.friday.assistant.voice.JevApiKeyProvider {
-                    ai.friday.assistant.voice.JevApiKeyStore(appContext).read()
-                }
-            )
-            val phoneDecisionTool = ai.friday.assistant.voice.FridayPhoneDecisionTool { utterance, description, risk ->
-                jevDecisionClient.judgePhoneAction(utterance, description, risk)
-            }
+            // Phone-action decisions stay on-device. The local policy allows
+            // only its explicit low-risk allowlist and requires owner confirmation
+            // for consequential actions; no remote judge is consulted.
+            val phoneDecisionTool = ai.friday.assistant.voice.FridayPhoneDecisionTool { _, _, _ -> null }
             FridayEngine.phoneDecisionTool = phoneDecisionTool
 
             val bodyCoordinator = BodyCoordinator(
