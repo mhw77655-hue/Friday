@@ -20,6 +20,8 @@ class ZeroCloudBuilderPolicyTest(unittest.TestCase):
             "opencode run",
         ):
             self.assertNotIn(forbidden, source)
+        self.assertFalse((ROOT / "tools" / "friday-builder" / "ovh_paced_proxy.py").exists())
+        self.assertFalse((ROOT / "tools" / "friday-builder" / "test_ovh_paced_proxy.py").exists())
 
 
 if __name__ == "__main__":
