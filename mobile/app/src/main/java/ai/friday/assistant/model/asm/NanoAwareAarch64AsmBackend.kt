@@ -49,6 +49,7 @@ internal fun modelWorkingSetEstimate(
     // The inspector therefore reports zero file-backed bytes until the
     // install-time converter and SHA-256 verified artifact path are shipped.
     fileBackedWeightBytes = profile.fileBackedWeightBytes,
+    fileBackedLayoutVerified = profile.fileBackedLayoutVerified,
     contextBytesPerToken = profile.contextBytesPerToken
 )
 
