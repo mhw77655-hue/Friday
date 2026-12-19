@@ -1,0 +1,54 @@
+name: Extract Arabic textbook for exam guide
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/extract-arabic-textbook.yml"
+      - "Arabic_Language_Textbook_clean.pdf"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out textbook
+        uses: actions/checkout@v4
+
+      - name: Install PDF text tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils
+          python -m pip install --upgrade pip pypdf
+
+      - name: Extract all textbook pages with page boundaries
+        run: |
+          test -s Arabic_Language_Textbook_clean.pdf
+          pdfinfo Arabic_Language_Textbook_clean.pdf | tee pdfinfo.txt
+          pdftotext -layout -enc UTF-8 Arabic_Language_Textbook_clean.pdf textbook_text.txt
+          python - <<'PY'
+          from pypdf import PdfReader
+          p = "Arabic_Language_Textbook_clean.pdf"
+          r = PdfReader(p)
+          with open("page_map.txt", "w", encoding="utf-8") as f:
+              f.write(f"PDF page count: {len(r.pages)}\\n")
+              for i, page in enumerate(r.pages, 1):
+                  t = page.extract_text() or ""
+                  f.write(f"\\n===== PDF PAGE {i} | extracted chars: {len(t)} =====\\n")
+                  f.write(t[:1200].replace("\\x00", " "))
+                  f.write("\\n")
+          print(f"Extracted {len(r.pages)} pages")
+          PY
+
+      - name: Upload extracted textbook
+        uses: actions/upload-artifact@v4
+        with:
+          name: arabic-textbook-extraction
+          path: |
+            textbook_text.txt
+            page_map.txt
+            pdfinfo.txt
+          retention-days: 7
