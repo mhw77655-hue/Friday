@@ -2329,3 +2329,453 @@ For every PR, metadata is inventoried below. Comment/review bodies are not all r
 - #5 [feat: TTS engine readiness gate and process single-owner pattern](https://github.com/mhw77655-hue/Friday/pull/5) — state=closed; draft=false; merged=2026-11-11T21:26:44Z; head=`audit/tts-readiness-jules-764305631079345897`; base=`main`; commits=undefined; changed_files=undefined; comments=undefined; review_comments=undefined; updated=2026-11-11T21:26:44Z; FOUND; comment bodies NOT EXAMINED except selected PRs.
 - #4 [Foundation Architectural and Operational Audit](https://github.com/mhw77655-hue/Friday/pull/4) — state=closed; draft=false; merged=2026-11-11T21:26:32Z; head=`audit/foundation-audit-jules-13117307978636447482`; base=`main`; commits=undefined; changed_files=undefined; comments=undefined; review_comments=undefined; updated=2026-11-11T21:26:32Z; FOUND; comment bodies NOT EXAMINED except selected PRs.
 - #3 [feat: LAUNCH-WAKE-ORDER - engine readiness gating and waking surface](https://github.com/mhw77655-hue/Friday/pull/3) — state=closed; draft=false; merged=2026-11-10T04:56:00Z; head=`audit/ls-wake-order-jules1-15815667853899805852`; base=`main`; commits=undefined; changed_files=undefined; comments=undefined; review_comments=undefined; updated=2026-11-10T04:56:00Z; FOUND; comment bodies NOT EXAMINED except selected PRs.
+
+
+## Complete release and release-asset inventory — 2026-12-19
+
+### `friday-v1.0.1178` — Friday 1.0.1178 (published 2026-12-07T01:17:57Z)
+- release_id=471691044; draft=false; prerelease=false; target=fae62552bdaca55cbbda3a2bf7c7e058fab1b8c8; assets=3.
+  - `app-release.apk` — 54902194 bytes; downloads=15; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 370 bytes; downloads=748; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=2; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.1095` — Friday 1.0.1095 (published 2026-12-06T17:37:10Z)
+- release_id=471394551; draft=false; prerelease=false; target=e70e02eb6e8f5d1cc2ebf2907780df1b4aaabb8a; assets=3.
+  - `app-release.apk` — 54876430 bytes; downloads=3; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 370 bytes; downloads=24; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.1094` — Friday 1.0.1094 (published 2026-12-06T17:16:48Z)
+- release_id=471380157; draft=false; prerelease=false; target=791f75cd8ed18577340061693d536fc31a265977; assets=3.
+  - `app-release.apk` — 54877198 bytes; downloads=1; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 370 bytes; downloads=4; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.1092` — Friday 1.0.1092 (published 2026-12-06T15:48:53Z)
+- release_id=471314883; draft=false; prerelease=false; target=842d3f26f999ea3ddeb288103875072048b09c67; assets=3.
+  - `app-release.apk` — 54876942 bytes; downloads=2; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 370 bytes; downloads=7; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.1073` — Friday 1.0.1073 (published 2026-12-06T13:06:54Z)
+- release_id=471193630; draft=false; prerelease=false; target=560f154a779a951b9a715ce96c4ba24ca950024f; assets=3.
+  - `app-release.apk` — 54875294 bytes; downloads=3; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 370 bytes; downloads=8; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.1071` — Friday 1.0.1071 (published 2026-12-06T11:37:17Z)
+- release_id=471134029; draft=false; prerelease=false; target=1eb5a6ba9cfcef7aa3722be993980584af103116; assets=3.
+  - `app-release.apk` — 54873278 bytes; downloads=3; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 370 bytes; downloads=8; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.1068` — Friday 1.0.1068 (published 2026-12-06T04:53:22Z)
+- release_id=470910094; draft=false; prerelease=false; target=2570fa99e11ca1c15956fde361ed0863acf27be3; assets=3.
+  - `app-release.apk` — 54873118 bytes; downloads=3; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 370 bytes; downloads=13; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.1065` — Friday 1.0.1065 (published 2026-12-06T01:25:21Z)
+- release_id=470799913; draft=false; prerelease=false; target=fd56a40fe0a8e9726753d3b018c993ef97d64f8b; assets=3.
+  - `app-release.apk` — 71236267 bytes; downloads=2; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 370 bytes; downloads=22; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.1043` — Friday 1.0.1043 (published 2026-12-04T03:09:55Z)
+- release_id=468637757; draft=false; prerelease=false; target=3de8befdcdbeea7e0d5ae93654731ba854672faa; assets=3.
+  - `app-release.apk` — 71080251 bytes; downloads=4; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 370 bytes; downloads=213; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.1042` — Friday 1.0.1042 (published 2026-12-04T01:21:05Z)
+- release_id=468558996; draft=false; prerelease=false; target=dda501582332c94c5b559e5c8c2d7ebebf7ed3cb; assets=3.
+  - `app-release.apk` — 71079139 bytes; downloads=1; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 370 bytes; downloads=13; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.981` — Friday 1.0.981 (published 2026-12-03T06:49:56Z)
+- release_id=467355673; draft=false; prerelease=false; target=d57e288d47d6f7b6dea066a4073ecfde817775cf; assets=3.
+  - `app-release.apk` — 70995155 bytes; downloads=2; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=7; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.971` — Friday 1.0.971 (published 2026-12-03T06:02:26Z)
+- release_id=467319297; draft=false; prerelease=false; target=93d8865f0029e67d439a3a82d67d8c5cbc711ecf; assets=3.
+  - `app-release.apk` — 70986687 bytes; downloads=1; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=5; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.969` — Friday 1.0.969 (published 2026-12-03T05:36:04Z)
+- release_id=467300992; draft=false; prerelease=false; target=7e0a315745f2b4e6f49f3d59d8dff1d88c4a4c38; assets=3.
+  - `app-release.apk` — 70985919 bytes; downloads=1; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=4; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.967` — Friday 1.0.967 (published 2026-12-03T05:07:14Z)
+- release_id=467280647; draft=false; prerelease=false; target=72fcc49dd116056918e38d7efed1f95c9fdad0c8; assets=3.
+  - `app-release.apk` — 70984791 bytes; downloads=1; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=5; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.963` — Friday 1.0.963 (published 2026-12-03T04:30:37Z)
+- release_id=467256451; draft=false; prerelease=false; target=849587ae3a7285e4f8b9152f175d4fd3100a69ce; assets=3.
+  - `app-release.apk` — 70982115 bytes; downloads=1; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=10; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.959` — Friday 1.0.959 (published 2026-12-03T03:56:58Z)
+- release_id=467233294; draft=false; prerelease=false; target=f0fd0fbf32903a5c7a30da4213423657dc2446bf; assets=3.
+  - `app-release.apk` — 70979599 bytes; downloads=1; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=4; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.955` — Friday 1.0.955 (published 2026-12-03T03:03:42Z)
+- release_id=467196067; draft=false; prerelease=false; target=a560f6f8a1a4d86c7544f10f57b8096b58e57c7c; assets=3.
+  - `app-release.apk` — 70965131 bytes; downloads=1; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=8; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.952` — Friday 1.0.952 (published 2026-12-03T01:22:47Z)
+- release_id=467121767; draft=false; prerelease=false; target=878cb17c88ba2c8d6b46064211694045cfbd4980; assets=3.
+  - `app-release.apk` — 70946119 bytes; downloads=2; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=9; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.1041` — Friday 1.0.1041 (published 2026-12-03T23:14:25Z)
+- release_id=468475318; draft=false; prerelease=false; target=8fe0020007b055d0c07f0ea2b62abd0c30564cfb; assets=3.
+  - `app-release.apk` — 71057739 bytes; downloads=2; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 370 bytes; downloads=8; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.1039` — Friday 1.0.1039 (published 2026-12-03T22:45:52Z)
+- release_id=468451242; draft=false; prerelease=false; target=8dcf146f10aba1826b829c0ba2e07220f4bedd5a; assets=3.
+  - `app-release.apk` — 71056979 bytes; downloads=2; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 370 bytes; downloads=4; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.1038` — Friday 1.0.1038 (published 2026-12-03T16:54:31Z)
+- release_id=468059789; draft=false; prerelease=false; target=b3ffbace36d3913aef1de3bca644fcb6d0e053d6; assets=3.
+  - `app-release.apk` — 71052147 bytes; downloads=2; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 370 bytes; downloads=7; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.1034` — Friday 1.0.1034 (published 2026-12-03T15:07:18Z)
+- release_id=467919472; draft=false; prerelease=false; target=fb7862f848cb2cf29337e512e767ae54694dfd1a; assets=3.
+  - `app-release.apk` — 71050567 bytes; downloads=5; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 370 bytes; downloads=12; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.1000` — Friday 1.0.1000 (published 2026-12-03T07:48:05Z)
+- release_id=467404779; draft=false; prerelease=false; target=bf79cff209f43b7586775c59bb44ebbeb2da4dba; assets=3.
+  - `app-release.apk` — 71033831 bytes; downloads=2; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 370 bytes; downloads=19; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.951` — Friday 1.0.951 (published 2026-12-02T21:51:08Z)
+- release_id=466941046; draft=false; prerelease=false; target=529c85d16bdcc0acacc02753b7ba112c30acb769; assets=3.
+  - `app-release.apk` — 177081177 bytes; downloads=1; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=7; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.949` — Friday 1.0.949 (published 2026-12-02T21:01:41Z)
+- release_id=466887238; draft=false; prerelease=false; target=bbb44dd9cb595b5428e4e4d6baae56bdb3f40d20; assets=3.
+  - `app-release.apk` — 177081177 bytes; downloads=1; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=5; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.943` — Friday 1.0.943 (published 2026-12-02T20:25:02Z)
+- release_id=466845942; draft=false; prerelease=false; target=73a079618072a55cd837c9dde97f1f0b933a7a63; assets=3.
+  - `app-release.apk` — 177076469 bytes; downloads=1; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=3; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.940` — Friday 1.0.940 (published 2026-12-02T13:39:03Z)
+- release_id=466361467; draft=false; prerelease=false; target=2c920f64141aa7241012c0b462b29c9e4c9d5c6e; assets=3.
+  - `app-release.apk` — 177060089 bytes; downloads=2; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=42; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.939` — Friday 1.0.939 (published 2026-12-02T04:18:28Z)
+- release_id=465808510; draft=false; prerelease=false; target=b390a0a82ef13d9884707d65e424e58a2b34b4fa; assets=3.
+  - `app-release.apk` — 177027321 bytes; downloads=1; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=11; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.933` — Friday 1.0.933 (published 2026-12-02T02:55:14Z)
+- release_id=465750568; draft=false; prerelease=false; target=3f0d29958e54fdd4169668e5f5b9becb8309fa53; assets=3.
+  - `app-release.apk` — 177010933 bytes; downloads=1; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=7; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.919` — Friday 1.0.919 (published 2026-12-02T02:18:01Z)
+- release_id=465724271; draft=false; prerelease=false; target=e1c8932d21bb1b5f19ffd6125fa0aa8b0c965276; assets=3.
+  - `app-release.apk` — 177004957 bytes; downloads=1; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=8; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.907` — Friday 1.0.907 (published 2026-12-01T22:26:24Z)
+- release_id=465536193; draft=false; prerelease=false; target=556b59726004ed4bb95d0fcce641f1ab04ba0a94; assets=3.
+  - `app-release.apk` — 176967605 bytes; downloads=1; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=21; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.904` — Friday 1.0.904 (published 2026-12-01T20:25:51Z)
+- release_id=465390717; draft=false; prerelease=false; target=c7040c34433c4cb79458ada1ec6ebf42f837bd26; assets=3.
+  - `app-release.apk` — 176967605 bytes; downloads=2; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=11; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.903` — Friday 1.0.903 (published 2026-12-01T19:27:12Z)
+- release_id=465310605; draft=false; prerelease=false; target=7bb30efb2b7090d571c1105b26a7005a77e056a0; assets=3.
+  - `app-release.apk` — 176845769 bytes; downloads=2; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=4; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.901` — Friday 1.0.901 (published 2026-12-01T18:42:33Z)
+- release_id=465236784; draft=false; prerelease=false; target=332f83bb4942d51354cd3b81e355120959348a4f; assets=3.
+  - `app-release.apk` — 176845769 bytes; downloads=2; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=5; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.898` — Friday 1.0.898 (published 2026-12-01T15:49:35Z)
+- release_id=465007707; draft=false; prerelease=false; target=e66d36a1cea66bf40f50ffeed78a7834bdfaab4b; assets=3.
+  - `app-release.apk` — 176712665 bytes; downloads=7; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=17; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.897` — Friday 1.0.897 (published 2026-12-01T14:49:18Z)
+- release_id=464926332; draft=false; prerelease=false; target=05de23aa2b7f869c560a870ad64606a1de2b551f; assets=3.
+  - `app-release.apk` — 176703957 bytes; downloads=1; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=5; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=2; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.896` — Friday 1.0.896 (published 2026-12-01T13:47:00Z)
+- release_id=464841179; draft=false; prerelease=false; target=836bab5eb475e83a5675e4cf57b10332ab9095ec; assets=3.
+  - `app-release.apk` — 176703957 bytes; downloads=1; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=9; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.895` — Friday 1.0.895 (published 2026-12-01T12:47:03Z)
+- release_id=464762574; draft=false; prerelease=false; target=1a23382cd5b3dc09cdf4e3fd81831e4663ee0342; assets=3.
+  - `app-release.apk` — 176685653 bytes; downloads=1; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=13; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.894` — Friday 1.0.894 (published 2026-12-01T05:11:44Z)
+- release_id=464310724; draft=false; prerelease=false; target=0a2abdc8b6a3c9595850df6bf9e2b57cda3e8f27; assets=3.
+  - `app-release.apk` — 176685649 bytes; downloads=3; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=11; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.893` — Friday 1.0.893 (published 2026-12-01T04:22:57Z)
+- release_id=464277754; draft=false; prerelease=false; target=db0b4e9b92d4febb9d26a671755834874024a5b6; assets=3.
+  - `app-release.apk` — 176685649 bytes; downloads=1; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=8; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.892` — Friday 1.0.892 (published 2026-12-01T02:56:52Z)
+- release_id=464218515; draft=false; prerelease=false; target=a987530245215e2122ff894cfe752ff955fca8b3; assets=3.
+  - `app-release.apk` — 176685653 bytes; downloads=5; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=12; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.891` — Friday 1.0.891 (published 2026-12-01T02:34:25Z)
+- release_id=464202927; draft=false; prerelease=false; target=17db426cd7871a23f33da2f9ab8f232026516d1e; assets=3.
+  - `app-release.apk` — 176685649 bytes; downloads=1; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=2; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.889` — Friday 1.0.889 (published 2026-12-01T00:35:18Z)
+- release_id=464118702; draft=false; prerelease=false; target=ecc51e7ec9bd67a763d7efc960448cdef9b4d05a; assets=3.
+  - `app-release.apk` — 176683525 bytes; downloads=2; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=10; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.885` — Friday 1.0.885 (published 2026-11-30T22:37:42Z)
+- release_id=464032240; draft=false; prerelease=false; target=cfbd90327a383e9c13b3e30b88af816eca450042; assets=3.
+  - `app-release.apk` — 176519685 bytes; downloads=3; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=15; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.884` — Friday 1.0.884 (published 2026-11-30T20:29:37Z)
+- release_id=463905470; draft=false; prerelease=false; target=a5edeab56d609f2e2f44d742b40a8f8181c3f7e9; assets=3.
+  - `app-release.apk` — 176503305 bytes; downloads=2; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=7; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.883` — Friday 1.0.883 (published 2026-11-30T19:29:57Z)
+- release_id=463842183; draft=false; prerelease=false; target=579fe0129ca3983535e1dcae90e38247acd17940; assets=3.
+  - `app-release.apk` — 176503301 bytes; downloads=1; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=5; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.882` — Friday 1.0.882 (published 2026-11-30T16:33:21Z)
+- release_id=463643406; draft=false; prerelease=false; target=b6c4599bfababef4e8aa251d21b0161bb748d032; assets=3.
+  - `app-release.apk` — 176503305 bytes; downloads=2; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=7; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.881` — Friday 1.0.881 (published 2026-11-30T13:12:57Z)
+- release_id=463392683; draft=false; prerelease=false; target=d7dc2f8ab29995ecf1f735d451410a452bd602ad; assets=3.
+  - `app-release.apk` — 176503305 bytes; downloads=2; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=6; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.880` — Friday 1.0.880 (published 2026-11-29T15:35:21Z)
+- release_id=462455200; draft=false; prerelease=false; target=b086bc8c3e8d5a369862cc2c63b4ab04bf8ce91e; assets=3.
+  - `app-release.apk` — 176355849 bytes; downloads=9; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=25; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.877` — Friday 1.0.877 (published 2026-11-29T13:43:01Z)
+- release_id=462380114; draft=false; prerelease=false; target=ad456dee0f547d0e98ab47c17a7165c86745870d; assets=3.
+  - `app-release.apk` — 130005360 bytes; downloads=1; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=10; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.876` — Friday 1.0.876 (published 2026-11-29T12:58:56Z)
+- release_id=462351550; draft=false; prerelease=false; target=517c95439f9a99367a4d2cc603ea0f2af702538f; assets=3.
+  - `app-release.apk` — 130005360 bytes; downloads=1; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=11; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.875` — Friday 1.0.875 (published 2026-11-29T11:57:45Z)
+- release_id=462315064; draft=false; prerelease=false; target=54ba9af9c559c22050fae96501586a24cdaa10c2; assets=3.
+  - `app-release.apk` — 129988976 bytes; downloads=1; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=10; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.873` — Friday 1.0.873 (published 2026-11-29T11:22:07Z)
+- release_id=462294287; draft=false; prerelease=false; target=8f1ce3c2dfc5383a7ac81b1e0b3e4fcc74879463; assets=3.
+  - `app-release.apk` — 129988976 bytes; downloads=4; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=7; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.869` — Friday 1.0.869 (published 2026-11-29T03:04:18Z)
+- release_id=462033520; draft=false; prerelease=false; target=a2bd99d46302e4148d0298bfc61668e2fd639863; assets=3.
+  - `app-release.apk` — 129972320 bytes; downloads=3; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=12; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.867` — Friday 1.0.867 (published 2026-11-29T02:33:58Z)
+- release_id=462019945; draft=false; prerelease=false; target=c7b15b0c705308a26b662502329f384c09bf4dca; assets=3.
+  - `app-release.apk` — 129972320 bytes; downloads=2; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=5; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.828` — Friday 1.0.828 (published 2026-11-28T21:39:42Z)
+- release_id=461878650; draft=false; prerelease=false; target=6eec725789d9a013793b24d945b419ce04f13111; assets=3.
+  - `app-release.apk` — 129935792 bytes; downloads=9; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=49; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.747` — Friday 1.0.747 (published 2026-11-28T18:16:01Z)
+- release_id=461760496; draft=false; prerelease=false; target=6a1176f992dc2c5cafc1fcd8a5a1f699c2b5aee4; assets=3.
+  - `app-release.apk` — 129903028 bytes; downloads=2; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=74; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.657` — Friday 1.0.657 (published 2026-11-28T13:49:12Z)
+- release_id=461591610; draft=false; prerelease=false; target=e4e53c65f4e46e4219b6a3534c7a2258d95df066; assets=3.
+  - `app-release.apk` — 129853876 bytes; downloads=3; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=64; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.653` — Friday 1.0.653 (published 2026-11-28T08:01:41Z)
+- release_id=461397529; draft=false; prerelease=false; target=42b716a8f1d5c3b876b969eb72a09ab4673d32cd; assets=3.
+  - `app-release.apk` — 129837492 bytes; downloads=1; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=5; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.639` — Friday 1.0.639 (published 2026-11-28T07:02:26Z)
+- release_id=461369535; draft=false; prerelease=false; target=bee8435e7b2aacdc41ca3f5177de631efe019fa6; assets=3.
+  - `app-release.apk` — 129804724 bytes; downloads=1; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=22; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.631` — Friday 1.0.631 (published 2026-11-28T01:59:45Z)
+- release_id=461229247; draft=false; prerelease=false; target=3af5f9480b22705eb25b32aa27b7551d88677efe; assets=3.
+  - `app-release.apk` — 129802992 bytes; downloads=5; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=24; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=10; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.611` — Friday 1.0.611 (published 2026-11-28T00:54:06Z)
+- release_id=461197946; draft=false; prerelease=false; target=076eaa376654bae037f3598ff1f35b892ca46556; assets=3.
+  - `app-release.apk` — 129786608 bytes; downloads=1; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=25; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.610` — Friday 1.0.610 (published 2026-11-27T21:13:29Z)
+- release_id=461069330; draft=false; prerelease=false; target=3212211c915644e2ceb2f8e524baaee4dad644b4; assets=3.
+  - `app-release.apk` — 129737452 bytes; downloads=2; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=19; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.609` — Friday 1.0.609 (published 2026-11-27T21:01:25Z)
+- release_id=461060584; draft=false; prerelease=false; target=c77a5e952f9f37562357db7d7aea88b2e83b686a; assets=3.
+  - `app-release.apk` — 129737452 bytes; downloads=1; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=5; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.601` — Friday 1.0.601 (published 2026-11-27T18:24:48Z)
+- release_id=460940357; draft=false; prerelease=false; target=399a97e0cfc290c61447c697bf0d5fce7e6aff39; assets=3.
+  - `app-release.apk` — 129721072 bytes; downloads=2; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=19; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.588` — Friday 1.0.588 (published 2026-11-27T17:31:32Z)
+- release_id=460895411; draft=false; prerelease=false; target=b8fbbc0ffa0ec1a039fe37baa574f078ed6470c1; assets=3.
+  - `app-release.apk` — 129719620 bytes; downloads=1; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=24; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.583` — Friday 1.0.583 (published 2026-11-27T16:24:28Z)
+- release_id=460833653; draft=false; prerelease=false; target=7f3b4e5cd0970aa79db2a187adf0591c952f3536; assets=3.
+  - `app-release.apk` — 129718028 bytes; downloads=2; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=14; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.577` — Friday 1.0.577 (published 2026-11-27T13:02:59Z)
+- release_id=460609041; draft=false; prerelease=false; target=030385767c7036ab2ca2b49227c0326dc936ae7c; assets=3.
+  - `app-release.apk` — 129717576 bytes; downloads=1; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=12; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.571` — Friday 1.0.571 (published 2026-11-27T12:34:42Z)
+- release_id=460580820; draft=false; prerelease=false; target=31cfbeb99bde12fda64aa31534b63d3dbb7d8c33; assets=3.
+  - `app-release.apk` — 129715136 bytes; downloads=1; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=15; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.569` — Friday 1.0.569 (published 2026-11-26T23:27:06Z)
+- release_id=459995321; draft=false; prerelease=false; target=0187fbd90a2ce488b5372e3364f213d266650a0e; assets=3.
+  - `app-release.apk` — 129714460 bytes; downloads=2; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=4; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.568` — Friday 1.0.568 (published 2026-11-26T23:05:47Z)
+- release_id=459983528; draft=false; prerelease=false; target=15ce678a89bd9609bbe8352cc082a1579e1cf769; assets=3.
+  - `app-release.apk` — 129713136 bytes; downloads=1; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=5; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.567` — Friday 1.0.567 (published 2026-11-26T17:59:41Z)
+- release_id=459749251; draft=false; prerelease=false; target=54dad1cc456c759e82bbc878ac3d68e06b2998fd; assets=3.
+  - `app-release.apk` — 129713136 bytes; downloads=2; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=5; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.548` — Friday 1.0.548 (published 2026-11-26T07:17:18Z)
+- release_id=459072722; draft=false; prerelease=false; target=9084f09106ffb80e5a1f19a552a2a027f626bdcb; assets=3.
+  - `app-release.apk` — 129756844 bytes; downloads=3; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=46; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.547` — Friday 1.0.547 (published 2026-11-26T05:23:59Z)
+- release_id=458994752; draft=false; prerelease=false; target=27a712b097d29523335939ab321313a82bcdc587; assets=3.
+  - `app-release.apk` — 129755264 bytes; downloads=27; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=9; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.543` — Friday 1.0.543 (published 2026-11-25T23:58:00Z)
+- release_id=458780003; draft=false; prerelease=false; target=65aaf89168c07ee1dd25a6989664ade3143ea68f; assets=3.
+  - `app-release.apk` — 129738880 bytes; downloads=3; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=16; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.539` — Friday 1.0.539 (published 2026-11-25T08:20:01Z)
+- release_id=457822702; draft=false; prerelease=false; target=f037ee8a99ffb789ab6ece2c700724167c7a7086; assets=3.
+  - `app-release.apk` — 129672336 bytes; downloads=12; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=54; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.538` — Friday 1.0.538 (published 2026-11-25T07:49:34Z)
+- release_id=457795552; draft=false; prerelease=false; target=5eb761d79e88939aef6da5e12bbe12bbc5c9c8cd; assets=3.
+  - `app-release.apk` — 129655952 bytes; downloads=3; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=6; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.528` — Friday 1.0.528 (published 2026-11-24T14:55:51Z)
+- release_id=456913831; draft=false; prerelease=false; target=78687c1756a9922eee2127e8d2ab186bb78ea00c; assets=3.
+  - `app-release.apk` — 129648816 bytes; downloads=12; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=63; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.522` — Friday 1.0.522 (published 2026-11-24T13:30:05Z)
+- release_id=456804914; draft=false; prerelease=false; target=0926005d5155a52535ed0e760306b26ac2c7a196; assets=3.
+  - `app-release.apk` — 129644412 bytes; downloads=4; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=65; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.521` — Friday 1.0.521 (published 2026-11-24T13:13:52Z)
+- release_id=456785448; draft=false; prerelease=false; target=b6f6d8e8c994f41f6138f5f5561e2c2df366674b; assets=3.
+  - `app-release.apk` — 129628028 bytes; downloads=5; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=12; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.520` — Friday 1.0.520 (published 2026-11-24T00:13:56Z)
+- release_id=456151785; draft=false; prerelease=false; target=5134f98e0b5b859c5348901ad6f81097dda0a7c5; assets=3.
+  - `app-release.apk` — 130853290 bytes; downloads=5; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=11; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.512` — Friday 1.0.512 (published 2026-11-23T23:08:57Z)
+- release_id=456107058; draft=false; prerelease=false; target=8027efdbdb649636ea7d5f695102f5a8ef7e23f3; assets=3.
+  - `app-release.apk` — 130853290 bytes; downloads=3; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=49; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.510` — Friday 1.0.510 (published 2026-11-23T18:27:20Z)
+- release_id=455823277; draft=false; prerelease=false; target=24e653589fa623ce5819387a9179dfe878a0a720; assets=3.
+  - `app-release.apk` — 130853290 bytes; downloads=4; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=11; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.509` — Friday 1.0.509 (published 2026-11-23T17:06:56Z)
+- release_id=455734004; draft=false; prerelease=false; target=c5067f92fbb16b6e34da19b954b3d79ae4837cba; assets=3.
+  - `app-release.apk` — 130836906 bytes; downloads=3; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=16; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.508` — Friday 1.0.508 (published 2026-11-23T16:39:15Z)
+- release_id=455698594; draft=false; prerelease=false; target=27b997c87c31c3d4e0ce88c5f59dc0f4f50fdf1b; assets=3.
+  - `app-release.apk` — 130836906 bytes; downloads=3; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=13; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.506` — Friday 1.0.506 (published 2026-11-23T14:55:11Z)
+- release_id=455571445; draft=false; prerelease=false; target=36c87d67e50cb39751bbe7415cc81fae86e973dc; assets=3.
+  - `app-release.apk` — 130819706 bytes; downloads=1; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=20; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.492` — Friday 1.0.492 (published 2026-11-22T14:35:26Z)
+- release_id=454509526; draft=false; prerelease=false; target=8cc07c8feb4726e8028f169d4f6b96bcac259e19; assets=3.
+  - `app-release.apk` — 130655047 bytes; downloads=1; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=133; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.491` — Friday 1.0.491 (published 2026-11-22T07:15:21Z)
+- release_id=454271390; draft=false; prerelease=false; target=302ebfd17966fc6a5100e9c2e4a12efc8cd590e0; assets=3.
+  - `app-release.apk` — 130638663 bytes; downloads=3; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=22; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+### `friday-v1.0.477` — Friday 1.0.477 (published 2026-11-22T06:12:31Z)
+- release_id=454243652; draft=false; prerelease=false; target=a604f38c2251fcce3685032f1976694fd7a36a08; assets=3.
+  - `app-release.apk` — 130638659 bytes; downloads=1; content_type=application/vnd.android.package-archive; FOUND, asset bytes not individually downloaded/verified.
+  - `friday-release-metadata.json` — 369 bytes; downloads=11; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
+  - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
+- All 89 release records and their attached asset metadata were enumerated. Only the current signed release candidate artifact 1.0.1520 and the latest 1.0.1520 APK were cryptographically inspected; older release assets were not downloaded or signature-verified.
