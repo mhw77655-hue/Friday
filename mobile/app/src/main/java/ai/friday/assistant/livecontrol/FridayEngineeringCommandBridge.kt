@@ -972,12 +972,8 @@ internal object FridayEngineeringCommandBridge {
             .put("unknown_tensor_count", profile.unknownTensorCount)
             .put("direct_weight_mb", mib(profile.directWeightBytes))
             .put("file_backed_weight_mb", mib(profile.fileBackedWeightBytes))
-            .put("file_backed_layout_verified", profile.fileBackedLayoutVerified)
-            .put("file_backed_accounting_semantics", if (profile.fileBackedLayoutVerified) {
-                "integrity_verified_native_layout_reclaimable_mapping"
-            } else {
-                "raw_gguf_not_proven_native_layout_file_backed_bytes_must_be_zero"
-            })
+            .put("file_backed_layout_verified", false)
+            .put("file_backed_accounting_semantics", "no_verifier_backed_native_layout_proof_all_weight_bytes_are_anonymous")
             .put("anonymous_resident_mb", mib(residentBytes))
             .put("converted_q8_weight_mb", mib(profile.convertedWeightBytes))
             .put("auxiliary_mb", mib(profile.auxiliaryBytes))
@@ -994,8 +990,6 @@ internal object FridayEngineeringCommandBridge {
             .put("required_memory_semantics", when {
                 admission?.residentWeightsAlreadyLoaded == true ->
                     "incremental_inference_memory_excluding_already_resident_weights"
-                profile.fileBackedLayoutVerified && profile.fileBackedWeightBytes > 0L ->
-                    "anonymous_weights_plus_verified_reclaimable_file_backed_mapping_context_worker_and_android_reserve"
                 else -> "full_anonymous_model_load_working_set_context_worker_and_android_reserve"
             })
             .put("requested_context_tokens", requestedContextTokens)
