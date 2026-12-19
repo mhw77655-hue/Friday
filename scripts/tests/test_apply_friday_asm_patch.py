@@ -88,6 +88,8 @@ class ExactPatchApplicationTest(unittest.TestCase):
         file_backed = patch[start:end]
         self.assertIn("+        blr     x9", file_backed)
         self.assertIn("+        mov     x27, x0", file_backed)
+        self.assertIn("+        mov     x2, #PROT_READ", patch)
+        self.assertIn("+        mov     x3, #MAP_PRIVATE", patch)
         self.assertIn("+        b       18f", file_backed)
         self.assertNotIn("+        str     x0, [x9]", file_backed)
         # x5 is the loader's accumulated huge-page policy flag; segment
