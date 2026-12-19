@@ -33,7 +33,7 @@ internal object GgufToAsmbinConverter {
     private const val HASH_SIZE = 1 shl HASH_BITS
     private const val HASH_MASK = HASH_SIZE - 1
     private const val HASH_ENTRY_BYTES = 16
-    private const val FIB_MULT = 0x9E3779B97F4A7C15UL.toLong()
+    private val FIB_MULT = 0x9E3779B97F4A7C15UL.toLong()
     private const val BOS_ID = 151645
     private const val EOS_ID = 151643
 
@@ -359,7 +359,7 @@ internal object GgufToAsmbinConverter {
         }
         output.write(offsets.array())
         writeZeroes(output, offTokenBytes - (offOffsets + offsetsBytes))
-        rawTokens.forEach(output::write)
+        rawTokens.forEach { output.write(it) }
         writeZeroes(output, offHash - (offTokenBytes + tokenByteCount))
 
         // The hash table is initialized on disk, not in an 8 MiB heap array.
