@@ -20,6 +20,7 @@ class MemoryStoreForgetInstrumentedTest {
     fun forgetRemovesFactsEpisodesAndPreventsRelearningFromDiskAndLiveWrites() = runBlocking {
         val base = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().context
         val root = File(base.cacheDir, "memory-store-forget-${System.nanoTime()}")
+        assertTrue(root.mkdirs())
         val isolated = object : ContextWrapper(base) {
             override fun getFilesDir(): File = File(root, "files").apply { mkdirs() }
         }
