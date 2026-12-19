@@ -14,8 +14,6 @@ class NanoAwareWorkingSetEstimateTest {
             convertedWeightBytes = 256L * 1024L * 1024L,
             auxiliaryBytes = 16L * 1024L * 1024L,
             unknownTensorCount = 0,
-            fileBackedWeightBytes = 64L * 1024L * 1024L,
-            fileBackedLayoutVerified = true,
             contextBytesPerToken = 229_376L
         )
 
@@ -26,11 +24,27 @@ class NanoAwareWorkingSetEstimateTest {
 
         assertEquals(300L * 1024L * 1024L, estimate.modelFileBytes)
         assertEquals(profile.directWeightBytes, estimate.directWeightBytes)
-        assertEquals(profile.fileBackedWeightBytes, estimate.fileBackedWeightBytes)
+        assertEquals(0L, profile.fileBackedWeightBytes)
+        assertEquals(0L, estimate.fileBackedWeightBytes)
         assertEquals(profile.convertedWeightBytes, estimate.convertedWeightBytes)
         assertEquals(profile.auxiliaryBytes, estimate.auxiliaryBytes)
         assertEquals(229_376L, estimate.contextBytesPerToken)
         assertTrue(estimate.complete)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsFileBackedBytesWithoutVerifierBackedNativeLayoutProof() {
+        modelWorkingSetEstimate(
+            fileBytes = 300L * 1024L * 1024L,
+            profile = GgufRuntimeMemoryProfile(
+                directWeightBytes = 128L * 1024L * 1024L,
+                convertedWeightBytes = 0L,
+                auxiliaryBytes = 0L,
+                unknownTensorCount = 0,
+                fileBackedWeightBytes = 64L * 1024L * 1024L,
+                contextBytesPerToken = 229_376L
+            )
+        )
     }
 
     @Test
