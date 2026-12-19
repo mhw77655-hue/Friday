@@ -163,3 +163,13 @@ Builder is a separate systemic blocker: current runtime has neither a free cloud
 - Open PR search returned exactly **8** open PRs. PR #523 is the demand-paged model candidate; the other seven cover Android backup privacy, memory-forget propagation, Shizuku rebinding, one-shot approvals, Sentinel/Android/recovery tests, Friday Table and Builder acceptance.
 - Closed PR search returned 100 entries (search cap); complete closed history and review/comment threads remain unexamined. PR #523 has no top-level comments, no reviews and no inline review comments at the time checked.
 - Actions repository metadata reports **10,346 total workflow runs**; full historical pagination is still not completed. Recent-run window and relevant PR runs have been inspected.
+
+
+## Mainline signed artifact / phone-version reconciliation — 2026-12-19
+
+- Latest main push build: run `50224431535`, main SHA `35e6cd8a079a2996505c9b3f8fe5bf12d2541542`, success (04:24:33–04:50:04 UTC; ~25m31s).
+- Latest signed release workflow: run `50227605518`, run number 1520, success. The signing job built the production APK, verified its signature and emitted metadata; it preserved the signed APK artifact but deliberately withheld GitHub release publication because the release publisher credential selection/publication steps were skipped.
+- Artifact `friday-signed-release-1520`, artifact ID `17196302398`, 193,452,419 bytes, SHA-256 of ZIP `60bd345fa4b51fa92aa60d5054b5f42153f31e37e2020cfdd92cd2db5ad86762`. It contains `app-release.apk` (201,650,120 bytes), release metadata and an APK SHA file.
+- Embedded metadata: applicationId `ai.friday.assistant`, versionName `1.0.1520`, versionCode `2520`, source SHA `35e6cd8a079a2996505c9b3f8fe5bf12d2541542`, certificate SHA-256 `FD84811F911585D8152DC2BFFF700D8FCE36D5A07DF392BE89F91D5646A6D1B8`, update mode `same-signature-in-place`, APK SHA-256 `3056933e72815dd168a6f74fe975f0032e0884268ded770c9cae8888cf9a806d`.
+- Independently streamed the APK bytes from the artifact and confirmed the actual APK SHA-256 exactly matches embedded metadata. CI's `Verify APK signature` step passed. The local container lacks `apksigner`; `jarsigner` is not an Android v2/v3 APK verifier and its "jar unsigned" output is not treated as evidence against the CI signature result.
+- Live enrolled phone remains `1.0.1516` / versionCode `2516`, source SHA `8d4d127f...`. It is four versionCode increments behind the latest signed mainline artifact and five commits behind current main. The current 1.0.1520 artifact is installable mainline output, but it does not contain PR #523 changes and is not a new verified improvement from this audit.
