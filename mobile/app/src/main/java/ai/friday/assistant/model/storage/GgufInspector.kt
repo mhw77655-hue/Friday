@@ -44,7 +44,7 @@ data class GgufRuntimeMemoryProfile(
  * fingerprint needed for adapter preflight. Runtime compatibility is checked
  * separately by the selected backend.
  */
-data class GgufGgufTensorDescriptor(
+data class GgufTensorDescriptor(
     val name: String,
     val dimensions: List<Long>,
     val type: Long,
@@ -63,7 +63,7 @@ data class GgufNativeConversionSource(
     val tokens: List<ByteArray>,
     val tokenTypes: List<Long>,
     val merges: List<ByteArray>,
-    val tensors: Map<String, GgufGgufTensorDescriptor>
+    val tensors: Map<String, GgufTensorDescriptor>
 )
 
 data class GgufInspection(
