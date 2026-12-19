@@ -5340,3 +5340,10 @@ This section records the current execution boundary; it does not claim the local
 - CI and emulator results are necessary engineering evidence, not proof that Friday works on the handset. A product claim that depends on Android OEM behaviour, model loading, camera/microphone, memory pressure, voice or app lifecycle still requires the corresponding target-phone observation and exact installed version/source revision.
 - Never claim success from a green workflow alone. Record failures, skipped jobs, flaky tests, artifacts, build versionCode, source SHA, device status and remaining gaps. Preserve the last known-good installable artifact.
 - Do not lower memory reserves, bypass permissions, disable security gates or mark a capability available merely to make a test/build pass.
+
+### 50.7 Disable legacy cloud inference and embedded proxy runtime
+
+- Human turn assembly and Builder ports must return no cloud providers. OmniRouteCloudProvider, ChatGPTPlanCloudProvider, OvhAnonymousCloudProvider and any subscription/provider bridge must fail closed and must not send prompts or personal memory off-device.
+- Do not start or package the embedded OmniRoute/Node proxy runtime. Remove its service declaration/startup, Node native libraries, runtime ZIP, build job and release-artifact dependency. This proxy exists to forward requests to remote providers; it is not Friday's local neural brain.
+- The live Builder currently reports zero cloud providers/resources and the runtime reports no provider available. Preserve that honest state; do not re-enable remote providers as a workaround for missing local inference or Builder capability.
+- The only production inference path is the app-private local ModelManager/native worker path. If no local model is admitted, use deterministic local behavior or report the blocker; never fall back to a hosted provider.
