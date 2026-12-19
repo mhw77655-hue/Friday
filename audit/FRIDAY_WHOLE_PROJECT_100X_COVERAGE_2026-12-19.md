@@ -252,3 +252,10 @@ High-impact observations:
 - Run #50438969670 passed all six JVM shards and source audit but failed before instrumented execution at `PrivateVaultBackupPolicyTest.kt`: `ApplicationInfo.dataExtractionRules` and `ApplicationInfo.fullBackupContent` are not exposed in the Android SDK's public ApplicationInfo API.
 - Reworked the instrumentation test to resolve the packaged XML resources by name using `Resources.getIdentifier`, then parse and verify the exclusions. The manifest still explicitly binds both resources and disables platform auto-backup.
 - Fix commit: `f64ae5b76f44f8a840e27d763e72d82f7e32e7d4`. A new exact-head run is pending. The earlier run is failed; the security fix is not verified yet.
+
+
+## Latest exact-head CI state (2026-12-19 04:03 UTC)
+
+- PR #525 run #50439954706, head `981bec1fceb5b2c75fb08d237b0d07ec4a2a057c`: all six JVM shards and aggregate JVM evidence PASS. The source audit and disposable Android phone twin are still in progress. This verifies JVM behavior only; the Android tombstone fixture, full app composition and physical acceptance remain pending.
+- PR #523 branch advanced again to owner-authored commit `6e035798f2807ada604e597c5675c99ecc671faf`, correcting the literal-load syntax from `ldr x2, =#...` to `ldr x2, =...`. Exact-head run #50440368012 is in progress; all six JVM shards, source audit, debug APK and Android twin are running. Earlier run #50439155988 exposed the immediate-encoding failure; no Q8 row correctness or memory-accounting acceptance is yet proven.
+- PR #524 run #50438969670 failed at Android instrumentation compilation due the unavailable ApplicationInfo resource fields. Follow-up commit `f64ae5b76f44f8a840e27d763e72d82f7e32e7d4` fixes the test to resolve XML resources by name. Exact-head run #50440628835 is queued.
