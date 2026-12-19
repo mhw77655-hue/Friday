@@ -978,3 +978,35 @@ Source tree snapshot: `35e6cd8a079a2996505c9b3f8fe5bf12d2541542`; Git tree conta
   - Sherpa ONNX JNI/C API binaries: 4.41 MiB and 4.13 MiB, plus C++ API 0.40 MiB.
 - The 4 root ZIPs alone are ~40.6% of current tree blob bytes. The AAR and ONNX runtime are large but likely production dependencies; their exact license and duplicate status still need verification.
 - Current-tree size versus repository size suggests additional historical object storage, but exact git-history bloat/commit count has not been measured. No destructive cleanup performed.
+
+
+## Hard-constraint audit: cloud integrations, vendor SDKs and APK footprint — 2026-12-19
+
+The current user directive permits open-source/on-device runtime and GitHub CI delivery only. The current main source still contains optional external AI/provider integrations that conflict with that constraint, even though the live phone currently reports no active provider connection.
+
+### External AI/cloud surfaces found in production source
+- `FridayEngine.kt` constructs/retains `CloudModelRouter` and `BuilderCloudModelRouter`, and wires cloud reasoning into the research engine. It also contains comments about cloud adapters and bounded external reasoning.
+- `SettingsScreen.kt` exposes ChatGPT Plan Seat background reasoning, Anthropic API key/provider, OmniRoute subscription gateway (including account login, MFA, management key creation/revocation and subscription-only inference), optional Jev cloud decision support, and REA GitHub Actions cloud investigation.
+- `FridayApplication.kt` automatically resumes the embedded OmniRoute runtime when an OmniRoute credential is configured.
+- `OmniRouteRuntimeService.kt` starts a private loopback Node server in the isolated `:omniroute` process. This is a local gateway to external subscription providers, not an on-device neural model.
+- The live `runtime.status` read-only operation reports `active_connection=null` and no available external runtimes. `builder.status` reports no cloud resources. No provider request was made during this audit.
+- The live diagnostics record four `NATIVE_CRASH` exits for `:omniroute` and one for `:voice`. Raw crash logs are not exposed by the privacy-filtered diagnostics source. The current runtime is not active.
+- These external provider paths are not acceptable under the current zero-cloud/no-account constraint. The production app must not start or call them; GitHub CI remains the only explicitly permitted hosted execution path for building/testing/releasing.
+
+### APK evidence from signed mainline 1.0.1520
+- APK path was extracted from verified Actions artifact `friday-signed-release-1520`; APK SHA-256 matched embedded metadata.
+- `libnode.so` is **94,827,640 bytes** (~90.4 MiB) inside the APK.
+- The same APK contains `libfriday_omniroute_runtime.so` (1.08 MiB), confirming the embedded Node/OmniRoute runtime is packaged.
+- The same APK contains Google ML Kit face detection: `libface_detector_v2_jni.so` is 8,520,960 bytes; bundled ML Kit models/assets plus its marker total 12,798,912 bytes (~12.2 MiB).
+- These two runtimes account for ~107.6 MiB of the 201.65 MB APK before counting other dependencies. Removing unused/forbidden runtime components could materially reduce APK size, memory pressure, crash surface and attack surface.
+
+### Vendor SDK reachability
+- `mobile/app/build.gradle.kts` includes `com.google.mlkit:face-detection:16.1.7`, a proprietary Google SDK, contrary to the current no-vendor-SDK constraint.
+- It is used by `vision/CameraPresenceController.kt`, which is only referenced by `ui/screens/VisionScreen.kt`.
+- `VisionScreen` is not among the 15 production routes in `FridayNavHost.kt`; repository code search found no other `VisionScreen` references, and Tools/Settings do not link to it. Thus the ML Kit face-detection code is source-present but not production-reachable, yet its native library and model assets are still packaged.
+- The Android route matrix dated 2026-12-10 is partly stale: current main still has 15 routes, and now has direct interaction tests for Environment, Home, Presence and Task Inbox; however Missions, Memory, Tools, Voice Studio and Bootstrap still lack direct screen interaction tests in the inspected UI test tree.
+- `com.microsoft.onnxruntime:onnxruntime-android:1.32.0` is also a vendor-origin library but is open-source and on-device; its exact license and the Sherpa AAR's license notices still need explicit verification. The repo's `third_party/licenses` currently contains only the llm.asm MIT license; no separate Sherpa/ONNX notices were found at that path.
+- `jniLibs/arm64-v8a/README.md` says Android Studio users need only `libonnxruntime.so` and `libsherpa-onnx-jni.so`; the APK also contains `libsherpa-onnx-c-api.so` and `libsherpa-onnx-cxx-api.so` (~4.8 MiB combined). Their actual dynamic-link necessity is not yet verified; do not delete until ELF dependencies and runtime tests are checked.
+
+### Assessment
+The main architecture mismatch is not merely that Builder lacks a free worker. The app still ships cloud subscription-provider UI and a 90 MiB Node gateway while the user's current hard constraint requires local/open-source/on-device AI. The live Builder is blocked and no provider is connected, so these paths add size and crash surface without delivering the requested local capability. A separate, test-first local-only enforcement/removal stage is warranted. Do not remove credentials or attempt remote revocation without explicit owner consent; first disable all runtime calls and provider UI, then remove dead packaged runtimes after production-reachability and CI proof.
