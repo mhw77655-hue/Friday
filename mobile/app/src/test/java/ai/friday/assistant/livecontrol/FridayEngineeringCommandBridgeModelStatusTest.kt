@@ -75,6 +75,7 @@ class FridayEngineeringCommandBridgeModelStatusTest {
             auxiliaryBytes = 12L * mib,
             unknownTensorCount = 0,
             fileBackedWeightBytes = 600L * mib,
+            fileBackedLayoutVerified = true,
             contextBytesPerToken = bytesPerToken
         )
         val workingSet = ModelWorkingSetEstimate(
@@ -84,6 +85,7 @@ class FridayEngineeringCommandBridgeModelStatusTest {
             auxiliaryBytes = profile.auxiliaryBytes,
             complete = profile.hasCompleteEstimate,
             fileBackedWeightBytes = profile.fileBackedWeightBytes,
+            fileBackedLayoutVerified = profile.fileBackedLayoutVerified,
             contextBytesPerToken = bytesPerToken
         )
         val host = HostResourceState(
