@@ -146,16 +146,9 @@ class BodyCoordinator(
     private val phoneCommandOrchestrator by lazy {
         ai.friday.assistant.voice.PhoneCommandOrchestrator(
             decisionTool = {
-                phoneDecisionTool ?: ai.friday.assistant.voice.FridayPhoneDecisionTool { utterance, description, risk ->
-                    val key = ai.friday.assistant.voice.JevApiKeyStore(context).read()
-                    if (key == null) null else {
-                        ai.friday.assistant.voice.JevDecisionClient(
-                            ai.friday.assistant.voice.JevApiKeyProvider { key }
-                        ).judgePhoneAction(utterance, description, risk)
-                    }
-                }
+                phoneDecisionTool ?: ai.friday.assistant.voice.FridayPhoneDecisionTool { _, _, _ -> null }
             },
-            remoteConfigured = { ai.friday.assistant.voice.JevApiKeyStore(context).read() != null },
+            remoteConfigured = { ai.friday.assistant.policy.FridayLocalOnlyPolicy.remotePhoneDecisionEnabled },
             execute = { command ->
                 withContext(Dispatchers.Main.immediate) {
                     ai.friday.assistant.voice.PhoneCommandInterpreter.dispatch(command)
