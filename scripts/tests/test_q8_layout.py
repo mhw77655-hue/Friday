@@ -11,8 +11,6 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from types import SimpleNamespace
-from unittest.mock import patch
 from pathlib import Path
 from unittest.mock import patch
 
@@ -61,21 +59,6 @@ def dequant_engine(row: bytes, blocks: int):
         scale = struct.unpack_from("<e", row, value_bytes + block * 2)[0]
         values.extend(scale * value for value in struct.unpack_from("<32b", row, block * 32))
     return values
-
-
-def run_checked_command(command, operation: str):
-    """Run a tool while preserving diagnostics when its exit status is non-zero."""
-    result = subprocess.run(
-        command, check=False, capture_output=True, text=True
-    )
-    if result.returncode != 0:
-        raise AssertionError(
-            f"{operation} failed with exit code {result.returncode}. "
-            f"Command: {command!r}\\n"
-            f"stdout:\\n{result.stdout}\\n"
-            f"stderr:\\n{result.stderr}"
-        )
-    return result
 
 
 def run_actual_gg_q8_rows(source: Path, assembler: str, linker: str, qemu: str,
@@ -152,21 +135,6 @@ q8_output:
 
 
 class Q8LayoutRegressionTest(unittest.TestCase):
-    def test_assembler_failure_preserves_stderr_for_diagnosis(self):
-        failure = SimpleNamespace(
-            returncode=1,
-            stdout="assembler stdout",
-            stderr="unsupported instruction in Q8 harness",
-        )
-        with patch.object(subprocess, "run", return_value=failure):
-            with self.assertRaisesRegex(
-                AssertionError, "unsupported instruction in Q8 harness"
-            ):
-                run_checked_command(
-                    ["aarch64-linux-gnu-as", "q8_test.s"],
-                    "assemble Q8 harness",
-                )
-
     def test_failed_tool_command_preserves_stderr(self):
         failure = subprocess.CalledProcessError(
             1, ["aarch64-linux-gnu-as", "q8_test.s"],
