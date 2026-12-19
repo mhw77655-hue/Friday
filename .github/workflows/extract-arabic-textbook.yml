@@ -15,37 +15,43 @@ jobs:
       - name: Check out textbook
         uses: actions/checkout@v4
 
-      - name: Install PDF text tools
+      - name: Install Arabic OCR
         run: |
           sudo apt-get update
-          sudo apt-get install -y poppler-utils
-          python -m pip install --upgrade pip pypdf
+          sudo apt-get install -y poppler-utils tesseract-ocr tesseract-ocr-ara tesseract-ocr-eng
 
-      - name: Extract all textbook pages with page boundaries
+      - name: OCR required syllabus pages
         run: |
+          set -euo pipefail
           test -s Arabic_Language_Textbook_clean.pdf
           pdfinfo Arabic_Language_Textbook_clean.pdf | tee pdfinfo.txt
-          pdftotext -layout -enc UTF-8 Arabic_Language_Textbook_clean.pdf textbook_text.txt
+          mkdir -p ocr
+          for range in "3 70" "91 122"; do
+            set -- $range
+            first=$1
+            last=$2
+            for page in $(seq "$first" "$last"); do
+              pdftoppm -f "$page" -l "$page" -r 180 -png -singlefile Arabic_Language_Textbook_clean.pdf "ocr/page-$page"
+              tesseract "ocr/page-$page.png" "ocr/page-$page" -l ara+eng --psm 3 2>/dev/null
+              rm "ocr/page-$page.png"
+            done
+          done
           python - <<'PY'
-          from pypdf import PdfReader
-          p = "Arabic_Language_Textbook_clean.pdf"
-          r = PdfReader(p)
-          with open("page_map.txt", "w", encoding="utf-8") as f:
-              f.write(f"PDF page count: {len(r.pages)}\n")
-              for i, page in enumerate(r.pages, 1):
-                  t = page.extract_text() or ""
-                  f.write(f"\n===== PDF PAGE {i} | extracted chars: {len(t)} =====\n")
-                  f.write(t[:1200].replace("\x00", " "))
-                  f.write("\n")
-          print(f"Extracted {len(r.pages)} pages")
+          from pathlib import Path
+          ranges = list(range(3,71)) + list(range(91,123))
+          with open("required_pages_ocr.txt", "w", encoding="utf-8") as out:
+              for page in ranges:
+                  f = Path(f"ocr/page-{page}.txt")
+                  out.write(f"\\n\\n========== BOOK PAGE {page} ==========\\n")
+                  out.write(f.read_text(encoding="utf-8") if f.exists() else "[OCR MISSING]")
+          print("OCR characters:", Path("required_pages_ocr.txt").stat().st_size)
           PY
 
-      - name: Upload extracted textbook
+      - name: Upload OCR extraction
         uses: actions/upload-artifact@v4
         with:
-          name: arabic-textbook-extraction
+          name: arabic-textbook-ocr
           path: |
-            textbook_text.txt
-            page_map.txt
+            required_pages_ocr.txt
             pdfinfo.txt
           retention-days: 7
