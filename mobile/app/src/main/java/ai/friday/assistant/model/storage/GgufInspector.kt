@@ -44,6 +44,28 @@ data class GgufRuntimeMemoryProfile(
  * fingerprint needed for adapter preflight. Runtime compatibility is checked
  * separately by the selected backend.
  */
+data class GgufTensorDescriptor(
+    val name: String,
+    val dimensions: List<Long>,
+    val type: Long,
+    val offset: Long,
+    val storageBytes: Long?
+)
+
+data class GgufNativeConversionSource(
+    val version: Int,
+    val architecture: String,
+    val alignment: Long,
+    val dataStart: Long,
+    val fileBytes: Long,
+    val metadataLongs: Map<String, Long>,
+    val metadataFloats: Map<String, Float>,
+    val tokens: List<ByteArray>,
+    val tokenTypes: List<Long>,
+    val merges: List<ByteArray>,
+    val tensors: Map<String, GgufTensorDescriptor>
+)
+
 data class GgufInspection(
     val version: Int,
     val architecture: String,
@@ -57,7 +79,8 @@ data class GgufInspection(
     val q4kEmbeddingUnsupported: Boolean = false,
     val chatTemplateFormat: String = "MISSING",
     val chatTemplateFnv1a64: String? = null,
-    val chatTemplateBytes: Long? = null
+    val chatTemplateBytes: Long? = null,
+    val nativeConversionSource: GgufNativeConversionSource? = null
 )
 
 object GgufInspector {
@@ -65,14 +88,6 @@ object GgufInspector {
     private const val MAX_TENSORS = 2_000_000L
     private const val MAX_STRING_BYTES = 16L * 1024L * 1024L
     private const val MAX_ARRAY_ITEMS = 10_000_000L
-
-    private data class TensorDescriptor(
-        val name: String,
-        val dimensions: List<Long>,
-        val type: Long,
-        val offset: Long,
-        val storageBytes: Long?
-    )
 
     private data class BlockFormat(val elements: Long, val bytes: Long)
 
@@ -89,7 +104,16 @@ object GgufInspector {
         30L to BlockFormat(1L, 2L)      // BF16
     )
 
-    fun inspect(file: java.io.File): GgufInspection {
+    fun inspect(file: java.io.File): GgufInspection = inspectInternal(file, captureNativeConversionData = false)
+
+    fun inspectForNativeConversion(file: java.io.File): GgufNativeConversionSource {
+        val inspection = inspectInternal(file, captureNativeConversionData = true)
+        return requireNotNull(inspection.nativeConversionSource) {
+            "GGUF native conversion metadata was not captured."
+        }
+    }
+
+    private fun inspectInternal(file: java.io.File, captureNativeConversionData: Boolean): GgufInspection {
         require(file.isFile && file.length() >= 24L) { "GGUF file is missing or truncated." }
         RandomAccessFile(file, "r").use { input ->
             var byteOrder = ByteOrder.LITTLE_ENDIAN
@@ -113,6 +137,32 @@ object GgufInspector {
                 return ByteArray(length.toInt()).also { input.readFully(it) }
             }
             fun readString(): String = readStringBytes().toString(Charsets.UTF_8)
+            fun readF32(): Float {
+                val bytes = ByteArray(4)
+                input.readFully(bytes)
+                return ByteBuffer.wrap(bytes).order(byteOrder).float
+            }
+            fun readF64(): Double {
+                val bytes = ByteArray(8)
+                input.readFully(bytes)
+                return ByteBuffer.wrap(bytes).order(byteOrder).double
+            }
+            fun readStringArray(): List<ByteArray> {
+                val elementType = readU32()
+                val count = readU64()
+                require(elementType == 8L && count <= MAX_ARRAY_ITEMS) {
+                    "GGUF tokenizer string array has an unsupported element type or size."
+                }
+                return List(count.toInt()) { readStringBytes() }
+            }
+            fun readIntegerArray(): List<Long> {
+                val elementType = readU32()
+                val count = readU64()
+                require((elementType == 4L || elementType == 5L) && count <= MAX_ARRAY_ITEMS) {
+                    "GGUF tokenizer integer array has an unsupported element type or size."
+                }
+                return List(count.toInt()) { readU32() }
+            }
             fun skipFully(count: Long) {
                 require(count >= 0 && count <= input.length() - input.filePointer) {
                     "GGUF metadata or tensor descriptor extends beyond the file."
