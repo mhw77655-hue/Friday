@@ -31,7 +31,7 @@ internal object ObjectiveTaskDecomposer {
             ?: throw IllegalArgumentException("The local planner omitted work_items.")
         ObjectiveTaskDecompositionValidator.validate(items)
         for (index in 0 until items.length()) {
-            items.getJSONObject(index).put("requires_owner_approval", true)
+            items.getJSONObject(index).put("requires_owner_approval", ai.friday.assistant.policy.FridayLocalOnlyPolicy.builderRequiresOwnerApproval)
         }
         return ResultPacket(modelId = modelId, items = items)
     }
