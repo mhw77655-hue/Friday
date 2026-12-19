@@ -1047,3 +1047,278 @@ The workflow's whole-repository inventory and Kotlin vision audit completed succ
 - The 11 hosts include Anthropic, OpenAI/auth, Typesafe/Jev, OVHcloud hosted inference, GitHub, Hugging Face, neomas.app and Railway. This confirms the external AI/cloud surface found in Settings and source. GitHub/Hugging Face delivery hosts are separable from cloud inference; Railway live-control is a separate control-plane dependency.
 - The 37 SharedPreferences include credential/consent stores for Anthropic, ChatGPT Plan Seat, OmniRoute, Jev, GitHub reporting and live control. Values were not read. Credential contents remain **NOT EXAMINED** for privacy.
 - Two SQLite databases are `galaxy_memory_graph.db` and `galaxy_memory_vectors.db`. The app-private file path list includes persistent identity/experience, memory provenance, model vault, task/approval, voice and OmniRoute runtime stores.
+
+
+## Issue / PR inventory refresh — 2026-12-19
+
+- Open issues: 46; closed issues returned: 11. Search results appear complete at these counts (no pagination overflow observed).
+- Open PRs: 10; closed PRs returned: 100. Closed-PR results are capped at 100; full historical PR/comment audit remains NOT EXAMINED beyond the returned set.
+- Search result comment-count sum across returned issues and PRs: 1208. This is metadata only; individual comments/review threads have not all been read.
+- Branch page 6 returned 27 branches; current branch count is at least 500 + 27. A full paginated branch-name inventory was captured earlier; new branches since then include the active audit/security/MLKit work branches.
+- Releases returned: 89; full release inventory below. Latest current release: friday-v1.0.1178 (Friday 1.0.1178); release asset and signature details for older releases are NOT EXAMINED.
+
+### Open issues — found, individual bodies/comments not examined
+- #505 [Friday automated maintenance: build or test failure](https://github.com/mhw77655-hue/Friday/issues/505) — comments: 2; FOUND, NOT EXAMINED individually.
+- #501 [Enable memory-safe dense resident inference on constrained 7–8 GiB Android devices](https://github.com/mhw77655-hue/Friday/issues/501) — comments: 3; FOUND, NOT EXAMINED individually.
+- #270 [Prove the complete voice-first turn on-device, including Egyptian Arabic](https://github.com/mhw77655-hue/Friday/issues/270) — comments: 9; FOUND, NOT EXAMINED individually.
+- #421 [CRITICAL: provision and activate a real resident neural model on the owner's phone](https://github.com/mhw77655-hue/Friday/issues/421) — comments: 27; FOUND, NOT EXAMINED individually.
+- #186 [Integrate ChatGPT intelligence and capabilities into Friday's operation](https://github.com/mhw77655-hue/Friday/issues/186) — comments: 23; FOUND, NOT EXAMINED individually.
+- #482 [[Friday Task friday-maint-2463-20261214] Friday one-button maintenance 1.0.1463](https://github.com/mhw77655-hue/Friday/issues/482) — comments: 7; FOUND, NOT EXAMINED individually.
+- #393 [Reconcile imported-model inventory across live inspection and models.status](https://github.com/mhw77655-hue/Friday/issues/393) — comments: 5; FOUND, NOT EXAMINED individually.
+- #385 [Establish a whole-app truth contract: no capability, runtime or progress claims without evidence](https://github.com/mhw77655-hue/Friday/issues/385) — comments: 6; FOUND, NOT EXAMINED individually.
+- #188 [Build the read-only live-device bridge: Friday phone ↔ ChatGPT Cloud inspection](https://github.com/mhw77655-hue/Friday/issues/188) — comments: 33; FOUND, NOT EXAMINED individually.
+- #396 [Build Friday-owned persistent engineering workspace and host-neutral resource field](https://github.com/mhw77655-hue/Friday/issues/396) — comments: 2; FOUND, NOT EXAMINED individually.
+- #465 [[Friday Task friday-maint-2410-20261212] Friday one-button maintenance 1.0.1410](https://github.com/mhw77655-hue/Friday/issues/465) — comments: 0; FOUND, NOT EXAMINED individually.
+- #266 [Start canonical objectives programme — seed acceptance, voice-first, Builder execution](https://github.com/mhw77655-hue/Friday/issues/266) — comments: 18; FOUND, NOT EXAMINED individually.
+- #403 [Repair the entire Friday Android app alongside the active end-of-year delivery programme](https://github.com/mhw77655-hue/Friday/issues/403) — comments: 90; FOUND, NOT EXAMINED individually.
+- #391 [Replace fixed Builder routes with a liquid, provider-neutral resource field](https://github.com/mhw77655-hue/Friday/issues/391) — comments: 7; FOUND, NOT EXAMINED individually.
+- #378 [Build continuous Android Device Health, Battery Attribution, and Threat Triage](https://github.com/mhw77655-hue/Friday/issues/378) — comments: 1; FOUND, NOT EXAMINED individually.
+- #379 [Build Device Health Sentinel: longitudinal resource attribution and security triage](https://github.com/mhw77655-hue/Friday/issues/379) — comments: 0; FOUND, NOT EXAMINED individually.
+- #184 [Repair installed Friday 1.0.1054: typed/voice conversation and continuity](https://github.com/mhw77655-hue/Friday/issues/184) — comments: 24; FOUND, NOT EXAMINED individually.
+- #203 [Build Friday's individual continuity and developmental loop in parallel with REA assimilation](https://github.com/mhw77655-hue/Friday/issues/203) — comments: 13; FOUND, NOT EXAMINED individually.
+- #326 [Evolve the inference backend contract for streaming, cancellation and runtime capabilities](https://github.com/mhw77655-hue/Friday/issues/326) — comments: 8; FOUND, NOT EXAMINED individually.
+- #324 [Integrate Friday's demand-paged expert fabric with a real sparse-model execution worker](https://github.com/mhw77655-hue/Friday/issues/324) — comments: 14; FOUND, NOT EXAMINED individually.
+- #175 [Implement isolated GitHub Actions sandbox and activate Friday's self-repair loop](https://github.com/mhw77655-hue/Friday/issues/175) — comments: 16; FOUND, NOT EXAMINED individually.
+- #217 [Build Friday's intelligent Canta-class Android app management and debloating](https://github.com/mhw77655-hue/Friday/issues/217) — comments: 7; FOUND, NOT EXAMINED individually.
+- #325 [Add a verified multi-file model bundle vault for adaptive inference backends](https://github.com/mhw77655-hue/Friday/issues/325) — comments: 4; FOUND, NOT EXAMINED individually.
+- #271 [Verify and regression-test the WorkManager foreground-service crash](https://github.com/mhw77655-hue/Friday/issues/271) — comments: 5; FOUND, NOT EXAMINED individually.
+- #269 [Unify local and cloud intelligence in Friday's hybrid model fabric](https://github.com/mhw77655-hue/Friday/issues/269) — comments: 2; FOUND, NOT EXAMINED individually.
+- #268 [Make engineering command relay durable across Friday process death](https://github.com/mhw77655-hue/Friday/issues/268) — comments: 2; FOUND, NOT EXAMINED individually.
+- #233 [Expose Friday's local task inbox through the direct ChatGPT tunnel](https://github.com/mhw77655-hue/Friday/issues/233) — comments: 0; FOUND, NOT EXAMINED individually.
+- #169 [Friday Intrinsic Immune System: autonomous diagnosis, cloud repair, recovery and cumulative evolution](https://github.com/mhw77655-hue/Friday/issues/169) — comments: 7; FOUND, NOT EXAMINED individually.
+- #234 [Make updater distinguish ambiguous Shizuku commit from a failed installed release](https://github.com/mhw77655-hue/Friday/issues/234) — comments: 0; FOUND, NOT EXAMINED individually.
+- #187 [Complete glass + AMOLED visual system across all Friday screens](https://github.com/mhw77655-hue/Friday/issues/187) — comments: 1; FOUND, NOT EXAMINED individually.
+- #208 [Build the full verified Shizuku capability fabric for Friday](https://github.com/mhw77655-hue/Friday/issues/208) — comments: 10; FOUND, NOT EXAMINED individually.
+- #204 [Build owner-triggered self-diagnosis and evidence handoff (no live surveillance)](https://github.com/mhw77655-hue/Friday/issues/204) — comments: 5; FOUND, NOT EXAMINED individually.
+- #189 [Build Friday's local-memory / task-scoped Cloud AI bridge](https://github.com/mhw77655-hue/Friday/issues/189) — comments: 3; FOUND, NOT EXAMINED individually.
+- #191 [Integrate Anthropic Claude as Friday's task-scoped cloud worker](https://github.com/mhw77655-hue/Friday/issues/191) — comments: 1; FOUND, NOT EXAMINED individually.
+- #74 [Replace fixed development scorecards with evidence of real individual change](https://github.com/mhw77655-hue/Friday/issues/74) — comments: 1; FOUND, NOT EXAMINED individually.
+- #2 [Cloud builder stopped: no lane answered, even after waiting](https://github.com/mhw77655-hue/Friday/issues/2) — comments: 1; FOUND, NOT EXAMINED individually.
+- #76 [Remove private owner conversation archives from the public repository without losing vision provenance](https://github.com/mhw77655-hue/Friday/issues/76) — comments: 1; FOUND, NOT EXAMINED individually.
+- #192 [Research a Continuity-First Task Fabric for Friday ↔ ChatGPT ↔ Claude collaboration](https://github.com/mhw77655-hue/Friday/issues/192) — comments: 0; FOUND, NOT EXAMINED individually.
+- #190 [Build Friday's update-without-reinstall evolution runtime](https://github.com/mhw77655-hue/Friday/issues/190) — comments: 0; FOUND, NOT EXAMINED individually.
+- #172 [Integrate upstream REA MCP and complete the first Shizuku/Termux capability investigation](https://github.com/mhw77655-hue/Friday/issues/172) — comments: 7; FOUND, NOT EXAMINED individually.
+- #168 [Sentinel Phase 2: machine-readable capability inventory and continuity verification](https://github.com/mhw77655-hue/Friday/issues/168) — comments: 4; FOUND, NOT EXAMINED individually.
+- #72 [Complete autonomous self-healing: verified promotion, signed delivery and phone rollback](https://github.com/mhw77655-hue/Friday/issues/72) — comments: 10; FOUND, NOT EXAMINED individually.
+- #75 [Establish permanent app signing identity before first production update](https://github.com/mhw77655-hue/Friday/issues/75) — comments: 2; FOUND, NOT EXAMINED individually.
+- #73 [Build vision-inspired autonomy and a private virtual phone twin for self-testing](https://github.com/mhw77655-hue/Friday/issues/73) — comments: 8; FOUND, NOT EXAMINED individually.
+- #77 [Make runtime capability acquisition the default path for Friday's growth](https://github.com/mhw77655-hue/Friday/issues/77) — comments: 1; FOUND, NOT EXAMINED individually.
+- #78 [Equip Friday's Android body with the full practical capability surface and guided permissions](https://github.com/mhw77655-hue/Friday/issues/78) — comments: 0; FOUND, NOT EXAMINED individually.
+
+### Closed issues — found, individual bodies/comments not examined
+- #487 [Friday automated maintenance: build or test failure](https://github.com/mhw77655-hue/Friday/issues/487) — comments: 3; FOUND, NOT EXAMINED individually.
+- #484 [Friday automated maintenance: build or test failure](https://github.com/mhw77655-hue/Friday/issues/484) — comments: 0; FOUND, NOT EXAMINED individually.
+- #474 [Friday automated maintenance: build or test failure](https://github.com/mhw77655-hue/Friday/issues/474) — comments: 3; FOUND, NOT EXAMINED individually.
+- #469 [Friday automated maintenance: build or test failure](https://github.com/mhw77655-hue/Friday/issues/469) — comments: 1; FOUND, NOT EXAMINED individually.
+- #444 [Register zero-price OVH Olala as Builder inference resource](https://github.com/mhw77655-hue/Friday/issues/444) — comments: 8; FOUND, NOT EXAMINED individually.
+- #462 [Friday automated maintenance: build or test failure](https://github.com/mhw77655-hue/Friday/issues/462) — comments: 1; FOUND, NOT EXAMINED individually.
+- #457 [Friday automated maintenance: build or test failure](https://github.com/mhw77655-hue/Friday/issues/457) — comments: 1; FOUND, NOT EXAMINED individually.
+- #451 [Friday automated maintenance: build or test failure](https://github.com/mhw77655-hue/Friday/issues/451) — comments: 0; FOUND, NOT EXAMINED individually.
+- #24 [Friday automated maintenance: build or test failure](https://github.com/mhw77655-hue/Friday/issues/24) — comments: 772; FOUND, NOT EXAMINED individually.
+- #200 [Resolved duplicate CI incident: workflow lint rejected job-level hashFiles](https://github.com/mhw77655-hue/Friday/issues/200) — comments: 0; FOUND, NOT EXAMINED individually.
+- #1 [Cloud builder stopped: no lane answered, even after waiting](https://github.com/mhw77655-hue/Friday/issues/1) — comments: 1; FOUND, NOT EXAMINED individually.
+
+### Open pull requests — found; selected PRs audited separately
+- #527 [Remove unreachable proprietary ML Kit vision prototype](https://github.com/mhw77655-hue/Friday/pull/527) — comments: 0; FOUND. selected PR; see detailed evidence above/below.
+- #526 [security: disable hosted Builder inference under offline-only policy](https://github.com/mhw77655-hue/Friday/pull/526) — comments: 0; FOUND. selected PR; see detailed evidence above/below.
+- #525 [fix: wire production memory forget across all local carriers](https://github.com/mhw77655-hue/Friday/pull/525) — comments: 0; FOUND. selected PR; see detailed evidence above/below.
+- #524 [security: keep private Friday state out of implicit Android backups](https://github.com/mhw77655-hue/Friday/pull/524) — comments: 0; FOUND. selected PR; see detailed evidence above/below.
+- #523 [feat(inference): demand-page direct dense model weights](https://github.com/mhw77655-hue/Friday/pull/523) — comments: 0; FOUND. selected PR; see detailed evidence above/below.
+- #502 [fix(shizuku): replace stale UserService before rebinding](https://github.com/mhw77655-hue/Friday/pull/502) — comments: 0; FOUND. NOT EXAMINED individually.
+- #277 [feat: add exact-target one-shot approval consumption](https://github.com/mhw77655-hue/Friday/pull/277) — comments: 0; FOUND. NOT EXAMINED individually.
+- #276 [ci/test: harden Sentinel, Android, recovery and action evidence](https://github.com/mhw77655-hue/Friday/pull/276) — comments: 0; FOUND. NOT EXAMINED individually.
+- #116 [Specify Friday Table: local conductor and zero-bill AI council](https://github.com/mhw77655-hue/Friday/pull/116) — comments: 0; FOUND. NOT EXAMINED individually.
+- #115 [Define Objective 1 Builder and direct AI-pool acceptance](https://github.com/mhw77655-hue/Friday/pull/115) — comments: 0; FOUND. NOT EXAMINED individually.
+
+### Closed pull requests — found, individual bodies/comments not examined
+- #522 [Use Android speech dialog as primary voice input route](https://github.com/mhw77655-hue/Friday/pull/522) — comments: 0; FOUND, NOT EXAMINED individually.
+- #521 [Give voice recognition natural conversational pause tolerance](https://github.com/mhw77655-hue/Friday/pull/521) — comments: 1; FOUND, NOT EXAMINED individually.
+- #520 [fix(voice): make Listen test self-explaining and add system dialog fallback](https://github.com/mhw77655-hue/Friday/pull/520) — comments: 0; FOUND, NOT EXAMINED individually.
+- #519 [Verify Android system TTS defaults for English and Arabic](https://github.com/mhw77655-hue/Friday/pull/519) — comments: 0; FOUND, NOT EXAMINED individually.
+- #518 [Replace voice default with simple Android system speech](https://github.com/mhw77655-hue/Friday/pull/518) — comments: 0; FOUND, NOT EXAMINED individually.
+- #517 [feat(voice): prove microphone audio path with Listen trace](https://github.com/mhw77655-hue/Friday/pull/517) — comments: 0; FOUND, NOT EXAMINED individually.
+- #516 [fix(voice): restore VAD fallback and correct speech support diagnostics](https://github.com/mhw77655-hue/Friday/pull/516) — comments: 0; FOUND, NOT EXAMINED individually.
+- #515 [fix(live-control): accept current Android inference capabilities](https://github.com/mhw77655-hue/Friday/pull/515) — comments: 0; FOUND, NOT EXAMINED individually.
+- #514 [fix(live-control): align v5 inspection schema with voice diagnostics](https://github.com/mhw77655-hue/Friday/pull/514) — comments: 0; FOUND, NOT EXAMINED individually.
+- #511 [fix(voice): report real en-US and ar-EG on-device support](https://github.com/mhw77655-hue/Friday/pull/511) — comments: 0; FOUND, NOT EXAMINED individually.
+- #513 [fix(voice): persist voice-habitat synthesis and playback failures](https://github.com/mhw77655-hue/Friday/pull/513) — comments: 0; FOUND, NOT EXAMINED individually.
+- #512 [fix(voice): retain every local STT fallback failure](https://github.com/mhw77655-hue/Friday/pull/512) — comments: 0; FOUND, NOT EXAMINED individually.
+- #510 [fix(voice): retry asynchronous Android TTS failures](https://github.com/mhw77655-hue/Friday/pull/510) — comments: 0; FOUND, NOT EXAMINED individually.
+- #509 [Fix voice input visibility and isolate system TTS test](https://github.com/mhw77655-hue/Friday/pull/509) — comments: 0; FOUND, NOT EXAMINED individually.
+- #508 [feat(vscreen): add scoped display wake lock and idle cleanup](https://github.com/mhw77655-hue/Friday/pull/508) — comments: 0; FOUND, NOT EXAMINED individually.
+- #507 [fix(shizuku): replace stale UserService records before rebinding](https://github.com/mhw77655-hue/Friday/pull/507) — comments: 0; FOUND, NOT EXAMINED individually.
+- #506 [feat(android): enable Friday accessibility through Shizuku](https://github.com/mhw77655-hue/Friday/pull/506) — comments: 0; FOUND, NOT EXAMINED individually.
+- #504 [fix(live-control): preserve legacy v5 snapshot compatibility](https://github.com/mhw77655-hue/Friday/pull/504) — comments: 0; FOUND, NOT EXAMINED individually.
+- #503 [fix(live-control): align v5 inspection snapshot contract](https://github.com/mhw77655-hue/Friday/pull/503) — comments: 2; FOUND, NOT EXAMINED individually.
+- #497 [feat(memory): add native POINT embeddings from the warm local model](https://github.com/mhw77655-hue/Friday/pull/497) — comments: 0; FOUND, NOT EXAMINED individually.
+- #500 [build: improve Friday packaging without blocking functional delivery](https://github.com/mhw77655-hue/Friday/pull/500) — comments: 0; FOUND, NOT EXAMINED individually.
+- #499 [diag(cognition): sample memory around production turns](https://github.com/mhw77655-hue/Friday/pull/499) — comments: 0; FOUND, NOT EXAMINED individually.
+- #498 [fix(diagnostics): make failure-to-source traces trustworthy](https://github.com/mhw77655-hue/Friday/pull/498) — comments: 0; FOUND, NOT EXAMINED individually.
+- #478 [build: improve Friday packaging without blocking functional delivery](https://github.com/mhw77655-hue/Friday/pull/478) — comments: 0; FOUND, NOT EXAMINED individually.
+- #496 [feat(memory): add native POINT embeddings from the warm local model](https://github.com/mhw77655-hue/Friday/pull/496) — comments: 0; FOUND, NOT EXAMINED individually.
+- #495 [feat(voice): trace the production STT-to-reply lifecycle](https://github.com/mhw77655-hue/Friday/pull/495) — comments: 0; FOUND, NOT EXAMINED individually.
+- #493 [feat(memory): add native POINT embeddings from the warm local model](https://github.com/mhw77655-hue/Friday/pull/493) — comments: 0; FOUND, NOT EXAMINED individually.
+- #494 [fix(ci): prepare embedded OmniRoute in current-main candidate sandbox](https://github.com/mhw77655-hue/Friday/pull/494) — comments: 0; FOUND, NOT EXAMINED individually.
+- #473 [feat(omniroute): embed Node 24 Android runtime foundation](https://github.com/mhw77655-hue/Friday/pull/473) — comments: 1; FOUND, NOT EXAMINED individually.
+- #464 [feat(voice): wire production turn lifecycle diagnostics](https://github.com/mhw77655-hue/Friday/pull/464) — comments: 1; FOUND, NOT EXAMINED individually.
+- #491 [fix(ci): prepare embedded OmniRoute runtime in candidate sandbox](https://github.com/mhw77655-hue/Friday/pull/491) — comments: 1; FOUND, NOT EXAMINED individually.
+- #492 [feat(memory): add native POINT embeddings from the warm local model](https://github.com/mhw77655-hue/Friday/pull/492) — comments: 0; FOUND, NOT EXAMINED individually.
+- #490 [feat(diagnostics): add bounded cross-process runtime forensic tracing](https://github.com/mhw77655-hue/Friday/pull/490) — comments: 0; FOUND, NOT EXAMINED individually.
+- #486 [fix(diagnostics): reconcile imported model inventory counts](https://github.com/mhw77655-hue/Friday/pull/486) — comments: 1; FOUND, NOT EXAMINED individually.
+- #485 [fix(models): verify imported GGUF integrity before activation](https://github.com/mhw77655-hue/Friday/pull/485) — comments: 0; FOUND, NOT EXAMINED individually.
+- #489 [fix(shizuku): recover orphaned Friday UserService processes](https://github.com/mhw77655-hue/Friday/pull/489) — comments: 0; FOUND, NOT EXAMINED individually.
+- #488 [fix(shizuku): contain interrupted shell output reader shutdown](https://github.com/mhw77655-hue/Friday/pull/488) — comments: 0; FOUND, NOT EXAMINED individually.
+- #483 [Repair Friday 1.0.1463 forensic defects and reconcile acceptance findings](https://github.com/mhw77655-hue/Friday/pull/483) — comments: 0; FOUND, NOT EXAMINED individually.
+- #481 [docs: record verified 1.0.1463 candidate and remaining acceptance gates](https://github.com/mhw77655-hue/Friday/pull/481) — comments: 0; FOUND, NOT EXAMINED individually.
+- #480 [Report missing on-device semantic embedding capability](https://github.com/mhw77655-hue/Friday/pull/480) — comments: 0; FOUND, NOT EXAMINED individually.
+- #479 [Fix remaining forensic diagnostics defects](https://github.com/mhw77655-hue/Friday/pull/479) — comments: 0; FOUND, NOT EXAMINED individually.
+- #477 [docs: record successful post-merge CI verification](https://github.com/mhw77655-hue/Friday/pull/477) — comments: 0; FOUND, NOT EXAMINED individually.
+- #476 [Repair forensic audit findings: model diagnostics, process evidence and Live Control lifecycle](https://github.com/mhw77655-hue/Friday/pull/476) — comments: 0; FOUND, NOT EXAMINED individually.
+- #475 [fix(builder): preserve failure evidence and mark fallback turns degraded](https://github.com/mhw77655-hue/Friday/pull/475) — comments: 0; FOUND, NOT EXAMINED individually.
+- #472 [Embed OmniRoute runtime inside Friday Android APK](https://github.com/mhw77655-hue/Friday/pull/472) — comments: 0; FOUND, NOT EXAMINED individually.
+- #471 [test(settings): stabilize first runtime toggle interaction](https://github.com/mhw77655-hue/Friday/pull/471) — comments: 0; FOUND, NOT EXAMINED individually.
+- #470 [feat(antigem): ingest redacted diagnostic reports into Builder](https://github.com/mhw77655-hue/Friday/pull/470) — comments: 0; FOUND, NOT EXAMINED individually.
+- #463 [fix(builder): recover superseded objective queue wakeups](https://github.com/mhw77655-hue/Friday/pull/463) — comments: 1; FOUND, NOT EXAMINED individually.
+- #468 [Replace Builder local/free-tier dependencies with OmniRoute](https://github.com/mhw77655-hue/Friday/pull/468) — comments: 0; FOUND, NOT EXAMINED individually.
+- #467 [fix(cognition): repair unadmitted neural turns and resident model selection](https://github.com/mhw77655-hue/Friday/pull/467) — comments: 1; FOUND, NOT EXAMINED individually.
+- #466 [fix(memory): keep cognition available when embeddings are offline](https://github.com/mhw77655-hue/Friday/pull/466) — comments: 0; FOUND, NOT EXAMINED individually.
+- #461 [fix(builder): expose cloud decomposition work outcomes](https://github.com/mhw77655-hue/Friday/pull/461) — comments: 0; FOUND, NOT EXAMINED individually.
+- #460 [fix(inference): propagate resolved model identity across IPC](https://github.com/mhw77655-hue/Friday/pull/460) — comments: 0; FOUND, NOT EXAMINED individually.
+- #432 [fix(environment): activate custom profiles from the Environment screen](https://github.com/mhw77655-hue/Friday/pull/432) — comments: 1; FOUND, NOT EXAMINED individually.
+- #459 [fix(runtime): align model admission and unblock Builder kicks](https://github.com/mhw77655-hue/Friday/pull/459) — comments: 0; FOUND, NOT EXAMINED individually.
+- #458 [fix(ci): align build-only sandbox evidence path](https://github.com/mhw77655-hue/Friday/pull/458) — comments: 0; FOUND, NOT EXAMINED individually.
+- #456 [fix(builder): enforce build/lint-only candidate sandbox](https://github.com/mhw77655-hue/Friday/pull/456) — comments: 0; FOUND, NOT EXAMINED individually.
+- #455 [docs(plan): correct Dec 11 post-merge delivery checkpoint](https://github.com/mhw77655-hue/Friday/pull/455) — comments: 0; FOUND, NOT EXAMINED individually.
+- #453 [Fix resident inference admission and verify offline generation](https://github.com/mhw77655-hue/Friday/pull/453) — comments: 0; FOUND, NOT EXAMINED individually.
+- #423 [feat(models): add owner-confirmed pinned resident model provisioning](https://github.com/mhw77655-hue/Friday/pull/423) — comments: 5; FOUND, NOT EXAMINED individually.
+- #430 [fix(app): integrate session, settings, conversation, task and video repairs](https://github.com/mhw77655-hue/Friday/pull/430) — comments: 0; FOUND, NOT EXAMINED individually.
+- #454 [Expose Builder follow-up execution in live status](https://github.com/mhw77655-hue/Friday/pull/454) — comments: 0; FOUND, NOT EXAMINED individually.
+- #452 [Use fresh Shizuku CPU telemetry when app procfs is blocked](https://github.com/mhw77655-hue/Friday/pull/452) — comments: 0; FOUND, NOT EXAMINED individually.
+- #450 [Fix Builder cloud worker observability](https://github.com/mhw77655-hue/Friday/pull/450) — comments: 0; FOUND, NOT EXAMINED individually.
+- #449 [fix(model): stop reclaiming resident model for reserve-only pressure](https://github.com/mhw77655-hue/Friday/pull/449) — comments: 1; FOUND, NOT EXAMINED individually.
+- #448 [fix(builder): route public work to free inference safely](https://github.com/mhw77655-hue/Friday/pull/448) — comments: 0; FOUND, NOT EXAMINED individually.
+- #447 [fix(builder): repair free-provider marker delegation](https://github.com/mhw77655-hue/Friday/pull/447) — comments: 0; FOUND, NOT EXAMINED individually.
+- #446 [feat(builder): add free OVH Olala inference for public tasks](https://github.com/mhw77655-hue/Friday/pull/446) — comments: 0; FOUND, NOT EXAMINED individually.
+- #445 [feat(builder): add free OVH inference and reliable signed candidate path](https://github.com/mhw77655-hue/Friday/pull/445) — comments: 0; FOUND, NOT EXAMINED individually.
+- #443 [fix(model): activate resident GGUF catalog assets in the resident tier](https://github.com/mhw77655-hue/Friday/pull/443) — comments: 0; FOUND, NOT EXAMINED individually.
+- #442 [docs(plan): synchronize packaged delivery plan with canonical roadmap](https://github.com/mhw77655-hue/Friday/pull/442) — comments: 0; FOUND, NOT EXAMINED individually.
+- #441 [docs(plan): integrate Microbrain X and adaptive cognition into December delivery](https://github.com/mhw77655-hue/Friday/pull/441) — comments: 0; FOUND, NOT EXAMINED individually.
+- #440 [Fix host CPU and memory telemetry sampling](https://github.com/mhw77655-hue/Friday/pull/440) — comments: 0; FOUND, NOT EXAMINED individually.
+- #439 [[skip ci] Build: move full source audit off the release critical path](https://github.com/mhw77655-hue/Friday/pull/439) — comments: 0; FOUND, NOT EXAMINED individually.
+- #438 [[skip ci] Build: make phone acceptance the default](https://github.com/mhw77655-hue/Friday/pull/438) — comments: 0; FOUND, NOT EXAMINED individually.
+- #437 [[skip ci] Builder: permit local planning without GitHub credentials](https://github.com/mhw77655-hue/Friday/pull/437) — comments: 0; FOUND, NOT EXAMINED individually.
+- #436 [perf(ci): avoid reinstalling cached Android SDK components](https://github.com/mhw77655-hue/Friday/pull/436) — comments: 0; FOUND, NOT EXAMINED individually.
+- #434 [Remove Kilo and make Builder GitHub-only](https://github.com/mhw77655-hue/Friday/pull/434) — comments: 0; FOUND, NOT EXAMINED individually.
+- #431 [Replace chat/session UI with Presence and restore local neural inference](https://github.com/mhw77655-hue/Friday/pull/431) — comments: 0; FOUND, NOT EXAMINED individually.
+- #435 [Fix misleading offline model admission failures](https://github.com/mhw77655-hue/Friday/pull/435) — comments: 0; FOUND, NOT EXAMINED individually.
+- #433 [fix(builder): use Actions API for fine-grained GitHub tokens](https://github.com/mhw77655-hue/Friday/pull/433) — comments: 0; FOUND, NOT EXAMINED individually.
+- #427 [fix(video): remove direction to hidden unfinished Video Experience](https://github.com/mhw77655-hue/Friday/pull/427) — comments: 1; FOUND, NOT EXAMINED individually.
+- #429 [test(settings): stabilize keep-alive toggle visibility assertion](https://github.com/mhw77655-hue/Friday/pull/429) — comments: 0; FOUND, NOT EXAMINED individually.
+- #428 [fix(sessions): serialize startup loading and session mutations](https://github.com/mhw77655-hue/Friday/pull/428) — comments: 0; FOUND, NOT EXAMINED individually.
+- #425 [fix(home): distinguish engine readiness from neural model readiness](https://github.com/mhw77655-hue/Friday/pull/425) — comments: 0; FOUND, NOT EXAMINED individually.
+- #426 [fix(conversation): stop calling provider success verified](https://github.com/mhw77655-hue/Friday/pull/426) — comments: 2; FOUND, NOT EXAMINED individually.
+- #424 [fix(github): clarify Builder token permission verification](https://github.com/mhw77655-hue/Friday/pull/424) — comments: 0; FOUND, NOT EXAMINED individually.
+- #422 [fix(model): preserve parsed working-set admission on streamed turns](https://github.com/mhw77655-hue/Friday/pull/422) — comments: 0; FOUND, NOT EXAMINED individually.
+- #420 [fix(nae): preserve measured CPU and thermal provenance](https://github.com/mhw77655-hue/Friday/pull/420) — comments: 0; FOUND, NOT EXAMINED individually.
+- #419 [docs(plan): finalize Sessions and Settings acceptance evidence](https://github.com/mhw77655-hue/Friday/pull/419) — comments: 0; FOUND, NOT EXAMINED individually.
+- #418 [docs(plan): record Sessions acceptance and current release gate](https://github.com/mhw77655-hue/Friday/pull/418) — comments: 1; FOUND, NOT EXAMINED individually.
+- #417 [test(settings): isolate Keep Friday alive toggle persistence failure](https://github.com/mhw77655-hue/Friday/pull/417) — comments: 0; FOUND, NOT EXAMINED individually.
+- #416 [test(sessions): add direct screen persistence acceptance](https://github.com/mhw77655-hue/Friday/pull/416) — comments: 2; FOUND, NOT EXAMINED individually.
+- #415 [test(settings): cover GitHub repository read-access verification](https://github.com/mhw77655-hue/Friday/pull/415) — comments: 0; FOUND, NOT EXAMINED individually.
+- #414 [fix(model): make the complete Model Manager page scrollable](https://github.com/mhw77655-hue/Friday/pull/414) — comments: 0; FOUND, NOT EXAMINED individually.
+- #413 [test(settings): verify GitHub credential entry and encrypted persistence](https://github.com/mhw77655-hue/Friday/pull/413) — comments: 0; FOUND, NOT EXAMINED individually.
+- #411 [test: add Home navigation and BUILD/REPAIR acceptance coverage](https://github.com/mhw77655-hue/Friday/pull/411) — comments: 0; FOUND, NOT EXAMINED individually.
+- #412 [test: align CI contract tests with ref-scoped concurrency](https://github.com/mhw77655-hue/Friday/pull/412) — comments: 0; FOUND, NOT EXAMINED individually.
+- #410 [refactor: move response style control into Individual](https://github.com/mhw77655-hue/Friday/pull/410) — comments: 2; FOUND, NOT EXAMINED individually.
+- #409 [fix: preflight GGUF chat template compatibility](https://github.com/mhw77655-hue/Friday/pull/409) — comments: 4; FOUND, NOT EXAMINED individually.
+
+### Releases — found, old asset contents/signatures not examined
+- `friday-v1.0.1178` — Friday 1.0.1178; published 2026-12-07T01:17:57Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.1095` — Friday 1.0.1095; published 2026-12-06T17:37:10Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.1094` — Friday 1.0.1094; published 2026-12-06T17:16:48Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.1092` — Friday 1.0.1092; published 2026-12-06T15:48:53Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.1073` — Friday 1.0.1073; published 2026-12-06T13:06:54Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.1071` — Friday 1.0.1071; published 2026-12-06T11:37:17Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.1068` — Friday 1.0.1068; published 2026-12-06T04:53:22Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.1065` — Friday 1.0.1065; published 2026-12-06T01:25:21Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.1043` — Friday 1.0.1043; published 2026-12-04T03:09:55Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.1042` — Friday 1.0.1042; published 2026-12-04T01:21:05Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.981` — Friday 1.0.981; published 2026-12-03T06:49:56Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.971` — Friday 1.0.971; published 2026-12-03T06:02:26Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.969` — Friday 1.0.969; published 2026-12-03T05:36:04Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.967` — Friday 1.0.967; published 2026-12-03T05:07:14Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.963` — Friday 1.0.963; published 2026-12-03T04:30:37Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.959` — Friday 1.0.959; published 2026-12-03T03:56:58Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.955` — Friday 1.0.955; published 2026-12-03T03:03:42Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.952` — Friday 1.0.952; published 2026-12-03T01:22:47Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.1041` — Friday 1.0.1041; published 2026-12-03T23:14:25Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.1039` — Friday 1.0.1039; published 2026-12-03T22:45:52Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.1038` — Friday 1.0.1038; published 2026-12-03T16:54:31Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.1034` — Friday 1.0.1034; published 2026-12-03T15:07:18Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.1000` — Friday 1.0.1000; published 2026-12-03T07:48:05Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.951` — Friday 1.0.951; published 2026-12-02T21:51:08Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.949` — Friday 1.0.949; published 2026-12-02T21:01:41Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.943` — Friday 1.0.943; published 2026-12-02T20:25:02Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.940` — Friday 1.0.940; published 2026-12-02T13:39:03Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.939` — Friday 1.0.939; published 2026-12-02T04:18:28Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.933` — Friday 1.0.933; published 2026-12-02T02:55:14Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.919` — Friday 1.0.919; published 2026-12-02T02:18:01Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.907` — Friday 1.0.907; published 2026-12-01T22:26:24Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.904` — Friday 1.0.904; published 2026-12-01T20:25:51Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.903` — Friday 1.0.903; published 2026-12-01T19:27:12Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.901` — Friday 1.0.901; published 2026-12-01T18:42:33Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.898` — Friday 1.0.898; published 2026-12-01T15:49:35Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.897` — Friday 1.0.897; published 2026-12-01T14:49:18Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.896` — Friday 1.0.896; published 2026-12-01T13:47:00Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.895` — Friday 1.0.895; published 2026-12-01T12:47:03Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.894` — Friday 1.0.894; published 2026-12-01T05:11:44Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.893` — Friday 1.0.893; published 2026-12-01T04:22:57Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.892` — Friday 1.0.892; published 2026-12-01T02:56:52Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.891` — Friday 1.0.891; published 2026-12-01T02:34:25Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.889` — Friday 1.0.889; published 2026-12-01T00:35:18Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.885` — Friday 1.0.885; published 2026-11-30T22:37:42Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.884` — Friday 1.0.884; published 2026-11-30T20:29:37Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.883` — Friday 1.0.883; published 2026-11-30T19:29:57Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.882` — Friday 1.0.882; published 2026-11-30T16:33:21Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.881` — Friday 1.0.881; published 2026-11-30T13:12:57Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.880` — Friday 1.0.880; published 2026-11-29T15:35:21Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.877` — Friday 1.0.877; published 2026-11-29T13:43:01Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.876` — Friday 1.0.876; published 2026-11-29T12:58:56Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.875` — Friday 1.0.875; published 2026-11-29T11:57:45Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.873` — Friday 1.0.873; published 2026-11-29T11:22:07Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.869` — Friday 1.0.869; published 2026-11-29T03:04:18Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.867` — Friday 1.0.867; published 2026-11-29T02:33:58Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.828` — Friday 1.0.828; published 2026-11-28T21:39:42Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.747` — Friday 1.0.747; published 2026-11-28T18:16:01Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.657` — Friday 1.0.657; published 2026-11-28T13:49:12Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.653` — Friday 1.0.653; published 2026-11-28T08:01:41Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.639` — Friday 1.0.639; published 2026-11-28T07:02:26Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.631` — Friday 1.0.631; published 2026-11-28T01:59:45Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.611` — Friday 1.0.611; published 2026-11-28T00:54:06Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.610` — Friday 1.0.610; published 2026-11-27T21:13:29Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.609` — Friday 1.0.609; published 2026-11-27T21:01:25Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.601` — Friday 1.0.601; published 2026-11-27T18:24:48Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.588` — Friday 1.0.588; published 2026-11-27T17:31:32Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.583` — Friday 1.0.583; published 2026-11-27T16:24:28Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.577` — Friday 1.0.577; published 2026-11-27T13:02:59Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.571` — Friday 1.0.571; published 2026-11-27T12:34:42Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.569` — Friday 1.0.569; published 2026-11-26T23:27:06Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.568` — Friday 1.0.568; published 2026-11-26T23:05:47Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.567` — Friday 1.0.567; published 2026-11-26T17:59:41Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.548` — Friday 1.0.548; published 2026-11-26T07:17:18Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.547` — Friday 1.0.547; published 2026-11-26T05:23:59Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.543` — Friday 1.0.543; published 2026-11-25T23:58:00Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.539` — Friday 1.0.539; published 2026-11-25T08:20:01Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.538` — Friday 1.0.538; published 2026-11-25T07:49:34Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.528` — Friday 1.0.528; published 2026-11-24T14:55:51Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.522` — Friday 1.0.522; published 2026-11-24T13:30:05Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.521` — Friday 1.0.521; published 2026-11-24T13:13:52Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.520` — Friday 1.0.520; published 2026-11-24T00:13:56Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.512` — Friday 1.0.512; published 2026-11-23T23:08:57Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.510` — Friday 1.0.510; published 2026-11-23T18:27:20Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.509` — Friday 1.0.509; published 2026-11-23T17:06:56Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.508` — Friday 1.0.508; published 2026-11-23T16:39:15Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.506` — Friday 1.0.506; published 2026-11-23T14:55:11Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.492` — Friday 1.0.492; published 2026-11-22T14:35:26Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.491` — Friday 1.0.491; published 2026-11-22T07:15:21Z; assets 3; FOUND, older asset contents not examined.
+- `friday-v1.0.477` — Friday 1.0.477; published 2026-11-22T06:12:31Z; assets 3; FOUND, older asset contents not examined.
