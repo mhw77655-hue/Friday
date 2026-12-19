@@ -291,7 +291,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
                 .put("evidence_needed", item.getJSONArray("evidence_needed"))
                 .put("risk", item.getString("risk"))
                 .put("reversible", item.getBoolean("reversible"))
-                .put("requires_owner_approval", true)
+                .put("requires_owner_approval", ai.friday.assistant.policy.FridayLocalOnlyPolicy.builderRequiresOwnerApproval)
                 .put("status", "QUEUED")
                 .put("executor", LOCAL_BUILDER_EXECUTOR)
                 .put("requires_repository_access", true)
