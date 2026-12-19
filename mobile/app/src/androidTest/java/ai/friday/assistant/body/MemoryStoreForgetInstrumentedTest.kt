@@ -18,9 +18,12 @@ import java.io.File
 class MemoryStoreForgetInstrumentedTest {
     @Test
     fun forgetRemovesFactsEpisodesAndPreventsRelearningFromDiskAndLiveWrites() = runBlocking {
-        val base = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().context
+        val base = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
         val root = File(base.cacheDir, "memory-store-forget-${System.nanoTime()}")
-        assertTrue(root.mkdirs())
+        assertTrue(
+            "could not create isolated app-private test directory: ${root.absolutePath}",
+            root.mkdirs() || root.isDirectory
+        )
         val isolated = object : ContextWrapper(base) {
             override fun getFilesDir(): File = File(root, "files").apply { mkdirs() }
         }
