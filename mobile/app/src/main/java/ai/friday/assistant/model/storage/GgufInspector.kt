@@ -23,6 +23,18 @@ data class GgufRuntimeMemoryProfile(
     /** Native K+V cache bytes allocated per token by the pinned AArch64 engine. */
     val contextBytesPerToken: Long? = null
 ) {
+    init {
+        val totalWeightBytes = Math.addExact(
+            Math.addExact(directWeightBytes, convertedWeightBytes),
+            auxiliaryBytes
+        )
+        require(directWeightBytes >= 0L && convertedWeightBytes >= 0L && auxiliaryBytes >= 0L)
+        require(fileBackedWeightBytes in 0L..totalWeightBytes)
+        require(fileBackedWeightBytes == 0L || fileBackedLayoutVerified) {
+            "GGUF tensors cannot be classified as file-backed without verified native engine layout."
+        }
+    }
+
     val hasCompleteEstimate: Boolean get() = unknownTensorCount == 0 && contextBytesPerToken != null
 }
 
