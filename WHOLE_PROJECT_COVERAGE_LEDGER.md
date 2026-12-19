@@ -2911,3 +2911,10 @@ Fresh read-only `objectives.status` from the connected phone:
 ### Engineering event ledger
 - `events.observe` reports integrity `VERIFIED`, head sequence **3,533**, head hash `a9b289a8e9c7af215448ae6821c66d5d540e7cdd975edd690dfc82c1d5c2fddf`.
 - The read returned the first 50 events only, with `has_more=true` and `next_cursor=50`. The remaining 3,483 event records were **NOT EXAMINED** individually. Early sample events 1–17 include historical `command_source_revision_mismatch` failures and one `ui_scope_mismatch`; later sampled operations complete. Do not conflate these old engineering-command ledger failures with the single current ModelManager failure.
+
+
+### Builder runtime status — fresh read 2026-12-19
+- Builder has 0 candidates, 0 jobs, 0 active jobs, 0 pending actions; queue is idle; auto-execution is false.
+- `provider_policy=NO_ADDITIONAL_PAYMENT`; `execution_backend=UNAVAILABLE`; `can_execute_candidate=false`; no cloud worker resources are configured.
+- Last failure code is `APPROVAL_POLICY_MISSING`. This is a separate blocker from cloud provider removal: Builder has neither an available local execution backend nor a configured owner-approval policy. The live state does not prove that candidate generation, tests, or GitHub delivery work.
+- The new local-only app policy deliberately empties cloud provider pools. Builder therefore remains blocked until a local execution backend and explicit approval policy are implemented and tested. No cloud fallback should be restored.
