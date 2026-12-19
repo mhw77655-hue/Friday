@@ -252,9 +252,9 @@ class NanoSymbioticPolicy {
     }
 
     /**
-     * Admission for the pinned loader. Raw GGUF matrix bytes are not assumed
-     * to match the engine layout; until a verified native-layout artifact is
-     * installed and mapped, all model weights are charged in the load budget.
+     * Admission for the pinned loader. Raw GGUF matrix bytes are never treated
+     * as file-backed. Only an integrity-verified native-layout artifact may
+     * use reclaimable file-backed accounting; anonymous weights remain charged.
      */
     fun admitModel(
         host: HostResourceState,
