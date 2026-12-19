@@ -174,6 +174,21 @@ printf '%s  %s\n' "$QWEN3_Q8_SHA256" "$QWEN3_Q8_MODEL" | sha256sum --check --sta
   --llama-reference "$WORK/llama-golden-build/friday_llama_golden" \
   --eval-quant "$WORK/scripts/eval_quant.py" \
   --label qwen3-0.6b-q8_0
+
+# Exercise the engine's native .asmbin path as well. This upstream converter
+# is the format oracle; the Android install-time streaming converter must
+# later produce the same layout before this path is enabled on-device.
+QWEN3_Q8_ASMBIN="$WORK/Qwen3-0.6B-Q8_0.asmbin"
+"$PYTHON" "$WORK/scripts/gguf_to_asmbin.py" "$QWEN3_Q8_MODEL" "$QWEN3_Q8_ASMBIN"
+test -s "$QWEN3_Q8_ASMBIN"
+sha256sum "$QWEN3_Q8_ASMBIN"
+"$PYTHON" "$ROOT/scripts/tests/test_llama_cpp_golden.py" \
+  --gguf "$QWEN3_Q8_MODEL" \
+  --worker-model "$QWEN3_Q8_ASMBIN" \
+  --worker "$FAST_DEST" \
+  --llama-reference "$WORK/llama-golden-build/friday_llama_golden" \
+  --eval-quant "$WORK/scripts/eval_quant.py" \
+  --label qwen3-0.6b-q8_0-asmbin
 fi
 
 if [[ "${FRIDAY_COMPARE_UPSTREAM_BASELINE:-false}" == "true" ]]; then
