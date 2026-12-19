@@ -1,6 +1,5 @@
 package ai.friday.assistant.bootstrap.plan
 
-import ai.friday.assistant.FridayEngine
 import android.content.Context
 import androidx.work.Constraints
 import androidx.work.NetworkType
@@ -23,13 +22,14 @@ import java.util.concurrent.TimeUnit
 import org.json.JSONObject
 
 /**
- * Cloud-independent-of-phone-model Objective reconciler and work decomposer.
+ * Local-only Objective reconciler and GitHub CI evidence verifier.
  *
- * It imports canonical objectives, maintains durable evidence packets, delegates
- * public plan decomposition and bounded candidate synthesis through Friday's
- * subscription-only OmniRoute gateway. Phone models are not prerequisites for
- * engineering work and are never public-cloud fallbacks.
- * It never marks an objective complete or claims verification without evidence.
+ * It imports canonical objectives and maintains durable evidence packets.
+ * No remote AI provider is used for decomposition, candidate synthesis or
+ * review. Until a verified local Builder backend and owner-approval path are
+ * available, new source work remains explicitly blocked rather than falling
+ * back to a hosted model. Existing candidate CI/sandbox evidence is still
+ * reconciled; objectives are never marked complete without evidence.
  */
 class ObjectiveExecutionWorker(
     appContext: Context,
@@ -68,22 +68,13 @@ class ObjectiveExecutionWorker(
             val nextEligibleChild = priorityBuilderChild ?: store.nextQueuedChildTask()
             val parent = if (nextEligibleChild == null) store.nextQueuedParentTask() else null
             if (parent != null) {
-                // Builder planning is cloud-only. The local conversational/model
-                // stack is the repair target and must never be a prerequisite for
-                // the engineering system that repairs it.
-                val builderRouter = FridayEngine.builderCloudModelRouter
-                if (builderRouter != null && builderRouter.resourceIds().isNotEmpty()) {
-                    ObjectiveCloudDecompositionWorker.enqueue(applicationContext, parent.getString("task_id"))
-                    android.util.Log.i(
-                        TAG,
-                        "Dispatched a PUBLIC objective projection to OmniRoute's subscription-only Builder planner; local model availability is not consulted."
-                    )
-                } else {
-                    android.util.Log.i(
-                        TAG,
-                        "Cloud-only Builder planner is waiting for a configured OmniRoute subscription route; the durable parent task remains queued."
-                    )
-                }
+                val parentId = parent.optString("task_id")
+                store.recordDecompositionBlocked(
+                    parentId,
+                    "Local Builder decomposition backend is not yet available. Remote AI providers are disabled; no objective source or prompt was sent to a cloud model.",
+                    "LOCAL_MODEL_UNAVAILABLE"
+                )
+                android.util.Log.i(TAG, "Objective parent remains blocked until a verified on-device Builder model is available.")
                 return@withContext Result.success()
             }
 
@@ -239,135 +230,36 @@ class ObjectiveExecutionWorker(
                 return@withContext Result.success()
             }
 
-            // A green CI result is not the final review. Inspect the exact
-            // published diff with a separate OmniRoute second-pass model request.
-            // This is advisory, not independent; owner review is still required before merge.
+            // Never replace the unavailable local second-pass review with a hosted
+            // model. Record an incomplete review so this candidate cannot be
+            // mistaken for a verified candidate or starve other queued work.
             val pendingReview = store.nextCandidateForReview()
             if (pendingReview != null) {
-                val candidate = pendingReview.optJSONObject("candidate")
-                val commitSha = candidate?.optString("commit_sha").orEmpty()
                 val reviewTaskId = pendingReview.optString("task_id")
-                if (token == null) {
-                    android.util.Log.i(TAG, "Second-pass model review is blocked on repository authorization; the durable review task remains queued for the credential event.")
-                    return@withContext Result.success()
-                }
-                try {
-                    val repository = ai.friday.assistant.github.reporting.GitHubDevelopmentRepositoryClient(token)
-                    val review = ObjectiveBuilderCandidateExecutor(applicationContext, repository, FridayEngine.builderCloudModelRouter)
-                        .reviewCandidate(pendingReview, commitSha)
-                    val evidence = org.json.JSONObject()
-                        .put("candidate_diff", runCatching { repository.readCommitDiff(commitSha) }.getOrNull()
-                            ?.take(CandidateRepairPlanner.MAX_REPAIR_CONTEXT_CHARS / 2).orEmpty())
-                        .put("seat_id", review.seatId)
-                        .put("provider", review.provider)
-                        .put("model", review.model)
-                        .put("utterance", review.utterance ?: org.json.JSONObject.NULL)
-                        .put("stance", review.stance.name)
-                        .put("stance_reason", review.stanceReason ?: org.json.JSONObject.NULL)
-                        .put("presence", review.presence.name)
-                        .put("transport", review.transport)
-                        .put("error", review.error ?: org.json.JSONObject.NULL)
-                        .put("reviewed_at_epoch_ms", System.currentTimeMillis())
-                    store.recordCandidateReview(reviewTaskId, evidence)
-                    if (ai.friday.assistant.github.reporting.GitHubDeviceReportConsentStore(applicationContext).isEnabled()) {
-                        ai.friday.assistant.github.reporting.GitHubDeviceReportWorker.enqueue(
-                            applicationContext, "builder-cycle"
-                        )
-                    }
-                    enqueueFollowUp(applicationContext, reviewTaskId)
-                    android.util.Log.i(TAG, "Candidate second-pass model review recorded: " + review.stance.name)
-                } catch (reviewFailure: Exception) {
-                    android.util.Log.w(TAG, "Second-pass model review deferred.", reviewFailure)
-                    enqueueFollowUp(applicationContext, reviewTaskId, initialDelaySeconds = 600)
-                }
+                store.recordCandidateReview(
+                    reviewTaskId,
+                    org.json.JSONObject()
+                        .put("stance", "AWAY")
+                        .put("presence", "AWAY")
+                        .put("provider", "local-only")
+                        .put("model", "unavailable")
+                        .put("transport", "local-model-not-loaded")
+                        .put("error", "Local second-pass review is unavailable. Remote AI providers are disabled; this is not a pass.")
+                        .put("blocked_at_epoch_ms", System.currentTimeMillis())
+                )
                 return@withContext Result.success()
             }
 
-            // Builder candidate synthesis is cloud-only and requires verified
-            // public repository visibility plus a configured OmniRoute resource.
-            // Local conversational models are never consulted or used as fallback.
+            // Candidate synthesis is local-only. Until the on-device model and
+            // owner-approval workflow are available, preserve the task as blocked.
             val child = nextEligibleChild ?: return@withContext Result.success()
-            if (token == null) {
-                android.util.Log.i(TAG, "Builder is blocked on repository authorization; the durable task remains queued for the credential event.")
-                return@withContext Result.success()
-            }
             val taskId = child.optString("task_id")
-            val repository = ai.friday.assistant.github.reporting.GitHubDevelopmentRepositoryClient(token)
-            val repositoryVisibility = runCatching { repository.isRepositoryPublic() }.getOrNull()
-            val cloudReady = FridayEngine.builderCloudModelRouter?.resourceIds()?.isNotEmpty() == true &&
-                repositoryVisibility == true
-            if (!cloudReady) {
-                android.util.Log.i(
-                    TAG,
-                    "Builder candidate is waiting for verified public repository visibility and an available OmniRoute subscription route; local models are never a Builder fallback."
-                )
-                return@withContext Result.success()
-            }
-            if (!store.markChildTaskExecuting(taskId, PROCESS_INSTANCE_ID)) {
-                return@withContext Result.success()
-            }
-            try {
-                val recoveryTitle = "Friday candidate: " + child.optString("goal").take(120)
-                val recovered = repository.recoverExistingCandidate(
-                    taskId = taskId,
-                    title = recoveryTitle,
-                    recoveryBody = "Recovered the exact existing immutable candidate branch after an interrupted Android execution. No source was regenerated. Re-run CI, sandbox and second-pass model review; independent owner review remains required before any promotion."
-                )
-                if (recovered != null) {
-                    val recoveredRecord = org.json.JSONObject()
-                        .put("number", recovered.number)
-                        .put("url", recovered.url)
-                        .put("branch", recovered.branch)
-                        .put("commit_sha", recovered.commitSha)
-                        .put("files", 0)
-                        .put("recovered_existing_branch", true)
-                    store.recordCandidatePublished(taskId, recoveredRecord)
-                    android.util.Log.i(TAG, "Recovered existing candidate PR #" + recovered.number)
-                    enqueueFollowUp(applicationContext, taskId)
-                } else {
-                    val candidate = ObjectiveBuilderCandidateExecutor(applicationContext, repository, FridayEngine.builderCloudModelRouter).execute(child)
-                    store.recordCandidatePublished(
-                        taskId,
-                        candidate.toJson().put("recovered_existing_branch", false)
-                    )
-                    android.util.Log.i(TAG, "Builder opened candidate PR #" + candidate.number)
-                    enqueueFollowUp(applicationContext, taskId)
-                }
-            } catch (cancelled: CancellationException) {
-                store.recordChildTaskFailure(taskId, "Builder operation was cancelled.")
-                throw cancelled
-            } catch (rateLimited: BuilderCloudRateLimitedException) {
-                val attempts = store.recordChildTaskFailure(
-                    taskId,
-                    "OmniRoute subscription quota is temporarily unavailable; durable work was deferred without billed fallback."
-                )
-                if (attempts in 1 until ObjectiveExecutionLedgerStore.MAX_AUTOMATIC_BUILDER_ATTEMPTS) {
-                    val delaySeconds = 600L * (1L shl (attempts - 1).coerceAtMost(2))
-                    android.util.Log.i(
-                        TAG,
-                        "OmniRoute subscription route unavailable; scheduling bounded retry $attempts/${ObjectiveExecutionLedgerStore.MAX_AUTOMATIC_BUILDER_ATTEMPTS} after $delaySeconds seconds."
-                    )
-                    enqueueFollowUp(applicationContext, taskId, initialDelaySeconds = delaySeconds)
-                } else {
-                    android.util.Log.w(
-                        TAG,
-                        "Builder task reached its automatic retry budget and is BLOCKED with its checkpoint preserved; no further request will be sent."
-                    )
-                }
-                return@withContext Result.success()
-            } catch (builderFailure: Exception) {
-                val attempts = store.recordChildTaskFailure(
-                    taskId,
-                    builderFailure.message ?: builderFailure.javaClass.simpleName
-                )
-                android.util.Log.w(TAG, "Builder candidate was not published; its durable failure checkpoint was preserved.", builderFailure)
-                if (attempts in 1 until ObjectiveExecutionLedgerStore.MAX_AUTOMATIC_BUILDER_ATTEMPTS) {
-                    val delaySeconds = 60L * (1L shl (attempts - 1).coerceAtMost(2))
-                    enqueueFollowUp(applicationContext, taskId, initialDelaySeconds = delaySeconds)
-                } else {
-                    android.util.Log.w(TAG, "Builder task is suspended after exhausting its automatic retry budget.")
-                }
-            }
+            store.recordChildTaskBlocked(
+                taskId,
+                "Local Builder candidate synthesis and its owner-approval policy are not yet available. Remote AI providers are disabled; no source was sent to a hosted model.",
+                "LOCAL_BUILDER_UNAVAILABLE"
+            )
+            android.util.Log.i(TAG, "Builder child task remains blocked; no cloud fallback was attempted.")
             Result.success()
         } catch (invalidPlan: IllegalArgumentException) {
             val planFile = File(
