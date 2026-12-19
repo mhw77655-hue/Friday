@@ -951,14 +951,14 @@ internal object FridayEngineeringCommandBridge {
         fun mib(bytes: Long): Long =
             bytes / (1024L * 1024L) + if (bytes % (1024L * 1024L) == 0L) 0L else 1L
 
-        val residentBytes = runCatching {
-            Math.subtractExact(
-                Math.addExact(
-                    Math.addExact(profile.directWeightBytes, profile.convertedWeightBytes),
-                    profile.auxiliaryBytes
-                ),
-                profile.fileBackedWeightBytes
+        val totalWeightBytes = runCatching {
+            Math.addExact(
+                Math.addExact(profile.directWeightBytes, profile.convertedWeightBytes),
+                profile.auxiliaryBytes
             )
+        }.getOrDefault(Long.MAX_VALUE)
+        val residentBytes = runCatching {
+            Math.subtractExact(totalWeightBytes, profile.fileBackedWeightBytes)
         }.getOrDefault(Long.MAX_VALUE)
         val status = when {
             !profile.hasCompleteEstimate -> "incomplete_profile"
@@ -972,18 +972,28 @@ internal object FridayEngineeringCommandBridge {
             .put("unknown_tensor_count", profile.unknownTensorCount)
             .put("direct_weight_mb", mib(profile.directWeightBytes))
             .put("file_backed_weight_mb", mib(profile.fileBackedWeightBytes))
+            .put("file_backed_layout_verified", profile.fileBackedLayoutVerified)
+            .put("file_backed_accounting_semantics", if (profile.fileBackedLayoutVerified) {
+                "integrity_verified_native_layout_reclaimable_mapping"
+            } else {
+                "raw_gguf_not_proven_native_layout_file_backed_bytes_must_be_zero"
+            })
             .put("anonymous_resident_mb", mib(residentBytes))
             .put("converted_q8_weight_mb", mib(profile.convertedWeightBytes))
             .put("auxiliary_mb", mib(profile.auxiliaryBytes))
             .put("estimated_resident_mb", mib(residentBytes))
+            .put("total_weight_working_set_mb", mib(totalWeightBytes))
+            .put("estimated_weight_working_set_mb", admission?.estimatedWeightWorkingSetMb ?: mib(totalWeightBytes))
             .put("context_bytes_per_token", profile.contextBytesPerToken ?: JSONObject.NULL)
             .put("estimated_context_memory_mb", admission?.estimatedContextMemoryMb ?: JSONObject.NULL)
             .put("resident_weights_already_loaded", admission?.residentWeightsAlreadyLoaded ?: false)
             .put("should_unload_resident_model", admission?.shouldUnloadResidentModel ?: false)
-            .put("required_memory_semantics", if (admission?.residentWeightsAlreadyLoaded == true) {
-                "incremental_inference_memory_excluding_already_resident_weights"
-            } else {
-                "full_model_load_working_set"
+            .put("required_memory_semantics", when {
+                admission?.residentWeightsAlreadyLoaded == true ->
+                    "incremental_inference_memory_excluding_already_resident_weights"
+                profile.fileBackedLayoutVerified && profile.fileBackedWeightBytes > 0L ->
+                    "anonymous_weights_plus_verified_reclaimable_file_backed_mapping_context_worker_and_android_reserve"
+                else -> "full_anonymous_model_load_working_set_context_worker_and_android_reserve"
             })
             .put("requested_context_tokens", requestedContextTokens)
             .put("allowed", admission?.allowed ?: false)
