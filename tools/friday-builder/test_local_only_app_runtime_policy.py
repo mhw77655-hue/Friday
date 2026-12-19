@@ -76,6 +76,29 @@ class LocalOnlyAppRuntimePolicyTest(unittest.TestCase):
         self.assertFalse((APP / "src/main/cpp/omniroute_node_jni.cpp").exists())
         self.assertFalse((ROOT / "scripts/prepare_omniroute_android.sh").exists())
 
+    def test_builder_never_dispatches_source_to_remote_ai_or_self_approves(self):
+        worker = self.read("mobile/app/src/main/java/ai/friday/assistant/bootstrap/plan/ObjectiveExecutionWorker.kt")
+        for forbidden in ("OmniRoute", "CloudModelRouter", "ObjectiveCloudDecompositionWorker.enqueue",
+                          "ObjectiveBuilderCandidateExecutor", "BuilderCloudRateLimitedException"):
+            self.assertNotIn(forbidden, worker)
+
+        ledger = self.read("mobile/app/src/main/java/ai/friday/assistant/bootstrap/plan/ObjectiveExecutionLedgerStore.kt")
+        self.assertIn('.put("requires_owner_approval", true)', ledger)
+        self.assertIn("nextOwnerApprovalTask()", ledger)
+        self.assertIn("WORK_BREAKDOWN_READY_AWAITING_OWNER_APPROVAL", ledger)
+
+        decomposer = self.read("mobile/app/src/main/java/ai/friday/assistant/bootstrap/plan/ObjectiveTaskDecomposer.kt")
+        self.assertIn("parseModelResponse", decomposer)
+        self.assertIn('put("requires_owner_approval", true)', decomposer)
+        self.assertNotIn("OmniRoute", decomposer)
+
+        retired_workers = (
+            "mobile/app/src/main/java/ai/friday/assistant/bootstrap/plan/BuilderCloudTaskWorker.kt",
+            "mobile/app/src/main/java/ai/friday/assistant/bootstrap/plan/ObjectiveBuilderCandidateExecutor.kt",
+        )
+        for relative in retired_workers:
+            self.assertFalse((ROOT / relative).exists(), f"Cloud-only Builder worker remains: {relative}")
+
     def test_external_ai_provider_implementations_are_not_shipped(self):
         retired = (
             "mobile/app/src/main/java/ai/friday/assistant/aiworkforce/table/ChatGPTPlanAuth.kt",
