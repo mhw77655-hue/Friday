@@ -12,6 +12,20 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
+
+
+def run_checked(command, **kwargs):
+    """Run a tool while preserving its captured diagnostics on failure."""
+    try:
+        return subprocess.run(command, check=True, capture_output=True, text=True, **kwargs)
+    except subprocess.CalledProcessError as error:
+        rendered = " ".join(str(part) for part in error.cmd)
+        raise AssertionError(
+            f"Command failed with exit {error.returncode}: {rendered}\\n"
+            f"stdout:\\n{error.stdout or ''}\\n"
+            f"stderr:\\n{error.stderr or ''}"
+        ) from error
 
 
 def gg_q8_rows_reference(gguf_row: bytes, blocks: int) -> bytes:
@@ -110,15 +124,24 @@ q8_output:
         obj = root / "q8_test.o"
         binary = root / "q8_test"
         asm.write_text(harness, encoding="utf-8")
-        subprocess.run([assembler, "-o", str(obj), str(asm)], check=True, capture_output=True, text=True)
-        subprocess.run([linker, "-static", "-o", str(binary), str(obj)], check=True, capture_output=True, text=True)
-        result = subprocess.run([qemu, str(binary)], check=True, capture_output=True, timeout=20)
+        run_checked([assembler, "-o", str(obj), str(asm)])
+        run_checked([linker, "-static", "-o", str(binary), str(obj)])
+        result = run_checked([qemu, str(binary)], timeout=20)
         if len(result.stdout) != output_size:
             raise AssertionError(f"gg_q8_rows emitted {len(result.stdout)} bytes, expected {output_size}")
         return input_bytes, result.stdout
 
 
 class Q8LayoutRegressionTest(unittest.TestCase):
+    def test_failed_tool_command_preserves_stderr(self):
+        failure = subprocess.CalledProcessError(
+            1, ["aarch64-linux-gnu-as", "q8_test.s"],
+            output="assembler output", stderr="q8_test.s:17: Error: bad instruction"
+        )
+        with patch("subprocess.run", side_effect=failure):
+            with self.assertRaisesRegex(AssertionError, "bad instruction"):
+                run_checked(["aarch64-linux-gnu-as", "q8_test.s"])
+
     def test_dequantizers_expand_each_signed_quantized_value(self):
         gguf = struct.pack("<e32b", 0.125, *range(-16, 16))
         engine = gg_q8_rows_reference(gguf, 1)
