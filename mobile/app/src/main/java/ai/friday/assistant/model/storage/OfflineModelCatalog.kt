@@ -30,7 +30,7 @@ object OfflineModelCatalog {
         revision = "23749fefcc72300e3a2ad315e1317431b06b590a",
         filename = "Qwen3-0.6B-Q8_0.gguf",
         license = "Apache-2.0",
-        description = "Qwen3 0.6B Q8_0 is the Phase 01 resident model. Raw GGUF Q8_0 blocks are not the engine's native row layout and are never mapped directly; the pinned worker currently converts them into anonymous native rows during load. Install-time .asmbin conversion and verified read-only native-layout mapping are a separate pending stage. Approximately 639 MB on disk; reasoning capability is limited.",
+        description = "Qwen3 0.6B Q8_0 is the Phase 01 resident model. Raw GGUF Q8_0 blocks are not the engine's native row layout and are never mapped directly. The worker supports read-only mmap for native .asmbin rows; app-private install-time conversion, SHA-256 verification and artifact selection remain pending. Approximately 639 MB on disk; reasoning capability is limited.",
         expectedMinimumBytes = 600L * 1024L * 1024L,
         resident = true,
         sha256 = "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
