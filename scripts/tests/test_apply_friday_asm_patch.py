@@ -94,6 +94,16 @@ class ExactPatchApplicationTest(unittest.TestCase):
         self.assertIn("+        cmp     x17, x16", plan)
         self.assertNotIn("+        mov     x5, #0", plan)
 
+    def test_worker_build_resets_cached_upstream_before_exact_patch(self):
+        script = (
+            Path(__file__).resolve().parents[1]
+            / "build_friday_asm_worker.sh"
+        ).read_text(encoding="utf-8")
+        reset = script.index('git -C "$WORK" reset --hard "$PIN"')
+        apply = script.index('apply_friday_asm_patch.py')
+        self.assertLess(reset, apply)
+        self.assertIn('git -C "$WORK" diff --quiet -- aarch64/loader.s', script)
+
     def test_rejects_incorrect_hunk_counts(self):
         self.patch.write_text(
             "--- a/aarch64/loader.s\n+++ b/aarch64/loader.s\n"
