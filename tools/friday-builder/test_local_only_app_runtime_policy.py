@@ -115,11 +115,17 @@ class LocalOnlyAppRuntimePolicyTest(unittest.TestCase):
             "mobile/app/src/main/java/ai/friday/assistant/cloud/ChatGPTPlanCloudProvider.kt",
             "mobile/app/src/main/java/ai/friday/assistant/cloud/AnthropicMessagesProvider.kt",
             "mobile/app/src/main/java/ai/friday/assistant/cloud/AnthropicTaskWorker.kt",
+            "mobile/app/src/main/java/ai/friday/assistant/cloud/BuilderCloudProviderPolicy.kt",
+            "mobile/app/src/main/java/ai/friday/assistant/cloud/OvhAnonymousCloudProvider.kt",
             "mobile/app/src/main/java/ai/friday/assistant/voice/JevDecisionClient.kt",
             "mobile/app/src/main/java/ai/friday/assistant/voice/JevApiKeyStore.kt",
         )
         for relative in retired:
             self.assertFalse((ROOT / relative).exists(), f"Retired remote AI implementation remains: {relative}")
+        table = self.read("mobile/app/src/main/java/ai/friday/assistant/aiworkforce/table/FridayTable.kt")
+        self.assertNotIn("OvhAnonymousSeat", table)
+        self.assertNotIn("SeatWalletStore", table)
+        self.assertNotIn("kepler.ai.cloud.ovh.net", table)
 
 
 if __name__ == "__main__":
