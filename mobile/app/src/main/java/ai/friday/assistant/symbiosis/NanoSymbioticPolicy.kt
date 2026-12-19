@@ -244,9 +244,9 @@ class NanoSymbioticPolicy {
     }
 
     /**
-     * Admission for the pinned loader, which maps only verified contiguous
-     * direct-layout GGUF matrices and keeps converted or fragmented matrices
-     * in anonymous Q8_0 allocations.
+     * Admission for the pinned loader. Raw GGUF matrix bytes are not assumed
+     * to match the engine layout; until a verified native-layout artifact is
+     * installed and mapped, all model weights are charged in the load budget.
      */
     fun admitModel(
         host: HostResourceState,
