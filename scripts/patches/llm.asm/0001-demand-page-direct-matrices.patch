@@ -5,10 +5,12 @@ index 0000000..0000000 100644
 @@ -540,10 +540,78 @@
          msub    x12, x17, x0, x12
  5:
-+        // SAFETY HOLD: GGUF Q8_0 bytes are not the engine's gg_q8_rows layout.
-+        // Keep every GGUF matrix anonymous until install-time conversion has
-+        // produced and verified a native-layout artifact.
-+        b       .Lml_plan_anon
++        // SAFETY HOLD: raw GGUF Q8_0 bytes are not the engine's gg_q8_rows layout.
++        // Only native .asmbin rows may be file-backed after the app verifies
++        // the converted artifact's SHA-256 and native-layout header.
++        ldr     x16, [x9, #ME_FMT]             // 0 = native .asmbin; 1 = raw GGUF
++        cmp     x16, #1
++        b.eq    .Lml_plan_anon
 +        // On Linux, matrices already stored in the exact kernel layout can
 +        // remain read-only file-backed. Converted/repacked matrices still
 +        // receive anonymous storage and follow the existing conversion path.
@@ -16,8 +18,8 @@ index 0000000..0000000 100644
 +        cbz     x16, .Lml_plan_anon
 +        ldr     x16, [x23, #HDR_LAYER_STRIDE] // only Qwen3 has the nonzero v3 stride
 +        cbz     x16, .Lml_plan_anon             // Qwen3.5 remains on its existing conversion path
-+        ldr     x16, [x9, #ME_FMT]             // 1 = GGUF; 0 = native .asmbin
-+        cmp     x16, #1
++        ldr     x16, [x9, #ME_FMT]             // only native .asmbin may map
++        cmp     x16, #0
 +        b.ne    .Lml_plan_anon
 +        ldr     x17, [x9, #ME_RP]               // zero means file layout needs no repack
 +        cbnz    x17, .Lml_plan_anon
@@ -33,11 +35,11 @@ index 0000000..0000000 100644
 +        cmp     x1, x2
 +        b.ne    .Lml_plan_anon
 +        ldr     x3, [x9, #ME_SEG + SEG_FMT]
-+        ldr     x17, [x9, #ME_TYPE]            // only Q8_0 is byte-identical in file and kernel layout
-+        // Q4_K must use gg_q4k_rows: it permutes packed codes and scale metadata.
++        ldr     x17, [x9, #ME_TYPE]            // only Q8_0 is supported by this native mmap path
++        // Native .asmbin rows are MF_ASMBIN; raw GGUF rows are MF_GG_Q8_0.
 +        cmp     x17, #0
 +        b.ne    .Lml_plan_anon
-+        cmp     x3, #MF_GG_Q8_0
++        cmp     x3, #MF_ASMBIN
 +        b.ne    .Lml_plan_anon
 +        ldr     x4, [x9, #ME_SEG + SEG_SRS]
 +        mov     x17, #0                          // do not clobber x5: huge-page flag accumulator
