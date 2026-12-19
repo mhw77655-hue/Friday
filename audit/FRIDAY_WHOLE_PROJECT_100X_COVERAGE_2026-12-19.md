@@ -195,3 +195,11 @@ Live inspection and allowlisted read-only commands succeeded. This supersedes th
 ### PR #524: private backup exclusion
 
 - Explicit legacy and Android 12+ cloud/device-transfer exclusion resources are now referenced by the manifest; exact-head run #50438969670 remains IN_PROGRESS. Do not merge or claim verified until its full CI completes.
+
+
+## Dependency-policy violation confirmed
+
+- `mobile/app/build.gradle.kts` directly includes `com.google.mlkit:face-detection:16.1.7`.
+- `CameraPresenceController.kt` imports `com.google.mlkit.vision.face.FaceDetection`, `FaceDetector`, and ML Kit `InputImage`, and constructs the detector on the production camera-presence path.
+- This is a Google vendor SDK, even though the current use is on-device and free. The owner constraint is open-source/on-device only and explicitly excludes vendor SDKs, so this dependency is not compliant.
+- It has not yet been replaced. A suitable open-source direction is an Apache-licensed OpenCV Zoo YuNet ONNX detector run through the already-present ONNX Runtime, with facial landmarks used for any needed pose estimate. This replacement needs model-license verification, CPU/battery benchmarks, landmark parity tests, and physical camera validation before removing ML Kit.
