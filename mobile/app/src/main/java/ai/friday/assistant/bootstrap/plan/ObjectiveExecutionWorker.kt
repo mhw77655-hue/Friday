@@ -58,6 +58,14 @@ class ObjectiveExecutionWorker(
                 android.util.Log.i(TAG, "Recovered $recoveredTasks interrupted Builder task(s) from durable checkpoints.")
             }
             store.ensurePhaseAssessmentPackets()
+            val ownerApprovalChild = store.nextOwnerApprovalTask()
+            if (ownerApprovalChild != null) {
+                android.util.Log.i(
+                    TAG,
+                    "Builder work is queued for explicit owner approval; no model or remote provider may self-authorize source changes."
+                )
+                return@withContext Result.success()
+            }
             // Objective F is the Builder's own capability-acquisition milestone.
             // Finish its ready child work before spending provider quota decomposing
             // unrelated roadmap objectives.
