@@ -126,7 +126,7 @@ data class ModelWorkingSetEstimate(
     val convertedWeightBytes: Long,
     val auxiliaryBytes: Long,
     val complete: Boolean,
-    /** Tensor bytes whose native layout is verified for read-only mapping; still charged during initial admission. */
+    /** Reserved for a future verifier-backed native artifact; currently must be zero. */
     val fileBackedWeightBytes: Long = 0L,
     /** Native K+V cache bytes per token, derived from GGUF architecture metadata. */
     val contextBytesPerToken: Long? = null
