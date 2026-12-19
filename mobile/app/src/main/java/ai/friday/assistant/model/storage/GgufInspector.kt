@@ -44,7 +44,7 @@ data class GgufRuntimeMemoryProfile(
  * fingerprint needed for adapter preflight. Runtime compatibility is checked
  * separately by the selected backend.
  */
-data class GgufTensorDescriptor(
+data class GgufGgufTensorDescriptor(
     val name: String,
     val dimensions: List<Long>,
     val type: Long,
@@ -63,7 +63,7 @@ data class GgufNativeConversionSource(
     val tokens: List<ByteArray>,
     val tokenTypes: List<Long>,
     val merges: List<ByteArray>,
-    val tensors: Map<String, GgufTensorDescriptor>
+    val tensors: Map<String, GgufGgufTensorDescriptor>
 )
 
 data class GgufInspection(
@@ -211,6 +211,26 @@ object GgufInspector {
             var chatTemplateFnv1a64: String? = null
             var chatTemplateBytes: Long? = null
             val contextMetadata = mutableMapOf<String, Long>()
+            val nativeLongMetadata = mutableMapOf<String, Long>()
+            val nativeFloatMetadata = mutableMapOf<String, Float>()
+            var tokenizerTokens: List<ByteArray> = emptyList()
+            var tokenizerTokenTypes: List<Long> = emptyList()
+            var tokenizerMerges: List<ByteArray> = emptyList()
+            val nativeLongMetadataKeys = setOf(
+                "qwen3.embedding_length",
+                "qwen3.feed_forward_length",
+                "qwen3.block_count",
+                "qwen3.attention.head_count",
+                "qwen3.attention.head_count_kv",
+                "qwen3.attention.key_length",
+                "qwen3.context_length",
+                "tokenizer.ggml.bos_token_id",
+                "tokenizer.ggml.eos_token_id"
+            )
+            val nativeFloatMetadataKeys = setOf(
+                "qwen3.attention.layer_norm_rms_epsilon",
+                "qwen3.rope.freq_base"
+            )
             val contextMetadataKeys = setOf(
                 "qwen3.block_count",
                 "qwen3.attention.head_count_kv",
@@ -224,11 +244,43 @@ object GgufInspector {
                 val key = readString()
                 val type = readU32()
                 when (key) {
+                    in nativeLongMetadataKeys -> {
+                        require(type == 4L || type == 5L || type == 10L || type == 11L) {
+                            "GGUF $key metadata must be an integer."
+                        }
+                        val value = if (type == 4L || type == 5L) readU32() else readU64()
+                        nativeLongMetadata[key] = value
+                        if (key in contextMetadataKeys) contextMetadata[key] = value
+                    }
                     in contextMetadataKeys -> {
                         require(type == 4L || type == 5L || type == 10L || type == 11L) {
                             "GGUF $key metadata must be an integer."
                         }
                         contextMetadata[key] = if (type == 4L || type == 5L) readU32() else readU64()
+                    }
+                    in nativeFloatMetadataKeys -> {
+                        require(type == 6L || type == 12L) {
+                            "GGUF $key metadata must be a floating-point value."
+                        }
+                        nativeFloatMetadata[key] = if (type == 6L) readF32() else readF64().toFloat()
+                    }
+                    "tokenizer.ggml.tokens" -> {
+                        if (captureNativeConversionData) {
+                            require(type == 9L) { "GGUF tokenizer tokens must be an array." }
+                            tokenizerTokens = readStringArray()
+                        } else skipValue(type)
+                    }
+                    "tokenizer.ggml.token_type" -> {
+                        if (captureNativeConversionData) {
+                            require(type == 9L) { "GGUF tokenizer token types must be an array." }
+                            tokenizerTokenTypes = readIntegerArray()
+                        } else skipValue(type)
+                    }
+                    "tokenizer.ggml.merges" -> {
+                        if (captureNativeConversionData) {
+                            require(type == 9L) { "GGUF tokenizer merges must be an array." }
+                            tokenizerMerges = readStringArray()
+                        } else skipValue(type)
                     }
                     "general.architecture", "general.name" -> {
                         require(type == 8L) { "GGUF $key metadata must be a string." }
@@ -260,7 +312,7 @@ object GgufInspector {
             require(alignment >= 8 && alignment % 8L == 0L) { "GGUF alignment is invalid." }
 
             val tensorTypes = linkedSetOf<Long>()
-            val tensors = ArrayList<TensorDescriptor>(tensorCount.coerceAtMost(100_000L).toInt())
+            val tensors = ArrayList<GgufTensorDescriptor>(tensorCount.coerceAtMost(100_000L).toInt())
             repeat(tensorCount.toInt()) {
                 val tensorName = readString()
                 require(tensorName.isNotBlank()) { "GGUF contains an empty tensor name." }
@@ -273,7 +325,7 @@ object GgufInspector {
                 val offset = readU64()
                 require(offset % alignment == 0L) { "GGUF tensor offset is not correctly aligned." }
                 tensorTypes += tensorType
-                tensors += TensorDescriptor(
+                tensors += GgufTensorDescriptor(
                     name = tensorName,
                     dimensions = dimensions,
                     type = tensorType,
@@ -302,6 +354,21 @@ object GgufInspector {
                 headerAndTokenizerBytes = dataStart,
                 contextBytesPerToken = contextBytesPerToken(architecture!!, contextMetadata)
             )
+            val nativeConversionSource = if (captureNativeConversionData) {
+                GgufNativeConversionSource(
+                    version = version,
+                    architecture = architecture!!,
+                    alignment = alignment,
+                    dataStart = dataStart,
+                    fileBytes = input.length(),
+                    metadataLongs = contextMetadata + nativeLongMetadata,
+                    metadataFloats = nativeFloatMetadata.toMap(),
+                    tokens = tokenizerTokens,
+                    tokenTypes = tokenizerTokenTypes,
+                    merges = tokenizerMerges,
+                    tensors = tensors.associateBy { it.name }
+                )
+            } else null
             return GgufInspection(
                 version = version,
                 architecture = architecture!!,
@@ -316,7 +383,8 @@ object GgufInspector {
                     tensors.any { it.name == "token_embd.weight" && it.type == 12L },
                 chatTemplateFormat = chatTemplateFormat,
                 chatTemplateFnv1a64 = chatTemplateFnv1a64,
-                chatTemplateBytes = chatTemplateBytes
+                chatTemplateBytes = chatTemplateBytes,
+                nativeConversionSource = nativeConversionSource
             )
         }
     }
@@ -342,8 +410,8 @@ object GgufInspector {
 
     private fun mappedDirectWeightBytes(
         architecture: String,
-        tensors: List<TensorDescriptor>,
-        directTensors: List<TensorDescriptor>
+        tensors: List<GgufTensorDescriptor>,
+        directTensors: List<GgufTensorDescriptor>
     ): Long {
         // No GGUF tensor is proven to have the engine's native serialized
         // layout. In particular, GGUF Q8_0 must pass through gg_q8_rows.
@@ -354,7 +422,7 @@ object GgufInspector {
 
     private fun buildRuntimeMemoryProfile(
         architecture: String,
-        tensors: List<TensorDescriptor>,
+        tensors: List<GgufTensorDescriptor>,
         headerAndTokenizerBytes: Long,
         contextBytesPerToken: Long?
     ): GgufRuntimeMemoryProfile {
@@ -379,7 +447,7 @@ object GgufInspector {
         var convertedBytes = 0L
         var auxiliaryBytes = headerAndTokenizerBytes.coerceAtLeast(0L)
         var unknown = 0
-        val directTensors = mutableListOf<TensorDescriptor>()
+        val directTensors = mutableListOf<GgufTensorDescriptor>()
 
         tensors.forEach { tensor ->
             val storageBytes = tensor.storageBytes
