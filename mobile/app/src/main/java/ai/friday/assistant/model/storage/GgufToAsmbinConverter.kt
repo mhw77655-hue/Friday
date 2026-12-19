@@ -206,6 +206,9 @@ internal object GgufToAsmbinConverter {
         require(source.metadataLongs.required("qwen3.context_length") > 0L)
         require(source.metadataLongs.required("tokenizer.ggml.bos_token_id") == BOS_ID.toLong())
         require(source.metadataLongs.required("tokenizer.ggml.eos_token_id") == EOS_ID.toLong())
+        require(source.tokens[BOS_ID].contentEquals("<|im_end|>".toByteArray(Charsets.UTF_8)))
+        require(source.tokens[EOS_ID].contentEquals("<|endoftext|>".toByteArray(Charsets.UTF_8)))
+        require(source.merges.size < HASH_SIZE) { "Tokenizer merge table exceeds the native hash-table capacity." }
         require(source.tensors.keys.none { it == "output.weight" }) {
             "Untied Qwen3 output heads are not supported by the pinned native format."
         }
