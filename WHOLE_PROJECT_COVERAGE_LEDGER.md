@@ -2887,3 +2887,27 @@ Fresh read-only `objectives.status` from the connected phone:
 - `OfflineModelLibrary.importFromUri` still copies, hashes, inspects and atomically installs the raw GGUF; it does not produce a native-layout artifact.
 - `ResidentModelBootstrapWorker` still loads the raw GGUF through the worker. `GgufNativeConversionSource` captures the metadata/tensor descriptors/tokens/merges needed for a converter, but no Kotlin/native converter class or verified `.asmbin` vault path is present.
 - Updated assessment: I did **not** find raw GGUF weights being counted as file-backed in the current PR #523 branch; the earlier undercount appears addressed conservatively in source. However, the native-layout mismatch and missing install-time converter remain unresolved, and there is no physical-device load/peak-RAM evidence. Keep PR #523 Draft and do not merge until converter, artifact verification, conservative working-set accounting, and physical-phone acceptance all pass.
+
+
+## Detailed phone diagnostics and model admission — fresh reads 2026-12-19
+
+### Model runtime (`models.status`)
+- Active provider is `HEURISTIC`, explicitly described as a deterministic fallback, not neural generation. Only available provider is `HEURISTIC`; resident/reasoning/voice/vision tiers are all unloaded and no model handle is cached.
+- Catalog Qwen3 0.6B Q4_K_M: file present, 396,704,416 bytes, catalog installation verified; profile estimates 428 MiB resident weights (205 direct + 218 converted Q8 + 6 auxiliary), but admission is blocked. Required memory 2,507 MiB including 512 MiB worker allowance and 1,536 MiB Android reserve; host estimate 1,966 MiB. Shortfall 541 MiB.
+- Imported Qwen3.5 2B: 1,270,808,032 bytes; Qwen3 0.6B Instruct AWQ: 396,704,416 bytes. Both are present and size-matched, but state is explicitly `PRESENT_SIZE_MATCHED_NOT_CHECKSUM_VERIFIED`; do not treat them as trusted or runnable. Qwen3.5 estimates 1,447 MiB resident and needs 3,526 MiB; host estimate 1,966 MiB; blocked.
+- Resource admission: effective headroom 0 MiB; system available sample 2,303 MiB; total RAM 7,397 MiB; Android threshold 432 MiB; low-memory flag false; thermal level 2, thermal status available but measured; battery 39%, not charging; recent OOM kills 0. The preflight's reason explicitly says thermal pressure is high and to wait for cooling.
+- The model-load failure log contains one classified, retryable `ModelManager.load` failure: `RESOURCE_EXHAUSTION`, attempt 1. This aligns with the preflight block; it is not evidence of a native crash or a model-format defect.
+- No model load was attempted during this audit.
+
+### Process exits
+- Five Friday-package process exits are recorded, all classified `NATIVE_CRASH`: one `ai.friday.assistant:voice` exit and four `ai.friday.assistant:omniroute` exits. Android reports PSS/RSS as zero for these historical exit records; no low-memory kill is recorded. The four OmniRoute process crashes support retiring that gateway; they do not prove the voice crash had the same cause.
+
+### Diagnostics status and voice lifecycle
+- `recent_failure_count=1`; `phone_action_trace_event_count=14`; `crash_record_count=10` (broader crash ledger, not identical to the five process-exit records).
+- Voice lifecycle retains 115 content-free events; 40 are returned per diagnostics read and the result is truncated. Events include recognizer creation/session start, empty recognition results, final transcripts, accepted turns, TTS start/completion, cancellations and reply delivery. No transcript or audio content was exposed.
+- Turn trace is enabled but its detailed record count is unavailable. Shizuku telemetry is available and recent: 2,152 MiB available, 7,397 MiB total, CPU load 24.11%, one helper process, zero helper termination requests. Android ActivityManager reports 2,422 MiB available; the diagnostics snapshot reports 2,413 MiB. The model admission sample differs (1,966 MiB host estimate), so admission uses its own more conservative sample.
+- Shizuku PSI is unavailable; no PSI values are inferred.
+
+### Engineering event ledger
+- `events.observe` reports integrity `VERIFIED`, head sequence **3,533**, head hash `a9b289a8e9c7af215448ae6821c66d5d540e7cdd975edd690dfc82c1d5c2fddf`.
+- The read returned the first 50 events only, with `has_more=true` and `next_cursor=50`. The remaining 3,483 event records were **NOT EXAMINED** individually. Early sample events 1–17 include historical `command_source_revision_mismatch` failures and one `ui_scope_mismatch`; later sampled operations complete. Do not conflate these old engineering-command ledger failures with the single current ModelManager failure.
