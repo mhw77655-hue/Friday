@@ -969,9 +969,10 @@ class CognitiveEngine(
                 // Duplicate carriers of the same fact are all purged. Different
                 // facts with an equal best score are ambiguous: never delete the
                 // first item merely because a common token happened to match.
-                if (winners.map { fingerprint.contentHash(it.second) }.distinct().size != 1) {
-                    return emptyList()
-                }
+                val normalizedWinnerContent = winners.map {
+                    it.second.trim().lowercase().split(Regex("\\s+")).joinToString(" ")
+                }.distinct()
+                if (normalizedWinnerContent.size != 1) return emptyList()
                 return winners.map { it.first to it.second }
             }
 
