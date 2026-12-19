@@ -8,12 +8,33 @@ package ai.friday.assistant.model.storage
  */
 internal object GgufToAsmbinConverter {
     /**
-     * Temporary identity implementation. The regression test intentionally
-     * fails until the scale/value reorder is implemented.
+     * Reorders every GGUF Q8_0 block without dequantizing it.
+     *
+     * The operation is byte-preserving: each block's 32 signed quantized
+     * values are copied first, followed by the original two scale bytes.
+     * A new row is returned so the GGUF source remains immutable.
      */
     internal fun reorderQ8_0Row(ggufRow: ByteArray, elements: Int): ByteArray {
-        require(elements > 0 && elements % 32 == 0) { "Q8_0 row elements must be a positive multiple of 32." }
-        require(ggufRow.size == (elements / 32) * 34) { "GGUF Q8_0 row has an invalid block length." }
-        return ggufRow.copyOf()
+        require(elements > 0 && elements % 32 == 0) {
+            "Q8_0 row elements must be a positive multiple of 32."
+        }
+        val blockCount = elements / 32
+        val expectedBytes = Math.multiplyExact(blockCount, Q8_0_BLOCK_BYTES)
+        require(ggufRow.size == expectedBytes) {
+            "GGUF Q8_0 row has an invalid block length."
+        }
+
+        val nativeRow = ByteArray(expectedBytes)
+        repeat(blockCount) { block ->
+            val sourceOffset = block * Q8_0_BLOCK_BYTES
+            val targetOffset = sourceOffset
+            System.arraycopy(ggufRow, sourceOffset + Q8_0_SCALE_BYTES, nativeRow, targetOffset, Q8_0_VALUES_BYTES)
+            System.arraycopy(ggufRow, sourceOffset, nativeRow, targetOffset + Q8_0_VALUES_BYTES, Q8_0_SCALE_BYTES)
+        }
+        return nativeRow
     }
+
+    private const val Q8_0_VALUES_BYTES = 32
+    private const val Q8_0_SCALE_BYTES = 2
+    private const val Q8_0_BLOCK_BYTES = Q8_0_VALUES_BYTES + Q8_0_SCALE_BYTES
 }
