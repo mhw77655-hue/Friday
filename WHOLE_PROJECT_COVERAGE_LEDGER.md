@@ -2864,3 +2864,17 @@ Fresh read-only `objectives.status` from the connected phone:
 - The failure-to-source trace artifact recorded 46 stack-frame occurrences, but these resolved to Android Binder/Parcel stubs plus the expected simulated VoiceService crash. The trace explicitly says it is navigation evidence, not root-cause proof. No new product failure was established by that trace.
 - The run packaged only an **unverified debug candidate** and test evidence. Mainline signing gate was skipped for this PR branch; no installable signed build was produced from this PR.
 - This verifies the Q8 worker/harness stage only. It does **not** validate raw GGUF direct mapping, install-time conversion, file-backed memory accounting, physical RMX3472 loading, reserve preservation, OOM/ANR behavior, or five-turn continuity. PR #523 remains Draft and must not be merged while the accounting under-count remains.
+
+
+## Fresh connected-phone snapshot — 2026-12-19 (read-only)
+
+- Installed app: `1.0.1516`, versionCode `2516`; source revision `8d4d127ff443ea2ead08c17008d1226f9a953bfb`; Android API 34.
+- Network transport, battery, Shizuku, microphone permission, speech-recognition service and voice host report ready. Network readiness explicitly means active transport only, not verified Internet.
+- Available RAM: **2,413,961,216 bytes** (~2,300 MiB). Available storage: **6,558,106,600 bytes** (~6.11 GiB).
+- Native inference library present; inference service is `SERVICE_READY_NO_MODEL`; model runtime degraded; bootstrap is `WAITING_FOR_HOST_CAPACITY`; active model count 0; active generation count 0; active point embeddings 0.
+- Three GGUF inventory entries = one catalog model + two imported private-vault files. Model import idle; no model load or conversion was started.
+- Voice host is bound/ready, but this is not end-to-end quality proof. Voice events: 115; recognizer-created 26; sessions started 26; cancellations 28; empty results 8; final transcripts 5; accepted turns 4; TTS started/completed 7; replies delivered 4; STT failures 13, last code `PLATFORM_RECOGNIZER_ERROR`.
+- Speech-recognition checks for `en-US` and `ar-EG` report `CHECK_ERROR`. Offline Moonshine English model is present; Arabic Moonshine model is absent; Silero VAD is present. No Kokoro or Nabra Arabic TTS model is present. Android system TTS engine exists, but no acoustic quality acceptance was run.
+- Event count 144; failure count 15. These are aggregate counters, not 15 proven product defects.
+- Engineering command queue: 0 pending, 1,890 completed, 0 quarantined; ledger integrity `VERIFIED`; 3,524 ledger events; capacity 32. Queue is empty and healthy; it is separate from the 67 objective execution tasks.
+- Snapshot privacy flags confirm no conversation text, credentials, model error text, personal files/memory, raw event messages, screen/notification content, transcripts or audio were included.
