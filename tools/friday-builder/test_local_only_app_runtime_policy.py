@@ -22,11 +22,24 @@ class LocalOnlyAppRuntimePolicyTest(unittest.TestCase):
         self.assertNotIn("OmniRouteRuntimeService", manifest)
         self.assertNotIn('android:process=":omniroute"', manifest)
 
-    def test_production_turn_assembly_gates_external_provider_pools_off(self):
+    def test_single_runtime_policy_disables_every_remote_ai_path(self):
+        policy = self.read("mobile/app/src/main/java/ai/friday/assistant/policy/FridayLocalOnlyPolicy.kt")
+        for name in (
+            "externalInferenceEnabled",
+            "builderCloudEnabled",
+            "remotePhoneDecisionEnabled",
+            "embeddedOmniRouteEnabled",
+        ):
+            self.assertRegex(policy, rf"const val {name}: Boolean = false")
+
         source = self.read("mobile/app/src/main/java/ai/friday/assistant/onefriday/TurnPathAssembly.kt")
-        self.assertIn("FridayLocalOnlyPolicy", source)
-        self.assertIn("externalInferenceEnabled", source)
-        self.assertIn("builderCloudEnabled", source)
+        self.assertIn("FridayLocalOnlyPolicy.externalInferenceEnabled", source)
+        self.assertIn("FridayLocalOnlyPolicy.builderCloudEnabled", source)
+
+        ports = self.read("mobile/app/src/main/java/ai/friday/assistant/onefriday/AndroidPlatformPorts.kt")
+        self.assertIn("override fun cloudProviders(): List<CloudProvider> = emptyList()", ports)
+        self.assertIn("override fun builderCloudProviders()", ports)
+        self.assertNotIn("OmniRouteCloudProvider", ports)
 
     def test_phone_action_decision_path_never_constructs_jev_client(self):
         engine = self.read("mobile/app/src/main/java/ai/friday/assistant/FridayEngine.kt")
@@ -54,6 +67,10 @@ class LocalOnlyAppRuntimePolicyTest(unittest.TestCase):
         self.assertNotIn("NODE_MOBILE_ROOT", cmake)
         self.assertNotIn("libnode.so", cmake)
         self.assertNotIn("friday_omniroute_runtime", cmake)
+        release = self.read(".github/workflows/release.yml")
+        self.assertNotIn("friday-omniroute-android-runtime", release)
+        self.assertNotIn("prepare_omniroute_android.sh", release)
+        self.assertNotIn("libnode.so", release)
 
     def test_node_gateway_sources_are_not_shipped(self):
         self.assertFalse((APP / "src/main/cpp/omniroute_node_jni.cpp").exists())
