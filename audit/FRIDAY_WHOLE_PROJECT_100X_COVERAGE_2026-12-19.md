@@ -149,3 +149,26 @@ Live inspection and allowlisted read-only commands succeeded. This supersedes th
 
 - Diagnose the Builder's explicit cloud-only design against the zero-cost/offline requirement. The current production worker and candidate executor deliberately do not consult local models; the live Builder has no configured cloud resource and is blocked. No change is made yet because a safe local route must preserve the existing authority, privacy and resource-admission boundaries.
 - Keep PR #523 draft and do not merge it while memory accounting under-counts or any required model/physical acceptance gate remains unmet.
+
+
+## Additional delivery and architecture evidence
+
+### Signed mainline installable artifact
+
+- Main CI run #50227605518 on commit `35e6cd8a079a2996505c9b3f8fe5bf12d2541542` completed its signed-release job successfully.
+- It built `1.0.1520`, versionCode `2520`, with the permanent release keystore. CI verified APK Signature Scheme v2 and certificate SHA-256 `fd84811f911585d8152dc2bfff700d8fce36d5a07df392be89f91d5646a6d1b8`.
+- The currently installed phone build 1.0.1516 / versionCode 2516 was built by run #50145232630 and has the same certificate fingerprint. The 1.0.1520 artifact is therefore a same-signature, higher-version candidate for an in-place update.
+- Artifact `friday-signed-release-1520` was downloaded and inspected. The extracted APK is `/mnt/data/Friday-1.0.1520.apk`, 201,650,120 bytes; SHA-256 `3056933e72815dd168a6f74fe975f0032e0884268ded770c9cae8888cf9a806d`, matching the signed-release metadata.
+- This is a signed, installable mainline candidate, NOT a new code fix and NOT installed on the phone. The GitHub Release publication step was skipped; the latest published release remains 1.0.1178. The candidate is preserved as a CI artifact.
+
+### APK-size and embedded-runtime finding
+
+- The 1.0.1520 release APK is 201,650,120 bytes (~192.3 MiB). Largest entries include `assets/omniroute-runtime.zip` at 131,001,451 bytes and `lib/arm64-v8a/libnode.so` at 94,827,640 bytes; ONNX Runtime is another 25,831,632 bytes.
+- The embedded Node/OmniRoute runtime is a cloud-provider management/runtime substrate, not Friday's offline neural inference engine. The live Builder has zero configured cloud resources and is BLOCKED; the production cognitive ModelManager explicitly keeps CloudModelRouter outside the human conversation model manager.
+- This creates a high-leverage size/resource question: the app ships a very large optional cloud runtime even though the current product is offline-first and no cloud resource is configured. Do not remove it blindly: the owner-facing provider dashboard and Builder tests currently exercise it. A safe next design is to isolate the cloud runtime as an optional build/feature or remove it only after proving all production entry points and tests no longer depend on it. APK size reduction potential is substantial, but no reduction is claimed yet.
+
+### Corrected Q8 diagnostic execution record
+
+- Commits `faf5bebf7b061e0bac605c35c24e3f7c79030756` and `7fe751c5890d1246883f19b9bec936d5a9139cd4`, already present on PR #523 before this audit's edits, had added `run_checked` stderr preservation and binary QEMU output handling. My subsequent duplicate helper/test commits (`40f5eb4`, `59f40e0`) were redundant.
+- I removed those duplicate changes in cleanup commit `f8882fb1ffe4b731bae3a8b3bbb52faf871633bd`, restoring the file to the already-existing implementation. No inference behavior or memory accounting was changed by this audit.
+- CI run #50439155988 is now validating the cleaned exact head. The earlier run #50438864721 was cancelled by the cleanup push. The underlying real-model Q8 assembly result remains pending; no root cause or fix is claimed.
