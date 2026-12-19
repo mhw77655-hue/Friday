@@ -18,6 +18,8 @@ data class GgufRuntimeMemoryProfile(
     val unknownTensorCount: Int = 0,
     /** Direct matrix bytes the pinned worker can map as one contiguous GGUF range. */
     val fileBackedWeightBytes: Long = 0L,
+    /** Raw GGUF inspection never proves engine-native layout; only a verified .asmbin inspector may set this. */
+    val fileBackedLayoutVerified: Boolean = false,
     /** Native K+V cache bytes allocated per token by the pinned AArch64 engine. */
     val contextBytesPerToken: Long? = null
 ) {
