@@ -177,3 +177,10 @@ Builder is a separate systemic blocker: current runtime has neither a free cloud
 
 ### Release publication control clarification
 The signed-release workflow has `contents: write` and uses the workflow `GITHUB_TOKEN`. Its `publish_release` dispatch input defaults to false; a successful mainline run creates a signed candidate artifact without publishing a GitHub Release. The run #50227605518 passed signing verification and intentionally preserved the artifact while skipping publication. No credential gap was observed.
+
+
+## Q8 assembler failure root cause and correction — 2026-12-19
+
+- The diagnostic-enhanced CI run #50439155988 exposed the exact error: `q8_test.s:13: Error: immediate cannot be moved by a single instruction`.
+- Generated harness line 13 was `ldr x2, =#<output_size>`. GNU AArch64 assembler treated the `#` as an immediate form, which cannot encode the large real-model output size in a single instruction. This was a harness-generation bug, not evidence of an invalid `gg_q8_rows` routine.
+- Corrected the pseudo-op to `ldr x2, =<output_size>` (literal-pool load) in PR #523 branch commit `6e035798f2807ada604e597c5675c99ecc671faf`. The previous failure is the before measurement; the fix has been committed and CI run #50440368012 is in progress. Do not call this verified until the actual-model Q8 test, full CI and installable artifact pass.
