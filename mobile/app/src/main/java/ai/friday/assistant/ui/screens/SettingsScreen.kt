@@ -10,7 +10,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.os.Build
 import android.provider.Settings
-import android.webkit.CookieManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
@@ -65,19 +64,8 @@ import java.io.File
 import org.json.JSONObject
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import ai.friday.assistant.aiworkforce.table.ChatGPTPlanSeat
-import ai.friday.assistant.aiworkforce.table.ChatGPTPlanAuth
-import ai.friday.assistant.aiworkforce.table.ChatGPTPlanBackgroundConsentStore
-import ai.friday.assistant.cloud.AnthropicApiKeyStore
-import ai.friday.assistant.cloud.AnthropicMessagesProvider
 import ai.friday.assistant.cloud.CloudResult
-import ai.friday.assistant.cloud.OmniRouteCloudProvider
-import ai.friday.assistant.cloud.OmniRouteManagementClient
-import ai.friday.assistant.ui.components.OmniRouteEmbeddedBrowser
-import ai.friday.assistant.cloud.OmniRouteManagementLoginResult
-import ai.friday.assistant.cloud.OmniRouteCredentialStore
 import ai.friday.assistant.update.FridayPackageInstaller
-import ai.friday.assistant.runtime.OmniRouteRuntimeService
 import ai.friday.assistant.update.FridayShizukuPackageInstaller
 import ai.friday.assistant.update.FridayUpdateClient
 import ai.friday.assistant.update.FridayUpdateNotifications
