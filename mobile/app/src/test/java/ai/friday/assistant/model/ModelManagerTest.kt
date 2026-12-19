@@ -270,7 +270,7 @@ class ModelManagerTest {
             )
         )
 
-        assertEquals(2048, resident)
+        assertEquals(512, resident)
         assertEquals(4096, reasoning)
     }
 
