@@ -1,6 +1,7 @@
 package ai.friday.assistant.model.asm
 
 import ai.friday.assistant.model.storage.GgufRuntimeMemoryProfile
+import ai.friday.assistant.symbiosis.ModelWorkingSetEstimate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -44,6 +45,19 @@ class NanoAwareWorkingSetEstimateTest {
                 fileBackedWeightBytes = 64L * 1024L * 1024L,
                 contextBytesPerToken = 229_376L
             )
+        )
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun directWorkingSetConstructionCannotForgeFileBackedProof() {
+        ModelWorkingSetEstimate(
+            modelFileBytes = 128L,
+            directWeightBytes = 64L,
+            convertedWeightBytes = 0L,
+            auxiliaryBytes = 0L,
+            complete = true,
+            fileBackedWeightBytes = 64L,
+            contextBytesPerToken = 8L
         )
     }
 
