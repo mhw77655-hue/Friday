@@ -74,8 +74,6 @@ class FridayEngineeringCommandBridgeModelStatusTest {
             convertedWeightBytes = 0L,
             auxiliaryBytes = 12L * mib,
             unknownTensorCount = 0,
-            fileBackedWeightBytes = 600L * mib,
-            fileBackedLayoutVerified = true,
             contextBytesPerToken = bytesPerToken
         )
         val workingSet = ModelWorkingSetEstimate(
@@ -85,7 +83,6 @@ class FridayEngineeringCommandBridgeModelStatusTest {
             auxiliaryBytes = profile.auxiliaryBytes,
             complete = profile.hasCompleteEstimate,
             fileBackedWeightBytes = profile.fileBackedWeightBytes,
-            fileBackedLayoutVerified = profile.fileBackedLayoutVerified,
             contextBytesPerToken = bytesPerToken
         )
         val host = HostResourceState(
@@ -109,7 +106,7 @@ class FridayEngineeringCommandBridgeModelStatusTest {
         assertEquals("admitted", json.getString("status"))
         assertEquals(229_376L, json.getLong("context_bytes_per_token"))
         assertEquals(112L, json.getLong("estimated_context_memory_mb"))
-        assertEquals(2_172L, json.getLong("required_memory_mb"))
+        assertEquals(2_772L, json.getLong("required_memory_mb"))
     }
 
     @Test
