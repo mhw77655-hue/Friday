@@ -172,3 +172,26 @@ Live inspection and allowlisted read-only commands succeeded. This supersedes th
 - Commits `faf5bebf7b061e0bac605c35c24e3f7c79030756` and `7fe751c5890d1246883f19b9bec936d5a9139cd4`, already present on PR #523 before this audit's edits, had added `run_checked` stderr preservation and binary QEMU output handling. My subsequent duplicate helper/test commits (`40f5eb4`, `59f40e0`) were redundant.
 - I removed those duplicate changes in cleanup commit `f8882fb1ffe4b731bae3a8b3bbb52faf871633bd`, restoring the file to the already-existing implementation. No inference behavior or memory accounting was changed by this audit.
 - CI run #50439155988 is now validating the cleaned exact head. The earlier run #50438864721 was cancelled by the cleanup push. The underlying real-model Q8 assembly result remains pending; no root cause or fix is claimed.
+
+
+## Phase 5 — new diagnoses and fixes submitted (verification pending)
+
+### PR #523: confirmed failure was in the test harness, not yet a Q8 layout verdict
+
+- Exact diagnostic from run #50439155988: GNU AArch64 assembler rejected generated harness line 13 with `immediate cannot be moved by a single instruction`. The failing statement was `mov x2, #<output_size>`; the actual model's output byte count is too large for that single-instruction immediate encoding.
+- This is a harness construction defect. It does NOT prove the Q8_0 row conversion is wrong or correct; the test failed before completing the native row/dequantization check.
+- Changed the harness to use the AArch64 literal-load pseudo-instruction `ldr x2, =<output_size>` in commit `e94aceb3cba5b6a7454b4262b7275879117cd61a`.
+- New exact-head run #50440026080 is queued. PR #523 remains draft and unmergeable while memory accounting under-counts; no accounting change was made.
+
+### PR #525: confirmed wrong-memory-selection bug and test harness failures
+
+- JUnit artifacts from failed run #50340952282 show AC1 and AC2 both failed: forgetting source M3 left M3 untombstoned, and adapter retraining retained M3 while excluding M1. The production target resolver used `any` token overlap and selected the first memory sharing a common token such as “code”, rather than the actual phrase. This is a real risk of forgetting the wrong fact.
+- Added an ambiguous-fragment regression test: “forget code” must not select the first of several unrelated memories.
+- Production fix in `CognitiveEngine`: rank matches by fraction of query tokens, require at least 0.75 overlap, select only a unique best content family, and ask for a more distinctive detail when matches are ambiguous. Exact duplicate carriers of the same content are still purged together.
+- The same failed run also exposed three test-harness defects: Android tombstone fixture did not create its parent directory; one JUnit test returned the Boolean from `deleteRecursively()` instead of Unit; a test-only `FridaySeedSubstrate(journal, tombstoneStore)` overload added an un-injected wall-clock read. Added root creation, explicit Unit return, injected test clock, and removed the redundant constructor.
+- Commits on PR #525: ambiguous regression test `6b692d74d96d021cc0b2f208032ee447c87a6c54`; JUnit return `96f15df9f238f9d13ce2a75dfc8072f564d19cbb`; Android fixture `b2e4dee98228513f3b73689f81fd9209333a911b`; injected clock test `8df192af7bd8ed58e7e4fa3ad01d93a460a98aad`; production clock fix `c047772fa985fb86089496b99b2c49f90e7928b7`; production forget resolution `981bec1fceb5b2c75fb08d237b0d07ec4a2a057c`.
+- Exact-head run #50439954706 is IN_PROGRESS. No memory-forgetting improvement is claimed verified until all JVM and Android instrumented gates pass and the installed production path is verified.
+
+### PR #524: private backup exclusion
+
+- Explicit legacy and Android 12+ cloud/device-transfer exclusion resources are now referenced by the manifest; exact-head run #50438969670 remains IN_PROGRESS. Do not merge or claim verified until its full CI completes.
