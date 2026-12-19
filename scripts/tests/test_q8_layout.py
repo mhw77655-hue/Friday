@@ -102,7 +102,7 @@ _start:
     bl gg_q8_rows
     mov x0, #1
     adr x1, q8_output
-    ldr x2, =#{output_size}
+    ldr x2, ={output_size}
     mov x8, #64
     svc #0
     mov x0, #0
