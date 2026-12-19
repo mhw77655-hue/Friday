@@ -126,3 +126,26 @@ Live inspection and allowlisted read-only commands succeeded. This supersedes th
 - Git object database/packfile history bloat and complete dependency graph size.
 - Full external repository/service dependency and reachability audit.
 - Raw device crash logs, per-process detailed telemetry history, private memory contents, and full objective task ledger details beyond the allowlisted status snapshot. Private data and secrets were intentionally not requested.
+
+
+## Phase 5 execution log (in progress; no product acceptance claimed)
+
+### Inference validation diagnostics — PR #523 branch
+
+- Baseline: run #50436583124 failed after 1,097 seconds. The real-model Q8_0 test raised a CalledProcessError at test_q8_layout.py:113, while stderr was discarded from the surfaced failure.
+- Test-first commit: `40f5eb490d3f961c6f249578b301aba6b1414acb` adds `test_assembler_failure_preserves_stderr_for_diagnosis`, using a mocked assembler failure with an explicit stderr marker.
+- Implementation commit: `59f40e0a1734a3673cc4706431c165a92b18fac3` adds `run_checked_command` and routes assembler/linker invocations through it, preserving command, exit code, stdout and stderr in a failing assertion.
+- Current exact-head run: #50438864721 on `59f40e0a1734a3673cc4706431c165a92b18fac3`; status IN_PROGRESS at last check. This is diagnostic visibility only, not a Q8 correctness fix, memory-accounting fix, worker acceptance or permission to merge.
+
+### Private vault backup exclusion — PR #524 branch
+
+- Confirmed main's manifest omitted `android:allowBackup`; Android's default is true. PR #524 was draft and had tests requiring explicit legacy and Android 12+ backup rules, but its prior diff added no XML rules or manifest references. The prior test contract could not pass with only `allowBackup=false`.
+- Added explicit `android:fullBackupContent="@xml/backup_rules"` and `android:dataExtractionRules="@xml/data_extraction_rules"` references while retaining `android:allowBackup="false"`.
+- Added legacy exclusions for root, file, database, sharedpref and external domains; added the same exclusions for both cloud-backup and device-transfer.
+- Commits: `1a90f7a01c6f880398af51b63f7d933008c7b74c`, `903585f5aee314f19cb5d26ba25d6543bfa8dcd2`, `dd72b802ad826e125e0bb3940fd2b061337f0a60`.
+- Current exact-head run #50438969670 on `dd72b802ad826e125e0bb3940fd2b061337f0a60` was IN_PROGRESS at last check. No security fix is called verified or merge-ready until this run passes and the resulting manifest/resources are checked in the built APK.
+
+### Next independent work
+
+- Diagnose the Builder's explicit cloud-only design against the zero-cost/offline requirement. The current production worker and candidate executor deliberately do not consult local models; the live Builder has no configured cloud resource and is blocked. No change is made yet because a safe local route must preserve the existing authority, privacy and resource-admission boundaries.
+- Keep PR #523 draft and do not merge it while memory accounting under-counts or any required model/physical acceptance gate remains unmet.
