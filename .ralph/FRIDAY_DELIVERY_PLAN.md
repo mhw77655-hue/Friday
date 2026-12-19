@@ -5332,3 +5332,11 @@ PR #523 is one item in the wider ledger. Do not merge it while memory accounting
 The current `com.google.mlkit:face-detection` dependency is a vendor SDK and is not compliant with this constraint; replace it with a verified open-source on-device alternative before claiming full dependency compliance. The former OVH/OpenCode Builder workflow is disabled and its proxy removed. Older cloud-oriented architecture and provider-seat documents are historical/future proposals only where they conflict with this section.
 
 This section records the current execution boundary; it does not claim the local neural model, local Builder, Arabic voice model provisioning or full product acceptance is already complete.
+
+### 50.6 Verification and phone-only delivery
+
+- The latest 2026-12-19 engineering directive requires test-first fixes: add a regression test, record the failing evidence, implement, run focused and broader verification, then measure again. Earlier historical notes discouraging automated tests or emulator jobs are superseded for this execution.
+- GitHub CI is the only build/sign/release path because the owner works from a phone. Do not ask the owner to run local shell commands when CI can perform the work.
+- CI and emulator results are necessary engineering evidence, not proof that Friday works on the handset. A product claim that depends on Android OEM behaviour, model loading, camera/microphone, memory pressure, voice or app lifecycle still requires the corresponding target-phone observation and exact installed version/source revision.
+- Never claim success from a green workflow alone. Record failures, skipped jobs, flaky tests, artifacts, build versionCode, source SHA, device status and remaining gaps. Preserve the last known-good installable artifact.
+- Do not lower memory reserves, bypass permissions, disable security gates or mark a capability available merely to make a test/build pass.
