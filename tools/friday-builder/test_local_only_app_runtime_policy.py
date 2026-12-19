@@ -102,6 +102,11 @@ class LocalOnlyAppRuntimePolicyTest(unittest.TestCase):
         for relative in retired_workers:
             self.assertFalse((ROOT / relative).exists(), f"Cloud-only Builder worker remains: {relative}")
 
+        legacy_worker = self.read("mobile/app/src/main/java/ai/friday/assistant/bootstrap/plan/ObjectiveCloudDecompositionWorker.kt")
+        self.assertIn("LEGACY_CLOUD_WORK_DISABLED", legacy_worker)
+        self.assertNotIn("CloudModelRouter", legacy_worker)
+        self.assertNotIn("OmniRoute", legacy_worker)
+
     def test_external_ai_provider_implementations_are_not_shipped(self):
         retired = (
             "mobile/app/src/main/java/ai/friday/assistant/aiworkforce/table/ChatGPTPlanAuth.kt",
