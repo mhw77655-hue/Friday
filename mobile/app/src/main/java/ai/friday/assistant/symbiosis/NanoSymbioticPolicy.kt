@@ -128,6 +128,8 @@ data class ModelWorkingSetEstimate(
     val complete: Boolean,
     /** Direct-layout tensor bytes backed by the verified read-only model mapping. */
     val fileBackedWeightBytes: Long = 0L,
+    /** True only for an integrity-verified artifact whose tensor payload is in native engine layout. */
+    val fileBackedLayoutVerified: Boolean = false,
     /** Native K+V cache bytes per token, derived from GGUF architecture metadata. */
     val contextBytesPerToken: Long? = null
 ) {
@@ -135,6 +137,9 @@ data class ModelWorkingSetEstimate(
         require(modelFileBytes > 0L)
         require(directWeightBytes >= 0L && convertedWeightBytes >= 0L && auxiliaryBytes >= 0L)
         require(fileBackedWeightBytes in 0L..directWeightBytes)
+        require(fileBackedWeightBytes == 0L || fileBackedLayoutVerified) {
+            "GGUF tensor bytes cannot be classified as file-backed without verified native engine layout."
+        }
         require(contextBytesPerToken == null || contextBytesPerToken > 0L)
         require(!complete || contextBytesPerToken != null) {
             "A complete GGUF working-set estimate must include native K/V cache geometry."
