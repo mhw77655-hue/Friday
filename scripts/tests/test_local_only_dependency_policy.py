@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+"""Fail the Android build if a proprietary ML Kit SDK is reintroduced.
+
+Friday's runtime policy is open-source and on-device. This guard specifically
+covers the bundled Google ML Kit face-detection SDK, which is not open source
+and was only referenced by an unreachable VisionScreen prototype.
+"""
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+APP = ROOT / "mobile" / "app"
+
+
+class LocalOnlyDependencyPolicyTest(unittest.TestCase):
+    def test_no_google_mlkit_dependency_or_import(self):
+        candidates = [APP / "build.gradle.kts"]
+        source = APP / "src" / "main" / "java"
+        candidates.extend(source.rglob("*.kt"))
+        offenders = []
+        for path in candidates:
+            if not path.is_file():
+                continue
+            text = path.read_text(encoding="utf-8", errors="replace")
+            if "com.google.mlkit" in text:
+                offenders.append(str(path.relative_to(ROOT)))
+        self.assertEqual(
+            [],
+            offenders,
+            "Proprietary Google ML Kit must not ship in the open-source/on-device app: "
+            + ", ".join(offenders),
+        )
+
+    def test_vision_prototype_is_not_a_production_entry_point(self):
+        nav = APP / "src" / "main" / "java" / "ai" / "friday" / "assistant" / "ui" / "navigation" / "FridayNavHost.kt"
+        text = nav.read_text(encoding="utf-8")
+        self.assertNotIn("VisionScreen", text)
+        self.assertNotIn("vision", text.lower())
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
