@@ -36,6 +36,13 @@ class LocalOnlyDependencyPolicyTest(unittest.TestCase):
         text = nav.read_text(encoding="utf-8")
         self.assertNotIn("VisionScreen", text)
         self.assertNotIn("vision", text.lower())
+        source = APP / "src" / "main" / "java"
+        references = []
+        for path in source.rglob("*.kt"):
+            source_text = path.read_text(encoding="utf-8", errors="replace")
+            if "VisionScreen" in source_text or "CameraPresenceController" in source_text:
+                references.append(str(path.relative_to(ROOT)))
+        self.assertEqual([], references, "Unreachable ML Kit vision prototype references remain: " + ", ".join(references))
 
 
 if __name__ == "__main__":
