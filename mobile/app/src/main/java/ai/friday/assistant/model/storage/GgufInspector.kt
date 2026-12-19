@@ -18,8 +18,6 @@ data class GgufRuntimeMemoryProfile(
     val unknownTensorCount: Int = 0,
     /** Direct matrix bytes the pinned worker can map as one contiguous GGUF range. */
     val fileBackedWeightBytes: Long = 0L,
-    /** Raw GGUF inspection never proves engine-native layout; only a verified .asmbin inspector may set this. */
-    val fileBackedLayoutVerified: Boolean = false,
     /** Native K+V cache bytes allocated per token by the pinned AArch64 engine. */
     val contextBytesPerToken: Long? = null
 ) {
@@ -29,9 +27,8 @@ data class GgufRuntimeMemoryProfile(
             auxiliaryBytes
         )
         require(directWeightBytes >= 0L && convertedWeightBytes >= 0L && auxiliaryBytes >= 0L)
-        require(fileBackedWeightBytes in 0L..totalWeightBytes)
-        require(fileBackedWeightBytes == 0L || fileBackedLayoutVerified) {
-            "GGUF tensors cannot be classified as file-backed without verified native engine layout."
+        require(fileBackedWeightBytes == 0L) {
+            "No verified native-layout artifact path is installed; all GGUF weight bytes must remain anonymous."
         }
     }
 
