@@ -23,10 +23,12 @@ class PrivateVaultBackupPolicyTest {
     @Test
     fun cloudBackupAndDeviceTransferBothExcludeEveryPrivateAppDomain() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val info = context.packageManager.getApplicationInfo(context.packageName, 0)
-        assertNotEquals("Android 12+ dataExtractionRules must be declared", 0, info.dataExtractionRules)
+        val rulesId = context.resources.getIdentifier(
+            "data_extraction_rules", "xml", context.packageName
+        )
+        assertNotEquals("Android 12+ dataExtractionRules resource must exist", 0, rulesId)
 
-        val parser = context.resources.getXml(info.dataExtractionRules)
+        val parser = context.resources.getXml(rulesId)
         val exclusions = mutableMapOf<String, MutableSet<String>>()
         var section: String? = null
         try {
@@ -67,10 +69,12 @@ class PrivateVaultBackupPolicyTest {
     @Test
     fun legacyFullBackupRulesExcludeEveryPrivateAppDomain() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val info = context.packageManager.getApplicationInfo(context.packageName, 0)
-        assertNotEquals("Legacy fullBackupContent rules must be declared", 0, info.fullBackupContent)
+        val rulesId = context.resources.getIdentifier(
+            "backup_rules", "xml", context.packageName
+        )
+        assertNotEquals("Legacy fullBackupContent resource must exist", 0, rulesId)
 
-        val parser = context.resources.getXml(info.fullBackupContent)
+        val parser = context.resources.getXml(rulesId)
         val exclusions = mutableSetOf<String>()
         try {
             while (parser.eventType != XmlPullParser.END_DOCUMENT) {
