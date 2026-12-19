@@ -300,6 +300,7 @@ internal object GgufToAsmbinConverter {
         tokenTypes: List<Long>,
         merges: List<ByteArray>
     ) {
+        val blobStart = output.filePointer
         val ids = HashMap<String, Int>(tokens.size * 2)
         tokens.forEachIndexed { index, token -> ids.putIfAbsent(token.asLatin1Key(), index) }
         val byteToUnicode = byteToUnicode()
@@ -393,13 +394,13 @@ internal object GgufToAsmbinConverter {
             val key = (left.toLong() shl 32) or (right.toLong() and 0xffffffffL)
             var slot = ((key * FIB_MULT) ushr (64 - HASH_BITS)).toInt() and HASH_MASK
             while (true) {
-                val rankOffset = offHash + slot.toLong() * HASH_ENTRY_BYTES + 12L
+                val rankOffset = blobStart + offHash + slot.toLong() * HASH_ENTRY_BYTES + 12L
                 output.seek(rankOffset)
                 val existingRank = readIntLe(output)
                 if (existingRank == -1) {
                     entry.clear()
                     entry.putLong(key).putInt(merged).putInt(rank)
-                    output.seek(offHash + slot.toLong() * HASH_ENTRY_BYTES)
+                    output.seek(blobStart + offHash + slot.toLong() * HASH_ENTRY_BYTES)
                     output.write(entry.array())
                     break
                 }
@@ -407,7 +408,7 @@ internal object GgufToAsmbinConverter {
             }
         }
         output.seek(hashEnd)
-        writeZeroes(output, blobSize - hashEnd)
+        writeZeroes(output, blobStart + blobSize - hashEnd)
     }
 
     private fun byteToUnicode(): Map<Int, Int> {
