@@ -63,7 +63,7 @@ Status definitions: **FOUND** = enumerated/located; **EXAMINED** = contents/resu
 | Tests | test paths found in CI/logs; Q8 test inspected | Q8 test and script inspected | Every test and whether it can fail; coverage and mutation quality |
 | Dependencies/licenses | Gradle root config found | root plugins sampled | full Gradle graph, native vendored dependencies and license inventory |
 | Other repos/services | pinned `jpr5/llm.asm`, `ggml-org/llama.cpp`, `Qwen/Qwen3-0.6B-GGUF`, OmniRoute embedded runtime surfaced in scripts/workflow | pins/roles sampled | live external repo/service health, full provenance/license review |
-| Connected phone | plan/report references identify RMX3472 | historical device evidence read | live connection unavailable here; current telemetry/crashes/model/runtime/install/source-vs-main not freshly queried |
+| Connected phone | enrolled phone connected; live inspection v5 and typed read-only commands available | fresh snapshot, model status, runtime, diagnostics, process exits, objective ledger, Builder and task inbox examined | raw crash text, transcripts, screen contents and personal memory are intentionally not exposed; no privileged model-load/UI/memory-write action attempted |
 
 ## Latest CI evidence inspected
 
@@ -88,3 +88,36 @@ Status definitions: **FOUND** = enumerated/located; **EXAMINED** = contents/resu
 3. Add a regression assertion that preserves subprocess stderr on failure; run the focused test, then the exact-head CI.
 4. Keep PR #523 Draft and unmerged until memory accounting, native conversion, real-model golden and physical RMX3472 acceptance all pass.
 5. Rank/execute the highest-leverage product blocker after Phase 4; every claimed improvement needs before/after measurements and a versionCode-bound installable build.
+
+
+## Live enrolled-phone inspection — 2026-12-19 (fresh, read-only)
+
+Connection status: connected, enrolled, not revoked; snapshot fresh. Installed app is `1.0.1516`, versionCode `2516`, source revision `8d4d127ff443ea2ead08c17008d1226f9a953bfb`. Comparing that revision to main shows main is five commits ahead and the device revision is an ancestor (no code commits behind main). This is now direct handset evidence, not a historical report.
+
+### Runtime and resource facts
+- Android API 34; network transport reports ready (not proof of internet); battery 18%, not charging.
+- System available memory: ~2,741 MiB (Android ActivityManager); Shizuku/kernel MemAvailable ~2,411 MiB; total RAM 7,397 MiB; Android low-memory false; thermal level 0; aggregate CPU busy ~24.14%; no recent OOM kills in the reported 15-minute window.
+- Friday process PSS: 59 MiB. Shizuku telemetry age ~59 seconds. PSI unavailable. One Shizuku helper process observed; no init-parented helper candidate and no termination requested/verified.
+- Inference service is SERVICE_READY, backend `aarch64.asm.nano`, native library present; zero active models, zero active generations, zero point-embedding jobs. Provider is HEURISTIC and explicitly marked deterministic fallback, not neural generation.
+- Model bootstrap is `WAITING_FOR_HOST_CAPACITY`; model import is IDLE. Three GGUF files are present by path/size: one catalog model (396,704,416 bytes) and two imported private-vault models.
+- Catalog Qwen3 0.6B preflight is blocked: estimated resident 428 MiB (direct 205, Q8-converted 218, auxiliary 6); required 2,507 MiB versus 2,411 MiB host availability, a 96 MiB shortfall under the current policy. Imported Qwen3.5 2B preflight is blocked: estimated resident 1,447 MiB (direct 532, converted 903, auxiliary 13); required 3,526 MiB versus 2,411 MiB, a 1,115 MiB shortfall. Neither model is loaded. No attempt was made to bypass admission or reduce the protected reserve.
+- Runtime provider connections: none active; no available remote runtimes reported.
+
+### Voice and crash facts
+- Voice host BOUND and READY, ping latency 3 ms, zero restarts. On-device speech recognizer reports available; Egyptian Arabic and English system locale checks remain CHECK_PENDING.
+- Offline inventory advertises Sherpa Moonshine v2 Arabic/English, but the Arabic model files are not present; Moonshine English is present. Silero VAD is present/READY. Listed TTS model files are absent; Android system TTS exists.
+- 115 retained voice-turn events: 26 recognizer creations, 26 sessions started, 28 cancellations, 8 empty results, 5 final transcripts, 4 accepted turns, 7 TTS starts/completions, 4 reply deliveries. 13 STT failures; last code `PLATFORM_RECOGNIZER_ERROR`. This does not establish Egyptian Arabic end-to-end quality.
+- Diagnostics report 10 crash records; process-exit summary has 5 `NATIVE_CRASH` records (one `:voice`, four `:omniroute`); no Android LOW_MEMORY exit reason in the captured set. One recent classified ModelManager failure: `RESOURCE_EXHAUSTION`, retryable, recovery action RETRY.
+- Diagnostics returned no raw crash text, as designed.
+
+### Objective/Builder/ledger facts
+- Engineering ledger integrity VERIFIED; head sequence 3,473; event count 3,472 in the snapshot; command queue empty (0 pending), 1,864 completed commands, 0 quarantined; capacity 32.
+- All seven objectives are UNASSESSED except F and G marked REASSESSMENT_REQUIRED. All nine phases are REASSESSMENT_REQUIRED, with zero evidence references and no last-verified timestamps.
+- Objective execution state: `OBJECTIVE_ASSESSMENTS_QUEUED_AWAITING_DECOMPOSITION`; 67 tasks. Several A tasks are STALE_PLAN_CHANGED with dependency state NOT_EXTRACTED_FROM_CANONICAL_PLAN. B/C/D/E objective assessments are BLOCKED after six decomposition attempts due to no-additional-payment Builder resource rate limits; retry budget exhausted and owner action required.
+- Builder: BLOCKED, no cloud Builder resource, no local execution authorization, local investigation unavailable, local source synthesis disabled, no resident/reasoning/local model available. GitHub repository credential is configured. No task was kicked or approved.
+- Task Inbox: 5 retained entries; 4 COMPLETED, 1 FAILED. Inbox completion is explicitly not proof of build/test/release/deployment.
+
+### Updated assessment
+The primary product blocker is now precisely bounded: the phone has the native inference service and three model files, but the active provider is still HEURISTIC because the safe model admission gate blocks the 0.6B model by 96 MiB and the 2B model by 1,115 MiB. This is a measurable capacity/admission gap, not a missing model download. Do not weaken the 1,536 MiB Android reserve or 512 MiB worker allowance. The next viable improvement must reduce actual model working set through verified conversion/layout/demand paging, or demonstrate a safe host-memory change, then re-measure on the same handset.
+
+Builder is a separate systemic blocker: current runtime has neither a free cloud worker nor a local synthesis path, while objective assessments have become stale and decomposition retries are exhausted. A zero-budget/on-device implementation path is required; the current Builder readiness contract does not satisfy it.
