@@ -159,6 +159,21 @@ class AdapterManifestTest {
         return Fixture(dir, ledger, tombstones, manifest, graph, forgetter, server)
     }
 
+    @Test
+    fun `ambiguous short forget fragment does not select the first matching memory`() = runBlocking {
+        val f = fixture()
+
+        // "code" appears in several unrelated memories. The first list item
+        // must not win merely because it shares one common token.
+        recordingPipeline(f.server).onUserInput("forget code")
+
+        assertEquals(AdapterState.ACTIVE, f.manifest.state(ADAPTER_A))
+        assertEquals(AdapterState.ACTIVE, f.manifest.state(ADAPTER_B))
+        assertFalse(f.tombstones.isTombstoned("M1"))
+        assertFalse(f.tombstones.isTombstoned("M3"))
+        assertEquals(0L, f.tombstones.count())
+    }
+
     // ── AC1 ───────────────────────────────────────────────────────────────────
 
     /**
