@@ -179,7 +179,6 @@ class GgufInspectorTest {
             assertEquals(229_376L, profile.contextBytesPerToken)
             assertEquals(7L * 1088L, profile.directWeightBytes)
             assertEquals(0L, profile.fileBackedWeightBytes)
-            assertFalse(profile.fileBackedLayoutVerified)
         } finally {
             file.delete()
         }
@@ -263,14 +262,13 @@ class GgufInspectorTest {
     }
 
     @Test(expected = IllegalArgumentException::class)
-    fun rejectsFileBackedAccountingWithoutVerifiedNativeLayout() {
+    fun rejectsAnyFileBackedAccountingUntilNativeArtifactVerifierExists() {
         GgufRuntimeMemoryProfile(
             directWeightBytes = 64L,
             convertedWeightBytes = 0L,
             auxiliaryBytes = 0L,
             unknownTensorCount = 0,
             fileBackedWeightBytes = 64L,
-            fileBackedLayoutVerified = false,
             contextBytesPerToken = 8L
         )
     }
