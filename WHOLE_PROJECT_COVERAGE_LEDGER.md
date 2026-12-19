@@ -2842,3 +2842,14 @@ Fresh read-only `objectives.status` from the connected phone:
 - **F — Builder/self-development:** inspect the live repository, understand dependencies, plan, implement, test, repair, review and deliver installable builds through GitHub CI with provenance and rollback; no unverified remote worker or local shell execution.
 - **G — Immune/recovery system:** detect faults, isolate them, preserve identity/memory, recover safely, verify repair and learn from failure without corrupting the individual.
 - Across all objectives, the canonical brain brief makes the model a replaceable computational resource that Friday reaches through her own orchestration/nervous system. Model size or token throughput is not the success criterion.
+
+
+## Production cognitive-path reachability audit — 2026-12-19
+
+- The real production path is assembled in `onefriday/TurnPathAssembly.kt`: it constructs `FridayIndividual`, `UnifiedProcessAlgorithm`, the cognitive engine and latency pipeline. This is not merely test-only code.
+- `CognitiveEngine` receives a model-call capability and can invoke the currently managed language model. The model-free path exists, but it is a bounded seed/expression path; it does not yet provide the same open-ended language/reasoning capability as the model path.
+- `FridayIndividual` is constructed in production and participates in the individual/experience path. It is a genuine foundation, but its presence alone does not prove autonomous developmental learning or cross-session recall quality.
+- `GlobalNervousSystem` exists in source, but the CI lexical code trace found references only from legacy research/tool-builder prototypes, not the production `TurnPathAssembly` path. Treat it as source-present but not production-wired.
+- The production orchestrator is currently `UnifiedProcessAlgorithm` plus the latency/capability pipeline. The controlling brain brief says extend the existing `GlobalNervousSystem` and `UnifiedProcessAlgorithm` rather than replacing them; that integration remains incomplete.
+- The connected phone reports the active model provider as `HEURISTIC`, no loaded model, and no neural token generation. Thus production currently exercises the model-free/heuristic path, not the intended first neural response.
+- The current design has moved beyond a single prompt wrapper, but it is not yet the model-agnostic, Friday-owned cognitive system described in the outcome brief. The next architecture work must make Friday's need/state decide when and how to call models, rather than letting the model be the default source of all behavior.
