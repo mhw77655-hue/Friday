@@ -76,6 +76,20 @@ class LocalOnlyAppRuntimePolicyTest(unittest.TestCase):
         self.assertFalse((APP / "src/main/cpp/omniroute_node_jni.cpp").exists())
         self.assertFalse((ROOT / "scripts/prepare_omniroute_android.sh").exists())
 
+    def test_external_ai_provider_implementations_are_not_shipped(self):
+        retired = (
+            "mobile/app/src/main/java/ai/friday/assistant/aiworkforce/table/ChatGPTPlanAuth.kt",
+            "mobile/app/src/main/java/ai/friday/assistant/aiworkforce/table/ChatGPTPlanSeat.kt",
+            "mobile/app/src/main/java/ai/friday/assistant/aiworkforce/table/ChatGPTTaskWorker.kt",
+            "mobile/app/src/main/java/ai/friday/assistant/cloud/ChatGPTPlanCloudProvider.kt",
+            "mobile/app/src/main/java/ai/friday/assistant/cloud/AnthropicMessagesProvider.kt",
+            "mobile/app/src/main/java/ai/friday/assistant/cloud/AnthropicTaskWorker.kt",
+            "mobile/app/src/main/java/ai/friday/assistant/voice/JevDecisionClient.kt",
+            "mobile/app/src/main/java/ai/friday/assistant/voice/JevApiKeyStore.kt",
+        )
+        for relative in retired:
+            self.assertFalse((ROOT / relative).exists(), f"Retired remote AI implementation remains: {relative}")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
