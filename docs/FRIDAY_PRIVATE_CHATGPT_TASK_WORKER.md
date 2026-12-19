@@ -1,3 +1,5 @@
+> **Historical / superseded — 2026-12-19.** This document records an earlier proposal only. Friday's current product constraint forbids vendor accounts and hosted AI APIs. The private ChatGPT task worker, auth/storage classes and UI have been removed; GitHub CI remains the only build/delivery service, not an inference provider. Do not implement this proposal as part of the current product. Current authority: `.ralph/FRIDAY_DELIVERY_PLAN.md` §50.5–50.6 and `FridayLocalOnlyPolicy`.
+
 # Friday private ChatGPT task worker
 
 **Status:** implementation draft in PR #197. Not yet merged or wired into Friday's task UI.
