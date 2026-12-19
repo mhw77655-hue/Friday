@@ -24,6 +24,7 @@ TOLERANCE = 0.05
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--gguf", type=Path, required=True)
+    parser.add_argument("--worker-model", type=Path)
     parser.add_argument("--worker", type=Path, required=True)
     parser.add_argument("--llama-reference", type=Path, required=True)
     parser.add_argument("--eval-quant", type=Path, required=True)
@@ -54,8 +55,9 @@ def main():
             f"llama.cpp emitted {reference.size} logits; expected fixture vocabulary 151936"
         )
 
+    worker_model = args.worker_model or args.gguf
     worker = eval_quant.asm_logits(
-        str(args.worker), str(args.gguf), tokens, 2, int(reference.size)
+        str(args.worker), str(worker_model), tokens, 2, int(reference.size)
     )[-1]
     if worker.shape != reference.shape:
         raise AssertionError(f"worker logits shape {worker.shape} != llama.cpp {reference.shape}")
