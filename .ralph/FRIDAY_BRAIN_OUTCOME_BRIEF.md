@@ -7,10 +7,12 @@ Friday has one individual brain state owned by Friday and stored inside the app-
 
 ## Fixed implementation order
 
+The seven stages below are the sole progress ledger for the brain workstream. The legacy product-wide 7-objective / 9-phase ledger is not a brain-stage tracker; preserve the product plan and its audit history, but archive stale task records rather than treating them as current brain progress.
+
 ### 1. First real neural response — current critical path
 - Use the pinned Qwen3 0.6B resident model in Friday's app-private model vault.
 - Use the isolated `:inference` service and the verified AArch64 worker.
-- Map only proven byte-identical dense tensors read-only from the verified GGUF; use file-backed, demand-paged weights. Keep conversion/repack paths for tensors whose layout is not proven identical.
+- Raw GGUF Q8_0 tensors are never directly mapped. Read-only demand-paged mapping is allowed only for an integrity-verified engine-native .asmbin artifact; any other tensor layout requires a tested conversion/repack path.
 - Complete PR #523, then measure on the physical RMX3472: worker RSS/PSS/VmHWM, RssAnon/RssFile, minor/major faults, MemAvailable, PSI/swap where available, load and first-token latency, sustained generation, foreground responsiveness, unload/reload and OOM/ANR.
 - Preserve the 1,536 MiB Android reserve and 512 MiB worker allowance. Never force model loading or bypass admission.
 - HEURISTIC is an emergency fallback only. Label it explicitly and never report it as neural brain output.
