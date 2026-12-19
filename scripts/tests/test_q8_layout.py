@@ -8,6 +8,7 @@ under AArch64 QEMU, and compares every output byte and dequantized value.
 import argparse
 import struct
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -45,7 +46,7 @@ def dequant_engine(row: bytes, blocks: int):
 
 
 def run_actual_gg_q8_rows(source: Path, assembler: str, linker: str, qemu: str,
-                          blocks: int, rows: int):
+                          blocks: int, rows: int, input_bytes=None):
     text = source.read_text(encoding="utf-8")
     start = text.find("gg_q8_rows:")
     end = text.find(".size gg_q8_rows", start)
@@ -61,7 +62,10 @@ def run_actual_gg_q8_rows(source: Path, assembler: str, linker: str, qemu: str,
             quantized = [((i * 7 + block * 11 + row * 13) % 255) - 127 for i in range(32)]
             packed.extend(struct.pack("<e32b", scale, *quantized))
         source_rows.append(bytes(packed))
-    input_bytes = b"".join(source_rows)
+    if input_bytes is None:
+        input_bytes = b"".join(source_rows)
+    if len(input_bytes) != rows * blocks * 34:
+        raise ValueError("actual Q8_0 input bytes do not match row/block geometry")
     output_size = rows * blocks * 34
 
     def byte_directives(data):
@@ -159,6 +163,64 @@ class Q8LayoutRegressionTest(unittest.TestCase):
         self.assertIn("+        mov     x3, #MAP_PRIVATE", patch)
         print("PASS tensor=synthetic.q8_layout raw_gguf_mapping=REJECTED")
 
+    def test_actual_model_q8_tensors_match_native_rows_and_dequantization(self):
+        if not MODEL:
+            self.skipTest("actual pinned Qwen3 GGUF model not configured")
+        if not ACTUAL:
+            self.skipTest("actual AArch64 converter harness not configured")
+
+        import numpy as np
+
+        sys.path.insert(0, str(CONVERTER.parent))
+        import gguf_to_asmbin as native_converter
+
+        model = native_converter.GGUF(str(MODEL))
+        by_row_width = {}
+        tensor_count = 0
+        for name, (dims, tensor_type, offset) in model.tensors.items():
+            if tensor_type != native_converter.T_Q8_0 or len(dims) != 2:
+                continue
+            k, rows = dims
+            if k % 32 or rows <= 0:
+                self.fail(f"{name}: invalid Q8_0 matrix geometry dims={dims}")
+            row_bytes = (k // 32) * 34
+            for row in sorted({0, rows - 1}):
+                start = model.data + offset + row * row_bytes
+                raw = bytes(model.m[start:start + row_bytes])
+                by_row_width.setdefault(k, []).append((name, rows, row, raw))
+            tensor_count += 1
+
+        self.assertGreater(tensor_count, 0, "the pinned model contains no Q8_0 matrices")
+        passed = 0
+        for k, samples in sorted(by_row_width.items()):
+            blocks = k // 32
+            input_bytes = b"".join(sample[3] for sample in samples)
+            _, actual_rows, _ = run_actual_gg_q8_rows(
+                *ACTUAL, blocks=blocks, rows=len(samples), input_bytes=input_bytes
+            )
+            row_bytes = blocks * 34
+            for index, (name, total_rows, row, raw) in enumerate(samples):
+                start = index * row_bytes
+                actual = actual_rows[start:start + row_bytes]
+                expected = native_converter.rows_for(
+                    model, name, total_rows, k, row, row + 1
+                )[0].tobytes()
+                self.assertEqual(actual, expected, f"{name}[{row}] native bytes differ")
+                self.assertNotEqual(raw, actual, f"{name}[{row}] raw GGUF was not reordered")
+                engine_values = native_converter.dequant(
+                    np.frombuffer(actual, dtype=np.uint8).reshape(1, -1), 0, k
+                )
+                gguf_values = native_converter.file_weights(
+                    model, name, total_rows, k, row, row + 1
+                )
+                np.testing.assert_array_equal(engine_values, gguf_values)
+                passed += 1
+                print(
+                    f"PASS tensor={name} row={row} q8_rows=exact "
+                    "dequant=exact raw_gguf_mapping=REJECTED"
+                )
+        print(f"PASS q8_model_tensors={tensor_count} sampled_rows={passed} per_tensor=PASS")
+
     def test_actual_pinned_assembly_gg_q8_rows_matches_gguf_dequantization(self):
         if not ACTUAL:
             self.skipTest("actual AArch64 converter harness not configured")
@@ -186,6 +248,8 @@ class Q8LayoutRegressionTest(unittest.TestCase):
 
 
 ACTUAL = None
+MODEL = None
+CONVERTER = None
 
 
 if __name__ == "__main__":
@@ -194,10 +258,17 @@ if __name__ == "__main__":
     parser.add_argument("--assembler")
     parser.add_argument("--linker")
     parser.add_argument("--qemu")
+    parser.add_argument("--model", type=Path)
+    parser.add_argument("--converter", type=Path)
     args = parser.parse_args()
     supplied = [args.source, args.assembler, args.linker, args.qemu]
     if any(supplied) and not all(supplied):
         parser.error("--source, --assembler, --linker and --qemu must be supplied together")
     if all(supplied):
         ACTUAL = (args.source, args.assembler, args.linker, args.qemu)
+    if bool(args.model) != bool(args.converter):
+        parser.error("--model and --converter must be supplied together")
+    if args.model:
+        MODEL = args.model
+        CONVERTER = args.converter
     unittest.main(argv=["test_q8_layout.py"], verbosity=2)
