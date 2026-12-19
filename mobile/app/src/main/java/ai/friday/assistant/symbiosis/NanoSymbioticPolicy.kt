@@ -126,7 +126,7 @@ data class ModelWorkingSetEstimate(
     val convertedWeightBytes: Long,
     val auxiliaryBytes: Long,
     val complete: Boolean,
-    /** Direct-layout tensor bytes backed by the verified read-only model mapping. */
+    /** Tensor bytes whose native layout is verified for read-only mapping; still charged during initial admission. */
     val fileBackedWeightBytes: Long = 0L,
     /** True only for an integrity-verified artifact whose tensor payload is in native engine layout. */
     val fileBackedLayoutVerified: Boolean = false,
@@ -136,7 +136,11 @@ data class ModelWorkingSetEstimate(
     init {
         require(modelFileBytes > 0L)
         require(directWeightBytes >= 0L && convertedWeightBytes >= 0L && auxiliaryBytes >= 0L)
-        require(fileBackedWeightBytes in 0L..directWeightBytes)
+        val totalWeightBytes = Math.addExact(
+            Math.addExact(directWeightBytes, convertedWeightBytes),
+            auxiliaryBytes
+        )
+        require(fileBackedWeightBytes in 0L..totalWeightBytes)
         require(fileBackedWeightBytes == 0L || fileBackedLayoutVerified) {
             "GGUF tensor bytes cannot be classified as file-backed without verified native engine layout."
         }
