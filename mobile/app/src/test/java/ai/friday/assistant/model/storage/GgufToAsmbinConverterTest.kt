@@ -60,6 +60,8 @@ class GgufToAsmbinConverterTest {
             tokenTypes[151_643] = 3L
             tokens[151_645] = "<|im_end|>".toByteArray()
             tokenTypes[151_645] = 3L
+            tokens[256] = "ab".toByteArray()
+            tokenTypes[256] = 1L
 
             val tensorSpecs = linkedMapOf<String, Pair<List<Long>, Long>>()
             fun q8(name: String, columns: Int, rows: Int) {
@@ -138,7 +140,7 @@ class GgufToAsmbinConverterTest {
                 ),
                 tokens = tokens,
                 tokenTypes = tokenTypes,
-                merges = emptyList(),
+                merges = listOf("a b".toByteArray()),
                 tensors = descriptors
             )
 
