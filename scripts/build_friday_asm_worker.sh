@@ -62,9 +62,9 @@ if [[ "${FRIDAY_COMPARE_UPSTREAM_BASELINE:-false}" == "true" ]]; then
   validate_worker "$BASELINE_FAST_BIN"
 fi
 
-# Friday-only patch currently retains the mmap infrastructure but disables
-# direct GGUF matrix mapping. gg_q8_rows converts each GGUF block sequence
-# (scale, 32 values) into engine rows (all values, then scales).
+# Friday-only patch rejects raw GGUF matrix mapping. Native .asmbin rows may
+# use read-only mmap after the app verifies the converted artifact; gg_q8_rows
+# converts each GGUF block sequence (scale, 32 values) into engine rows.
 PATCH_FILE="$ROOT/scripts/patches/llm.asm/0001-demand-page-direct-matrices.patch"
 test -s "$PATCH_FILE"
 python3 "$ROOT/scripts/apply_friday_asm_patch.py" "$WORK" "$PATCH_FILE"
