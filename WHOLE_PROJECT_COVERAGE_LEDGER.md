@@ -2918,3 +2918,31 @@ Fresh read-only `objectives.status` from the connected phone:
 - `provider_policy=NO_ADDITIONAL_PAYMENT`; `execution_backend=UNAVAILABLE`; `can_execute_candidate=false`; no cloud worker resources are configured.
 - Last failure code is `APPROVAL_POLICY_MISSING`. This is a separate blocker from cloud provider removal: Builder has neither an available local execution backend nor a configured owner-approval policy. The live state does not prove that candidate generation, tests, or GitHub delivery work.
 - The new local-only app policy deliberately empties cloud provider pools. Builder therefore remains blocked until a local execution backend and explicit approval policy are implemented and tested. No cloud fallback should be restored.
+
+
+## Execution update — local-only runtime and Builder safety (source changes, not yet verified)
+
+A stacked draft PR, **#528**, on branch `security/disable-in-app-cloud-providers-20261219` implements the following. These are source changes only; the connected phone still runs the previously installed build and has not exercised them.
+
+### Removed/disabled remote AI paths
+- Central `FridayLocalOnlyPolicy`: external inference, Builder cloud providers, remote phone decisions and embedded OmniRoute are false; all Builder source changes require owner approval.
+- `AndroidPlatformPorts` now returns empty external and Builder provider lists; `TurnPathAssembly` also gates both lists through the central policy.
+- Removed ChatGPT plan-seat, Anthropic, OmniRoute and Jev account/provider UI from Settings.
+- Removed OmniRoute auto-start, Android manifest service registration, Node/CMake target, CI build/release packaging, JNI source and preparation scripts.
+- Deleted OmniRoute service/runtime/provider/management/browser implementation and its tests.
+- Deleted ChatGPT plan-seat auth/credential/worker/provider implementations and tests; deleted Anthropic provider/task-worker implementations and tests; deleted Jev API client/key store and remote-client tests.
+- Replaced phone-action decision logic with a deterministic local policy: only recognized reversible low-risk commands execute immediately; arbitrary taps, private text entry and consequential actions require explicit confirmation. No remote judge is constructed.
+- Historical ChatGPT/Anthropic/Jev proposal docs were retained but marked superseded by the current local-only constraint.
+
+### Builder fail-closed behavior
+- Removed cloud-only `BuilderCloudTaskWorker` and `ObjectiveBuilderCandidateExecutor`.
+- `ObjectiveExecutionWorker` no longer dispatches hosted decomposition, candidate synthesis or second-pass review. Existing GitHub CI/sandbox evidence reconciliation remains; unavailable local decomposition/review is recorded as blocked/incomplete, never passed.
+- Kept `ObjectiveCloudDecompositionWorker` only as a compatibility shim for persisted WorkManager requests; it records that legacy cloud work is disabled and performs no network/model call.
+- Local model decomposition parsing now forces `requires_owner_approval=true`; the durable ledger independently applies the same central policy. Executor state is `LOCAL_MODEL_REQUIRED`; queued source tasks are reported as `WORK_BREAKDOWN_READY_AWAITING_OWNER_APPROVAL`.
+- The in-app local Builder inference backend and owner-approval UI are still **not implemented**. The Builder therefore remains unavailable rather than silently falling back to cloud. Live phone status still reports 0 candidates/jobs, `execution_backend=UNAVAILABLE`, and `APPROVAL_POLICY_MISSING` because the new source is not installed.
+
+### Verification state
+- Added `tools/friday-builder/test_local_only_app_runtime_policy.py` to assert provider pools are empty, remote UI/services/build artifacts are absent, retired provider implementations are absent, the legacy worker is non-networking, and Builder tasks cannot self-approve.
+- Reworked phone decision and objective-decomposition tests for local-only behavior.
+- Latest CI run observed: **50446417230**, queued at the time of this ledger update on commit `c1b70f85`. Earlier runs on intermediate commits were cancelled by newer pushes; they are not verification.
+- **Not yet verified:** Kotlin compilation, JVM suite, Android instrumented suite, release packaging, APK size delta, and on-phone behavior. Do not call this stage shipped until a final CI run passes and an installable APK is produced.
