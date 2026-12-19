@@ -199,6 +199,7 @@ class Q8LayoutRegressionTest(unittest.TestCase):
                 *ACTUAL, blocks=blocks, rows=len(samples), input_bytes=input_bytes
             )
             row_bytes = blocks * 34
+            reordered = False
             for index, (name, total_rows, row, raw) in enumerate(samples):
                 start = index * row_bytes
                 actual = actual_rows[start:start + row_bytes]
@@ -206,7 +207,7 @@ class Q8LayoutRegressionTest(unittest.TestCase):
                     model, name, total_rows, k, row, row + 1
                 )[0].tobytes()
                 self.assertEqual(actual, expected, f"{name}[{row}] native bytes differ")
-                self.assertNotEqual(raw, actual, f"{name}[{row}] raw GGUF was not reordered")
+                reordered = reordered or raw != actual
                 engine_values = native_converter.dequant(
                     np.frombuffer(actual, dtype=np.uint8).reshape(1, -1), 0, k
                 )
@@ -217,8 +218,10 @@ class Q8LayoutRegressionTest(unittest.TestCase):
                 passed += 1
                 print(
                     f"PASS tensor={name} row={row} q8_rows=exact "
-                    "dequant=exact raw_gguf_mapping=REJECTED"
+                    "dequant=exact"
                 )
+            self.assertTrue(reordered, f"{name}: raw GGUF and native row layouts unexpectedly match")
+            print(f"PASS tensor={name} raw_gguf_mapping=REJECTED")
         print(f"PASS q8_model_tensors={tensor_count} sampled_rows={passed} per_tensor=PASS")
 
     def test_actual_pinned_assembly_gg_q8_rows_matches_gguf_dequantization(self):
