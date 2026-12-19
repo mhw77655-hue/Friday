@@ -148,8 +148,15 @@ class Q8LayoutRegressionTest(unittest.TestCase):
             Path(__file__).resolve().parents[1]
             / "patches/llm.asm/0001-demand-page-direct-matrices.patch"
         ).read_text(encoding="utf-8")
-        self.assertIn("SAFETY HOLD: GGUF Q8_0 bytes are not the engine's gg_q8_rows layout", patch)
-        self.assertIn("+        b       .Lml_plan_anon", patch)
+        self.assertIn("SAFETY HOLD: raw GGUF Q8_0 bytes are not the engine's gg_q8_rows layout", patch)
+        self.assertIn("+        ldr     x16, [x9, #ME_FMT]", patch)
+        self.assertIn("+        cmp     x16, #1", patch)
+        self.assertIn("+        b.eq    .Lml_plan_anon", patch)
+        self.assertIn("+        cmp     x16, #0", patch)
+        self.assertIn("+        b.ne    .Lml_plan_anon", patch)
+        self.assertIn("+        cmp     x3, #MF_ASMBIN", patch)
+        self.assertIn("+        mov     x2, #PROT_READ", patch)
+        self.assertIn("+        mov     x3, #MAP_PRIVATE", patch)
         print("PASS tensor=synthetic.q8_layout raw_gguf_mapping=REJECTED")
 
     def test_actual_pinned_assembly_gg_q8_rows_matches_gguf_dequantization(self):
