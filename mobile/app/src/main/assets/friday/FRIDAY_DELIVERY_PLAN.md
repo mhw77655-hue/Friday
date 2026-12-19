@@ -5295,3 +5295,48 @@ The owner has established a standing continuation rule: whenever he says **conti
 ## 49. Owner-approved Friday Brain outcome brief — 2026-12-18
 
 The controlling brain implementation decision is recorded in [FRIDAY_BRAIN_OUTCOME_BRIEF.md](FRIDAY_BRAIN_OUTCOME_BRIEF.md). It fixes the seven-stage sequence, preserves the Android reserve and worker allowance, freezes voice changes during the brain phase, and defines physical-phone acceptance. This supersedes speculative brain architecture exploration for the current deliverable. Stage 1 remains the critical path: PR #523 and real RMX3472 demand-paging measurements. The installed 1.0.1516 / versionCode 2516 phone still reports SERVICE_READY with zero active models and HEURISTIC as the active provider; no neural generation is claimed.
+
+## 50. Owner constraint override — zero-budget, on-device-only implementation (2026-12-19)
+
+**Status:** controlling owner instruction for current execution. This later explicit constraint supersedes any older plan language that permits hosted AI workers, remote model inference, cloud reasoning providers, provider pools, OpenAI/ChatGPT seats, OVH/OmniRoute model endpoints, or cloud-controlled adaptation.
+
+### 50.1 Non-negotiable boundary
+
+- Zero budget: no paid services, paid tiers, paid model endpoints or paid SDKs.
+- No vendor SDKs, provider accounts or hosted AI/cloud inference APIs.
+- Open-source and on-device only for Friday's intelligence, cognition, voice, memory, learning, planning and Builder execution.
+- GitHub and GitHub Actions remain allowed solely as the canonical source-control, review, CI build/test, signed artifact and release-provenance transport. They are not an AI inference provider and must not receive private conversations, raw audio/video, personal memory or unrelated device data.
+- Static open-source model assets may be provisioned only through an explicit user-controlled setup/import flow, with licence/provenance checks, pinned digest, path-safe extraction and storage in Friday's app-private vault. No model downloads during a conversation. Once provisioned, core operation must work offline.
+- No cloud fallback when a local model is missing, denied by resource admission or fails. Friday must use an available local model, a deterministic local tool, a safe degraded response, or report the precise blocker.
+
+### 50.2 Model-use principle
+
+Friday defines the task and chooses the capability. Models are replaceable resources, not the architecture's authority or identity. A model may be called when its measured capability helps; deterministic code, memory retrieval, typed tools or no model should be used when they are better. The system must not force Friday into one model's context window, token budget, provider protocol or hosted availability. Memory, identity, task state, policy and continuity must survive model replacement or absence.
+
+### 50.3 Builder and external-worker boundary
+
+The in-app Builder must ultimately use an admitted local model and local deterministic tools. Until that local path is implemented and verified, Builder execution remains honestly BLOCKED; it must not silently fall back to OVH, OpenAI, ChatGPT seats, public model endpoints or another hosted coding agent. GitHub CI may compile, test, sign and store candidate artifacts, but must not perform hosted model reasoning or send task prompts/repository context to external inference APIs.
+
+### 50.4 Current brain-stage order
+
+The controlling brain workstream remains the December 18 outcome brief:
+1. Stage 1: produce one genuine local neural response through the native inference path and prove memory/resource accounting on the target handset.
+2. Stage 2: integrate that response into the actual production cognitive turn path.
+3. Then complete durable memory, nervous-system routing, continuity/sleep, developmental learning and local Builder integration in dependency order.
+4. Voice changes remain frozen during this brain stage except where a proven blocker prevents the integrated turn. Voice gaps are recorded for the later integration stage; do not expand the voice subsystem ahead of the brain critical path.
+
+PR #523 is one item in the wider ledger. Do not merge it while memory accounting under-counts or until exact-head real-model, native worker, Android and physical-device evidence passes.
+
+### 50.5 Dependency and compliance consequences
+
+The current `com.google.mlkit:face-detection` dependency is a vendor SDK and is not compliant with this constraint; replace it with a verified open-source on-device alternative before claiming full dependency compliance. The former OVH/OpenCode Builder workflow is disabled and its proxy removed. Older cloud-oriented architecture and provider-seat documents are historical/future proposals only where they conflict with this section.
+
+This section records the current execution boundary; it does not claim the local neural model, local Builder, Arabic voice model provisioning or full product acceptance is already complete.
+
+### 50.6 Verification and phone-only delivery
+
+- The latest 2026-12-19 engineering directive requires test-first fixes: add a regression test, record the failing evidence, implement, run focused and broader verification, then measure again. Earlier historical notes discouraging automated tests or emulator jobs are superseded for this execution.
+- GitHub CI is the only build/sign/release path because the owner works from a phone. Do not ask the owner to run local shell commands when CI can perform the work.
+- CI and emulator results are necessary engineering evidence, not proof that Friday works on the handset. A product claim that depends on Android OEM behaviour, model loading, camera/microphone, memory pressure, voice or app lifecycle still requires the corresponding target-phone observation and exact installed version/source revision.
+- Never claim success from a green workflow alone. Record failures, skipped jobs, flaky tests, artifacts, build versionCode, source SHA, device status and remaining gaps. Preserve the last known-good installable artifact.
+- Do not lower memory reserves, bypass permissions, disable security gates or mark a capability available merely to make a test/build pass.
