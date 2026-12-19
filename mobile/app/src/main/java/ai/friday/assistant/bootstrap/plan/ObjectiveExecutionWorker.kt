@@ -72,7 +72,7 @@ class ObjectiveExecutionWorker(
             val priorityBuilderChild = store.nextQueuedChildTask(preferredObjectiveId = "F")
             // Do not let additional decomposition starve already executable work
             // from another objective. Objective F remains first, then any eligible
-            // child runs before the next parent consumes another cloud-planner call.
+            // child runs before the next parent requests local-model decomposition.
             val nextEligibleChild = priorityBuilderChild ?: store.nextQueuedChildTask()
             val parent = if (nextEligibleChild == null) store.nextQueuedParentTask() else null
             if (parent != null) {
@@ -162,7 +162,7 @@ class ObjectiveExecutionWorker(
                         )
                         store.recordCandidateSandboxDispatched(sandboxTaskId, runId)
                         enqueueFollowUp(applicationContext, sandboxTaskId, initialDelaySeconds = 600)
-                        android.util.Log.i(TAG, "Dispatched isolated cloud sandbox for Builder task " + sandboxTaskId)
+                        android.util.Log.i(TAG, "Dispatched isolated GitHub Actions sandbox for Builder task " + sandboxTaskId)
                         return@withContext Result.success()
                     }
                     if (priorSandbox?.optString("state") != "DISPATCHED" && run != null) {
@@ -355,7 +355,7 @@ class ObjectiveExecutionWorker(
         /**
          * Explicit Builder kick: replace only a pending/blocked initial chain.
          * The command bridge refuses to call this while any Builder worker is
-         * RUNNING, so a durable cloud request or candidate verification is not
+         * RUNNING, so a durable Builder or candidate-verification operation is not
          * interrupted. REPLACE clears stale WorkManager prerequisites/backoff
          * that KEEP would preserve forever.
          */
