@@ -184,3 +184,784 @@ The signed-release workflow has `contents: write` and uses the workflow `GITHUB_
 - The diagnostic-enhanced CI run #50439155988 exposed the exact error: `q8_test.s:13: Error: immediate cannot be moved by a single instruction`.
 - Generated harness line 13 was `ldr x2, =#<output_size>`. GNU AArch64 assembler treated the `#` as an immediate form, which cannot encode the large real-model output size in a single instruction. This was a harness-generation bug, not evidence of an invalid `gg_q8_rows` routine.
 - Corrected the pseudo-op to `ldr x2, =<output_size>` (literal-pool load) in PR #523 branch commit `6e035798f2807ada604e597c5675c99ecc671faf`. The previous failure is the before measurement; the fix has been committed and CI run #50440368012 is in progress. Do not call this verified until the actual-model Q8 test, full CI and installable artifact pass.
+
+
+## Exhaustive main-tree directory and test-file inventory — main 35e6cd8a079a2996505c9b3f8fe5bf12d2541542
+
+Source tree snapshot: `35e6cd8a079a2996505c9b3f8fe5bf12d2541542`; Git tree contains 1800 entries (not truncated). The following inventory records all source/test directories and all discovered test-source files. File-level assertion/meaningfulness review is not yet complete; unreviewed tests remain explicitly NOT EXAMINED rather than presumed useful.
+
+### Directory/package inventory (297 paths)
+- `builder-requests/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `formal/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `formal/lean/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `formal/lean/FridayFormal/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `governance/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/androidTest/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/androidTest/java/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/androidTest/java/ai/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/androidTest/java/ai/friday/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/androidTest/java/ai/friday/assistant/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/androidTest/java/ai/friday/assistant/aiworkforce/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/androidTest/java/ai/friday/assistant/aiworkforce/table/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/androidTest/java/ai/friday/assistant/bootstrap/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/androidTest/java/ai/friday/assistant/bootstrap/host/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/androidTest/java/ai/friday/assistant/bootstrap/plan/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/androidTest/java/ai/friday/assistant/cloud/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/androidTest/java/ai/friday/assistant/diagnostics/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/androidTest/java/ai/friday/assistant/env/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/androidTest/java/ai/friday/assistant/failure/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/androidTest/java/ai/friday/assistant/github/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/androidTest/java/ai/friday/assistant/github/reporting/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/androidTest/java/ai/friday/assistant/livecontrol/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/androidTest/java/ai/friday/assistant/memory/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/androidTest/java/ai/friday/assistant/model/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/androidTest/java/ai/friday/assistant/model/adapters/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/androidTest/java/ai/friday/assistant/model/asm/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/androidTest/java/ai/friday/assistant/model/storage/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/androidTest/java/ai/friday/assistant/reverseengineering/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/androidTest/java/ai/friday/assistant/runtime/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/androidTest/java/ai/friday/assistant/ui/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/androidTest/java/ai/friday/assistant/ui/screens/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/androidTest/java/ai/friday/assistant/update/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/androidTest/java/ai/friday/assistant/voice/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/assets/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/assets/friday/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/cpp/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/cpp/silero_vad/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/aiworkforce/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/aiworkforce/table/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/alerts/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/anchor/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/android/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/approval/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/approvals/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/body/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/bootstrap/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/bootstrap/host/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/bootstrap/plan/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/builder/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/capability/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/cloud/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/cognition/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/cognition/workspace/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/cognitive/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/cognitive/capability/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/cognitive/execution/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/cognitive/graft/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/cognitive/immune/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/cognitive/memory/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/cognitive/model/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/cognitive/planning/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/cognitive/seed/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/companioncore/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/companioncore/contract/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/companioncore/engine/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/companioncore/identity/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/companioncore/presence/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/companioncore/render/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/companioncore/resource/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/companioncore/ui/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/continuity/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/diagnostics/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/emotion/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/env/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/evolution/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/failure/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/federation/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/genome/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/github/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/github/outbox/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/github/reporting/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/humancore/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/humancore/algo/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/humancore/bus/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/humancore/fallback/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/humancore/mod/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/humancore/pipeline/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/humancore/protocol/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/humancore/store/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/identity/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/identity/owner/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/inbox/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/integration/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/integration/antigem/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/language/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/latency/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/livecontrol/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/memory/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/memory/provenance/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/microsystem/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/model/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/model/adapters/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/model/asm/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/model/config/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/model/storage/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/modelsim/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/mutant/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/mutation/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/nervous/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/onefriday/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/operations/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/organism/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/policy/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/prediction/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/process/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/research/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/research/universal/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/resolution/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/resource/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/reverseengineering/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/runtime/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/runtime/discovery/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/sandbox/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/selfreconfig/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/selfrepair/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/selfstudy/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/session/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/social/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/symbiosis/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/threads/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/trace/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/tts/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/turn/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/ui/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/ui/components/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/ui/navigation/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/ui/preferences/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/ui/screens/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/ui/theme/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/update/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/vad/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/validation/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/vf/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/vf/animation/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/vf/components/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/vf/demo/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/vf/glow/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/vf/hud/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/vf/motion/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/vf/orb/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/vf/orbital/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/vf/particle/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/vf/reactor/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/vf/theme/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/vf/tokens/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/vf/typography/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/video/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/vision/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/voice/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/java/ai/friday/assistant/voice/provider/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/res/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/res/drawable/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/res/font/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/res/mipmap-anydpi/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/res/mipmap-anydpi-v26/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/res/values/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/res/xml/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/resources/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/main/resources/replay/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/aiworkforce/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/aiworkforce/table/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/alerts/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/anchor/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/android/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/approval/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/approvals/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/body/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/bootstrap/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/bootstrap/host/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/bootstrap/plan/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/builder/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/capability/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/cloud/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/cognition/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/cognition/workspace/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/capability/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/execution/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/graft/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/immune/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/memory/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/model/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/planning/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/seed/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/companioncore/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/continuity/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/diagnostics/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/emotion/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/env/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/evolution/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/failure/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/federation/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/genome/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/github/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/github/outbox/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/github/reporting/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/humancore/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/humancore/mod/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/humancore/store/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/identity/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/identity/owner/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/inbox/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/integration/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/integration/antigem/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/jvmtest/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/language/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/latency/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/launchsurvival/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/livecontrol/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/memory/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/memory/provenance/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/microsystem/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/model/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/model/adapters/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/model/asm/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/model/storage/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/modelsim/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/mutant/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/mutation/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/nervous/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/onefriday/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/operations/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/organism/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/phaseb/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/prediction/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/process/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/research/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/research/universal/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/resolution/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/resource/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/runtime/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/sandbox/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/selfreconfig/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/selfrepair/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/selfstudy/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/social/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/symbiosis/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/threads/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/trace/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/tts/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/turn/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/update/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/validation/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/vf/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/voice/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/java/ai/friday/assistant/voice/provider/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/resources/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `mobile/app/src/test/resources/selfrepair/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `research/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `research/legacy-prototypes/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `research/legacy-prototypes/buildtwin/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `research/legacy-prototypes/toolbuilder/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `runtime/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `runtime/friday_fabric/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `runtime/native/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `scripts/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `scripts/rea/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `services/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `services/friday-live-control-v2/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `services/friday-live-control-v2/src/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `services/friday-live-control-v2/supabase/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `services/friday-live-control-v2/supabase/migrations/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `services/friday-live-control-v2/test/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `third_party/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `third_party/licenses/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `tools/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `tools/friday-builder/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `tools/rea/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `tools/rea/adapters/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `vault/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `vault/agent-logs/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `vault/architecture/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `vault/design-system/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `vault/design-system/system/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `vault/progress_exports/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `vault/reviews/` — FOUND; directory/package inventory only; individual contents not all examined.
+- `vault/tool_registry/` — FOUND; directory/package inventory only; individual contents not all examined.
+
+### Test-source inventory (469 files)
+- `mobile/app/src/androidTest/java/ai/friday/assistant/PresenceNavigationInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/SharedTextIntakeInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/ShizukuInstallBinderContractTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/aiworkforce/table/ChatGPTPlanIdTokenInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/aiworkforce/table/ChatGPTPlanRevocationInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/aiworkforce/table/ChatGPTPlanSeatApiInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/aiworkforce/table/ChatGPTPlanSeatInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/aiworkforce/table/ChatGPTTaskApprovalInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/aiworkforce/table/ChatGPTTaskWorkerApiInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/aiworkforce/table/SecureMockWebServer.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/bootstrap/BootstrapManagerInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/bootstrap/host/HostAcceptanceEvidenceInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/bootstrap/plan/ObjectiveExecutionLedgerRepairInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/cloud/AnthropicTaskWorkerInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/cloud/OmniRouteCredentialMigrationTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/diagnostics/PhoneActionDiagnosticsInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/diagnostics/SystemScreenInteractionInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/env/LiquidEnvironmentManagerInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/failure/MainThreadLivenessMonitorInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/github/reporting/FridayAgentTaskRelayConsentStoreInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/github/reporting/GitHubCredentialStoreInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/livecontrol/FridayLiveControlInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/memory/AndroidMemoryGraphStoreForgetInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/model/AndroidResourceSnapshotInstrumentedFixture.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/model/InferenceProcessExitInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/model/InferenceServiceAbiFallbackInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/model/InferenceServiceMessageSnapshotInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/model/adapters/NativeInferenceBoundaryInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/model/asm/Aarch64AsmWorkerLaunchInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/model/storage/OfflineModelLibraryInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/reverseengineering/InstalledApkAnalyzerInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/runtime/FridayExternalConnectionForegroundServiceInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/runtime/OmniRouteEmbeddedRuntimeTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/runtime/WorkManagerForegroundServiceManifestTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/ui/AlertsScreenInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/ui/FridayActionLayoutInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/ui/HomeScreenActionabilityInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/ui/IndividualScreenPersonaInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/ui/ModelScreenInteractionInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/ui/ModelSimulationScreenInteractionInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/ui/MoreSheetNavigationInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/ui/SettingsScreenInteractionInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/ui/SystemScreenInteractionInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/ui/TaskDetailNavigationInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/ui/screens/EnvironmentScreenInteractionInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/ui/screens/HomeScreenInteractionInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/ui/screens/PresenceScreenInteractionInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/ui/screens/TaskInboxInteractionInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/update/FridayUpdateResumableDownloadTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/update/FridayUpdateStateInstrumentedTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/androidTest/java/ai/friday/assistant/voice/VoiceSubstrateTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/FridayEngineDeviceControlEvidenceTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/FridayEngineTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/FridayMicEndpointingTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/FridayShellServiceOutputReaderTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/FridayShellServiceParsingTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/FridayShellServiceProcessDiagnosticsTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/FridayTtsErrorFallbackTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/LocalTurnJournalTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/ScreenBridgeAppOpsValidationTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/ScreenBridgeStatusTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/SpeechBridgeFailureCodeTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/VideoShareSummaryTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/VoiceListenTraceTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/aiworkforce/table/ChatGPTTaskWorkerTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/aiworkforce/table/FridayTableFailureSemanticsTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/aiworkforce/table/OvhAnonymousSeatTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/aiworkforce/table/TaskCapsuleCompilerTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/alerts/LocalAlertStoreTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/anchor/AnchorEngineTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/android/AndroidAppLaunchCapabilityTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/android/AndroidAppOpsAuditCapabilityTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/android/AndroidCapabilityChainExtensionTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/android/AndroidDeviceHealthSnapshotCapabilityTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/android/AndroidInstalledPackageInventoryCapabilityTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/android/AndroidMediaControlCapabilityTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/android/AndroidSystemServiceProbeCapabilityTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/android/DeviceControlRouterTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/android/MediaSessionControlBackendTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/android/RiskGateTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/android/ScreenBridgeControlBackendTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/android/ShizukuDeviceAcceptanceRunnerTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/approval/ApprovalGateSecurityTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/approval/TaskWritePathPolicyTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/approvals/LocalApprovalQueueJsonTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/approvals/LocalApprovalQueueTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/body/BodyCommunicationTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/body/MemoryStoreRetentionTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/body/SerializedMailboxTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/body/StreamingTtsChannelTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/body/SystemTtsTestEvidenceTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/bootstrap/host/HostAcceptanceEvidenceTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/bootstrap/host/HostBootstrapPolicyTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/bootstrap/host/HostSetupChecklistTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/bootstrap/plan/BuilderCloudTaskWorkerTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/bootstrap/plan/CandidateRepairPlannerTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/bootstrap/plan/ObjectiveBuilderAntiGemEvidenceTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/bootstrap/plan/ObjectiveBuilderCandidateExecutorTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/bootstrap/plan/ObjectiveCloudDecompositionWorkerTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/bootstrap/plan/ObjectiveExecutionLedgerStoreTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/bootstrap/plan/ObjectivePlanParserTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/bootstrap/plan/ObjectivePlanSyncPolicyTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/bootstrap/plan/ObjectiveTaskDecomposerTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/bootstrap/plan/ObjectiveTaskDecompositionValidatorTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/bootstrap/plan/ObjectiveTaskDependencyGateTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/builder/FabricatorCapabilityBridgeTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/builder/FabricatorEngineTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/builder/FileFabricationArtifactStoreTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/builder/ToolValidatorTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/capability/CapabilityRouterTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cloud/AnthropicMessagesProviderTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cloud/BuilderCloudProviderPolicyTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cloud/CloudModelRouterTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cloud/CloudRouterModelProviderTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cloud/ModelOperationalMemoryTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cloud/OmniRouteCloudProviderTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cloud/OmniRouteManagementClientTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cloud/OvhAnonymousCloudProviderTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognition/workspace/ContinuityLawProductionWiringTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognition/workspace/ContinuityLawTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognition/workspace/FileIdentityEvidenceWorkspaceTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognition/workspace/WorkspaceCoreTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/AmbiguousReferenceClarificationTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/AttentionEngineTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/CognitiveContextBuilderTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/CognitiveEngineTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/CognitiveStateTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/ContextWindowAssemblerTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/GoalDecompositionTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/IntentClassificationTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/IntentInferenceTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/PronounResolverTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/ReferenceStoreTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/SalienceScorerTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/Stage01AIntegrationTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/Stage01BIntegrationTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/Stage01CIntegrationTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/StaleContextDecayTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/StepExecutionLoopTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/TaskWorkingMemoryTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/TopicTrackerTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/WorkingMemoryTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/capability/CapabilityEvidenceLedgerTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/capability/CapabilityExecutorTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/capability/DebugReplanTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/capability/DebugTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/capability/FabricTestSupport.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/capability/ImmuneIntegrationTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/capability/InvocationTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/capability/LifecycleTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/capability/RegistryTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/capability/ResolutionTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/execution/ExecutionEngineTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/execution/ExecutionIntegrationTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/graft/CognitiveReconstitutionPlannerTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/immune/ContainmentTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/immune/ImmuneMemoryTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/immune/ImmuneSystemTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/immune/PolicyTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/memory/ContinuityManagerTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/memory/ContinuityRestartTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/memory/ExperienceRecordTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/memory/MemoryCandidateTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/memory/MemoryConflictResolverTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/memory/MemoryConsolidatorTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/memory/MemoryProvenanceTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/memory/MemoryUpdateEngineTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/model/ModelSubsystemSmokeTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/planning/CognitivePlanningIntegrationTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/planning/DecisionEngineTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/planning/GoalPlannerTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/planning/PlanGraphTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/seed/CharacterReflectionGateTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/seed/FridayDevelopmentLearningAblationTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/seed/FridayIndividualTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/seed/FridayModelFreeMindTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/seed/FridaySeedSubstrateTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/seed/IndividualCharacterLedgerTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/seed/IndividualGoalContinuityReplayTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/cognitive/seed/IndividualGoalContinuityStoreTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/companioncore/AnimationControllerTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/companioncore/BindingParityTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/companioncore/CompanionClockTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/companioncore/CompanionCoreTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/companioncore/CurrentActionDiscriminatorTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/companioncore/DependencyLintTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/companioncore/EmotionExpressionLayerTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/companioncore/FakeBinding.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/companioncore/HumanCoreIntegrationTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/companioncore/MobileResourceManagementTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/companioncore/OrbStateMachineTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/companioncore/PresenceEngineTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/companioncore/SignalMapperTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/companioncore/TestFixtures.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/continuity/ContinuityGateProductionPathTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/continuity/ContinuityGateTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/diagnostics/ActionTraceStoreTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/diagnostics/CrashJournalTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/diagnostics/DiagnosticEventLogTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/diagnostics/DiagnosticRunnerSignalClassificationTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/diagnostics/EngineFailureHealthGateTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/diagnostics/FridayInspectionSnapshotTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/diagnostics/FridayTaskProposalTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/diagnostics/LiveCapabilityInventoryTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/diagnostics/ModelRuntimeDiagnosticSummaryTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/diagnostics/PhoneMemoryPressureAnalyzerTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/diagnostics/ProcessExitDiagnosticsTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/diagnostics/RuntimeTraceJournalTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/diagnostics/ShizukuBindingHealthGateTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/diagnostics/TurnDiagnosticJournalTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/emotion/EmotionFusionTier1ProductionPathTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/emotion/FusionLayerTier1Test.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/env/AndroidHostSnapshotTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/env/EnvironmentProfileTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/env/EnvironmentRepositoryTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/env/FridayHybridStartupSelectionTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/evolution/CandidateGeneratorTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/evolution/DiagnoseRepairIntegrationTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/evolution/LlmSpecSynthesizerTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/evolution/PromotionRollbackTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/failure/BackoffPolicyTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/failure/CircuitBreakerTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/failure/EngineContainmentEvidenceTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/failure/FailureEvidenceTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/failure/FailureStoreTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/failure/NervousSystemFailureTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/failure/RecoveryControllerFailureBusTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/failure/RecoveryControllerTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/federation/FederationTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/genome/GenomeArchiveTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/genome/GenomeRegistryTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/genome/GenomeTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/github/outbox/DevelopmentRequestOutboxTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/github/reporting/AgentTaskReplyInboxBridgeTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/github/reporting/AgentTaskReplyStoreTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/github/reporting/FridayAgentTaskRelayTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/github/reporting/FridayGitHubReportClientTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/github/reporting/GitHubAgentTaskRelayClientTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/github/reporting/GitHubDevelopmentRepositoryClientTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/github/reporting/ReaAssimilationPacketStoreTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/humancore/AlgoTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/humancore/ConflictResolverTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/humancore/ConsistencyGuardTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/humancore/CriticalFixRegressionTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/humancore/LongHorizonSimulationTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/humancore/PipelineIntegrityTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/humancore/StorePersistenceTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/humancore/TestHarness.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/humancore/mod/RelationshipModelingTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/humancore/mod/SocialIntelligenceTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/humancore/store/FileStorageAtomicityTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/identity/HumanCognitiveEmotionalArchitectureTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/identity/IdentityContextAffectFormattingTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/identity/PersonaTunerTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/identity/SelfModelTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/identity/Stage03IntegrationTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/identity/UserModelTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/identity/WorldModelServiceTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/identity/owner/FileOwnerBindingPort.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/identity/owner/OwnerBiometricBindingTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/inbox/LocalTaskInboxJsonTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/inbox/LocalTaskInboxRecoveryTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/inbox/LocalTaskInboxTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/integration/antigem/AntiGemBridgeClientTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/integration/antigem/AntiGemDiagnosticReportTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/jvmtest/ForgetProductionWiringTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/jvmtest/IdentityInChatPipelineGroundTruthTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/jvmtest/JvmCompositionHarness.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/jvmtest/JvmCompositionHarnessTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/jvmtest/ThreadObjectsProductionWiringTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/jvmtest/TurnTraceProductionWiringTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/jvmtest/WorkspaceProductionWiringTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/language/DialectDetectorTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/language/DialectIntegrationTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/latency/AckPhrasesTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/latency/ContextWindowAssemblerGroundTruthTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/latency/LatencyPipelineTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/latency/OllamaModelBackendLiveWiringTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/latency/PhaseAIdentityWiringLiveTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/latency/PhaseAIntegrationTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/latency/PhaseAMemoryWiringLiveTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/latency/ReasoningTierServeGroundTruthTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/latency/SequentialTtsPreloaderTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/latency/Stage04LiveWiringTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/latency/WarmupEngineTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/launchsurvival/EngineReadinessTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/launchsurvival/EngineScopeContainmentTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/launchsurvival/EngineScopeTripwireTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/launchsurvival/EngineSlotAccessorTripwireTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/launchsurvival/FailingOrganContainmentTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/launchsurvival/FakeOllama.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/launchsurvival/LanguageTagResolutionTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/launchsurvival/OllamaDownSurvivalTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/launchsurvival/OllamaGapRecordingTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/launchsurvival/ResidentTierLoadTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/launchsurvival/SynthesisCompletionGateTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/launchsurvival/TtsReadinessTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/launchsurvival/TypedTurnGenerationTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/launchsurvival/UiEngineAccessTripwireTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/livecontrol/BuilderWorkDiagnosticsTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/livecontrol/FakeSharedPreferences.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/livecontrol/FridayDevicePackageInventoryIntegrityTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/livecontrol/FridayEngineeringCommandAuthorizationTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/livecontrol/FridayEngineeringCommandBridgeBuilderReadinessTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/livecontrol/FridayEngineeringCommandBridgeModelStatusTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/livecontrol/FridayEngineeringCommandCanonicalJsonTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/livecontrol/FridayEngineeringCommandDiagnosticsFailureTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/livecontrol/FridayEngineeringCommandExpiryPolicyTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/livecontrol/FridayEngineeringCommandMemoryPreflightTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/livecontrol/FridayEngineeringCommandModelStatusTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/livecontrol/FridayEngineeringCommandObjectiveStatusTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/livecontrol/FridayEngineeringEventLedgerRecoveryTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/livecontrol/FridayEngineeringUiOperatorTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/livecontrol/FridayEngineeringUiPostconditionTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/livecontrol/FridayLiveControlClientTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/livecontrol/FridayLiveControlStatusTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/livecontrol/FridayLiveControlStoreTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/livecontrol/FridayProcessExitSummaryTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/livecontrol/FridayResourceAdmissionSemanticsTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/livecontrol/FridayVirtualScreenRuntimeTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/memory/BlendedMemoryRetrieverAsyncTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/memory/BlendedMemoryRetrieverTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/memory/ConsolidationDaemonTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/memory/CorrectionChainTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/memory/EmbeddingProviderTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/memory/KotlinVectorStore.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/memory/MemoryConsolidationLoopTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/memory/MemoryGraphStoreTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/memory/MemoryImportanceScorerTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/memory/SignalSplitScorerTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/memory/Stage02IntegrationTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/memory/TestEmbeddingProvider.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/memory/provenance/AdapterManifestTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/memory/provenance/ForgetPropagationTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/memory/provenance/ProvenanceLedgerTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/memory/provenance/ProvenanceProductionWiringTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/microsystem/MicroSystemRegistryTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/model/AndroidThermalStatusMappingTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/model/CognitiveAdmissionPolicyTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/model/FakeModelBackend.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/model/FakeModelBackendContractTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/model/FakeResourceSnapshot.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/model/ModelBackendCapabilitiesTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/model/ModelBackendContractTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/model/ModelManagerLifecycleTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/model/ModelManagerTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/model/OllamaModelBackendTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/model/ResolvedModelIdentityStoreTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/model/ResourceGovernorTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/model/ShizukuMemoryTelemetryTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/model/Stage04IntegrationTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/model/UnavailableModelBackend.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/model/VerifiedBundleModelActivationTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/model/adapters/LocalInferenceEngineResourceConfigTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/model/asm/Aarch64AsmWorkerSelectorTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/model/asm/AsmWorkerProtocolPointTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/model/asm/AsmWorkerProtocolTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/model/asm/NanoAwareAarch64AsmTextTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/model/asm/NanoAwareWorkingSetEstimateTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/model/storage/Aarch64GgufRuntimeCapabilitiesTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/model/storage/AtomicModelFilePromoterTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/model/storage/Edge0AndroidHostCompatibilityTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/model/storage/Edge0AssetCatalogAdapterTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/model/storage/GgufInspectorTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/model/storage/ImportedModelVaultPathPolicyTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/model/storage/ModelBundleDirectoryVerifierTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/model/storage/ModelBundleManifestValidatorTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/model/storage/ModelBundleVaultTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/model/storage/OfflineModelCatalogTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/model/storage/OfflineModelLibraryCancellationTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/model/storage/PinnedModelDownloaderPolicyTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/model/storage/ResidentModelBootstrapPolicyTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/modelsim/ModelHubCatalogTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/mutant/EnvironmentLifecycleTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/mutation/EnvironmentFactoryTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/mutation/FitnessModelEvidenceTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/mutation/LlmSynthesisProviderRepairTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/mutation/MutationEvolutionTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/nervous/NervousSystemTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/onefriday/EntryParityTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/onefriday/FakeMemoryGraphStore.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/onefriday/InjectedClockTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/onefriday/JvmPlatformPorts.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/onefriday/TurnPathAssemblyTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/onefriday/TurnPathClockAllowlistTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/onefriday/WallClockAllowlistTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/operations/ManagedOperationControllerTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/organism/OrganismLifecycleTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/phaseb/PhaseBDisconnectedSubsystemWiringTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/prediction/ExpectationStateEngineTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/process/UnifiedProcessAlgorithmTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/research/ResearchPipelineTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/research/UniversalResearchTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/research/universal/UniversalResearchPipelineTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/resolution/FuzzyCommandResolverTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/resource/ResourceGovernorTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/runtime/FridayRuntimeControllerTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/runtime/RuntimeBinderAttachmentTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/runtime/RuntimeBinderHealthTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/sandbox/CloudVmSandboxExecutorTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/selfreconfig/SystemGraphTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/selfrepair/DiagnosisEngineTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/selfrepair/GradleXmlFailureObserverTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/selfrepair/SandboxGateTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/selfrepair/SelfRepairLoopTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/selfrepair/SourcePatchTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/selfstudy/ApplicationSelfStudyTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/selfstudy/ApplicationSourceIndexTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/selfstudy/SelfStudyDevelopmentRequestBridgeTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/social/ConfidentialityFirewallTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/social/PersonRelationshipModelTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/social/PersonRelationshipProductionPathTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/symbiosis/AdaptiveFabricBenchmarkRunnerTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/symbiosis/AdaptiveMemoryPlannerTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/symbiosis/AtomicPropertiesFileTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/symbiosis/HostAdaptationEnvelopeTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/symbiosis/HostStudyTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/symbiosis/LiquidSymbiosisEngineTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/symbiosis/NanoSymbioticPolicyTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/symbiosis/NanoWorkloadPlannerTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/symbiosis/StorageDirectorySafetyTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/symbiosis/UniversalAdaptiveFabricTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/symbiosis/ValidatedComputeProfileSelectorTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/symbiosis/VenomContinuityStoreTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/symbiosis/VenomHostMigrationCoordinatorTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/symbiosis/VenomSymbioticBondTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/threads/ThreadObjectsTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/trace/TurnTraceStoreTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/tts/SystemTtsDurationTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/turn/FridayReplyDeliveryTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/update/FridayShizukuPackageInstallerResultTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/update/PendingUpdateVersionRelationTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/validation/PromotionGateTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/validation/ValidationTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/vf/AnimationEngineTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/vf/JvTokensTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/vf/MotionEngineTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/vf/ParticleEngineTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/vf/ReactorEngineTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/vf/TypographyEngineTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/voice/FridayPhoneDecisionToolTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/voice/FridaySpeechRecognizerTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/voice/HotwordAvailabilityProbeTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/voice/HybridVoiceSpeechRecognizerPortTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/voice/IncrementalSentenceSegmenterTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/voice/JevDecisionClientTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/voice/JevPhoneActionPolicyTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/voice/MoonshineModelSelectionTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/voice/Pcm16WavReaderTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/voice/Pcm16WavWriterTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/voice/PhoneActionPlannerTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/voice/PhoneCommandInterpreterTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/voice/PhoneCommandOrchestratorTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/voice/PhoneTargetResolverTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/voice/SimpleSystemSpeechRecognizerPortTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/voice/SystemTtsDefaultSelectionTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/voice/VoiceActivityMeterTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/voice/VoiceCaptureLimitsTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/voice/VoiceMetricsTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/voice/VoiceModelManagerTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/voice/VoiceModelManifestTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/voice/VoiceOutputPathFailureTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/voice/VoiceProsodyExtractorTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/voice/VoiceProviderSelectorTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/voice/VoiceSchedulerTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/voice/VoiceSynthesisFallbackPolicyTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/voice/VoiceTurnLifecycleRecorderTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/voice/provider/ReferenceAudioLoaderTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+- `mobile/app/src/test/java/ai/friday/assistant/voice/provider/SherpaSynthesisCancellationCallbackTest.kt` — FOUND; NOT EXAMINED individually (assertion semantics, false-positive/never-fail risk, and production reachability pending).
+
+### Inventory notes
+- Main source packages under `mobile/app/src/main/java/ai/friday/assistant`: 123 directory paths enumerated.
+- Test-source file count includes Kotlin/Java/Python/shell test files under source test roots; it is a file inventory, not a count of individual test methods.
+- PR-only test files in PR #523/#524/#525 are not part of this main-tree snapshot; they are tracked separately in the PR audit sections.
+- Test methods, test assertions, mock/fake usage, and reachability still require a per-file review. CI pass/fail does not prove that a test could fail for the intended defect.
