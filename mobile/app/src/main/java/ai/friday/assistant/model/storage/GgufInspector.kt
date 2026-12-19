@@ -16,7 +16,7 @@ data class GgufRuntimeMemoryProfile(
     val convertedWeightBytes: Long = 0L,
     val auxiliaryBytes: Long = 0L,
     val unknownTensorCount: Int = 0,
-    /** Direct matrix bytes the pinned worker can map as one contiguous GGUF range. */
+    /** Reserved for a future verifier-backed native artifact; raw GGUF must always report zero. */
     val fileBackedWeightBytes: Long = 0L,
     /** Native K+V cache bytes allocated per token by the pinned AArch64 engine. */
     val contextBytesPerToken: Long? = null
