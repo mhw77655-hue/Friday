@@ -18,6 +18,7 @@ class FridayEngineeringCommandMemoryPreflightTest {
             auxiliaryBytes = 64L * 1024L * 1024L,
             unknownTensorCount = 0,
             fileBackedWeightBytes = 200L * 1024L * 1024L,
+            fileBackedLayoutVerified = true,
             contextBytesPerToken = 229_376L
         )
         val admission = ModelAdmission(
