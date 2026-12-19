@@ -2779,3 +2779,42 @@ For every PR, metadata is inventoried below. Comment/review bodies are not all r
   - `friday-release-metadata.json` — 369 bytes; downloads=11; content_type=application/json; FOUND, asset bytes not individually downloaded/verified.
   - `friday.apk.sha256` — 77 bytes; downloads=1; content_type=application/octet-stream; FOUND, asset bytes not individually downloaded/verified.
 - All 89 release records and their attached asset metadata were enumerated. Only the current signed release candidate artifact 1.0.1520 and the latest 1.0.1520 APK were cryptographically inspected; older release assets were not downloaded or signature-verified.
+
+
+## Workflow inventory and artifact/privacy observations — 2026-12-19
+
+### All 16 workflow files found and high-level inspected
+- `analyze-device-logs.yml`: owner-triggered or log.zip path-triggered, privacy-filtered device-log analysis; last run not found in latest 100 global runs.
+- `antigem-bridge-regression.yml`: focused JDK/Gradle regression tests; no run in latest 100.
+- `build.yml`: main CI; builds app, prepares embedded OmniRoute runtime, runs six JVM shards, emulator/instrumented tests, source audit, release gate and failure report. Latest relevant run #50440368012; debug job passed, disposable emulator still in progress at audit time.
+- `candidate-sandbox-contract.yml`: reusable build/lint-only sandbox contract and evidence verification; no run in latest 100.
+- `candidate-sandbox.yml`: reusable isolated candidate verification with Android/JADX tooling; no run in latest 100.
+- `device-report.yml`: owner issue-triggered workflow archives sanitized device reports as Actions artifacts; cloud/GitHub issue relay, not a model API; no run in latest 100.
+- `extract-1463-forensic-report.yml`: historical forensic ZIP validation/extraction; no run in latest 100.
+- `formal.yml`: Lean 4 formal contract build; no run in latest 100.
+- `friday-identity-migration.yml`: one-time high-privilege migration with contents:write/actions:write; trigger file `.friday-identity-migration.trigger` is absent from current main tree, so not active; no run in latest 100.
+- `friday-live-control-v2.yml`: Node 22 service check/test for the live-control service; no run in latest 100.
+- `inspect-uploaded-screenshots.yml`: validates and extracts four root screenshot archives and uploads raw screenshots as a 7-day Actions artifact.
+- `opencode-builder.yml`: hosted OpenCode coding agent; defaults to OVHcloud endpoint `oai.endpoints.kepler.ai.cloud.ovh.net`; this is a hosted AI API and conflicts with current hard constraints. PR #526 disables hosted Builder inference but is not merged.
+- `rea-assimilation-contract.yml`: Node syntax and contract tests for REA evidence converter; no run in latest 100.
+- `rea-investigation.yml`: GitHub Actions REA static APK investigation, downloads JADX/Shizuku/Termux public assets; no recent run in latest 100.
+- `rea-neomas-investigation.yml`: headless Chrome/REA investigation of public Neomas website; no recent run in latest 100.
+- `release.yml`: signed candidate build; publication owner-dispatched and defaults false. Latest run #50227605518 succeeded with publication withheld by design.
+- The latest 100 global workflow runs contain only `build` and `Friday signed release`; 14 other workflow files have no run in this 100-run window. Their last historical run/status and all older job logs remain NOT EXAMINED.
+- External action versions are pinned mostly by major tags (e.g. checkout@v4, upload-artifact@v4, setup-java@v4); no comprehensive action SHA pinning audit was completed.
+
+### Screenshot archive result and public exposure risk
+- `inspect-uploaded-screenshots.yml` succeeded on run #48902943396 (job #150398370382).
+- The workflow extracted 235 image files: 57 from `New Folder 1.zip`, 62 from `New Folder 2.zip`, 49 from `New Folder 3.zip`, 67 from `New folder.zip`.
+- It uploaded raw images plus manifest as public-repository Actions artifact `friday-screenshot-review`, artifact ID 16583303838, size 74,870,071 bytes, retention 7 days. No redaction is performed by the workflow.
+- The ZIPs themselves are tracked in the public repository and total ~71.2 MiB. Their contents were not visually inspected in this audit because screenshots may contain private on-screen data. Treat this as a potential privacy exposure until owner confirms they are safe to publish; do not repeat any personal screenshot content or delete the archives without explicit owner direction.
+- The older `New folder.zip` filename has a prior history entry (2026-11-18) with commit message `security: remove private owner archive from public repository tree`, then a new upload on 2026-12-11. The current file is a new commit/blob and the screenshot workflow reports 67 images, but content identity versus the removed archive was not verified.
+
+### Latest build run #50440368012 artifact inventory
+- `friday-omniroute-android-runtime`: 368,000,000+ bytes, 3-day retention; huge Node/OmniRoute runtime package.
+- `unverified-debug-apk-candidate`: 268,571,689 bytes, 3-day retention.
+- `friday-whole-repository-source-audit`: 122,xxx bytes.
+- `friday-whole-app-code-trace`: ~1 MiB.
+- `friday-sentinel-capability-inventory`: ~8 KiB.
+- `friday-python-coverage`: ~7 KiB.
+- The build job itself has passed; the disposable Android emulator job was still in progress when this inventory was captured. Artifact retention and duplicate packaging are major CI storage/size costs.
