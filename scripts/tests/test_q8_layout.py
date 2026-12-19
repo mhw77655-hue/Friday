@@ -11,6 +11,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 from pathlib import Path
 from unittest.mock import patch
 
@@ -135,6 +137,21 @@ q8_output:
 
 
 class Q8LayoutRegressionTest(unittest.TestCase):
+    def test_assembler_failure_preserves_stderr_for_diagnosis(self):
+        failure = SimpleNamespace(
+            returncode=1,
+            stdout="assembler stdout",
+            stderr="unsupported instruction in Q8 harness",
+        )
+        with patch.object(subprocess, "run", return_value=failure):
+            with self.assertRaisesRegex(
+                AssertionError, "unsupported instruction in Q8 harness"
+            ):
+                run_checked_command(
+                    ["aarch64-linux-gnu-as", "q8_test.s"],
+                    "assemble Q8 harness",
+                )
+
     def test_failed_tool_command_preserves_stderr(self):
         failure = subprocess.CalledProcessError(
             1, ["aarch64-linux-gnu-as", "q8_test.s"],
