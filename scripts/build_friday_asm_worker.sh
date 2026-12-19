@@ -168,6 +168,17 @@ curl --fail --location --retry 3 --retry-all-errors \
   "https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/$QWEN3_Q8_REVISION/Qwen3-0.6B-Q8_0.gguf" \
   --output "$QWEN3_Q8_MODEL"
 printf '%s  %s\n' "$QWEN3_Q8_SHA256" "$QWEN3_Q8_MODEL" | sha256sum --check --status
+# Run the pinned assembly gg_q8_rows routine over first/last rows from every
+# Q8_0 tensor in the real model. Report a PASS/FAIL line per tensor, compare
+# every output byte to the upstream native converter, then compare dequantized
+# engine values with the original GGUF dequantization.
+"$PYTHON" "$ROOT/scripts/tests/test_q8_layout.py" \
+  --source "$WORK/aarch64/gguf.s" \
+  --assembler aarch64-linux-gnu-as \
+  --linker aarch64-linux-gnu-ld \
+  --qemu qemu-aarch64 \
+  --model "$QWEN3_Q8_MODEL" \
+  --converter "$WORK/scripts/gguf_to_asmbin.py"
 "$PYTHON" "$ROOT/scripts/tests/test_llama_cpp_golden.py" \
   --gguf "$QWEN3_Q8_MODEL" \
   --worker "$FAST_DEST" \
