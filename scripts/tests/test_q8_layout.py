@@ -115,7 +115,7 @@ q8_output:
         result = subprocess.run([qemu, str(binary)], check=True, capture_output=True, timeout=20)
         if len(result.stdout) != output_size:
             raise AssertionError(f"gg_q8_rows emitted {len(result.stdout)} bytes, expected {output_size}")
-        return input_bytes, result.stdout, source_rows
+        return input_bytes, result.stdout
 
 
 class Q8LayoutRegressionTest(unittest.TestCase):
@@ -195,7 +195,7 @@ class Q8LayoutRegressionTest(unittest.TestCase):
         for k, samples in sorted(by_row_width.items()):
             blocks = k // 32
             input_bytes = b"".join(sample[3] for sample in samples)
-            _, actual_rows, _ = run_actual_gg_q8_rows(
+            _, actual_rows = run_actual_gg_q8_rows(
                 *ACTUAL, blocks=blocks, rows=len(samples), input_bytes=input_bytes
             )
             row_bytes = blocks * 34
@@ -227,7 +227,7 @@ class Q8LayoutRegressionTest(unittest.TestCase):
         source, assembler, linker, qemu = ACTUAL
         for blocks in (1, 2, 7):
             with self.subTest(tensor=f"actual.gg_q8_rows.{blocks}_blocks"):
-                gguf, engine, rows_data = run_actual_gg_q8_rows(
+                gguf, engine = run_actual_gg_q8_rows(
                     source, assembler, linker, qemu, blocks, rows=2
                 )
                 row_bytes = blocks * 34
