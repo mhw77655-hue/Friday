@@ -152,7 +152,23 @@ class GgufToAsmbinConverterTest {
             assertEquals(2, fields.getInt(4))
             assertEquals(dim, fields.getInt(8))
             assertEquals(vocab, fields.getInt(32))
-            assertEquals(128L, fields.getLong(64))
+            val tokenizerOffset = fields.getLong(64)
+            assertEquals(128L, tokenizerOffset)
+            val tokenizerHeader = ByteArray(32)
+            RandomAccessFile(outputFile, "r").use { file ->
+                file.seek(tokenizerOffset)
+                file.readFully(tokenizerHeader)
+            }
+            val tokenizerFields = ByteBuffer.wrap(tokenizerHeader).order(ByteOrder.LITTLE_ENDIAN)
+            val hashOffset = tokenizerFields.getLong(24)
+            val mergeKey = (97L shl 32) or 98L
+            val slot = ((mergeKey * -7046029254386353131L) ushr 45).toInt() and ((1 shl 19) - 1)
+            RandomAccessFile(outputFile, "r").use { file ->
+                file.seek(tokenizerOffset + hashOffset + slot.toLong() * 16L)
+                assertEquals(mergeKey, java.lang.Long.reverseBytes(file.readLong()))
+                assertEquals(256, Integer.reverseBytes(file.readInt()))
+                assertEquals(0, Integer.reverseBytes(file.readInt()))
+            }
             assertEquals(outputFile.length(), fields.getLong(104))
             assertEquals(outputFile.length(), result.bytes)
             assertEquals(13, result.tensorCount)
