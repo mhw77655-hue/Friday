@@ -34,7 +34,8 @@ class FridayEngineeringCommandMemoryPreflightTest {
                 memoryReserveMb = 512L,
                 reason = "Protecting phone responsiveness."
             ),
-            estimatedResidentWeightMb = 1164L,
+            estimatedResidentWeightMb = 964L,
+            estimatedWeightWorkingSetMb = 1164L,
             directWeightMb = 600L,
             convertedWeightMb = 500L,
             auxiliaryMemoryMb = 64L,
@@ -51,7 +52,12 @@ class FridayEngineeringCommandMemoryPreflightTest {
         assertEquals(64L, result.getLong("auxiliary_mb"))
         assertEquals(964L, result.getLong("estimated_resident_mb"))
         assertEquals(200L, result.getLong("file_backed_weight_mb"))
+        assertTrue(result.getBoolean("file_backed_layout_verified"))
+        assertEquals("integrity_verified_native_layout_reclaimable_mapping", result.getString("file_backed_accounting_semantics"))
         assertEquals(964L, result.getLong("anonymous_resident_mb"))
+        assertEquals(1164L, result.getLong("total_weight_working_set_mb"))
+        assertEquals(1164L, result.getLong("estimated_weight_working_set_mb"))
+        assertEquals("anonymous_weights_plus_verified_reclaimable_file_backed_mapping_context_worker_and_android_reserve", result.getString("required_memory_semantics"))
         assertEquals(229_376L, result.getLong("context_bytes_per_token"))
         assertEquals(112L, result.getLong("estimated_context_memory_mb"))
         assertEquals(1800L, result.getLong("required_memory_mb"))
