@@ -951,31 +951,66 @@ class CognitiveEngine(
             // Search both memory authorities: the legacy body store and the
             // graph that owns current production write-back. A body-store hit
             // must not hide a separate graph node carrying the same forgotten fact.
-            val fragmentTokens = ai.friday.assistant.memory.provenance.TombstoneFingerprint.tokenSet(fragment)
-            fun carriesFragment(text: String): Boolean {
-                if (fragmentTokens.isEmpty()) return text.contains(fragment, ignoreCase = true)
-                return fragmentTokens.any {
-                    it in ai.friday.assistant.memory.provenance.TombstoneFingerprint.tokenSet(text)
+            val fingerprint = ai.friday.assistant.memory.provenance.TombstoneFingerprint
+            val fragmentTokens = fingerprint.tokenSet(fragment)
+            fun matchScore(text: String): Double {
+                if (fragmentTokens.isEmpty()) {
+                    return if (text.contains(fragment, ignoreCase = true)) 1.0 else 0.0
                 }
+                val candidateTokens = fingerprint.tokenSet(text)
+                return fragmentTokens.count { it in candidateTokens }.toDouble() /
+                    fragmentTokens.size.toDouble()
             }
-            val memoryTarget = memoryStore.queryMemories(userText, limit = 20)
-                .firstOrNull { carriesFragment(it.content) }
-            val graphTargets = graphStore?.allNodes().orEmpty().mapNotNull { node ->
+            fun <T> uniqueBestMatches(candidates: List<Triple<T, String, Double>>): List<Pair<T, String>> {
+                val eligible = candidates.filter { it.third >= 0.75 }
+                if (eligible.isEmpty()) return emptyList()
+                val bestScore = eligible.maxOf { it.third }
+                val winners = eligible.filter { it.third == bestScore }
+                // Duplicate carriers of the same fact are all purged. Different
+                // facts with an equal best score are ambiguous: never delete the
+                // first item merely because a common token happened to match.
+                if (winners.map { fingerprint.contentHash(it.second) }.distinct().size != 1) {
+                    return emptyList()
+                }
+                return winners.map { it.first to it.second }
+            }
+
+            val memoryMatches = memoryStore.queryMemories(userText, limit = 20).mapNotNull { item ->
+                val score = matchScore(item.content)
+                if (score > 0.0) Triple(item.id, item.content, score) else null
+            }
+            val memoryTargets = uniqueBestMatches(memoryMatches)
+            val graphMatches = graphStore?.allNodes().orEmpty().mapNotNull { node ->
                 val matchingField = listOf(node.`object`, node.predicate, node.subject)
-                    .firstOrNull(::carriesFragment)
-                matchingField?.let { node.id to it }
+                    .maxByOrNull(::matchScore) ?: return@mapNotNull null
+                val score = matchScore(matchingField)
+                if (score > 0.0) Triple(node.id, matchingField, score) else null
             }.take(50)
-            val targets = buildList {
-                memoryTarget?.let { add(it.id to it.content) }
-                addAll(graphTargets)
-            }.distinctBy { it.first }
-            val resolvedTargets = targets.ifEmpty {
-                listOf(
-                    "forget-fragment:${java.util.UUID.nameUUIDFromBytes(fragment.toByteArray(Charsets.UTF_8))}" to fragment
+            val graphTargets = uniqueBestMatches(graphMatches)
+            val targets = (memoryTargets + graphTargets).distinctBy { it.first }
+            if (targets.isEmpty()) {
+                val responseText =
+                    "I couldn't identify one specific stored memory to forget. Please include a distinctive detail or number so I don't remove the wrong thing."
+                recordTurnTrace(
+                    turnIndex = cognitiveResult.turnIndex,
+                    inputText = userText,
+                    decision = TurnDecision.DIRECT_REPLY,
+                    retrievedMemoryIds = cognitiveResult.workingMemorySnapshot.map { it.sourceId },
+                    promptSections = TurnTrace.buildPromptSections(userText, "", null),
+                    outputText = responseText,
+                    generationPayload = null,
+                    crossSessionMemories = emptyList(),
+                    stageTimingsMs = traceTimings(embedMs, 0, 0, 0, 0),
+                    redactText = true
+                )
+                return CognitiveTurnResult(
+                    cognitiveResult = cognitiveResult,
+                    decision = TurnDecision.DIRECT_REPLY,
+                    responseText = responseText
                 )
             }
             val forgetResults = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                resolvedTargets.map { (sourceId, content) -> forgetter.forget(sourceId, content) }
+                targets.map { (sourceId, content) -> forgetter.forget(sourceId, content) }
             }
             val forgetCompleted = forgetResults.isNotEmpty() && forgetResults.all { it.completed }
             val responseText = if (forgetCompleted) {
