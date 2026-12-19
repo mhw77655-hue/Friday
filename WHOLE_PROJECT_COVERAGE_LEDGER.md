@@ -2878,3 +2878,12 @@ Fresh read-only `objectives.status` from the connected phone:
 - Event count 144; failure count 15. These are aggregate counters, not 15 proven product defects.
 - Engineering command queue: 0 pending, 1,890 completed, 0 quarantined; ledger integrity `VERIFIED`; 3,524 ledger events; capacity 32. Queue is empty and healthy; it is separate from the 67 objective execution tasks.
 - Snapshot privacy flags confirm no conversation text, credentials, model error text, personal files/memory, raw event messages, screen/notification content, transcripts or audio were included.
+
+
+## PR #523 memory-accounting recheck after latest commit
+
+- Latest `GgufInspector.kt` explicitly requires `fileBackedWeightBytes == 0` for raw GGUF and comments that Q8_0 layout is not assumed to match the engine's converted row layout. It counts Q8 conversion bytes as resident/anonymous. This is materially safer than the earlier direct-mapping undercount.
+- `NanoAwareAarch64AsmBackend.kt` explicitly states that no GGUF matrix is proven to be in native engine layout and refuses file-backed accounting. It passes the raw GGUF path to the worker only after the conservative RAM admission check.
+- `OfflineModelLibrary.importFromUri` still copies, hashes, inspects and atomically installs the raw GGUF; it does not produce a native-layout artifact.
+- `ResidentModelBootstrapWorker` still loads the raw GGUF through the worker. `GgufNativeConversionSource` captures the metadata/tensor descriptors/tokens/merges needed for a converter, but no Kotlin/native converter class or verified `.asmbin` vault path is present.
+- Updated assessment: I did **not** find raw GGUF weights being counted as file-backed in the current PR #523 branch; the earlier undercount appears addressed conservatively in source. However, the native-layout mismatch and missing install-time converter remain unresolved, and there is no physical-device load/peak-RAM evidence. Keep PR #523 Draft and do not merge until converter, artifact verification, conservative working-set accounting, and physical-phone acceptance all pass.
