@@ -4,7 +4,7 @@ from pathlib import Path
 import unittest
 
 
-SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "build_friday_asm_worker.sh"
+SCRIPT = Path(__file__).resolve().parents[1] / "build_friday_asm_worker.sh"
 
 
 class WorkerScriptContinuationTest(unittest.TestCase):
