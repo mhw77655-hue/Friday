@@ -134,6 +134,7 @@ class TurnPathAssemblyTest {
         assertTrue("broad forget must not claim an unverified full wipe", broadForget.responseText?.contains("not implemented") == true)
         assertEquals("broad wipe remains explicitly incomplete rather than silently deleting only one subsystem", "blue", assembly.individual.experience.recallFact("favorite_color"))
         directory.deleteRecursively()
+        Unit
     }
 
     @Test
