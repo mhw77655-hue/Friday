@@ -373,6 +373,16 @@ class FridayUpdateStateStore(context: Context) {
                 .put("percent", it.percent)
                 .put("updated_at_epoch_ms", it.updatedAtEpochMs)
         } ?: JSONObject.NULL
+        val pendingVersionCode = prefs.getLong(KEY_PENDING_VERSION_CODE, -1L)
+        val pendingJson = JSONObject().put("available", pendingVersionCode > 0L)
+        if (pendingVersionCode > 0L) {
+            pendingJson
+                .put("version_code", pendingVersionCode)
+                .put("version_name", prefs.getString(KEY_PENDING_VERSION_NAME, "") ?: "")
+                .put("source_commit", prefs.getString(KEY_PENDING_SOURCE_COMMIT, "") ?: "")
+                .put("certificate_sha256", prefs.getString(KEY_PENDING_CERTIFICATE, "") ?: "")
+                .put("apk_sha256", prefs.getString(KEY_PENDING_APK_SHA, "") ?: "")
+        }
         val failedJson = JSONArray()
         failedArtifacts.take(MAX_INSPECTION_FAILED_ARTIFACTS).forEach { failed ->
             failedJson.put(
@@ -391,6 +401,7 @@ class FridayUpdateStateStore(context: Context) {
             .put("status", lastStatus().take(240))
             .put("progress", progressJson)
             .put("staged_candidate", stagedJson)
+            .put("pending_candidate", pendingJson)
             .put("pending_health_check", hasPendingHealthCheck())
             .put(
                 "retryable_staged_candidate",
