@@ -1485,6 +1485,150 @@ class GitHubDevelopmentRepositoryClient(
     private fun safeRepositoryText(value: String, limit: Int): String =
         SECRET_PATTERN.replace(value.take(limit), "[REDACTED]")
 
+    fun readRepositoryWorkflowArtifact(
+        artifactId: Long,
+        path: String = "",
+        page: Int = 1,
+        perPage: Int = 20,
+        startLine: Int = 1,
+        endLine: Int = 200
+    ): JSONObject {
+        require(artifactId > 0L) { "GitHub Actions artifact id is invalid." }
+        require(page in 1..10_000 && perPage in 1..20) { "GitHub Actions artifact page is invalid." }
+        require(startLine in 1..1_000_000 && endLine in startLine..1_000_000 &&
+            endLine - startLine < 500) { "GitHub Actions artifact text range is invalid." }
+        require(path.length <= 1_024 && !path.startsWith("/") &&
+            path.split('/').none { it == ".." }) { "GitHub Actions artifact path is invalid." }
+
+        val response = request(apiRoot + "/actions/artifacts/" + artifactId + "/zip", "GET", null)
+        val archive = response.use { result ->
+            if (!result.isSuccessful) throw IOException(apiError(result.code, "download workflow artifact"))
+            val input = result.body?.byteStream() ?: throw IOException("GitHub workflow artifact body is missing.")
+            val output = ByteArrayOutputStream()
+            val buffer = ByteArray(8_192)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                if (output.size() + count > MAX_ARTIFACT_ARCHIVE_BYTES) {
+                    throw IOException("GitHub workflow artifact archive exceeds the 8 MiB inspection bound.")
+                }
+                output.write(buffer, 0, count)
+            }
+            output.toByteArray()
+        }
+
+        val entries = mutableListOf<JSONObject>()
+        var selectedContent: ByteArray? = null
+        var selectedSize = 0
+        var selectedCompressedSize = -1L
+        var totalUncompressed = 0L
+        var truncated = false
+        ZipInputStream(ByteArrayInputStream(archive)).use { zip ->
+            var entry = zip.nextEntry
+            while (entry != null) {
+                if (!entry.isDirectory) {
+                    val entryName = entry.name
+                    if (path.isNotEmpty() && entryName == path) {
+                        require(isTextArtifactPath(entryName)) {
+                            "GitHub workflow artifact entry is binary and cannot be read as text."
+                        }
+                        val fileBytes = ByteArrayOutputStream()
+                        val buffer = ByteArray(8_192)
+                        while (true) {
+                            val count = zip.read(buffer)
+                            if (count < 0) break
+                            totalUncompressed += count
+                            if (totalUncompressed > MAX_ARTIFACT_EXPANDED_BYTES) {
+                                throw IOException("GitHub workflow artifact expansion exceeds the 32 MiB inspection bound.")
+                            }
+                            if (fileBytes.size() + count > MAX_ARTIFACT_TEXT_FILE_BYTES) {
+                                throw IOException("GitHub workflow artifact text file exceeds the 512 KiB inspection bound.")
+                            }
+                            fileBytes.write(buffer, 0, count)
+                        }
+                        selectedContent = fileBytes.toByteArray()
+                        selectedSize = selectedContent.size
+                        selectedCompressedSize = entry.compressedSize
+                        zip.closeEntry()
+                        break
+                    } else {
+                        var entrySize = 0L
+                        val buffer = ByteArray(8_192)
+                        while (true) {
+                            val count = zip.read(buffer)
+                            if (count < 0) break
+                            entrySize += count
+                            totalUncompressed += count
+                            if (totalUncompressed > MAX_ARTIFACT_EXPANDED_BYTES) {
+                                truncated = true
+                                break
+                            }
+                        }
+                        entries += JSONObject()
+                            .put("path", entryName.take(1_024))
+                            .put("size_bytes", if (entry.size >= 0L) entry.size else entrySize)
+                            .put("compressed_size_bytes", entry.compressedSize)
+                            .put("text_candidate", isTextArtifactPath(entryName))
+                        zip.closeEntry()
+                        if (truncated) break
+                        if (entries.size >= MAX_ARTIFACT_ENTRIES) {
+                            truncated = zip.nextEntry != null
+                            break
+                        }
+                    }
+                }
+                entry = zip.nextEntry
+            }
+        }
+
+        if (path.isNotEmpty()) {
+            val bytes = selectedContent ?: throw IllegalArgumentException("GitHub workflow artifact entry was not found.")
+            val raw = String(bytes, StandardCharsets.UTF_8)
+            val redacted = SECRET_PATTERN.replace(raw, "[REDACTED]")
+            val lines = redacted.trimEnd('\n').split('\n')
+            val actualEnd = minOf(endLine, lines.size)
+            val content = if (startLine > lines.size) "" else
+                lines.subList(startLine - 1, actualEnd).joinToString("\n")
+            require(content.length <= MAX_TEXT_RESPONSE_CHARS) {
+                "GitHub workflow artifact text range exceeds the bounded response size."
+            }
+            return JSONObject()
+                .put("artifact_id", artifactId)
+                .put("path", path)
+                .put("size_bytes", selectedSize)
+                .put("compressed_size_bytes", selectedCompressedSize)
+                .put("start_line", startLine)
+                .put("end_line", if (startLine > lines.size) lines.size else actualEnd)
+                .put("total_lines", lines.size)
+                .put("has_more", actualEnd < lines.size)
+                .put("truncated", actualEnd < lines.size)
+                .put("redacted", redacted != raw)
+                .put("content", content)
+        }
+
+        val totalCount = entries.size
+        val startIndex = (page - 1) * perPage
+        val items = JSONArray()
+        for (index in startIndex until minOf(totalCount, startIndex + perPage)) {
+            items.put(entries[index])
+        }
+        return JSONObject()
+            .put("artifact_id", artifactId)
+            .put("page", page)
+            .put("per_page", perPage)
+            .put("total_count", if (truncated) JSONObject.NULL else totalCount)
+            .put("has_more", truncated || startIndex + perPage < totalCount)
+            .put("truncated", truncated)
+            .put("items", items)
+    }
+
+    private fun isTextArtifactPath(path: String): Boolean =
+        path.substringAfterLast('.', "").lowercase() in setOf(
+            "txt", "md", "json", "log", "csv", "tsv", "xml", "yaml", "yml",
+            "kt", "java", "py", "js", "mjs", "sh", "gradle", "kts",
+            "toml", "properties", "diff", "patch", "html"
+        )
+
     fun readRepositoryWorkflowJobs(runId: Long): JSONArray {
         require(runId in 1..Long.MAX_VALUE) { "GitHub Actions run id is invalid." }
         val json = getJson(apiRoot + "/actions/runs/" + runId + "/jobs?per_page=8")
@@ -1785,6 +1929,10 @@ class GitHubDevelopmentRepositoryClient(
         private const val MAX_REA_SUMMARY_BYTES = 2 * 1024 * 1024
         private const val MAX_REA_UNCOMPRESSED_BYTES = 50 * 1024 * 1024
         private const val MAX_REA_PACKET_BYTES = 16 * 1024 * 1024
+        private const val MAX_ARTIFACT_ARCHIVE_BYTES = 8 * 1024 * 1024
+        private const val MAX_ARTIFACT_EXPANDED_BYTES = 32 * 1024 * 1024
+        private const val MAX_ARTIFACT_TEXT_FILE_BYTES = 512 * 1024
+        private const val MAX_ARTIFACT_ENTRIES = 1_000
         private const val NEOMAS_REA_ARTIFACT_NAME = "friday-rea-neomas"
         private const val NEOMAS_REA_PACKET_ENTRY = "neomas-friday-assimilation.json"
         private val SECRET_PATTERN = Regex(
