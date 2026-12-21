@@ -61,7 +61,7 @@ Inspect every plan/objective/ledger/spec, workflow, module/package, manifest/per
 ### 3. Verify CI and production wiring
 
 - Enumerate all workflow definitions and recent runs; match every run to its exact head SHA.
-- Inspect failed jobs, steps, redacted logs and relevant artifact reports. Enumerate all artifacts. A green build is not proof of phone functionality.
+- Inspect failed jobs, steps and redacted logs; enumerate every artifact and tie it to its workflow run/head SHA. The current Claude GitHub surface returns artifact metadata but does not download artifact ZIP contents. Read available job logs and repository-side test reports; mark artifact contents **not examined** when no supported text source exists, and never claim the ZIP contents were reviewed. A green build is not proof of phone functionality.
 - Trace each important component from the real production entry point through its constructors, dependencies and runtime state.
 - Automated source-audit findings are leads, not confirmed bugs. Verify each against the actual source and production call path; reject heuristic false positives with evidence.
 
