@@ -100,7 +100,7 @@ internal object FridayStorageUsageInspector {
 
     internal data class ScanResult(val bytes: Long, val truncated: Boolean)
 
-    internal fun scanDirectory(root: File): ScanResult {
+    internal fun scanDirectory(root: File, maxEntries: Int = MAX_ENTRIES, maxDepth: Int = MAX_DEPTH): ScanResult {
         if (!root.exists() || Files.isSymbolicLink(root.toPath()) || !root.isDirectory) {
             return ScanResult(0L, false)
         }
@@ -119,19 +119,20 @@ internal object FridayStorageUsageInspector {
             }
             for (child in children) {
                 visited++
-                if (visited > MAX_ENTRIES) {
+                if (visited > maxEntries) {
                     truncated = true
                     return ScanResult(bytes, truncated)
                 }
                 if (Files.isSymbolicLink(child.toPath())) continue
-                val canonical = runCatching { child.canonicalFile }.getOrNull() ?: run {
+                val canonical = runCatching { child.canonicalFile }.getOrNull()
+                if (canonical == null) {
                     truncated = true
                     continue
                 }
                 if (!canonical.toPath().startsWith(canonicalRoot.toPath())) continue
                 when {
                     child.isDirectory -> {
-                        if (depth >= MAX_DEPTH) truncated = true
+                        if (depth >= maxDepth) truncated = true
                         else pending.add(child to depth + 1)
                     }
                     child.isFile -> bytes = (bytes + child.length().coerceAtLeast(0L)).coerceAtLeast(0L)
