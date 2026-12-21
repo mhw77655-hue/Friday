@@ -1062,11 +1062,13 @@ class GitHubDevelopmentRepositoryClient(
         val source = json.optJSONArray("tree") ?: JSONArray()
         val entries = JSONArray()
         val prefix = path.trimEnd('/').let { if (it.isBlank()) "" else "$it/" }
+        var matchingCount = 0
         for (index in 0 until source.length()) {
             val entry = source.optJSONObject(index) ?: continue
             val entryPath = entry.optString("path")
             if (prefix.isNotEmpty() && entryPath != path && !entryPath.startsWith(prefix)) continue
-            if (entries.length() >= limit) break
+            matchingCount += 1
+            if (entries.length() >= limit) continue
             val item = JSONObject()
                 .put("path", entryPath.take(500))
                 .put("type", entry.optString("type").take(20))
@@ -1077,7 +1079,7 @@ class GitHubDevelopmentRepositoryClient(
         return JSONObject()
             .put("ref", ref)
             .put("path", path)
-            .put("truncated", json.optBoolean("truncated") || source.length() > entries.length())
+            .put("truncated", json.optBoolean("truncated") || matchingCount > entries.length())
             .put("count", entries.length())
             .put("entries", entries)
     }
