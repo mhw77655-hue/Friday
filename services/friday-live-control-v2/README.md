@@ -1,13 +1,13 @@
 # Friday Live Control v2
 
-This is the sole production command-and-inspection server for the Friday Android application. It communicates with the Android Live Control v2 client over the authenticated `/device` WebSocket and exposes the owner-authenticated MCP endpoint at `/mcp`.
+This is the sole production command-and-inspection server for the Friday Android application. It communicates with the Android Live Control v2 client over the authenticated `/device` WebSocket and exposes two owner-authenticated MCP resources: `/mcp` for the existing ChatGPT connector and `/claude/mcp` for Claude's actor-isolated Friday integration.
 
 ## Production invariants
 
 - Use the existing Railway service `friday-live-control-v2`, its public hostname, OAuth resource URL, and mounted `/data` volume.
 - Keep `FRIDAY_STATE_PATH` pointed at the existing persisted state file. This preserves the enrolled device public key and pairing record; never reset pairing as a connection-repair shortcut.
 - Keep the Android `/device` WebSocket path and signed challenge format compatible with the installed client.
-- Keep the MCP endpoint at `/mcp` so the authenticated ChatGPT connector does not need a new URL.
+- Keep the existing MCP endpoint at `/mcp` so the authenticated ChatGPT connector does not need a new URL. The separate `/claude/mcp` resource must not change its resource audience or command actor.
 - Preserve only variables used by this service: `PUBLIC_HOST`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `FRIDAY_OWNER_EMAIL`, `FRIDAY_STATE_PATH`, `PORT`, and `NODE_ENV`.
 - Do not copy or restore the retired bridge's `CONTROL_PLANE_API_KEY` or `CONTROL_PLANE_TUNNEL_ID`. The v2 server has no references to either variable.
 - Do not recreate `friday-openai-tunnel`, its tunnel client, or its command relay.
@@ -16,9 +16,10 @@ This is the sole production command-and-inspection server for the Friday Android
 
 - Strictly validates the privacy-minimised operational snapshot and capability manifest.
 - Uses typed, allowlisted engineering commands with owner-grant enforcement and correlated execution evidence.
-- Keeps the legacy and v3 command manifest hashes byte-for-byte stable for existing installations. New Claude companion operations use a separate v4 manifest so older model activation and diagnostic commands remain compatible.
-- Exposes Claude companion operations through the existing owner-authenticated MCP endpoint: selected-vault Markdown list/search/read/create/update and a persistent local skill library with GitHub `SKILL.md` import/read operations.
-- Enforces a separate Claude Companion master grant, separate Obsidian read/write grants, and a separate skill-import grant on Android. Mutations and imports also require the existing standing engineering-control grant. Arbitrary repository code is never executed.
+- Keeps the legacy, v3 and existing ChatGPT v4 command manifest hashes byte-for-byte stable. Claude's dedicated endpoint uses a separate actor-bound v5 manifest.
+- Exposes Claude companion operations through `/claude/mcp`: selected-vault Markdown list/search/read/create/update, persistent GitHub `SKILL.md` import/read, the typed Friday command surface, and bounded access to the Friday GitHub repository and CI evidence.
+- Enforces a separate Claude Companion master grant and independent grants for Obsidian read/write, skill import, Friday memory, Friday UI, device inventory, model control, Builder kick, GitHub read, candidate PR writes and workflow edits. Claude mutations do not inherit the ChatGPT engineering grant.
+- Uses Friday's Android Keystore-backed GitHub credential for the fixed Friday repository. The credential is never returned through MCP. Claude can create bounded candidate branches/PRs but cannot merge, publish releases or access signing material. Workflow changes require a separate high-impact grant. Arbitrary repository code is never executed.
 - Includes a read-only pinned-catalog and imported-GGUF inventory in `models.status` without returning private file paths, plus the live RAM, CPU, thermal, battery, PSI, and recent-OOM values used by the admission governor.
 - Loads a pinned catalog model by its allowlisted catalog ID or an imported model by its registered UUID through `models.load_model` with `provider_type=LOCAL_GGUF`; callers cannot supply arbitrary paths.
 - Runs a fixed, bounded local inference self-test through `models.refresh_health` with `self_test=true`; callers cannot inject arbitrary prompts through this diagnostic operation.
@@ -27,7 +28,7 @@ This is the sole production command-and-inspection server for the Friday Android
 
 ## Security boundary
 
-This service does not provide shell access, arbitrary code execution, unrestricted Android UI automation, or bypass Android owner-consent requirements. Mutating engineering commands, including imported-model activation and inference self-tests, remain behind Friday's separate standing engineering-control grant and the typed Android command allowlist. Imported model activation resolves only an allowlisted pinned-catalog ID or registered private-vault UUID and verifies the file before loading. Explicit reasoning-model activation fails closed on a resource downgrade; it never silently loads a requested 2B model into the resident tier.
+This service does not provide shell access, arbitrary code execution, unrestricted Android UI automation, or bypass Android owner-consent requirements. Mutating ChatGPT engineering commands remain behind Friday's standing engineering-control grant. Claude commands use a separate actor-bound permission model and the same typed Android allowlist; high-impact capabilities require their own on-device grants. Imported model activation resolves only an allowlisted pinned-catalog ID or registered private-vault UUID and verifies the file before loading. Explicit reasoning-model activation fails closed on a resource downgrade; it never silently loads a requested 2B model into the resident tier.
 
 ## Local checks
 
